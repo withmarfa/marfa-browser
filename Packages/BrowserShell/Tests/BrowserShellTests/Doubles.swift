@@ -5,8 +5,8 @@ import Observation
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
 import enum Marfa.ItemState
-import enum Marfa.Tier
 import struct Marfa.SearchExcerpt
+import enum Marfa.Tier
 
 @testable import BrowserShell
 
