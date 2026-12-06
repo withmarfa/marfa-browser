@@ -89,7 +89,7 @@ final class AppRoot {
     /// The services the browser window shows an open Marfa through, made once for each open copy.
     func services(for connection: Connection, copy: WorkingCopy) -> BrowserServices {
         if let composed, composed.copy === copy { return composed.services }
-        let data = MarfaData(copy: copy)
+        let data = MarfaData(copy: copy, server: connection.server)
         let documents = data.documents
         let unsavedText = unsavedText
         let services = BrowserServices(
@@ -113,10 +113,33 @@ final class AppRoot {
         defaults.removeObject(forKey: Self.lastAddressKey)
     }
 
-    /// Signs out of the Marfa, after every text field has saved.
+    /// Signs out of the Marfa, after every text field has saved and every write has reached it.
+    ///
+    /// Writes the Marfa has not taken are sent once. If any are left, the app stays signed in and ``unsavedProblem``
+    /// says how many, until the window offers the choice to keep them in the copy or discard them.
     func signOut() async {
-        guard await flushText() else { return }
-        await connection?.signOut()
+        guard let connection else { return }
+        var sent = false
+        var left = 0
+        let result = await connection.signOut(flushing: unsavedText) { unsent in
+            if !sent {
+                sent = true
+                return .sendFirst
+            }
+            left = unsent.count
+            return .stay
+        }
+        switch result {
+        case .signedOut:
+            unsavedProblem = nil
+        case .stayedSignedIn(.textNotKept(let report)):
+            unsavedProblem = Self.words(for: report)
+        case .stayedSignedIn(.chose):
+            unsavedProblem =
+                "\(left) \(left == 1 ? "change has" : "changes have") not reached your Marfa yet, so you are still signed in."
+        case .stayedSignedIn(.failed(let reason)):
+            unsavedProblem = reason
+        }
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
