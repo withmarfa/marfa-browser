@@ -141,22 +141,13 @@ struct PreferencesTests {
         first.theme = .dark
         first.itemOpening = .besideList
         first.fileCacheLimit = .unlimited
+        #expect(first.showsFormattingBar)
+        first.showsFormattingBar = false
         let second = AppPreferences(defaults: defaults)
         #expect(second.theme == .dark)
         #expect(second.itemOpening == .besideList)
         #expect(second.fileCacheLimit == .unlimited)
-    }
-
-    @Test func theFormattingBarIsShownUntilThePersonHidesIt() throws {
-        let suite = "BrowserCoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let first = AppPreferences(defaults: defaults)
-        #expect(first.showFormattingBar)
-        first.showFormattingBar = false
-        #expect(AppPreferences(defaults: defaults).showFormattingBar == false)
-        first.showFormattingBar = true
-        #expect(AppPreferences(defaults: defaults).showFormattingBar)
+        #expect(!second.showsFormattingBar)
     }
 }
 

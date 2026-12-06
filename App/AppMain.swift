@@ -18,7 +18,7 @@ struct AppMain: App {
                 .preferredColorScheme(root.preferences.theme.colorScheme)
                 .onAppear { delegate.unsavedText = root.unsavedText }
                 .onOpenURL { root.open(url: $0) }
-                .itemLinkAlerts(root.links)
+                .linkAlerts(of: root)
         }
         .commands {
             // A build with no feed and no key has no updater, so the menu item does not exist.

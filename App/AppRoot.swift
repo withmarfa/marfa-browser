@@ -41,13 +41,12 @@ final class AppRoot {
         BrowserCommand.foundation, BrowserShell.commands, ItemEditor.commands, ItemLinkRouter.commands,
         AppSettings.commands, OwnerPages.commands)
 
-    /// Routes a `marfa://` link to its item, and holds the first-launch offer to open such links.
-    let links: ItemLinkRouter
     /// The settings window's models.
     let shortcuts: ShortcutStore
     let appIcon: AppIconStore
     let openLinks = OpenLinksModel()
     @ObservationIgnored lazy var fileCache = FileCacheModel(control: AppFileCache(root: self))
+    @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
@@ -110,6 +109,9 @@ final class AppRoot {
             }
         }
     }
+
+    /// Why a link opened nothing, and the offer to open links in this app.
+    var linkRouter: ItemLinkRouter { links }
 
     /// Acts on a URL the system asked the app to open, such as a `marfa://` link.
     ///

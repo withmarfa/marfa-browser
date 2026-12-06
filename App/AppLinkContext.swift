@@ -1,6 +1,7 @@
 import ItemLinks
 import Marfa
 import MarfaConnection
+import SwiftUI
 
 /// Answers the link router from the app's connection, so `ItemLinks` depends on neither the data layer nor the app.
 @MainActor
@@ -32,5 +33,12 @@ final class AppLinkContext: ItemLinkContext {
             // A copy that is still hydrating refuses a read it cannot answer yet, so the link waits and asks again.
             return .stillFilling
         }
+    }
+}
+
+extension View {
+    /// Shows why a `marfa://` link opened nothing, and the first-launch offer to open such links in this app.
+    func linkAlerts(of root: AppRoot) -> some View {
+        itemLinkAlerts(root.linkRouter)
     }
 }

@@ -7,7 +7,7 @@ struct EditorPane: View {
     var body: some View {
         Form {
             Section(Words.formatting) {
-                Toggle(isOn: $preferences.showFormattingBar) {
+                Toggle(isOn: $preferences.showsFormattingBar) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Words.showFormattingBar)
                         Text(Words.showFormattingBarNote).font(.callout).foregroundStyle(.secondary)

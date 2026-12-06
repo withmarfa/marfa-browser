@@ -61,7 +61,8 @@ public final class AppPreferences {
         fileCacheLimit =
             defaults.object(forKey: Key.fileCacheLimit) is Int
             ? FileCacheLimit(stored: defaults.integer(forKey: Key.fileCacheLimit)) : Self.defaultFileCacheLimit
-        showFormattingBar = defaults.object(forKey: Key.showFormattingBar) as? Bool ?? Self.defaultShowFormattingBar
+        showsFormattingBar =
+            defaults.object(forKey: Key.showFormattingBar) as? Bool ?? Self.defaultShowFormattingBar
     }
 
     public var theme: AppTheme {
@@ -77,8 +78,8 @@ public final class AppPreferences {
         didSet { defaults.set(fileCacheLimit.stored, forKey: Key.fileCacheLimit) }
     }
 
-    /// Whether the editor shows its formatting bar while a person edits an item's text.
-    public var showFormattingBar: Bool {
-        didSet { defaults.set(showFormattingBar, forKey: Key.showFormattingBar) }
+    /// Whether the editor shows its formatting bar under the text of an item.
+    public var showsFormattingBar: Bool {
+        didSet { defaults.set(showsFormattingBar, forKey: Key.showFormattingBar) }
     }
 }
