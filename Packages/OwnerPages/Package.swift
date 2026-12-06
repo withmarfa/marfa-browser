@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "OwnerPages",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "OwnerPages", targets: ["OwnerPages"])
@@ -19,6 +20,7 @@ let package = Package(
                 .product(name: "MarfaIcons", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
@@ -34,6 +36,7 @@ let package = Package(
                 .product(name: "MarfaIcons", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),
+                .product(name: "MarfaTypes", package: "marfa-swift"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
