@@ -30,7 +30,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
 | `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
 | `MarfaBrowser.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
-| `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs the app's and every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
+| `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
 Dependencies between packages are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`,
 `ItemLinks` and `OwnerPages` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and `ItemLinks`. Any

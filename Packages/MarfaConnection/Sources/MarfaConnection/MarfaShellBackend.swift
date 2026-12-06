@@ -213,8 +213,8 @@ public final class MarfaShellBackend: ShellBackend {
     /// A group goes as the server previewed it while nothing has changed. When an earlier group took some of its items,
     /// or the server says it changed, the group is previewed again, and an item goes only while what it takes stays
     /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
-    /// such as an edit made a moment ago, so the keeper is asked once to send them and the group is previewed again. An item that
-    /// fails never holds back the others.
+    /// such as an edit made a moment ago, so the keeper is asked once to send them and the group is previewed again. An
+    /// item that fails never holds back the others.
     public func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
         var run = DeleteRun(shown: preview)
         var done = 0
