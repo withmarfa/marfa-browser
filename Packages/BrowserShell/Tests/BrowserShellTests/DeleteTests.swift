@@ -115,12 +115,19 @@ struct DeleteTests {
 struct DeletePreviewSumTests {
     private func taken(_ ids: String...) -> [DeletePreview.Taken] { ids.map { .init(id: $0, type: "core.note") } }
 
+    private func plan(_ named: [String], takes: [DeletePreview.Taken], count: Int, cut: Bool = false) -> DeletePlan {
+        var entries = named.map { DeletePlan.Entry(id: $0, type: "core.note") }
+        entries[0].takes = takes
+        entries[0].isCut = cut
+        return DeletePlan(entries: entries, count: count)
+    }
+
     @Test func anItemTwoNamedItemsShareIsListedOnceAndANamedItemIsNeverAmongTheOthers() {
         let sum = DeletePreview(
             named: ["a", "b", "c"],
-            parts: [
-                .init(namedCount: 2, takes: taken("x", "y", "x"), count: 4, truncated: false),
-                .init(namedCount: 1, takes: taken("y", "z", "a"), count: 4, truncated: false),
+            plans: [
+                plan(["a", "b"], takes: taken("x", "y", "x"), count: 4),
+                plan(["c"], takes: taken("y", "z", "a"), count: 4),
             ])
         #expect(sum.taken.map(\.id) == ["x", "y", "z"])
         #expect(sum.othersCount == 3)
@@ -129,8 +136,7 @@ struct DeletePreviewSumTests {
     }
 
     @Test func onePreviewCutShortStillCountsExactly() {
-        let sum = DeletePreview(
-            named: ["a"], parts: [.init(namedCount: 1, takes: taken("x", "y"), count: 251, truncated: true)])
+        let sum = DeletePreview(named: ["a"], plans: [plan(["a"], takes: taken("x", "y"), count: 251, cut: true)])
         #expect(sum.othersCount == 250)
         #expect(!sum.takenIsWhole)
         #expect(sum.countIsExact)
@@ -139,16 +145,13 @@ struct DeletePreviewSumTests {
     @Test func severalPreviewsWithOneCutShortGiveTheMostThereCanBe() {
         let sum = DeletePreview(
             named: ["a", "b"],
-            parts: [
-                .init(namedCount: 1, takes: taken("x"), count: 201, truncated: true),
-                .init(namedCount: 1, takes: taken("x"), count: 2, truncated: false),
-            ])
+            plans: [plan(["a"], takes: taken("x"), count: 201, cut: true), plan(["b"], takes: taken("x"), count: 2)])
         #expect(sum.othersCount == 201)
         #expect(!sum.countIsExact)
     }
 
     @Test func aDeleteThatTakesNothingElseHasNoOthers() {
-        let sum = DeletePreview(named: ["a"], parts: [.init(namedCount: 1, takes: [], count: 1, truncated: false)])
+        let sum = DeletePreview(named: ["a"], plans: [plan(["a"], takes: [], count: 1)])
         #expect(sum.othersCount == 0)
         #expect(sum.taken.isEmpty)
     }

@@ -117,14 +117,14 @@ public struct DeletePreview: Hashable, Sendable {
     ///
     /// When `false` it is the most there can be.
     public var countIsExact: Bool
-    /// The package's own previews, which bind the delete to what the server read.
+    /// The server's previews, at most 20 named items each, which bind the delete to what the server read.
     ///
     /// The shell passes them back unchanged.
-    public var plans: [TrashPreview]
+    public var plans: [DeletePlan]
 
     public init(
         named: [String], taken: [Taken] = [], takenIsWhole: Bool = true, othersCount: Int? = nil,
-        countIsExact: Bool = true, plans: [TrashPreview] = []
+        countIsExact: Bool = true, plans: [DeletePlan] = []
     ) {
         self.named = named
         self.taken = taken
@@ -134,43 +134,75 @@ public struct DeletePreview: Hashable, Sendable {
         self.plans = plans
     }
 
-    /// What one of the package's previews holds, in the terms the sum is made from.
-    struct Part: Hashable, Sendable {
-        /// How many of the named items this preview covers.
-        var namedCount: Int
-        /// What goes with them, as far as the server listed it.
-        var takes: [Taken]
-        /// How many distinct items go, the named ones included.
-        var count: Int
-        /// Whether the server cut `takes` short.
-        var truncated: Bool
-    }
-
-    /// Sums the package's previews of `named`, which Marfa reads for at most 20 items at a time.
-    public init(named: [String], plans: [TrashPreview]) {
-        let parts = plans.map { plan in
-            Part(
-                namedCount: plan.items.count,
-                takes: plan.items.flatMap { $0.takes.map { Taken(id: $0.id, type: $0.type) } },
-                count: Int(clamping: plan.count), truncated: plan.items.contains(where: \.truncated))
-        }
-        self.init(named: named, parts: parts, plans: plans)
-    }
-
     /// Sums previews so that an item is listed once, and never a named item among what goes with the others.
     ///
     /// Where a preview was cut short, its count stands for what it does not list. Two cut previews can count one item
     /// twice, so their sum is the most there can be.
-    init(named: [String], parts: [Part], plans: [TrashPreview] = []) {
+    public init(named: [String], plans: [DeletePlan]) {
         let isNamed = Set(named)
         var seen: Set<String> = []
-        let taken = parts.flatMap(\.takes).filter { !isNamed.contains($0.id) && seen.insert($0.id).inserted }
-        let whole = !parts.contains(where: \.truncated)
-        let others = whole ? taken.count : parts.reduce(0) { $0 + max(0, $1.count - $1.namedCount) }
+        let taken = plans.flatMap(\.takes).filter { !isNamed.contains($0.id) && seen.insert($0.id).inserted }
+        let whole = !plans.contains(where: \.isCut)
+        let others = whole ? taken.count : plans.reduce(0) { $0 + max(0, $1.count - $1.entries.count) }
         self.init(
             named: named, taken: taken, takenIsWhole: whole, othersCount: others,
-            countIsExact: whole || parts.count == 1, plans: plans)
+            countIsExact: whole || plans.count == 1, plans: plans)
     }
+
+    /// Every item the person was shown going, where ``takenIsWhole``: the named items and what goes with them.
+    public var shownIDs: Set<String> { Set(named).union(taken.map(\.id)) }
+}
+
+/// What trashing at most 20 named items takes, as the server read it in one preview.
+public struct DeletePlan: Hashable, Sendable {
+    /// What goes with one named item.
+    public struct Entry: Hashable, Sendable {
+        public var id: String
+        /// The identifier of the item's type, such as `core.note`.
+        public var type: String
+        /// What goes with the item, as far as the server listed it, never the item itself.
+        public var takes: [DeletePreview.Taken]
+        /// How many items go for this one, the item itself included.
+        public var count: Int
+        /// Whether the server cut ``takes`` short.
+        public var isCut: Bool
+
+        public init(id: String, type: String, takes: [DeletePreview.Taken] = [], count: Int? = nil, isCut: Bool = false)
+        {
+            self.id = id
+            self.type = type
+            self.takes = takes
+            self.count = count ?? takes.count + 1
+            self.isCut = isCut
+        }
+    }
+
+    /// Each named item once, in the order named.
+    public var entries: [Entry]
+    /// How many distinct items go, the named ones included.
+    public var count: Int
+    /// The package's preview this plan was read from, which a trash must name; `nil` for a plan made in a test.
+    public var preview: TrashPreview?
+
+    public init(entries: [Entry], count: Int? = nil, preview: TrashPreview? = nil) {
+        self.entries = entries
+        self.count = count ?? Set(entries.flatMap { [$0.id] + $0.takes.map(\.id) }).count
+        self.preview = preview
+    }
+
+    public init(_ preview: TrashPreview) {
+        self.init(
+            entries: preview.items.map { entry in
+                Entry(
+                    id: entry.id, type: entry.type, takes: entry.takes.map { .init(id: $0.id, type: $0.type) },
+                    count: Int(clamping: entry.count), isCut: entry.truncated)
+            },
+            count: Int(clamping: preview.count), preview: preview)
+    }
+
+    public var named: [String] { entries.map(\.id) }
+    public var takes: [DeletePreview.Taken] { entries.flatMap(\.takes) }
+    public var isCut: Bool { entries.contains(where: \.isCut) }
 }
 
 /// What became of an action on several items.

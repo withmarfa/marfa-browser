@@ -39,12 +39,63 @@ final class ScriptedServer: ServerItems {
         purged.append(Purge(id: id, version: version))
     }
 
-    func previewTrash(ids: [String]) async throws -> TrashPreview {
+    // The trash, as the server answers it.
+
+    /// Each item's children, which a trash takes with it.
+    var children: [String: [String]] = [:]
+    /// Items with a write still waiting to be sent, which the package refuses a trash of.
+    var waiting: Set<String> = []
+    /// Whether sending the waiting writes clears them.
+    var sendClears = true
+    /// What else changes when the waiting writes are sent, such as a child added on another device.
+    var onSend: (() -> Void)?
+    /// Items deleted for good elsewhere.
+    var gone: Set<String> = []
+    var offline = false
+
+    private(set) var inBin: Set<String> = []
+    private(set) var trashed: [[String]] = []
+    private(set) var sends = 0
+
+    func previewTrash(ids: [String]) async throws -> DeletePlan {
         previewed.append(ids)
-        throw MarfaError.noConnection(message: "The server cannot be reached.")
+        if offline { throw MarfaError.noConnection(message: "The server cannot be reached.") }
+        return try plan(for: ids)
     }
 
-    func trash(_ preview: TrashPreview) async throws {}
+    func trash(_ plan: DeletePlan) async throws {
+        let all = plan.named + plan.takes.map(\.id)
+        if all.contains(where: waiting.contains) {
+            throw MarfaError.validation(
+                code: "writes_waiting", message: "A write waits.", details: nil, server: nil)
+        }
+        guard try self.plan(for: plan.named) == plan else {
+            throw MarfaError.trashPlanChanged(message: "The plan changed.", server: nil)
+        }
+        inBin.formUnion(all)
+        trashed.append(plan.named)
+    }
+
+    func sendWaitingWrites() async throws {
+        sends += 1
+        if sendClears { waiting = [] }
+        onSend?()
+    }
+
+    private func plan(for ids: [String]) throws -> DeletePlan {
+        if let missing = ids.first(where: { inBin.contains($0) || gone.contains($0) }) {
+            throw MarfaError.notFound(code: "item_not_found", message: "No item \(missing).", server: nil)
+        }
+        return DeletePlan(
+            entries: ids.map { id in
+                DeletePlan.Entry(
+                    id: id, type: "core.note", takes: descendants(of: id).map { .init(id: $0, type: "core.note") })
+            })
+    }
+
+    private func descendants(of id: String) -> [String] {
+        (children[id] ?? []).filter { !inBin.contains($0) && !gone.contains($0) }.flatMap { [$0] + descendants(of: $0) }
+    }
 }
 
 enum Fixtures {
@@ -219,10 +270,52 @@ struct DeletePreviewTests {
 
     @Test func aPreviewTheServerCannotGiveIsAnErrorAndChangesNothing() async throws {
         let rig = try Rig(items: [Fixtures.item("a")])
+        rig.server.offline = true
         await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ["a"]) }
         #expect(rig.server.previewed == [["a"]])
         #expect(rig.fake.writes.isEmpty)
         #expect(try await rig.fake.copy.items.get("a")?.state == .active)
+    }
+}
+
+/// A delete of more items than one preview names, made of groups the server previews and trashes one at a time.
+struct GroupedDeleteTests {
+    private let ids = (0..<25).map { "i\($0)" }
+
+    private func deleted(_ rig: Rig, change: () -> Void = {}) async throws -> BatchResult {
+        let preview = try await rig.backend.deletePreview(of: ids)
+        change()
+        return await rig.backend.delete(preview)
+    }
+
+    @Test func aChildNamedInALaterGroupGoesWithItsParentAndNothingFails() async throws {
+        let rig = try Rig()
+        rig.server.children = ["i0": ["i24"]]
+        let result = try await deleted(rig)
+        #expect(result.failures == [])
+        #expect(rig.server.inBin == Set(ids))
+    }
+
+    @Test func aParentNamedInALaterGroupGoesAfterItsChildAndNothingFails() async throws {
+        let rig = try Rig()
+        rig.server.children = ["i24": ["i0"]]
+        let result = try await deleted(rig)
+        #expect(result.failures == [])
+        #expect(rig.server.inBin == Set(ids))
+    }
+
+    @Test func anItemThatNowTakesMoreThanWasShownStaysAndTheOthersGo() async throws {
+        let rig = try Rig()
+        let result = try await deleted(rig) { rig.server.children = ["i22": ["new"]] }
+        #expect(result.failures.map(\.id) == ["i22"])
+        #expect(rig.server.inBin == Set(ids).subtracting(["i22"]))
+    }
+
+    @Test func anItemDeletedElsewhereIsNamedAndTheOthersInItsGroupStillGo() async throws {
+        let rig = try Rig()
+        let result = try await deleted(rig) { rig.server.gone = ["i3"] }
+        #expect(result.failures.map(\.id) == ["i3"])
+        #expect(rig.server.inBin == Set(ids).subtracting(["i3"]))
     }
 }
 

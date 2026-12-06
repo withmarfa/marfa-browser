@@ -12,8 +12,8 @@ import UniformTypeIdentifiers
 protocol ServerItems {
     func bin(after cursor: String?, limit: Int) async throws -> BinPage
     func purge(_ id: String, version: Int64?) async throws
-    func previewTrash(ids: [String]) async throws -> TrashPreview
-    func trash(_ preview: TrashPreview) async throws
+    func previewTrash(ids: [String]) async throws -> DeletePlan
+    func trash(_ plan: DeletePlan) async throws
 }
 
 /// The server-only calls of a working copy.
@@ -28,11 +28,14 @@ struct CopyServerItems: ServerItems {
         try await items.purge(id, version: version)
     }
 
-    func previewTrash(ids: [String]) async throws -> TrashPreview {
-        try await items.previewTrash(ids: ids)
+    func previewTrash(ids: [String]) async throws -> DeletePlan {
+        DeletePlan(try await items.previewTrash(ids: ids))
     }
 
-    func trash(_ preview: TrashPreview) async throws {
+    func trash(_ plan: DeletePlan) async throws {
+        guard let preview = plan.preview else {
+            throw MarfaError.invalid(message: "A trash names a preview the server gave.")
+        }
         _ = try await items.trash(preview)
     }
 }
@@ -147,7 +150,7 @@ final class MarfaShellBackend: ShellBackend {
 
     func deletePreview(of ids: [String]) async throws -> DeletePreview {
         let chunks = Self.previewChunks(of: ids)
-        var plans: [TrashPreview] = []
+        var plans: [DeletePlan] = []
         for chunk in chunks { plans.append(try await server.previewTrash(ids: chunk)) }
         return DeletePreview(named: chunks.flatMap { $0 }, plans: plans)
     }
@@ -161,28 +164,129 @@ final class MarfaShellBackend: ShellBackend {
         }
     }
 
-    /// Moves to the Bin what each of the package's previews showed, all of a preview or none of it.
+    /// Moves to the Bin what the person was shown, one group of at most 20 named items at a time.
     ///
-    /// The server refuses a previewed trash while a write to one of its items still waits to be sent, such as an edit
-    /// made a moment ago. Those items are deleted one at a time through the queue instead, which sends each delete after
-    /// the write it waits on.
+    /// A group goes as the server previewed it while nothing has changed. When an earlier group took some of its items,
+    /// or the server says it changed, the group is previewed again, and an item goes only while what it takes stays
+    /// within what the person was shown. An item that fails never holds back the others.
     func delete(_ preview: DeletePreview) async -> BatchResult {
+        var run = DeleteRun(shown: preview)
+        for group in preview.plans { await trash(group, in: &run) }
+        return BatchResult(failures: run.failures)
+    }
+
+    /// What a delete has done so far.
+    struct DeleteRun {
+        let shown: DeletePreview
+        /// Every item the person was shown going, or `nil` where the server cut the list short and they were shown a
+        /// count.
+        let shownIDs: Set<String>?
+        /// What the delete has moved to the Bin, as far as the server listed it.
+        var binned: Set<String> = []
         var failures: [BatchResult.Failure] = []
-        for plan in preview.plans {
-            let ids = plan.items.map(\.id)
+
+        init(shown: DeletePreview) {
+            self.shown = shown
+            shownIDs = shown.takenIsWhole ? shown.shownIDs : nil
+        }
+
+        mutating func fail(_ ids: [String], _ reason: String) {
+            failures += ids.map { .init(id: $0, reason: reason) }
+        }
+    }
+
+    /// How many times a group is previewed again before its items are said to have changed.
+    private static let attempts = 4
+
+    private func trash(_ group: DeletePlan, in run: inout DeleteRun) async {
+        var names = group.named.filter { !run.binned.contains($0) }
+        let untouched = names.count == group.entries.count && !group.takes.contains { run.binned.contains($0.id) }
+        var plan = untouched ? group : nil
+        for _ in 0..<Self.attempts {
+            guard !names.isEmpty else { return }
             do {
-                try await server.trash(plan)
-            } catch MarfaError.validation(code: "writes_waiting", _, _, _) {
-                failures += await apply(.moveToBin, to: ids).failures
+                let current: DeletePlan
+                if let plan {
+                    current = plan
+                } else {
+                    current = try await server.previewTrash(ids: names)
+                    let changed = current.entries.filter { !Self.isShown($0, in: run, group: group) }.map(\.id)
+                    if !changed.isEmpty {
+                        run.fail(changed, Self.changedReason)
+                        names.removeAll { changed.contains($0) }
+                        continue
+                    }
+                }
+                try await server.trash(current)
+                run.binned.formUnion(current.named + current.takes.map(\.id))
+                return
             } catch MarfaError.trashPlanChanged {
-                let reason = String(localized: "These items changed. Delete them again to see what goes now.")
-                failures += ids.map { .init(id: $0, reason: reason) }
+                plan = nil
+            } catch MarfaError.validation(code: "writes_waiting", _, _, _) {
+                run.failures += await apply(.moveToBin, to: names).failures
+                return
+            } catch let error where Self.refusesSomeItems(error) {
+                plan = nil
+                names = await stillHere(names, in: &run)
             } catch {
-                failures += ids.map { .init(id: $0, reason: Self.reason(error)) }
+                run.fail(names, Self.reason(error))
+                return
             }
         }
-        return BatchResult(failures: failures)
+        run.fail(names, Self.changedReason)
     }
+
+    /// Whether what a fresh preview says goes with an item stays within what the person was shown.
+    ///
+    /// Where they were shown every item that goes, each must be among them. Where they were shown a count, the item
+    /// must take no more than it did.
+    static func isShown(_ entry: DeletePlan.Entry, in run: DeleteRun, group: DeletePlan) -> Bool {
+        if let shown = run.shownIDs {
+            return !entry.isCut && entry.takes.allSatisfy { shown.contains($0.id) }
+        }
+        guard let before = group.entries.first(where: { $0.id == entry.id }) else { return false }
+        return entry.count <= before.count
+    }
+
+    /// The items of `ids` that can still be deleted, each previewed alone.
+    ///
+    /// The others are failures, except an item the Bin already holds, which is where the delete would put it.
+    private func stillHere(_ ids: [String], in run: inout DeleteRun) async -> [String] {
+        var here: [String] = []
+        for id in ids {
+            do {
+                _ = try await server.previewTrash(ids: [id])
+                here.append(id)
+            } catch MarfaError.notFound {
+                if await !isInBin(id) { run.fail([id], Self.goneReason) }
+            } catch {
+                run.fail([id], Self.reason(error))
+            }
+        }
+        return here
+    }
+
+    private func isInBin(_ id: String) async -> Bool {
+        var filters = ListFilters(states: [.trashed])
+        filters.filter = "id eq \"\(id)\""
+        return (try? await copy.items.list(filters).rows.isEmpty) == false
+    }
+
+    /// Whether the server refused a group for something about one of its items, such as one deleted elsewhere, rather
+    /// than for the whole request.
+    private static func refusesSomeItems(_ error: any Error) -> Bool {
+        switch error as? MarfaError {
+        case .notFound, .forbidden, .itemBeingRemoved: true
+        case .validation(let code, _, _, _): code != "writes_waiting"
+        default: false
+        }
+    }
+
+    private static var changedReason: String {
+        String(localized: "This item changed since you chose to delete it. Delete it again to see what goes now.")
+    }
+
+    private static var goneReason: String { String(localized: "The item is no longer here.") }
 
     /// Deletes items in the Bin for good.
     ///
