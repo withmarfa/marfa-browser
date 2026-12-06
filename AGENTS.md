@@ -18,7 +18,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | Path | What it holds |
 | --- | --- |
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
-| `AppTests/` | The tests of what the app target itself holds, such as the shell's backend adapter until it moves into `MarfaConnection`. The `MarfaBrowserTests` target compiles the files it tests itself, so the tests run without the app. To test another file of `App/`, add it to that target's membership exceptions for the `App` folder in the project. |
+| `AppTests/` | The tests of what the app target itself holds, such as the shell's backend adapter until it moves into `MarfaConnection`. The `MarfaBrowserTests` target compiles the files it tests itself, so the tests run without the app. To test another file of `App/`, add it to that target's membership exceptions for the `App` folder in the project. `LiveServerTests` runs only when its environment names a test Marfa, because the package's fake copy cannot preview a delete, trash or purge. |
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `UnsavedText`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing` and `ItemDocument` over the package's `LiveList` and `WorkingCopy`. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
