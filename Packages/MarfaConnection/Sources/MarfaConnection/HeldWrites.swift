@@ -10,16 +10,21 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
         case waiting
         /// The Marfa did not accept the sign-in, so it goes once the person signs in again.
         case waitingForSignIn
-        /// The Marfa refused it, so it will not be sent.
+        /// The sign-in lacks the permission the write needs. The write goes with each send and the Marfa refuses it
+        /// until the sign-in has that permission; signing in again with the same permissions does not change that.
+        case needsPermission(MissingGrant)
+        /// The Marfa refused it, so it is not sent again.
         case refused
-        /// It is set aside, and will not be sent unless something outside the queue changes.
+        /// The copy set it aside, so it is not sent again unless it is released, which this app does not do.
         case held
+        /// It cannot go without the write `id`, which will not be sent, so it will not be sent either.
+        case waitingOn(String)
 
-        /// Whether the write will still be sent without the person changing it.
+        /// Whether the write will still be sent without anyone changing it or the sign-in's permissions.
         public var willSend: Bool {
             switch self {
             case .waiting, .waitingForSignIn: true
-            case .refused, .held: false
+            case .needsPermission, .refused, .held, .waitingOn: false
             }
         }
     }
@@ -29,17 +34,53 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
     public let kind: WriteKind
     public let standing: Standing
 
-    init(_ write: QueuedWrite) {
-        id = write.id
-        itemID = write.itemId
-        kind = write.kind
-        standing =
-            switch write.verdict {
-            case nil: .waiting
-            case .blocked(.credentialRefused, _)?: .waitingForSignIn
-            case .refused?: .refused
-            default: .held
+    public init(id: String, itemID: String?, kind: WriteKind, standing: Standing) {
+        self.id = id
+        self.itemID = itemID
+        self.kind = kind
+        self.standing = standing
+    }
+
+    /// The writes in `queue` that the Marfa has not taken, each standing as the queue around it decides.
+    ///
+    /// A write that cannot go without one that will not be sent waits on it for ever, whatever its own answer says, so
+    /// it stands as waiting on that write. A write that can only go after a sign-in waits for the sign-in too.
+    static func unsent(in queue: [QueuedWrite]) -> [HeldWrite] {
+        let unsent = queue.filter(isUnsent)
+        let own = Dictionary(unsent.map { ($0.id, standing(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        let dependsOn = Dictionary(unsent.map { ($0.id, $0.dependsOn) }, uniquingKeysWith: { first, _ in first })
+
+        func resolved(_ id: String, _ seen: Set<String>) -> Standing? {
+            guard let standing = own[id] else { return nil }
+            guard standing.willSend else { return standing }
+            var result = standing
+            for waited in dependsOn[id] ?? [] where !seen.contains(waited) {
+                switch resolved(waited, seen.union([id])) {
+                case nil, .waiting?: continue
+                case .waitingForSignIn?: result = .waitingForSignIn
+                case .needsPermission?, .refused?, .held?: return .waitingOn(waited)
+                case .waitingOn(let root)?: return .waitingOn(root)
+                }
             }
+            return result
+        }
+
+        return unsent.map { write in
+            HeldWrite(
+                id: write.id, itemID: write.itemId, kind: write.kind,
+                standing: resolved(write.id, []) ?? standing(of: write))
+        }
+    }
+
+    /// Where `write` stands by its own answer alone.
+    static func standing(of write: QueuedWrite) -> Standing {
+        switch write.verdict {
+        case nil: .waiting
+        case .blocked(.credentialRefused, let refusal)?:
+            if let grant = refusal?.grant { .needsPermission(grant) } else { .waitingForSignIn }
+        case .refused?: .refused
+        default: .held
+        }
     }
 
     /// Whether the Marfa has not taken `write`: no answer yet, or an answer that left it unsent.
@@ -53,8 +94,8 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
 
 /// What to ask the person before signing out of a Marfa whose copy holds writes the Marfa has not taken.
 ///
-/// It separates the writes that will still be sent from those that never will, offers only the choices that apply,
-/// and says so in words for the person to read.
+/// It separates the writes that will still be sent from those that will not, offers only the choices that apply, and
+/// says in words for the person to read exactly what each choice does.
 public struct SignOutQuestion: Sendable, Hashable {
     /// Every write the Marfa has not taken.
     public let writes: [HeldWrite]
@@ -66,46 +107,89 @@ public struct SignOutQuestion: Sendable, Hashable {
     /// The writes that will still be sent: now, or once the person signs in again.
     public var willSend: [HeldWrite] { writes.filter(\.standing.willSend) }
 
-    /// The writes that will never be sent as they are: refused or set aside.
+    /// The writes that will not be sent as they are.
     public var neverSends: [HeldWrite] { writes.filter { !$0.standing.willSend } }
+
+    /// The writes Discard Changes takes out: those the Marfa refused, those the copy set aside, and those that cannot
+    /// go without one of them.
+    ///
+    /// A write that needs a permission stays, since the copy cannot take it out, and so does a write waiting on it.
+    public var discards: [HeldWrite] {
+        let removable = Set(writes.filter { Self.isRemovable($0.standing) }.map(\.id))
+        return writes.filter { write in
+            if case .waitingOn(let root) = write.standing { return removable.contains(root) }
+            return removable.contains(write.id)
+        }
+    }
+
+    private static func isRemovable(_ standing: HeldWrite.Standing) -> Bool {
+        switch standing {
+        case .refused, .held: true
+        case .waiting, .waitingForSignIn, .needsPermission, .waitingOn: false
+        }
+    }
 
     /// The choices that apply, in the order to show them.
     ///
-    /// Sending is offered only for writes that a send can carry, and discarding only for writes that will never be sent.
+    /// Sending is offered only for writes that a send can carry, and discarding only for writes it can take out.
     public var choices: [UnsentChoice] {
         var choices: [UnsentChoice] = []
         if writes.contains(where: { $0.standing == .waiting }) { choices.append(.sendFirst) }
         choices.append(.keepCopy)
-        if !neverSends.isEmpty { choices.append(.discard) }
+        if !discards.isEmpty { choices.append(.discard) }
         choices.append(.stay)
         return choices
     }
 
     public var title: String { "Some changes have not been sent" }
 
+    /// What each kind of unsent write is, then what Keep on This Mac and Discard Changes do with them.
     public var message: String {
-        let waiting = writes.count { $0.standing == .waiting }
-        let forSignIn = writes.count { $0.standing == .waitingForSignIn }
-        let never = neverSends.count
         var sentences: [String] = []
+        let waiting = writes.count { $0.standing == .waiting }
         if waiting > 0 {
-            sentences.append(
-                "\(Self.changes(waiting).capitalizedFirst) \(Self.have(waiting)) not reached your Marfa yet.")
+            sentences.append("\(Self.changes(waiting).capitalizedFirst) \(Self.have(waiting)) not reached your Marfa yet.")
         }
+        let forSignIn = writes.count { $0.standing == .waitingForSignIn }
         if forSignIn > 0 {
             sentences.append(
-                "\(Self.changes(forSignIn).capitalizedFirst) will be sent once you sign in to your Marfa again.")
+                "\(Self.changes(forSignIn).capitalizedFirst) can be sent only after you sign in to this Marfa again.")
         }
-        if never > 0 {
-            let they = never == 1 ? "it" : "they"
-            sentences.append("Your Marfa did not take \(Self.changes(never)), and \(they) will not be sent.")
+        let permission = writes.compactMap { write -> MissingGrant? in
+            if case .needsPermission(let grant) = write.standing { grant } else { nil }
+        }
+        if !permission.isEmpty {
+            let missing = Self.list(Array(Set(permission.map(Self.words))).sorted())
+            sentences.append(
+                "Your sign-in does not allow \(missing), so your Marfa does not accept "
+                    + "\(Self.changes(permission.count)).")
+        }
+        let refused = writes.count { $0.standing == .refused }
+        if refused > 0 {
+            sentences.append("Your Marfa refused \(Self.changes(refused)), so this Mac will not send \(Self.them(refused)).")
+        }
+        let held = writes.count { $0.standing == .held }
+        if held > 0 {
+            sentences.append("This Mac set aside \(Self.changes(held)) and will not send \(Self.them(held)).")
+        }
+        let behind = writes.count {
+            if case .waitingOn = $0.standing { true } else { false }
+        }
+        if behind > 0 {
+            sentences.append(
+                "\(Self.changes(behind).capitalizedFirst) \(Self.depend(behind)) on changes that will not be sent, "
+                    + "so this Mac will not send \(Self.them(behind)) either.")
         }
         if !willSend.isEmpty {
-            sentences.append("Changes kept on this Mac are sent the next time you sign in to this Marfa.")
-        }
-        if never > 0 {
             sentences.append(
-                "Discarding removes only the \(never == 1 ? "change" : "changes") that will not be sent.")
+                "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa "
+                    + "again.")
+        }
+        let discards = discards.count
+        if discards > 0 {
+            let kept = writes.count - discards
+            let rest = kept > 0 ? " and keeps the other \(kept == 1 ? "one" : String(kept)) on this Mac" : ""
+            sentences.append("Discard Changes removes \(Self.changes(discards)) that will not be sent\(rest).")
         }
         return sentences.joined(separator: " ")
     }
@@ -116,6 +200,31 @@ public struct SignOutQuestion: Sendable, Hashable {
 
     private static func have(_ count: Int) -> String {
         count == 1 ? "has" : "have"
+    }
+
+    private static func depend(_ count: Int) -> String {
+        count == 1 ? "depends" : "depend"
+    }
+
+    private static func them(_ count: Int) -> String {
+        count == 1 ? "it" : "them"
+    }
+
+    static func words(for grant: MissingGrant) -> String {
+        let verb = grant.level == .read ? "reading" : "changing"
+        switch grant.kind {
+        case .type: return "\(verb) items of type \(grant.name)"
+        case .edgeType: return "\(verb) links of type \(grant.name)"
+        case .extension: return "\(verb) \(grant.name) data"
+        }
+    }
+
+    private static func list(_ parts: [String]) -> String {
+        switch parts.count {
+        case 0: ""
+        case 1: parts[0]
+        default: parts.dropLast().joined(separator: ", ") + " or " + (parts.last ?? "")
+        }
     }
 }
 
@@ -129,9 +238,9 @@ extension String {
 public enum UnsentChoice: Sendable, Hashable {
     /// Send them now, then ask again about any the Marfa did not take.
     case sendFirst
-    /// Sign out and leave them in the copy, where they wait for the next sign-in to this Marfa.
+    /// Sign out and leave them in the copy, where those that can still be sent go after the next sign-in to this Marfa.
     case keepCopy
-    /// Take out the writes that will never be sent, keep the rest in the copy, and sign out.
+    /// Take out the writes ``SignOutQuestion/discards`` names, keep the rest in the copy, and sign out.
     case discard
     /// Do not sign out.
     case stay
@@ -161,15 +270,24 @@ public enum StayReason: Sendable, Hashable {
     case textNotKept(FlushReport)
     /// The person chose to stay.
     case chose
+    /// The person chose to discard, and the copy would not let go of this many of those writes, which it still holds.
+    case notDiscarded(Int)
     /// The queue could not be read or emptied as asked, so nothing was dropped. The words say why.
     case failed(String)
 
     /// What to tell the person, or `nil` when they chose to stay and need not be told.
     public var words: String? {
         switch self {
-        case .textNotKept(let report): report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
-        case .chose: nil
-        case .failed(let reason): reason
+        case .textNotKept(let report):
+            report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+        case .chose:
+            nil
+        case .notDiscarded(let count):
+            count == 1
+                ? "One change could not be discarded, so you are still signed in. It is still on this Mac."
+                : "\(count) changes could not be discarded, so you are still signed in. They are still on this Mac."
+        case .failed(let reason):
+            reason
         }
     }
 }

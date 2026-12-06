@@ -156,8 +156,9 @@ public final class Connection {
     /// Ends the sign-in, so the person has to sign in again, and never drops text or a write on the way.
     ///
     /// It asks every text field to save, then reads the writes the Marfa has not taken and, if there are any it has not
-    /// asked about, asks `decide` what to do: send them, keep them in the copy, discard those that will never be sent,
-    /// or stay signed in. It asks again after a send, and saves the text fields once more just before it closes the
+    /// asked about, asks `decide` what to do: send them, keep them in the copy, discard what
+    /// ``SignOutQuestion/discards`` names, or stay signed in. A discard the copy does not fully carry out keeps the person
+    /// signed in, and says so. It asks again after a send, and saves the text fields once more just before it closes the
     /// copy, so text typed while the person chose is kept. A field that cannot keep its text stops the sign-out.
     ///
     /// - Parameters:
@@ -186,7 +187,9 @@ public final class Connection {
                 case .keepCopy:
                     decided.formUnion(unsent.map(\.id))
                 case .discard:
-                    discarded += try await Self.discard(question.neverSends, in: copy)
+                    let outcome = try await Self.discard(question.discards, in: copy)
+                    discarded += outcome.taken
+                    guard outcome.left == 0 else { return .stayedSignedIn(.notDiscarded(outcome.left)) }
                     decided.formUnion(unsent.map(\.id))
                 }
             } catch {
@@ -208,25 +211,35 @@ public final class Connection {
 
     /// The writes the copy holds that the Marfa has not taken.
     static func unsent(in copy: WorkingCopy) async throws -> [HeldWrite] {
-        try await copy.queue.all().filter(HeldWrite.isUnsent).map(HeldWrite.init)
+        HeldWrite.unsent(in: try await copy.queue.all())
     }
 
-    /// Takes out the writes that will never be sent, and answers how many went.
+    /// Takes out `writes`, and answers how many went and how many of them the copy still holds.
     ///
-    /// One the package will not let go of stays in the copy.
-    private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> Int {
-        var gone = 0
-        for write in writes {
-            switch write.standing {
-            case .refused:
-                if try await copy.queue.discard(write.id) { gone += 1 }
-            case .held:
-                gone += try await copy.queue.withdraw(write.id).count
-            case .waiting, .waitingForSignIn:
-                break
-            }
+    /// Each write the copy set aside is withdrawn, which refuses the writes waiting on it; then every refused one is
+    /// discarded, a write waiting on another before the write it waits on. A withdraw that takes nothing is tried once
+    /// more, since the copy answers nothing when it changed while it read.
+    private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> (taken: Int, left: Int) {
+        let targets = Set(writes.map(\.id))
+        var taken = Set<String>()
+        for write in writes where write.standing == .held {
+            var withdrawn = try await copy.queue.withdraw(write.id)
+            if withdrawn.isEmpty { withdrawn = try await copy.queue.withdraw(write.id) }
+            taken.formUnion(withdrawn)
         }
-        return gone
+        var queue = try await copy.queue.all()
+        var progressed = true
+        while progressed {
+            progressed = false
+            for write in queue where targets.contains(write.id) && !taken.contains(write.id) {
+                guard case .refused? = write.verdict, try await copy.queue.discard(write.id) else { continue }
+                taken.insert(write.id)
+                progressed = true
+            }
+            queue = try await copy.queue.all()
+        }
+        let left = queue.count { targets.contains($0.id) }
+        return (taken.count, left)
     }
 
     /// Closes the copy and leaves the sign-in as it is.

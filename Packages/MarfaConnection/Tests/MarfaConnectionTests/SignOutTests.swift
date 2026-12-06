@@ -243,6 +243,145 @@ struct SignOutTests {
         #expect(result == .signedOut(kept: 1, discarded: 1))
     }
 
+    /// A copy holding an item made on this Mac whose create the Marfa set aside, and an edit of that item, which waits
+    /// on the create.
+    private func heldCreateWithEdit() async throws -> (fake: FakeCopy, create: String, edit: String) {
+        let fake = Fixtures.fake([])
+        fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .keySpent) : nil }
+        let create = try await fake.copy.items.create(Draft(type: "core.note", properties: ["title": .string("New")]))
+        let item = try #require(create.itemId)
+        let version = try await fake.copy.items.get(item)?.version ?? 0
+        let edit = try await fake.copy.items.update(
+            item, Edit(properties: ["body": .string("typed")], baseVersion: version))
+        _ = try await fake.copy.queue.drain()
+        let queue = try await fake.copy.queue.all()
+        #expect(queue.first { $0.id == edit.id }?.dependsOn == [create.id])
+        return (fake, create.id, edit.id)
+    }
+
+    @Test func aWriteWaitingOnOneThatWillNeverBeSentIsNotToldAsGoing() async throws {
+        let (fake, create, edit) = try await heldCreateWithEdit()
+        let connection = await open(fake)
+        var asked: SignOutQuestion?
+        _ = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return .stay
+        }
+        let question = try #require(asked)
+        #expect(question.willSend.isEmpty)
+        #expect(Set(question.neverSends.map(\.id)) == [create, edit])
+        #expect(!question.choices.contains(.sendFirst))
+        #expect(!question.message.contains("not reached your Marfa yet"))
+        #expect(question.message.contains("2 changes"))
+    }
+
+    @Test func discardingTakesTheWritesThatWaitOnADiscardedOneAsTheQuestionSaid() async throws {
+        let (fake, _, _) = try await heldCreateWithEdit()
+        let connection = await open(fake)
+        var asked: SignOutQuestion?
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return question.choices.contains(.discard) ? .discard : .stay
+        }
+        let question = try #require(asked)
+        #expect(question.neverSends.count == 2)
+        #expect(question.message.contains("Discard Changes removes 2 changes"))
+        #expect(question.discards.count == 2)
+        #expect(result == .signedOut(kept: 0, discarded: 2))
+    }
+
+    @Test func aWriteThatCouldNotBeDiscardedKeepsThePersonSignedInAndSaysSo() async throws {
+        let (fake, create, _) = try await heldCreateWithEdit()
+        let connection = await open(fake)
+        var rounds = 0
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in
+            rounds += 1
+            guard rounds == 1 else { return .stay }
+            // The write changes while the person chooses, so the copy no longer lets it go.
+            _ = try? await fake.copy.queue.release(create)
+            return .discard
+        }
+        guard case .stayedSignedIn(let reason) = result else {
+            Issue.record("The result was \(result).")
+            return
+        }
+        #expect(reason.words?.contains("could not be discarded") == true)
+        #expect(isOpen(connection))
+    }
+
+    @Test func aWriteRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
+        let refusal = Refusal(
+            reason: "forbidden", code: "forbidden", grant: MissingGrant(kind: .type, name: "core.note", level: .write))
+        fake.verdict = { _ in .blocked(reason: .credentialRefused, refusal: refusal) }
+        _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        let connection = await open(fake)
+        var asked: SignOutQuestion?
+        _ = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return .stay
+        }
+        let question = try #require(asked)
+        #expect(question.writes.first?.standing != .waitingForSignIn)
+        #expect(question.willSend.isEmpty)
+        #expect(!question.message.contains("sign in"))
+        #expect(question.message.contains("core.note"))
+    }
+
+    @Test func theQuestionSaysWhatEachKindOfChangeIsAndWhatEachChoiceDoes() {
+        let grant = MissingGrant(kind: .type, name: "core.task", level: .write)
+        let question = SignOutQuestion(writes: [
+            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
+            HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
+            HeldWrite(id: "w3", itemID: "c", kind: .createItem, standing: .held),
+            HeldWrite(id: "w4", itemID: "c", kind: .updateItem, standing: .waitingOn("w3")),
+            HeldWrite(id: "w5", itemID: "d", kind: .updateItem, standing: .needsPermission(grant)),
+            HeldWrite(id: "w6", itemID: "d", kind: .addTag, standing: .waitingOn("w5")),
+        ])
+        #expect(question.choices == [.sendFirst, .keepCopy, .discard, .stay])
+        #expect(question.discards.map(\.id) == ["w2", "w3", "w4"])
+        #expect(
+            question.message
+                == "One change has not reached your Marfa yet. "
+                + "Your sign-in does not allow changing items of type core.task, so your Marfa does not accept one "
+                + "change. Your Marfa refused one change, so this Mac will not send it. "
+                + "This Mac set aside one change and will not send it. "
+                + "2 changes depend on changes that will not be sent, so this Mac will not send them either. "
+                + "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa "
+                + "again. Discard Changes removes 3 changes that will not be sent and keeps the other 3 on this Mac.")
+    }
+
+    @Test func aWriteWaitingForASignInMakesTheWritesWaitingOnItWaitForTheSignInToo() throws {
+        let queue = [
+            QueuedWrite(
+                id: "create", kind: .createItem, itemId: "n", idempotencyKey: "k1",
+                verdict: .blocked(reason: .credentialRefused), queuedAt: "2026-12-06T00:00:00Z"),
+            QueuedWrite(
+                id: "edit", kind: .updateItem, itemId: "n", idempotencyKey: "k2", dependsOn: ["create"],
+                waiting: true, queuedAt: "2026-12-06T00:00:01Z"),
+        ]
+        let standings = HeldWrite.unsent(in: queue).map(\.standing)
+        #expect(standings == [.waitingForSignIn, .waitingForSignIn])
+    }
+
+    @Test func aWriteWaitingOnOneThatNeedsAPermissionIsNotOfferedForDiscard() throws {
+        let grant = MissingGrant(kind: .type, name: "core.note", level: .write)
+        let queue = [
+            QueuedWrite(
+                id: "create", kind: .createItem, itemId: "n", idempotencyKey: "k1",
+                verdict: .blocked(reason: .credentialRefused, refusal: Refusal(reason: "forbidden", grant: grant)),
+                queuedAt: "2026-12-06T00:00:00Z"),
+            QueuedWrite(
+                id: "edit", kind: .updateItem, itemId: "n", idempotencyKey: "k2", dependsOn: ["create"],
+                waiting: true, queuedAt: "2026-12-06T00:00:01Z"),
+        ]
+        let question = SignOutQuestion(writes: HeldWrite.unsent(in: queue))
+        #expect(question.writes.map(\.standing) == [.needsPermission(grant), .waitingOn("create")])
+        #expect(question.discards.isEmpty)
+        #expect(question.choices == [.keepCopy, .stay])
+    }
+
     @Test func aQueueThatCannotBeReadStopsTheSignOut() async throws {
         let fake = Fixtures.fake([])
         let connection = await open(fake)
