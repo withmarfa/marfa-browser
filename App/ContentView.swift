@@ -22,6 +22,53 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 320)
+        .modifier(SignOutDialog(prompt: root.signOutPrompt))
+    }
+}
+
+/// Shows the question a sign-out waits on, and why a sign-out did not happen, when this window holds them.
+///
+/// Closing the window that holds the question answers it as Cancel does.
+private struct SignOutDialog: ViewModifier {
+    let prompt: SignOutPrompt
+    @State private var window = UUID()
+    @Environment(\.appearsActive) private var appearsActive
+
+    func body(content: Content) -> some View {
+        let round = prompt.round
+        let holds = prompt.holder == window
+        content
+            .confirmationDialog(
+                prompt.question?.title ?? "",
+                isPresented: Binding(
+                    get: { holds && prompt.question != nil },
+                    set: { if !$0 { prompt.dismiss(round: round, window: window) } }),
+                presenting: prompt.question
+            ) { question in
+                ForEach(question.choices, id: \.self) { choice in
+                    Button(choice.title, role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil) {
+                        prompt.answer(choice)
+                    }
+                }
+            } message: { question in
+                Text(question.message)
+            }
+            .alert(
+                SignOutPrompt.noticeTitle,
+                isPresented: Binding(
+                    get: { holds && prompt.question == nil && prompt.notice != nil },
+                    set: { if !$0 { prompt.dismissNotice() } }),
+                presenting: prompt.notice
+            ) { _ in
+                Button("OK") {}
+            } message: { notice in
+                Text(notice)
+            }
+            .onAppear { prompt.windowAppeared(window) }
+            .onChange(of: appearsActive) { _, active in
+                if active { prompt.windowActivated(window) }
+            }
+            .onDisappear { prompt.windowClosed(window) }
     }
 }
 

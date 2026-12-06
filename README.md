@@ -36,6 +36,19 @@ A Release build asks for the address of a Marfa and signs in with your browser. 
 the app can look after your whole Marfa. The browser returns to the app through the `com.withmarfa.browser` URL scheme.
 The app also opens `marfa://` links.
 
+Signing out never drops a change. The app saves every text field first, then looks for changes your Marfa has not taken.
+If there are any, it asks what to do with them and says how many of each kind there are. You can send the ones still
+waiting, or keep them all on this Mac, where the ones that can still be sent go after you sign in again. You can also
+discard the ones that will never be sent: those your Marfa refused, those the app set aside, and those that depend on
+one of them. A change your sign-in lacks the permission for stays on this Mac. If discarding leaves a change in a state
+the app didn't describe, such as a change that can now be sent, or discards nothing, the app asks again and says what is
+left. Discarding a change can free another one to be sent, such as an edit of an item whose creation already reached
+your Marfa. If the app sends a change you chose to discard before it checks what is left, it asks again and says how
+many reached your Marfa, as long as it still holds your Marfa's answer to them. The question appears in the window you used last, or in an alert of its own when no window is open. Closing that
+window counts as staying signed in, and the app says so. If signing out doesn't happen for any reason you didn't choose,
+the app tells you why. The app saves every text field again just before it signs out, so text you type while you choose
+is kept.
+
 ## Releases
 
 A release is a git tag. Pushing a `v*` tag on `main` runs the release workflow, which signs the app with a Developer ID,

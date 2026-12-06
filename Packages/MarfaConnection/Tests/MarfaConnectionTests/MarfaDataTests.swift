@@ -2,37 +2,271 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Synchronization
 import Testing
 
 @testable import MarfaConnection
 
+/// How many items the copy was asked to name, which is how many rows were read for display.
+private final class NamedItems: Sendable {
+    private let ids = Mutex<[String]>([])
+
+    var count: Int { ids.withLock { $0.count } }
+    var all: [String] { ids.withLock { $0 } }
+
+    func answer(_ input: ItemDisplayInput) -> ItemDisplay {
+        ids.withLock { $0.append(input.id ?? "") }
+        let title = input.properties["title"]?.string
+        return ItemDisplay(name: title.map { "Name: \($0)" }, preview: nil)
+    }
+}
+
 @MainActor
 struct MarfaDataTests {
-    @Test func aRowTakesItsFieldsFromTheItem() {
-        let item = Item(
-            id: "item-1", type: "core.note", properties: [:], state: .active, tier: .library, version: 3,
-            schemaVersion: 1, source: "marfa", sourceId: nil, occurredAt: "2026-01-02T03:04:05Z",
-            createdAt: "2026-01-02T03:04:05Z", updatedAt: "2026-01-03T03:04:05Z", tags: [], title: "A note")
-        let row = LiveListing.row(item)
-        #expect(row.id == "item-1")
-        #expect(row.title == "A note")
-        #expect(row.type == "core.note")
-        #expect(row.updated > row.created)
+    private func data(_ items: [Item], named: NamedItems = NamedItems()) -> (MarfaData, FakeCopy, NamedItems) {
+        let fake = Fixtures.fake(items, displays: { named.answer($0) })
+        return (MarfaData(copy: fake.copy), fake, named)
     }
 
-    @Test func aSaveThatIsNotBuiltThrowsSoTheTextStaysWithTheCaller() async {
-        let document = UnbuiltDocument(id: "item-1")
-        await #expect(throws: DocumentNotBuilt.self) {
-            _ = try await document.save(DocumentEdit(body: "text"), readAt: 1)
+    @Test func aRowTakesItsFieldsFromTheItemAndItsNameFromTheCopy() async throws {
+        let (data, _, _) = data([Fixtures.item("a", title: "A note", tags: [], source: "device")])
+        let listing = data.listing(for: ItemQuery())
+        #expect(await eventually { listing.count == 1 })
+        listing.prefetch(0..<1)
+        #expect(await eventually { listing.row(at: 0)?.title == "Name: A note" })
+        let row = try #require(listing.row(at: 0))
+        #expect(row.id == "a")
+        #expect(row.type == "core.note")
+        #expect(row.tier == .library)
+        #expect(row.state == .active)
+        #expect(row.sourceName == "device")
+        #expect(row.updated > row.created)
+        #expect(row.hasThumbnail == false)
+        #expect(row.childCount == nil)
+    }
+
+    @Test func aRowWithAThumbnailFieldSaysSo() async throws {
+        let withCover = Fixtures.item("a", title: "Pic", extra: ["cover": .string("blob-1")])
+        let (data, _, _) = data([withCover, Fixtures.item("b", title: "Plain")])
+        let listing = data.listing(for: ItemQuery(sort: Sort(field: .property(name: "title"), direction: .ascending)))
+        #expect(await eventually { listing.count == 2 })
+        listing.prefetch(0..<2)
+        #expect(await eventually { listing.row(at: 0)?.hasThumbnail == true })
+        #expect(listing.row(at: 1)?.hasThumbnail == false)
+    }
+
+    @Test func aListingKeepsTheQueryItWasMadeWithAndChangesIt() async throws {
+        let (data, _, _) = data([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
+        let query = ItemQuery(sort: Sort(field: .property(name: "title"), direction: .ascending))
+        let listing = data.listing(for: query)
+        #expect(listing.query == query)
+        #expect(await eventually { listing.count == 2 })
+        #expect(listing.id(at: 0) == "a")
+
+        listing.change(to: ItemQuery(sort: Sort(field: .property(name: "title"), direction: .descending)))
+        #expect(await eventually { listing.id(at: 0) == "b" })
+    }
+
+    @Test func aTagPlaceListsTheItemsWithThatTag() async throws {
+        let (data, _, _) = data([
+            Fixtures.item("a", title: "A", tags: ["work"]), Fixtures.item("b", title: "B", tags: ["home"]),
+        ])
+        let listing = data.listing(for: .tag("work"))
+        #expect(await eventually { listing.count == 1 })
+        #expect(listing.id(at: 0) == "a")
+    }
+
+    @Test func aTierPlaceListsOnlyThatTier() async throws {
+        let (data, _, _) = data([
+            Fixtures.item("a", title: "A", tier: .library), Fixtures.item("b", title: "B", tier: .feed),
+        ])
+        let library = data.listing(for: .library)
+        let feed = data.listing(for: .feed)
+        #expect(await eventually { library.count == 1 && feed.count == 1 })
+        #expect(library.id(at: 0) == "a")
+        #expect(feed.id(at: 0) == "b")
+    }
+
+    @Test func aTypePlaceListsOnlyThatType() async throws {
+        let (data, _, _) = data([Fixtures.item("a", title: "A")])
+        let notes = data.listing(for: .type("core.note"))
+        #expect(await eventually { notes.count == 1 })
+        let other = data.listing(for: .type("core.task"))
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(other.count == 0)
+    }
+
+    @Test func aSearchListsTheMatchingItemsAndNoOthers() async throws {
+        let (data, _, _) = data([
+            Fixtures.item("a", title: "Gardening", body: "tomatoes tomatoes tomatoes"),
+            Fixtures.item("b", title: "Taxes", body: "receipts"),
+        ])
+        let listing = data.listing(for: .search("tomatoes"))
+        #expect(await eventually { listing.count == 1 })
+        #expect(listing.id(at: 0) == "a")
+    }
+
+    @Test func anEmptySearchListsNothingAndReadsNothing() async throws {
+        let (data, _, named) = data([Fixtures.item("a", title: "A")])
+        let listing = data.listing(for: .search("   "))
+        #expect(await eventually { !listing.isLoading })
+        #expect(listing.count == 0)
+        #expect(named.count == 0)
+    }
+
+    @Test func aCollectionPlaceAsksForItsMembersByTheMembershipEdge() throws {
+        let reading = try PlaceReading.reading(of: .collection("col-1"), narrowedBy: ListFilters())
+        guard case .items(let filters) = reading else {
+            Issue.record("The collection reads as \(reading).")
+            return
+        }
+        let text = try #require(filters.filter)
+        #expect(text.contains("in-collection"))
+        #expect(text.contains("col-1"))
+    }
+
+    @Test func aCollectionKeepsTheNarrowingThePersonAdded() throws {
+        let narrowing = ListFilters(tags: ["work"], filter: nil)
+        let reading = try PlaceReading.reading(of: .collection("col-1"), narrowedBy: narrowing)
+        guard case .items(let filters) = reading else {
+            Issue.record("The collection reads as \(reading).")
+            return
+        }
+        #expect(filters.tags == ["work"])
+    }
+
+    @Test func eachPlaceFixesWhatItIsAbout() throws {
+        #expect(
+            try PlaceReading.reading(of: .library, narrowedBy: ListFilters(tier: .feed))
+                == .items(ListFilters(tier: .library)))
+        #expect(
+            try PlaceReading.reading(of: .type("core.note"), narrowedBy: ListFilters())
+                == .items(ListFilters(types: ["core.note"])))
+        #expect(try PlaceReading.reading(of: .view("v1"), narrowedBy: ListFilters()) == .view("v1"))
+        #expect(try PlaceReading.reading(of: .bin, narrowedBy: ListFilters()) == .bin)
+        #expect(try PlaceReading.reading(of: .yourMarfa(.overview), narrowedBy: ListFilters()) == .none)
+    }
+
+    @Test func theBinSaysItNeedsTheMarfaWhenOffline() {
+        let offline = MarfaError.network(message: "offline")
+        #expect(MarfaData.binError(offline) as? DataError == .binNeedsMarfa)
+        #expect(MarfaData.binError(MarfaError.noServer(message: "none")) as? DataError == .binNeedsMarfa)
+        #expect(MarfaData.binError(MarfaError.noConnection(message: "no route")) as? DataError == .binNeedsMarfa)
+    }
+
+    @Test func aListThatIsNotFilledYetSaysItIsNotHereYet() {
+        let error = MarfaError.hydrationIncomplete(message: "still filling")
+        #expect(DataError.shown(error) as? DataError == .notHereYet)
+    }
+
+    @Test func aFilterThatCannotBeMadeIsReportedNotThrown() async throws {
+        let (data, _, _) = data([Fixtures.item("a")])
+        let narrowing = ListFilters(filter: "this is not a filter")
+        let listing = data.listing(for: .collection("col-1"), narrowedBy: ItemQuery(filters: narrowing))
+        #expect(listing.count == 0)
+        #expect(listing.error != nil)
+    }
+
+    @Test func aListingWhoseFilterCannotBeMadeRecoversWhenTheNarrowingChanges() async throws {
+        let (data, _, _) = data([Fixtures.item("a")])
+        let listing = data.listing(
+            for: .collection("col-1"), narrowedBy: ItemQuery(filters: ListFilters(filter: "this is not a filter")))
+        #expect(listing.error != nil)
+        listing.change(to: ItemQuery())
+        #expect(listing.error == nil)
+        #expect(listing.query == ItemQuery())
+    }
+
+    // MARK: Long lists
+
+    @Test func aListOfFiftyThousandItemsShowsItsFirstScreenWithoutReadingTheRest() async throws {
+        let items = (0..<50_000).map { Fixtures.item(String(format: "item-%05d", $0), title: "Item \($0)") }
+        let (data, _, named) = data(items)
+        let listing = data.listing(for: ItemQuery(sort: Sort(field: .createdAt, direction: .ascending)))
+
+        #expect(await eventually(timeout: .seconds(60)) { listing.count == 50_000 })
+        listing.prefetch(0..<30)
+        #expect(await eventually { listing.row(at: 0)?.title?.hasPrefix("Name:") == true })
+        #expect(listing.id(at: 49_999) != nil)
+        try? await Task.sleep(for: .milliseconds(300))
+
+        #expect(named.count > 0)
+        #expect(named.count <= RowDetails.batch)
+        #expect(named.all.allSatisfy { Int($0.dropFirst(5)) ?? Int.max < 200 })
+    }
+
+    @Test func anEditOutsideTheWindowReadsNoVisibleRowAgainAndAnEditInsideUpdatesItsRow() async throws {
+        let items = (0..<300).map { Fixtures.item(String(format: "item-%03d", $0), title: "Item \($0)") }
+        let (data, fake, named) = data(items)
+        let listing = data.listing(for: ItemQuery(sort: Sort(field: .createdAt, direction: .ascending)))
+        #expect(await eventually { listing.count == 300 })
+        listing.prefetch(0..<20)
+        #expect(
+            await eventually {
+                (0..<20).allSatisfy { listing.row(at: $0)?.title == "Name: Item \($0)" }
+            })
+        try? await Task.sleep(for: .milliseconds(200))
+        let readBefore = named.count
+
+        _ = try await fake.copy.items.update(
+            "item-290", Edit(properties: ["title": .string("Far away")], baseVersion: 1))
+        try? await Task.sleep(for: .milliseconds(300))
+        for index in 0..<20 { _ = listing.row(at: index) }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(named.count == readBefore)
+
+        _ = try await fake.copy.items.update(
+            "item-003", Edit(properties: ["title": .string("Changed here")], baseVersion: 1))
+        #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
+    }
+
+    // MARK: Paged sources
+
+    private func pages(_ total: Int, size: Int) -> PagedListing.Reader {
+        { _, cursor in
+            let start = cursor.flatMap(Int.init) ?? 0
+            let end = min(start + size, total)
+            let items = (start..<end).map { Fixtures.item("p-\($0)", title: "P \($0)") }
+            return ItemPage(items: items, next: end < total ? String(end) : nil)
         }
     }
 
-    @Test func aListingKeepsTheQueryItWasMadeWith() async {
-        let data = MarfaData(copy: WorkingCopy.fake().copy)
-        let query = ItemQuery(filters: ListFilters(), sort: Sort(field: .updatedAt, direction: .descending))
-        let listing = data.listing(for: query)
-        #expect(listing.query == query)
-        listing.change(to: ItemQuery())
-        #expect(listing.query == ItemQuery())
+    @Test func aPagedListingReadsTheNextPageOnlyNearTheEnd() async throws {
+        let (data, fake, _) = data([])
+        let listing = PagedListing(
+            copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
+            rereadsOnChange: false, reader: pages(500, size: 100))
+        _ = data
+        #expect(await eventually { listing.count == 100 })
+        listing.prefetch(0..<10)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(listing.count == 100)
+
+        listing.prefetch(60..<90)
+        #expect(await eventually { listing.count == 200 })
+        #expect(listing.id(at: 150) == "p-150")
+    }
+
+    @Test func aPagedListingThatCannotReadShowsWhy() async throws {
+        let (_, fake, _) = data([])
+        let listing = PagedListing(
+            copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
+            rereadsOnChange: false, showing: MarfaData.binError
+        ) { _, _ in throw MarfaError.network(message: "offline") }
+        #expect(await eventually { listing.error != nil })
+        #expect(listing.error as? DataError == .binNeedsMarfa)
+        #expect(listing.count == 0)
+    }
+
+    // MARK: When the Marfa is away
+
+    @Test func aCopyWhoseMarfaIsAbsentStillListsAndReads() async throws {
+        let (data, fake, _) = data([Fixtures.item("a", title: "A", body: "Body")])
+        let status = data.sync
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.network(message: "away"))))
+        let listing = data.listing(for: ItemQuery())
+        #expect(await eventually { listing.count == 1 })
+        #expect(try await data.documents.document(for: "a").read()?.body == "Body")
+        #expect(await eventually { if case .offline = status.connection { true } else { false } })
     }
 }

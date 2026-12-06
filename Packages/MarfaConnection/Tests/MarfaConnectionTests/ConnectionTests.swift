@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
@@ -16,7 +17,10 @@ private final class Calls: Sendable {
         answer = Mutex(.success(Self.description(instanceID: instanceID, name: name)))
     }
 
+    private let budgets = Mutex<[FileBudget]>([])
+
     var describeCount: Int { describes.withLock { $0 } }
+    var budgetsSet: [FileBudget] { budgets.withLock { $0 } }
     var storesOpened: [URL] { stores.withLock { $0 } }
 
     static func description(instanceID: String, name: String) -> InstanceDescription {
@@ -28,7 +32,10 @@ private final class Calls: Sendable {
         answer.withLock { $0 = result }
     }
 
-    func services(openCopy failure: (any Error)? = nil) -> Connection.Services {
+    func services(
+        openCopy failure: (any Error)? = nil,
+        setBudget: (@Sendable (WorkingCopy, FileBudget) async throws -> Void)? = nil
+    ) -> Connection.Services {
         Connection.Services(
             describe: { [self] _ in
                 describes.withLock { $0 += 1 }
@@ -38,7 +45,56 @@ private final class Calls: Sendable {
                 if let failure { throw failure }
                 stores.withLock { $0.append(store) }
                 return WorkingCopy.fake().copy
-            })
+            },
+            setBudget: setBudget ?? { [self] _, budget in budgets.withLock { $0.append(budget) } })
+    }
+}
+
+/// Budget calls that the test holds until it releases them by their place in the order they started.
+private final class HeldBudgets: Sendable {
+    private struct State {
+        var started: [FileBudget] = []
+        var finished: [FileBudget] = []
+        var released: Set<Int> = []
+        var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
+    }
+
+    private let holding: Set<Int>
+    private let state = Mutex(State())
+
+    init(holding: Set<Int>) {
+        self.holding = holding
+    }
+
+    var started: [FileBudget] { state.withLock { $0.started } }
+    var finished: [FileBudget] { state.withLock { $0.finished } }
+
+    func set(_ copy: WorkingCopy, _ budget: FileBudget) async {
+        let index = state.withLock { state in
+            state.started.append(budget)
+            return state.started.count - 1
+        }
+        if holding.contains(index) {
+            await withCheckedContinuation { continuation in
+                let go = state.withLock { state in
+                    guard state.released.contains(index) else {
+                        state.waiting[index] = continuation
+                        return false
+                    }
+                    return true
+                }
+                if go { continuation.resume() }
+            }
+        }
+        state.withLock { $0.finished.append(budget) }
+    }
+
+    func release(_ index: Int) {
+        let waiting = state.withLock { state in
+            state.released.insert(index)
+            return state.waiting.removeValue(forKey: index)
+        }
+        waiting?.resume()
     }
 }
 
@@ -183,6 +239,97 @@ struct OpeningOfflineTests {
             Issue.record("The connection is \(connection.state), not open, after the Marfa failed to answer.")
             return
         }
+        await connection.close()
+    }
+
+    @Test func theFileCacheLimitIsSetOnTheCopyEachTimeItOpens() async throws {
+        let stores = temporaryRoot()
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores, services: calls.services(),
+            fileCacheLimit: .gigabytes(5))
+        await connection.open()
+        #expect(calls.budgetsSet == [.bytes(bytes: 5_000_000_000)])
+
+        await connection.close()
+        await connection.open()
+        #expect(calls.budgetsSet == [.bytes(bytes: 5_000_000_000), .bytes(bytes: 5_000_000_000)])
+        await connection.close()
+    }
+
+    @Test func aNewFileCacheLimitIsSetOnTheOpenCopyAtOnceAndKeptForTheNextOpen() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services(),
+            fileCacheLimit: .gigabytes(5))
+        await connection.open()
+        await connection.setFileCacheLimit(.gigabytes(1))
+        #expect(calls.budgetsSet == [.bytes(bytes: 5_000_000_000), .bytes(bytes: 1_000_000_000)])
+
+        await connection.close()
+        await connection.setFileCacheLimit(.unlimited)
+        #expect(calls.budgetsSet.count == 2)
+        await connection.open()
+        #expect(calls.budgetsSet.last == .keepAll)
+        await connection.close()
+    }
+
+    @Test func aFileCacheLimitSetWhileTheCopyOpensIsSetOnceItOpens() async throws {
+        let budgets = HeldBudgets(holding: [0])
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(),
+            services: Calls().services(setBudget: budgets.set), fileCacheLimit: .gigabytes(5))
+        let opening = Task { await connection.open() }
+        #expect(await eventually { budgets.started.count == 1 })
+        await connection.setFileCacheLimit(.gigabytes(1))
+        budgets.release(0)
+        await opening.value
+        #expect(budgets.finished.last == .bytes(bytes: 1_000_000_000))
+        await connection.close()
+    }
+
+    @Test func twoQuickFileCacheLimitsLeaveTheLaterOneSetWhicheverFinishesFirst() async throws {
+        let budgets = HeldBudgets(holding: [1])
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(),
+            services: Calls().services(setBudget: budgets.set), fileCacheLimit: .gigabytes(5))
+        await connection.open()
+        let first = Task { await connection.setFileCacheLimit(.gigabytes(1)) }
+        #expect(await eventually { budgets.started.count == 2 })
+        await connection.setFileCacheLimit(.gigabytes(20))
+        budgets.release(1)
+        await first.value
+        #expect(budgets.finished.last == .bytes(bytes: 20_000_000_000))
+        await connection.close()
+    }
+
+    @Test func noFileCacheLimitKeepsEveryFile() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services(),
+            fileCacheLimit: .unlimited)
+        await connection.open()
+        #expect(calls.budgetsSet == [.keepAll])
+        await connection.close()
+    }
+
+    @Test func aConnectionFromTheEnvironmentSetsTheFileCacheLimitToo() async throws {
+        let calls = Calls()
+        let connection = try #require(
+            try Connection.fromEnvironment(
+                ["MARFA_API_URL": address.absoluteString, "MARFA_API_KEY": "a-key"], stores: temporaryRoot(),
+                services: calls.services(), fileCacheLimit: .gigabytes(2)))
+        await connection.open()
+        #expect(calls.budgetsSet == [.bytes(bytes: 2_000_000_000)])
+        await connection.close()
+    }
+
+    @Test func withoutAFileCacheLimitTheCopyKeepsItsOwnBudget() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services())
+        await connection.open()
+        #expect(calls.budgetsSet.isEmpty)
         await connection.close()
     }
 
@@ -391,7 +538,7 @@ struct SigningInTests {
         let connection = browserConnection(Calls(), keychain: keychain)
         await connection.open()
 
-        await connection.signOut()
+        _ = await connection.signOut(flushing: UnsavedText(), deciding: { _ in .stay })
 
         guard case .needsSignIn = connection.state else {
             Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
@@ -408,7 +555,7 @@ struct SigningInTests {
         _ = try keychain.signIn(to: Self.loopback, service: Self.service)
         let connection = browserConnection(Calls(), keychain: keychain)
 
-        await connection.signOut()
+        _ = await connection.signOut(flushing: UnsavedText(), deciding: { _ in .stay })
 
         guard case .needsSignIn = connection.state else {
             Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
@@ -421,7 +568,7 @@ struct SigningInTests {
             address: address, method: .key("a-key"), stores: temporaryRoot(), services: Calls().services())
         await connection.open()
 
-        await connection.signOut()
+        _ = await connection.signOut(flushing: UnsavedText(), deciding: { _ in .stay })
 
         guard case .idle = connection.state else {
             Issue.record("The connection is \(connection.state), not idle.")

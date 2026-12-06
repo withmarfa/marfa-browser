@@ -1,0 +1,432 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaTesting
+import Testing
+
+@testable import MarfaConnection
+
+struct MarfaDocumentTests {
+    private func documents(
+        _ fake: FakeCopy, keeper: (any CopyKeeping)? = nil, patience: Duration = .seconds(5)
+    ) -> MarfaDocuments {
+        MarfaDocuments(copy: fake.copy, keeper: keeper, patience: patience)
+    }
+
+    @Test func readsTheTitleAndBodyByteForByte() async throws {
+        let body = "line one  \r\nline two\t\r\n\u{00E9} and e\u{0301}\n\n"
+        let fake = Fixtures.fake([Fixtures.item("a", title: "  Spaced  ", body: body, version: 4)])
+        let text = try #require(try await documents(fake).document(for: "a").read())
+        #expect(text.title == "  Spaced  ")
+        #expect(text.body == body)
+        #expect(text.version == 4)
+        #expect(text.readOnly == false)
+    }
+
+    @Test func anItemTheCopyDoesNotHoldReadsAsNothing() async throws {
+        let fake = Fixtures.fake([])
+        #expect(try await documents(fake).document(for: "missing").read() == nil)
+    }
+
+    @Test func anItemOpenedBeforeItsFirstFillSaysItIsNotHereYet() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", unreadable: "the copy has not been filled")])
+        let document = documents(fake).document(for: "a")
+        await #expect(throws: DataError.notHereYet) { _ = try await document.read() }
+        let outcome = try await document.save(DocumentEdit(body: "typed early"), readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == DocumentEdit(body: "typed early"))
+        #expect(unsent.reason.contains("not on this Mac yet"))
+        #expect(fake.writes.isEmpty)
+    }
+
+    @Test func aSaveSendsOnlyTheFieldsThatChangedBasedOnTheVersionRead() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body", version: 3)])
+        let outcome = try await documents(fake).document(for: "a").save(DocumentEdit(body: "New body"), readAt: 3)
+        #expect(outcome == .saved(version: try #require(try await fake.copy.items.get("a")).version))
+        let write = try #require(fake.writes.last)
+        #expect(write.baseVersion == 3)
+        #expect(write.body["properties"]?.object?.members.map(\.key) == ["body"])
+    }
+
+    @Test func aSaveTheMarfaAcceptsCountsAsOneDrainAfterTheWrite() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let keeper = RecordingKeeper()
+        _ = try await documents(fake, keeper: keeper).document(for: "a").save(DocumentEdit(body: "x"), readAt: 1)
+        #expect(keeper.sends == 1)
+    }
+
+    @Test func aSaveTheMarfaDoesNotAnswerYetIsQueuedAndSettlesLater() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let document = documents(fake).document(for: "a")
+        let settlements = document.settlements()
+
+        let edit = DocumentEdit(body: "typed offline")
+        let outcome = try await document.save(edit, readAt: 1)
+        #expect(outcome == .queued)
+
+        fake.verdict = { _ in .accepted }
+        _ = try await fake.copy.queue.drain()
+        let settled = await first(of: settlements) { _ in true }
+        #expect(settled?.edit == edit)
+        guard case .saved? = settled?.outcome else {
+            Issue.record("The settlement was \(String(describing: settled)).")
+            return
+        }
+    }
+
+    @Test func aMergedSaveSaysWhichFieldsWereMerged() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in .merged(fields: ["body"]) }
+        let outcome = try await documents(fake).document(for: "a").save(DocumentEdit(body: "x"), readAt: 1)
+        guard case .merged(_, let fields) = outcome else {
+            Issue.record("The save was \(outcome), not merged.")
+            return
+        }
+        #expect(fields == ["body"])
+    }
+
+    @Test func aConflictedSaveIsKeptAsACopyAndNamesIt() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in .conflicted(siblingId: "copy-1", fields: ["body"]) }
+        let outcome = try await documents(fake).document(for: "a").save(DocumentEdit(body: "mine"), readAt: 1)
+        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+    }
+
+    @Test func aRefusedSaveGivesTheTextBackAndSaysWhy() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body")])
+        let refusal = Refusal(
+            reason: "validation_error", fields: [FieldRefusal(field: "title", message: "is too long.")])
+        fake.verdict = { _ in .refused(refusal) }
+        let edit = DocumentEdit(title: "A very long title", body: "kept body")
+        let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
+        guard case .refused(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not refused.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("title"))
+        #expect(unsent.reason.contains("is too long."))
+    }
+
+    @Test func aSaveTooLargeForTheMarfaIsHeldWithItsText() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let refusal = Refusal(
+            reason: "request_too_large", requestLimit: RequestLimit(size: 3_000_000, limit: 1_000_000))
+        fake.verdict = { _ in .refused(refusal) }
+        let edit = DocumentEdit(body: String(repeating: "word ", count: 1000))
+        let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("at most"))
+    }
+
+    @Test func aSaveBlockedUntilSigningInAgainIsHeldWithItsText() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in .blocked(reason: .credentialRefused) }
+        let edit = DocumentEdit(body: "typed")
+        let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("sign in again"))
+    }
+
+    @Test func aSaveRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let refusal = Refusal(
+            reason: "forbidden", code: "forbidden", grant: MissingGrant(kind: .type, name: "core.note", level: .write))
+        fake.verdict = { _ in .blocked(reason: .credentialRefused, refusal: refusal) }
+        let edit = DocumentEdit(body: "typed")
+        let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("core.note"))
+        #expect(!unsent.reason.contains("sign in again"))
+    }
+
+    @Test func eachHeldSaveSaysWhyAndThatThisMacWillNotSendIt() {
+        for reason in BlockedReason.allCases where reason != .credentialRefused {
+            let words = SaveWords.blocked(reason)
+            #expect(words.contains("will not send it"), "\(reason): \(words)")
+            #expect(words.hasSuffix(SaveWords.kept), "\(reason): \(words)")
+        }
+        #expect(!SaveWords.blocked(.recordUnread).contains("restored"))
+        #expect(SaveWords.blocked(.credentialRefused).contains("after you sign in again"))
+    }
+
+    @Test func anAnswerReachesOnlyTheDocumentThatMadeTheSave() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let source = documents(fake)
+        let saving = source.document(for: "a")
+        let other = source.document(for: "a")
+        let otherSettlements = other.settlements()
+
+        #expect(try await saving.save(DocumentEdit(body: "typed in one window"), readAt: 1) == .queued)
+        fake.verdict = { _ in .accepted }
+        _ = try await fake.copy.queue.drain()
+        #expect(await first(of: otherSettlements, timeout: .milliseconds(500)) { _ in true } == nil)
+    }
+
+    @Test func anItemOpenedAgainNeverGetsTheAnswerToAClosedEditorsSave() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let source = documents(fake)
+        do {
+            let closed = source.document(for: "a")
+            #expect(try await closed.save(DocumentEdit(body: "typed before closing"), readAt: 1) == .queued)
+        }
+        let reopened = source.document(for: "a")
+        let settlements = reopened.settlements()
+        fake.verdict = { _ in .refused(Refusal(reason: "validation_error")) }
+        _ = try await fake.copy.queue.drain()
+        #expect(await first(of: settlements, timeout: .milliseconds(500)) { _ in true } == nil)
+    }
+
+    @Test func twoQuickSavesAreEachAnsweredAndNeitherLosesAField() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body")])
+        let document = documents(fake).document(for: "a")
+        async let first = document.save(DocumentEdit(title: "New title"), readAt: 1)
+        async let second = document.save(DocumentEdit(body: "New body"), readAt: 1)
+        let outcomes = try await [first, second]
+        for outcome in outcomes {
+            guard case .saved = outcome else {
+                Issue.record("A save was \(outcome), not saved.")
+                return
+            }
+        }
+        let item = try #require(try await fake.copy.items.get("a"))
+        #expect(item.title == "New title")
+        #expect(item.body == "New body")
+        #expect(fake.writes.count == 2)
+    }
+
+    @Test func anItemDeletedElsewhereIsReportedAndAnUnsentEditIsKept() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let document = try #require(documents(fake).document(for: "a") as? any DocumentPresenceReporting)
+        let presence = document.presence()
+        #expect(await first(of: presence) { $0 == .here } == .here)
+
+        _ = try await fake.copy.items.delete("a")
+        #expect(await first(of: presence) { $0 == .gone } == .gone)
+        #expect(try await document.read() == nil)
+
+        let edit = DocumentEdit(body: "typed after it went")
+        let outcome = try await document.save(edit, readAt: 1)
+        guard case .refused(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not refused.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("deleted"))
+    }
+
+    @Test func aChangeMadeElsewhereReachesTheEditor() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body")])
+        let document = documents(fake).document(for: "a")
+        let updates = document.updates()
+        _ = try await fake.copy.items.update(
+            "a", Edit(properties: ["body": .string("Changed elsewhere")], baseVersion: 1))
+        let text = await first(of: updates) { $0.body == "Changed elsewhere" }
+        #expect(text?.id == "a")
+    }
+
+    // MARK: Where the text went, from the queued write's own answer
+
+    @Test func anEditThePackageMovedToAConflictedCopyIsReportedAsKeptInThatCopy() throws {
+        let write = Self.answered(
+            item: "copy-1", verdict: .accepted, version: 1, properties: ["body": .string("typed")])
+        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "typed"), item: "a", readAt: 3)
+        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+    }
+
+    @Test func aSavedVersionIsTheOneTheWriteItselfMade() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body", version: 1)])
+        let keeper = ThenChangedElsewhere(copy: fake.copy, item: "a")
+        let outcome = try await documents(fake, keeper: keeper).document(for: "a").save(
+            DocumentEdit(body: "Mine"), readAt: 1)
+        #expect(try #require(try await fake.copy.items.get("a")).version == 3)
+        #expect(outcome == .saved(version: 2))
+    }
+
+    @Test func aMergedVersionIsTheOneTheWriteItselfMade() throws {
+        let write = Self.answered(item: "a", verdict: .merged(fields: ["body"]), version: 7)
+        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 5)
+        #expect(outcome == .merged(version: 7, fields: ["body"]))
+    }
+
+    @Test func anAnswerWithoutAVersionNeverClaimsMoreThanTheVersionRead() throws {
+        var write = Self.answered(item: "a", verdict: .accepted, version: 9)
+        write.answer = nil
+        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 4)
+        #expect(outcome == .saved(version: 4))
+    }
+
+    @Test func aQueueThatCannotBeReadAfterTheSendLeavesTheSaveQueued() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let keeper = ClosingKeeper(copy: fake.copy)
+        let outcome = try await documents(fake, keeper: keeper).document(for: "a").save(
+            DocumentEdit(body: "typed"), readAt: 1)
+        #expect(outcome == .queued)
+    }
+
+    @Test func aWriteThatLeftTheQueueWithoutAnAnswerIsNeverReportedAsSaved() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let ledger = SettlementLedger()
+        let edit = DocumentEdit(body: "typed")
+        let write = try await fake.copy.items.updateAsRead(
+            "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
+        ledger.record(write: write.id, edit: edit, readAt: 1)
+        #expect(ledger.tellQueued(write.id) == .told)
+
+        fake.verdict = { _ in .dead }
+        _ = try await fake.copy.queue.drain()
+        #expect(try await fake.copy.queue.withdraw(write.id) == [write.id])
+
+        let settled = await MarfaDocument.answered(copy: fake.copy, item: "a", ledger: ledger)
+        #expect(settled.count == 1)
+        guard case .refused(let unsent)? = settled.first?.outcome else {
+            Issue.record("The settlement was \(String(describing: settled.first)).")
+            return
+        }
+        #expect(unsent.edit == edit)
+    }
+
+    @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
+        let ledger = SettlementLedger()
+        let edit = DocumentEdit(body: "typed")
+        ledger.record(write: "w1", edit: edit, readAt: 1)
+        let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
+        ledger.noteAnswered(write)
+        #expect(ledger.tellQueued("w1") == .answered(write))
+        #expect(ledger.claim("w1") == nil)
+    }
+
+    @Test func aSaveTheQueueRefusesForItsSizeIsHeldWithTheSizeInWords() throws {
+        let error = MarfaError.validation(
+            code: "over_request_limit",
+            message: "This write is 3,000,000 bytes as a request, and this server takes 1,048,576. "
+                + "Make it smaller to send it.",
+            details: nil, server: nil)
+        let edit = DocumentEdit(body: String(repeating: "word ", count: 600_000))
+        guard case .held(let unsent) = MarfaDocument.refusedAtQueue(error, edit: edit) else {
+            Issue.record("A save over the request limit was not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("3 MB"))
+        #expect(unsent.reason.contains("at most 1 MB"))
+    }
+
+    @Test func aSaveTheQueueRefusesForItsSizeWithoutNumbersIsStillHeld() throws {
+        let error = MarfaError.validation(
+            code: "over_request_limit", message: "Too large.", details: nil, server: nil)
+        guard case .held(let unsent) = MarfaDocument.refusedAtQueue(error, edit: DocumentEdit(body: "x")) else {
+            Issue.record("A save over the request limit was not held.")
+            return
+        }
+        #expect(unsent.reason.contains("larger than your Marfa takes"))
+    }
+
+    @Test func anotherRefusalAtQueueTimeIsRefusedWithItsWords() throws {
+        let error = MarfaError.validation(
+            code: "invalid_properties", message: "body: Required", details: nil, server: nil)
+        guard case .refused(let unsent) = MarfaDocument.refusedAtQueue(error, edit: DocumentEdit(body: "x")) else {
+            Issue.record("The refusal was not passed on.")
+            return
+        }
+        #expect(unsent.reason.contains("body: Required"))
+    }
+
+    /// A write as the queue holds it once answered, with the answer's item at `version`.
+    static func answered(
+        id: String = "w1", item: String, verdict: Verdict, version: Int64,
+        properties: JSONObject = ["body": .string("x")]
+    ) -> QueuedWrite {
+        let answer: JSONObject = ["item": .object(["id": .string(item), "version": .integer(version)])]
+        return QueuedWrite(
+            id: id, kind: .updateItem, itemId: item, baseVersion: 1, idempotencyKey: "key-\(id)", verdict: verdict,
+            body: ["properties": .object(properties), "version": .integer(1)], answer: .object(answer),
+            queuedAt: "2026-12-06T00:00:00Z")
+    }
+
+    @Test func aSlowMarfaLeavesTheSaveQueuedAfterThePatience() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let keeper = SlowKeeper()
+        let document = documents(fake, keeper: keeper, patience: .milliseconds(50)).document(for: "a")
+        let outcome = try await document.save(DocumentEdit(body: "typed"), readAt: 1)
+        #expect(outcome == .queued)
+        keeper.finish()
+    }
+}
+
+/// A keeper whose drain does not end until told to.
+private final class SlowKeeper: CopyKeeping {
+    private let gate = AsyncStream<Void>.makeStream()
+
+    func finish() { gate.continuation.finish() }
+
+    func hydrateIfNeeded(_ connection: CopyConnection) async {}
+
+    func sendWrites() async -> QueueCounts {
+        for await _ in gate.stream {}
+        return .none
+    }
+
+    func counts() async -> QueueCounts { .none }
+    func catchUpNow() async -> Date? { nil }
+}
+
+/// A keeper that sends the queue, then lets another change of the item land, as a change made elsewhere would.
+private final class ThenChangedElsewhere: CopyKeeping {
+    private let copy: WorkingCopy
+    private let item: String
+
+    init(copy: WorkingCopy, item: String) {
+        self.copy = copy
+        self.item = item
+    }
+
+    func hydrateIfNeeded(_ connection: CopyConnection) async {}
+
+    func sendWrites() async -> QueueCounts {
+        _ = try? await copy.queue.drain()
+        let version = (try? await copy.items.get(item))?.version ?? 0
+        _ = try? await copy.items.update(item, Edit(properties: ["title": .string("Elsewhere")], baseVersion: version))
+        _ = try? await copy.queue.drain()
+        return .none
+    }
+
+    func counts() async -> QueueCounts { .none }
+    func catchUpNow() async -> Date? { nil }
+}
+
+/// A keeper whose send closes the copy, so the queue cannot be read afterwards.
+private final class ClosingKeeper: CopyKeeping {
+    private let copy: WorkingCopy
+
+    init(copy: WorkingCopy) { self.copy = copy }
+
+    func hydrateIfNeeded(_ connection: CopyConnection) async {}
+
+    func sendWrites() async -> QueueCounts {
+        await copy.close()
+        return .none
+    }
+
+    func counts() async -> QueueCounts { .none }
+    func catchUpNow() async -> Date? { nil }
+}

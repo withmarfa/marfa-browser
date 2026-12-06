@@ -25,8 +25,11 @@ final class AppRoot {
     let updater: AppUpdater?
     /// Why the app could not make its connection, for the person to read.
     private(set) var problem: String?
-    /// Why the app did not sign out or disconnect: a text field that could not keep its text. `nil` when it did.
+    /// Why the app did not close the Marfa: a text field that could not keep its text. `nil` when it did.
     private(set) var unsavedProblem: String?
+    /// The question about unsent changes a sign-out waits on, and why a sign-out did not happen, which the window active
+    /// last shows, or an alert of its own when no window is open.
+    let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
     /// window or signs out.
@@ -40,6 +43,8 @@ final class AppRoot {
 
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
+    @ObservationIgnored private var signingOut = false
+    @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -65,7 +70,8 @@ final class AppRoot {
         #if DEBUG
         // A Debug build signs in with the key from `MARFA_API_URL` and `MARFA_API_KEY`, so it reaches no keychain.
         do {
-            connection = try Connection.fromEnvironment(environment, stores: stores)
+            connection = try Connection.fromEnvironment(
+                environment, stores: stores, fileCacheLimit: preferences.fileCacheLimit)
             if connection == nil {
                 problem = "Set MARFA_API_URL and MARFA_API_KEY in the scheme's environment, then run again."
             }
@@ -77,6 +83,17 @@ final class AppRoot {
             try? connect(to: last)
         }
         #endif
+        watchFileCacheLimit()
+    }
+
+    /// Gives the connection each file cache limit the person chooses in Settings, so it applies to the open Marfa at once.
+    private func watchFileCacheLimit() {
+        let preferences = preferences
+        fileCacheWatch = Task { [weak self] in
+            for await limit in Observations({ @MainActor in preferences.fileCacheLimit }) {
+                await self?.connection?.setFileCacheLimit(limit)
+            }
+        }
     }
 
     /// Acts on a URL the system asked the app to open, such as a `marfa://` link.
@@ -89,7 +106,7 @@ final class AppRoot {
     /// The services the browser window shows an open Marfa through, made once for each open copy.
     func services(for connection: Connection, copy: WorkingCopy) -> BrowserServices {
         if let composed, composed.copy === copy { return composed.services }
-        let data = MarfaData(copy: copy)
+        let data = MarfaData(copy: copy, server: connection.server)
         let documents = data.documents
         let unsavedText = unsavedText
         let services = BrowserServices(
@@ -113,10 +130,15 @@ final class AppRoot {
         defaults.removeObject(forKey: Self.lastAddressKey)
     }
 
-    /// Signs out of the Marfa, after every text field has saved.
+    /// Signs out of the Marfa without dropping text or a change.
+    ///
+    /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it, takes
+    /// the person's choice and, when the app stays signed in for a reason the person did not choose, says why.
     func signOut() async {
-        guard await flushText() else { return }
-        await connection?.signOut()
+        guard let connection, !signingOut else { return }
+        signingOut = true
+        defer { signingOut = false }
+        signOutPrompt.finished(await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask))
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
@@ -133,7 +155,7 @@ final class AppRoot {
 
     /// The words that say which text fields could not keep their text.
     static func words(for report: FlushReport) -> String {
-        report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+        StayReason.textNotKept(report).words ?? ""
     }
 
     private var stores: StoreLocation {
@@ -164,7 +186,7 @@ final class AppRoot {
                 client(redirect: redirect),
                 keychain: AppKeychain.keychain(accessGroup: keychainAccessGroup),
                 service: bundleIdentifier),
-            stores: stores)
+            stores: stores, fileCacheLimit: preferences.fileCacheLimit)
         self.connection = connection
         Task { await connection.open() }
     }
