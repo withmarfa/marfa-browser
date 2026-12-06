@@ -253,16 +253,24 @@ struct SavedPageNavigation: WebPage.NavigationDeciding {
     }
 }
 
-/// A saved web page, read without running its scripts, loading nothing from the network and keeping nothing.
+/// A saved web page, read without running its scripts, loading nothing from the network and keeping no page data.
 struct WebPageViewer: View {
     let url: URL
     @State private var page: WebPage?
 
-    /// Blocks every load, then lets `file:` through.
-    private static let rules = """
-        [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},
-         {"trigger":{"url-filter":"^file:"},"action":{"type":"ignore-previous-rules"}}]
-        """
+    /// Blocks every load, then lets through only files in the folder that holds the saved page's own copy.
+    static func rules(for file: URL) -> String {
+        let folder = file.deletingLastPathComponent().absoluteString
+        let rules: [[String: Any]] = [
+            ["trigger": ["url-filter": ".*"], "action": ["type": "block"]],
+            [
+                "trigger": ["url-filter": "^" + NSRegularExpression.escapedPattern(for: folder)],
+                "action": ["type": "ignore-previous-rules"],
+            ],
+        ]
+        let data = (try? JSONSerialization.data(withJSONObject: rules)) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
 
     var body: some View {
         Group {
@@ -277,13 +285,17 @@ struct WebPageViewer: View {
             var configuration = WebPage.Configuration()
             configuration.defaultNavigationPreferences.allowsContentJavaScript = false
             configuration.websiteDataStore = .nonPersistent()
-            if let list = try? await WKContentRuleListStore.default().compileContentRuleList(
-                forIdentifier: "saved-page", encodedContentRuleList: Self.rules)
+            // Compiled into the copy's own folder, which goes when the viewer removes its copy.
+            let store = WKContentRuleListStore(
+                url: url.deletingLastPathComponent().appending(path: "Rules", directoryHint: .isDirectory))
+            if let list = try? await store?.compileContentRuleList(
+                forIdentifier: "saved-page", encodedContentRuleList: Self.rules(for: url))
             {
                 configuration.userContentController.add(list)
             } else {
                 configuration.loadsSubresources = false
             }
+            guard !Task.isCancelled else { return }
             let made = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: url))
             _ = made.load(URLRequest(url: url))
             page = made

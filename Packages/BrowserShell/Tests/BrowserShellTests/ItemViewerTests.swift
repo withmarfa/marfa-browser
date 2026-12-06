@@ -112,3 +112,20 @@ struct ItemViewerTests {
         #expect(!seenWatcher.hasNotArrived)
     }
 }
+
+@Test func aSavedPageMayLoadOnlyFilesBesideItsOwnCopy() throws {
+    let file = URL(filePath: "/tmp/Marfa.Browser/Quick Look/42/A1B2/Page (1).html")
+    let data = try #require(WebPageViewer.rules(for: file).data(using: .utf8))
+    let rules = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: [String: String]]])
+    let pattern = try #require(rules.last?["trigger"]?["url-filter"])
+    let regex = try NSRegularExpression(pattern: pattern)
+    func allowed(_ url: String) -> Bool {
+        regex.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
+    }
+    #expect(rules.first?["action"]?["type"] == "block")
+    #expect(allowed(file.absoluteString))
+    #expect(allowed(file.deletingLastPathComponent().appending(path: "image.png").absoluteString))
+    #expect(!allowed("file:///Users/someone/Documents/secret.png"))
+    #expect(!allowed("file:///tmp/MarfaxBrowser/Quick%20Look/42/A1B2/image.png"))
+    #expect(!allowed("https://example.com/pixel.gif"))
+}

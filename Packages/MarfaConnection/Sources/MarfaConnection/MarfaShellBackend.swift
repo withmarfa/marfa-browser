@@ -58,6 +58,13 @@ public final class MarfaShellBackend: ShellBackend {
     /// The most items one page of the bin holds, which Marfa allows.
     private static let binPage = 100
 
+    /// Removes the file copies that earlier runs of the app handed to Quick Look, drags and the Share menu.
+    ///
+    /// Only a new run can say an earlier run's copies are done with, so the app calls this once at launch.
+    public nonisolated static func removeLeftoverFiles() {
+        QuickLookFile.removeLeftovers()
+    }
+
     public let instanceID: String
     private let address: URL
     private let copy: WorkingCopy

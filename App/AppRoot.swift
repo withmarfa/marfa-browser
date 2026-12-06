@@ -91,6 +91,7 @@ final class AppRoot {
         }
         #endif
         watchFileCacheLimit()
+        Task.detached(priority: .utility) { MarfaShellBackend.removeLeftoverFiles() }
 
         links.context = AppLinkContext(root: self)
         appIcon.applyChoice()
