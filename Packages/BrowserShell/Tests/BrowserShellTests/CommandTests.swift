@@ -86,6 +86,23 @@ struct CommandTests {
         #expect(list.entries(matching: "archive").contains { $0.title == BrowserCommand.archive.title })
     }
 
+    @Test func theCommandListShowsTheShortcutThePersonSet() throws {
+        let chosen = CommandShortcut("j", [.command, .option])
+        let rig = Rig(shortcut: { $0.id == BrowserCommand.archive.id ? chosen : $0.defaultShortcut })
+        let list = rig.model.commandList
+        let archive = try #require(list.entries(matching: "archive").first { $0.title == BrowserCommand.archive.title })
+        #expect(archive.shortcut == chosen)
+        let bin = try #require(list.entries(matching: "").first { $0.title == BrowserCommand.goBin.title })
+        #expect(bin.shortcut == BrowserCommand.goBin.defaultShortcut)
+    }
+
+    @Test func theCommandListShowsNoShortcutForACommandGivenNone() throws {
+        let rig = Rig(shortcut: { $0.id == BrowserCommand.goBin.id ? nil : $0.defaultShortcut })
+        let entries = rig.model.commandList.entries(matching: "")
+        let bin = try #require(entries.first { $0.title == BrowserCommand.goBin.title })
+        #expect(bin.shortcut == nil)
+    }
+
     @Test func linkStateGatesWhatNeedsTheServer() {
         #expect(LinkState.online.canAskServer)
         #expect(!LinkState.offline.canAskServer)

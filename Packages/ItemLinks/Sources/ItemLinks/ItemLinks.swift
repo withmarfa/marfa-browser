@@ -69,8 +69,9 @@ public final class ItemLinkRouter {
 
     /// Whether the first-launch offer is up: after any refusal has been read, and until the person has answered.
     ///
-    /// The system sets it to `false` when the alert goes. An answer has cleared the offer by then; an alert that went
-    /// without one counts as Not Now.
+    /// The system sets it to `false` when the alert goes. Not Now has cleared the offer by then. Make Default clears it
+    /// later, inside its `Task { await accept() }`, so the setter clears it first and the task still makes the default.
+    /// An alert that went without an answer counts as Not Now.
     var showsOffer: Bool {
         get { refusal == nil && defaultOffer.pending != nil }
         set { if !newValue && refusal == nil { defaultOffer.decline() } }

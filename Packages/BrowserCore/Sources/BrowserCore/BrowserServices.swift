@@ -122,10 +122,16 @@ public struct BrowserServices {
     public var preferences: AppPreferences
     public var commands: CommandCatalog
     public var panes: PaneProviders
+    /// The shortcut a command has now, which is the person's own choice where there is one.
+    ///
+    /// The app fills it from the Shortcuts in Settings, so every place that shows a shortcut reads the same one. It reads
+    /// the command's default when nothing is filled in.
+    public var shortcut: @MainActor (_ command: BrowserCommand) -> CommandShortcut?
 
     public init(
         listings: any ItemListingSource, documents: any ItemDocumentSource, unsavedText: UnsavedText,
-        navigation: NavigationHub, preferences: AppPreferences, commands: CommandCatalog, panes: PaneProviders
+        navigation: NavigationHub, preferences: AppPreferences, commands: CommandCatalog, panes: PaneProviders,
+        shortcut: @escaping @MainActor (_ command: BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut }
     ) {
         self.listings = listings
         self.documents = documents
@@ -134,5 +140,6 @@ public struct BrowserServices {
         self.preferences = preferences
         self.commands = commands
         self.panes = panes
+        self.shortcut = shortcut
     }
 }

@@ -96,7 +96,6 @@ private final class FakeCache: FileCacheControl {
     var isAvailable = true
     var held: UInt64 = 1_200_000_000
     var failing = false
-    private(set) var applied: [FileCacheLimit] = []
     private(set) var cleared = 0
 
     struct Failure: Error {}
@@ -104,11 +103,6 @@ private final class FakeCache: FileCacheControl {
     func heldBytes() async throws -> UInt64 {
         if failing { throw Failure() }
         return held
-    }
-
-    func apply(_ limit: FileCacheLimit) async throws {
-        if failing { throw Failure() }
-        applied.append(limit)
     }
 
     func clearFetchedFiles() async throws {
@@ -127,15 +121,6 @@ struct FileCacheTests {
         await model.refresh()
         #expect(model.heldBytes == 1_200_000_000)
         #expect(model.heldText == "1.2 GB")
-    }
-
-    @Test func aNewLimitIsPassedToTheCacheWithItsValue() async {
-        let cache = FakeCache()
-        let model = FileCacheModel(control: cache)
-        for limit in FileCacheLimit.choices { await model.apply(limit) }
-        #expect(cache.applied == FileCacheLimit.choices)
-        #expect(FileCacheLimit.choices.map(\.bytes) == [1_000_000_000, 5_000_000_000, 20_000_000_000, nil])
-        #expect(model.problem == nil)
     }
 
     @Test func clearingRemovesTheFilesAndReadsTheSizeAgain() async {
@@ -167,11 +152,9 @@ struct FileCacheTests {
         cache.isAvailable = false
         let model = FileCacheModel(control: cache)
         await model.refresh()
-        await model.apply(.unlimited)
         await model.clear()
         #expect(!model.isAvailable)
         #expect(model.heldBytes == nil)
-        #expect(cache.applied.isEmpty)
         #expect(cache.cleared == 0)
     }
 }
@@ -188,16 +171,7 @@ struct FileCacheSettingTests {
         }
     }
 
-    @Test func aLimitChosenWithNoMarfaOpenIsKeptForWhenOneOpens() async {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let preferences = AppPreferences(defaults: scratch.defaults)
-        let cache = FakeCache()
-        cache.isAvailable = false
-        let model = FileCacheModel(control: cache)
-        preferences.fileCacheLimit = .gigabytes(20)
-        await model.apply(preferences.fileCacheLimit)
-        #expect(cache.applied.isEmpty)
-        #expect(AppPreferences(defaults: scratch.defaults).fileCacheLimit == .gigabytes(20))
+    @Test func theChoicesAreOneFiveAndTwentyGigabytesOrUnlimited() {
+        #expect(FileCacheLimit.choices.map(\.bytes) == [1_000_000_000, 5_000_000_000, 20_000_000_000, nil])
     }
 }

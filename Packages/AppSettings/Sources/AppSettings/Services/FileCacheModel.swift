@@ -11,8 +11,6 @@ public protocol FileCacheControl: AnyObject {
     var isAvailable: Bool { get }
     /// The bytes of fetched files the cache holds.
     func heldBytes() async throws -> UInt64
-    /// Makes `limit` the cache's budget and trims the cache to it now.
-    func apply(_ limit: FileCacheLimit) async throws
     /// Removes the fetched files the Marfa can send again, and keeps the files attached to items.
     func clearFetchedFiles() async throws
 }
@@ -48,14 +46,6 @@ public final class FileCacheModel {
             return
         }
         problem = await readHeld() ? nil : Words.cacheReadFailed
-    }
-
-    /// Passes a new limit to the cache, which trims to it at once.
-    ///
-    /// With no Marfa open the limit is kept in the preferences, and the data layer applies it when a Marfa opens.
-    public func apply(_ limit: FileCacheLimit) async {
-        guard control.isAvailable else { return }
-        await change { try await $0.apply(limit) }
     }
 
     /// Removes the fetched files, then reads the size again.

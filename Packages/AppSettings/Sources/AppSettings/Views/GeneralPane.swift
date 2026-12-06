@@ -84,8 +84,9 @@ struct GeneralPane: View {
         }
         .formStyle(.grouped)
         .task { await files.refresh() }
-        .onChange(of: preferences.fileCacheLimit) { _, limit in
-            Task { await files.apply(limit) }
+        // The app gives the open Marfa each new limit, which trims the cache, so this reads the size it leaves.
+        .onChange(of: preferences.fileCacheLimit) {
+            Task { await files.refresh() }
         }
     }
 }

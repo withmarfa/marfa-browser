@@ -31,7 +31,8 @@ tags and saved views, and **Back** and **Forward** walk through the places and i
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
   a place; **Search** (Shift-Command-F) finds items by the words they hold and shows the matching words in bold. The
   shortcuts that delete and put back work only while the list has the keyboard focus, so Command-Delete still deletes to
-  the start of the line while you type. A key held down deletes once.
+  the start of the line while you type. A key held down deletes once. You can change any shortcut, or give a command
+  none, in Settings under Shortcuts.
 - **Files:** press Space for Quick Look, drag files in to add them, drag an item's file out, or use Share.
 - **Offline:** a list keeps working from the local copy and says so. What only the server can do, such as deleting for
   good, waits until the Marfa can be reached. A delete made offline asks first, because the app can't show what goes with

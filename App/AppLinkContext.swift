@@ -31,7 +31,7 @@ final class AppLinkContext: ItemLinkContext {
             return found.completeness == .partial ? .stillFilling : .notHeld
         } catch {
             // `get` answers while the copy fills and says so, so an error is a read that failed.
-            return .unreadable(reason: error.localizedDescription)
+            return .unreadable(reason: Connection.reason(for: error))
         }
     }
 }

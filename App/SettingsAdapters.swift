@@ -24,20 +24,8 @@ final class AppFileCache: FileCacheControl {
         try await copy?.blobs.cache().held ?? 0
     }
 
-    func apply(_ limit: FileCacheLimit) async throws {
-        guard let copy else { return }
-        _ = try await copy.blobs.setBudget(limit.budget)
-    }
-
     func clearFetchedFiles() async throws {
         _ = try await copy?.blobs.removeFetchedFiles()
-    }
-}
-
-extension FileCacheLimit {
-    /// The copy's budget for this limit.
-    var budget: FileBudget {
-        bytes.map { .bytes(bytes: UInt64($0)) } ?? .keepAll
     }
 }
 
