@@ -13,9 +13,11 @@ public final class SourcesModel: OwnerDraftHolding {
     /// A refusal keeps both.
     public private(set) var editing: String?
     public var nameDraft = ""
+    /// The name the source had when the owner started renaming it.
+    private var nameBase = ""
 
     private let context: OwnerContext
-    private var registration: Any?
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext) {
         self.context = context
@@ -29,6 +31,10 @@ public final class SourcesModel: OwnerDraftHolding {
         switch await context.call({ server throws(MarfaError) in try await server.sources() }) {
         case .success(let read):
             sources = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            if let editing, nameDraft == nameBase, let current = sources.first(where: { $0.code == editing }) {
+                nameDraft = current.name
+                nameBase = current.name
+            }
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
@@ -38,25 +44,29 @@ public final class SourcesModel: OwnerDraftHolding {
     public func beginRenaming(_ source: ItemSource) {
         editing = source.code
         nameDraft = source.name
+        nameBase = source.name
         problem = nil
     }
 
     public func cancelRenaming() {
         editing = nil
         nameDraft = ""
+        nameBase = ""
     }
 
+    /// Whether the owner typed a new name that is not saved. A name they left alone follows the Marfa.
     public var hasUnsavedDraft: Bool {
-        guard let editing, let source = sources.first(where: { $0.code == editing }) else { return false }
+        guard editing != nil else { return false }
         let name = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !name.isEmpty && name != source.name
+        return !name.isEmpty && name != nameBase
     }
 
-    public func registerDrafts() {
-        registration = context.register("Source Name", holder: self)
-    }
+    public func registerDrafts() { slot.register("Source name", holder: self, in: context) }
+
+    public func unregisterDrafts() { slot.unregister(from: context) }
 
     public func saveDraft() async -> OwnerFailure? {
+        guard hasUnsavedDraft else { return nil }
         await rename()
         return editing == nil ? nil : problem
     }

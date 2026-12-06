@@ -46,7 +46,6 @@ public final class BackupsModel {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
         }
     }
 

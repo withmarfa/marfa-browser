@@ -47,7 +47,6 @@ public final class AuditLogModel {
         case .failure(let failure):
             guard mine == generation else { return }
             load = .failed(failure)
-            await context.askForMore(failure)
         }
     }
 

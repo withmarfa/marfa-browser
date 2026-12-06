@@ -73,12 +73,25 @@ public final class OwnerModels {
     }
 
     /// Registers every model that holds text the owner typed with the app's list of fields to save before it quits.
+    ///
+    /// A connector's page registers itself when ``ConnectorsModel/model(forPlugin:)`` makes it. Registering again does
+    /// nothing.
     public func registerDrafts() {
-        account.registerDrafts()
-        sources.registerDrafts()
-        webhooks.registerDrafts()
-        types.registerDrafts()
-        settings.registerDrafts()
-        addresses.registerDrafts()
+        for holder in draftHolders { holder.register() }
+    }
+
+    /// Takes every model off the app's list, when the Marfa's pages go.
+    public func unregisterDrafts() {
+        for holder in draftHolders { holder.unregister() }
+        for page in connectors.openPages { page.unregisterDrafts() }
+    }
+
+    private var draftHolders: [(register: () -> Void, unregister: () -> Void)] {
+        [
+            (account.registerDrafts, account.unregisterDrafts), (keys.registerDrafts, keys.unregisterDrafts),
+            (sources.registerDrafts, sources.unregisterDrafts), (webhooks.registerDrafts, webhooks.unregisterDrafts),
+            (types.registerDrafts, types.unregisterDrafts), (settings.registerDrafts, settings.unregisterDrafts),
+            (addresses.registerDrafts, addresses.unregisterDrafts),
+        ]
     }
 }

@@ -25,7 +25,7 @@ public final class AddressesModel: OwnerDraftHolding {
     public private(set) var after: Components.Schemas.SignInMove?
 
     private let context: OwnerContext
-    private var registration: Any?
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext) {
         self.context = context
@@ -40,31 +40,31 @@ public final class AddressesModel: OwnerDraftHolding {
         switch await context.call({ server throws(MarfaError) in try await server.config() }) {
         case .success(let read):
             let held = (read[.signInAddress], read[.addresses] ?? [])
-            if !hasUnsavedDraft {
-                signInDraft = held.0 ?? ""
-                addressesDraft = held.1.joined(separator: "\n")
-            }
+            // A field the owner left alone takes what the Marfa holds now; one they changed stays as typed.
+            if change.signInAddress == nil { signInDraft = held.0 ?? "" }
+            if change.addresses == nil { addressesDraft = held.1.joined(separator: "\n") }
             signInAddress = held.0
             addresses = held.1
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
         }
     }
 
     public var hasUnsavedDraft: Bool { change != AddressChange() }
 
-    public func registerDrafts() {
-        registration = context.register("Addresses", holder: self)
-    }
+    public func registerDrafts() { slot.register("Addresses", holder: self, in: context) }
 
+    public func unregisterDrafts() { slot.unregister(from: context) }
+
+    /// An address change is never made behind the owner's back: it is checked and shown to them first, and moving the
+    /// sign-in address asks them to confirm it is them. Before the app quits this answers that the change is not made.
     public func saveDraft() async -> OwnerFailure? {
         guard hasUnsavedDraft else { return nil }
-        await check()
-        guard let checked, !checked.answer.requiresConfirmation else { return problem }
-        await apply()
-        return problem
+        return .rejected(
+            String(
+                localized: "The address change isn’t made yet. Check it and make it, or discard it first.",
+                bundle: .module))
     }
 
     /// What the owner asked for, against what the Marfa holds.
@@ -150,7 +150,6 @@ public final class CloudLinkModel {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
         }
     }
 

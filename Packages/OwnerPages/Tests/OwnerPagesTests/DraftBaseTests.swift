@@ -1,0 +1,85 @@
+import BrowserCore
+import Foundation
+import Marfa
+import Synchronization
+import Testing
+
+@testable import OwnerPages
+
+private let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
+
+private func source(_ name: String) -> String {
+    #"{"data":[{"source":"reader","name":"\#(name)","name_from":"set","mark":null}]}"#
+}
+
+private func config(signIn: String, addresses: [String]) -> String {
+    let list = addresses.map { "\"\($0)\"" }.joined(separator: ",")
+    return
+        #"{"instance_id":"\#(instance)","enforcement":{},"enforcement_revision":"r1","types_without_writer":[],"secrets_set":[],"sign_in_address":"\#(signIn)","addresses":[\#(list)]}"#
+}
+
+/// Drafts that hold no version: a part the owner left alone follows the Marfa, and only what they changed is sent.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct DraftBaseTests {
+    @Test func anUntouchedSourceNameFollowsTheMarfaAndIsNotSaved() async throws {
+        let held = Mutex("Reader")
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/sources" ? .ok(source(held.withLock { $0 })) : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let sources = SourcesModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything))
+        await sources.reload()
+        sources.beginRenaming(try #require(sources.sources.first))
+        held.withLock { $0 = "Feed reader" }
+        await sources.reload()
+
+        #expect(!sources.hasUnsavedDraft)
+        #expect(await sources.saveDraft() == nil)
+        #expect(scripted.writes.isEmpty)
+        #expect(sources.nameDraft == "Feed reader")
+    }
+
+    @Test func anUntouchedAddressListFollowsTheMarfaAndIsNotSent() async throws {
+        let held = Mutex(config(signIn: "https://marfa.example.com", addresses: ["https://a.example.com"]))
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/config" && request.method == "GET"
+                ? .ok(held.withLock { $0 }) : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let addresses = AddressesModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+        await addresses.reload()
+        addresses.signInDraft = "https://new.example.com"
+        held.withLock {
+            $0 = config(signIn: "https://marfa.example.com", addresses: ["https://a.example.com", "https://b.example.com"])
+        }
+        await addresses.reload()
+
+        #expect(addresses.addressesDraft == "https://a.example.com\nhttps://b.example.com")
+        #expect(addresses.change.addresses == nil)
+        #expect(addresses.change.signInAddress == .set("https://new.example.com"))
+    }
+
+    @Test func anAddressChangeIsNeverMadeBehindTheOwnersBackBeforeAQuit() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/config" && request.method == "GET"
+                ? .ok(config(signIn: "https://marfa.example.com", addresses: [])) : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let addresses = AddressesModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance, unsaved: unsaved))
+        addresses.registerDrafts()
+        await addresses.reload()
+        addresses.signInDraft = "https://new.example.com"
+
+        let report = await unsaved.flushAll()
+
+        #expect(!report.canProceed)
+        #expect(scripted.writes.isEmpty)
+        #expect(addresses.signInDraft == "https://new.example.com")
+    }
+}

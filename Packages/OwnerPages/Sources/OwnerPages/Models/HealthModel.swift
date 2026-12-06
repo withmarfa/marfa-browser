@@ -41,7 +41,6 @@ public final class HealthModel {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
             return
         }
         if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.storageUsage() }

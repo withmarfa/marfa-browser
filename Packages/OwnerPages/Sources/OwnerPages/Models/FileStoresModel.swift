@@ -36,7 +36,6 @@ public final class FileStoresModel {
                 load = .loaded
             case .failure(let failure):
                 load = .failed(failure)
-                await context.askForMore(failure)
             }
             if case .success(let read) = await context.call({ server throws(MarfaError) in
                 try await server.blobOrphans()
