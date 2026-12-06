@@ -43,3 +43,26 @@ import Testing
         }
     }
 }
+
+@Suite struct GlassFallbackTests {
+    @Test func glassNeedsTheStyleAndTransparency() {
+        #expect(FloatingGround.resolve(style: .glass, reduceTransparency: false) == .glass)
+        #expect(FloatingGround.resolve(style: .glass, reduceTransparency: true) == .solid)
+        #expect(FloatingGround.resolve(style: .classic, reduceTransparency: false) == .solid)
+        #expect(FloatingGround.resolve(style: .classic, reduceTransparency: true) == .solid)
+    }
+
+    @Test func reduceTransparencyShowsTheTintedToolbarOpaque() {
+        let plain = ToolbarGround.resolve(tint: .sky, colorScheme: .light, reduceTransparency: false)
+        #expect(plain == ToolbarGround(visibility: .automatic, colorScheme: nil))
+        let reduced = ToolbarGround.resolve(tint: .sky, colorScheme: .light, reduceTransparency: true)
+        #expect(reduced == ToolbarGround(visibility: .visible, colorScheme: nil))
+    }
+
+    @Test func aDeepTintStillTurnsTheWordsWhite() {
+        for reduce in [false, true] {
+            let ground = ToolbarGround.resolve(tint: .navy, colorScheme: .light, reduceTransparency: reduce)
+            #expect(ground == ToolbarGround(visibility: .visible, colorScheme: .dark))
+        }
+    }
+}
