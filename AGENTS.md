@@ -115,8 +115,9 @@ Writing section of Apple's Human Interface Guidelines.
 - **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
   `ControlWidth`, `PartSize`, `PageWidth`, `Radius` and `ShadowToken`. Write no color and no number on a screen that a
   token covers. The accent is the system's tint, and `appAccent(_:)` sets the app's own.
-- **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`. Type no words into a view. Add a word to the
-  catalog and to `Words` together: a test fails when they differ.
+- **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
+  more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
+  does. Type no words into a view. Add a word to the catalog and to `Words` together: a test fails when they differ.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
@@ -188,7 +189,8 @@ schemes.
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
-`gh api` commands for both are in the output of `Scripts/setup`. The environment holds these secrets:
+`gh api` commands for both are in the
+[template's README](https://github.com/withmarfa/marfa-swift-app-template#release). The environment holds these secrets:
 `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`,
 `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`, `SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`,
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. The keychain access group and the profile
