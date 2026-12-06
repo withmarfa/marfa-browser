@@ -12,17 +12,6 @@
         }
       }
     },
-    "%lld items deleted for good." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items deleted for good."
-          }
-        }
-      }
-    },
     "%lld items moved to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -397,17 +386,6 @@
         }
       }
     },
-    "Deleted for good." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleted for good."
-          }
-        }
-      }
-    },
     "Dismiss" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -481,17 +459,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empty the Bin?"
-          }
-        }
-      }
-    },
-    "Everything in the Bin is deleted for good. This cannot be undone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything in the Bin is deleted for good. This cannot be undone."
           }
         }
       }
@@ -1794,17 +1761,6 @@
         }
       }
     },
-    "%lld items are deleted for good." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items are deleted for good."
-          }
-        }
-      }
-    },
     "All Collections" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1926,28 +1882,6 @@
         }
       }
     },
-    "The item is deleted for good." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item is deleted for good."
-          }
-        }
-      }
-    },
-    "This cannot be undone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This cannot be undone."
-          }
-        }
-      }
-    },
     "Value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1955,6 +1889,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Value"
+          }
+        }
+      }
+    },
+    "%lld items deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items deleted permanently."
+          }
+        }
+      }
+    },
+    "Deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted permanently."
+          }
+        }
+      }
+    },
+    "Everything in the Bin is deleted permanently. You can’t undo this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything in the Bin is deleted permanently. You can’t undo this."
+          }
+        }
+      }
+    },
+    "%lld items are deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items are deleted permanently."
+          }
+        }
+      }
+    },
+    "The item is deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item is deleted permanently."
+          }
+        }
+      }
+    },
+    "You can’t undo this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can’t undo this."
           }
         }
       }

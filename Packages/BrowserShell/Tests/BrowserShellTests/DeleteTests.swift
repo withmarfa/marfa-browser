@@ -132,7 +132,7 @@ struct DeleteTests {
         let message = Words.confirmMessage(asked, names: rig.model.typeNames)
         #expect(
             message
-                == "The item is deleted for good. 1 of the items can’t be deleted. The item is no longer in the Bin. This cannot be undone."
+                == "The item is deleted permanently. 1 of the items can’t be deleted. The item is no longer in the Bin. You can’t undo this."
         )
     }
 

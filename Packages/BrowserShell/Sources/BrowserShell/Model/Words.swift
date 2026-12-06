@@ -121,8 +121,8 @@ enum Words {
 
     static func purged(count: Int) -> String {
         count == 1
-            ? String(localized: "Deleted for good.", bundle: .module)
-            : String(localized: "\(count) items deleted for good.", bundle: .module)
+            ? String(localized: "Deleted permanently.", bundle: .module)
+            : String(localized: "\(count) items deleted permanently.", bundle: .module)
     }
 
     static func failure(_ reason: String, count: Int, of total: Int?) -> String {
@@ -173,14 +173,14 @@ enum Words {
     static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
         case .emptyBin:
-            String(localized: "Everything in the Bin is deleted for good. This cannot be undone.", bundle: .module)
+            String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
         case .purge:
             [
                 confirmation.ids.count == 1
-                    ? String(localized: "The item is deleted for good.", bundle: .module)
-                    : String(localized: "\(confirmation.ids.count) items are deleted for good.", bundle: .module),
+                    ? String(localized: "The item is deleted permanently.", bundle: .module)
+                    : String(localized: "\(confirmation.ids.count) items are deleted permanently.", bundle: .module),
                 refusedNote(confirmation.purge?.refused ?? []),
-                String(localized: "This cannot be undone.", bundle: .module),
+                String(localized: "You can’t undo this.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .moveToBin:
             [

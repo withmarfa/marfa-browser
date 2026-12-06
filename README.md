@@ -26,15 +26,15 @@ tags, saved views and collections. **Back** and **Forward** walk through the pla
   lists archived items when the view asks for them.
 - **Selection and actions:** select several items with the keyboard or the pointer. The bar under the list moves the
   items to the Library or the Feed, tags them, archives them or moves them to the Bin; in the Bin it restores them or
-  deletes them for good. The context menu of a row or a card offers the same, with favourites and the item's link. A selection follows the items, not their rows, so it
-  holds when the list changes under it.
+  deletes them permanently. The context menu of a row or a card offers the same, with favourites and the item's link. A
+  selection follows the items, not their rows, so it holds when the list changes under it.
 - **Deleting:** a delete moves an item to the Bin with what belongs to it, such as its children and attached files. When
   other items go with it, or when you delete more than 20 items at once, the app shows what goes and asks first. Any
   other delete goes ahead, and **Undo** or **Restore** brings back everything that went. A long delete shows its
   progress with **Cancel**, and what it already moved stays in the Bin. Nothing goes that you were not shown: an item
   that changed since, so that more would go with it, stays where it is, and the app names it. An item that can't be
-  deleted, such as one deleted elsewhere, is named with the reason, and the others still go. Deleting for good, and
-  emptying the Bin, always ask first. When you delete chosen items for good, an item that changed after you were asked
+  deleted, such as one deleted elsewhere, is named with the reason, and the others still go. Deleting permanently, and
+  emptying the Bin, always ask first. When you delete chosen items permanently, an item that changed after you were asked
   is kept.
 - **Opening an item:** an item opens in the full pane, beside the list or in its own window, as the setting says. The
   context menu always offers its own window. An open item keeps its editor while the list reads again. A picture, PDF,

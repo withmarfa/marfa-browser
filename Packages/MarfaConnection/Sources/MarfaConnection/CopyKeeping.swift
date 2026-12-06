@@ -46,7 +46,7 @@ public protocol CopyKeeping: Sendable {
 /// own writes, and the queue's counts.
 ///
 /// ``sendWrites()`` is the app's only path that sends the queue. It is called after an editor save (`MarfaDocument`),
-/// after each write the browser window makes (`MarfaShellBackend`: tier, archive, unarchive, Bin, put back, tags, new
+/// after each write the browser window makes (`MarfaShellBackend`: tier, archive, unarchive, Bin, restore, tags, new
 /// item and added file), once inside a delete the package refused for a waiting write (`MarfaShellBackend.delete`),
 /// before a sign-out (`Connection`) and by Sync Now (`SyncStatus`).
 ///
