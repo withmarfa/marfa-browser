@@ -26,7 +26,7 @@ struct EditorPageHandlers {
 /// the app holds the text, and it hands over anything not yet reported when asked.
 @MainActor
 public final class EditorPageController: NSObject, EditorPageDriving {
-    let webView: WKWebView
+    let webView: EditorWebKitView
     let caret = EditorCaret()
     var handlers = EditorPageHandlers()
 
@@ -55,7 +55,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         self.flushLimit = flushLimit
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView = EditorWebKitView(frame: .zero, configuration: configuration)
         super.init()
         let router = Router(controller: self)
         self.router = router
@@ -99,6 +99,16 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         router = nil
     }
 
+    /// Stops the person changing the page, while the editor saves its text before it goes.
+    ///
+    /// The page still hands over what it holds.
+    func lock() {
+        webView.lock()
+    }
+
+    /// Whether the page is ready and the person may still change it.
+    private var takesInput: Bool { isReady && !webView.locked }
+
     // MARK: Page calls
 
     /// Calls `window.editor.<expression>` in the page.
@@ -126,7 +136,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
 
     func format(_ format: Format, argument: String? = nil) {
-        guard isReady else { return }
+        guard takesInput else { return }
         let command = format.command
         call(
             "format(name, argument, generation)",
@@ -138,7 +148,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     /// Sets a link's address on the selection, or takes the link off when `address` is `nil`.
     func link(_ address: String?) {
-        guard isReady else { return }
+        guard takesInput else { return }
         call(
             "format('link', address, generation)",
             ["address": address ?? NSNull(), "generation": generation])
@@ -154,17 +164,17 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
 
     func undo() {
-        guard isReady else { return }
+        guard takesInput else { return }
         call("undo(generation)", ["generation": generation])
     }
 
     func redo() {
-        guard isReady else { return }
+        guard takesInput else { return }
         call("redo(generation)", ["generation": generation])
     }
 
     func focus() {
-        guard isReady else { return }
+        guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
         call("focus()")
     }

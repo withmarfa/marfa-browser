@@ -13,6 +13,8 @@ final class EditorModel {
     var linkChoices: [LinkedItem] = []
     /// A quiet note about a link that was followed.
     var linkNote: String?
+    /// Whether the editor is saving its text before it goes, and takes no more typing.
+    private(set) var leaving = false
 
     private let links: any ItemLinkSource
     private let navigation: NavigationHub
@@ -75,8 +77,13 @@ final class EditorModel {
         await session.start()
     }
 
-    /// Saves what is unsaved and lets the page go.
+    /// Locks the editor, saves what is unsaved and lets the page go.
+    ///
+    /// The editor stays on screen while it saves, so it takes no typing from the start: the session saves only what was
+    /// typed before.
     func stop() async {
+        leaving = true
+        controller.lock()
         stopped = true
         windowGuard?.remove(session)
         windowGuard = nil

@@ -96,6 +96,7 @@ private struct EditorContent: View {
             .lineLimit(1...4)
             .padding(.horizontal, 24)
             .padding(.top, 16)
+            .disabled(model.leaving)
             .onSubmit { model.controller.focus() }
             if model.session.readOnly {
                 Text(
@@ -111,6 +112,7 @@ private struct EditorContent: View {
         .overlay(alignment: .bottom) {
             if preferences.showsFormattingBar {
                 FormattingBar(controller: model.controller, preferences: preferences)
+                    .disabled(model.leaving)
             } else {
                 HStack {
                     Spacer()
