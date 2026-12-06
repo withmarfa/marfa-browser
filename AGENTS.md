@@ -118,7 +118,9 @@ a dependency between two feature packages. When a package needs something from a
   showing. The dialog names only files that hold the text byte for byte as it is now, the same check Close makes; text
   typed since its file was written is said to go to a file when the window closes, and the report then names it. Cancel
   keeps the window open; Close closes it, and text a file holds as it is now counts as told, so closing does not report
-  it again.
+  it again. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the close. That is safe:
+  when it is stale, such as text refused after that render, the close goes ahead and the report after the close tells
+  the person. On macOS the dialog also shows when code dismisses the window, not only when the person closes it.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
