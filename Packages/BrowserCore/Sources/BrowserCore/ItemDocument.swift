@@ -113,5 +113,8 @@ public protocol ItemDocument: Sendable {
 /// Where the editor gets its documents from.
 public protocol ItemDocumentSource: Sendable {
     /// The document of the item `id`.
+    ///
+    /// Each call can return a new document whose ``ItemDocument/settlements()`` reports only the saves made through
+    /// it, so an editor keeps one document for as long as it shows the item.
     func document(for id: String) -> any ItemDocument
 }
