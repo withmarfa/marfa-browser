@@ -63,6 +63,7 @@ public enum Symbol: String, CaseIterable, Sendable {
     /// Move to Library, where it needs a symbol of its own.
     case keep = "tray.and.arrow.down"
     case tag = "tag"
+    case collection = "square.stack.3d.up"
     case pin = "pin"
     case share = "square.and.arrow.up"
     case edit = "pencil"

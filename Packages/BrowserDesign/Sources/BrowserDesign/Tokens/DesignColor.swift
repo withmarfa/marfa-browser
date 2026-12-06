@@ -91,8 +91,6 @@ enum ColorAsset: String, CaseIterable {
     case typeViolet = "TypeViolet"
     case typePink = "TypePink"
     case typeSlate = "TypeSlate"
-    case tintSystem = "TintSystem"
-    case tintSky = "TintSky"
     case tintNavy = "TintNavy"
     case tintSand = "TintSand"
     case tintSage = "TintSage"

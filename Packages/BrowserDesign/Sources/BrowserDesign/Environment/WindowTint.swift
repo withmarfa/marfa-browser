@@ -17,6 +17,19 @@ public enum WindowTint: Hashable, Sendable, Codable {
     /// The tints the design names, in the order Settings shows them.
     public static let presets: [WindowTint] = [.system, .sky, .navy, .sand, .sage, .rose]
 
+    /// The tint's name, or `nil` for a color of the person's own.
+    public var name: Words? {
+        switch self {
+        case .system: .tintSystem
+        case .sky: .tintSky
+        case .navy: .tintNavy
+        case .sand: .tintSand
+        case .sage: .tintSage
+        case .rose: .tintRose
+        case .custom: nil
+        }
+    }
+
     /// A color as sRGB components from 0 to 1.
     public struct RGB: Hashable, Sendable, Codable {
         public var red: Double
@@ -50,10 +63,12 @@ public enum WindowTint: Hashable, Sendable, Codable {
     }
 
     /// The desk's color.
+    ///
+    /// The system's tint is the Mac's own window background. Sky is the design's desk color, as its frames draw it.
     public var deskColor: Color {
         switch self {
-        case .system: ColorAsset.tintSystem.color
-        case .sky: ColorAsset.tintSky.color
+        case .system: Color(nsColor: .windowBackgroundColor)
+        case .sky: DesignColor.desk
         case .navy: ColorAsset.tintNavy.color
         case .sand: ColorAsset.tintSand.color
         case .sage: ColorAsset.tintSage.color
@@ -88,11 +103,19 @@ public enum InterfaceStyle: String, CaseIterable, Sendable, Codable {
     case classic
     /// Floating parts are Liquid Glass, and let the page show through.
     case glass
+
+    /// The style's name.
+    public var name: Words {
+        switch self {
+        case .classic: .classic
+        case .glass: .glass
+        }
+    }
 }
 
 extension EnvironmentValues {
     /// The window's tint, which Settings sets.
-    @Entry public var windowTint: WindowTint = .system
+    @Entry public var windowTint: WindowTint = .sky
     /// How the floating parts are drawn, which Settings sets.
     @Entry public var interfaceStyle: InterfaceStyle = .classic
 }
@@ -101,7 +124,7 @@ extension View {
     /// Draws this view on one of the design's floating surfaces: solid with a shadow, or Liquid Glass, as
     /// the `interfaceStyle` environment value says.
     ///
-    /// With a window tint other than the system's, the glass takes some of the desk's color.
+    /// With a window tint other than the system's or Sky, the glass takes some of the desk's color.
     public func floatingSurface(in shape: some InsettableShape, shadow: ShadowToken) -> some View {
         modifier(FloatingSurfaceModifier(shape: shape, shadow: shadow))
     }
@@ -118,8 +141,14 @@ private struct FloatingSurfaceModifier<Surface: InsettableShape>: ViewModifier {
         case .classic:
             content.surface(DesignColor.panel, in: shape, shadow: shadow)
         case .glass:
-            content.glassEffect(
-                windowTint == .system ? .regular : .regular.tint(windowTint.deskColor.opacity(0.55)), in: shape)
+            content.glassEffect(glass, in: shape)
+        }
+    }
+
+    private var glass: Glass {
+        switch windowTint {
+        case .system, .sky: .regular
+        default: .regular.tint(windowTint.deskColor.opacity(0.55))
         }
     }
 }

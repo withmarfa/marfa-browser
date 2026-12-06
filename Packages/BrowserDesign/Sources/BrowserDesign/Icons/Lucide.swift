@@ -50,7 +50,7 @@ public enum Lucide {
 
     /// The side of the grid an icon is drawn on.
     static let grid: CGFloat = 24
-    /// The stroke the design draws a type's icon with, on the 24 grid. Lucide's own is 2.
+    /// The stroke the design draws a type's icon with on the 24 grid, where Lucide's own is 2.
     static let strokeWidth = "1.75"
 
     static func document(_ body: String) -> String {
@@ -58,7 +58,8 @@ public enum Lucide {
             body
             .replacing("stroke-width=\"2\"", with: "stroke-width=\"\(strokeWidth)\"")
             .replacing("currentColor", with: "#000")
-        return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\(drawn)</svg>"
+        let open = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">"
+        return open + drawn + "</svg>"
     }
 
     struct IconSet: Decodable, Sendable {

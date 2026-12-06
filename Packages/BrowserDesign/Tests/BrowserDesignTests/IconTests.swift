@@ -82,7 +82,9 @@ import Testing
         #expect(TypeFamily.of(type: id) == family)
     }
 
-    @Test(arguments: ["core.media.song", "core.media.film", "core.media.album", "core.media.episode", "core.media.game"])
+    @Test(arguments: [
+        "core.media.song", "core.media.film", "core.media.album", "core.media.episode", "core.media.game",
+    ])
     func aShippedSubtypeTakesItsParentsFamily(id: String) {
         #expect(TypeFamily.of(type: id) == .violet)
     }
