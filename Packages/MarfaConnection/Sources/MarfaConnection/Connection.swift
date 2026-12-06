@@ -40,15 +40,21 @@ public final class Connection {
         public var openCopy: @Sendable (_ store: URL, _ server: Server) async throws -> WorkingCopy
         /// What sends the writes of a copy.
         public var keeper: @Sendable (WorkingCopy) -> any CopyKeeping
+        /// Sets the budget of the copy's cache of fetched files.
+        public var setBudget: @Sendable (WorkingCopy, FileBudget) async throws -> Void
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
             openCopy: @escaping @Sendable (URL, Server) async throws -> WorkingCopy,
-            keeper: @escaping @Sendable (WorkingCopy) -> any CopyKeeping = { PackageCopyKeeper(copy: $0) }
+            keeper: @escaping @Sendable (WorkingCopy) -> any CopyKeeping = { PackageCopyKeeper(copy: $0) },
+            setBudget: @escaping @Sendable (WorkingCopy, FileBudget) async throws -> Void = { copy, budget in
+                _ = try await copy.blobs.setBudget(budget)
+            }
         ) {
             self.describe = describe
             self.openCopy = openCopy
             self.keeper = keeper
+            self.setBudget = setBudget
         }
 
         public static let live = Services(
@@ -69,14 +75,22 @@ public final class Connection {
     private let method: SignInMethod
     private let stores: StoreLocation
     private let services: Services
+    /// How much the copy's cache of fetched files may hold, set each time the copy opens; `nil` leaves the copy's own.
+    private let fileCacheLimit: FileCacheLimit?
     private var kept: Authorization?
     private var verifying: Task<Void, Never>?
 
-    public init(address: URL, method: SignInMethod, stores: StoreLocation, services: Services = .live) {
+    /// - Parameter fileCacheLimit: How much the copy's cache of fetched files may hold. `nil` leaves the budget the copy
+    ///   has.
+    public init(
+        address: URL, method: SignInMethod, stores: StoreLocation, services: Services = .live,
+        fileCacheLimit: FileCacheLimit? = nil
+    ) {
         self.address = address
         self.method = method
         self.stores = stores
         self.services = services
+        self.fileCacheLimit = fileCacheLimit
     }
 
     /// A connection to the Marfa that `MARFA_API_URL` and `MARFA_API_KEY` name, or `nil` when neither is set.
@@ -84,10 +98,12 @@ public final class Connection {
     /// It signs in with the key and so reaches no keychain. One variable without the other throws.
     public static func fromEnvironment(
         _ environment: [String: String] = ProcessInfo.processInfo.environment, stores: StoreLocation,
-        services: Services = .live
+        services: Services = .live, fileCacheLimit: FileCacheLimit? = nil
     ) throws(Server.EnvironmentError) -> Connection? {
         guard let server = try Server.fromEnvironment(environment) else { return nil }
-        return Connection(address: server.url, method: .key(server.key), stores: stores, services: services)
+        return Connection(
+            address: server.url, method: .key(server.key), stores: stores, services: services,
+            fileCacheLimit: fileCacheLimit)
     }
 
     /// Opens the copy with the sign-in already kept, or says the person has to sign in.
@@ -270,6 +286,7 @@ public final class Connection {
         defer { if case .open = state { self.server = server } }
         if let remembered = stores.knownInstance(at: address) {
             let copy = try await services.openCopy(try stores.store(forInstance: remembered.id), server)
+            await applyFileCacheLimit(to: copy)
             state = .open(Instance(id: remembered.id, name: remembered.name, address: address), copy)
             verify(copy, with: server, against: remembered)
             return
@@ -283,8 +300,18 @@ public final class Connection {
         }
         let store = try stores.store(forInstance: description.instanceId)
         let copy = try await services.openCopy(store, server)
+        await applyFileCacheLimit(to: copy)
         try? stores.remember(.init(id: description.instanceId, name: description.name), at: address)
         state = .open(Instance(id: description.instanceId, name: description.name, address: address), copy)
+    }
+
+    /// Sets the cache budget the person chose.
+    ///
+    /// A copy that cannot take it keeps the budget it has, and opens anyway.
+    private func applyFileCacheLimit(to copy: WorkingCopy) async {
+        guard let fileCacheLimit else { return }
+        let budget = fileCacheLimit.bytes.map { FileBudget.bytes(bytes: UInt64(clamping: $0)) } ?? .keepAll
+        try? await services.setBudget(copy, budget)
     }
 
     /// Asks the Marfa who it is, and closes the copy if it is not the one the app remembers at this address.

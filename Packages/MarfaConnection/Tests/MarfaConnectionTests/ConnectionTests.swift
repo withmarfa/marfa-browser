@@ -17,7 +17,10 @@ private final class Calls: Sendable {
         answer = Mutex(.success(Self.description(instanceID: instanceID, name: name)))
     }
 
+    private let budgets = Mutex<[FileBudget]>([])
+
     var describeCount: Int { describes.withLock { $0 } }
+    var budgetsSet: [FileBudget] { budgets.withLock { $0 } }
     var storesOpened: [URL] { stores.withLock { $0 } }
 
     static func description(instanceID: String, name: String) -> InstanceDescription {
@@ -39,7 +42,8 @@ private final class Calls: Sendable {
                 if let failure { throw failure }
                 stores.withLock { $0.append(store) }
                 return WorkingCopy.fake().copy
-            })
+            },
+            setBudget: { [self] _, budget in budgets.withLock { $0.append(budget) } })
     }
 }
 
@@ -184,6 +188,51 @@ struct OpeningOfflineTests {
             Issue.record("The connection is \(connection.state), not open, after the Marfa failed to answer.")
             return
         }
+        await connection.close()
+    }
+
+    @Test func theFileCacheLimitIsSetOnTheCopyEachTimeItOpens() async throws {
+        let stores = temporaryRoot()
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores, services: calls.services(),
+            fileCacheLimit: .gigabytes(5))
+        await connection.open()
+        #expect(calls.budgetsSet == [.bytes(bytes: 5_000_000_000)])
+
+        await connection.close()
+        await connection.open()
+        #expect(calls.budgetsSet == [.bytes(bytes: 5_000_000_000), .bytes(bytes: 5_000_000_000)])
+        await connection.close()
+    }
+
+    @Test func noFileCacheLimitKeepsEveryFile() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services(),
+            fileCacheLimit: .unlimited)
+        await connection.open()
+        #expect(calls.budgetsSet == [.keepAll])
+        await connection.close()
+    }
+
+    @Test func aConnectionFromTheEnvironmentSetsTheFileCacheLimitToo() async throws {
+        let calls = Calls()
+        let connection = try #require(
+            try Connection.fromEnvironment(
+                ["MARFA_API_URL": address.absoluteString, "MARFA_API_KEY": "a-key"], stores: temporaryRoot(),
+                services: calls.services(), fileCacheLimit: .gigabytes(2)))
+        await connection.open()
+        #expect(calls.budgetsSet == [.bytes(bytes: 2_000_000_000)])
+        await connection.close()
+    }
+
+    @Test func withoutAFileCacheLimitTheCopyKeepsItsOwnBudget() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services())
+        await connection.open()
+        #expect(calls.budgetsSet.isEmpty)
         await connection.close()
     }
 
