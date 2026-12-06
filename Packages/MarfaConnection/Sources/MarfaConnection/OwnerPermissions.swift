@@ -59,28 +59,27 @@ public struct OwnerPermissions: Sendable, Hashable {
     public var words: String? {
         guard isShort else { return nil }
         var lacks = missing.map(Self.name(of:))
-        if !missingScopes.isEmpty { lacks.append("access to some of your items and settings") }
-        return "This sign-in does not allow \(lacks.joined(separator: ", ")). "
-            + "The pages that need it will not work until you sign in again and allow it."
+        if !missingScopes.isEmpty { lacks.append(Words.permissionSomeItems.string) }
+        return Words.permissionNotAllowed(lacks.joined(separator: ", "))
     }
 
     /// The permission as a person reads it.
     public static func name(of permission: InstancePermission) -> String {
         switch permission {
-        case .auditRead: "reading the audit log"
-        case .backupsManage: "managing backups"
-        case .blobsManage: "managing stored files"
-        case .configManage: "changing the Marfa's settings"
-        case .connectorsManage: "managing connectors"
-        case .grantsManage: "managing other apps' access"
-        case .instanceMaintain: "updating and maintaining the Marfa"
-        case .instanceRead: "reading the Marfa's health"
-        case .itemsPurge: "emptying the bin"
-        case .keysManage: "managing every key"
-        case .keysMint: "making keys"
-        case .schemaWrite: "changing types"
-        case .signInsManage: "managing sign-ins"
-        case .webhooksManage: "managing webhooks"
+        case .auditRead: Words.permissionAuditRead.string
+        case .backupsManage: Words.permissionBackupsManage.string
+        case .blobsManage: Words.permissionBlobsManage.string
+        case .configManage: Words.permissionConfigManage.string
+        case .connectorsManage: Words.permissionConnectorsManage.string
+        case .grantsManage: Words.permissionGrantsManage.string
+        case .instanceMaintain: Words.permissionInstanceMaintain.string
+        case .instanceRead: Words.permissionInstanceRead.string
+        case .itemsPurge: Words.permissionItemsPurge.string
+        case .keysManage: Words.permissionKeysManage.string
+        case .keysMint: Words.permissionKeysMint.string
+        case .schemaWrite: Words.permissionSchemaWrite.string
+        case .signInsManage: Words.permissionSignInsManage.string
+        case .webhooksManage: Words.permissionWebhooksManage.string
         }
     }
 }

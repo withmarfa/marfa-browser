@@ -424,48 +424,46 @@ public struct MarfaDocuments: ItemDocumentSource {
 
 /// The words that say where a save's text went, for the person to read.
 enum SaveWords {
-    static let kept = "Your text is kept here."
-    static let gone = "This item was deleted, or is no longer on this Mac, so the change was not saved. \(kept)"
-    static let notHereYet =
-        "This item is not on this Mac yet, so the change was not saved. \(kept) It can be saved once the Marfa has finished filling this Mac."
-    static let keptItsOwn =
-        "Your Marfa kept its own text for this item and made no copy of yours, so the change was not saved. \(kept)"
-    static let dead =
-        "Your Marfa kept refusing this change, so this Mac stopped sending it. \(kept)"
+    static var kept: String { Words.saveKept.string }
+    static var gone: String { withKept(.saveGone) }
+    static var notHereYet: String { Words.saveNotHereYet(kept: kept) }
+    static var keptItsOwn: String { withKept(.saveKeptItsOwn) }
+    static var dead: String { withKept(.saveDead) }
 
     /// The code the copy and the Marfa give a write larger than the Marfa takes in one request.
     static let overRequestLimit = "over_request_limit"
 
-    static let noAnswer =
-        "This change is no longer waiting to be sent, and there is no answer to say your Marfa took it. \(kept)"
+    static var noAnswer: String { withKept(.saveNoAnswer) }
 
-    static let tooLarge = "This change is larger than your Marfa takes at once, so it was not saved. \(kept)"
+    static var tooLarge: String { withKept(.saveTooLarge) }
+
+    private static func withKept(_ words: Words) -> String { "\(words.string) \(kept)" }
 
     static func tooLarge(size: UInt64, limit: UInt64) -> String {
         let format = ByteCountFormatter()
         format.countStyle = .file
         let size = format.string(fromByteCount: Int64(clamping: size))
         let most = format.string(fromByteCount: Int64(clamping: limit))
-        return "This change is \(size), and your Marfa takes at most \(most) at once, so it was not saved. \(kept)"
+        return "\(Words.saveTooLarge(size: size, most: most)) \(kept)"
     }
 
     static func refused(_ refusal: Refusal) -> String {
-        if refusal.trashed { return "This item is in the bin, so the change was not saved. \(kept)" }
+        if refusal.trashed { return withKept(.saveInBin) }
         if let grant = refusal.grant {
             let missing = SignOutQuestion.words(for: grant)
-            return "Your sign-in does not allow \(missing), so the change was not saved. \(kept)"
+            return "\(Words.saveRefusedGrant(missing)) \(kept)"
         }
         if let field = refusal.fields.first {
-            return "Your Marfa did not accept \(field.field): \(field.message) \(kept)"
+            return "\(Words.saveRefusedField(field.field, message: field.message)) \(kept)"
         }
         let why = refusal.message ?? refusal.reason
-        return "Your Marfa refused the change: \(why) \(kept)"
+        return "\(Words.saveRefusedWhy(why)) \(kept)"
     }
 
     static func refused(_ error: MarfaError) -> String {
         let why = Connection.reason(for: error).trimmingCharacters(in: .whitespacesAndNewlines)
         let sentence = why.isEmpty ? "\(error.fixedText.sentence)." : why.last == "." ? why : "\(why)."
-        return "The change was not saved: \(sentence) \(kept)"
+        return "\(Words.saveRefusedError(sentence)) \(kept)"
     }
 
     /// What became of a write the copy holds back, by why it holds it.
@@ -474,33 +472,19 @@ enum SaveWords {
     /// give it.
     static func blocked(_ reason: BlockedReason, refusal: Refusal? = nil) -> String {
         if let grant = refusal?.grant {
-            return "Your sign-in does not allow \(SignOutQuestion.words(for: grant)), so your Marfa did not accept "
-                + "this change. \(kept)"
+            return "\(Words.saveBlockedGrant(SignOutQuestion.words(for: grant))) \(kept)"
         }
         let what =
             switch reason {
-            case .credentialRefused:
-                "Your Marfa did not accept your sign-in, so this change has not been sent. It is sent after you sign "
-                    + "in again."
-            case .keySpent:
-                "Your Marfa could not take this change as it was sent, so this Mac set it aside and will not send it."
-            case .failingAlone:
-                "This change kept failing while other changes reached your Marfa, so this Mac set it aside and will "
-                    + "not send it."
-            case .ancestorUnavailable:
-                "Your Marfa does not have what this change belongs to, so this Mac set it aside and will not send it."
-            case .conflictUnresolved:
-                "This item changed on your Marfa after you started editing, so this Mac set your change aside and "
-                    + "will not send it."
-            case .instanceChanged:
-                "This change was made for a different Marfa from the one at this address, so this Mac set it aside "
-                    + "and will not send it."
-            case .recordUnread:
-                "This Mac could not read what it needs to send this change, so it set the change aside and will not "
-                    + "send it."
-            case .serverRestored:
-                "Your Marfa was restored to an earlier point, so this Mac set this change aside and will not send it."
+            case .credentialRefused: Words.saveBlockedCredentialRefused
+            case .keySpent: Words.saveBlockedKeySpent
+            case .failingAlone: Words.saveBlockedFailingAlone
+            case .ancestorUnavailable: Words.saveBlockedAncestorUnavailable
+            case .conflictUnresolved: Words.saveBlockedConflictUnresolved
+            case .instanceChanged: Words.saveBlockedInstanceChanged
+            case .recordUnread: Words.saveBlockedRecordUnread
+            case .serverRestored: Words.saveBlockedServerRestored
             }
-        return "\(what) \(kept)"
+        return withKept(what)
     }
 }

@@ -35,7 +35,7 @@ struct CopyServerItems: ServerItems {
 
     func trash(_ plan: DeletePlan) async throws {
         guard let preview = plan.preview else {
-            throw MarfaError.invalid(message: "A trash names a preview the server gave.")
+            throw MarfaError.invalid(message: Words.shellTrashInvalid.string)
         }
         _ = try await items.trash(preview)
     }
@@ -389,20 +389,20 @@ public final class MarfaShellBackend: ShellBackend {
     }
 
     private static var waitingReason: String {
-        String(localized: "A change to this item is still waiting to be sent. Delete it again once it has been sent.")
+        Words.deleteWaiting.string
     }
 
     private static var changedReason: String {
-        String(localized: "This item changed since you chose to delete it. Delete it again to see what goes now.")
+        Words.deleteChanged.string
     }
 
     private static var stoppedReason: String {
-        String(localized: "You stopped the delete before it reached this item.")
+        Words.deleteStopped.string
     }
 
-    private static var goneReason: String { String(localized: "The item is no longer here.") }
+    private static var goneReason: String { Words.deleteGone.string }
 
-    private static var inBinReason: String { String(localized: "The item is already in the Bin.") }
+    private static var inBinReason: String { Words.deleteInBin.string }
 
     /// Reads the version of each item as the Bin shows it now: the copy's for an item it holds, else the server's.
     ///
@@ -455,12 +455,10 @@ public final class MarfaShellBackend: ShellBackend {
         return BatchResult(failures: failures)
     }
 
-    private static var notInBinReason: String { String(localized: "The item is no longer in the Bin.") }
+    private static var notInBinReason: String { Words.deleteNotInBin.string }
 
     private static var purgeChangedReason: String {
-        String(
-            localized: "This item changed since you chose to delete it for good, so it was kept. Look at it in the Bin."
-        )
+        Words.deletePurgeChanged.string
     }
 
     /// Deletes everything in the server's bin for good, at the version the server gives for each item.
@@ -534,7 +532,7 @@ public final class MarfaShellBackend: ShellBackend {
     private static let fileField = "blob_ref"
 
     private struct ItemMissing: LocalizedError {
-        var errorDescription: String? { String(localized: "The item is no longer here.") }
+        var errorDescription: String? { Words.deleteGone.string }
     }
 
     private static func reason(_ error: any Error) -> String {

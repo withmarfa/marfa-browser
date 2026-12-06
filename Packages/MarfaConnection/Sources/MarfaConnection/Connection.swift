@@ -426,9 +426,7 @@ public final class Connection {
             try? stores.forget(address: address)
             server = nil
             let host = address.host() ?? address.absoluteString
-            state = .failed(
-                "\(host) is now a different Marfa from the one the app opened before, so its copy was closed. "
-                    + "Try again to open the Marfa that is there now.")
+            state = .failed(Words.connectionDifferentMarfa(host))
             await copy.close()
         } else if description.name != remembered.name {
             try? stores.remember(.init(id: remembered.id, name: description.name), at: address)
@@ -443,6 +441,6 @@ private struct FirstOpenFailure: LocalizedError {
     let reason: String
 
     var errorDescription: String? {
-        "The app has not opened \(host) before, so it needs to reach it first. \(reason)"
+        Words.connectionFirstOpen(host, reason: reason)
     }
 }

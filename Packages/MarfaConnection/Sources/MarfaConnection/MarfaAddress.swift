@@ -12,11 +12,9 @@ public enum AddressProblem: Error, Hashable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .empty: "Type the address of a Marfa."
-        case .notAnAddress: "That is not an address the app can open. Use an https address, such as marfa.example.com."
-        case .plainHTTP(let origin):
-            "\(origin) is not encrypted, so anyone on the way could read the sign-in. Use an https address. "
-                + "Plain http is only for a Marfa on this Mac."
+        case .empty: Words.addressEmpty.string
+        case .notAnAddress: Words.addressNotAnAddress.string
+        case .plainHTTP(let origin): Words.addressPlainHTTP(origin)
         }
     }
 }

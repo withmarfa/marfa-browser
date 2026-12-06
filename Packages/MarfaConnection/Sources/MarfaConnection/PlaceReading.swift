@@ -13,9 +13,9 @@ public enum DataError: Error, Hashable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notHereYet: "This is not on this Mac yet. It will appear when the Marfa has finished filling it."
-        case .binNeedsMarfa: "The bin is kept on your Marfa, so it can only be shown while you are connected to it."
-        case .filter(let reason): "The list could not be narrowed: \(reason)"
+        case .notHereYet: Words.dataNotHereYet.string
+        case .binNeedsMarfa: Words.dataBinNeedsMarfa.string
+        case .filter(let reason): Words.dataFilter(reason)
         }
     }
 
@@ -83,7 +83,7 @@ enum PlaceReading: Equatable {
                     expression.conditions += narrowing.conditions
                 case .any:
                     if narrowing.conditions.contains(where: { if case .group = $0 { true } else { false } }) {
-                        throw DataError.filter("a filter that joins groups cannot be combined with a collection.")
+                        throw DataError.filter(Words.dataFilterGroups.string)
                     }
                     expression.conditions.append(.group(narrowing))
                 }
