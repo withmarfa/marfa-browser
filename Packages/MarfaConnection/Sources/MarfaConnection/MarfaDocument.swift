@@ -351,7 +351,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             if let limit = refusal?.requestLimit {
                 return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge(size: limit.size, limit: limit.limit)))
             }
-            return .held(UnsentEdit(edit: edit, reason: SaveWords.blocked(reason)))
+            return .held(UnsentEdit(edit: edit, reason: SaveWords.blocked(reason, refusal: refusal)))
         case .dead:
             return .held(UnsentEdit(edit: edit, reason: SaveWords.dead))
         }
@@ -431,7 +431,7 @@ enum SaveWords {
     static let keptItsOwn =
         "Your Marfa kept its own text for this item and made no copy of yours, so the change was not saved. \(kept)"
     static let dead =
-        "Your Marfa kept refusing this change, so it is no longer being sent. \(kept)"
+        "Your Marfa kept refusing this change, so this Mac stopped sending it. \(kept)"
 
     /// The code the copy and the Marfa give a write larger than the Marfa takes in one request.
     static let overRequestLimit = "over_request_limit"
@@ -452,7 +452,8 @@ enum SaveWords {
     static func refused(_ refusal: Refusal) -> String {
         if refusal.trashed { return "This item is in the bin, so the change was not saved. \(kept)" }
         if let grant = refusal.grant {
-            return "Your sign-in does not allow changing \(grant.name), so the change was not saved. \(kept)"
+            let missing = SignOutQuestion.words(for: grant)
+            return "Your sign-in does not allow \(missing), so the change was not saved. \(kept)"
         }
         if let field = refusal.fields.first {
             return "Your Marfa did not accept \(field.field): \(field.message) \(kept)"
@@ -467,16 +468,39 @@ enum SaveWords {
         return "The change was not saved: \(sentence) \(kept)"
     }
 
-    static func blocked(_ reason: BlockedReason) -> String {
-        let why =
+    /// What became of a write the copy holds back, by why it holds it.
+    ///
+    /// A write the Marfa refused for a permission the sign-in lacks says which permission; signing in again does not
+    /// give it.
+    static func blocked(_ reason: BlockedReason, refusal: Refusal? = nil) -> String {
+        if let grant = refusal?.grant {
+            return "Your sign-in does not allow \(SignOutQuestion.words(for: grant)), so your Marfa did not accept "
+                + "this change. \(kept)"
+        }
+        let what =
             switch reason {
-            case .credentialRefused: "your sign-in no longer works, so sign in again to send it"
-            case .keySpent, .failingAlone: "your Marfa could not take it as sent, and it has been set aside"
-            case .ancestorUnavailable: "the item it belongs to is not available"
-            case .conflictUnresolved: "the item changed on your Marfa and the conflict is not settled"
-            case .instanceChanged: "it was written for another Marfa"
-            case .recordUnread, .serverRestored: "your Marfa was restored to an earlier point"
+            case .credentialRefused:
+                "Your Marfa did not accept your sign-in, so this change has not been sent. It is sent after you sign "
+                    + "in again."
+            case .keySpent:
+                "Your Marfa could not take this change as it was sent, so this Mac set it aside and will not send it."
+            case .failingAlone:
+                "This change kept failing while other changes reached your Marfa, so this Mac set it aside and will "
+                    + "not send it."
+            case .ancestorUnavailable:
+                "Your Marfa does not have what this change belongs to, so this Mac set it aside and will not send it."
+            case .conflictUnresolved:
+                "This item changed on your Marfa after you started editing, so this Mac set your change aside and "
+                    + "will not send it."
+            case .instanceChanged:
+                "This change was made for a different Marfa from the one at this address, so this Mac set it aside "
+                    + "and will not send it."
+            case .recordUnread:
+                "This Mac could not read what it needs to send this change, so it set the change aside and will not "
+                    + "send it."
+            case .serverRestored:
+                "Your Marfa was restored to an earlier point, so this Mac set this change aside and will not send it."
             }
-        return "This change has not been sent: \(why). \(kept)"
+        return "\(what) \(kept)"
     }
 }

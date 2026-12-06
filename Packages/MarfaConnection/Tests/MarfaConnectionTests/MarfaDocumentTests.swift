@@ -156,6 +156,16 @@ struct MarfaDocumentTests {
         #expect(!unsent.reason.contains("sign in again"))
     }
 
+    @Test func eachHeldSaveSaysWhyAndThatThisMacWillNotSendIt() {
+        for reason in BlockedReason.allCases where reason != .credentialRefused {
+            let words = SaveWords.blocked(reason)
+            #expect(words.contains("will not send it"), "\(reason): \(words)")
+            #expect(words.hasSuffix(SaveWords.kept), "\(reason): \(words)")
+        }
+        #expect(!SaveWords.blocked(.recordUnread).contains("restored"))
+        #expect(SaveWords.blocked(.credentialRefused).contains("after you sign in again"))
+    }
+
     @Test func anAnswerReachesOnlyTheDocumentThatMadeTheSave() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         fake.verdict = { _ in nil }
