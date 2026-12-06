@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
@@ -391,7 +392,7 @@ struct SigningInTests {
         let connection = browserConnection(Calls(), keychain: keychain)
         await connection.open()
 
-        await connection.signOut()
+        _ = await connection.signOut(flushing: UnsavedText(), deciding: { _ in .stay })
 
         guard case .needsSignIn = connection.state else {
             Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
@@ -408,7 +409,7 @@ struct SigningInTests {
         _ = try keychain.signIn(to: Self.loopback, service: Self.service)
         let connection = browserConnection(Calls(), keychain: keychain)
 
-        await connection.signOut()
+        _ = await connection.signOut(flushing: UnsavedText(), deciding: { _ in .stay })
 
         guard case .needsSignIn = connection.state else {
             Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
@@ -421,7 +422,7 @@ struct SigningInTests {
             address: address, method: .key("a-key"), stores: temporaryRoot(), services: Calls().services())
         await connection.open()
 
-        await connection.signOut()
+        _ = await connection.signOut(flushing: UnsavedText(), deciding: { _ in .stay })
 
         guard case .idle = connection.state else {
             Issue.record("The connection is \(connection.state), not idle.")

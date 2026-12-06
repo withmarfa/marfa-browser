@@ -2,52 +2,109 @@ import BrowserCore
 import Foundation
 import Marfa
 
-/// What the data layer gives the rest of the app for one open Marfa: its listings and its documents.
+/// What the data layer gives the rest of the app for one open Marfa: its listings, its documents and how the copy
+/// stands with its Marfa.
 ///
-/// The app makes one when a connection opens and passes the two sources to the shell and the editor through
-/// `BrowserServices`. Nothing outside this package reaches a working copy directly.
+/// The app makes one when a connection opens and passes the sources to the shell and the editor through
+/// `BrowserServices`. Nothing outside this package reaches a working copy directly, and this keeps no state about
+/// Marfa data beyond what the package's working copy holds.
 @MainActor
 public final class MarfaData: ItemListingSource {
     public let copy: WorkingCopy
     public let documents: MarfaDocuments
+    /// The copy's connection, when it last caught up, and its unsent and refused writes.
+    public let sync: SyncStatus
+    /// The names of the sources that write items.
+    public let sources: SourceNames
 
-    public init(copy: WorkingCopy) {
+    private let details: RowDetails
+
+    /// - Parameters:
+    ///   - server: The Marfa the copy talks to, for what the copy cannot answer, such as source names. `nil` shows a
+    ///     source by its code.
+    ///   - keeper: What sends the writes of `copy`. The default makes the bare package calls.
+    ///   - patience: How long a save waits for the Marfa before it reports the save as queued.
+    public init(
+        copy: WorkingCopy, server: Server? = nil, keeper: (any CopyKeeping)? = nil, patience: Duration = .seconds(5)
+    ) {
+        let keeper = keeper ?? PackageCopyKeeper(copy: copy)
         self.copy = copy
-        documents = MarfaDocuments(copy: copy)
+        documents = MarfaDocuments(copy: copy, keeper: keeper, patience: patience)
+        sync = SyncStatus(copy: copy, keeper: keeper)
+        let load: SourceNames.Load? = server.map { server in
+            { @Sendable () async throws -> [ItemSource] in try await server.sources() }
+        }
+        sources = SourceNames(load: load)
+        details = RowDetails(copy: copy, sources: sources)
     }
 
+    /// A listing of every item the query selects.
     public func listing(for query: ItemQuery) -> any ItemListing {
-        LiveListing(copy: copy, query: query)
-    }
-}
-
-/// The documents of one working copy.
-///
-/// Reading and saving are not built yet. A save throws, never succeeds without keeping the text, so a caller that
-/// holds text keeps holding it.
-public struct MarfaDocuments: ItemDocumentSource {
-    let copy: WorkingCopy
-
-    public func document(for id: String) -> any ItemDocument {
-        UnbuiltDocument(id: id)
-    }
-}
-
-/// A save was asked of a document the data layer has not built yet.
-public struct DocumentNotBuilt: Error, Hashable, Sendable, CustomStringConvertible {
-    public var description: String { "Saving is not available yet, so the text was not saved." }
-}
-
-struct UnbuiltDocument: ItemDocument {
-    let id: String
-
-    func read() async throws -> ItemText? { nil }
-
-    func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
-        throw DocumentNotBuilt()
+        listing(for: .allItems, narrowedBy: query)
     }
 
-    func updates() -> AsyncStream<ItemText> { AsyncStream { $0.finish() } }
+    /// A listing of what `place` is about, narrowed by what the person chose.
+    ///
+    /// A place fixes what it is about: the Library and the Feed keep their tier, a type keeps its type and a tag or a
+    /// collection adds to the narrowing. A view lists in its own order, the bin is read from the Marfa and a search
+    /// lists the best match first.
+    public func listing(for place: Place, narrowedBy query: ItemQuery = ItemQuery()) -> any ItemListing {
+        do {
+            switch try PlaceReading.reading(of: place, narrowedBy: query.filters) {
+            case .items, .none:
+                return LiveListing(copy: copy, place: place, query: query, details: details)
+            case .view(let id):
+                return paged(query, rereadsOnChange: true) { [copy] _, cursor in
+                    try await Self.page(ofView: id, from: cursor, in: copy)
+                }
+            case .bin:
+                return paged(query, rereadsOnChange: false, showing: Self.binError) { [copy] query, cursor in
+                    let page = try await copy.items.bin(type: query.filters.types?.first, after: cursor)
+                    return ItemPage(items: page.items, next: page.nextCursor)
+                }
+            case .search(let text, let filters):
+                return paged(query, rereadsOnChange: false) { [copy] _, _ in
+                    let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !words.isEmpty else { return ItemPage(items: []) }
+                    let hits = try await copy.search(text, filters: filters, limit: Self.searchLimit)
+                    return ItemPage(items: hits.rows.map(\.item), next: nil, completeness: hits.completeness)
+                }
+            }
+        } catch {
+            return FailedListing(query: query, error: error)
+        }
+    }
 
-    func settlements() -> AsyncStream<SaveSettlement> { AsyncStream { $0.finish() } }
+    /// How many hits one search reads.
+    nonisolated static let searchLimit = 100
+    /// How many items one page of a view reads.
+    nonisolated static let pageSize = 100
+
+    private func paged(
+        _ query: ItemQuery, rereadsOnChange: Bool,
+        showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) },
+        reader: @escaping PagedListing.Reader
+    ) -> PagedListing {
+        PagedListing(
+            copy: copy, query: query, details: details, rereadsOnChange: rereadsOnChange, showing: showing,
+            reader: reader)
+    }
+
+    private nonisolated static func page(
+        ofView id: String, from cursor: String?, in copy: WorkingCopy
+    ) async throws -> ItemPage {
+        let offset = cursor.flatMap(UInt32.init) ?? 0
+        let rows = try await copy.items.list(inView: id, limit: UInt32(pageSize), offset: offset)
+        let next = rows.rows.count >= pageSize ? String(offset + UInt32(pageSize)) : nil
+        return ItemPage(items: rows.rows, next: next, completeness: rows.completeness)
+    }
+
+    /// The bin is kept on the Marfa: offline it cannot be read, and the words say so.
+    nonisolated static func binError(_ error: any Error) -> any Error {
+        guard let error = error as? MarfaError else { return error }
+        switch error {
+        case .network, .noServer: return DataError.binNeedsMarfa
+        default: return DataError.shown(error)
+        }
+    }
 }

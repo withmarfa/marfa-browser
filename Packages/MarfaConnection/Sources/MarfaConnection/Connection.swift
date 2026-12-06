@@ -1,4 +1,5 @@
 import AuthenticationServices
+import BrowserCore
 import Foundation
 import Marfa
 import Observation
@@ -33,17 +34,21 @@ public final class Connection {
         case failed(String)
     }
 
-    /// The two calls that reach a Marfa and the disk, which a test replaces.
+    /// The calls that reach a Marfa and the disk, which a test replaces.
     public struct Services: Sendable {
         public var describe: @Sendable (Server) async throws -> InstanceDescription
         public var openCopy: @Sendable (_ store: URL, _ server: Server) async throws -> WorkingCopy
+        /// What sends the writes of a copy.
+        public var keeper: @Sendable (WorkingCopy) -> any CopyKeeping
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
-            openCopy: @escaping @Sendable (URL, Server) async throws -> WorkingCopy
+            openCopy: @escaping @Sendable (URL, Server) async throws -> WorkingCopy,
+            keeper: @escaping @Sendable (WorkingCopy) -> any CopyKeeping = { PackageCopyKeeper(copy: $0) }
         ) {
             self.describe = describe
             self.openCopy = openCopy
+            self.keeper = keeper
         }
 
         public static let live = Services(
@@ -56,6 +61,10 @@ public final class Connection {
     /// The server the open copy talks to, for the calls that need the Marfa itself, such as an owner's pages. `nil`
     /// while no copy is open.
     public private(set) var server: Server?
+    /// Which of the owner's permissions the sign-in holds.
+    ///
+    /// Unknown for a key.
+    public private(set) var permissions = OwnerPermissions.unknown
 
     private let method: SignInMethod
     private let stores: StoreLocation
@@ -92,12 +101,14 @@ public final class Connection {
         do {
             switch method {
             case .key(let key):
+                permissions = .unknown
                 try await openCopy(with: try Server(url: address, key: key))
             case .browser:
                 guard let credential = try authorization()?.credential() else {
                     state = .needsSignIn
                     return
                 }
+                permissions = OwnerPermissions(credential: credential)
                 try await openCopy(with: try Server(url: address, credential: credential))
             }
         } catch {
@@ -117,6 +128,7 @@ public final class Connection {
         state = .connecting
         do {
             let credential = try await signIn(authorization)
+            permissions = OwnerPermissions(credential: credential)
             try await openCopy(with: try Server(url: address, credential: credential))
         } catch SignInError.canceled {
             state = .needsSignIn
@@ -125,16 +137,78 @@ public final class Connection {
         }
     }
 
-    /// Closes the copy and ends the sign-in, so the person has to sign in again.
-    public func signOut() async {
+    /// Ends the sign-in, so the person has to sign in again, and never drops text or a write on the way.
+    ///
+    /// It first asks every text field to save. A field that cannot keep its text stops the sign-out. It then reads the
+    /// writes the Marfa has not taken and, if there are any, asks `decide` what to do about them: send them first, keep
+    /// them in the copy, take out those that can be taken out, or stay signed in. It signs out only on an answer.
+    ///
+    /// - Parameters:
+    ///   - text: Every text field that writes Marfa data.
+    ///   - decide: Called with the unsent writes, and again with those left after a send.
+    public func signOut(
+        flushing text: UnsavedText, deciding decide: @MainActor (_ unsent: [HeldWrite]) async -> UnsentChoice
+    ) async -> SignOutResult {
+        let report = await text.flushAll()
+        guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
+        var leftInCopy = 0
+        var discarded = 0
+        if case .open(_, let copy) = state {
+            let keeper = services.keeper(copy)
+            do {
+                var unsent = try await Self.unsent(in: copy)
+                resolving: while !unsent.isEmpty {
+                    switch await decide(unsent) {
+                    case .stay:
+                        return .stayedSignedIn(.chose)
+                    case .sendFirst:
+                        await keeper.sendWrites()
+                        unsent = try await Self.unsent(in: copy)
+                    case .keepCopy:
+                        leftInCopy = unsent.count
+                        break resolving
+                    case .discard:
+                        discarded = try await Self.discard(unsent, in: copy)
+                        leftInCopy = try await Self.unsent(in: copy).count
+                        break resolving
+                    }
+                }
+            } catch {
+                return .stayedSignedIn(.failed(Self.reason(for: error)))
+            }
+        }
         await closeCopy()
         state = .connecting
         do {
             _ = try await authorization()?.signOut()
-            state = kept == nil ? .idle : .needsSignIn
+            permissions = .unknown
+            state = self.kept == nil ? .idle : .needsSignIn
+            return .signedOut(kept: leftInCopy, discarded: discarded)
         } catch {
             fail(error)
+            return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
+    }
+
+    /// The writes the copy holds that the Marfa has not taken.
+    static func unsent(in copy: WorkingCopy) async throws -> [HeldWrite] {
+        try await copy.queue.all().filter(HeldWrite.isUnsent).map(HeldWrite.init)
+    }
+
+    /// Takes out the writes the package lets go of, and answers how many went.
+    private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> Int {
+        var gone = 0
+        for write in writes {
+            switch write.standing {
+            case .refused:
+                if try await copy.queue.discard(write.id) { gone += 1 }
+            case .held:
+                gone += try await copy.queue.withdraw(write.id).count
+            case .waiting:
+                break
+            }
+        }
+        return gone
     }
 
     /// Closes the copy and leaves the sign-in as it is.
@@ -171,7 +245,7 @@ public final class Connection {
 
     /// The words to show the person for `error`: the package's own for its errors, which a bare `localizedDescription`
     /// would hide behind a generic phrase.
-    public static func reason(for error: any Error) -> String {
+    public nonisolated static func reason(for error: any Error) -> String {
         if let error = error as? any LocalizedError, let text = error.errorDescription { return text }
         switch error {
         case let error as SignInError: return error.description
