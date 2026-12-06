@@ -5,15 +5,35 @@ import Observation
 
 /// What the owner's pages need of the folders this Mac keeps in step with the Marfa.
 ///
-/// The package's `Folders` meets it.
+/// ``SyncedFolders`` meets it with the package's `Folders` and the working copy.
 public protocol OwnerFolders: Sendable {
     func list() async throws -> [ListedFolder]
     func pause(_ directory: URL) async throws -> Bool
     func resume(_ directory: URL) async throws -> Bool
+    /// Takes the folder off this Mac only, leaving its files as plain files.
     func remove(_ directory: URL) async throws -> FolderRemoval
+    /// Revokes the folder in the Marfa, so no device keeps it in step any more.
+    func revoke(folder id: String) async throws
 }
 
-extension Folders: OwnerFolders {}
+/// The folders this Mac keeps, through the package: the Mac's registry from `Folders`, and the revoke from the working
+/// copy, which sends it to the Marfa.
+public struct SyncedFolders: OwnerFolders {
+    private let folders: Folders
+    private let copy: WorkingCopy
+
+    public init(folders: Folders, copy: WorkingCopy) {
+        self.folders = folders
+        self.copy = copy
+    }
+
+    public func list() async throws -> [ListedFolder] { try await folders.list() }
+    public func pause(_ directory: URL) async throws -> Bool { try await folders.pause(directory) }
+    public func resume(_ directory: URL) async throws -> Bool { try await folders.resume(directory) }
+    public func remove(_ directory: URL) async throws -> FolderRemoval { try await folders.remove(directory) }
+    public func revoke(folder id: String) async throws { _ = try await copy.revokeFolder(id) }
+}
+
 
 /// One synced folder: where it is on this Mac and which folder of the Marfa it follows.
 public struct SyncedFolder: Hashable, Sendable, Identifiable {
@@ -26,10 +46,11 @@ public struct SyncedFolder: Hashable, Sendable, Identifiable {
     public var isPaused: Bool { listed.syncPaused }
 }
 
-/// The folders this Mac keeps in step with the Marfa: the list, pausing and resuming, and stopping one.
+/// The folders this Mac keeps in step with the Marfa: the list, pausing and resuming, and the two ways to stop one.
 ///
-/// Stopping takes the folder off this Mac and leaves its files as plain files. Writes still waiting to be sent hold it back,
-/// and ``lastRemoval`` says which files hold changes the Marfa never received.
+/// ``stopEverywhere(_:)`` revokes the folder in the Marfa, as the server does, so no device keeps it in step any more.
+/// ``removeFromThisMac(_:)`` takes it off this Mac only and leaves its files as plain files; writes still waiting to be sent
+/// hold it back, and ``lastRemoval`` says which files hold changes the Marfa never received.
 @MainActor @Observable
 public final class FoldersModel {
     public private(set) var load: OwnerLoad = .notLoaded
@@ -81,11 +102,29 @@ public final class FoldersModel {
         }
     }
 
-    /// Stops keeping the folder in step.
+    /// Revokes the folder in the Marfa, so no device keeps it in step any more. Its items and where they were placed stay.
+    ///
+    /// It answers whether the Marfa revoked it.
+    @discardableResult
+    public func stopEverywhere(_ folder: SyncedFolder) async -> Bool {
+        problem = nil
+        let id = folder.listed.folderId
+        switch await context.callAny({ _ in try await source.revoke(folder: id) }) {
+        case .success:
+            await reload()
+            return true
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+            return false
+        }
+    }
+
+    /// Takes the folder off this Mac only. It stays in the Marfa, and other devices keep it in step.
     ///
     /// It answers whether the folder came off this Mac.
     @discardableResult
-    public func stop(_ folder: SyncedFolder) async -> Bool {
+    public func removeFromThisMac(_ folder: SyncedFolder) async -> Bool {
         problem = nil
         lastRemoval = nil
         let directory = folder.directory
