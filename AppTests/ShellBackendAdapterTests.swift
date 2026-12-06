@@ -286,7 +286,7 @@ struct DeletePreviewTests {
     @Test func aPreviewTheServerCannotGiveIsAnErrorAndChangesNothing() async throws {
         let rig = try Rig(items: [Fixtures.item("a")])
         rig.server.offline = true
-        await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ["a"]) }
+        await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ["a"]) { _ in } }
         #expect(rig.server.previewed == [["a"]])
         #expect(rig.fake.writes.isEmpty)
         #expect(try await rig.fake.copy.items.get("a")?.state == .active)
@@ -298,9 +298,9 @@ struct GroupedDeleteTests {
     private let ids = (0..<25).map { "i\($0)" }
 
     private func deleted(_ rig: Rig, change: () -> Void = {}) async throws -> BatchResult {
-        let preview = try await rig.backend.deletePreview(of: ids)
+        let preview = try await rig.backend.deletePreview(of: ids) { _ in }
         change()
-        return await rig.backend.delete(preview)
+        return await rig.backend.delete(preview) { _ in }
     }
 
     @Test func aChildNamedInALaterGroupGoesWithItsParentAndNothingFails() async throws {
@@ -329,12 +329,12 @@ struct GroupedDeleteTests {
     @Test func aPreviewNamingAnItemDeletedElsewhereLeavesItOutAndSaysWhy() async throws {
         let rig = try Rig()
         rig.server.gone = ["i3"]
-        let preview = try await rig.backend.deletePreview(of: ids)
+        let preview = try await rig.backend.deletePreview(of: ids) { _ in }
         #expect(preview.named == ids.filter { $0 != "i3" })
         #expect(preview.refused.map(\.id) == ["i3"])
         #expect(preview.refused.first?.reason.isEmpty == false)
 
-        #expect(await rig.backend.delete(preview).failures == [])
+        #expect(await rig.backend.delete(preview) { _ in }.failures == [])
         #expect(rig.server.inBin == Set(ids).subtracting(["i3"]))
     }
 
@@ -342,7 +342,7 @@ struct GroupedDeleteTests {
         let rig = try Rig()
         rig.server.previewFailure = MarfaError.server(
             status: 500, code: "internal_error", message: "The server failed.", details: nil, server: nil)
-        await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ids) }
+        await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ids) { _ in } }
         #expect(rig.server.previewed.count == 1)
     }
 
@@ -354,10 +354,51 @@ struct GroupedDeleteTests {
     }
 }
 
+/// A delete of many items, which says how far it has got and stops when asked.
+struct LongDeleteTests {
+    private let ids = (0..<45).map { "i\($0)" }
+
+    @Test func readingWhatGoesSaysHowManyItemsAreReadAfterEachRequest() async throws {
+        let rig = try Rig()
+        var told: [Int] = []
+        _ = try await rig.backend.deletePreview(of: ids + ["i0"]) { told.append($0) }
+        #expect(told == [20, 40, 45])
+    }
+
+    @Test func readingStopsWhenItsTaskIsCancelled() async throws {
+        let rig = try Rig()
+        let task = Task { @MainActor in
+            try await rig.backend.deletePreview(of: ids) { _ in withUnsafeCurrentTask { $0?.cancel() } }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(rig.server.previewed.count == 1)
+    }
+
+    @Test func deletingSaysHowManyItemsAreDoneAfterEachRequest() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ids) { _ in }
+        var told: [Int] = []
+        #expect(await rig.backend.delete(preview) { told.append($0) }.isComplete)
+        #expect(told == [20, 40, 45])
+    }
+
+    @Test func aCancelledDeleteStopsBetweenRequestsAndNamesWhatItDidNotReach() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ids) { _ in }
+        let task = Task { @MainActor in
+            await rig.backend.delete(preview) { _ in withUnsafeCurrentTask { $0?.cancel() } }
+        }
+        let result = await task.value
+        #expect(result.failures.map(\.id) == Array(ids[20...]))
+        #expect(rig.server.inBin == Set(ids[..<20]))
+    }
+}
+
 /// A delete the package refuses while a write to one of its items still waits to be sent.
 struct WaitingWriteDeleteTests {
     private func deleted(_ rig: Rig, _ ids: [String]) async throws -> BatchResult {
-        await rig.backend.delete(try await rig.backend.deletePreview(of: ids))
+        let preview = try await rig.backend.deletePreview(of: ids) { _ in }
+        return await rig.backend.delete(preview) { _ in }
     }
 
     @Test func theWaitingWritesAreSentAndTheDeleteGoesAsShown() async throws {

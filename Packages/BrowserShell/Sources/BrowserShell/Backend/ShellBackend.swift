@@ -285,10 +285,14 @@ public protocol ItemActions: AnyObject, Sendable {
     /// Reads what deleting `ids` would take to the Bin with them, and changes nothing.
     ///
     /// Only the server can answer, so it throws while the Marfa cannot be reached, and for a failure that is not about
-    /// one of the items. An item that cannot be deleted is listed in ``DeletePreview/refused``.
-    func deletePreview(of ids: [String]) async throws -> DeletePreview
+    /// one of the items. An item that cannot be deleted is listed in ``DeletePreview/refused``. It tells `progress` how
+    /// many of `ids` it has read after each request, and throws `CancellationError` when its task is cancelled.
+    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview
     /// Moves to the Bin what `preview` showed: the named items and what goes with them.
-    func delete(_ preview: DeletePreview) async -> BatchResult
+    ///
+    /// It tells `progress` how many of the named items it has dealt with after each request. When its task is
+    /// cancelled it stops before the next request, and the items it did not reach are failures.
+    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult
     /// Reads the version of each item in the Bin as the person sees it now, to ask them about deleting it for good.
     func purgePlan(of ids: [String]) async -> PurgePlan
     /// Deletes for good the items `plan` names, each only at its version. Only the server can do it, and nothing undoes

@@ -126,6 +126,17 @@ enum Words {
         return String(localized: "\(count) of \(total) items could not be changed. \(reason)", bundle: .module)
     }
 
+    static func deleteProgressTitle(_ stage: ShellModel.DeleteProgress.Stage) -> String {
+        switch stage {
+        case .reading: String(localized: "Reading what goes to the Bin…", bundle: .module)
+        case .deleting: String(localized: "Moving items to the Bin…", bundle: .module)
+        }
+    }
+
+    static func deleteProgressCount(_ done: Int, of total: Int) -> String {
+        String(localized: "\(done) of \(total) items", bundle: .module)
+    }
+
     static func couldNotReadDelete(_ reason: String) -> String {
         String(localized: "Nothing was deleted, because what goes to the Bin can’t be read. \(reason)", bundle: .module)
     }
@@ -189,6 +200,7 @@ enum Words {
                     bundle: .module)
         }
         let count = preview.othersCount
+        if count == 0 { return String(localized: "Nothing else goes to the Bin with them.", bundle: .module) }
         if preview.takenIsWhole, preview.countIsExact, let list = takenList(preview.taken, names: names) {
             return count == 1
                 ? String(localized: "\(list) also goes to the Bin.", bundle: .module)

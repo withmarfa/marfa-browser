@@ -1694,6 +1694,72 @@
           }
         }
       }
+    },
+    "Nothing was deleted, because what goes to the Bin can’t be read. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was deleted, because what goes to the Bin can’t be read. %@"
+          }
+        }
+      }
+    },
+    "%lld of the items can’t be deleted. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of the items can’t be deleted. %@"
+          }
+        }
+      }
+    },
+    "Nothing else goes to the Bin with them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing else goes to the Bin with them."
+          }
+        }
+      }
+    },
+    "Reading what goes to the Bin…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading what goes to the Bin…"
+          }
+        }
+      }
+    },
+    "Moving items to the Bin…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving items to the Bin…"
+          }
+        }
+      }
+    },
+    "%lld of %lld items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld items"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

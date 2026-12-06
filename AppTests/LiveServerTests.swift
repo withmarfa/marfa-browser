@@ -44,14 +44,14 @@ struct LiveServerTests {
         let copy = try await WorkingCopy.open(store: folder.appending(path: "store"), server: server)
         let backend = MarfaShellBackend(instanceID: "live", address: live.url, copy: copy)
 
-        let preview = try await backend.deletePreview(of: [live.parent])
+        let preview = try await backend.deletePreview(of: [live.parent]) { _ in }
         #expect(preview.named == [live.parent])
         #expect(Set(preview.taken.map(\.id)) == Set(live.children))
         #expect(preview.othersCount == live.children.count)
         #expect(preview.takenIsWhole)
         #expect(preview.countIsExact)
 
-        let deleted = await backend.delete(preview)
+        let deleted = await backend.delete(preview) { _ in }
         #expect(deleted.failures.map(\.reason) == [])
 
         let plan = await backend.purgePlan(of: live.children + [live.parent])

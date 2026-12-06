@@ -152,6 +152,75 @@ struct DeleteTests {
         #expect(rig.model.selection.ids == ["a"])
     }
 
+    @Test func aLongDeleteShowsHowFarItHasGotAndAsksFirstEvenWhenNothingElseGoes() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+
+        rig.model.requestDelete(ids)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(rig.model.deleteProgress == .init(stage: .reading, done: 20, total: 50))
+        rig.model.requestDelete(ids)
+        open.yield()
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.backend.previewed.count == 1)
+        #expect(rig.model.deleteProgress == nil)
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.preview?.othersCount == 0)
+        #expect(Words.confirmMessage(asked, names: rig.model.typeNames).contains("Nothing else goes"))
+        #expect(rig.backend.deleted.isEmpty)
+
+        let (deleteGate, openDelete) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = deleteGate
+        let confirming = Task { await rig.model.confirm(asked) }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(rig.model.deleteProgress == .init(stage: .deleting, done: 20, total: 50))
+        openDelete.yield()
+        await confirming.value
+        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.notice?.undo?.ids.count == 50)
+    }
+
+    @Test func stoppingWhileWhatGoesIsReadDeletesNothingAndAsksNothing() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+
+        rig.model.requestDelete(ids)
+        try await Task.sleep(for: .milliseconds(30))
+        rig.model.cancelDelete()
+        open.yield()
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.notice == nil)
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(rig.backend.applied.isEmpty)
+    }
+
+    @Test func stoppingADeleteKeepsWhatItDidNotReachAndSaysSo() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        await rig.model.prepareDelete(ids)
+        let asked = try #require(rig.model.confirmation)
+
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+        let confirming = Task { await rig.model.confirm(asked) }
+        try await Task.sleep(for: .milliseconds(30))
+        rig.model.cancelDelete()
+        open.yield()
+        await confirming.value
+
+        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text.contains("30 of 50") == true)
+    }
+
     @Test func aPreviewTheServerCutShortSaysHowManyGoWithoutNamingThem() {
         let cut = DeletePreview(named: ["a"], taken: [], takenIsWhole: false, othersCount: 250)
         let asked = ShellModel.Confirmation(kind: .moveToBin, ids: ["a"], preview: cut)

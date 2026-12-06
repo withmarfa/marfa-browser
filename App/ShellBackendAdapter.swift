@@ -166,10 +166,12 @@ final class MarfaShellBackend: ShellBackend {
     /// The server refuses a whole group for one item it cannot delete, such as one deleted elsewhere since the list was
     /// read. That group's items are then previewed one at a time, the ones that cannot be deleted are set apart with
     /// why, and the rest are previewed again together. A failure that is not about an item is thrown.
-    func deletePreview(of ids: [String]) async throws -> DeletePreview {
+    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
         var plans: [DeletePlan] = []
         var refused: [BatchResult.Failure] = []
+        var read = 0
         for chunk in Self.previewChunks(of: ids) {
+            try Task.checkCancellation()
             var names = chunk
             for attempt in 1...Self.attempts where !names.isEmpty {
                 do {
@@ -181,6 +183,8 @@ final class MarfaShellBackend: ShellBackend {
                     names = sorted.here
                 }
             }
+            read += chunk.count
+            progress(read)
         }
         return DeletePreview(named: plans.flatMap(\.named), plans: plans, refused: refused)
     }
@@ -201,9 +205,18 @@ final class MarfaShellBackend: ShellBackend {
     /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
     /// such as an edit made a moment ago, so those writes are sent first and the group is previewed again. An item that
     /// fails never holds back the others.
-    func delete(_ preview: DeletePreview) async -> BatchResult {
+    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
         var run = DeleteRun(shown: preview)
-        for group in preview.plans { await trash(group, in: &run) }
+        var done = 0
+        for group in preview.plans {
+            if Task.isCancelled {
+                run.fail(group.named.filter { !run.binned.contains($0) }, Self.stoppedReason)
+                continue
+            }
+            await trash(group, in: &run)
+            done += group.entries.count
+            progress(done)
+        }
         return BatchResult(failures: run.failures)
     }
 
@@ -357,6 +370,10 @@ final class MarfaShellBackend: ShellBackend {
 
     private static var changedReason: String {
         String(localized: "This item changed since you chose to delete it. Delete it again to see what goes now.")
+    }
+
+    private static var stoppedReason: String {
+        String(localized: "You stopped the delete before it reached this item.")
     }
 
     private static var goneReason: String { String(localized: "The item is no longer here.") }

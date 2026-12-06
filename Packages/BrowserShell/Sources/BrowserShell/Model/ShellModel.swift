@@ -73,8 +73,12 @@ public final class ShellModel {
     var commandListShown = false
     var tagPromptShown = false
     var confirmation: Confirmation?
-    /// Whether the server is being asked what a delete takes, before the delete or the question about it.
-    @ObservationIgnored private var isPreparingDelete = false
+    /// Whether a delete is being read, asked about or made, so a second request does nothing.
+    @ObservationIgnored private var isDeleting = false
+    /// How far a long delete has got, while one shows its progress.
+    private(set) var deleteProgress: DeleteProgress?
+    /// The delete being read or made, which Cancel stops.
+    @ObservationIgnored private var deleteTask: Task<Void, Never>?
     private(set) var notice: ShellNotice?
     var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -84,6 +88,19 @@ public final class ShellModel {
     @ObservationIgnored private var syncedPlace: Place?
     private let defaults: UserDefaults
     let instanceID: String
+
+    /// How far a delete that takes more than one request to the server has got.
+    struct DeleteProgress: Equatable {
+        enum Stage: Equatable {
+            case reading
+            case deleting
+        }
+
+        var stage: Stage
+        /// How many of the items the delete names it has dealt with.
+        var done: Int
+        var total: Int
+    }
 
     /// A thing the person must confirm before it happens.
     struct Confirmation: Identifiable, Equatable {
@@ -452,32 +469,44 @@ public final class ShellModel {
 
     /// Starts a delete: for good from the Bin, which always asks first, and to the Bin from anywhere else.
     ///
-    /// A request made while another is being read or asked about does nothing, so a key held down deletes once.
+    /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
     func requestDelete(_ ids: [String]) {
-        guard !ids.isEmpty, confirmation == nil, !isPreparingDelete else { return }
-        isPreparingDelete = true
+        guard !ids.isEmpty, confirmation == nil, !isDeleting else { return }
+        isDeleting = true
         if place == .bin {
             Task { await preparePurge(ids) }
         } else {
-            Task { await prepareDelete(ids) }
+            deleteTask = Task { await prepareDelete(ids) }
         }
     }
 
-    /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named.
+    /// Stops the delete being read or made, leaving in the Bin what it already moved there.
+    func cancelDelete() {
+        deleteTask?.cancel()
+    }
+
+    /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named or
+    /// needs more than one request to the server.
     ///
-    /// A delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the Marfa cannot be
-    /// reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
+    /// A short delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the Marfa cannot
+    /// be reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
     /// other reason, the person is told why, and nothing is deleted.
     func prepareDelete(_ ids: [String]) async {
-        isPreparingDelete = true
-        defer { isPreparingDelete = false }
+        isDeleting = true
+        defer {
+            isDeleting = false
+            deleteProgress = nil
+        }
         guard link.canAskServer else {
             confirmation = Confirmation(kind: .moveToBin, ids: ids)
             return
         }
         let preview: DeletePreview
         do {
-            preview = try await backend.deletePreview(of: ids)
+            preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
+            try Task.checkCancellation()
+        } catch is CancellationError {
+            return
         } catch let error where Self.isUnreachable(error) {
             confirmation = Confirmation(kind: .moveToBin, ids: ids)
             return
@@ -485,19 +514,26 @@ public final class ShellModel {
             showProblem(Words.couldNotReadDelete(Words.reason(error)))
             return
         }
-        if preview.othersCount > 0 {
+        deleteProgress = nil
+        if preview.othersCount > 0 || preview.plans.count > 1 {
             confirmation = Confirmation(kind: .moveToBin, ids: ids, preview: preview)
         } else {
             await delete(preview)
         }
     }
 
+    /// Shows how far a delete has got, once it is clear it takes more than one request.
+    private func showProgress(_ stage: DeleteProgress.Stage, done: Int, of total: Int) {
+        guard done < total || deleteProgress != nil else { return }
+        deleteProgress = DeleteProgress(stage: stage, done: done, total: total)
+    }
+
     /// Reads the version of each item as the Bin shows it, and asks the person first.
     ///
     /// The delete for good goes at those versions, so an item that changed after the question is refused.
     func preparePurge(_ ids: [String]) async {
-        isPreparingDelete = true
-        defer { isPreparingDelete = false }
+        isDeleting = true
+        defer { isDeleting = false }
         let plan = await backend.purgePlan(of: ids)
         guard !plan.items.isEmpty else {
             reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
@@ -524,7 +560,11 @@ public final class ShellModel {
     }
 
     private func delete(_ preview: DeletePreview) async {
-        let result = preview.named.isEmpty ? BatchResult() : await backend.delete(preview)
+        defer { deleteProgress = nil }
+        let result =
+            preview.named.isEmpty
+            ? BatchResult()
+            : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
         report(
             BatchResult(failures: preview.refused + result.failures), of: .moveToBin,
             on: preview.named + preview.refused.map(\.id))
@@ -539,7 +579,11 @@ public final class ShellModel {
         switch confirmation.kind {
         case .moveToBin:
             if let preview = confirmation.preview {
-                await delete(preview)
+                isDeleting = true
+                defer { isDeleting = false }
+                let task = Task { await delete(preview) }
+                deleteTask = task
+                await task.value
             } else {
                 await apply(.moveToBin, to: confirmation.ids)
             }

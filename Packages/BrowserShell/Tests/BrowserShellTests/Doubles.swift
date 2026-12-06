@@ -128,23 +128,52 @@ final class FakeBackend: ShellBackend {
     var previewError: (any Error)?
     /// The items the server says cannot be deleted, with why.
     var refusedOnPreview: [String: String] = [:]
-    /// A gate each preview waits at, for a test of a second request made while the first is read.
+    /// A gate each preview waits at before it reads, for a test of a second request made while the first is read.
     var previewGate: AsyncStream<Void>?
+    /// A gate a long preview or delete waits at after its first request.
+    var groupGate: AsyncStream<Void>?
+    /// How many items one request names, as the server allows.
+    var groupSize = 20
     private(set) var previewed: [[String]] = []
     private(set) var deleted: [DeletePreview] = []
 
-    func deletePreview(of ids: [String]) async throws -> DeletePreview {
+    private func groups(_ ids: [String]) -> [[String]] {
+        stride(from: 0, to: ids.count, by: groupSize).map { Array(ids[$0..<min($0 + groupSize, ids.count)]) }
+    }
+
+    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
         previewed.append(ids)
         if let previewGate { for await _ in previewGate { break } }
         if let previewError { throw previewError }
+        let named = ids.filter { refusedOnPreview[$0] == nil }
+        var read = 0
+        for (index, group) in groups(named).enumerated() {
+            try Task.checkCancellation()
+            read += group.count
+            progress(read)
+            if index == 0, let groupGate { for await _ in groupGate { break } }
+        }
         return DeletePreview(
-            named: ids.filter { refusedOnPreview[$0] == nil }, taken: takenWithDelete,
+            named: named, taken: takenWithDelete,
+            plans: groups(named).map { DeletePlan(entries: $0.map { .init(id: $0, type: "core.note") }) },
             refused: ids.compactMap { id in refusedOnPreview[id].map { .init(id: id, reason: $0) } })
     }
 
-    func delete(_ preview: DeletePreview) async -> BatchResult {
+    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
         deleted.append(preview)
-        return BatchResult(failures: preview.named.filter(failing.contains).map { .init(id: $0, reason: "No.") })
+        var failures: [BatchResult.Failure] = []
+        var done = 0
+        for (index, group) in groups(preview.named).enumerated() {
+            if Task.isCancelled {
+                failures += group.map { .init(id: $0, reason: "Stopped.") }
+                continue
+            }
+            failures += group.filter(failing.contains).map { .init(id: $0, reason: "No.") }
+            done += group.count
+            progress(done)
+            if index == 0, let groupGate { for await _ in groupGate { break } }
+        }
+        return BatchResult(failures: failures)
     }
 
     /// The items the Bin no longer holds, with why.

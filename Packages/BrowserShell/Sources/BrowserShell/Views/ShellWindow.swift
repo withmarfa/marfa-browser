@@ -40,6 +40,7 @@ struct ShellWindow: View {
         .focusedSceneValue(\.shell, model)
         .sheet(isPresented: Bindable(model).commandListShown) { CommandListView(model: model) }
         .sheet(isPresented: Bindable(model).tagPromptShown) { TagPrompt(model: model) }
+        .sheet(isPresented: deleting) { DeleteProgressSheet(model: model) }
         .confirmationDialog(
             Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
         ) { confirmation in
@@ -78,8 +79,33 @@ struct ShellWindow: View {
             set: { model.sidebarVisible = $0 != .detailOnly })
     }
 
+    private var deleting: Binding<Bool> {
+        Binding(get: { model.deleteProgress != nil }, set: { _ in })
+    }
+
     private var confirming: Binding<Bool> {
         Binding(get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } })
+    }
+}
+
+/// How far a long delete has got, with a way to stop it.
+struct DeleteProgressSheet: View {
+    let model: ShellModel
+
+    var body: some View {
+        let progress = model.deleteProgress ?? .init(stage: .reading, done: 0, total: 1)
+        VStack(alignment: .trailing, spacing: 16) {
+            ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
+                Text(Words.deleteProgressTitle(progress.stage))
+            } currentValueLabel: {
+                Text(Words.deleteProgressCount(progress.done, of: progress.total))
+            }
+            Button(Words.cancel, role: .cancel) { model.cancelDelete() }
+                .keyboardShortcut(.cancelAction)
+        }
+        .padding(20)
+        .frame(width: 360)
+        .interactiveDismissDisabled()
     }
 }
 
