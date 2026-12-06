@@ -38,13 +38,16 @@ struct Live {
     static var namesOneParent: Bool { Live().map { $0.parent != nil && $0.fillers.isEmpty } ?? false }
     static var namesManyItems: Bool { Live().map { $0.parent != nil && !$0.fillers.isEmpty } ?? false }
 
-    /// Opens a copy that is never filled, so it holds no item it did not make, and the adapter over it, whose writes
-    /// go through `keeper`.
+    /// Opens a copy and the adapter over it, whose writes go through `keeper`.
+    ///
+    /// - Parameter types: The types to fill the copy with. With none, the copy is never filled, so it holds no item it
+    ///   did not make. The package sends no write from a copy that was never filled, as the app fills it when it opens.
     @MainActor func backend(
-        in folder: URL, keeper: ((WorkingCopy) -> any CopyKeeping)? = nil
+        in folder: URL, filling types: [String] = [], keeper: ((WorkingCopy) -> any CopyKeeping)? = nil
     ) async throws -> (WorkingCopy, MarfaShellBackend) {
         let server = try Server(url: url, key: key)
         let copy = try await WorkingCopy.open(store: folder.appending(path: "store"), server: server)
+        if !types.isEmpty { _ = try await copy.hydrate(types: types, tier: .all) }
         let data = MarfaData(copy: copy, server: server, keeper: keeper?(copy))
         return (copy, MarfaShellBackend(instanceID: "live", address: url, data: data))
     }
@@ -111,7 +114,8 @@ struct LiveServerTests {
         let folder = try Live.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         var keeper: CountingKeeper?
-        let (copy, backend) = try await live.backend(in: folder) { copy in
+        // Types with few items on a test instance, so the fill is quick.
+        let (copy, backend) = try await live.backend(in: folder, filling: Self.liveTypes) { copy in
             let made = CountingKeeper(copy: copy)
             keeper = made
             return made
@@ -131,6 +135,8 @@ struct LiveServerTests {
         await copy.close()
         if let failure { throw failure }
     }
+
+    private static let liveTypes = ["core.collection", "core.file"]
 
     private func exercise(
         _ live: Live, _ copy: WorkingCopy, _ backend: MarfaShellBackend, _ counting: CountingKeeper, folder: URL,
