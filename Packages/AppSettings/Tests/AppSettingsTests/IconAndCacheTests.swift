@@ -175,3 +175,29 @@ struct FileCacheTests {
         #expect(cache.cleared == 0)
     }
 }
+
+@MainActor
+struct FileCacheSettingTests {
+    @Test func theLimitThePersonChoosesIsWhatTheNextOpenReadsFromThePreferences() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let preferences = AppPreferences(defaults: scratch.defaults)
+        for limit in FileCacheLimit.choices {
+            preferences.fileCacheLimit = limit
+            #expect(AppPreferences(defaults: scratch.defaults).fileCacheLimit == limit)
+        }
+    }
+
+    @Test func aLimitChosenWithNoMarfaOpenIsKeptForWhenOneOpens() async {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let preferences = AppPreferences(defaults: scratch.defaults)
+        let cache = FakeCache()
+        cache.isAvailable = false
+        let model = FileCacheModel(control: cache)
+        preferences.fileCacheLimit = .gigabytes(20)
+        await model.apply(preferences.fileCacheLimit)
+        #expect(cache.applied.isEmpty)
+        #expect(AppPreferences(defaults: scratch.defaults).fileCacheLimit == .gigabytes(20))
+    }
+}
