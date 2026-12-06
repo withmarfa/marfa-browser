@@ -1,0 +1,28 @@
+// swift-tools-version: 6.4
+import PackageDescription
+
+let package = Package(
+    name: "BrowserCore",
+    platforms: [.macOS(.v27)],
+    products: [
+        .library(name: "BrowserCore", targets: ["BrowserCore"])
+    ],
+    dependencies: [
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.126")
+    ],
+    targets: [
+        .target(
+            name: "BrowserCore",
+            dependencies: [.product(name: "Marfa", package: "marfa-swift")],
+            swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
+        ),
+        .testTarget(
+            name: "BrowserCoreTests",
+            dependencies: [
+                "BrowserCore", .product(name: "Marfa", package: "marfa-swift"),
+                .product(name: "MarfaTesting", package: "marfa-swift"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
+        ),
+    ]
+)

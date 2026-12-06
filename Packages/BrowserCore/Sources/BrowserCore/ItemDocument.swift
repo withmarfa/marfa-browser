@@ -1,0 +1,117 @@
+/// The title and text of one item, as it was read.
+public struct ItemSnapshot: Hashable, Sendable {
+    public var id: String
+    /// The item's name, or `nil` when it has none.
+    public var title: String?
+    /// The item's Markdown, exactly as the item holds it, or `nil` when it has none.
+    public var body: String?
+    /// The version the title and body were read at.
+    ///
+    /// A save names it.
+    public var version: Int64
+    /// Whether a connector holds the item read only.
+    ///
+    /// This is advice: a save is not refused for it.
+    public var readOnly: Bool
+
+    public init(id: String, title: String?, body: String?, version: Int64, readOnly: Bool = false) {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.version = version
+        self.readOnly = readOnly
+    }
+}
+
+/// A change to an item's title or text.
+///
+/// A part left `nil` is not sent.
+public struct DocumentEdit: Hashable, Sendable {
+    public var title: String?
+    public var body: String?
+
+    public init(title: String? = nil, body: String? = nil) {
+        self.title = title
+        self.body = body
+    }
+
+    /// Whether the edit changes nothing.
+    public var isEmpty: Bool { title == nil && body == nil }
+}
+
+/// An edit that is not sent and not kept in the queue, with the words that say why.
+///
+/// It carries the text, so whoever holds it can keep it where the person can get it back.
+public struct UnsentEdit: Hashable, Sendable {
+    public var edit: DocumentEdit
+    /// Why the edit was not sent, in words to show the person.
+    public var reason: String
+
+    public init(edit: DocumentEdit, reason: String) {
+        self.edit = edit
+        self.reason = reason
+    }
+}
+
+/// What became of a save.
+///
+/// Every case either holds the person's text safe or hands it back. No case drops it.
+public enum SaveOutcome: Hashable, Sendable {
+    /// The server took the edit, and the item is now at this version.
+    case saved(version: Int64)
+    /// The edit is kept in the working copy's queue and goes out when the Marfa is reachable. It is not lost, and
+    /// ``ItemDocument/settlements()`` reports the server's answer when it comes.
+    case queued
+    /// The server applied the edit over changes made since, field by field.
+    case merged(version: Int64, fields: [String])
+    /// The server kept its own value and wrote the edit to a new item, a conflicted copy, so both texts exist.
+    case keptAsCopy(copyID: String, fields: [String])
+    /// The edit is held and not sent until something changes, such as the person's sign-in. The text is in the value.
+    case held(UnsentEdit)
+    /// The server refused the edit. The text is in the value, to show the person and keep.
+    case refused(UnsentEdit)
+}
+
+/// The answer to a queued save that came after ``ItemDocument/save(_:readAt:)`` returned.
+public struct SaveSettlement: Hashable, Sendable {
+    /// The edit that was saved.
+    public var edit: DocumentEdit
+    /// What became of it.
+    ///
+    /// It is never ``SaveOutcome/queued``.
+    public var outcome: SaveOutcome
+
+    public init(edit: DocumentEdit, outcome: SaveOutcome) {
+        self.edit = edit
+        self.outcome = outcome
+    }
+}
+
+/// Reads and writes the title and text of one item.
+///
+/// The editor host works only through this.  The data layer implements it over the working copy.
+public protocol ItemDocument: Sendable {
+    /// The item's ID.
+    var id: String { get }
+
+    /// The item as it is now, with the version a save must name. `nil` when the copy does not hold the item.
+    func read() async throws -> ItemSnapshot?
+
+    /// Saves only what `edit` names, based on the version the editor read.
+    ///
+    /// The edit is kept before this returns: in the queue, or answered by the server. It throws only for an edit that
+    /// could not be kept anywhere, and then the caller still holds the text.
+    func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome
+
+    /// The item each time it changes, whoever changed it.
+    func updates() -> AsyncStream<ItemSnapshot>
+
+    /// The server's answers to saves that were queued, as they arrive, so a refusal after the fact reaches the editor.
+    func settlements() -> AsyncStream<SaveSettlement>
+}
+
+/// Where the editor gets its documents from.
+public protocol ItemDocumentSource: Sendable {
+    /// The document of the item `id`.
+    func document(for id: String) -> any ItemDocument
+}
