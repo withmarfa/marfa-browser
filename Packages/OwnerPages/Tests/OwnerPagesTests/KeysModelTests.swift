@@ -71,6 +71,30 @@ struct KeysModelTests {
         #expect(keys.problem?.message.isEmpty == false)
     }
 
+    @Test func whatTheOwnerChangesWhileAKeyIsMadeStays() async throws {
+        let gate = RequestGate()
+        let scripted = try await ScriptedMarfa.start { request in
+            guard request.method == "POST" else { return .ok("{\"data\":[]}") }
+            gate.hold()
+            return .ok(String(keyJSON().dropLast()) + ",\"key\":\"mk_x\"}")
+        }
+        defer { scripted.stop() }
+        let keys = try model(scripted)
+        keys.draft.label = "Reader"
+        keys.draft.source = "reader"
+        keys.draft.permissions = [.instanceRead]
+        let making = Task { await keys.make() }
+        try await gate.waitForArrival()
+        keys.draft.label = "Writer"
+        gate.open()
+
+        #expect(await making.value != nil)
+        #expect(keys.draft.label == "Writer")
+        #expect(keys.draft.source.isEmpty)
+        #expect(keys.draft.permissions.isEmpty)
+        #expect(keys.hasUnsavedDraft)
+    }
+
     @Test func aRevokeTheMarfaDoesNotKnowRemovesTheKeyFromThePage() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.method == "GET" ? .ok("{\"data\":[\(keyJSON())]}") : .refusal(404, "key_not_found")

@@ -109,6 +109,35 @@ struct ConnectorModelTests {
         #expect(!held.contains("ghp_typed"))
     }
 
+    @Test func whatTheOwnerTypesWhileSettingsSaveStays() async throws {
+        let gate = RequestGate()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): return .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): return .ok(settingsJSON(tokenSet: false))
+            case ("PATCH", "/plugins/github/connector/settings"):
+                gate.hold()
+                return .ok(settingsJSON(tokenSet: true))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        connector.draft.values["owner"] = "withmarfa"
+        connector.draft.values["repo"] = "marfa"
+        let saving = Task { await connector.saveSettings() }
+        try await gate.waitForArrival()
+        connector.draft.values["owner"] = "withmarfa-next"
+        connector.draft.secrets["token"] = "ghp_typed_during"
+        gate.open()
+
+        #expect(await saving.value)
+        #expect(connector.draft.values == ["owner": "withmarfa-next"])
+        #expect(connector.draft.secrets == ["token": "ghp_typed_during"])
+        #expect(connector.hasUnsavedDraft)
+    }
+
     @Test func aMissingPermissionHidesRunningAndMakesNoCall() async throws {
         let scripted = try await ScriptedMarfa.start { _ in .refusal(403, "forbidden") }
         defer { scripted.stop() }

@@ -205,6 +205,8 @@ public final class ConnectorModel: OwnerDraftHolding {
         for (name, secret) in draft.secrets where !secret.isEmpty { changes[name] = .secret(secret) }
         for name in draft.removed { changes[name] = .remove }
         let sentSecrets = Set(draft.secrets.filter { !$0.value.isEmpty }.keys)
+        let sentValues = draft.values
+        let sentRemoved = draft.removed
         draft.secrets = [:]
         let sent = changes
         let name = plugin
@@ -215,7 +217,9 @@ public final class ConnectorModel: OwnerDraftHolding {
         case .success(let read):
             settings = read
             missing = read.missing
-            draft = ConnectorSettingsDraft()
+            // What the owner typed while the save was under way stays.
+            for (name, text) in sentValues where draft.values[name] == text { draft.values[name] = nil }
+            draft.removed.subtract(sentRemoved)
             secretsToEnterAgain = []
             return true
         case .failure(let failure):

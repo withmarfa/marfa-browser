@@ -36,6 +36,17 @@ public struct KeyReach: Hashable, Sendable {
     }
 
     public var isEmpty: Bool { self == KeyReach() }
+
+    /// Takes `current` for each family left as `base`, and keeps each family changed since.
+    func rebased(from base: KeyReach, onto current: KeyReach) -> KeyReach {
+        var rebased = self
+        if types == base.types { rebased.types = current.types }
+        if extensions == base.extensions { rebased.extensions = current.extensions }
+        if edges == base.edges { rebased.edges = current.edges }
+        if metadata == base.metadata { rebased.metadata = current.metadata }
+        if profile == base.profile { rebased.profile = current.profile }
+        return rebased
+    }
 }
 
 /// What the owner has chosen for a new key and not yet made.
@@ -58,6 +69,18 @@ public struct NewKeyDraft: Hashable, Sendable {
     public init() {}
 
     public var isEmpty: Bool { self == NewKeyDraft() }
+
+    /// Takes `current` for each part left as `base`, and keeps each part changed since.
+    func rebased(from base: NewKeyDraft, onto current: NewKeyDraft) -> NewKeyDraft {
+        var rebased = self
+        if label == base.label { rebased.label = current.label }
+        if source == base.source { rebased.source = current.source }
+        if permissions == base.permissions { rebased.permissions = current.permissions }
+        rebased.reach = reach.rebased(from: base.reach, onto: current.reach)
+        if tier == base.tier { rebased.tier = current.tier }
+        if expiresAt == base.expiresAt { rebased.expiresAt = current.expiresAt }
+        return rebased
+    }
 }
 
 /// The owner's keys: what they hold, what they reach, when they expire, and the one moment a new key's value is shown.
@@ -162,7 +185,8 @@ public final class KeysModel: OwnerDraftHolding {
         {
         case .success(let created):
             keys.insert(created.key, at: 0)
-            self.draft = NewKeyDraft()
+            // What the owner changed while the key was being made stays for the next one.
+            self.draft = self.draft.rebased(from: draft, onto: NewKeyDraft())
             return ShownKeyValue(keyID: created.key.id, label: created.key.label, value: created.secret)
         case .failure(let failure):
             problem = failure

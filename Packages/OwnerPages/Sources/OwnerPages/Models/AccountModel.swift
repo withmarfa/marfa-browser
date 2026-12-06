@@ -101,7 +101,8 @@ public final class AccountModel: OwnerDraftHolding {
 
     /// Saves what the owner changed in the name, username and email.
     ///
-    /// A field they left alone is not sent, so a change made elsewhere to it stays. A refusal keeps every draft as typed.
+    /// A field they left alone is not sent, so a change made elsewhere to it stays. A refusal keeps every draft as typed,
+    /// and so does a field they type in while the save is under way.
     @discardableResult
     public func saveProfile() async -> Bool {
         await save(asking: true) == nil
@@ -112,6 +113,7 @@ public final class AccountModel: OwnerDraftHolding {
     private func save(asking: Bool) async -> OwnerFailure? {
         guard hasUnsavedDraft else { return nil }
         problem = nil
+        let sent = words
         let name = nameDraft != base.name ? nameDraft : nil
         let username = usernameDraft != base.username ? usernameDraft : nil
         let email: Replacement<String>? =
@@ -122,8 +124,9 @@ public final class AccountModel: OwnerDraftHolding {
         }) {
         case .success(let saved):
             self.profile = saved
-            base = ProfileWords(saved)
-            discardDraft()
+            // A field the owner typed in while the save was under way keeps what they typed.
+            base = sent
+            rebase(onto: ProfileWords(saved))
             return nil
         case .failure(let failure):
             problem = failure

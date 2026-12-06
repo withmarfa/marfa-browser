@@ -147,6 +147,28 @@ struct WebhooksModelTests {
         #expect(!"\(webhooks.webhooks)".contains(secret))
     }
 
+    @Test func whatTheOwnerTypesWhileAWebhookIsMadeStays() async throws {
+        let gate = RequestGate()
+        let scripted = try await ScriptedMarfa.start { request in
+            guard request.method == "POST" else { return .ok("{\"data\":[]}") }
+            gate.hold()
+            return .ok(String(webhookJSON().dropLast()) + ",\"secret\":\"whsec-x\"}")
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        webhooks.newDraft.url = "https://example.com/hook"
+        webhooks.newDraft.events = [.itemCreated]
+        let making = Task { await webhooks.make() }
+        try await gate.waitForArrival()
+        webhooks.newDraft.url = "https://example.com/next"
+        gate.open()
+
+        #expect(await making.value != nil)
+        #expect(webhooks.newDraft.url == "https://example.com/next")
+        #expect(webhooks.newDraft.events.isEmpty)
+        #expect(webhooks.hasUnsavedDraft)
+    }
+
     @Test func aNewSecretIsHandedOverAndNotKept() async throws {
         let secret = "whsec-REPLACED-1234567890abcdef1234567890"
         let scripted = try await ScriptedMarfa.start { request in

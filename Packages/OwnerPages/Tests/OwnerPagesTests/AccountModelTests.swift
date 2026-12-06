@@ -58,6 +58,30 @@ struct AccountModelTests {
         #expect(account.profile?.name == "Ada L")
     }
 
+    @Test func textTypedWhileTheProfileSavesStays() async throws {
+        let gate = RequestGate()
+        let scripted = try await ScriptedMarfa.start { request in
+            if request.method == "PATCH" {
+                gate.hold()
+                return .ok(#"{"name":"Ada L","username":"ada","email":"ada@example.com","avatar":null}"#)
+            }
+            return request.path == "/profile" ? .ok(profile) : .ok("{\"data\":[]}")
+        }
+        defer { scripted.stop() }
+        let account = try model(scripted)
+        await account.reload()
+        account.nameDraft = "Ada L"
+        let saving = Task { await account.saveProfile() }
+        try await gate.waitForArrival()
+        account.usernameDraft = "ada-typed"
+        gate.open()
+
+        #expect(await saving.value)
+        #expect(account.nameDraft == "Ada L")
+        #expect(account.usernameDraft == "ada-typed")
+        #expect(account.hasUnsavedDraft)
+    }
+
     @Test func aWrongCurrentPasswordSaysWhyAndBothPasswordsLeaveTheModelOnceSent() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.method == "POST"

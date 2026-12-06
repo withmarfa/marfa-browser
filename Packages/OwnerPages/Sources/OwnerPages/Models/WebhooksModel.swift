@@ -119,22 +119,24 @@ public final class WebhooksModel: OwnerDraftHolding {
     public func make() async -> ShownWebhookSecret? {
         guard canManage else { return nil }
         problem = nil
+        let sent = newDraft
         let parts: (URL, [WebhookEvent])
-        switch Self.parts(of: newDraft) {
+        switch Self.parts(of: sent) {
         case .success(let read): parts = read
         case .failure(let failure):
             problem = failure
             return nil
         }
         let (url, events) = parts
-        let filter = newDraft.typeFilter.isEmpty ? nil : newDraft.typeFilter
+        let filter = sent.typeFilter.isEmpty ? nil : sent.typeFilter
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.createWebhook(url: url, events: events, typeFilter: filter, expecting: instance)
         }) {
         case .success(let created):
             webhooks.append(created.webhook)
-            newDraft = WebhookDraft()
+            // What the owner typed while the webhook was being made stays for the next one.
+            newDraft = newDraft.rebased(from: sent, onto: WebhookDraft())
             return ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
         case .failure(let failure):
             problem = failure
