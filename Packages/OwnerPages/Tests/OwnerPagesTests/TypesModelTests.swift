@@ -218,6 +218,38 @@ struct TypesModelTests {
         #expect(model.draft(for: "user.note")?.label == "Theirs")
     }
 
+    @Test func theDraftKeptAfterAConflictSavesOverTheCurrentRevision() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("POST", "/types/normalize"): echo(request)
+            case ("PUT", "/types/user.note"):
+                request.json?["revision"] as? String == "rev-2"
+                    ? registered(request)
+                    : .refusal(409, "version_conflict", "changed", details: "{\"revision\":\"rev-2\"}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let types = Types([note(revision: "rev-1")])
+        let model = try model(scripted, types: types)
+        await model.reload()
+        var draft = try #require(model.draft(for: "user.note"))
+        draft.label = "Mine"
+        model.drafts["user.note"] = draft
+        types.replace([note(revision: "rev-2", plural: "Jottings")])
+        #expect(await model.saveWords(of: "user.note")?.isConflict == true)
+
+        model.keepMine("user.note")
+        let failure = await model.saveWords(of: "user.note")
+
+        #expect(failure == nil)
+        let sent = try #require(scripted.writes.last { $0.method == "PUT" })
+        #expect(sent.json?["revision"] as? String == "rev-2")
+        #expect(sent.json?["label"] as? String == "Mine")
+        #expect(sent.json?["plural"] as? String == "Jottings")
+        #expect(model.conflicts["user.note"] == nil)
+    }
+
     @Test func aRefusedCheckSavesNothingAndKeepsTheDraft() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.path == "/types/normalize"

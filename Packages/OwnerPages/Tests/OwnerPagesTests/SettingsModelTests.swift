@@ -1,6 +1,7 @@
 import Foundation
 import Marfa
 import MarfaAPI
+import Synchronization
 import Testing
 
 @testable import OwnerPages
@@ -83,6 +84,86 @@ struct SettingsModelTests {
         settings.useCurrent()
         #expect(settings.enforcementDraft?.levers.strictMode == ["user.theirs"])
         #expect(settings.enforcementDraft?.revision == "r9")
+        #expect(settings.conflict == nil)
+    }
+
+    @Test func aRuleDraftReadBeforeAReloadSendsTheRevisionItWasReadAt() async throws {
+        let held = Mutex(("r1", [String]()))
+        let scripted = try await ScriptedMarfa.start { request in
+            let (revision, strict) = held.withLock { $0 }
+            switch (request.method, request.path) {
+            case ("GET", "/config/settings"): return .ok(listing)
+            case ("GET", "/config"): return .ok(configJSON(revision: revision, strict: strict))
+            case ("PATCH", "/config"):
+                return .refusal(409, "version_conflict", "changed", details: "{\"revision\":\"\(revision)\"}")
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let settings = try model(scripted)
+        await settings.reload()
+        var draft = try #require(settings.enforcementDraft)
+        draft.levers.strictMode = ["user.mine"]
+        settings.enforcementDraft = draft
+        held.withLock { $0 = ("r2", ["user.theirs"]) }
+        await settings.reload()
+
+        #expect(await settings.saveEnforcement() == false)
+
+        #expect(scripted.writes.first?.json?["enforcement_revision"] as? String == "r1")
+        #expect(settings.enforcementDraft?.levers.strictMode == ["user.mine"])
+    }
+
+    @Test func aRuleDraftTheOwnerLeftAloneIsNotSavedAndFollowsTheMarfa() async throws {
+        let held = Mutex(("r1", [String]()))
+        let scripted = try await ScriptedMarfa.start { request in
+            let (revision, strict) = held.withLock { $0 }
+            switch (request.method, request.path) {
+            case ("GET", "/config/settings"): return .ok(listing)
+            case ("GET", "/config"): return .ok(configJSON(revision: revision, strict: strict))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let settings = try model(scripted)
+        await settings.reload()
+        held.withLock { $0 = ("r2", ["user.theirs"]) }
+        await settings.reload()
+
+        #expect(!settings.hasUnsavedDraft)
+        #expect(await settings.saveDraft() == nil)
+        #expect(scripted.writes.isEmpty)
+        #expect(settings.enforcementDraft?.revision == "r2")
+        #expect(settings.enforcementDraft?.levers.strictMode == ["user.theirs"])
+    }
+
+    @Test func theRulesKeptAfterAConflictSaveOverTheCurrentRevision() async throws {
+        let calls = ConfigReads()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/config/settings"): return .ok(listing)
+            case ("GET", "/config"): return .ok(calls.next())
+            case ("PATCH", "/config"):
+                return request.json?["enforcement_revision"] as? String == "r9"
+                    ? .ok(configJSON(revision: "r10", strict: ["user.mine"]))
+                    : .refusal(409, "version_conflict", "changed", details: "{\"revision\":\"r9\"}")
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let settings = try model(scripted)
+        await settings.reload()
+        var draft = try #require(settings.enforcementDraft)
+        draft.levers.strictMode = ["user.mine"]
+        settings.enforcementDraft = draft
+        #expect(await settings.saveEnforcement() == false)
+
+        settings.keepMine()
+        let saved = await settings.saveEnforcement()
+
+        #expect(saved)
+        #expect(scripted.writes.last?.json?["enforcement_revision"] as? String == "r9")
+        #expect(settings.enforcementDraft?.revision == "r10")
         #expect(settings.conflict == nil)
     }
 

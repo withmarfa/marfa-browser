@@ -3,17 +3,33 @@ import Marfa
 import MarfaAPI
 import Observation
 
-/// The write rules the owner is editing, with the revision they were read at.
+/// The write rules the owner is editing, with what the Marfa held when the draft started and the revision then.
 public struct EnforcementDraft: Hashable, Sendable {
     public var levers: Enforcement
-    /// The revision the page read.
+    /// The rules the Marfa held when the draft started.
+    public private(set) var base: Enforcement
+    /// The revision the draft was read at.
     ///
     /// A save sends it, so a change made elsewhere since is refused and never overwritten.
-    public let revision: String
+    public private(set) var revision: String
 
     public init(levers: Enforcement, revision: String) {
         self.levers = levers
+        self.base = levers
         self.revision = revision
+    }
+
+    /// Whether the owner changed a rule from what the draft started with.
+    public var hasChanges: Bool { levers != base }
+
+    /// Takes `config` as the new start: a rule the owner left alone takes its current value, and one they changed stays.
+    mutating func rebase(onto config: InstanceConfig) {
+        let current = config.enforcement
+        if levers.strictMode == base.strictMode { levers.strictMode = current.strictMode }
+        if levers.sourceAllowlist == base.sourceAllowlist { levers.sourceAllowlist = current.sourceAllowlist }
+        if levers.sourceFilter == base.sourceFilter { levers.sourceFilter = current.sourceFilter }
+        base = current
+        revision = config.enforcementRevision
     }
 }
 
@@ -38,7 +54,7 @@ public final class SettingsModel: OwnerDraftHolding {
     public var enforcementDraft: EnforcementDraft?
 
     private let context: OwnerContext
-    private var registration: Any?
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext) {
         self.context = context
@@ -59,14 +75,13 @@ public final class SettingsModel: OwnerDraftHolding {
         case .success(let read): listing = read
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
             return
         }
         if canChange {
             switch await context.call({ server throws(MarfaError) in try await server.config() }) {
             case .success(let read):
                 config = read
-                if enforcementDraft == nil || !hasUnsavedDraft { enforcementDraft = Self.draft(of: read) }
+                if !hasUnsavedDraft { enforcementDraft = Self.draft(of: read) }
             case .failure(let failure):
                 load = .failed(failure)
                 return
@@ -101,7 +116,14 @@ public final class SettingsModel: OwnerDraftHolding {
     /// A refusal keeps whatever the owner typed and says why; it answers whether the Marfa took it.
     @discardableResult
     public func change(_ edit: (inout ConfigChange) -> Void) async -> Bool {
-        guard canChange else { return false }
+        await change(asking: true, edit)
+    }
+
+    private func change(asking: Bool, _ edit: (inout ConfigChange) -> Void) async -> Bool {
+        guard canChange else {
+            problem = .notPermitted(InstancePermission.configManage.rawValue)
+            return false
+        }
         var change = ConfigChange()
         edit(&change)
         problem = nil
@@ -121,7 +143,7 @@ public final class SettingsModel: OwnerDraftHolding {
         case .failure(let failure):
             problem = failure
             if failure.isConflict { await readCurrent() }
-            await context.askForMore(failure)
+            if asking { await context.askForMore(failure) }
             return false
         }
     }
@@ -155,22 +177,19 @@ public final class SettingsModel: OwnerDraftHolding {
 
     // MARK: The write rules
 
-    public var hasUnsavedDraft: Bool {
-        guard let enforcementDraft, let config else { return false }
-        return enforcementDraft.levers != config.enforcement
-    }
+    public var hasUnsavedDraft: Bool { enforcementDraft?.hasChanges ?? false }
 
-    public func registerDrafts() {
-        registration = context.register("Write rules", holder: self)
-    }
+    public func registerDrafts() { slot.register("Write rules", holder: self, in: context) }
+
+    public func unregisterDrafts() { slot.unregister(from: context) }
 
     /// Saves the write rules the owner edited, sent with the revision they were read at.
     ///
     /// If another sign-in changed them meanwhile the Marfa refuses: the draft stays as edited and ``conflict`` holds what
     /// the Marfa now holds.
     public func saveDraft() async -> OwnerFailure? {
-        await saveEnforcement()
-        return problem
+        guard let draft = enforcementDraft, draft.hasChanges else { return nil }
+        return await change(asking: false) { $0.enforcement = (draft.levers, draft.revision) } ? nil : problem
     }
 
     @discardableResult
@@ -184,6 +203,18 @@ public final class SettingsModel: OwnerDraftHolding {
         guard let conflict else { return }
         config = conflict
         enforcementDraft = Self.draft(of: conflict)
+        self.conflict = nil
+        problem = nil
+    }
+
+    /// Keeps the owner's rules over what the Marfa holds now, after a conflict, so the next save can go through.
+    ///
+    /// A rule the owner left alone takes its current value, and one they changed stays.
+    public func keepMine() {
+        guard let conflict, var draft = enforcementDraft else { return }
+        draft.rebase(onto: conflict)
+        enforcementDraft = draft
+        config = conflict
         self.conflict = nil
         problem = nil
     }
