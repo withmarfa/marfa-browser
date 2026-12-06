@@ -56,7 +56,8 @@ public final class AppsModel {
 
     /// Lowers what an app reaches.
     ///
-    /// The scopes the owner saw are sent too, so a change made elsewhere meanwhile is refused and shown, not overwritten.
+    /// The scopes the owner saw are sent too, so a change made elsewhere meanwhile is refused and shown, not overwritten:
+    /// the page reads the apps again, and the owner's next try starts from what the app holds now.
     public func narrow(_ grant: AppGrant, to scopes: [String]) async {
         guard canManage else { return }
         problem = nil
@@ -67,7 +68,7 @@ public final class AppsModel {
         case .success: await reload()
         case .failure(let failure):
             problem = failure
-            if failure.isConflict { await reload() }
+            if failure.isConflict || failure == .refused(.changedDuringCall) || failure.isGone { await reload() }
         }
     }
 
