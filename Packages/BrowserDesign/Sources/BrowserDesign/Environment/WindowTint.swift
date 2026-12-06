@@ -1,0 +1,125 @@
+import SwiftUI
+
+/// The window's tint: the color of the desk, which is the bar and the space around the page.
+///
+/// The page is never tinted. The accent color is a separate choice.
+public enum WindowTint: Hashable, Sendable, Codable {
+    /// The Mac's own gray.
+    case system
+    case sky
+    case navy
+    case sand
+    case sage
+    case rose
+    /// A color of the person's own, the same in light and dark.
+    case custom(RGB)
+
+    /// The tints the design names, in the order Settings shows them.
+    public static let presets: [WindowTint] = [.system, .sky, .navy, .sand, .sage, .rose]
+
+    /// A color as sRGB components from 0 to 1.
+    public struct RGB: Hashable, Sendable, Codable {
+        public var red: Double
+        public var green: Double
+        public var blue: Double
+
+        public init(red: Double, green: Double, blue: Double) {
+            self.red = red
+            self.green = green
+            self.blue = blue
+        }
+
+        /// The color's relative luminance, from 0 for black to 1 for white.
+        public var luminance: Double {
+            func linear(_ component: Double) -> Double {
+                component <= 0.03928 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        }
+
+        /// Whether white words read better on the color than the design's dark text does.
+        public var isDeep: Bool {
+            let white = 1.05 / (luminance + 0.05)
+            let dark = (luminance + 0.05) / (RGB.darkText.luminance + 0.05)
+            return white > dark
+        }
+
+        var color: Color { Color(.sRGB, red: red, green: green, blue: blue) }
+
+        private static let darkText = RGB(red: 0x1D / 255, green: 0x1D / 255, blue: 0x1F / 255)
+    }
+
+    /// The desk's color.
+    public var deskColor: Color {
+        switch self {
+        case .system: ColorAsset.tintSystem.color
+        case .sky: ColorAsset.tintSky.color
+        case .navy: ColorAsset.tintNavy.color
+        case .sand: ColorAsset.tintSand.color
+        case .sage: ColorAsset.tintSage.color
+        case .rose: ColorAsset.tintRose.color
+        case .custom(let rgb): rgb.color
+        }
+    }
+
+    /// The color scheme the bar on the desk draws its words in, when it is not the window's own.
+    ///
+    /// Navy in light is deep enough that the bar's words turn white. A color of the person's own turns them white
+    /// when it is deep and dark when it is pale, in either scheme, because the color does not change with the scheme.
+    public func barColorScheme(in colorScheme: ColorScheme) -> ColorScheme? {
+        switch self {
+        case .navy: colorScheme == .light ? .dark : nil
+        case .custom(let rgb):
+            switch (rgb.isDeep, colorScheme) {
+            case (true, .light): .dark
+            case (false, .dark): .light
+            default: nil
+            }
+        default: nil
+        }
+    }
+}
+
+/// How the floating parts are drawn: the bottom bar, the panel and the menus the app draws itself.
+///
+/// The bar and the sheets stay solid in both.
+public enum InterfaceStyle: String, CaseIterable, Sendable, Codable {
+    /// Floating parts are solid.
+    case classic
+    /// Floating parts are Liquid Glass, and let the page show through.
+    case glass
+}
+
+extension EnvironmentValues {
+    /// The window's tint, which Settings sets.
+    @Entry public var windowTint: WindowTint = .system
+    /// How the floating parts are drawn, which Settings sets.
+    @Entry public var interfaceStyle: InterfaceStyle = .classic
+}
+
+extension View {
+    /// Draws this view on one of the design's floating surfaces: solid with a shadow, or Liquid Glass, as
+    /// the `interfaceStyle` environment value says.
+    ///
+    /// With a window tint other than the system's, the glass takes some of the desk's color.
+    public func floatingSurface(in shape: some InsettableShape, shadow: ShadowToken) -> some View {
+        modifier(FloatingSurfaceModifier(shape: shape, shadow: shadow))
+    }
+}
+
+private struct FloatingSurfaceModifier<Surface: InsettableShape>: ViewModifier {
+    @Environment(\.interfaceStyle) private var interfaceStyle
+    @Environment(\.windowTint) private var windowTint
+    let shape: Surface
+    let shadow: ShadowToken
+
+    func body(content: Content) -> some View {
+        switch interfaceStyle {
+        case .classic:
+            content.surface(DesignColor.panel, in: shape, shadow: shadow)
+        case .glass:
+            content.glassEffect(
+                windowTint == .system ? .regular : .regular.tint(windowTint.deskColor.opacity(0.55)), in: shape)
+        }
+    }
+}

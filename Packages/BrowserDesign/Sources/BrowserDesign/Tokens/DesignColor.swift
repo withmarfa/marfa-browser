@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// The design system's colors.
+///
+/// Each is a color set in the package's asset catalog with a light and a dark value, so the system switches them.
+/// The accent is not here: it is the tint that system controls draw with, which follows the Mac's accent color
+/// unless the app sets its own with `appAccent(_:)`. Use ``AccentTintStyle`` and ``AccentTextStyle`` for the two
+/// colors the design derives from it.
+public enum DesignColor {
+    /// The window's ground, behind the sheets and under the bar, which a window tint replaces.
+    public static let desk = ColorAsset.desk.color
+    /// A page, which holds what a person reads and is never tinted.
+    public static let sheet = ColorAsset.sheet.color
+    /// Inside a field, the current place on the bar, a card's text preview and a tip.
+    public static let raised = ColorAsset.raised.color
+    /// The panel, popovers and the bottom bar.
+    public static let panel = ColorAsset.panel.color
+
+    /// Primary text: names and text.
+    public static let text = ColorAsset.text.color
+    /// The quiet line: sources, times, counts, labels and group headings.
+    public static let textSecondary = ColorAsset.textSecondary.color
+    /// Placeholders and what is unavailable, never text a person must read.
+    public static let textTertiary = ColorAsset.textTertiary.color
+
+    /// Hairlines, and the edges of sheets, groups and cards.
+    public static let line = ColorAsset.line.color
+    /// The edge of a control that holds a value: a field or a checkbox.
+    public static let lineStrong = ColorAsset.lineStrong.color
+    /// Gray controls: buttons, tags, tiers, pop-ups and the word button in the bottom bar.
+    public static let controlFill = ColorAsset.controlFill.color
+    /// A switch that is off, and a scrubber's track.
+    public static let controlFillStrong = ColorAsset.controlFillStrong.color
+    /// A row under the pointer.
+    public static let hover = ColorAsset.hover.color
+    /// What is current: the open row, the current place and a pressed icon button.
+    public static let current = ColorAsset.current.color
+
+    /// Text on the accent: the main button.
+    public static let onAccent = ColorAsset.onAccent.color
+    /// The bin, removing and deleting only.
+    public static let destructive = ColorAsset.destructive.color
+    /// Something needs the person: the warning button and a clash.
+    public static let needsYou = ColorAsset.needsYou.color
+    /// Done or working: a status.
+    public static let done = ColorAsset.done.color
+    /// A favorite's star.
+    public static let star = ColorAsset.star.color
+    /// The dot on the Marfa mark when something needs the person.
+    public static let attention = ColorAsset.attention.color
+    /// The Marfa mark in the bar.
+    public static let mark = ColorAsset.mark.color
+    /// A highlight in an item's text, and the words a search found.
+    public static let highlight = ColorAsset.highlight.color
+    /// Behind a menu the app draws itself.
+    public static let menuBackground = ColorAsset.menuBackground.color
+    /// Over the window, under a dialog.
+    public static let veil = ColorAsset.veil.color
+}
+
+/// The color sets in the package's asset catalog, by name.
+enum ColorAsset: String, CaseIterable {
+    case desk = "Desk"
+    case sheet = "Sheet"
+    case raised = "Raised"
+    case panel = "Panel"
+    case text = "Text"
+    case textSecondary = "TextSecondary"
+    case textTertiary = "TextTertiary"
+    case line = "Line"
+    case lineStrong = "LineStrong"
+    case controlFill = "ControlFill"
+    case controlFillStrong = "ControlFillStrong"
+    case hover = "Hover"
+    case current = "Current"
+    case onAccent = "OnAccent"
+    case destructive = "Destructive"
+    case needsYou = "NeedsYou"
+    case done = "Done"
+    case star = "Star"
+    case attention = "Attention"
+    case mark = "Mark"
+    case highlight = "Highlight"
+    case menuBackground = "MenuBackground"
+    case veil = "Veil"
+    case typeGold = "TypeGold"
+    case typeClay = "TypeClay"
+    case typeLeaf = "TypeLeaf"
+    case typeTeal = "TypeTeal"
+    case typeSky = "TypeSky"
+    case typeViolet = "TypeViolet"
+    case typePink = "TypePink"
+    case typeSlate = "TypeSlate"
+    case tintSystem = "TintSystem"
+    case tintSky = "TintSky"
+    case tintNavy = "TintNavy"
+    case tintSand = "TintSand"
+    case tintSage = "TintSage"
+    case tintRose = "TintRose"
+
+    var color: Color { Color(rawValue, bundle: .module) }
+}
+
+/// The accent at the strength of a selected row, the Feed label and a focus ring's glow.
+///
+/// It follows the `appAccent` environment value, and the Mac's accent color when the app has none of its own.
+public struct AccentTintStyle: ShapeStyle {
+    public init() {}
+
+    public func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        environment.resolvedAccent.opacity(environment.colorScheme == .dark ? 0.22 : 0.12)
+    }
+}
+
+/// The accent as text: on ``AccentTintStyle``, a notice's action and a link.
+///
+/// It is the accent, darkened in light and lightened in dark so that it reads as text.
+public struct AccentTextStyle: ShapeStyle {
+    public init() {}
+
+    public func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        let accent = environment.resolvedAccent
+        return environment.colorScheme == .dark
+            ? accent.mix(with: .white, by: 0.29) : accent.mix(with: .black, by: 0.25)
+    }
+}
+
+extension ShapeStyle where Self == AccentTintStyle {
+    /// The accent at the strength of a selected row.
+    public static var accentTint: AccentTintStyle { AccentTintStyle() }
+}
+
+extension ShapeStyle where Self == AccentTextStyle {
+    /// The accent as text.
+    public static var accentText: AccentTextStyle { AccentTextStyle() }
+}
+
+extension EnvironmentValues {
+    /// The app's own accent color, or `nil` to follow the Mac's.
+    ///
+    /// Set it with the `appAccent(_:)` modifier, which also sets the tint that system controls draw with.
+    @Entry public var appAccent: Color?
+
+    var resolvedAccent: Color { appAccent ?? .accentColor }
+}
+
+extension View {
+    /// Sets the app's own accent color for this view and the views in it, or follows the Mac's when `nil`.
+    ///
+    /// System controls take it as their tint, and ``AccentTintStyle`` and ``AccentTextStyle`` follow it.
+    public func appAccent(_ color: Color?) -> some View {
+        tint(color).environment(\.appAccent, color)
+    }
+}

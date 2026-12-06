@@ -11,6 +11,7 @@
 		7D3F538C90F906496F99E89A /* Marfa in Frameworks */ = {isa = PBXBuildFile; productRef = 7502368D03992E540C570947 /* Marfa */; };
 		98A39A507828B451DCE35CD5 /* Updates in Frameworks */ = {isa = PBXBuildFile; productRef = 00CEAEF47DF8B18400FAC45C /* Updates */; };
 		C966E68F3402390F28D1CAB1 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = 526B8F06C84AC2FA0556FCE6 /* BrowserCore */; };
+		AE47630012BE6DEB033D136C /* BrowserDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 6B849EAE0D2D31E5429A4EEA /* BrowserDesign */; };
 		0BCDD7ECDB180750FD27BDB0 /* BrowserShell in Frameworks */ = {isa = PBXBuildFile; productRef = E9B3220C6700E0019EEA75DB /* BrowserShell */; };
 		595C8C38DF9B80B398EC52B6 /* ItemEditor in Frameworks */ = {isa = PBXBuildFile; productRef = E3471E7FBBDD92F6E5DABD36 /* ItemEditor */; };
 		93A4376C309DAC6AA5E889BF /* ItemLinks in Frameworks */ = {isa = PBXBuildFile; productRef = 50692DCC91D7A007E9F2A8D7 /* ItemLinks */; };
@@ -76,6 +77,7 @@
 			files = (
 				2B4B5CC7066160AF87C5698A /* MarfaConnection in Frameworks */,
 				C966E68F3402390F28D1CAB1 /* BrowserCore in Frameworks */,
+				AE47630012BE6DEB033D136C /* BrowserDesign in Frameworks */,
 				0BCDD7ECDB180750FD27BDB0 /* BrowserShell in Frameworks */,
 				595C8C38DF9B80B398EC52B6 /* ItemEditor in Frameworks */,
 				93A4376C309DAC6AA5E889BF /* ItemLinks in Frameworks */,
@@ -161,6 +163,7 @@
 			packageProductDependencies = (
 				6FC50FBE24146C1EA08E806A /* MarfaConnection */,
 				526B8F06C84AC2FA0556FCE6 /* BrowserCore */,
+				6B849EAE0D2D31E5429A4EEA /* BrowserDesign */,
 				E9B3220C6700E0019EEA75DB /* BrowserShell */,
 				E3471E7FBBDD92F6E5DABD36 /* ItemEditor */,
 				50692DCC91D7A007E9F2A8D7 /* ItemLinks */,
@@ -230,6 +233,7 @@
 				CF5B8AFEBFA8A45A781130D6 /* XCLocalSwiftPackageReference "Packages/MarfaConnection" */,
 				7AB4FA369BF463A47333D471 /* XCLocalSwiftPackageReference "Packages/Updates" */,
 				8F9E86BEAAF88328A1FD36EF /* XCLocalSwiftPackageReference "Packages/BrowserCore" */,
+				EBA0FE634D0DAA5463E077FB /* XCLocalSwiftPackageReference "Packages/BrowserDesign" */,
 				7941A9079B5ED22718CBCF37 /* XCLocalSwiftPackageReference "Packages/BrowserShell" */,
 				9DD0B5F503A4C741DB00726C /* XCLocalSwiftPackageReference "Packages/ItemEditor" */,
 				355F843AB06A475E6235FF38 /* XCLocalSwiftPackageReference "Packages/ItemLinks" */,
@@ -482,6 +486,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/BrowserCore;
 		};
+		EBA0FE634D0DAA5463E077FB /* XCLocalSwiftPackageReference "Packages/BrowserDesign" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/BrowserDesign;
+		};
 		7941A9079B5ED22718CBCF37 /* XCLocalSwiftPackageReference "Packages/BrowserShell" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/BrowserShell;
@@ -535,6 +543,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8F9E86BEAAF88328A1FD36EF /* XCLocalSwiftPackageReference "Packages/BrowserCore" */;
 			productName = BrowserCore;
+		};
+		6B849EAE0D2D31E5429A4EEA /* BrowserDesign */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EBA0FE634D0DAA5463E077FB /* XCLocalSwiftPackageReference "Packages/BrowserDesign" */;
+			productName = BrowserDesign;
 		};
 		E9B3220C6700E0019EEA75DB /* BrowserShell */ = {
 			isa = XCSwiftPackageProductDependency;
