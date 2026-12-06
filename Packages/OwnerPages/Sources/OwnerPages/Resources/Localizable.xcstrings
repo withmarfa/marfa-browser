@@ -1024,13 +1024,13 @@
         }
       }
     },
-    "This would give the key access it doesn’t hold. A key can only be narrowed here." : {
+    "This key changed somewhere else, so it wasn’t narrowed. Check what it holds now, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This would give the key access it doesn’t hold. A key can only be narrowed here."
+            "value" : "This key changed somewhere else, so it wasn’t narrowed. Check what it holds now, then try again."
           }
         }
       }

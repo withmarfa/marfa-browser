@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
+import Synchronization
 import Testing
 
 @testable import OwnerPages
@@ -192,6 +193,33 @@ struct KeysModelTests {
         #expect(sent["narrow_only"] as? Bool == true)
         #expect(sent["type_permissions"] as? [String: String] == ["user.note": "read"])
         #expect(keys.keys.first?.typePermissions == ["user.note": .read])
+    }
+
+    @Test func aNarrowingRefusedAsAWideningReadsTheKeysAgain() async throws {
+        let changedElsewhere = Mutex(false)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.method {
+            case "PATCH":
+                changedElsewhere.withLock { $0 = true }
+                return .refusal(403, "forbidden", "refused", details: #"{"required_scope":"config.manage"}"#)
+            default:
+                let types = changedElsewhere.withLock { $0 } ? #"{"user.note":"read"}"# : #"{"*":"write"}"#
+                return .ok("{\"data\":[\(keyJSON(types: types))]}")
+            }
+        }
+        defer { scripted.stop() }
+        let keys = try model(scripted)
+        await keys.reload()
+        let key = try #require(keys.keys.first)
+        var reach = KeyReach(key)
+        reach.types = ["user.note": .write]
+
+        await keys.narrow(key, reach: reach)
+
+        #expect(keys.keys.first?.typePermissions == ["user.note": .read])
+        let problem = try #require(keys.problem)
+        #expect(!problem.offersSignIn)
+        #expect(problem.message.contains("changed somewhere else"))
     }
 
     @Test func aKeyTheOwnerIsChoosingStopsAQuitAndIsNotMadeBehindTheirBack() async throws {

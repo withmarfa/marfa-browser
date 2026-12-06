@@ -226,8 +226,9 @@ public final class KeysModel: OwnerDraftHolding {
         await change(key, APIKeyChanges(expiresAt: date.map { .set($0) } ?? .clear))
     }
 
-    /// A narrowing the Marfa counts as a widening names what the key would gain, which signing in again does not give, so
-    /// the owner reads what was refused instead.
+    /// A narrowing the Marfa counts as a widening names what the key would gain, which signing in again does not give.
+    ///
+    /// Here that means the key changed somewhere else since the page read it, so the page reads the keys again.
     private func change(_ key: APIKey, _ changes: APIKeyChanges, narrowing: Bool = false) async {
         guard canRevoke else { return }
         problem = nil
@@ -242,8 +243,10 @@ public final class KeysModel: OwnerDraftHolding {
             if narrowing, case .notCuredBySignIn = failure {
                 problem = .rejected(
                     String(
-                        localized: "This would give the key access it doesn’t hold. A key can only be narrowed here.",
+                        localized:
+                            "This key changed somewhere else, so it wasn’t narrowed. Check what it holds now, then try again.",
                         bundle: .module))
+                await reload()
                 return
             }
             problem = failure
