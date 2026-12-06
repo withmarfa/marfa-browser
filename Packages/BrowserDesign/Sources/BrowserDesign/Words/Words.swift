@@ -174,6 +174,7 @@ public enum Words: String, CaseIterable, Sendable {
     case cantDownload = "message.cantDownload"
     case cantUndo = "message.cantUndo"
     case dontAskAgain = "message.dontAskAgain"
+    case andMoreUncounted = "message.andMoreUncounted"
     case downloading = "message.downloading"
     case emptyListDetail = "message.emptyListDetail"
     case emptyListTitle = "message.emptyListTitle"

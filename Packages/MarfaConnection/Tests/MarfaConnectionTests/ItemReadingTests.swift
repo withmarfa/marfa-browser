@@ -118,6 +118,36 @@ struct ItemDetailTests {
         #expect(group.more == 3)
     }
 
+    @Test func aGroupThatIsAllReadCountsItsRestExactly() async throws {
+        let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let rig = try Rig(
+            items: [ShellFixtures.item("a", title: "Host")] + members,
+            edges: members.indices.map { ReadFixtures.edge("e\($0)", "a", "m\($0)", "references") })
+        let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(group.moreIsCounted)
+    }
+
+    @Test func aHubIsReadOnlyAsFarAsTheCapAndItsRestIsNotCountedAsExact() async throws {
+        let reach = MarfaShellBackend.mostLinkChunks * MarfaShellBackend.linkChunk
+        let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let ghosts = (0..<(reach + 20)).map { "ghost\($0)" }
+        let edges = (members.map(\.id) + ghosts).enumerated().map { ReadFixtures.edge("e\($0)", "a", $1, "references") }
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
+        let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(group.items.count == MarfaShellBackend.mostLinked)
+        #expect(group.more == 3)
+        #expect(!group.moreIsCounted)
+    }
+
+    @Test func itemsBeyondTheCapAreNeverReadSoTheyTakeNoPlace() async throws {
+        let reach = MarfaShellBackend.mostLinkChunks * MarfaShellBackend.linkChunk
+        let members = (0..<3).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let ghosts = (0..<reach).map { "ghost\($0)" }
+        let edges = (ghosts + members.map(\.id)).enumerated().map { ReadFixtures.edge("e\($0)", "a", $1, "references") }
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
+        #expect(try await rig.backend.detail(of: "a", properties: [])?.links.isEmpty == true)
+    }
+
     @Test func aGroupOfOnlyMissingItemsIsNotShown() async throws {
         let rig = try Rig(
             items: [ShellFixtures.item("a", title: "Host")],

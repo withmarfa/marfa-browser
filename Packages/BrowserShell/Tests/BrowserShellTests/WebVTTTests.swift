@@ -148,4 +148,18 @@ struct WebVTTTests {
         #expect(WebVTT.current(in: cues, at: -1) == nil)
         #expect(WebVTT.current(in: [], at: 3) == nil)
     }
+
+    @Test func aLongCueStaysCurrentUnderManyLaterShortOnes() {
+        var text = "WEBVTT\n\n00:00:00.000 --> 00:01:40.000\nLong\n"
+        for second in 1...20 {
+            let start = String(format: "00:00:%02d.000", second)
+            let end = String(format: "00:00:%02d.500", second)
+            text += "\n\(start) --> \(end)\nShort \(second)\n"
+        }
+        let cues = WebVTT.cues(in: text)
+        #expect(WebVTT.current(in: cues, at: 50) == 0)
+        #expect(WebVTT.current(in: cues, at: 10.2) == 10)
+        #expect(WebVTT.current(in: cues, at: 10.7) == 0)
+        #expect(WebVTT.current(in: cues, at: 101) == nil)
+    }
 }

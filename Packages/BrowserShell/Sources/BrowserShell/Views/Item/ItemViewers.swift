@@ -194,13 +194,25 @@ struct PDFPageView: NSViewRepresentable {
 }
 
 /// A PDF, with the bottom bar's page and zoom.
+///
+/// The page count is passed on again when the file changes, even to the same count.
 struct PDFViewer: View {
     let url: URL
+    /// Told the page count of the file, which the viewer already read to show it.
+    let facts: ItemFileFactsModel
     @State private var control = PDFControl()
     @State private var isFolded = false
 
+    private struct PagesKey: Equatable {
+        let url: URL
+        let count: Int
+    }
+
     var body: some View {
         PDFPageView(url: url, control: control)
+            .onChange(of: PagesKey(url: url, count: control.pageCount), initial: true) { _, key in
+                facts.setPages(key.count)
+            }
             .bottomBar {
                 BottomBar(isFolded: $isFolded) {
                     BarButton(.chevronUp, .previousPage, iconSize: IconSize.smallButton) { control.previous() }

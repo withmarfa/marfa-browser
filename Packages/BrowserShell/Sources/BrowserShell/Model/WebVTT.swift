@@ -6,6 +6,17 @@ struct TranscriptCue: Equatable, Identifiable, Sendable {
     let start: Double
     let end: Double
     let text: String
+    /// The latest end among this cue and the cues before it, which ``WebVTT/current(in:at:)`` uses to know when to stop
+    /// looking back. ``WebVTT/cues(in:)`` sets it; a cue made by hand holds its own end.
+    let reach: Double
+
+    init(id: Int, start: Double, end: Double, text: String, reach: Double? = nil) {
+        self.id = id
+        self.start = start
+        self.end = end
+        self.text = text
+        self.reach = reach ?? end
+    }
 }
 
 /// Reads the cues of a WebVTT file, the form a transcript is kept in.
@@ -46,7 +57,16 @@ enum WebVTT {
             }
         }
         finish()
-        return Self.inOrder(cues)
+        return Self.withReach(Self.inOrder(cues))
+    }
+
+    /// The cues with each one's ``TranscriptCue/reach``.
+    private static func withReach(_ cues: [TranscriptCue]) -> [TranscriptCue] {
+        var latest = -Double.infinity
+        return cues.map { cue in
+            latest = max(latest, cue.end)
+            return TranscriptCue(id: cue.id, start: cue.start, end: cue.end, text: cue.text, reach: latest)
+        }
     }
 
     /// The cues by start time, so ``current(in:at:)`` can search them.
@@ -60,13 +80,10 @@ enum WebVTT {
         }
     }
 
-    /// How many cues before the last one to start ``current(in:at:)`` looks at when that one has ended.
-    private static let overlapReach = 8
-
     /// The cue being said at `time`, or `nil` between cues and outside them.
     ///
     /// `cues` are by start time, as ``cues(in:)`` gives them. Where cues overlap, it is the one that started last and
-    /// has not ended.
+    /// has not ended. It looks back only while an earlier cue could still be running.
     static func current(in cues: [TranscriptCue], at time: Double) -> Int? {
         var low = 0
         var high = cues.count
@@ -74,8 +91,10 @@ enum WebVTT {
             let middle = (low + high) / 2
             if cues[middle].start <= time { low = middle + 1 } else { high = middle }
         }
-        for index in stride(from: low - 1, through: max(low - overlapReach, 0), by: -1) where time < cues[index].end {
-            return index
+        var index = low - 1
+        while index >= 0, cues[index].reach > time {
+            if time < cues[index].end { return index }
+            index -= 1
         }
         return nil
     }

@@ -31,6 +31,8 @@ extension MarfaShellBackend {
     static let mostLinked = 5
     /// How many IDs one read of the linked items takes.
     static let linkChunk = 10
+    /// The most chunks read for one kind of link, so a hub item with thousands of links costs a bounded number of reads.
+    static let mostLinkChunks = 5
     /// The table of a conversation's messages.
     static let messagesTable = "messages"
 
@@ -59,7 +61,7 @@ extension MarfaShellBackend {
             if case .item(let id) = link.target { targets[.references, default: []].append(id) }
         }
         let groups = try await linkGroups(targets.mapValues { Self.unique($0, without: itemID) })
-        let headings = item.body.map(MarkdownHeadings.of) ?? []
+        let headings = await Self.headings(of: item.body)
         return ItemDetail(tags: item.tags, properties: properties, links: groups, headings: headings)
     }
 
@@ -87,6 +89,11 @@ extension MarfaShellBackend {
 
     // MARK: Helpers
 
+    /// The headings of an item's text, read off the main actor: a text can be megabytes long.
+    @concurrent static func headings(of body: String?) async -> [String] {
+        body.map(MarkdownHeadings.of) ?? []
+    }
+
     private static let outgoingKinds: [String: LinkKind] = [
         Edge.inCollection: .inCollection, Edge.inFolder: .inFolder, Edge.attachedTo: .attachedTo,
         Edge.references: .references, Edge.about: .about,
@@ -104,23 +111,28 @@ extension MarfaShellBackend {
     }
 
     /// The groups to show: for each kind, the first items the copy holds, reading the IDs in chunks until the panel's
-    /// five are found or the IDs run out, so an ID the copy does not hold never takes a place.
+    /// five are found, the IDs run out or the chunk cap is reached, so an ID the copy does not hold never takes a place.
+    ///
+    /// `more` counts only items found to resolve. Where IDs were left unread, the group says its count is not exact.
     private func linkGroups(_ targets: [LinkKind: [String]]) async throws -> [LinkGroup] {
         var groups: [LinkGroup] = []
         for kind in LinkKind.allCases {
             let ids = targets[kind] ?? []
             var items: [RelatedItem] = []
             var next = 0
-            while items.count < Self.mostLinked, next < ids.count {
+            var chunks = 0
+            while items.count < Self.mostLinked, next < ids.count, chunks < Self.mostLinkChunks {
                 let chunk = Array(ids[next..<min(next + Self.linkChunk, ids.count)])
                 next += chunk.count
+                chunks += 1
                 let known = try await linkedItems(chunk)
                 items += chunk.compactMap { known[$0] }
             }
             guard !items.isEmpty else { continue }
             // The chunk that found the fifth may hold more than the fifth: those belong to "more" too.
             let shown = Array(items.prefix(Self.mostLinked))
-            groups.append(LinkGroup(kind: kind, items: shown, more: items.count - shown.count + ids.count - next))
+            groups.append(
+                LinkGroup(kind: kind, items: shown, more: items.count - shown.count, moreIsCounted: next >= ids.count))
         }
         return groups
     }

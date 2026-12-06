@@ -1,9 +1,8 @@
 import Foundation
 import Marfa
 import Observation
-import PDFKit
 
-/// The page count of the open item's PDF, the one file fact the item does not hold, read from the file the viewer shows.
+/// The page count of the open item's PDF, the one file fact the item does not hold, as the viewer reports it.
 @MainActor
 @Observable
 final class ItemFileFactsModel {
@@ -13,13 +12,9 @@ final class ItemFileFactsModel {
         pages = nil
     }
 
-    /// Reads the page count of `url`, a file the viewer for `kind` shows.
-    ///
-    /// Only a PDF has one.
-    func read(_ url: URL, kind: ItemPageKind) async {
-        guard kind == .pdf else { return }
-        let count = await ItemFileFacts.pageCount(of: url)
-        if !Task.isCancelled { pages = count }
+    /// Takes the page count the PDF viewer reads from the file it shows.
+    func setPages(_ count: Int) {
+        pages = count > 0 ? count : nil
     }
 }
 
@@ -29,11 +24,6 @@ enum ItemFileFacts {
     /// They are its size and, by its type, its dimensions or its length. The server fills each in from the file.
     static func names(for lineage: [String]) -> [String] {
         lineage.contains("core.file") ? ["size_bytes", "width", "height", "duration"] : []
-    }
-
-    /// The pages of a PDF, or `nil` where the file is not one that can be read.
-    @concurrent static func pageCount(of url: URL) async -> Int? {
-        PDFDocument(url: url)?.pageCount
     }
 
     /// The facts to show: only those the item holds, and the page count of a PDF where it has been read.

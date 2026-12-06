@@ -27,17 +27,7 @@ struct ItemPageView: View {
     @Binding var panelShown: Bool
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
-    /// The star's new state while the change to it is being made, shown at once and taken back if the change fails.
-    @State private var favouriteInFlight: Bool?
-
-    /// What a new read of the item's detail follows: the item, and the row changing under it.
-    private struct DetailKey: Hashable {
-        var itemID: String
-        var type: String?
-        var updated: Date?
-        /// A tag change moves no time, so the tags are part of the key.
-        var tags: [String]
-    }
+    @State private var favourite = FavouriteToggle()
 
     var body: some View {
         let status = watcher.status
@@ -50,17 +40,25 @@ struct ItemPageView: View {
             page(status)
         }
         .modifier(PanelPlacement(isFloating: besideList, isShown: $panelShown) { panel })
-        .task(id: detailKey) {
-            guard let row = watcher.row else { return }
+        .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
+            guard let row = watcher.row, let basis = detailBasis else { return }
             let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
             let names = ItemProperties.names(for: lineage) + ItemFileFacts.names(for: lineage)
-            await detail.load(row.id, properties: names, from: context.reader)
+            await detail.refresh(basis, properties: names, from: context.reader)
         }
     }
 
-    private var detailKey: DetailKey {
-        let row = watcher.row
-        return DetailKey(itemID: watcher.itemID, type: row?.type, updated: row?.updated, tags: row?.tags ?? [])
+    /// What a new read of the item's detail follows: the item, and the row changing under it.
+    ///
+    /// Only the item's `updated` time is left out of the basis, so a save of its text waits to be read again.
+    private struct DetailKey: Hashable {
+        var itemID: String
+        var updated: Date?
+        var basis: ItemDetailModel.Basis?
+    }
+
+    private var detailBasis: ItemDetailModel.Basis? {
+        watcher.row.map { ItemDetailModel.Basis(itemID: $0.id, type: $0.type, tags: $0.tags) }
     }
 
     // MARK: Bar
@@ -71,7 +69,7 @@ struct ItemPageView: View {
         let actions = context.actions
         let togglePanel: @MainActor () -> Void = { panelShown.toggle() }
         let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
-        let isFavourite = favouriteInFlight ?? detail.detail?.isFavourite
+        let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
         return ItemBar(
             name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), isFavourite: isFavourite ?? false,
             panelIsShown: panelShown, onFavourite: isFavourite == nil ? nil : toggleStar,
@@ -106,17 +104,16 @@ struct ItemPageView: View {
     }
 
     /// Adds the item to the favourites or takes it out, as the star stands now, then reads its tags again.
-    ///
-    /// A click while the last change is still being made does nothing.
     private func toggleFavourite() {
-        guard favouriteInFlight == nil, let current = detail.detail?.isFavourite else { return }
+        let itemID = watcher.itemID
+        let read = detail.detail(for: itemID)?.isFavourite
         let reader = context.reader
         let setFavourite = context.actions.setFavourite
-        favouriteInFlight = !current
+        let detail = detail
+        let favourite = favourite
         Task {
-            _ = await setFavourite(!current)
-            await detail.reload(from: reader)
-            favouriteInFlight = nil
+            await favourite.toggle(
+                itemID, read: read, set: { await setFavourite($0) }, reload: { await detail.reload(from: reader) })
         }
     }
 
@@ -186,10 +183,11 @@ struct ItemPageView: View {
 
     @ViewBuilder private var panel: some View {
         if let row = watcher.row {
-            let facts = ItemFileFacts.facts(properties: detail.detail?.properties ?? [:], pages: fileFacts.pages)
+            let read = detail.detail(for: row.id)
+            let facts = ItemFileFacts.facts(properties: read?.properties ?? [:], pages: fileFacts.pages)
             ItemPanelContents(
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
-                detail: detail.detail, fileFacts: facts, setTier: context.actions.setTier,
+                detail: read, fileFacts: facts, setTier: context.actions.setTier,
                 openItem: context.actions.openItem)
         }
     }
@@ -294,7 +292,6 @@ struct ItemFileHost<Editor: View>: View {
                 ConversationPage(row: row, reader: reader, openItem: openItem)
             case .viewer(let url, let kind):
                 viewer(url, kind)
-                    .task(id: url) { await facts.read(url, kind: kind) }
             }
         }
         .task(id: LoadKey(itemID: itemID, wantsFile: wantsFile)) {
@@ -309,7 +306,7 @@ struct ItemFileHost<Editor: View>: View {
         switch kind {
         case .standard, .conversation: EmptyView()
         case .picture: PictureViewer(url: url)
-        case .pdf: PDFViewer(url: url)
+        case .pdf: PDFViewer(url: url, facts: facts)
         case .webPage: WebPageViewer(url: url)
         case .audio:
             AudioViewer(

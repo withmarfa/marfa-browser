@@ -31,7 +31,9 @@ struct ItemPanelContents: View {
         if let detail {
             let groups = Self.linkGroups(detail.links, types: types)
             if !groups.isEmpty {
-                PanelSection(DesignWords.links, count: detail.links.reduce(0) { $0 + $1.items.count + $1.more }) {
+                let isCounted = detail.links.allSatisfy(\.moreIsCounted)
+                let count = detail.links.reduce(0) { $0 + $1.items.count + $1.more }
+                PanelSection(DesignWords.links, count: isCounted ? count : nil) {
                     PanelLinks(groups, onOpen: openItem)
                 }
             }
@@ -78,7 +80,7 @@ struct ItemPanelContents: View {
                         id: item.id, name: RowText.name(title: item.title), icon: types.entry(item.type)?.icon,
                         family: ItemTypeLook(type: item.type, in: types).family)
                 },
-                more: group.more)
+                more: group.more, moreIsCounted: group.moreIsCounted)
         }
     }
 

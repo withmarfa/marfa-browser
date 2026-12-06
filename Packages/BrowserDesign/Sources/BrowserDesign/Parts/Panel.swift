@@ -257,12 +257,17 @@ public struct PanelLinkGroup: Identifiable {
     ///
     /// A quiet "N more" row closes the group. Zero for none.
     public var more: Int
+    /// Whether `more` is every item left.
+    ///
+    /// Where it is not, the row says "And more" and gives no number.
+    public var moreIsCounted: Bool
 
-    public init(id: String, label: Text, links: [PanelLink], more: Int = 0) {
+    public init(id: String, label: Text, links: [PanelLink], more: Int = 0, moreIsCounted: Bool = true) {
         self.id = id
         self.label = label
         self.links = links
         self.more = more
+        self.moreIsCounted = moreIsCounted
     }
 }
 
@@ -300,8 +305,8 @@ public struct PanelLinks: View {
                         row(link)
                     }
                 }
-                if group.more > 0 {
-                    Text(Words.andMore(group.more))
+                if group.more > 0 || !group.moreIsCounted {
+                    Text(group.moreIsCounted ? Words.andMore(group.more) : Words.andMoreUncounted.text)
                         .foregroundStyle(DesignColor.textSecondary)
                         .frame(height: RowHeight.small)
                 }

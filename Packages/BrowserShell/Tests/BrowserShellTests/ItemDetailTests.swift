@@ -102,9 +102,15 @@ struct ItemDetailTests {
         #expect(ItemFileFacts.names(for: ["core.note"]).isEmpty)
     }
 
-    @Test func countingTheCopyOfAFileThatIsNotThereGivesNothing() async {
-        let missing = FileManager.default.temporaryDirectory.appending(path: "none-\(UUID().uuidString).pdf")
-        #expect(await ItemFileFacts.pageCount(of: missing) == nil)
+    @Test func aPdfPageCountOfZeroIsNoCount() {
+        let facts = ItemFileFactsModel()
+        facts.setPages(12)
+        #expect(facts.pages == 12)
+        facts.setPages(0)
+        #expect(facts.pages == nil)
+        facts.setPages(3)
+        facts.reset()
+        #expect(facts.pages == nil)
     }
 
     @Test func clockSurvivesAnUnreadableLength() {
@@ -174,6 +180,115 @@ struct ItemDetailTests {
         #expect(model.detail == nil)
     }
 
+    @Test func theDetailOfAnotherItemIsNotShownForThisOne() async {
+        let backend = FakeBackend()
+        backend.detail = ItemDetail(tags: ["favorite"])
+        let model = ItemDetailModel()
+        await model.load("a", properties: [], from: backend)
+        #expect(model.detail(for: "a")?.isFavourite == true)
+        #expect(model.detail(for: "b") == nil)
+    }
+
+    @Test func aChangeOfTagsOrTypeReadsAtOnceButAMovedTimeWaits() async throws {
+        let backend = FakeBackend()
+        backend.detail = ItemDetail()
+        let model = ItemDetailModel()
+        let basis = ItemDetailModel.Basis(itemID: "a", type: "core.note", tags: [])
+        await model.refresh(basis, properties: [], from: backend, settle: .seconds(60))
+        #expect(backend.detailAsked.count == 1)
+
+        var tagged = basis
+        tagged.tags = ["trip"]
+        await model.refresh(tagged, properties: [], from: backend, settle: .seconds(60))
+        #expect(backend.detailAsked.count == 2)
+
+        let waiting = Task { await model.refresh(tagged, properties: [], from: backend, settle: .seconds(60)) }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(backend.detailAsked.count == 2)
+        waiting.cancel()
+        await waiting.value
+        #expect(backend.detailAsked.count == 2)
+
+        await model.refresh(tagged, properties: [], from: backend, settle: .milliseconds(10))
+        #expect(backend.detailAsked.count == 3)
+    }
+
+    @Test func aReadThatFoundNothingIsNotWaitedFor() async {
+        let backend = FakeBackend()
+        backend.detailFails = true
+        let model = ItemDetailModel()
+        let basis = ItemDetailModel.Basis(itemID: "a", type: nil, tags: [])
+        await model.refresh(basis, properties: [], from: backend, settle: .seconds(60))
+        await model.refresh(basis, properties: [], from: backend, settle: .seconds(60))
+        #expect(backend.detailAsked.count == 2)
+    }
+
+    @Test func theStarShowsTheChangeAtOnceForItsOwnItemOnly() async {
+        let toggle = FavouriteToggle()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let flipped = Task {
+            await toggle.toggle(
+                "a", read: false,
+                set: { _ in
+                    for await _ in gate { break }
+                    return true
+                }, reload: {})
+        }
+        while toggle.isOn("a", read: false) != true { await Task.yield() }
+        #expect(toggle.isOn("a", read: false) == true)
+        #expect(toggle.isOn("b", read: false) == false)
+        #expect(toggle.isOn("b", read: nil) == nil)
+        release.yield()
+        await flipped.value
+        #expect(toggle.isOn("a", read: false) == false)
+    }
+
+    @Test func aClickOnAnotherItemIsNotIgnoredWhileTheFirstIsBeingChanged() async {
+        let toggle = FavouriteToggle()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let first = Task {
+            await toggle.toggle(
+                "a", read: false,
+                set: { _ in
+                    for await _ in gate { break }
+                    return true
+                }, reload: {})
+        }
+        while toggle.isOn("a", read: false) != true { await Task.yield() }
+        var asked: [Bool] = []
+        await toggle.toggle(
+            "b", read: true,
+            set: { on in
+                asked.append(on)
+                return true
+            }, reload: {})
+        #expect(asked == [false])
+        var again: [Bool] = []
+        await toggle.toggle(
+            "a", read: false,
+            set: { on in
+                again.append(on)
+                return true
+            }, reload: {})
+        #expect(again.isEmpty)
+        release.yield()
+        await first.value
+    }
+
+    @Test func aFailedChangeTakesTheStarBack() async {
+        let toggle = FavouriteToggle()
+        await toggle.toggle("a", read: false, set: { _ in false }, reload: {})
+        #expect(toggle.isOn("a", read: false) == false)
+        var asked: [Bool] = []
+        await toggle.toggle(
+            "a", read: nil,
+            set: { on in
+                asked.append(on)
+                return true
+            }, reload: {})
+        #expect(asked.isEmpty)
+    }
+
     @Test func aDifferentItemDropsTheLastItemsDetailAndAnItemNotHereHasNone() async {
         let backend = FakeBackend()
         backend.detail = ItemDetail(tags: ["trip"])
@@ -225,6 +340,25 @@ struct ItemDetailTests {
         await model.load("conv", from: backend)
         #expect(model.state == .ready)
         #expect(model.messages.count == 1)
+    }
+
+    @Test func aPageReadForMoreIsDroppedWhenTheConversationWasReadAgainMeanwhile() async {
+        let backend = FakeBackend()
+        let first = ConversationMessage(id: "1", author: "Ana", text: "Hi", sentAt: nil)
+        let second = ConversationMessage(id: "2", author: "Bo", text: "Late", sentAt: nil)
+        backend.messagePages = [nil: MessagePage(messages: [first], next: "c1"), "c1": MessagePage(messages: [second])]
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        backend.messageGates = ["c1": gate]
+        let model = ConversationModel()
+        await model.load("conv", from: backend)
+        let more = Task { await model.more(from: backend) }
+        while !backend.messagesAsked.contains("c1") { await Task.yield() }
+        await model.load("conv", from: backend)
+        release.yield()
+        await more.value
+        #expect(model.messages.map(\.id) == ["1"])
+        #expect(model.hasMore)
+        #expect(!model.isLoadingMore)
     }
 
     @Test func aConversationThatCannotBeReadSaysSo() async {

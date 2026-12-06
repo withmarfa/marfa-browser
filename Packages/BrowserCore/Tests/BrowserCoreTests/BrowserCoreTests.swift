@@ -212,4 +212,15 @@ struct MarkdownHeadingsTests {
         #expect(detail.shownTags == ["later"])
         #expect(!ItemDetail(tags: ["later"]).isFavourite)
     }
+
+    @Test func theHeadingsOfAFiveMegabyteTextWithNoneAreFoundInUnderASecond() {
+        let line = "Some ordinary words in a line of text, with `code` and a #tag, and a # not at the start.\n"
+        let text = String(repeating: line, count: 5 * 1024 * 1024 / line.utf8.count + 1) + "# The end\n"
+        #expect(text.utf8.count >= 5 * 1024 * 1024)
+        var headings: [String] = []
+        let time = ContinuousClock().measure { headings = MarkdownHeadings.of(text) }
+        print("MarkdownHeadings.of on \(text.utf8.count) bytes took \(time)")
+        #expect(headings == ["The end"])
+        #expect(time < .seconds(1))
+    }
 }

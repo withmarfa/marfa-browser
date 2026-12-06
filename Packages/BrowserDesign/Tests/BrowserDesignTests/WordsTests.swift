@@ -35,6 +35,7 @@ import Testing
         #expect(string(Words.itemCount(1)) == "1 item")
         #expect(string(Words.itemCount(23)) == "23 items")
         #expect(string(Words.andMore(2)) == "2 more")
+        #expect(string(Words.andMoreUncounted.text) == "And more")
         #expect(string(Words.binKeeps(days: 60)) == "Items are deleted permanently after 60 days.")
         #expect(string(Words.binExpires(inDays: 60)) == "In 60 days")
         #expect(string(Words.movesToBin(inDays: 26)) == "Moves to the bin in 26 days")

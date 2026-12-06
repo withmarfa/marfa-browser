@@ -10,6 +10,40 @@ import Observation
 final class ItemDetailModel {
     private(set) var detail: ItemDetail?
     @ObservationIgnored private var request: (itemID: String, properties: [String])?
+    @ObservationIgnored private var loadedBasis: Basis?
+
+    /// What a read of the detail follows at once: a change to any of these reads again without waiting.
+    struct Basis: Hashable {
+        var itemID: String
+        var type: String?
+        /// A tag change moves no time, so the tags are part of the basis.
+        var tags: [String]
+    }
+
+    /// How long a change that only moves the item's `updated` time waits before the detail is read again, so typing
+    /// reads it once a pause and not on every save.
+    static let settleTime: Duration = .seconds(1)
+
+    /// The detail of `itemID`, or `nil` while it is not the item this model last read, so a page moved to another item
+    /// never shows the last one's.
+    func detail(for itemID: String) -> ItemDetail? {
+        request?.itemID == itemID ? detail : nil
+    }
+
+    /// Reads the detail again after the item changed under the page.
+    ///
+    /// A change to `basis` reads at once. Where only the item's time moved, as it does with every save of its text, it
+    /// waits `settle`, and a newer change cancels the wait.
+    func refresh(
+        _ basis: Basis, properties: [String], from reader: any ItemReading, settle: Duration = settleTime
+    ) async {
+        if loadedBasis == basis, detail != nil {
+            try? await Task.sleep(for: settle)
+            if Task.isCancelled { return }
+        }
+        await load(basis.itemID, properties: properties, from: reader)
+        if !Task.isCancelled { loadedBasis = basis }
+    }
 
     /// Reads the detail of one item.
     ///
@@ -88,6 +122,8 @@ final class ConversationModel {
     private(set) var isLoadingMore = false
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var itemID: String?
+    /// Counts the reads from the first page, so a page read for more that a newer read has passed is not added.
+    @ObservationIgnored private var generation = 0
 
     /// Reads a conversation's messages from the first, as many as were shown, or one page for a conversation not yet
     /// shown.
@@ -95,6 +131,7 @@ final class ConversationModel {
     /// The messages already shown stay until the new ones replace them, and a reload never cuts the list back to its
     /// first page.
     func load(_ itemID: String, from reader: any ItemReading) async {
+        generation += 1
         if self.itemID != itemID {
             self.itemID = itemID
             messages = []
@@ -122,11 +159,12 @@ final class ConversationModel {
     /// Reads the page after the last one shown.
     func more(from reader: any ItemReading) async {
         guard let itemID, let after = cursor, !isLoadingMore else { return }
+        let started = generation
         isLoadingMore = true
         defer { isLoadingMore = false }
         do {
             let page = try await reader.messages(of: itemID, after: after, limit: Self.pageSize)
-            guard !Task.isCancelled, self.itemID == itemID else { return }
+            guard !Task.isCancelled, self.itemID == itemID, generation == started else { return }
             messages += page.messages
             cursor = page.next
             hasMore = page.next != nil

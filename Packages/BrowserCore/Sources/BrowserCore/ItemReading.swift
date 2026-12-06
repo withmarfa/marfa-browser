@@ -43,14 +43,20 @@ public struct LinkGroup: Hashable, Sendable, Identifiable {
     public var kind: LinkKind
     /// The first items, in the order the copy holds the links.
     public var items: [RelatedItem]
-    /// How many more items the link reaches than `items` holds.
+    /// How many more items than `items` holds are known to be there.
     public var more: Int
+    /// Whether `more` is every item left.
+    ///
+    /// It is not when the read stopped before the end of a long list of links, so
+    /// more may follow that the group does not count.
+    public var moreIsCounted: Bool
     public var id: LinkKind { kind }
 
-    public init(kind: LinkKind, items: [RelatedItem], more: Int = 0) {
+    public init(kind: LinkKind, items: [RelatedItem], more: Int = 0, moreIsCounted: Bool = true) {
         self.kind = kind
         self.items = items
         self.more = more
+        self.moreIsCounted = moreIsCounted
     }
 }
 

@@ -100,7 +100,7 @@ public struct ItemWindowView: View {
             setFavourite: { on in
                 let tag = ItemDetail.favouriteTag
                 let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [id])
-                if let first = result.failures.first { notice = first.reason }
+                if let first = result.failures.first { notice = Words.failure(first.reason, count: 1, of: 1) }
                 return result.failures.isEmpty
             },
             openItem: nil,

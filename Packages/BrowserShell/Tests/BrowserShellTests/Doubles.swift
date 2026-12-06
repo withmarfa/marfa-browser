@@ -123,6 +123,10 @@ final class FakeBackend: ShellBackend {
     var transcriptID: String?
     var messagePages: [String?: MessagePage] = [:]
     var messagesFail = false
+    /// The cursors the messages were asked after, in order.
+    private(set) var messagesAsked: [String?] = []
+    /// A gate a read of the messages after a cursor waits at before it answers.
+    var messageGates: [String?: AsyncStream<Void>] = [:]
 
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { [] }
@@ -234,6 +238,8 @@ final class FakeBackend: ShellBackend {
     func transcriptItem(of recordingID: String) async throws -> String? { transcriptID }
 
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage {
+        messagesAsked.append(cursor)
+        if let gate = messageGates[cursor] { for await _ in gate { break } }
         if messagesFail { throw FakeFailure() }
         return messagePages[cursor] ?? MessagePage(messages: [])
     }
