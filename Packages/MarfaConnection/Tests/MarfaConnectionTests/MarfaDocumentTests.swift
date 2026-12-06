@@ -140,6 +140,51 @@ struct MarfaDocumentTests {
         #expect(unsent.reason.contains("sign in again"))
     }
 
+    @Test func aSaveRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let refusal = Refusal(
+            reason: "forbidden", code: "forbidden", grant: MissingGrant(kind: .type, name: "core.note", level: .write))
+        fake.verdict = { _ in .blocked(reason: .credentialRefused, refusal: refusal) }
+        let edit = DocumentEdit(body: "typed")
+        let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("core.note"))
+        #expect(!unsent.reason.contains("sign in again"))
+    }
+
+    @Test func anAnswerReachesOnlyTheDocumentThatMadeTheSave() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let source = documents(fake)
+        let saving = source.document(for: "a")
+        let other = source.document(for: "a")
+        let otherSettlements = other.settlements()
+
+        #expect(try await saving.save(DocumentEdit(body: "typed in one window"), readAt: 1) == .queued)
+        fake.verdict = { _ in .accepted }
+        _ = try await fake.copy.queue.drain()
+        #expect(await first(of: otherSettlements, timeout: .milliseconds(500)) { _ in true } == nil)
+    }
+
+    @Test func anItemOpenedAgainNeverGetsTheAnswerToAClosedEditorsSave() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let source = documents(fake)
+        do {
+            let closed = source.document(for: "a")
+            #expect(try await closed.save(DocumentEdit(body: "typed before closing"), readAt: 1) == .queued)
+        }
+        let reopened = source.document(for: "a")
+        let settlements = reopened.settlements()
+        fake.verdict = { _ in .refused(Refusal(reason: "validation_error")) }
+        _ = try await fake.copy.queue.drain()
+        #expect(await first(of: settlements, timeout: .milliseconds(500)) { _ in true } == nil)
+    }
+
     @Test func twoQuickSavesAreEachAnsweredAndNeitherLosesAField() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body")])
         let document = documents(fake).document(for: "a")
@@ -234,7 +279,7 @@ struct MarfaDocumentTests {
         let edit = DocumentEdit(body: "typed")
         let write = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
-        ledger.record(write: write.id, item: "a", edit: edit, readAt: 1)
+        ledger.record(write: write.id, edit: edit, readAt: 1)
         #expect(ledger.tellQueued(write.id) == .told)
 
         fake.verdict = { _ in .dead }
@@ -253,7 +298,7 @@ struct MarfaDocumentTests {
     @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
         let ledger = SettlementLedger()
         let edit = DocumentEdit(body: "typed")
-        ledger.record(write: "w1", item: "a", edit: edit, readAt: 1)
+        ledger.record(write: "w1", edit: edit, readAt: 1)
         let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
         ledger.noteAnswered(write)
         #expect(ledger.tellQueued("w1") == .answered(write))

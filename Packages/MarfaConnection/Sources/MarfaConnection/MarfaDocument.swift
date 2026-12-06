@@ -3,14 +3,15 @@ import Foundation
 import Marfa
 import Synchronization
 
-/// The saves that have no answer yet, so each answer is told to the editor once, with the text it belongs to.
+/// The saves one document made that have no answer yet, so each answer is told to that document's editor once, with
+/// the text it belongs to.
 ///
-/// A save records its write before it reads the queue. An answer the settlements see before the save has told the
+/// Each document has its own, so an answer never reaches another editor of the same item, or one that opened the item
+/// again after the editor that saved it closed. A save records its write before it reads the queue. An answer the settlements see before the save has told the
 /// editor it is queued is kept for the save, which reports it itself; an answer seen after is the settlements' to
 /// report.
 final class SettlementLedger: Sendable {
     struct Entry: Sendable {
-        var itemID: String
         var edit: DocumentEdit
         /// The version the editor read, which the edit was based on.
         var readAt: Int64
@@ -30,8 +31,8 @@ final class SettlementLedger: Sendable {
 
     private let entries = Mutex<[String: Entry]>([:])
 
-    func record(write: String, item: String, edit: DocumentEdit, readAt: Int64) {
-        entries.withLock { $0[write] = Entry(itemID: item, edit: edit, readAt: readAt) }
+    func record(write: String, edit: DocumentEdit, readAt: Int64) {
+        entries.withLock { $0[write] = Entry(edit: edit, readAt: readAt) }
     }
 
     /// Marks the save of `write` as told to the editor as queued, unless its answer was already seen.
@@ -69,8 +70,8 @@ final class SettlementLedger: Sendable {
         entries.withLock { $0.removeValue(forKey: write) }
     }
 
-    func entries(for item: String) -> [String: Entry] {
-        entries.withLock { $0.filter { $0.value.itemID == item } }
+    var waiting: [String: Entry] {
+        entries.withLock { $0 }
     }
 }
 
@@ -86,11 +87,11 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     private let ledger: SettlementLedger
     private let patience: Duration
 
-    init(id: String, copy: WorkingCopy, keeper: any CopyKeeping, ledger: SettlementLedger, patience: Duration) {
+    init(id: String, copy: WorkingCopy, keeper: any CopyKeeping, patience: Duration) {
         self.id = id
         self.copy = copy
         self.keeper = keeper
-        self.ledger = ledger
+        ledger = SettlementLedger()
         self.patience = patience
     }
 
@@ -126,7 +127,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         } catch let error as MarfaError {
             return Self.refusedAtQueue(error, edit: edit)
         }
-        ledger.record(write: write.id, item: id, edit: edit, readAt: version)
+        ledger.record(write: write.id, edit: edit, readAt: version)
         await send()
         return await outcome(of: write.id, edit: edit, readAt: version)
     }
@@ -370,12 +371,12 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         return .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error)))
     }
 
-    /// The saves of `item` the queue has answered since they were told as queued, each with its edit.
+    /// The saves in `ledger` the queue has answered since they were told as queued, each with its edit.
     ///
     /// An answer to a save not yet told as queued is kept for that save. A save told as queued whose write left the
     /// queue without an answer is reported as not saved.
     static func answered(copy: WorkingCopy, item: String, ledger: SettlementLedger) async -> [SaveSettlement] {
-        let waiting = ledger.entries(for: item)
+        let waiting = ledger.waiting
         guard !waiting.isEmpty, let queue = try? await copy.queue.all() else { return [] }
         var settlements: [SaveSettlement] = []
         var answered: [QueuedWrite] = []
@@ -402,10 +403,11 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
 }
 
 /// The documents of one working copy.
+///
+/// Each call to ``document(for:)`` makes a new document, which hears only the answers to its own saves.
 public struct MarfaDocuments: ItemDocumentSource {
     let copy: WorkingCopy
     let keeper: any CopyKeeping
-    let ledger = SettlementLedger()
     let patience: Duration
 
     /// - Parameter patience: How long a save waits for the Marfa to answer before it reports the save as queued.
@@ -416,7 +418,7 @@ public struct MarfaDocuments: ItemDocumentSource {
     }
 
     public func document(for id: String) -> any ItemDocument {
-        MarfaDocument(id: id, copy: copy, keeper: keeper, ledger: ledger, patience: patience)
+        MarfaDocument(id: id, copy: copy, keeper: keeper, patience: patience)
     }
 }
 
