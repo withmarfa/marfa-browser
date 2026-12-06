@@ -47,7 +47,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         "composition", "operation-pending", "stale-document", "hidden-text",
     ]
 
-    /// - Parameter page: The editor page's folder, which holds `index.html`.
+    /// - Parameter folder: The editor page's folder, which holds `index.html`.
     init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5)) {
         self.folder = folder
         self.pageURL = folder.appending(path: "index.html")
