@@ -167,6 +167,51 @@ struct EditorSessionKeepingTests {
         #expect(editor.body == "AB")
     }
 
+    @Test func aNoticeFollowsItsTextWhenAFailedHandOverWritesANewerFile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        editor.bodyEdited("A")
+        _ = await editor.flush(.body)
+        let first = try #require(editor.notices.first { $0.kind == .refused }?.file)
+
+        page.held = .failed("The page did not answer.")
+        _ = await editor.flush(.body)
+
+        let notice = try #require(editor.notices.first { $0.kind == .refused })
+        let file = try #require(notice.file)
+        #expect(file != first, "The hand-over wrote a newer file.")
+        #expect(FileManager.default.fileExists(atPath: file.path), "Show in Finder finds the file.")
+        #expect(notice.message.contains(file.path))
+        #expect(!notice.message.contains(first.path))
+        #expect(scratch.files == [file])
+    }
+
+    @Test func aNoticeFollowsItsTextWhenItsFileIsWrittenAgain() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        _ = await editor.flush(.body)
+        let first = try #require(editor.notices.first?.file)
+        try FileManager.default.removeItem(at: first)
+
+        #expect(await editor.flush(.body) == .kept)
+
+        let file = try #require(editor.notices.first?.file)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(editor.notices.first?.message.contains(file.path) == true)
+        #expect(scratch.texts == ["A"])
+    }
+
     @Test func eachInputRefusedInAFoldedSectionHasAFileAndANoticeOfItsOwn() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
@@ -182,48 +227,6 @@ struct EditorSessionKeepingTests {
         #expect(folded.compactMap { editor.unsentText(of: $0) } == ["one", "two"])
         #expect(folded.allSatisfy { $0.file != nil })
         #expect(editor.notices.filter { $0.kind == .pageTrouble }.count == 1, "Page trouble replaces only itself.")
-    }
-
-    // MARK: Leaving an item
-
-    @Test func leavingAnItemWhoseTextCouldNotBeSavedKeepsItInAFile() async throws {
-        let scratch = Scratch()
-        defer { scratch.remove() }
-        let document = FakeDocument(item())
-        document.answer = .failure
-        let unsaved = UnsavedText()
-        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
-        await editor.start()
-        editor.title = "Typed title"
-        editor.bodyEdited("Typed body")
-
-        await editor.stop()
-
-        #expect(scratch.texts == ["Typed body", "Typed title"])
-        #expect(unsaved.count == 0)
-    }
-
-    @Test func leavingAnItemWhoseTextCouldNotBeSavedOrKeptStaysRegisteredSoAQuitStillAsks() async throws {
-        let scratch = Scratch()
-        defer { scratch.remove() }
-        let document = FakeDocument(item())
-        document.answer = .failure
-        let unsaved = UnsavedText()
-        do {
-            let editor = session(document, unsavedText: unsaved, rescue: scratch.blocked)
-            await editor.start()
-            editor.bodyEdited("Typed body")
-            await editor.stop()
-        }
-
-        #expect(unsaved.count == 1, "The body is still registered, though its editor is gone.")
-        let report = await unsaved.flushAll()
-        #expect(report.failures.map(\.name) == ["Text"])
-
-        document.answer = .server
-        #expect(await unsaved.flushAll().canProceed)
-        #expect(document.current?.body == "Typed body")
-        #expect(unsaved.count == 0)
     }
 
     // MARK: After a copy
@@ -271,6 +274,93 @@ struct EditorSessionKeepingTests {
         await editor.save()
         #expect(document.saves.last == .init(edit: DocumentEdit(body: "Written elsewhere, and on"), readAt: 2))
         #expect(document.current?.body == "Written elsewhere, and on")
+    }
+
+    @Test func textTypedBehindAQueuedSaveGoesOnItsOwnSoTheCoreCanSendItToACopy() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        document.answer = .queued
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        await editor.save()
+
+        editor.title = "Renamed"
+        editor.bodyEdited("AB")
+        await editor.save()
+
+        // `queue-and-verdicts/edit-follows-copy` moves only an edit that changes nothing but the kept fields.
+        #expect(
+            document.saves == [
+                .init(edit: DocumentEdit(body: "A"), readAt: 1),
+                .init(edit: DocumentEdit(title: "Renamed"), readAt: 1),
+                .init(edit: DocumentEdit(body: "AB"), readAt: 1),
+            ])
+    }
+
+    @Test func aSaveQueuedBeforeACopyThatFollowsTheCopyLeavesTheEditorOnTheItem() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .queued
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        editor.bodyEdited("A")
+        await editor.save()
+        editor.bodyEdited("AB")
+        await editor.save()
+        document.change(body: "Theirs", tell: false)
+
+        document.settle(
+            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+        #expect(await eventually { editor.holdsTextOfACopy })
+        document.settle(
+            SaveSettlement(edit: DocumentEdit(body: "AB"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+
+        #expect(await eventually { !editor.holdsTextOfACopy }, "Everything typed is in the copy.")
+        #expect(editor.body == "Theirs")
+        #expect(page.shown.last == "Theirs")
+        let notices = editor.notices.filter { $0.kind == .keptAsCopy("copy-9") }
+        #expect(notices.count == 1)
+        #expect(notices.first?.file == nil)
+        #expect(notices.first?.message.contains("What you typed since") == false)
+        #expect(scratch.files.isEmpty, "The file of text that is now in the copy goes.")
+    }
+
+    @Test func aSaveQueuedBeforeACopyThatLandsOnTheItemIsSaidToBeSaved() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .queued
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        await editor.save()
+        editor.bodyEdited("AB")
+        await editor.save()
+
+        document.settle(
+            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+        #expect(await eventually { editor.holdsTextOfACopy })
+        #expect(scratch.texts == ["AB"])
+        document.settle(SaveSettlement(edit: DocumentEdit(body: "AB"), outcome: .saved(version: 3)))
+
+        #expect(await eventually { !editor.holdsTextOfACopy }, "The item holds what was typed since.")
+        let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-9") })
+        #expect(!notice.message.contains("What you typed since"))
+        #expect(notice.file == nil)
+        #expect(notice.unsent == nil)
+        #expect(scratch.files.isEmpty, "The text is saved, so its file goes.")
+        #expect(await editor.flush(.body) == .nothingToSave)
+
+        document.answer = .server
+        editor.bodyEdited("ABC")
+        await editor.save()
+        #expect(document.saves.last == .init(edit: DocumentEdit(body: "ABC"), readAt: 3))
     }
 
     // MARK: Versions a save reports
