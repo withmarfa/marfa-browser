@@ -8,7 +8,18 @@ import Testing
 @MainActor
 private final class FakeDock: DockIconSurface {
     private(set) var shown: [NSImage?] = []
+    var appearance = IconAppearance.light
+    private var handlers: [@MainActor () -> Void] = []
+
     func show(_ image: NSImage?) { shown.append(image) }
+    func observeAppearance(_ handler: @escaping @MainActor () -> Void) { handlers.append(handler) }
+
+    var observers: Int { handlers.count }
+
+    func change(to appearance: IconAppearance) {
+        self.appearance = appearance
+        for handler in handlers { handler() }
+    }
 }
 
 @MainActor
@@ -88,6 +99,77 @@ struct AppIconTests {
         #expect(bitmap.colorAt(x: 104, y: 104)?.alphaComponent == 0)
         #expect(bitmap.colorAt(x: 512, y: 512)?.alphaComponent == 1)
         #expect(bitmap.colorAt(x: 512, y: 110)?.alphaComponent == 1)
+    }
+}
+
+@MainActor
+struct AppIconAppearanceTests {
+    @Test func theAppearanceIsReadFromTheSystemsOwn() throws {
+        let light = try #require(NSAppearance(named: .aqua))
+        let dark = try #require(NSAppearance(named: .darkAqua))
+        #expect(IconAppearance(light) == .light)
+        #expect(IconAppearance(dark) == .dark)
+    }
+
+    @Test func lightUsesTheLightPictureAndDarkFallsBackToItWhileNoDarkOneExists() {
+        #expect(AppIconChoice.leaf.artworkNames(for: .light) == ["marfa-app-icon-leaf-1024"])
+        #expect(
+            AppIconChoice.leaf.artworkNames(for: .dark) == [
+                "marfa-app-icon-leaf-dark-1024", "marfa-app-icon-leaf-1024",
+            ])
+        for choice in AppIconChoice.allCases {
+            #expect(choice.artwork(for: .dark) != nil, "\(choice.rawValue) draws nothing in the dark")
+            #expect(choice.dockImage(for: .dark)?.size == NSSize(width: 1024, height: 1024))
+        }
+    }
+
+    @Test func aChosenIconIsDrawnAgainWhenTheAppearanceChanges() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let dock = FakeDock()
+        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        store.choice = .sea
+        let before = dock.shown.count
+        dock.change(to: .dark)
+        #expect(dock.shown.count == before + 1)
+        #expect((dock.shown.last ?? nil) != nil)
+        dock.change(to: .light)
+        #expect(dock.shown.count == before + 2)
+    }
+
+    @Test func theStandardIconIsNotTouchedWhenTheAppearanceChanges() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let dock = FakeDock()
+        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        store.applyChoice()
+        dock.change(to: .dark)
+        dock.change(to: .light)
+        #expect(dock.shown.count == 1)
+        #expect(dock.shown[0] == nil)
+    }
+
+    @Test func theAppearanceIsWatchedOnlyOnce() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let dock = FakeDock()
+        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        store.applyChoice()
+        store.choice = .adobe
+        store.choice = .sky
+        #expect(dock.observers == 1)
+    }
+
+    @Test func goingBackToTheStandardIconClearsAnythingGivenInTheDark() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let dock = FakeDock()
+        dock.appearance = .dark
+        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        store.choice = .cobalt
+        store.choice = .sky
+        #expect(dock.shown.count == 2)
+        #expect(dock.shown[1] == nil)
     }
 }
 

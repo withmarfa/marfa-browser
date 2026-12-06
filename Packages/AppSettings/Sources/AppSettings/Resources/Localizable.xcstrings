@@ -111,6 +111,17 @@
         }
       }
     },
+    "Changes the icon in the Dock while Marfa Browser is open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes the icon in the Dock while Marfa Browser is open."
+          }
+        }
+      }
+    },
     "Check for Updates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -283,17 +294,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go"
-          }
-        }
-      }
-    },
-    "In the Dock." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the Dock."
           }
         }
       }
