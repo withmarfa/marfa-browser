@@ -5,36 +5,66 @@ import Testing
 /// Moving from item to item quickly leaves exactly one editor, and every other editor made is stopped.
 @MainActor
 struct EditorSlotTests {
+    /// How the callers of a held stop wait, and so the order they go on in once it ends.
+    enum Waiting: CaseIterable, Sendable {
+        /// On one stopping task, as `EditorModel.stop()` does, in the order the runtime chooses.
+        case onOneTask
+        case firstInFirstOut
+        case lastInFirstOut
+    }
+
     @MainActor
     final class FakeEditor: ItemEditing {
         let name: String
+        let waiting: Waiting
         private(set) var stops = 0
+        private(set) var started = false
         private(set) var stopped = false
         var holdsStop = false
-        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private var stopping: Task<Void, Never>?
+        private var gate: CheckedContinuation<Void, Never>?
+        private var callers: [CheckedContinuation<Void, Never>] = []
 
-        init(_ name: String) {
+        init(_ name: String, waiting: Waiting = .onOneTask) {
             self.name = name
+            self.waiting = waiting
         }
 
-        func start() async {}
+        func start() async {
+            started = true
+        }
 
         func stop() async {
             stops += 1
-            if holdsStop { await withCheckedContinuation { waiting.append($0) } }
-            stopped = true
+            switch waiting {
+            case .onOneTask:
+                if stopping == nil {
+                    stopping = Task {
+                        if holdsStop { await withCheckedContinuation { gate = $0 } }
+                        stopped = true
+                    }
+                }
+                await stopping?.value
+            case .firstInFirstOut, .lastInFirstOut:
+                if holdsStop { await withCheckedContinuation { callers.append($0) } }
+                stopped = true
+            }
         }
 
         func release() {
             holdsStop = false
-            for continuation in waiting { continuation.resume() }
-            waiting = []
+            gate?.resume()
+            gate = nil
+            let order = waiting == .lastInFirstOut ? callers.reversed() : callers
+            for caller in order { caller.resume() }
+            callers = []
         }
     }
 
-    @Test func movingOnTwiceWhileTheFirstEditorSavesLeavesOnlyTheLastEditor() async throws {
+    @Test(arguments: Waiting.allCases)
+    func movingOnTwiceWhileTheFirstEditorSavesLeavesOnlyTheLastEditor(_ waiting: Waiting) async throws {
         let slot = EditorSlot<FakeEditor>()
-        let first = FakeEditor("A")
+        let first = FakeEditor("A", waiting: waiting)
         await slot.show { first }
         first.holdsStop = true
         var made: [FakeEditor] = []
@@ -55,13 +85,15 @@ struct EditorSlotTests {
                 return editor
             }
         }
-        await Task.yield()
+        #expect(await eventually { first.stops == 2 })
         first.release()
         await toB.value
         await toC.value
 
         #expect(made.map(\.name) == ["C"], "The cancelled move makes no editor.")
-        #expect(slot.editor?.name == "C")
+        #expect(slot.editor?.name == "C", "The cancelled move stops nothing the newer move made.")
+        #expect(slot.editor?.started == true)
+        #expect(slot.editor?.stopped == false)
         #expect(first.stopped)
         for editor in made where editor !== slot.editor {
             #expect(editor.stopped, "An editor made and passed over is stopped.")
