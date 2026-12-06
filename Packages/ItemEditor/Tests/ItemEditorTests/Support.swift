@@ -17,6 +17,12 @@ final class FakeDocument: ItemDocument, Sendable {
     enum Answer: Sendable {
         /// Answer as a Marfa does, from the versions.
         case server
+        /// Take the save as a Marfa does, but answer with the version the save was based on, as an answer that gives no
+        /// version of its own is reported.
+        case serverWithoutVersion
+        /// Take the save as a Marfa does, but answer that it is queued, as a save that outlasts the data layer's
+        /// patience is reported. The test settles it.
+        case slow
         case queued
         case held(String)
         case refused(String)
@@ -98,7 +104,7 @@ final class FakeDocument: ItemDocument, Sendable {
         enum Step {
             case answered(SaveOutcome)
             case failed
-            case applied(ItemText)
+            case applied(ItemText, SaveOutcome)
         }
         let step: Step = state.withLock { state in
             state.saves.append(Save(edit: edit, readAt: version))
@@ -111,7 +117,7 @@ final class FakeDocument: ItemDocument, Sendable {
             case .refused(let reason): return .answered(.refused(UnsentEdit(edit: edit, reason: reason)))
             case .queued:
                 return .answered(.queued)
-            case .server:
+            case .server, .serverWithoutVersion, .slow:
                 if let limit = state.sizeLimit, let body = edit.body, body.count > limit {
                     return .answered(
                         .held(UnsentEdit(edit: edit, reason: "The text is too large to send. Shorten it to save it.")))
@@ -127,7 +133,14 @@ final class FakeDocument: ItemDocument, Sendable {
                 item.version += 1
                 state.current = item
                 state.versions[item.version] = item
-                return .applied(item)
+                // The version this write made, which a later change does not move.
+                let outcome: SaveOutcome =
+                    switch state.answer {
+                    case .serverWithoutVersion: .saved(version: version)
+                    case .slow: .queued
+                    default: .saved(version: item.version)
+                    }
+                return .applied(item, outcome)
             }
         }
         let pause = self.pause
@@ -136,7 +149,7 @@ final class FakeDocument: ItemDocument, Sendable {
             if let pause { try? await Task.sleep(for: pause) }
             return outcome
         case .failed: throw Failure()
-        case .applied(let item):
+        case .applied(let item, let outcome):
             send(item)
             if let other = state.withLock({ state -> String? in
                 defer { state.otherWriterAfterSave = nil }
@@ -145,8 +158,7 @@ final class FakeDocument: ItemDocument, Sendable {
                 change(body: other)
             }
             if let pause { try? await Task.sleep(for: pause) }
-            // The version this write made, which a later change does not move.
-            return .saved(version: item.version)
+            return outcome
         }
     }
 
@@ -245,10 +257,6 @@ func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> 
 
 /// A session with typing saved only when the test says so.
 @MainActor
-func session(
-    _ document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue,
-    presence: AsyncStream<ItemPresence>? = nil
-) -> EditorSession {
-    EditorSession(
-        document: document, unsavedText: unsavedText, rescue: rescue, presence: presence, saveDelay: .seconds(3600))
+func session(_ document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue) -> EditorSession {
+    EditorSession(document: document, unsavedText: unsavedText, rescue: rescue, saveDelay: .seconds(3600))
 }

@@ -10,7 +10,6 @@ struct EditorPane: View {
     let navigation: NavigationHub
     let links: any ItemLinkSource
     let rescue: TextRescue
-    let presence: @MainActor (_ document: any ItemDocument) -> AsyncStream<ItemPresence>?
 
     @State private var model: EditorModel?
 
@@ -28,7 +27,7 @@ struct EditorPane: View {
             let document = documents.document(for: itemID)
             let next = EditorModel(
                 folder: folder, document: document, unsavedText: unsavedText, links: links, navigation: navigation,
-                rescue: rescue, presence: presence(document))
+                rescue: rescue)
             model = next
             await next.start()
         }

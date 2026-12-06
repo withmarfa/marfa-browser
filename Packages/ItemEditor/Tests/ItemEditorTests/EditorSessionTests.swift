@@ -385,14 +385,13 @@ struct EditorSessionTests {
     @Test func anItemDeletedElsewhereWhileOpenKeepsWhatIsTypedAndSaysSo() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
-        let document = FakeDocument(item())
-        let (presence, signal) = AsyncStream<ItemPresence>.makeStream()
-        let editor = session(document, rescue: scratch.rescue, presence: presence)
+        let document = ReportingDocument(FakeDocument(item()))
+        let editor = session(document, rescue: scratch.rescue)
         await editor.start()
         #expect(editor.phase == .ready)
 
-        document.delete()
-        signal.yield(.gone)
+        document.base.delete()
+        document.report(.gone)
         #expect(await eventually { editor.phase == .gone })
         #expect(editor.notices.first?.kind == .deleted)
         #expect(editor.canEdit, "What was open stays open, so what the person typed is not taken away.")

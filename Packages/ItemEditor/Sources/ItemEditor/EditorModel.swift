@@ -24,12 +24,12 @@ final class EditorModel {
 
     init(
         folder: URL, document: any ItemDocument, unsavedText: UnsavedText, links: any ItemLinkSource,
-        navigation: NavigationHub, rescue: TextRescue, presence: AsyncStream<ItemPresence>?
+        navigation: NavigationHub, rescue: TextRescue
     ) {
         self.links = links
         self.navigation = navigation
         self.unsavedText = unsavedText
-        session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue, presence: presence)
+        session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
         controller = EditorPageController(folder: folder, itemID: document.id)
         wire()
     }

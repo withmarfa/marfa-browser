@@ -16,13 +16,6 @@ public enum EditorPart: String, Hashable, Sendable, CaseIterable {
     }
 }
 
-/// Whether the item the editor shows is still there to edit.
-public enum ItemPresence: Hashable, Sendable {
-    case here
-    case notHereYet
-    case gone
-}
-
 /// What the page holds that the app has not yet been told.
 public enum PageHandOver: Hashable, Sendable {
     /// The page holds nothing the session does not.
@@ -197,7 +190,6 @@ public final class EditorSession {
     private static let leavingPasses = 8
 
     private let document: any ItemDocument
-    private let presence: AsyncStream<ItemPresence>?
     private let unsavedText: UnsavedText?
     private let rescue: TextRescue
     private let saveDelay: Duration
@@ -205,19 +197,21 @@ public final class EditorSession {
     /// - Parameter saveDelay: How long typing pauses before the text is saved.
     public init(
         document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue = .standard(),
-        presence: AsyncStream<ItemPresence>? = nil, saveDelay: Duration = .seconds(1)
+        saveDelay: Duration = .seconds(1)
     ) {
         self.document = document
         self.itemID = document.id
         self.unsavedText = unsavedText
         self.rescue = rescue
-        self.presence = presence
         self.saveDelay = saveDelay
     }
 
     // MARK: Lifecycle
 
     /// Registers the title and the body with `UnsavedText`, follows the item and reads it.
+    ///
+    /// A document that reports where its item stands (`DocumentPresenceReporting`) tells the session when the item has
+    /// not reached this Mac yet and when it is deleted.
     public func start() async {
         guard watchers.isEmpty else { return }
         register()
@@ -237,7 +231,7 @@ public final class EditorSession {
                     await self.settled(settlement)
                 }
             })
-        if let presence {
+        if let presence = (document as? any DocumentPresenceReporting)?.presence() {
             watchers.append(
                 Task { [weak self] in
                     for await state in presence {
@@ -328,13 +322,17 @@ public final class EditorSession {
 
     private func read() async {
         do {
-            guard let text = try await document.read() else {
+            let text = try await document.read()
+            // A read the presence started while the first was out finds the item open already.
+            guard !opened else { return }
+            guard let text else {
                 if phase != .ready { phase = .gone }
                 return
             }
             open(text)
         } catch {
-            phase = .unavailable(Self.words(for: error))
+            // A read of an item the copy has not filled fails, and the document's presence says why.
+            if phase != .notHereYet { phase = .unavailable(Self.words(for: error)) }
         }
     }
 
@@ -733,7 +731,8 @@ public final class EditorSession {
     private func handle(_ outcome: SaveOutcome, for edit: DocumentEdit) async {
         switch outcome {
         case .saved(let version), .merged(let version, _):
-            for (part, text) in parts(of: edit) { accepted(part, text, version: version) }
+            let made = await versionMade(by: edit, answered: version)
+            for (part, text) in parts(of: edit) { accepted(part, text, version: made) }
             await catchUp()
         case .queued:
             for (part, text) in parts(of: edit) {
@@ -747,6 +746,20 @@ public final class EditorSession {
         case .refused(let unsent):
             keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: unsent.reason)
         }
+    }
+
+    /// The version a save of `edit` made, when its answer gave the version the save was based on instead.
+    ///
+    /// The data layer answers so when the Marfa's answer carries no version. The copy then holds the edit at the version
+    /// the write made: the next save is based on that one, or the Marfa would take it for a change made over an older
+    /// text and keep it as a copy. A copy that does not hold exactly the edit's text leaves the answer's version.
+    private func versionMade(by edit: DocumentEdit, answered version: Int64) async -> Int64 {
+        let parts = parts(of: edit)
+        guard parts.contains(where: { version <= states[$0.part, default: State()].version }),
+            let current = try? await document.read(), current.version > version,
+            parts.allSatisfy({ same(Self.value(of: $0.part, in: current), $0.text) })
+        else { return version }
+        return current.version
     }
 
     /// The Marfa holds `text` at `version`, the version this write made.
@@ -935,7 +948,7 @@ public final class EditorSession {
         }
     }
 
-    private func presenceChanged(_ state: ItemPresence) async {
+    private func presenceChanged(_ state: DocumentPresence) async {
         switch state {
         case .here:
             if !opened {
@@ -948,6 +961,8 @@ public final class EditorSession {
             if !opened { phase = .notHereYet }
         case .gone:
             phase = .gone
+            // An item that was never open has no text to keep, and shows that it was not found.
+            guard opened else { return }
             let words = String(
                 localized:
                     "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it.",

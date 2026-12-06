@@ -78,7 +78,16 @@ a dependency between two feature packages. When a package needs something from a
   each recent showing was based on. Text the page reports from a showing it has since replaced is saved on that
   showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the newer text.
 - `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
-  save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`.
+  save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
+  answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
+  takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
+  conflict.
+- A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
+  `SaveSettlement`. Queued text counts as kept. An answer that comes after the editor of the item closed reaches no
+  editor: a refusal then is left in the working copy's queue, and the app does not yet show it
+  (withmarfa/marfa-browser#14).
+- The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
+  not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
   that editor's earlier file for the field, and that file is removed once the field's text is saved. A notice names the
   file that holds its text now, never one that was removed. A flush answers "kept" only when a file holds exactly the

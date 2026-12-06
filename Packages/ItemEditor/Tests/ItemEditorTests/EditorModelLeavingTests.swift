@@ -17,7 +17,7 @@ struct EditorModelLeavingTests {
         let document = FakeDocument(item())
         let model = EditorModel(
             folder: folder, document: document, unsavedText: UnsavedText(), links: NoLinks(),
-            navigation: NavigationHub(), rescue: scratch.rescue, presence: nil)
+            navigation: NavigationHub(), rescue: scratch.rescue)
         await model.start()
         let page = model.controller.webView
         page.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
