@@ -12,8 +12,9 @@ built. There is no release to download yet.
 The window has a bar and an optional sidebar. The bar holds **Back** and **Forward**, the four places (Home, Items,
 Views and Collections), the window's search field, the Marfa's status when it is offline or catching up, **Display**,
 **New** and **Your Marfa**. Items holds every other list: All Items, the Library, the Feed, a type, a tag and the Bin.
-When the window is too narrow for the bar, macOS moves what does not fit into the bar's overflow menu. The sidebar lists the same places, the types,
-tags, saved views and collections. **Back** and **Forward** walk through the places and items you opened.
+When the window is too narrow for the bar, macOS moves what does not fit into the bar's overflow menu. The sidebar lists
+the same places, the types, tags, saved views and collections. **Back** and **Forward** walk through the places and items
+you opened.
 
 - **Home:** your favourites (the first twelve), the newest items in the Library, the Feed and All Items, each with
   **Show All**, and how many items the Marfa holds. A Marfa with no items yet shows the ways to bring items in instead.
