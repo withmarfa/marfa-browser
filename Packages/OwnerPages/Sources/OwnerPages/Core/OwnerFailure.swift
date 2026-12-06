@@ -12,6 +12,9 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     case signedOut
     /// The credential lacks a permission, which the Marfa names where it does.
     case notPermitted(String?)
+    /// The Marfa refused for want of an access scope that signing in again does not give: one no owner sign-in holds, or
+    /// a permission the sign-in holds already, as when a narrowing would give a key more than it holds.
+    case notCuredBySignIn(String)
     /// What the call named is gone, such as a key revoked somewhere else.
     case notFound
     /// What the page read has changed since. `version` and `revision` are the current ones where the Marfa says them.
@@ -140,6 +143,10 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         case .signedOut:
             String(localized: "Your Marfa ended this sign-in. Sign in again to go on.", bundle: .module)
         case .notPermitted(let scope): Self.permissionLine(scope)
+        case .notCuredBySignIn(let scope):
+            String(
+                localized: "Your Marfa refused this: it needs “\(scope)”, which signing in again doesn’t give.",
+                bundle: .module)
         case .notFound:
             String(localized: "It was removed somewhere else.", bundle: .module)
         case .changed:

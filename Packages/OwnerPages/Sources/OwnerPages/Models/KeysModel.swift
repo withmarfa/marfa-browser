@@ -213,7 +213,8 @@ public final class KeysModel: OwnerDraftHolding {
             APIKeyChanges(
                 permissions: permissions, typePermissions: reach?.types, extensionPermissions: reach?.extensions,
                 edgePermissions: reach?.edges, metadataPermissions: reach?.metadata, profilePermissions: reach?.profile,
-                narrowOnly: true))
+                narrowOnly: true),
+            narrowing: true)
     }
 
     public func rename(_ key: APIKey, to label: String) async {
@@ -225,7 +226,9 @@ public final class KeysModel: OwnerDraftHolding {
         await change(key, APIKeyChanges(expiresAt: date.map { .set($0) } ?? .clear))
     }
 
-    private func change(_ key: APIKey, _ changes: APIKeyChanges) async {
+    /// A narrowing the Marfa counts as a widening names what the key would gain, which signing in again does not give, so
+    /// the owner reads what was refused instead.
+    private func change(_ key: APIKey, _ changes: APIKeyChanges, narrowing: Bool = false) async {
         guard canRevoke else { return }
         problem = nil
         let instance = context.instanceID
@@ -236,6 +239,13 @@ public final class KeysModel: OwnerDraftHolding {
             if let index = keys.firstIndex(where: { $0.id == key.id }) { keys[index] = updated }
         case .failure(let failure):
             if failure.isGone { keys.removeAll { $0.id == key.id } }
+            if narrowing, case .notCuredBySignIn = failure {
+                problem = .rejected(
+                    String(
+                        localized: "This would give the key access it doesn’t hold. A key can only be narrowed here.",
+                        bundle: .module))
+                return
+            }
             problem = failure
             await context.askForMore(failure)
         }

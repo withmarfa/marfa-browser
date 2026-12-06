@@ -1024,6 +1024,17 @@
         }
       }
     },
+    "This would give the key access it doesn’t hold. A key can only be narrowed here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This would give the key access it doesn’t hold. A key can only be narrowed here."
+          }
+        }
+      }
+    },
     "This would leave fewer copies of a file than the minimum." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1219,6 +1230,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ended the app’s sign-in. Sign in again to go on."
+          }
+        }
+      }
+    },
+    "Your Marfa refused this: it needs “%@”, which signing in again doesn’t give." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa refused this: it needs “%@”, which signing in again doesn’t give."
           }
         }
       }

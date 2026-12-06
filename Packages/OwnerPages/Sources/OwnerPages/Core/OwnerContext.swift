@@ -96,7 +96,7 @@ public struct OwnerContext {
         do {
             return .success(try await work(server))
         } catch {
-            return .failure(OwnerFailure(error))
+            return .failure(classified(OwnerFailure(error)))
         }
     }
 
@@ -107,7 +107,7 @@ public struct OwnerContext {
         do {
             return .success(try await work(server))
         } catch let error as MarfaError {
-            return .failure(OwnerFailure(error))
+            return .failure(classified(OwnerFailure(error)))
         } catch let error as URLError where Self.offlineCodes.contains(error.code) {
             return .failure(.offline)
         } catch {
@@ -120,6 +120,16 @@ public struct OwnerContext {
         .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
         .timedOut, .dataNotAllowed, .internationalRoamingOff,
     ]
+
+    /// Tells a missing permission that signing in again could give from one it could not: a scope that is no owner
+    /// permission, or a permission the sign-in already holds.
+    func classified(_ failure: OwnerFailure) -> OwnerFailure {
+        guard case .notPermitted(let name?) = failure else { return failure }
+        guard let permission = InstancePermission(rawValue: name), grants.grants(permission) != true else {
+            return .notCuredBySignIn(name)
+        }
+        return failure
+    }
 
     /// Asks the owner for what a refused call lacked.
     ///
