@@ -6,6 +6,7 @@ import enum Marfa.Completeness
 import enum Marfa.CopyConnection
 import enum Marfa.ItemState
 import enum Marfa.Tier
+import struct Marfa.SearchExcerpt
 
 @testable import BrowserShell
 
@@ -157,7 +158,7 @@ final class FakeBackend: ShellBackend {
 
     func search(_ text: String, limit: Int) async throws -> [FoundItem] {
         searched.append(text)
-        return [FoundItem(row: .make("hit"), snippet: "…")]
+        return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
     }
 
     func fileCopy(of itemID: String) async throws -> URL? { fileURL }

@@ -276,7 +276,7 @@ final class MarfaShellBackend: ShellBackend {
                 id: item.id, title: item.title, type: item.type, tier: item.tier, state: item.state,
                 sourceName: item.source, created: created, updated: item.updatedDate ?? created,
                 occurred: item.occurredDate ?? created)
-            return FoundItem(row: row, snippet: hit.snippet.isEmpty ? nil : hit.snippet)
+            return FoundItem(row: row, excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
         }
     }
 

@@ -60,15 +60,13 @@ public struct TagUse: Hashable, Sendable, Identifiable {
 /// One result of a search.
 public struct FoundItem: Hashable, Sendable, Identifiable {
     public var row: ItemRow
-    /// The words around the match as Marfa gives them: HTML, with the text escaped and each match in `<mark>` tags.
-    ///
-    /// The shell reads it into styled text and never shows the markup.
-    public var snippet: String?
+    /// The words around the match, marked where the search matched, or `nil` where Marfa gave none.
+    public var excerpt: SearchExcerpt?
     public var id: String { row.id }
 
-    public init(row: ItemRow, snippet: String? = nil) {
+    public init(row: ItemRow, excerpt: SearchExcerpt? = nil) {
         self.row = row
-        self.snippet = snippet
+        self.excerpt = excerpt
     }
 }
 

@@ -1,4 +1,5 @@
 import BrowserCore
+import Marfa
 import MarfaIcons
 import SwiftUI
 
@@ -27,8 +28,8 @@ struct SearchView: View {
                             TypeIcon(id: model.types.first { $0.id == hit.row.type }?.icon).frame(width: 22)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: RowText.name(hit.row)).lineLimit(1)
-                                if let snippet = hit.snippet {
-                                    Text(SnippetText.attributed(snippet))
+                                if let excerpt = hit.excerpt {
+                                    Text(excerpt.styled)
                                         .font(.callout)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
@@ -42,6 +43,17 @@ struct SearchView: View {
                     .buttonStyle(.plain)
                 }
             }
+        }
+    }
+}
+
+extension SearchExcerpt {
+    /// The excerpt as text to show, with each match emphasised.
+    var styled: AttributedString {
+        runs.reduce(into: AttributedString()) { styled, run in
+            var part = AttributedString(run.text)
+            if run.isMatch { part.inlinePresentationIntent = .stronglyEmphasized }
+            styled += part
         }
     }
 }

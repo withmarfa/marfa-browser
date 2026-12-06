@@ -292,16 +292,19 @@ struct BinTests {
 }
 
 struct SearchTests {
-    @Test func aHitCarriesItsRowAndTheExcerptAsMarfaGivesIt() async throws {
+    @Test func aHitCarriesItsRowAndItsExcerptWithATypedTagAsText() async throws {
         let rig = try Rig(items: [
-            Fixtures.item("a", title: "Plan", body: "The plan for <next> week"), Fixtures.item("b", title: "Other"),
+            Fixtures.item("a", title: "Weekly", body: "The plan for <next> week"), Fixtures.item("b", title: "Other"),
         ])
         let hits = try await rig.backend.search("plan", limit: 10)
         let hit = try #require(hits.first)
         #expect(hits.count == 1)
         #expect(hit.row.id == "a")
-        #expect(hit.row.title == "Plan")
+        #expect(hit.row.title == "Weekly")
         #expect(hit.row.type == "core.note")
-        #expect(hit.snippet?.contains("<mark>") == true)
+        let excerpt = try #require(hit.excerpt)
+        #expect(excerpt.runs.contains { $0.isMatch && $0.text.lowercased() == "plan" })
+        #expect(excerpt.text.contains("<next>"))
+        #expect(!excerpt.text.contains("<mark>"))
     }
 }
