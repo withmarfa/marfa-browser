@@ -1,6 +1,7 @@
 import Foundation
 import Marfa
 import MarfaAPI
+import Synchronization
 import Testing
 
 @testable import OwnerPages
@@ -57,7 +58,7 @@ struct AccountModelTests {
         #expect(account.profile?.name == "Ada L")
     }
 
-    @Test func aWrongCurrentPasswordKeepsBothDraftsAndSaysWhy() async throws {
+    @Test func aWrongCurrentPasswordSaysWhyAndBothPasswordsLeaveTheModelOnceSent() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.method == "POST"
                 ? .refusal(400, "invalid_password", "The current password is wrong") : .ok(profile)
@@ -69,8 +70,11 @@ struct AccountModelTests {
         let changed = await account.changePassword()
 
         #expect(!changed)
-        #expect(account.currentPasswordDraft == "old-secret-1" && account.newPasswordDraft == "new-secret-2")
+        #expect(account.currentPasswordDraft.isEmpty && account.newPasswordDraft.isEmpty)
         #expect(account.passwordProblem != nil || account.problem != nil)
+        var held = ""
+        dump(account, to: &held)
+        #expect(!held.contains("old-secret-1") && !held.contains("new-secret-2"))
     }
 
     @Test func withoutSignInPermissionNoPasskeyOrSignInIsReadOrChanged() async throws {
@@ -90,7 +94,7 @@ struct AccountModelTests {
         #expect(scripted.requests.map(\.path) == ["/profile"])
     }
 
-    @Test func aRefusalForMissingPermissionAsksToSignInAgain() async throws {
+    @Test func aPageLoadNeverOffersASignInSheetButTheOwnersActionDoes() async throws {
         let scripted = try await ScriptedMarfa.start { _ in
             .refusal(403, "forbidden", "needs more", details: #"{"required_scope":"sign_ins.manage"}"#)
         }
@@ -103,7 +107,34 @@ struct AccountModelTests {
         await account.reload()
 
         #expect(account.load.failure?.offersSignIn == true)
+        #expect(await asked.all.isEmpty)
+
+        await account.remove(passkey: "p-1")
         #expect(await asked.all == [[.signInsManage]])
+    }
+
+    @Test func anotherSignInsChangeToAFieldTheOwnerLeftAloneIsNotReverted() async throws {
+        let held = Mutex(profile)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/profile"): .ok(held.withLock { $0 })
+            case ("PATCH", "/profile"):
+                .ok(#"{"name":"Ada Lovelace","username":"ada","email":"new@example.com","avatar":null}"#)
+            default: .ok("{\"data\":[]}")
+            }
+        }
+        defer { scripted.stop() }
+        let account = try model(scripted)
+        await account.reload()
+        account.emailDraft = "new@example.com"
+        held.withLock { $0 = #"{"name":"Ada Lovelace","username":"ada","email":"ada@example.com","avatar":null}"# }
+        await account.reload()
+
+        #expect(account.nameDraft == "Ada Lovelace")
+        #expect(await account.saveProfile())
+        let sent = try #require(scripted.writes.first?.json)
+        #expect(sent["name"] == nil)
+        #expect(sent["email"] as? String == "new@example.com")
     }
 
     @Test func offlineSaysTheTaskNeedsAConnectionAndKeepsTheDrafts() async throws {

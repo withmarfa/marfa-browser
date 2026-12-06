@@ -24,11 +24,15 @@ public final class AccountModel: OwnerDraftHolding {
     public var nameDraft = ""
     public var usernameDraft = ""
     public var emailDraft = ""
+    /// The passwords the owner types. Both leave the model once they are sent, whatever the Marfa answers.
     public var currentPasswordDraft = ""
     public var newPasswordDraft = ""
 
+    /// The profile as it was when the drafts started, so a save sends only what the owner changed.
+    private var base = ProfileWords()
+
     private let context: OwnerContext
-    private var registration: Any?
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext) {
         self.context = context
@@ -49,13 +53,11 @@ public final class AccountModel: OwnerDraftHolding {
         if profile == nil { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.ownerProfile() }) {
         case .success(let read):
-            let keepDrafts = hasUnsavedDraft
             profile = read
-            if !keepDrafts { discardDraft() }
+            rebase(onto: ProfileWords(read))
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
             return
         }
         guard canManageSignIns else {
@@ -77,55 +79,62 @@ public final class AccountModel: OwnerDraftHolding {
 
     // MARK: Profile
 
-    public var hasUnsavedDraft: Bool {
-        guard let profile else { return false }
-        return nameDraft != (profile.name ?? "") || usernameDraft != (profile.username ?? "")
-            || emailDraft != (profile.email ?? "")
+    private var words: ProfileWords { ProfileWords(name: nameDraft, username: usernameDraft, email: emailDraft) }
+
+    public var hasUnsavedDraft: Bool { profile != nil && words != base }
+
+    /// Takes `current` as the drafts' start: a field the owner left alone takes its current value, and one they changed
+    /// stays as typed.
+    private func rebase(onto current: ProfileWords) {
+        if nameDraft == base.name { nameDraft = current.name }
+        if usernameDraft == base.username { usernameDraft = current.username }
+        if emailDraft == base.email { emailDraft = current.email }
+        base = current
     }
 
     /// Keeps the drafts safe: the app saves them before it quits.
-    public func registerDrafts() {
-        registration = context.register("Account", holder: self)
-    }
+    public func registerDrafts() { slot.register("Account", holder: self, in: context) }
 
-    /// Saves what changed in the name, username and email.
+    public func unregisterDrafts() { slot.unregister(from: context) }
+
+    /// Saves what the owner changed in the name, username and email.
     ///
-    /// A refusal keeps every draft as typed.
+    /// A field they left alone is not sent, so a change made elsewhere to it stays. A refusal keeps every draft as typed.
     @discardableResult
     public func saveProfile() async -> Bool {
-        await saveDraft() == nil
+        await save(asking: true) == nil
     }
 
-    public func saveDraft() async -> OwnerFailure? {
-        guard let profile, hasUnsavedDraft else { return nil }
+    public func saveDraft() async -> OwnerFailure? { await save(asking: false) }
+
+    private func save(asking: Bool) async -> OwnerFailure? {
+        guard hasUnsavedDraft else { return nil }
         problem = nil
-        let name = nameDraft != (profile.name ?? "") ? nameDraft : nil
-        let username = usernameDraft != (profile.username ?? "") ? usernameDraft : nil
+        let name = nameDraft != base.name ? nameDraft : nil
+        let username = usernameDraft != base.username ? usernameDraft : nil
         let email: Replacement<String>? =
-            emailDraft == (profile.email ?? "") ? nil : (emailDraft.isEmpty ? .clear : .set(emailDraft))
+            emailDraft == base.email ? nil : (emailDraft.isEmpty ? .clear : .set(emailDraft))
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
             try await server.updateOwnerProfile(name: name, username: username, email: email, expecting: instance)
         }) {
         case .success(let saved):
             self.profile = saved
-            nameDraft = saved.name ?? ""
-            usernameDraft = saved.username ?? ""
-            emailDraft = saved.email ?? ""
+            base = ProfileWords(saved)
+            discardDraft()
             return nil
         case .failure(let failure):
             problem = failure
-            await context.askForMore(failure)
+            if asking { await context.askForMore(failure) }
             return failure
         }
     }
 
     /// Puts the profile's own values back in the drafts.
     public func discardDraft() {
-        guard let profile else { return }
-        nameDraft = profile.name ?? ""
-        usernameDraft = profile.username ?? ""
-        emailDraft = profile.email ?? ""
+        nameDraft = base.name
+        usernameDraft = base.username
+        emailDraft = base.email
     }
 
     public func replaceAvatar(with image: Data) async {
@@ -135,7 +144,7 @@ public final class AccountModel: OwnerDraftHolding {
             try await server.replaceOwnerAvatar(image, expecting: instance)
         }) {
         case .success(let saved): profile = saved
-        case .failure(let failure): problem = failure
+        case .failure(let failure): await refuse(failure)
         }
     }
 
@@ -146,7 +155,7 @@ public final class AccountModel: OwnerDraftHolding {
             try await server.updateOwnerProfile(removingAvatar: true, expecting: instance)
         }) {
         case .success(let saved): profile = saved
-        case .failure(let failure): problem = failure
+        case .failure(let failure): await refuse(failure)
         }
     }
 
@@ -157,8 +166,8 @@ public final class AccountModel: OwnerDraftHolding {
 
     /// Changes the password.
     ///
-    /// Both drafts stay as typed until the Marfa takes the change, so a wrong current password costs the owner nothing to
-    /// try again.
+    /// Both passwords leave the model as soon as they are sent, whatever the Marfa answers, so neither stays in memory; a
+    /// refusal says why and the owner types them again.
     @discardableResult
     public func changePassword() async -> Bool {
         guard canChangePassword else { return false }
@@ -166,12 +175,12 @@ public final class AccountModel: OwnerDraftHolding {
         passwordProblem = nil
         let current = currentPasswordDraft
         let new = newPasswordDraft
+        currentPasswordDraft = ""
+        newPasswordDraft = ""
         switch await context.call({ server throws(MarfaError) in
             try await Client(server).changePassword(from: current, to: new)
         }) {
         case .success(.changed):
-            currentPasswordDraft = ""
-            newPasswordDraft = ""
             return true
         case .success(.currentPasswordWrong(let message)), .success(.newPasswordRefused(let message)):
             passwordProblem = message
@@ -198,7 +207,7 @@ public final class AccountModel: OwnerDraftHolding {
         }) {
         case .success(let renamed):
             if let index = passkeys.firstIndex(where: { $0.id == id }) { passkeys[index] = renamed }
-        case .failure(let failure): problem = failure
+        case .failure(let failure): await refuse(failure)
         }
     }
 
@@ -212,7 +221,7 @@ public final class AccountModel: OwnerDraftHolding {
         case .success: passkeys.removeAll { $0.id == id }
         case .failure(let failure):
             if failure.isGone { passkeys.removeAll { $0.id == id } }
-            problem = failure
+            await refuse(failure)
         }
     }
 
@@ -223,7 +232,7 @@ public final class AccountModel: OwnerDraftHolding {
         switch await context.call({ server throws(MarfaError) in try await server.passkeyAddURL() }) {
         case .success(let url): return url
         case .failure(let failure):
-            problem = failure
+            await refuse(failure)
             return nil
         }
     }
@@ -239,7 +248,7 @@ public final class AccountModel: OwnerDraftHolding {
         }) {
         case .success(let renamed):
             if let index = signIns.firstIndex(where: { $0.id == id }) { signIns[index] = renamed }
-        case .failure(let failure): problem = failure
+        case .failure(let failure): await refuse(failure)
         }
     }
 
@@ -258,7 +267,7 @@ public final class AccountModel: OwnerDraftHolding {
             vendorsStillInUse = ending.vendorsStillInUse
         case .failure(let failure):
             if failure.isGone { signIns.removeAll { $0.id == id } }
-            problem = failure
+            await refuse(failure)
         }
     }
 
@@ -274,7 +283,30 @@ public final class AccountModel: OwnerDraftHolding {
             let gone = Set(ended.ended)
             signIns.removeAll { gone.contains($0.id) }
             if let first = ended.failed.first { problem = OwnerFailure(first.error) }
-        case .failure(let failure): problem = failure
+        case .failure(let failure): await refuse(failure)
         }
+    }
+
+    /// Says why the owner's action was not done, and offers to sign in again where that would let it.
+    private func refuse(_ failure: OwnerFailure) async {
+        problem = failure
+        await context.askForMore(failure)
+    }
+}
+
+/// The three words of the owner's profile that the drafts hold.
+struct ProfileWords: Hashable, Sendable {
+    var name = ""
+    var username = ""
+    var email = ""
+
+    init(name: String = "", username: String = "", email: String = "") {
+        self.name = name
+        self.username = username
+        self.email = email
+    }
+
+    init(_ profile: OwnerProfile) {
+        self.init(name: profile.name ?? "", username: profile.username ?? "", email: profile.email ?? "")
     }
 }
