@@ -12,6 +12,7 @@ final class RecordingKeeper: CopyKeeping {
         var hydrations = 0
         var sends = 0
         var catchUps = 0
+        var sentAgain: [String] = []
         var counts = QueueCounts.none
         var caughtUpAt: Date?
         var whenSending: (@MainActor @Sendable () -> Void)?
@@ -60,6 +61,13 @@ final class RecordingKeeper: CopyKeeping {
         await gate?.wait()
         state.withLock { $0.running -= 1 }
         return counts
+    }
+
+    var sentAgain: [String] { state.withLock { $0.sentAgain } }
+
+    func sendAgain(_ id: String) async -> QueueCounts {
+        state.withLock { $0.sentAgain.append(id) }
+        return await sendWrites()
     }
 
     func counts() async -> QueueCounts { state.withLock { $0.counts } }

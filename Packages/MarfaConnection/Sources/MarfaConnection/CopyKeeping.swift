@@ -35,6 +35,12 @@ public protocol CopyKeeping: Sendable {
     @discardableResult
     func sendWrites() async -> QueueCounts
 
+    /// Lets the write `id` go again, when the copy allows it, then sends once as ``sendWrites()`` does.
+    ///
+    /// The copy lets only a write it set aside, blocked or dead, go again; for any other write this only sends.
+    @discardableResult
+    func sendAgain(_ id: String) async -> QueueCounts
+
     /// The queue's counts, read now.
     func counts() async -> QueueCounts
 
@@ -48,7 +54,7 @@ public protocol CopyKeeping: Sendable {
 /// ``sendWrites()`` is the app's only path that sends the queue. It is called after an editor save (`MarfaDocument`),
 /// after each write the browser window makes (`MarfaShellBackend`: tier, archive, unarchive, Bin, restore, tags, new
 /// item and added file), once inside a delete the package refused for a waiting write (`MarfaShellBackend.delete`),
-/// before a sign-out (`Connection`) and by Sync Now (`SyncStatus`).
+/// before a sign-out (`Connection`), by Sync Now (`SyncStatus`) and by Send Again in the status popover (`MarfaChanges`).
 ///
 /// Replace the stopgap hydrate and drain with the shared sync driver: withmarfa/marfa-browser#6, linked to
 /// withmarfa/marfa-swift#683. The driver drains only writes made through it, so each caller above moves to the driver's
@@ -69,6 +75,12 @@ public struct PackageCopyKeeper: CopyKeeping {
     public func sendWrites() async -> QueueCounts {
         _ = try? await copy.queue.drain()
         return await counts()
+    }
+
+    @discardableResult
+    public func sendAgain(_ id: String) async -> QueueCounts {
+        _ = try? await copy.queue.release(id)
+        return await sendWrites()
     }
 
     public func counts() async -> QueueCounts {

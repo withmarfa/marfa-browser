@@ -151,6 +151,7 @@ final class AppRoot {
             panes: PaneProviders(
                 editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
+            changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
         let shell = Shell(services: services, backend: backend)

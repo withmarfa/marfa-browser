@@ -122,6 +122,10 @@ public struct BrowserServices {
     public var preferences: AppPreferences
     public var commands: CommandCatalog
     public var panes: PaneProviders
+    /// What the status popover reads of the copy's sync and of the changes the Marfa has not taken.
+    public var changes: any ChangeReading
+    /// The Marfa's address without its scheme, such as `mira.marfa.so`, for the foot of Home, or `nil` where there is none.
+    public var instanceHost: String?
     /// The shortcut a command has now, which is the person's own choice where there is one.
     ///
     /// The app fills it from the Shortcuts in Settings, so every place that shows a shortcut reads the same one. It reads
@@ -131,6 +135,7 @@ public struct BrowserServices {
     public init(
         listings: any ItemListingSource, documents: any ItemDocumentSource, unsavedText: UnsavedText,
         navigation: NavigationHub, preferences: AppPreferences, commands: CommandCatalog, panes: PaneProviders,
+        changes: any ChangeReading = NoChanges(), instanceHost: String? = nil,
         shortcut: @escaping @MainActor (_ command: BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut }
     ) {
         self.listings = listings
@@ -140,6 +145,8 @@ public struct BrowserServices {
         self.preferences = preferences
         self.commands = commands
         self.panes = panes
+        self.changes = changes
+        self.instanceHost = instanceHost
         self.shortcut = shortcut
     }
 }

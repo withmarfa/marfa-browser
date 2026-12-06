@@ -9,6 +9,18 @@ enum Words: String, CaseIterable, Sendable {
     case addressEmpty = "address.empty"
     case addressNotAnAddress = "address.notAnAddress"
 
+    // MARK: change
+    case changeBin = "change.bin"
+    case changeDetails = "change.details"
+    case changeFile = "change.file"
+    case changeLink = "change.link"
+    case changeNew = "change.new"
+    case changeOther = "change.other"
+    case changeRestore = "change.restore"
+    case changeTag = "change.tag"
+    case changeText = "change.text"
+    case changeType = "change.type"
+
     // MARK: choice
     case choiceDiscard = "choice.discard"
     case choiceKeepCopy = "choice.keepCopy"
@@ -39,6 +51,7 @@ enum Words: String, CaseIterable, Sendable {
     case heldRetryNothing = "held.retryNothing"
     case heldTitleNotSent = "held.titleNotSent"
     case heldTitleReached = "held.titleReached"
+    case heldWaitingOn = "held.waitingOn"
 
     // MARK: permission
     case permissionAuditRead = "permission.auditRead"

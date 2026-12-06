@@ -98,6 +98,7 @@ final class CountingKeeper: CopyKeeping {
         return await inner.sendWrites()
     }
 
+    func sendAgain(_ id: String) async -> QueueCounts { await inner.sendAgain(id) }
     func counts() async -> QueueCounts { await inner.counts() }
 
     func catchUpNow() async -> Date? { await inner.catchUpNow() }
