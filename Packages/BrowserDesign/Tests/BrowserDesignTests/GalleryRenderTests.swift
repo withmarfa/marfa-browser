@@ -26,6 +26,13 @@ import Testing
         try write(OpeningRowGallery(), to: folder.appending(path: "OpeningRow-\(name).png"), in: colorScheme)
         try write(PanelGallery(), to: folder.appending(path: "Panel-\(name).png"), in: colorScheme)
         try write(TokenGallery(), to: folder.appending(path: "Tokens-\(name).png"), in: colorScheme)
+        try write(ControlsGallery(), to: folder.appending(path: "Controls-\(name).png"), in: colorScheme)
+        try write(NoticeGallery(), to: folder.appending(path: "Notice-\(name).png"), in: colorScheme)
+        try write(ItemBarGallery(), to: folder.appending(path: "ItemBar-\(name).png"), in: colorScheme)
+        try write(TypeTabsGallery(), to: folder.appending(path: "TypeTabs-\(name).png"), in: colorScheme)
+        try write(PageTitleGallery(), to: folder.appending(path: "PageTitle-\(name).png"), in: colorScheme)
+        try write(StatusPopoverGallery(), to: folder.appending(path: "StatusPopover-\(name).png"), in: colorScheme)
+        try write(FilterEditorGallery(), to: folder.appending(path: "FilterEditor-\(name).png"), in: colorScheme)
     }
 
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {

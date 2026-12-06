@@ -463,7 +463,8 @@ extension Words {
         "button.addFilesCount", "message.itemsSelected", "message.changesWaiting", "message.updated",
         "message.edited", "message.saved", "message.recorded", "message.movesToBin", "message.goWithIt",
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
-        "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps", "message.binExpiresInDays", "message.deleteAlertTitle",
+        "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
+        "message.binExpiresInDays", "message.deleteAlertTitle",
         "message.binAlertTitle", "message.willOverwrite", "bar.pageOf",
     ]
 }
