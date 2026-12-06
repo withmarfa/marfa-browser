@@ -354,8 +354,8 @@ struct SignOutTests {
         let question = SignOutQuestion(writes: HeldWrite.unsent(in: queue))
         // Withdrawing `held` refuses `link`, which then can never go, so Discard Changes takes it.
         #expect(Set(question.discards.map(\.id)) == ["held", "link"])
-        #expect(
-            question.message.contains("Discard Changes removes 2 changes that will not be sent and keeps the other one"))
+        let words = "Discard Changes removes 2 changes that will not be sent and keeps the other one"
+        #expect(question.message.contains(words))
     }
 
     /// A copy with two writes to rows of items `a` and `b`, which the Marfa answered as `verdict` says, and which the
