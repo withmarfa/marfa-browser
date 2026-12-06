@@ -8,6 +8,8 @@ import SwiftUI
 public struct Desk<Content: View>: View {
     @Environment(\.windowTint) private var windowTint
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
     private let content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -15,7 +17,9 @@ public struct Desk<Content: View>: View {
     }
 
     public var body: some View {
-        let barColorScheme = windowTint.barColorScheme(in: colorScheme)
+        let toolbar = ToolbarGround.resolve(
+            tint: windowTint, colorScheme: colorScheme,
+            reduceTransparency: reduceTransparencyOverride ?? systemReduceTransparency)
         HStack(spacing: Spacing.sheetInset) {
             content
         }
@@ -25,8 +29,8 @@ public struct Desk<Content: View>: View {
         .containerBackground(windowTint.deskColor, for: .window)
         .toolbarBackground(windowTint.deskColor, for: .windowToolbar)
         // A bar takes a color scheme of its own only while its background shows.
-        .toolbarBackgroundVisibility(barColorScheme == nil ? .automatic : .visible, for: .windowToolbar)
-        .toolbarColorScheme(barColorScheme, for: .windowToolbar)
+        .toolbarBackgroundVisibility(toolbar.visibility, for: .windowToolbar)
+        .toolbarColorScheme(toolbar.colorScheme, for: .windowToolbar)
     }
 }
 
