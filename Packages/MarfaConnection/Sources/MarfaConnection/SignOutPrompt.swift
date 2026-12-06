@@ -28,7 +28,7 @@ public final class SignOutPrompt {
     }
 
     /// The title of the alert that shows ``notice``.
-    public static let noticeTitle = "Not Signed Out"
+    public static var noticeTitle: String { Words.signOutNoticeTitle.string }
 
     /// The question waiting for an answer in a window, or `nil` when none is.
     public private(set) var question: SignOutQuestion?
@@ -120,7 +120,7 @@ public final class SignOutPrompt {
         pinned = nil
         if question != nil {
             answer(.stay)
-            tell("The window that asked about your unsent changes closed, so you are still signed in.")
+            tell(Words.signOutWindowClosed.string)
         } else if let notice {
             self.notice = nil
             tell(notice)
@@ -144,9 +144,9 @@ public final class SignOutPrompt {
         case .chose:
             nil
         case .textNotKept:
-            "Some text could not be saved, so you are still signed in.\n\(reason.words ?? "")"
+            Words.signOutTextNotKept(reason.words ?? "")
         case .failed(let why):
-            "You are still signed in. \(why)"
+            Words.signOutStillSignedIn(why)
         }
     }
 }

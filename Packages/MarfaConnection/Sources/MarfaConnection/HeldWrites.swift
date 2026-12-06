@@ -185,7 +185,7 @@ public struct SignOutQuestion: Sendable, Hashable {
     }
 
     public var title: String {
-        writes.isEmpty ? "Some changes reached your Marfa" : "Some changes have not been sent"
+        writes.isEmpty ? Words.heldTitleReached.string : Words.heldTitleNotSent.string
     }
 
     /// Why the question is asked again, which changes the person chose to discard or keep reached the Marfa, what each
@@ -193,92 +193,68 @@ public struct SignOutQuestion: Sendable, Hashable {
     public var message: String {
         var sentences: [String] = []
         switch retry {
-        case .changed?: sentences.append("Discarding changed what is left on this Mac.")
-        case .nothingDiscarded?: sentences.append("This Mac could not discard those changes.")
+        case .changed?: sentences.append(Words.heldRetryChanged.string)
+        case .nothingDiscarded?: sentences.append(Words.heldRetryNothing.string)
         case nil: break
         }
         if sentInstead > 0 {
-            sentences.append(
-                "\(Self.changes(sentInstead).capitalizedFirst) you chose to discard reached your Marfa before this Mac "
-                    + "could discard \(Self.them(sentInstead)).")
+            sentences.append(Words.heldSentInstead(sentInstead))
         }
         if sentWhileKept > 0 {
-            sentences.append(
-                "\(Self.changes(sentWhileKept).capitalizedFirst) you chose to keep on this Mac reached your Marfa while "
-                    + "this Mac was signing out.")
+            sentences.append(Words.heldSentWhileKept(sentWhileKept))
         }
         let waiting = writes.count { $0.standing == .waiting }
         if waiting > 0 {
-            sentences.append(
-                "\(Self.changes(waiting).capitalizedFirst) \(Self.have(waiting)) not reached your Marfa yet.")
+            sentences.append(Words.heldWaiting(waiting))
         }
         let forSignIn = writes.count { $0.standing == .waitingForSignIn }
         if forSignIn > 0 {
-            sentences.append(
-                "\(Self.changes(forSignIn).capitalizedFirst) can be sent only after you sign in to this Marfa again.")
+            sentences.append(Words.heldForSignIn(forSignIn))
         }
         let permission = writes.compactMap { write -> MissingGrant? in
             if case .needsPermission(let grant) = write.standing { grant } else { nil }
         }
         if !permission.isEmpty {
             let missing = Self.list(Array(Set(permission.map(Self.words))).sorted())
-            sentences.append(
-                "Your sign-in does not allow \(missing), so your Marfa does not accept "
-                    + "\(Self.changes(permission.count)).")
+            sentences.append(Words.heldPermission(missing, changes: Self.changes(permission.count)))
         }
         let refused = writes.count { $0.standing == .refused }
         if refused > 0 {
-            sentences.append(
-                "Your Marfa refused \(Self.changes(refused)), so this Mac will not send \(Self.them(refused)).")
+            sentences.append(Words.heldRefused(refused))
         }
         let held = writes.count { $0.standing == .held }
         if held > 0 {
-            sentences.append("This Mac set aside \(Self.changes(held)) and will not send \(Self.them(held)).")
+            sentences.append(Words.heldSetAside(held))
         }
         let behind = writes.count {
             if case .waitingOn = $0.standing { true } else { false }
         }
         if behind > 0 {
-            sentences.append(
-                "\(Self.changes(behind).capitalizedFirst) \(Self.depend(behind)) on changes that will not be sent, "
-                    + "so this Mac will not send \(Self.them(behind)) either.")
+            sentences.append(Words.heldBehind(behind))
         }
         if !willSend.isEmpty {
-            sentences.append(
-                "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa "
-                    + "again.")
+            sentences.append(Words.heldKeptWillSend.string)
         }
         let discards = discards.count
         if discards > 0, retry != .nothingDiscarded {
             let kept = writes.count - discards
-            let rest = kept > 0 ? " and keeps the other \(kept == 1 ? "one" : String(kept)) on this Mac" : ""
-            sentences.append("Discard Changes removes \(Self.changes(discards)) that will not be sent\(rest).")
+            let rest = kept > 0 ? Words.heldDiscardKeeps(kept) : ""
+            sentences.append(Words.heldDiscardRemoves(Self.changes(discards), keeping: rest))
         }
         return sentences.joined(separator: " ")
     }
 
     private static func changes(_ count: Int) -> String {
-        count == 1 ? "one change" : "\(count) changes"
-    }
-
-    private static func have(_ count: Int) -> String {
-        count == 1 ? "has" : "have"
-    }
-
-    private static func depend(_ count: Int) -> String {
-        count == 1 ? "depends" : "depend"
-    }
-
-    private static func them(_ count: Int) -> String {
-        count == 1 ? "it" : "them"
+        Words.heldChanges(count)
     }
 
     static func words(for grant: MissingGrant) -> String {
-        let verb = grant.level == .read ? "reading" : "changing"
+        let reading = grant.level == .read
         switch grant.kind {
-        case .type: return "\(verb) items of type \(grant.name)"
-        case .edgeType: return "\(verb) links of type \(grant.name)"
-        case .extension: return "\(verb) \(grant.name) data"
+        case .type: return reading ? Words.grantReadingType(grant.name) : Words.grantChangingType(grant.name)
+        case .edgeType: return reading ? Words.grantReadingLinks(grant.name) : Words.grantChangingLinks(grant.name)
+        case .extension:
+            return reading ? Words.grantReadingExtension(grant.name) : Words.grantChangingExtension(grant.name)
         }
     }
 
@@ -286,14 +262,8 @@ public struct SignOutQuestion: Sendable, Hashable {
         switch parts.count {
         case 0: ""
         case 1: parts[0]
-        default: parts.dropLast().joined(separator: ", ") + " or " + (parts.last ?? "")
+        default: Words.heldList(parts.dropLast().joined(separator: ", "), or: parts.last ?? "")
         }
-    }
-}
-
-extension String {
-    fileprivate var capitalizedFirst: String {
-        prefix(1).uppercased() + dropFirst()
     }
 }
 
@@ -315,11 +285,11 @@ public enum UnsentChoice: Sendable, Hashable {
     /// The button's title.
     public var title: String {
         switch self {
-        case .sendFirst: "Send Now"
-        case .keepCopy: "Keep on This Mac"
-        case .discard: "Discard Changes"
-        case .signOut: "Sign Out"
-        case .stay: "Stay Signed In"
+        case .sendFirst: Words.choiceSendFirst.string
+        case .keepCopy: Words.choiceKeepCopy.string
+        case .discard: Words.choiceDiscard.string
+        case .signOut: Words.choiceSignOut.string
+        case .stay: Words.choiceStay.string
         }
     }
 }
@@ -351,7 +321,7 @@ public enum StayReason: Sendable, Hashable {
     public var words: String? {
         switch self {
         case .textNotKept(let report):
-            report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+            report.failures.map { Words.signOutFailureLine($0.name, reason: $0.reason) }.joined(separator: "\n")
         case .chose:
             nil
         case .failed(let reason):

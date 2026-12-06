@@ -1,0 +1,1104 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "address.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the address of a Marfa."
+          }
+        }
+      }
+    },
+    "address.notAnAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That is not an address the app can open. Use an https address, such as marfa.example.com."
+          }
+        }
+      }
+    },
+    "address.plainHTTP": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is not encrypted, so anyone on the way could read the sign-in. Use an https address. Plain http is only for a Marfa on this Mac."
+          }
+        }
+      }
+    },
+    "choice.discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Changes"
+          }
+        }
+      }
+    },
+    "choice.keepCopy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep on This Mac"
+          }
+        }
+      }
+    },
+    "choice.sendFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Now"
+          }
+        }
+      }
+    },
+    "choice.signOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out"
+          }
+        }
+      }
+    },
+    "choice.stay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay Signed In"
+          }
+        }
+      }
+    },
+    "connection.differentMarfa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is now a different Marfa from the one the app opened before, so its copy was closed. Try again to open the Marfa that is there now."
+          }
+        }
+      }
+    },
+    "connection.firstOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app has not opened %@ before, so it needs to reach it first. %@"
+          }
+        }
+      }
+    },
+    "data.binNeedsMarfa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bin is kept on your Marfa, so it can only be shown while you are connected to it."
+          }
+        }
+      }
+    },
+    "data.filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list could not be narrowed: %@"
+          }
+        }
+      }
+    },
+    "data.filterGroups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a filter that joins groups cannot be combined with a collection."
+          }
+        }
+      }
+    },
+    "data.notHereYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not on this Mac yet. It will appear when the Marfa has finished filling it."
+          }
+        }
+      }
+    },
+    "delete.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item changed since you chose to delete it. Delete it again to see what goes now."
+          }
+        }
+      }
+    },
+    "delete.gone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item is no longer here."
+          }
+        }
+      }
+    },
+    "delete.inBin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item is already in the Bin."
+          }
+        }
+      }
+    },
+    "delete.notInBin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item is no longer in the Bin."
+          }
+        }
+      }
+    },
+    "delete.purgeChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item changed since you chose to delete it for good, so it was kept. Look at it in the Bin."
+          }
+        }
+      }
+    },
+    "delete.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You stopped the delete before it reached this item."
+          }
+        }
+      }
+    },
+    "delete.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A change to this item is still waiting to be sent. Delete it again once it has been sent."
+          }
+        }
+      }
+    },
+    "file.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File"
+          }
+        }
+      }
+    },
+    "grant.changingExtension": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing %@ data"
+          }
+        }
+      }
+    },
+    "grant.changingLinks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing links of type %@"
+          }
+        }
+      }
+    },
+    "grant.changingType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing items of type %@"
+          }
+        }
+      }
+    },
+    "grant.readingExtension": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading %@ data"
+          }
+        }
+      }
+    },
+    "grant.readingLinks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading links of type %@"
+          }
+        }
+      }
+    },
+    "grant.readingType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading items of type %@"
+          }
+        }
+      }
+    },
+    "held.behind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One change depends on changes that will not be sent, so this Mac will not send it either."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes depend on changes that will not be sent, so this Mac will not send them either."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "one change"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.discardKeeps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": " and keeps the other one on this Mac"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": " and keeps the other %lld on this Mac"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.discardRemoves": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Changes removes %@ that will not be sent%@."
+          }
+        }
+      }
+    },
+    "held.forSignIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One change can be sent only after you sign in to this Marfa again."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes can be sent only after you sign in to this Marfa again."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.keptWillSend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you keep changes on this Mac, the ones that can still be sent go after you sign in to this Marfa again."
+          }
+        }
+      }
+    },
+    "held.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ or %@"
+          }
+        }
+      }
+    },
+    "held.permission": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign-in does not allow %@, so your Marfa does not accept %@."
+          }
+        }
+      }
+    },
+    "held.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your Marfa refused one change, so this Mac will not send it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your Marfa refused %lld changes, so this Mac will not send them."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.retryChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discarding changed what is left on this Mac."
+          }
+        }
+      }
+    },
+    "held.retryNothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac could not discard those changes."
+          }
+        }
+      }
+    },
+    "held.sentInstead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One change you chose to discard reached your Marfa before this Mac could discard it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes you chose to discard reached your Marfa before this Mac could discard them."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.sentWhileKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One change you chose to keep on this Mac reached your Marfa while this Mac was signing out."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes you chose to keep on this Mac reached your Marfa while this Mac was signing out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.setAside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This Mac set aside one change and will not send it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This Mac set aside %lld changes and will not send them."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.titleNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some changes have not been sent"
+          }
+        }
+      }
+    },
+    "held.titleReached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some changes reached your Marfa"
+          }
+        }
+      }
+    },
+    "held.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One change has not reached your Marfa yet."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes have not reached your Marfa yet."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "permission.auditRead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading the audit log"
+          }
+        }
+      }
+    },
+    "permission.backupsManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing backups"
+          }
+        }
+      }
+    },
+    "permission.blobsManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing stored files"
+          }
+        }
+      }
+    },
+    "permission.configManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing the Marfa's settings"
+          }
+        }
+      }
+    },
+    "permission.connectorsManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing connectors"
+          }
+        }
+      }
+    },
+    "permission.grantsManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing other apps' access"
+          }
+        }
+      }
+    },
+    "permission.instanceMaintain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "updating and maintaining the Marfa"
+          }
+        }
+      }
+    },
+    "permission.instanceRead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading the Marfa's health"
+          }
+        }
+      }
+    },
+    "permission.itemsPurge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "emptying the bin"
+          }
+        }
+      }
+    },
+    "permission.keysManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing every key"
+          }
+        }
+      }
+    },
+    "permission.keysMint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "making keys"
+          }
+        }
+      }
+    },
+    "permission.notAllowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This sign-in does not allow %@. The pages that need it will not work until you sign in again and allow it."
+          }
+        }
+      }
+    },
+    "permission.schemaWrite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing types"
+          }
+        }
+      }
+    },
+    "permission.signInsManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing sign-ins"
+          }
+        }
+      }
+    },
+    "permission.someItems": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "access to some of your items and settings"
+          }
+        }
+      }
+    },
+    "permission.webhooksManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "managing webhooks"
+          }
+        }
+      }
+    },
+    "save.blockedAncestorUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa does not have what this change belongs to, so this Mac set it aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedConflictUnresolved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item changed on your Marfa after you started editing, so this Mac set your change aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedCredentialRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa did not accept your sign-in, so this change has not been sent. It is sent after you sign in again."
+          }
+        }
+      }
+    },
+    "save.blockedFailingAlone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change kept failing while other changes reached your Marfa, so this Mac set it aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedGrant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign-in does not allow %@, so your Marfa did not accept this change."
+          }
+        }
+      }
+    },
+    "save.blockedInstanceChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change was made for a different Marfa from the one at this address, so this Mac set it aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedKeySpent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa could not take this change as it was sent, so this Mac set it aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedRecordUnread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac could not read what it needs to send this change, so it set the change aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.blockedServerRestored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa was restored to an earlier point, so this Mac set this change aside and will not send it."
+          }
+        }
+      }
+    },
+    "save.dead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa kept refusing this change, so this Mac stopped sending it."
+          }
+        }
+      }
+    },
+    "save.gone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item was deleted, or is no longer on this Mac, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.inBin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the bin, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your text is kept here."
+          }
+        }
+      }
+    },
+    "save.keptItsOwn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa kept its own text for this item and made no copy of yours, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.noAnswer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change is no longer waiting to be sent, and there is no answer to say your Marfa took it."
+          }
+        }
+      }
+    },
+    "save.notHereYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is not on this Mac yet, so the change was not saved. %@ It can be saved once the Marfa has finished filling this Mac."
+          }
+        }
+      }
+    },
+    "save.refusedError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change was not saved: %@"
+          }
+        }
+      }
+    },
+    "save.refusedField": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa did not accept %@: %@"
+          }
+        }
+      }
+    },
+    "save.refusedGrant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign-in does not allow %@, so the change was not saved."
+          }
+        }
+      }
+    },
+    "save.refusedWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa refused the change: %@"
+          }
+        }
+      }
+    },
+    "save.tooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change is larger than your Marfa takes at once, so it was not saved."
+          }
+        }
+      }
+    },
+    "save.tooLargeBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change is %@, and your Marfa takes at most %@ at once, so it was not saved."
+          }
+        }
+      }
+    },
+    "shell.trashInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A trash names a preview the server gave."
+          }
+        }
+      }
+    },
+    "signOut.failureLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        }
+      }
+    },
+    "signOut.noticeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Signed Out"
+          }
+        }
+      }
+    },
+    "signOut.stillSignedIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are still signed in. %@"
+          }
+        }
+      }
+    },
+    "signOut.textNotKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some text could not be saved, so you are still signed in.\n%@"
+          }
+        }
+      }
+    },
+    "signOut.windowClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The window that asked about your unsent changes closed, so you are still signed in."
+          }
+        }
+      }
+    },
+    "store.invalidInstanceID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa gave an instance ID that is not a lowercase UUID."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

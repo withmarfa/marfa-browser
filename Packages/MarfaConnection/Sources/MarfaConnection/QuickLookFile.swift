@@ -26,7 +26,7 @@ struct QuickLookFile: Sendable {
         let unsafe = CharacterSet(charactersIn: "/:").union(.controlCharacters)
         var name = title.components(separatedBy: unsafe).joined(separator: "-").trimmingCharacters(in: .whitespaces)
         while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = String(localized: "File") }
+        if name.isEmpty { name = Words.fileName.string }
         var ending = ""
         if type != .data, let preferred = type.preferredFilenameExtension {
             let held = (name as NSString).pathExtension

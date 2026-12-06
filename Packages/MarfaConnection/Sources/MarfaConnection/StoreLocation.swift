@@ -12,7 +12,7 @@ public struct StoreLocation: Sendable, Hashable {
 
         public var description: String {
             switch self {
-            case .invalidInstanceID: "The Marfa gave an instance ID that is not a lowercase UUID."
+            case .invalidInstanceID: Words.storeInvalidInstanceID.string
             }
         }
     }
