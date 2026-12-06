@@ -5,8 +5,8 @@ import Observation
 
 /// What the owner typed for a connector's settings.
 ///
-/// A secret is written to the Marfa and never read back, and the draft that held it is emptied as soon as the Marfa has
-/// it.
+/// A secret is written to the Marfa and never read back, and it leaves the draft as soon as it is sent, whatever the Marfa
+/// answers.
 public struct ConnectorSettingsDraft: Hashable, Sendable {
     /// Plain settings, by name.
     public var values: [String: String] = [:]
@@ -22,6 +22,9 @@ public struct ConnectorSettingsDraft: Hashable, Sendable {
 }
 
 /// One connector's page: how it runs, its settings and secrets, sign-in to the vendor, and the mapping into types.
+///
+/// ``ConnectorsModel/model(forPlugin:)`` makes one per connector and registers its drafts with the app's list of text
+/// fields to save, so the settings and mapping the owner typed are saved before the app quits.
 @MainActor @Observable
 public final class ConnectorModel: OwnerDraftHolding {
     public let plugin: String
@@ -33,18 +36,20 @@ public final class ConnectorModel: OwnerDraftHolding {
     public private(set) var mapping: ConnectorMapping?
     public private(set) var previews: [ConnectorPreview] = []
     public private(set) var problem: OwnerFailure?
-    /// The address the owner opens to sign in to the vendor.
-    public private(set) var signInURL: URL?
-    /// What the owner typed, kept after a refused save.
+    /// What the owner typed, kept after a refused save, except the secrets, which leave once sent.
     public var draft = ConnectorSettingsDraft()
+    /// The secret settings a refused save sent, which the owner types again: the model keeps no copy.
+    public private(set) var secretsToEnterAgain: Set<String> = []
     /// The settings the connector still needs, by name, after a save.
     public private(set) var missing: [String] = []
     /// The mapping as the Marfa held it when a save of the owner's was refused because it changed meanwhile.
     public private(set) var mappingConflict: ConnectorMapping?
     public var mappingDraft: ConnectorMapping?
+    /// The mapping as it was when the draft started.
+    private var mappingBase: ConnectorMapping?
 
     private let context: OwnerContext
-    private var registration: Any?
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext, plugin: String) {
         self.context = context
@@ -66,7 +71,6 @@ public final class ConnectorModel: OwnerDraftHolding {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
             return
         }
         if case .success(let read) = await context.call({ server throws(MarfaError) in
@@ -84,7 +88,10 @@ public final class ConnectorModel: OwnerDraftHolding {
             try await server.connectorMapping(ofPlugin: name)
         }) {
             mapping = read
-            if mappingDraft == nil { mappingDraft = read }
+            if !hasUnsavedMapping {
+                mappingDraft = read
+                mappingBase = read
+            }
         }
         if case .success(let read) = await context.call({ server throws(MarfaError) in
             try await server.connectors()
@@ -151,23 +158,33 @@ public final class ConnectorModel: OwnerDraftHolding {
         }
     }
 
-    public var hasUnsavedDraft: Bool { !draft.isEmpty }
+    /// Whether the owner typed settings or changed the mapping and has not saved them.
+    public var hasUnsavedDraft: Bool { !draft.isEmpty || hasUnsavedMapping }
 
-    public func registerDrafts() {
-        registration = context.register("Connector settings", holder: self)
-    }
+    public func registerDrafts() { slot.register("Connector \(plugin)", holder: self, in: context) }
 
+    public func unregisterDrafts() { slot.unregister(from: context) }
+
+    /// Saves the settings and the mapping the owner changed, before the app quits, closes a window or signs out.
     public func saveDraft() async -> OwnerFailure? {
-        await saveSettings()
-        return problem
+        if !draft.isEmpty, !(await saveSettings(asking: false)) { return problem }
+        if hasUnsavedMapping, !(await saveMapping(asking: false)) { return problem }
+        return nil
     }
 
     /// Sends what the owner typed.
     ///
-    /// The secrets leave the draft as soon as the Marfa has them, and are never read back. A refusal keeps every value.
+    /// The secrets leave the draft as soon as they are sent, whatever the Marfa answers, and are never read back. A refusal
+    /// keeps every plain value and names in ``secretsToEnterAgain`` the secrets to type again.
     @discardableResult
-    public func saveSettings() async -> Bool {
-        guard canManage, !draft.isEmpty else { return false }
+    public func saveSettings() async -> Bool { await saveSettings(asking: true) }
+
+    private func saveSettings(asking: Bool) async -> Bool {
+        guard canManage else {
+            problem = .notPermitted(InstancePermission.connectorsManage.rawValue)
+            return false
+        }
+        guard !draft.isEmpty else { return true }
         problem = nil
         var changes: [String: ConnectorSettingChange] = [:]
         let known = Dictionary(uniqueKeysWithValues: (settings?.settings ?? []).map { ($0.name, $0) })
@@ -187,6 +204,8 @@ public final class ConnectorModel: OwnerDraftHolding {
         }
         for (name, secret) in draft.secrets where !secret.isEmpty { changes[name] = .secret(secret) }
         for name in draft.removed { changes[name] = .remove }
+        let sentSecrets = Set(draft.secrets.filter { !$0.value.isEmpty }.keys)
+        draft.secrets = [:]
         let sent = changes
         let name = plugin
         let instance = context.instanceID
@@ -197,10 +216,12 @@ public final class ConnectorModel: OwnerDraftHolding {
             settings = read
             missing = read.missing
             draft = ConnectorSettingsDraft()
+            secretsToEnterAgain = []
             return true
         case .failure(let failure):
             problem = failure
-            await context.askForMore(failure)
+            secretsToEnterAgain.formUnion(sentSecrets)
+            if asking { await context.askForMore(failure) }
             return false
         }
     }
@@ -209,7 +230,8 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     /// Starts the vendor's sign-in and gives the address the owner opens.
     ///
-    /// The window that shows it belongs to the screen.
+    /// The window that shows it belongs to the screen. The address carries the sign-in's state, so it is handed over and
+    /// not kept here.
     @discardableResult
     public func startSignIn(returningTo returnTo: String? = nil) async -> URL? {
         guard canManage else { return nil }
@@ -220,7 +242,6 @@ public final class ConnectorModel: OwnerDraftHolding {
             try await server.startConnectorSignIn(ofPlugin: name, returningTo: returnTo, expecting: instance)
         }) {
         case .success(let start):
-            signInURL = start.url
             return start.url
         case .failure(let failure):
             problem = failure
@@ -236,20 +257,21 @@ public final class ConnectorModel: OwnerDraftHolding {
             try await server.connectorSignIn(ofPlugin: name)
         }) {
             signIn = read
-            if read.state != .pending { signInURL = nil }
         }
     }
 
     // MARK: Mapping
 
-    public var hasUnsavedMapping: Bool { mappingDraft != nil && mappingDraft != mapping }
+    public var hasUnsavedMapping: Bool { mappingDraft != nil && mappingDraft != mappingBase }
 
     /// Saves the mapping as the owner edited it.
     ///
-    /// It is sent with the version the page read, and a mapping another sign-in changed since is refused:
+    /// It is sent with the version the draft was read at, and a mapping another sign-in changed since is refused:
     /// ``mappingConflict`` holds what the Marfa holds now and the draft stays as edited.
     @discardableResult
-    public func saveMapping() async -> Bool {
+    public func saveMapping() async -> Bool { await saveMapping(asking: true) }
+
+    private func saveMapping(asking: Bool) async -> Bool {
         guard canManage, let sent = mappingDraft else { return false }
         problem = nil
         let name = plugin
@@ -260,6 +282,7 @@ public final class ConnectorModel: OwnerDraftHolding {
         case .success(let saved):
             mapping = saved
             mappingDraft = saved
+            mappingBase = saved
             mappingConflict = nil
             return true
         case .failure(let failure):
@@ -271,9 +294,21 @@ public final class ConnectorModel: OwnerDraftHolding {
             {
                 mappingConflict = current
             }
-            await context.askForMore(failure)
+            if asking { await context.askForMore(failure) }
             return false
         }
+    }
+
+    /// Keeps the owner's mapping over what the Marfa holds now, after a conflict, so the next save sends the current
+    /// version and goes through.
+    public func keepMyMapping() {
+        guard let mappingConflict, var draft = mappingDraft else { return }
+        draft.version = mappingConflict.version
+        mapping = mappingConflict
+        mappingBase = mappingConflict
+        mappingDraft = draft
+        self.mappingConflict = nil
+        problem = nil
     }
 
     /// Takes the Marfa's mapping in place of the owner's draft.
@@ -281,6 +316,7 @@ public final class ConnectorModel: OwnerDraftHolding {
         guard let mappingConflict else { return }
         mapping = mappingConflict
         mappingDraft = mappingConflict
+        mappingBase = mappingConflict
         self.mappingConflict = nil
         problem = nil
     }
@@ -338,12 +374,9 @@ public final class ConnectorsModel {
     public private(set) var connectors: [Connector] = []
     public private(set) var hosts: [ConnectorHost] = []
     public private(set) var problem: OwnerFailure?
-    /// The link a new host is set up with.
-    ///
-    /// It is shown once and not kept.
-    public private(set) var hostLink: ConnectorHostLink?
 
     private let context: OwnerContext
+    private var pages: [String: ConnectorModel] = [:]
 
     public init(context: OwnerContext) {
         self.context = context
@@ -352,7 +385,25 @@ public final class ConnectorsModel {
     public var allowance: OwnerAllowance { context.allowance(of: .connectorsManage) }
     public var canManage: Bool { allowance.isAllowed }
 
-    public func model(forPlugin name: String) -> ConnectorModel { ConnectorModel(context: context, plugin: name) }
+    /// The page of one connector, made once and registered with the app's list of text fields to save, so what the owner
+    /// typed on it is saved before the app quits.
+    public func model(forPlugin name: String) -> ConnectorModel {
+        if let page = pages[name] { return page }
+        let page = ConnectorModel(context: context, plugin: name)
+        page.registerDrafts()
+        pages[name] = page
+        return page
+    }
+
+    /// Lets a connector's page go once the owner has left it with nothing unsaved.
+    public func closeModel(forPlugin name: String) {
+        guard let page = pages[name], !page.hasUnsavedDraft else { return }
+        page.unregisterDrafts()
+        pages[name] = nil
+    }
+
+    /// Every connector page still open, for saving before the app quits.
+    var openPages: [ConnectorModel] { Array(pages.values) }
 
     private func readHosts() async -> Result<[ConnectorHost], OwnerFailure> {
         await context.call { server throws(MarfaError) in try await server.connectorHosts() }
@@ -367,7 +418,6 @@ public final class ConnectorsModel {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
             return
         }
         let hostsRead = await readHosts()
@@ -376,9 +426,9 @@ public final class ConnectorsModel {
         }
     }
 
-    /// Makes a host and answers the link its machine is set up with.
+    /// Makes a host and answers the one-time link its machine is set up with, for the caller to show once.
     ///
-    /// The link is held until ``forgetHostLink()``.
+    /// The link is not kept here.
     @discardableResult
     public func addHost(named name: String) async -> ConnectorHostLink? {
         guard canManage else { return nil }
@@ -388,16 +438,14 @@ public final class ConnectorsModel {
             try await server.createConnectorHost(named: name, expecting: instance)
         }) {
         case .success(let link):
-            hostLink = link
             await reload()
             return link
         case .failure(let failure):
             problem = failure
+            await context.askForMore(failure)
             return nil
         }
     }
-
-    public func forgetHostLink() { hostLink = nil }
 
     /// Moves a connector to a host, or with `nil` back to the Marfa.
     @discardableResult

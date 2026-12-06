@@ -1,6 +1,8 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
+import Synchronization
 import Testing
 
 @testable import OwnerPages
@@ -72,7 +74,7 @@ struct ConnectorModelTests {
         #expect(connector.settings?.settings.first { $0.name == "token" }?.state == .secret(.set))
     }
 
-    @Test func aRefusedSaveKeepsWhatTheOwnerTypedAndNeverEchoesTheSecret() async throws {
+    @Test func aRefusedSaveKeepsThePlainValuesAndDropsTheSecretOnceSent() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("GET", "/plugins/github/connector"): .ok(control)
@@ -86,14 +88,21 @@ struct ConnectorModelTests {
         let connector = try model(scripted)
         await connector.reload()
         connector.draft.secrets["token"] = "ghp_typed"
+        connector.draft.values["owner"] = "withmarfa"
 
         let saved = await connector.saveSettings()
 
         #expect(!saved)
-        #expect(connector.draft.secrets["token"] == "ghp_typed")
+        #expect(scripted.writes.first?.json?["token"] as? String == "ghp_typed")
+        #expect(connector.draft.secrets.isEmpty)
+        #expect(connector.secretsToEnterAgain == ["token"])
+        #expect(connector.draft.values["owner"] == "withmarfa")
         #expect(connector.hasUnsavedDraft)
         let failure = try #require(connector.problem)
         #expect(!failure.message.contains("ghp_typed"))
+        var held = ""
+        dump(connector, to: &held)
+        #expect(!held.contains("ghp_typed"))
     }
 
     @Test func aMissingPermissionHidesRunningAndMakesNoCall() async throws {
@@ -155,5 +164,107 @@ struct ConnectorModelTests {
         #expect(connector.problem?.isConflict == true)
         #expect(connector.mappingDraft?.kinds["issue"]?.targetType == "user.mine")
         #expect(connector.hasUnsavedMapping)
+    }
+
+    @Test func aMappingTheOwnerLeftAloneFollowsTheMarfaAndIsNotSaved() async throws {
+        let version = Mutex(3)
+        let scripted = try await ScriptedMarfa.start { request in
+            let current = version.withLock { $0 }
+            return switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/mapping"):
+                .ok("{\"version\":\(current),\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"user.issue\"}}}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        version.withLock { $0 = 4 }
+        await connector.reload()
+
+        #expect(connector.mappingDraft?.version == 4)
+        #expect(!connector.hasUnsavedDraft)
+        #expect(await connector.saveDraft() == nil)
+        #expect(scripted.writes.isEmpty)
+    }
+
+    @Test func theMappingKeptAfterAConflictSavesOverTheCurrentVersion() async throws {
+        let reads = Mutex(0)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/mapping"):
+                .ok("{\"version\":\(reads.withLock { $0 += 1; return $0 } == 1 ? 3 : 4),\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"user.issue\"}}}")
+            case ("PUT", "/plugins/github/connector/mapping"):
+                request.json?["version"] as? Int == 4
+                    ? .ok("{\"version\":5,\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"user.mine\"}}}")
+                    : .refusal(409, "connector_mapping_stale", "changed", details: "{\"version\":4}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        var draft = try #require(connector.mappingDraft)
+        draft.kinds["issue"]?.targetType = "user.mine"
+        connector.mappingDraft = draft
+        #expect(await connector.saveMapping() == false)
+
+        connector.keepMyMapping()
+        let saved = await connector.saveMapping()
+
+        #expect(saved)
+        #expect(scripted.writes.last?.json?["version"] as? Int == 4)
+        #expect(connector.mapping?.version == 5)
+        #expect(!connector.hasUnsavedMapping)
+    }
+
+    @Test func everyConnectorPageIsRegisteredOnceAndItsDraftIsSavedBeforeAQuit() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): .ok(control)
+            case ("GET", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: true))
+            case ("PATCH", "/plugins/github/connector/settings"): .ok(settingsJSON(tokenSet: true))
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let connectors = ConnectorsModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance, unsaved: unsaved))
+        let connector = connectors.model(forPlugin: "github")
+        #expect(connectors.model(forPlugin: "github") === connector)
+        #expect(unsaved.count == 1)
+        await connector.reload()
+        connector.draft.values["owner"] = "withmarfa"
+
+        let report = await unsaved.flushAll()
+
+        #expect(report.canProceed)
+        #expect(scripted.writes.first?.json?["owner"] as? String == "withmarfa")
+        #expect(!connector.hasUnsavedDraft)
+        connectors.closeModel(forPlugin: "github")
+        #expect(unsaved.count == 0)
+    }
+
+    @Test func theVendorSignInAddressIsHandedOverAndNotKept() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("POST", "/plugins/github/connector/sign-in"):
+                .ok(#"{"id":"si-1","url":"https://github.com/login/oauth?state=SECRET-STATE","expires_at":"2026-12-06T12:00:00.000Z"}"#)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+
+        let url = await connector.startSignIn()
+
+        #expect(url?.absoluteString.contains("SECRET-STATE") == true)
+        var held = ""
+        dump(connector, to: &held)
+        #expect(!held.contains("SECRET-STATE"))
     }
 }
