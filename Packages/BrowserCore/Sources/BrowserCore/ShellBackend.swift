@@ -324,4 +324,4 @@ public protocol ItemFileAccess: AnyObject, Sendable {
 /// Everything the shell asks of the data layer beyond listings and documents.
 ///
 /// The shell draws from it, the data layer implements it, and the app connects the two when it composes the window.
-public typealias ShellBackend = ItemCatalog & ItemActions & ItemSearch & ItemFileAccess & ItemReading & ChangeReading
+public typealias ShellBackend = ItemCatalog & ItemActions & ItemSearch & ItemFileAccess & ItemReading

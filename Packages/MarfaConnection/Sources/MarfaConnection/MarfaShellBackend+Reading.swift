@@ -29,6 +29,8 @@ struct CopyReadCalls: CopyReads {
 extension MarfaShellBackend {
     /// The most items one group of links names in the panel.
     static let mostLinked = 5
+    /// How many IDs one read of the linked items takes.
+    static let linkChunk = 10
     /// The table of a conversation's messages.
     static let messagesTable = "messages"
 
@@ -37,7 +39,7 @@ extension MarfaShellBackend {
     // MARK: ItemReading
 
     public func detail(of itemID: String, properties names: [String]) async throws -> ItemDetail? {
-        guard let item = try await copy.items.get(itemID) else { return nil }
+        guard let item = try await copy.items.get([itemID], includingBin: true).rows.first else { return nil }
         var properties = JSONObject()
         for name in names {
             if let value = item.properties[name] { properties[name] = value }
@@ -83,38 +85,6 @@ extension MarfaShellBackend {
         return MessagePage(messages: messages, next: page.nextCursor)
     }
 
-    // MARK: ChangeReading
-
-    public func heldChanges() async throws -> [HeldChange] {
-        let queue = try await copy.queue.all()
-        let verdicts = Dictionary(queue.map { ($0.id, $0.verdict) }, uniquingKeysWith: { first, _ in first })
-        let held = HeldWrite.unsent(in: queue)
-        let titles = try await titles(of: Self.unique(held.compactMap(\.itemID), without: nil), includingBin: true)
-        return held.map { write in
-            HeldChange(
-                id: write.id, itemID: write.itemID, itemTitle: write.itemID.flatMap { titles[$0] } ?? nil,
-                standing: write.standing.willSend ? .waiting : .refused,
-                reason: Self.reason(of: write, verdict: verdicts[write.id] ?? nil))
-        }
-    }
-
-    static func reason(of write: HeldWrite, verdict: Verdict?) -> String? {
-        switch write.standing {
-        case .waiting: nil
-        case .waitingForSignIn: Words.saveBlockedCredentialRefused.string
-        case .needsPermission(let grant): Words.saveBlockedGrant(SignOutQuestion.words(for: grant))
-        case .waitingOn: Words.heldWaitingOn.string
-        case .refused:
-            if case .refused(let refusal)? = verdict { SaveWords.why(refusal) } else { nil }
-        case .held:
-            switch verdict {
-            case .blocked(let reason, let refusal)?: SaveWords.why(blocked: reason, refusal: refusal)
-            case .dead?: Words.saveDead.string
-            default: nil
-            }
-        }
-    }
-
     // MARK: Helpers
 
     private static let outgoingKinds: [String: LinkKind] = [
@@ -133,14 +103,26 @@ extension MarfaShellBackend {
         return ids.filter { seen.insert($0).inserted }
     }
 
+    /// The groups to show: for each kind, the first items the copy holds, reading the IDs in chunks until the panel's
+    /// five are found or the IDs run out, so an ID the copy does not hold never takes a place.
     private func linkGroups(_ targets: [LinkKind: [String]]) async throws -> [LinkGroup] {
-        let shown = LinkKind.allCases.map { kind in (kind, Array((targets[kind] ?? []).prefix(Self.mostLinked))) }
-        let known = try await linkedItems(Self.unique(shown.flatMap(\.1), without: nil))
-        return shown.compactMap { kind, ids in
-            let items = ids.compactMap { known[$0] }
-            guard !items.isEmpty else { return nil }
-            return LinkGroup(kind: kind, items: items, more: (targets[kind]?.count ?? 0) - ids.count)
+        var groups: [LinkGroup] = []
+        for kind in LinkKind.allCases {
+            let ids = targets[kind] ?? []
+            var items: [RelatedItem] = []
+            var next = 0
+            while items.count < Self.mostLinked, next < ids.count {
+                let chunk = Array(ids[next..<min(next + Self.linkChunk, ids.count)])
+                next += chunk.count
+                let known = try await linkedItems(chunk)
+                items += chunk.compactMap { known[$0] }
+            }
+            guard !items.isEmpty else { continue }
+            // The chunk that found the fifth may hold more than the fifth: those belong to "more" too.
+            let shown = Array(items.prefix(Self.mostLinked))
+            groups.append(LinkGroup(kind: kind, items: shown, more: items.count - shown.count + ids.count - next))
         }
+        return groups
     }
 
     private func linkedItems(_ ids: [String]) async throws -> [String: RelatedItem] {
@@ -149,12 +131,6 @@ extension MarfaShellBackend {
         return Dictionary(
             items.map { ($0.id, RelatedItem(id: $0.id, title: $0.title, type: $0.type)) },
             uniquingKeysWith: { first, _ in first })
-    }
-
-    private func titles(of ids: [String], includingBin: Bool) async throws -> [String: String?] {
-        guard !ids.isEmpty else { return [:] }
-        let items = try await copy.items.get(ids, includingBin: includingBin).rows
-        return Dictionary(items.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
     }
 }
 

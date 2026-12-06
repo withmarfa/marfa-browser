@@ -174,6 +174,25 @@ struct MarkdownHeadingsTests {
         #expect(MarkdownHeadings.of("```sh\n# comment\n```\n# Real\n~~~\n# no\n~~~\n") == ["Real"])
     }
 
+    @Test func aClosingRunOfHashesIsStrippedOnlyAfterASpace() {
+        #expect(MarkdownHeadings.of("## Learning C#") == ["Learning C#"])
+        #expect(MarkdownHeadings.of("# F#") == ["F#"])
+        #expect(MarkdownHeadings.of("# Issue #12 #") == ["Issue #12"])
+        #expect(MarkdownHeadings.of("## Two ##   ") == ["Two"])
+        #expect(MarkdownHeadings.of("## ###\n# Next") == ["Next"])
+    }
+
+    @Test func aFenceIndentedByFourSpacesIsCodeAndOpensNothing() {
+        #expect(MarkdownHeadings.of("    ```\n# Real\n") == ["Real"])
+        #expect(MarkdownHeadings.of("   ```\n# no\n   ```\n# Real") == ["Real"])
+    }
+
+    @Test func aFenceClosesOnlyOnAtLeastAsLongARunWithNothingAfterIt() {
+        #expect(MarkdownHeadings.of("````\n```\n# no\n````\n# Real") == ["Real"])
+        #expect(MarkdownHeadings.of("```\n``` text\n# no\n```\n# Real") == ["Real"])
+        #expect(MarkdownHeadings.of("``` a`b\n# Real") == ["Real"])
+    }
+
     @Test func lineEndingsOfEitherKindEndALine() {
         #expect(MarkdownHeadings.of("# One\r\ntext\r\n## Two\r\n") == ["One", "Two"])
     }

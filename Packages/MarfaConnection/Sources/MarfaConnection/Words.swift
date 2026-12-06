@@ -39,7 +39,6 @@ enum Words: String, CaseIterable, Sendable {
     case heldRetryNothing = "held.retryNothing"
     case heldTitleNotSent = "held.titleNotSent"
     case heldTitleReached = "held.titleReached"
-    case heldWaitingOn = "held.waitingOn"
 
     // MARK: permission
     case permissionAuditRead = "permission.auditRead"

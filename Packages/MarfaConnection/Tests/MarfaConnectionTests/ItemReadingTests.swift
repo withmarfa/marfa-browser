@@ -108,6 +108,29 @@ struct ItemDetailTests {
         #expect(group.more == 8 - MarfaShellBackend.mostLinked)
     }
 
+    @Test func linksToItemsTheCopyDoesNotHoldNeverTakeAPlaceOrHideTheRest() async throws {
+        let ghosts = (0..<7).map { "ghost\($0)" }
+        let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let edges = (ghosts + members.map(\.id)).enumerated().map { ReadFixtures.edge("e\($0)", "a", $1, "references") }
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Host")] + members, edges: edges)
+        let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(group.items.map(\.title) == (0..<5).map { "Member \($0)" })
+        #expect(group.more == 3)
+    }
+
+    @Test func aGroupOfOnlyMissingItemsIsNotShown() async throws {
+        let rig = try Rig(
+            items: [ShellFixtures.item("a", title: "Host")],
+            edges: [ReadFixtures.edge("e1", "a", "ghost", "references")])
+        #expect(try await rig.backend.detail(of: "a", properties: [])?.links.isEmpty == true)
+    }
+
+    @Test func anItemInTheBinStillHasADetail() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Plan", tags: ["x"])])
+        _ = try await rig.fake.copy.items.delete("a")
+        #expect(try await rig.backend.detail(of: "a", properties: [])?.tags == ["x"])
+    }
+
     @Test func textLinksThatCannotBeReadLeaveTheRestOfTheDetail() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a", title: "Host", tags: ["x"])])
         rig.reads.linksFail = true
@@ -170,43 +193,5 @@ struct MessageReadTests {
         #expect(second.messages.map(\.id) == ["r4"])
         #expect(second.next == nil)
         #expect(rig.reads.rowsAsked == [nil, "1"])
-    }
-}
-
-@MainActor
-struct HeldChangeTests {
-    @Test func aWriteWaitingToSendIsWaitingWithNoReason() async throws {
-        let rig = try Rig(items: [ShellFixtures.item("a", title: "Plan")])
-        _ = try await rig.fake.copy.items.update("a", Edit(properties: ["title": .string("New")], baseVersion: 1))
-        let changes = try await rig.backend.heldChanges()
-        #expect(changes.count == 1)
-        #expect(changes[0].itemID == "a")
-        #expect(changes[0].itemTitle == "New")
-        #expect(changes[0].standing == .waiting)
-        #expect(changes[0].reason == nil)
-    }
-
-    @Test func nothingHeldIsAnEmptyList() async throws {
-        #expect(try await Rig().backend.heldChanges().isEmpty)
-    }
-
-    @Test func eachStandingGetsItsOwnReason() {
-        func write(_ standing: HeldWrite.Standing) -> HeldWrite {
-            HeldWrite(id: "w", itemID: "a", kind: .updateItem, standing: standing)
-        }
-        let refusal = Refusal(reason: "invalid", message: "The title is too long.")
-        #expect(MarfaShellBackend.reason(of: write(.waiting), verdict: nil) == nil)
-        #expect(
-            MarfaShellBackend.reason(of: write(.refused), verdict: .refused(refusal))
-                == SaveWords.why(refusal))
-        #expect(MarfaShellBackend.reason(of: write(.refused), verdict: nil) == nil)
-        #expect(
-            MarfaShellBackend.reason(of: write(.held), verdict: .blocked(reason: .keySpent))
-                == Words.saveBlockedKeySpent.string)
-        #expect(MarfaShellBackend.reason(of: write(.held), verdict: .dead) == Words.saveDead.string)
-        #expect(MarfaShellBackend.reason(of: write(.waitingOn("x")), verdict: nil) == Words.heldWaitingOn.string)
-        #expect(
-            MarfaShellBackend.reason(of: write(.waitingForSignIn), verdict: nil)
-                == Words.saveBlockedCredentialRefused.string)
     }
 }

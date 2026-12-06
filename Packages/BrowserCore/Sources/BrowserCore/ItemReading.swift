@@ -130,44 +130,6 @@ public protocol ItemReading: AnyObject, Sendable {
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage
 }
 
-/// A change the Marfa has not taken, as the shell shows it.
-public struct HeldChange: Hashable, Sendable, Identifiable {
-    /// Where the change stands.
-    public enum Standing: Hashable, Sendable {
-        /// It will go with a later send: the next one, or the first after the person signs in again.
-        case waiting
-        /// It will not go as it is: the Marfa refused it, the sign-in does not allow it, or it cannot go without a
-        /// change that will not go.
-        case refused
-    }
-
-    public var id: String
-    /// The item the change is to, or `nil` where it is to none, such as an upload.
-    public var itemID: String?
-    /// The item's name, or `nil` where it has none or the copy does not hold it.
-    public var itemTitle: String?
-    public var standing: Standing
-    /// Why the change is not going, in words to show the person, or `nil` for a change that is only waiting.
-    public var reason: String?
-
-    public init(id: String, itemID: String?, itemTitle: String?, standing: Standing, reason: String?) {
-        self.id = id
-        self.itemID = itemID
-        self.itemTitle = itemTitle
-        self.standing = standing
-        self.reason = reason
-    }
-}
-
-/// Reads the changes the Marfa has not taken.
-///
-/// It changes nothing and sends nothing.
-@MainActor
-public protocol ChangeReading: AnyObject, Sendable {
-    /// Every change the copy holds that the Marfa has not taken, waiting ones and refused ones, in the order queued.
-    func heldChanges() async throws -> [HeldChange]
-}
-
 /// The headings of a Markdown text.
 public enum MarkdownHeadings {
     /// The most headings read from one text.
@@ -182,15 +144,17 @@ public enum MarkdownHeadings {
         var fence: Substring?
         for line in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let trimmed = line.drop { $0 == " " }
+            // Four spaces or more make indented code, which opens no fence and holds no heading.
+            guard line.count - trimmed.count <= 3 else { continue }
             if let opened = fence {
-                if trimmed.hasPrefix(opened) { fence = nil }
+                if Self.closes(opened, line: trimmed) { fence = nil }
                 continue
             }
             if let marker = Self.fenceMarker(of: trimmed) {
                 fence = marker
                 continue
             }
-            guard line.count - trimmed.count <= 3, let heading = heading(in: trimmed) else { continue }
+            guard let heading = heading(in: trimmed) else { continue }
             headings.append(heading)
             if headings.count == most { break }
         }
@@ -198,11 +162,18 @@ public enum MarkdownHeadings {
     }
 
     private static func fenceMarker(of line: Substring) -> Substring? {
-        for mark in ["```", "~~~"] where line.hasPrefix(mark) {
-            let fence = line.prefix { $0 == mark.first }
-            return fence
-        }
-        return nil
+        guard let mark = line.first, mark == "`" || mark == "~" else { return nil }
+        let fence = line.prefix { $0 == mark }
+        guard fence.count >= 3 else { return nil }
+        // The text after a backtick fence cannot hold a backtick.
+        if mark == "`", line.dropFirst(fence.count).contains("`") { return nil }
+        return fence
+    }
+
+    private static func closes(_ opened: Substring, line: Substring) -> Bool {
+        guard let mark = opened.first else { return true }
+        let run = line.prefix { $0 == mark }
+        return run.count >= opened.count && line.dropFirst(run.count).allSatisfy { $0 == " " || $0 == "\t" }
     }
 
     private static func heading(in line: Substring) -> String? {
@@ -211,8 +182,15 @@ public enum MarkdownHeadings {
         let rest = line.dropFirst(hashes.count)
         guard rest.isEmpty || rest.first == " " || rest.first == "\t" else { return nil }
         var text = rest.trimmingCharacters(in: .whitespaces)
-        while text.hasSuffix("#") { text.removeLast() }
-        text = text.trimmingCharacters(in: .whitespaces)
+        // A closing run of `#` counts only after a space or tab, so `F#` and `Issue #12 #` keep what they name.
+        if text.hasSuffix("#") {
+            let body = text.reversed().drop { $0 == "#" }
+            if body.isEmpty {
+                text = ""
+            } else if body.first == " " || body.first == "\t" {
+                text = String(body.reversed()).trimmingCharacters(in: .whitespaces)
+            }
+        }
         return text.isEmpty ? nil : text
     }
 }

@@ -23,10 +23,15 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
     public var hasThumbnail: Bool
     /// How many children the item has, or `nil` when the data layer has not counted them.
     public var childCount: Int?
+    /// The item's tags, in the order the copy holds them.
+    ///
+    /// A tag change moves no time on the row, so a page that follows the item's tags follows these.
+    public var tags: [String]
 
     public init(
         id: String, title: String?, type: String, tier: Tier?, state: ItemState, sourceName: String?, created: Date,
-        updated: Date, occurred: Date, hasThumbnail: Bool = false, childCount: Int? = nil
+        updated: Date, occurred: Date, hasThumbnail: Bool = false, childCount: Int? = nil,
+        tags: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -39,5 +44,6 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
         self.occurred = occurred
         self.hasThumbnail = hasThumbnail
         self.childCount = childCount
+        self.tags = tags
     }
 }
