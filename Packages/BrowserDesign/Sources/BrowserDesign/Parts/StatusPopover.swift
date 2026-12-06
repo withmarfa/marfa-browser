@@ -100,6 +100,7 @@ public struct StatusPopover: View {
     private let detail: Text?
     private let progress: CatchUpProgress?
     private let refusedHeading: Text?
+    private let refusedNote: Text?
     private let refused: [RefusedChange]
     private let onRefused: @MainActor (RefusedChange.ID, RefusedAction.ID) -> Void
     private let waitingHeading: Text?
@@ -114,6 +115,7 @@ public struct StatusPopover: View {
     ///   - detail: What still works.
     ///   - progress: The first catch-up, if it is under way.
     ///   - refusedHeading: The heading over the changes Marfa did not take.
+    ///   - refusedNote: Under that heading, what happens to the words of those changes, in the quiet gray.
     ///   - refused: The changes Marfa did not take.
     ///   - onRefused: The ID of the action a person chose from a change's More menu.
     ///   - waitingHeading: The heading over what waits, such as `Words.changesWaiting(3)`.
@@ -122,7 +124,7 @@ public struct StatusPopover: View {
     ///   - note: When Marfa was last reached, such as `Words.updated("today at 09:16")`.
     public init(
         title: Text, detail: Text? = nil, progress: CatchUpProgress? = nil, refusedHeading: Text? = nil,
-        refused: [RefusedChange] = [],
+        refusedNote: Text? = nil, refused: [RefusedChange] = [],
         onRefused: @escaping @MainActor (RefusedChange.ID, RefusedAction.ID) -> Void = {
             _, _ in
         }, waitingHeading: Text? = nil, waiting: [WaitingChange] = [], actions: [StatusAction] = [], note: Text? = nil
@@ -131,6 +133,7 @@ public struct StatusPopover: View {
         self.detail = detail
         self.progress = progress
         self.refusedHeading = refusedHeading
+        self.refusedNote = refusedNote
         self.refused = refused
         self.onRefused = onRefused
         self.waitingHeading = waitingHeading
@@ -160,6 +163,9 @@ public struct StatusPopover: View {
                 rule
                 if let refusedHeading {
                     refusedHeading.textStyle(.headline)
+                }
+                if let refusedNote {
+                    refusedNote.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
                 }
                 VStack(alignment: .leading, spacing: Spacing.step6) {
                     ForEach(refused) { change in

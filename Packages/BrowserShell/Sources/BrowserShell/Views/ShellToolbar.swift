@@ -22,7 +22,7 @@ struct ShellToolbar: ToolbarContent {
             PlacePicker(model: model)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            if SyncStatus(model: model) != nil {
+            if SyncStatus(model: model) != nil || !model.services.changes.counts.isNone {
                 StatusButton(model: model)
             }
             if model.navigation.openItemID != nil {
@@ -171,35 +171,98 @@ extension SyncStatus {
     }
 }
 
-/// The status on the bar, with the popover that says what is wrong and what still works.
+/// The status on the bar, with the popover that says what is wrong, what still works and which changes wait or were
+/// refused.
 struct StatusButton: View {
     let model: ShellModel
     @State private var isShown = false
+    @State private var held: [HeldChange] = []
+
+    /// What makes the popover read the held changes again: it opening, or a change in what the copy holds.
+    private struct Reading: Equatable {
+        var isShown: Bool
+        var counts: ChangeCounts
+    }
 
     var body: some View {
-        let status = SyncStatus(model: model) ?? .catchingUp
+        let status = SyncStatus(model: model)
+        let counts = model.services.changes.counts
         Button {
             isShown.toggle()
         } label: {
             Label {
-                status.name
+                StatusRows.barName(status: status, counts: counts)
             } icon: {
-                Image(symbol: status == .catchingUp ? .sync : .warning)
+                Image(symbol: StatusRows.barShowsWarning(status: status, counts: counts) ? .warning : .sync)
             }
             .labelStyle(.titleAndIcon)
         }
         .foregroundStyle(DesignColor.textSecondary)
-        .help(status.name)
+        .help(StatusRows.barName(status: status, counts: counts))
         .popover(isPresented: $isShown, arrowEdge: .bottom) {
-            StatusPopover(
-                title: status.title, detail: status.detail,
-                actions: status == .catchingUp
-                    ? []
-                    : [
-                        StatusAction(id: "retry", title: Text(DesignWords.tryAgain)) {
-                            Task { await model.overview.refresh() }
-                        }
-                    ])
+            StatusPanel(model: model, status: status, counts: counts, held: held)
+        }
+        .task(id: Reading(isShown: isShown, counts: counts)) {
+            guard isShown else { return }
+            held = (try? await model.services.changes.heldChanges()) ?? []
+        }
+    }
+}
+
+/// The popover's content: the link's state, the first catch-up, the refused changes and the waiting ones.
+struct StatusPanel: View {
+    let model: ShellModel
+    let status: SyncStatus?
+    let counts: ChangeCounts
+    let held: [HeldChange]
+
+    var body: some View {
+        let names = model.typeNames
+        let refused = StatusRows.refused(held, names: names)
+        let waiting = StatusRows.waiting(held, names: names)
+        let changes = model.services.changes
+        StatusPopover(
+            title: head.title, detail: head.detail,
+            progress: StatusRows.progress(changes.catchUp),
+            refusedHeading: refused.isEmpty ? nil : Text(DesignWords.changesNotAccepted(refused.count)),
+            refusedNote: refused.isEmpty ? nil : Text(Words.refusedDetail),
+            refused: refused,
+            onRefused: { id, choice in perform(choice, on: id) },
+            waitingHeading: waiting.isEmpty || head.isWaiting ? nil : Text(DesignWords.changesWaiting(waiting.count)),
+            waiting: waiting,
+            actions: actions,
+            note: changes.lastCaughtUp.map {
+                Text(DesignWords.updated($0.formatted(date: .abbreviated, time: .shortened)))
+            })
+    }
+
+    private var head: (title: Text, detail: Text, isWaiting: Bool) {
+        if let status { return (status.title, status.detail, false) }
+        if counts.refused > 0 {
+            return (Text(DesignWords.changesNotTaken(counts.refused)), Text(Words.refusedDetail), false)
+        }
+        return (Text(DesignWords.changesWaiting(counts.waiting)), Text(Words.waitingDetail), true)
+    }
+
+    private var actions: [StatusAction] {
+        guard let status, status != .catchingUp else { return [] }
+        return [
+            StatusAction(id: "retry", title: Text(DesignWords.tryAgain)) {
+                Task { await model.overview.refresh() }
+            }
+        ]
+    }
+
+    private func perform(_ choice: String, on id: String) {
+        guard let change = held.first(where: { $0.id == id }) else { return }
+        switch choice {
+        case StatusRows.Choice.open:
+            if let item = change.itemID { model.open(item) }
+        case StatusRows.Choice.copy:
+            if let text = change.text?.combined { Pasteboard.copy(text) }
+        case StatusRows.Choice.again:
+            Task { await model.services.changes.sendAgain(id) }
+        default: break
         }
     }
 }

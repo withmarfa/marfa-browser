@@ -395,4 +395,12 @@ enum Words {
     static func filesNotAdded(failed: Int, of total: Int) -> String {
         String(localized: "\(failed) of \(total) files could not be added.", bundle: .module)
     }
+
+    // MARK: Changes the Marfa has not taken
+    static var untitled: String { String(localized: "Untitled", bundle: .module) }
+    static var openItem: String { String(localized: "Open Item", bundle: .module) }
+    static var copyText: String { String(localized: "Copy Text", bundle: .module) }
+    static var notSentReason: String { String(localized: "Marfa has not taken this change.", bundle: .module) }
+    static var refusedDetail: String { String(localized: "Your words stay on this Mac. Copy them or open the item first: signing out asks before it discards them.", bundle: .module) }
+    static var waitingDetail: String { String(localized: "They are kept on this Mac and go when Marfa can take them.", bundle: .module) }
 }
