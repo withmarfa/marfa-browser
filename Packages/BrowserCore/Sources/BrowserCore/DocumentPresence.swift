@@ -1,0 +1,15 @@
+/// Whether an open document's item is still there to edit.
+public enum DocumentPresence: Hashable, Sendable {
+    /// The item is held and can be saved to.
+    case here
+    /// The copy has not fetched the item yet, as when the app opens before the first fill has reached it.
+    case notHereYet
+    /// The item was deleted, or is no longer held. Text the person has not saved is theirs to keep.
+    case gone
+}
+
+/// A document that says when its item goes away or has not arrived, which ``ItemDocument/read()`` alone cannot say.
+public protocol DocumentPresenceReporting: ItemDocument {
+    /// Where the item stands now, and again each time that changes.
+    func presence() -> AsyncStream<DocumentPresence>
+}
