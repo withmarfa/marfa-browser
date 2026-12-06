@@ -49,6 +49,9 @@ public enum RowHighlight: Sendable {
 /// the icon becomes a gray chevron in the same spot: clicking the chevron shows or hides what is inside, and
 /// clicking the name opens the row's place. A row that holds nothing changes only its fill under the pointer.
 /// Draw what is inside as rows one `level` deeper.
+///
+/// A row takes the keyboard: Tab (with the Mac's full keyboard access) focuses it, Return or Space opens its place,
+/// and, for a row that holds others, the right arrow shows what is inside and the left arrow hides it.
 public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
     @State private var isHovered = false
     private let size: RowSize
@@ -116,6 +119,16 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
         .contentShape(.rect(cornerRadius: size.radius))
         .onTapGesture(perform: open)
         .onHover { isHovered = $0 }
+        .focusable()
+        .onKeyPress(keys: [.return, .space, .rightArrow, .leftArrow]) { press in
+            switch OpeningRow.keyAction(press.key, isExpanded: isExpanded?.wrappedValue) {
+            case .open: open()
+            case .expand: isExpanded?.wrappedValue = true
+            case .collapse: isExpanded?.wrappedValue = false
+            case nil: return .ignored
+            }
+            return .handled
+        }
         .accessibilityRepresentation {
             if let isExpanded {
                 DisclosureGroup(isExpanded: isExpanded) {
@@ -126,6 +139,25 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
             } else {
                 Button(action: open) { label }
             }
+        }
+    }
+
+    /// What a key does to a row.
+    enum KeyAction {
+        case open, expand, collapse
+    }
+
+    /// What a key does to a row, or `nil` when the row leaves the key alone.
+    ///
+    /// - Parameters:
+    ///   - key: The key pressed.
+    ///   - isExpanded: Whether what is inside the row shows, or `nil` for a row that holds nothing.
+    static func keyAction(_ key: KeyEquivalent, isExpanded: Bool?) -> KeyAction? {
+        switch key {
+        case .return, .space: .open
+        case .rightArrow: isExpanded == false ? .expand : nil
+        case .leftArrow: isExpanded == true ? .collapse : nil
+        default: nil
         }
     }
 
