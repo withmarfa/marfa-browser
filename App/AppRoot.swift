@@ -27,8 +27,8 @@ final class AppRoot {
     private(set) var problem: String?
     /// Why the app did not sign out or disconnect: a text field that could not keep its text. `nil` when it did.
     private(set) var unsavedProblem: String?
-    /// The question about unsent changes a sign-out is waiting on, for the window to show; `nil` when none is.
-    private(set) var signOutQuestion: SignOutQuestion?
+    /// The question about unsent changes a sign-out waits on, which each window shows.
+    let signOutPrompt = SignOutPrompt()
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
     /// window or signs out.
@@ -43,7 +43,6 @@ final class AppRoot {
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
     @ObservationIgnored private var signingOut = false
-    @ObservationIgnored private var answering: CheckedContinuation<UnsentChoice, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -69,7 +68,8 @@ final class AppRoot {
         #if DEBUG
         // A Debug build signs in with the key from `MARFA_API_URL` and `MARFA_API_KEY`, so it reaches no keychain.
         do {
-            connection = try Connection.fromEnvironment(environment, stores: stores)
+            connection = try Connection.fromEnvironment(
+                environment, stores: stores, fileCacheLimit: preferences.fileCacheLimit)
             if connection == nil {
                 problem = "Set MARFA_API_URL and MARFA_API_KEY in the scheme's environment, then run again."
             }
@@ -119,29 +119,17 @@ final class AppRoot {
 
     /// Signs out of the Marfa without dropping text or a change.
     ///
-    /// The connection decides what to ask about changes the Marfa has not taken; ``signOutQuestion`` shows it, and
-    /// ``answer(_:)`` gives the person's choice. When the app stays signed in, ``unsavedProblem`` says why.
+    /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it and
+    /// takes the person's choice. When the app stays signed in, ``unsavedProblem`` says why.
     func signOut() async {
         guard let connection, !signingOut else { return }
         signingOut = true
         defer { signingOut = false }
-        let result = await connection.signOut(flushing: unsavedText) { question in
-            await withCheckedContinuation { continuation in
-                answering = continuation
-                signOutQuestion = question
-            }
-        }
+        let result = await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask)
         switch result {
         case .signedOut: unsavedProblem = nil
         case .stayedSignedIn(let reason): unsavedProblem = reason.words
         }
-    }
-
-    /// Gives the person's choice to the sign-out waiting on ``signOutQuestion``.
-    func answer(_ choice: UnsentChoice) {
-        signOutQuestion = nil
-        answering?.resume(returning: choice)
-        answering = nil
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
@@ -189,7 +177,7 @@ final class AppRoot {
                 client(redirect: redirect),
                 keychain: AppKeychain.keychain(accessGroup: keychainAccessGroup),
                 service: bundleIdentifier),
-            stores: stores)
+            stores: stores, fileCacheLimit: preferences.fileCacheLimit)
         self.connection = connection
         Task { await connection.open() }
     }
