@@ -303,7 +303,10 @@ public enum UnsentChoice: Sendable, Hashable {
 
 /// How a sign-out ended.
 public enum SignOutResult: Sendable, Hashable {
-    /// Signed out. `kept` writes remain in the copy, and `discarded` were taken out at the person's word.
+    /// Signed out. `kept` writes remain in the copy, and `discarded` left it when the person chose Discard Changes.
+    ///
+    /// A create the copy set aside whose earlier send reached the Marfa leaves the copy as accepted when discarded, and
+    /// is counted in `discarded` although the Marfa keeps it.
     case signedOut(kept: Int, discarded: Int)
     /// Still signed in.
     case stayedSignedIn(StayReason)
