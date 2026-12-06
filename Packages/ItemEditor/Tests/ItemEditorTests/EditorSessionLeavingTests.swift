@@ -30,7 +30,7 @@ struct EditorSessionLeavingTests {
         #expect(unsaved.count == 0)
     }
 
-    @Test func textThatReachesTheSessionAfterItStoppedStaysRegisteredUntilItIsSaved() async throws {
+    @Test func textThatReachesTheSessionAfterItStoppedIsKeptInAFileAndReportedOnce() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan", body: "Old"))
@@ -44,9 +44,46 @@ struct EditorSessionLeavingTests {
         editor.bodyEdited("Arrived late")
 
         #expect(unsaved.count == 1)
+        let report = await unsaved.flushAll()
+        let file = try #require(scratch.files.first)
+        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.first?.reason.contains(file.path) == true)
+        #expect(document.saves.isEmpty, "A stopped session sends nothing.")
+        #expect(scratch.texts == ["Arrived late"])
         #expect(await unsaved.flushAll().canProceed)
-        #expect(document.current?.body == "Arrived late")
         #expect(unsaved.count == 0)
+    }
+
+    @Test func aFieldLeftRegisteredAfterItsEditorClosedNeverSendsOverANewerSave() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        let unsaved = UnsavedText()
+        let first = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await first.start()
+        first.title = "First try"
+        document.answer = .failure
+        await first.stop()
+        #expect(unsaved.count == 1)
+
+        document.answer = .server
+        let again = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await again.start()
+        again.title = "Newer title"
+        await again.save()
+        #expect(document.current?.title == "Newer title")
+        let savesBefore = document.saves.count
+
+        let report = await unsaved.flushAll()
+
+        #expect(document.saves.count == savesBefore, "The closed editor sends nothing.")
+        #expect(document.current?.title == "Newer title")
+        #expect(report.failures.map(\.name) == ["Title"])
+        let file = try #require(scratch.files.first)
+        #expect(report.failures.first?.reason.contains(file.path) == true)
+        #expect(scratch.texts == ["First try"])
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(scratch.texts == ["First try"])
     }
 
     @Test func flushingOnePartLeavesTheOtherPartsPendingSaveInPlace() async throws {
@@ -165,12 +202,20 @@ struct EditorSessionLeavingTests {
         }
 
         #expect(unsaved.count == 1, "The body is still registered, though its editor is gone.")
+        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text"])
+        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text"], "It asks until the text is in a file.")
+
+        try FileManager.default.removeItem(at: scratch.directory.appending(path: "a file"))
         let report = await unsaved.flushAll()
         #expect(report.failures.map(\.name) == ["Text"])
-
-        document.answer = .server
+        let folder = scratch.directory.appending(path: "a file").appending(path: "Unsaved Text")
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(names.count == 1)
+        let file = folder.appending(path: try #require(names.first))
+        #expect(try String(contentsOf: file, encoding: .utf8) == "Typed body")
+        #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(await unsaved.flushAll().canProceed)
-        #expect(document.current?.body == "Typed body")
+        #expect(document.current?.body == "Old")
         #expect(unsaved.count == 0)
     }
 }

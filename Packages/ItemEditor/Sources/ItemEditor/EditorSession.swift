@@ -185,6 +185,8 @@ public final class EditorSession {
     private var untold: [EditorPart: String] = [:]
     /// Whether the session has stopped, so its parts are no longer registered while its editor shows.
     private var stopped = false
+    /// The text of each part the person was told is in a file, after the session stopped.
+    private var toldAfterStopping: [EditorPart: String] = [:]
 
     /// How many times leaving an item saves again for text typed while it saved.
     private static let leavingPasses = 8
@@ -250,6 +252,7 @@ public final class EditorSession {
     /// session, until a flush whose report the person sees says where the text is, so a quit still asks about it.
     /// Showing another item, closing the window and signing out call this.
     public func stop() async {
+        guard !stopped else { return }
         var outcomes: [EditorPart: FlushOutcome] = [:]
         for _ in 0..<Self.leavingPasses {
             for part in EditorPart.allCases { outcomes[part] = await flush(part, shown: false) }
@@ -292,13 +295,12 @@ public final class EditorSession {
         registrations = []
     }
 
-    /// Keeps `part` registered after the session stopped, until a flush finds its text saved, or in a file once the
-    /// person has been told where.
+    /// Keeps `part` registered after the session stopped, until a flush finds its text in a file and the person has been
+    /// told where.
     private func linger(_ part: EditorPart) {
         guard let unsavedText, lingering[part] == nil else { return }
         // Held strongly: nothing else keeps the session, and its text, once its editor has gone.
         lingering[part] = unsavedText.register(part.fieldName) {
-            await self.tryAgain()
             let outcome = await self.flush(part)
             if case .failed = outcome { return outcome }
             if let registration = self.lingering.removeValue(forKey: part) {
@@ -410,6 +412,10 @@ public final class EditorSession {
         }
         guard !same(text, shown.text), !same(text, body) else { return }
         late.append(LateText(text: text, version: shown.version))
+        if stopped {
+            linger(.body)
+            return
+        }
         let words = String(
             localized:
                 "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.",
@@ -424,6 +430,7 @@ public final class EditorSession {
         guard opened, EditorPart.allCases.contains(where: isUnsaved) else { return }
         if stopped {
             for part in EditorPart.allCases where isUnsaved(part) { linger(part) }
+            return
         }
         debounce?.cancel()
         debounce = Task { [weak self, saveDelay] in
@@ -441,7 +448,7 @@ public final class EditorSession {
     /// was told, once a file holds exactly the text as it is now. A later flush of text that was not kept says so first.
     /// `UnsavedText` calls this when the app quits, a window closes or the person signs out, and each shows its report.
     public func flush(_ part: EditorPart) async -> FlushOutcome {
-        let outcome = await flush(part, shown: true)
+        let outcome = stopped ? keepAfterStopping(part) : await flush(part, shown: true)
         guard let earlier = untold.removeValue(forKey: part) else { return outcome }
         if case .failed(let reason) = outcome { return .failed(reason: earlier + " " + reason) }
         return .failed(reason: earlier + Self.whereKept(states[part]?.file?.url))
@@ -493,6 +500,44 @@ public final class EditorSession {
             return .failed(reason: String(localized: "The text didn’t finish saving.", bundle: .module))
         }
         return .kept
+    }
+
+    /// Makes sure a file holds the text of `part` once the session has stopped, and tells the person where, once.
+    ///
+    /// A stopped session sends nothing: it no longer hears of newer versions of the item, so a save from it could write
+    /// over text saved since, such as by an editor opened on the item again.
+    private func keepAfterStopping(_ part: EditorPart) -> FlushOutcome {
+        guard opened else { return .nothingToSave }
+        var filed: [String] = []
+        if part == .body {
+            for text in late {
+                let place = rescue.keep(text.text, title: fileTitle, label: EditorPart.body.fieldName)
+                if place == nil { unfiled.append(text.text) }
+                filed.append(Self.closedBeforeSaving + Self.whereKept(place))
+            }
+            late = []
+            guard fileUnfiled() else {
+                return .failed(
+                    reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
+            }
+        }
+        let state = states[part, default: State()]
+        let text = draft(part)
+        if !isUnsaved(part) || (state.told && same(state.failed, text) && secured(part)) {
+            return filed.isEmpty ? .kept : .failed(reason: filed.joined(separator: " "))
+        }
+        guard let place = rescueDraft(part) else { return .failed(reason: reasonText(for: part)) }
+        if same(toldAfterStopping[part], text) {
+            return filed.isEmpty ? .kept : .failed(reason: filed.joined(separator: " "))
+        }
+        toldAfterStopping[part] = text
+        var reason = same(state.failed, text) ? reasonText(for: part) : Self.closedBeforeSaving
+        if !reason.contains(place.path) { reason += Self.whereKept(place) }
+        return .failed(reason: (filed + [reason]).joined(separator: " "))
+    }
+
+    private static var closedBeforeSaving: String {
+        String(localized: "The editor closed before this text was saved.", bundle: .module)
     }
 
     private func reasonText(for part: EditorPart) -> String {
@@ -603,7 +648,7 @@ public final class EditorSession {
     }
 
     private func pass(retrying: Bool) async {
-        guard opened else { return }
+        guard opened, !stopped else { return }
         while !late.isEmpty { await send(late.removeFirst()) }
         let ready = EditorPart.allCases.filter { part in
             let state = states[part, default: State()]
