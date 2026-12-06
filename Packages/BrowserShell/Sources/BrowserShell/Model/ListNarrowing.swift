@@ -101,8 +101,9 @@ public enum PlaceQuery {
         case .home, .search, .yourMarfa:
             return nil
         case .view:
+            // The view says which states it lists. Showing archived items adds them and takes nothing away.
             guard var query = view else { return nil }
-            if narrowing.showArchived { query.filters.states = [.active, .archived] }
+            if narrowing.showArchived { query.filters.states = (query.filters.states ?? [.active]).union([.archived]) }
             return query
         case .bin:
             return ItemQuery(

@@ -65,6 +65,24 @@ struct PlaceQueryTests {
             ])
     }
 
+    @Test func aViewThatListsArchivedItemsKeepsThemWhateverTheListShows() {
+        let both = ItemQuery(filters: ListFilters(states: [.active, .archived]))
+        let listed = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: both)
+        #expect(listed?.filters.states == [.active, .archived])
+
+        let archived = ItemQuery(filters: ListFilters(states: [.archived]))
+        let asked = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(showArchived: true), view: archived)
+        #expect(asked?.filters.states == [.archived])
+    }
+
+    @Test func showingArchivedItemsAddsThemToAViewOfActiveItems() {
+        let active = ItemQuery(filters: ListFilters(states: [.active]))
+        let shown = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(showArchived: true), view: active)
+        #expect(shown?.filters.states == [.active, .archived])
+        let hidden = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: active)
+        #expect(hidden?.filters.states == [.active])
+    }
+
     @Test func theSortFollowsTheChoice() {
         let narrowing = ListNarrowing(sort: .edited, ascending: true)
         let sort = PlaceQuery.query(for: .allItems, narrowing: narrowing)?.sort

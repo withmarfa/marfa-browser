@@ -82,9 +82,12 @@ final class MarfaShellBackend: ShellBackend {
     func query(forView id: String) async -> ItemQuery? {
         guard let view = try? await copy.items.view(id) else { return nil }
         let settings = view.settings
+        // A view that names no states lists active and archived items. A list filter that names none lists only the
+        // active ones, so the view's meaning is spelled out here.
         var filters = ListFilters(
             types: settings.query.types.isEmpty ? nil : Set(settings.query.types),
-            states: settings.query.states.map(Set.init), filter: settings.query.filter, beneath: settings.query.beneath)
+            states: Set(settings.query.states ?? [.active, .archived]), filter: settings.query.filter,
+            beneath: settings.query.beneath)
         switch settings.query.tier {
         case .library: filters.tier = .library
         case .feed: filters.tier = .feed
