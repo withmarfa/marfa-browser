@@ -4,8 +4,8 @@ import Observation
 /// The question a sign-out waits on, for the app's windows to show, and the person's answer to it.
 ///
 /// Each window that can show the question says when it appears and when it closes. A window that closes while the
-/// question is open answers Stay Signed In, as Cancel does, and with no window open the question is answered Stay Signed
-/// In at once, so a sign-out never waits for an answer no one can give.
+/// question is open answers Stay Signed In, as Cancel does, and with no window open the question is answered Stay
+/// Signed In at once, so a sign-out never waits for an answer no one can give.
 @MainActor
 @Observable
 public final class SignOutPrompt {

@@ -7,9 +7,9 @@ import Synchronization
 /// the text it belongs to.
 ///
 /// Each document has its own, so an answer never reaches another editor of the same item, or one that opened the item
-/// again after the editor that saved it closed. A save records its write before it reads the queue. An answer the settlements see before the save has told the
-/// editor it is queued is kept for the save, which reports it itself; an answer seen after is the settlements' to
-/// report.
+/// again after the editor that saved it closed. A save records its write before it reads the queue. An answer the
+/// settlements see before the save has told the editor it is queued is kept for the save, which reports it itself; an
+/// answer seen after is the settlements' to report.
 final class SettlementLedger: Sendable {
     struct Entry: Sendable {
         var edit: DocumentEdit
