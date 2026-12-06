@@ -524,7 +524,7 @@ public final class MarfaShellBackend: ShellBackend {
         let title = item.title ?? ""
         let copy = copy
         return try await copy.blobs.withFile(hash) { file in
-            QuickLookFile.copy(of: file, titled: title, as: type, key: itemID)?.url
+            QuickLookFile.copy(of: file, titled: title, as: type)?.url
         }
     }
 

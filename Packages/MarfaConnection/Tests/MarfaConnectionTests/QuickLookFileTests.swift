@@ -46,23 +46,25 @@ struct QuickLookFileTests {
         #expect(!FileManager.default.fileExists(atPath: copy.folder.path))
     }
 
-    @Test func askingAgainForTheSameKeyLeavesOneCopy() throws {
+    @Test func eachCopyHasAFolderOfItsOwn() throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let original = root.appending(path: "x", directoryHint: .notDirectory)
         try Data("1".utf8).write(to: original)
-        let first = QuickLookFile.copy(of: original, titled: "Item", as: .data, key: "item-1", in: root, process: 1)
-        let second = QuickLookFile.copy(of: original, titled: "Item", as: .data, key: "item-1", in: root, process: 1)
-        #expect(first?.folder == second?.folder)
-        let folder = try #require(second?.folder.deletingLastPathComponent())
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
+        let first = try #require(QuickLookFile.copy(of: original, titled: "Item", as: .data, in: root, process: 1))
+        let second = try #require(QuickLookFile.copy(of: original, titled: "Item", as: .data, in: root, process: 1))
+        #expect(first.folder != second.folder)
+
+        first.remove()
+        #expect(!FileManager.default.fileExists(atPath: first.url.path))
+        #expect(try Data(contentsOf: second.url) == Data("1".utf8))
     }
 
     @Test func aMissingFileGivesNothingAndLeavesNoFolder() throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }
         let missing = root.appending(path: "nope", directoryHint: .notDirectory)
-        #expect(QuickLookFile.copy(of: missing, titled: "x", as: .data, key: "k", in: root, process: 7) == nil)
+        #expect(QuickLookFile.copy(of: missing, titled: "x", as: .data, in: root, process: 7) == nil)
         let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: root.appending(path: "7").path)) ?? []
         #expect(leftovers.isEmpty)
     }
