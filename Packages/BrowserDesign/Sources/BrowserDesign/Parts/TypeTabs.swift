@@ -5,10 +5,10 @@ public struct TypeTab: Identifiable, Sendable {
     public var id: String
     /// The type's plural name, such as Bookmarks.
     public var name: String
-    /// How many items of the type the list holds.
-    public var count: Int
+    /// How many items of the type the list holds, or `nil` while it is not known, which shows no count.
+    public var count: Int?
 
-    public init(id: String, name: String, count: Int) {
+    public init(id: String, name: String, count: Int? = nil) {
         self.id = id
         self.name = name
         self.count = count
@@ -58,9 +58,11 @@ public struct TypeTabs<Overflow: View>: View {
                 } label: {
                     HStack(spacing: Spacing.step6) {
                         Text(verbatim: tab.name)
-                        Text(tab.count, format: .number)
-                            .textStyle(.callout)
-                            .monospacedDigit()
+                        if let count = tab.count {
+                            Text(count, format: .number)
+                                .textStyle(.callout)
+                                .monospacedDigit()
+                        }
                     }
                 }
                 .buttonStyle(TypeTabStyle(isShown: selection.wrappedValue == tab.id))

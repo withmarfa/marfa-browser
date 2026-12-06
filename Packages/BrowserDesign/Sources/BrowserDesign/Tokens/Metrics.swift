@@ -196,6 +196,12 @@ public enum PartSize {
     public static let waysLift: CGFloat = 96
     /// A card's preview, width to height.
     public static let cardRatio: CGFloat = 4.0 / 3.0
+    /// The cards across a gallery.
+    public static let galleryColumns = 5
+    /// The cards in a section of Home, on one line.
+    public static let homeCards = 6
+    /// The rows in a list on Home, such as the Feed's.
+    public static let homeRows = 4
 }
 
 /// The widths of a page's column, not counting its side margins.
