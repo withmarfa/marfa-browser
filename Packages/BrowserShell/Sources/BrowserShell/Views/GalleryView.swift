@@ -32,7 +32,7 @@ struct GalleryView: View {
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
-            .onAppear { focused = true }
+            .takesFocusWhenFree($focused)
             .accessibilityLabel(Words.itemList)
         }
     }
