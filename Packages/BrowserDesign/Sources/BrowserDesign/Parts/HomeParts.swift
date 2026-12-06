@@ -70,7 +70,9 @@ extension SectionHeading where Icon == EmptyView {
     }
 }
 
-/// A favourite on Home: the item's icon and its name on the gray control fill, 36 high. A click opens the item.
+/// A favourite on Home: the item's icon and its name on the gray control fill, 36 high.
+///
+/// A click opens the item.
 public struct FavouriteTile<Icon: View>: View {
     private let name: Text
     private let open: @MainActor () -> Void
@@ -252,7 +254,9 @@ public struct StatusLine<Facts: View>: View {
     }
 }
 
-/// One way things arrive in an empty Marfa: an icon, what to do and a line under it. A click starts it.
+/// One way things arrive in an empty Marfa: an icon, what to do and a line under it.
+///
+/// A click starts it.
 public struct ArrivalWay: Identifiable {
     public var id: Words { title }
     public var symbol: Symbol
