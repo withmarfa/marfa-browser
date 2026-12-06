@@ -1,0 +1,33 @@
+// swift-tools-version: 6.4
+import PackageDescription
+
+let package = Package(
+    name: "ItemEditor",
+    platforms: [.macOS(.v27)],
+    products: [
+        .library(name: "ItemEditor", targets: ["ItemEditor"])
+    ],
+    dependencies: [
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.126"),
+        .package(path: "../BrowserCore"),
+    ],
+    targets: [
+        .target(
+            name: "ItemEditor",
+            dependencies: [
+                .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
+            ],
+            resources: [.copy("Editor")],
+            swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
+        ),
+        .testTarget(
+            name: "ItemEditorTests",
+            dependencies: [
+                "ItemEditor", .product(name: "Marfa", package: "marfa-swift"),
+                .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "MarfaTesting", package: "marfa-swift"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
+        ),
+    ]
+)

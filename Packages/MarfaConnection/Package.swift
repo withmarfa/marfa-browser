@@ -8,19 +8,22 @@ let package = Package(
         .library(name: "MarfaConnection", targets: ["MarfaConnection"])
     ],
     dependencies: [
-        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.125")
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.126"),
+        .package(path: "../BrowserCore"),
     ],
     targets: [
         .target(
             name: "MarfaConnection",
-            dependencies: [.product(name: "Marfa", package: "marfa-swift")],
+            dependencies: [
+                .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
+            ],
             swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
         ),
         .testTarget(
             name: "MarfaConnectionTests",
             dependencies: [
-                "MarfaConnection",
-                .product(name: "Marfa", package: "marfa-swift"),
+                "MarfaConnection", .product(name: "Marfa", package: "marfa-swift"),
+                .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]

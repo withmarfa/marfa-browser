@@ -68,7 +68,9 @@ struct ConnectionTests {
         #expect(instance.name == "Home")
         #expect(instance.address == address)
         #expect(calls.storesOpened == [stores.root.appending(path: "\(firstInstance)/store.sqlite")])
+        #expect(connection.server?.url == address)
         await connection.close()
+        #expect(connection.server == nil)
     }
 
     @Test func twoAddressesOfOneMarfaShareOneStore() async throws {

@@ -1,0 +1,32 @@
+// swift-tools-version: 6.4
+import PackageDescription
+
+let package = Package(
+    name: "AppSettings",
+    platforms: [.macOS(.v27)],
+    products: [
+        .library(name: "AppSettings", targets: ["AppSettings"])
+    ],
+    dependencies: [
+        .package(path: "../BrowserCore"),
+        .package(path: "../ItemLinks"),
+    ],
+    targets: [
+        .target(
+            name: "AppSettings",
+            dependencies: [
+                .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "ItemLinks", package: "ItemLinks"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
+        ),
+        .testTarget(
+            name: "AppSettingsTests",
+            dependencies: [
+                "AppSettings", .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "ItemLinks", package: "ItemLinks"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
+        ),
+    ]
+)
