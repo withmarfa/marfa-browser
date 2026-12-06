@@ -80,14 +80,23 @@ a dependency between two feature packages. When a package needs something from a
 - `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`.
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
-  that editor's earlier file for the field, and that file is removed once the field's text is saved. A flush answers "kept" only when a file holds exactly the text
-  as it is now and the person has been told. Leaving an item writes text that could not be saved to a file, and a field
-  whose text is neither saved nor in a file stays registered with `UnsavedText` after its editor goes. A window that
-  holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it cannot be kept.
+  that editor's earlier file for the field, and that file is removed once the field's text is saved. A notice names the
+  file that holds its text now, never one that was removed. A flush answers "kept" only when a file holds exactly the
+  text as it is now and the person has been told, which only a flush whose report the person sees (a quit, a window
+  closing, a sign-out) does.
+- Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent. Flushing one field
+  never cancels the other's pending save. Text that could not be saved goes to a file, and its field stays registered
+  with `UnsavedText` after its editor goes, until a flush whose report the person sees has said where the text is. A
+  window that holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it
+  cannot be kept. The guard stands in front of SwiftUI's own window delegate, steps in front of a delegate SwiftUI sets
+  again, and asks that delegate whether the window may close only once the text is kept.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
-  the core moves it onto the version the earlier save makes. It never waits only in memory.
+  the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
+  of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
+  nothing but the fields the copy keeps.
 - After a save is kept as a copy, text typed since goes to a file, never to the item on the version the copy was made
-  from, until the person opens the copy or shows the item's text.
+  from, until the person opens the copy or shows the item's text. A save queued before the copy follows it to the copy;
+  when it lands on the item instead, the item holds that text, so saving goes on to the item and the notice says so.
 
 The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
 in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install

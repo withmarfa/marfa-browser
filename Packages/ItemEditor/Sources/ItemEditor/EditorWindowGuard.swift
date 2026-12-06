@@ -5,8 +5,11 @@ import SwiftUI
 /// Saves the text of a window's editors before the window closes, and keeps the window open when some of it cannot be
 /// kept.
 ///
-/// SwiftUI owns the window's delegate, so the guard stands in front of it and passes every other call on. A window has
-/// one guard, which the editors in it hold; it steps aside when the last of them lets it go.
+/// SwiftUI owns the window's delegate (its window controller, which handles closing and restoration itself), and macOS
+/// 27 gives a SwiftUI window no other way to wait before it closes. So the guard stands in front of that delegate, passes
+/// every other call on, and asks it whether the window may close only once the text is kept. When SwiftUI sets a
+/// delegate again, the guard steps in front of the new one. A window has one guard, which the editors in it hold; it
+/// steps aside when the last of them lets it go.
 @MainActor
 final class EditorWindowGuard: NSObject, NSWindowDelegate {
     /// Tells the person why the window stayed open.
@@ -20,6 +23,7 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
     private var editors: [ObjectIdentifier: () -> [UnsavedText.Registration]] = [:]
     private var flushing: Task<Void, Never>?
     private var approved = false
+    private var watch: NSKeyValueObservation?
 
     /// The guard of `window`, put in place when it has none.
     static func guarding(_ window: NSWindow, unsavedText: UnsavedText) -> EditorWindowGuard {
@@ -29,7 +33,7 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
 
     init(
         window: NSWindow, unsavedText: UnsavedText,
-        close: @escaping @MainActor (NSWindow) -> Void = { $0.performClose(nil) },
+        close: @escaping @MainActor (NSWindow) -> Void = EditorWindowGuard.closeKept,
         tell: @escaping Tell = EditorWindowGuard.alert
     ) {
         self.window = window
@@ -39,11 +43,22 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
         previous = window.delegate
         super.init()
         window.delegate = self
+        watch = window.observe(\.delegate) { [weak self] window, _ in
+            MainActor.assumeIsolated { self?.delegateChanged(in: window) }
+        }
     }
 
     isolated deinit {
+        watch?.invalidate()
         // The window's weak reference to a guard that is going away already reads as nil.
         if let window, window.delegate == nil || window.delegate === self { window.delegate = previous }
+    }
+
+    /// Steps in front of a delegate set after the guard.
+    private func delegateChanged(in window: NSWindow) {
+        guard let delegate = window.delegate, delegate !== self else { return }
+        previous = delegate
+        window.delegate = self
     }
 
     /// Saves the text of `session` before the window closes.
@@ -57,9 +72,10 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if approved { return previous?.windowShouldClose?(sender) != false }
-        guard previous?.windowShouldClose?(sender) != false else { return false }
+        // A window does not close under a sheet, and the sheet may be the guard's own report.
+        guard sender.attachedSheet == nil else { return false }
         let registrations = editors.values.flatMap { $0() }
-        guard !registrations.isEmpty else { return true }
+        guard !registrations.isEmpty else { return previous?.windowShouldClose?(sender) != false }
         guard flushing == nil else { return false }
         flushing = Task { [weak self, weak sender] in
             guard let self else { return }
@@ -88,6 +104,17 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
 
     nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
         previous?.responds(to: selector) == true ? previous : super.forwardingTarget(for: selector)
+    }
+
+    /// Closes `window` once its text is kept, as the person asked.
+    ///
+    /// A window with no close button closes only when asked in code, so the guard asks its delegate and closes it.
+    private static func closeKept(_ window: NSWindow) {
+        guard window.styleMask.contains(.closable) else {
+            if window.delegate?.windowShouldClose?(window) != false { window.close() }
+            return
+        }
+        window.performClose(nil)
     }
 
     private static func alert(_ window: NSWindow, _ report: FlushReport) {

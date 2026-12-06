@@ -13,8 +13,21 @@ struct EditorWindowGuardTests {
     final class Delegate: NSObject, NSWindowDelegate {
         var allowsClose = true
         var resized = 0
-        func windowShouldClose(_ sender: NSWindow) -> Bool { allowsClose }
+        var asked = 0
+        func windowShouldClose(_ sender: NSWindow) -> Bool {
+            asked += 1
+            return allowsClose
+        }
         func windowDidResize(_ notification: Notification) { resized += 1 }
+    }
+
+    /// A window that records how it is closed, and can say it has a sheet attached, without being shown.
+    final class Recording: NSWindow {
+        var closings: [String] = []
+        var attached: NSWindow?
+        override var attachedSheet: NSWindow? { attached }
+        override func performClose(_ sender: Any?) { closings.append("performClose") }
+        override func close() { closings.append("close") }
     }
 
     final class Closes {
@@ -118,6 +131,92 @@ struct EditorWindowGuardTests {
         #expect(!guarding.windowShouldClose(window))
         delegate.allowsClose = true
         #expect(guarding.windowShouldClose(window))
+    }
+
+    @Test func theWindowsOwnDelegateIsAskedOnceWhetherTheWindowMayCloseAfterTheTextIsKept() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let unsaved = UnsavedText()
+        let editor = session(FakeDocument(item()), unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        let window = Self.window()
+        let delegate = Delegate()
+        window.delegate = delegate
+        let closes = Closes()
+        let guarding = Self.guarding(window, unsaved, closes)
+        guarding.add(editor)
+
+        #expect(!guarding.windowShouldClose(window))
+        await guarding.settle()
+
+        #expect(closes.closed == [true])
+        #expect(delegate.asked == 1, "SwiftUI’s own delegate decides once, when the window is about to close.")
+    }
+
+    @Test func aDelegateSetAfterTheGuardStandsBehindIt() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let unsaved = UnsavedText()
+        let editor = session(FakeDocument(item()), unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        let window = Self.window()
+        let closes = Closes()
+        let guarding = Self.guarding(window, unsaved, closes)
+        guarding.add(editor)
+
+        let later = Delegate()
+        later.allowsClose = false
+        window.delegate = later
+
+        #expect(window.delegate === guarding, "The guard stays in front of a delegate SwiftUI sets again.")
+        #expect(!guarding.windowShouldClose(window))
+        await guarding.settle()
+        #expect(closes.closed == [false], "The delegate set later still decides.")
+        #expect(later.asked == 1)
+    }
+
+    @Test func aWindowWithASheetAttachedIsNotClosedAndItsTextIsNotFlushed() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("Typed")
+        let window = Recording(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled, .closable],
+            backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.attached = NSWindow()
+        let guarding = EditorWindowGuard(window: window, unsavedText: unsaved)
+        guarding.add(editor)
+
+        #expect(!guarding.windowShouldClose(window), "A window does not close under a sheet.")
+        await guarding.settle()
+        #expect(window.closings.isEmpty)
+        #expect(document.saves.isEmpty, "The text saves on its pause, as before.")
+    }
+
+    @Test func aWindowWithNoCloseButtonClosesOnceItsTextIsKept() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("Typed")
+        let window = Recording(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let guarding = EditorWindowGuard(window: window, unsavedText: unsaved)
+        guarding.add(editor)
+
+        #expect(!guarding.windowShouldClose(window))
+        await guarding.settle()
+
+        #expect(document.current?.body == "Typed")
+        #expect(window.closings == ["close"], "With no close button to press, the guard closes the window itself.")
     }
 
     @Test func theGuardPassesEveryOtherCallOnAndStepsAsideWhenLetGo() {
