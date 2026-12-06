@@ -1,0 +1,351 @@
+import {
+  InkKitEditor,
+  InkKitError,
+  type CaretState as InkCaret,
+  type FormatCommand as InkFormat,
+  type TableCommand,
+  type WikiLinkReference,
+} from '@withmarfa/inkkit'
+import { askLinks, postToHost, suggestItems, type EditorMessage, type LinkRef } from './bridge'
+import { ItemLinkStatus } from './links'
+
+/** A preview that could not be drawn is a diagnostic for the log, not an error in the person's edit. */
+export function isPreviewDiagnostic(error: Error): boolean {
+  return (
+    error instanceof InkKitError &&
+    (error.code === 'diagram-unavailable' || error.code === 'file-unavailable')
+  )
+}
+
+/** What the app is told of an error InkKit reports through `events.error`. An input the person made (typing, paste,
+ *  drop) that would change folded or not-yet-shown text is refused and dropped by InkKit, which opens the section.
+ *  The error carries what the person typed or pasted (`refused`), so the app is told it and keeps it where the person
+ *  can get it back: the input cannot be replayed. */
+export function hostMessage(error: Error): EditorMessage {
+  if (error instanceof InkKitError && error.code === 'hidden-text')
+    return { type: 'hiddenText', text: error.refused?.markdown ?? error.refused?.text ?? '' }
+  return {
+    type: isPreviewDiagnostic(error) ? 'diagnostic' : 'error',
+    message: error.message,
+  }
+}
+
+/** Runs a command the app sent. A refusal comes back as `{ commandError, message }`, and the app decides what it means.
+ *  Where the command is `retry`, an edit that touched folded or not-yet-shown text (`hidden-text`) is run once more
+ *  after the next paint: InkKit has opened the section by then, so the same edit goes through and the person's change
+ *  is not lost. The first answer is still the refusal, since the retry has no one to answer to. */
+export function guardedCommand<T>(
+  action: () => T,
+  { retry = false }: { retry?: boolean } = {},
+): T | { commandError: string; message: string } {
+  try {
+    return action()
+  } catch (error) {
+    if (error instanceof InkKitError) {
+      if (retry && error.code === 'hidden-text') {
+        requestAnimationFrame(() => requestAnimationFrame(() => guardedCommand(action)))
+      }
+      // InkKit tells only the caller of a refused edit, so the app is told here, where it tells the person.
+      if (error.code === 'preservation') postToHost({ type: 'error', message: error.message })
+      return { commandError: error.code, message: error.message }
+    }
+    throw error
+  }
+}
+
+export type CaretState = InkCaret & {
+  sourceMode: boolean
+  inTable: boolean
+  canUndo: boolean
+  canRedo: boolean
+  generation: number
+  formats: Record<string, boolean>
+  tables: Record<string, boolean>
+}
+export type FormatCommand =
+  | InkFormat
+  | 'heading'
+  | 'table'
+  | 'addRowAbove'
+  | 'addRowBelow'
+  | 'addColumnBefore'
+  | 'addColumnAfter'
+  | 'deleteRow'
+  | 'deleteColumn'
+  | 'alignColumn'
+export interface EditorEvents {
+  changed(text: string, generation: number): void
+  stateChanged(state: CaretState): void
+  openLink(href: string): void
+  copy(text: string): void
+}
+const tables: Partial<Record<FormatCommand, TableCommand>> = {
+  table: 'insert',
+  addRowAbove: 'addRowBefore',
+  addRowBelow: 'addRowAfter',
+  addColumnBefore: 'addColumnBefore',
+  addColumnAfter: 'addColumnAfter',
+  deleteRow: 'deleteRow',
+  deleteColumn: 'deleteColumn',
+}
+
+/** The names of items to offer after `[[`, unless the person has typed past the request. */
+export function wikiSuggest(
+  query: string,
+  context: { documentId: string; signal: AbortSignal },
+): Promise<string[]> {
+  return context.signal.aborted ? Promise.resolve([]) : suggestItems(query, context.documentId)
+}
+
+/** A link as the app tells links apart: the alias is what the link shows beyond its name and heading. */
+export function linkRef(reference: WikiLinkReference): LinkRef {
+  const shown = reference.fragment ? `${reference.target}#${reference.fragment}` : reference.target
+  return {
+    raw: reference.raw,
+    target: reference.target,
+    ...(reference.fragment ? { heading: reference.fragment } : {}),
+    ...(reference.label !== shown ? { alias: reference.label } : {}),
+  }
+}
+
+/** The heading text as a link names it: compared ignoring case and the spacing around and inside it. */
+function headingKey(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/** The app bridge uses only InkKit's public facade; the app keeps the save policy. */
+export class ItemEditor {
+  private engine!: InkKitEditor
+  private generation = 0
+  private item = ''
+  private links!: ItemLinkStatus
+  private reported = ''
+  private original = ''
+  private pendingChanged?: { text: string; generation: number }
+  private replacement = 0
+  private constructor(private events: EditorEvents) {}
+
+  static async mount(root: HTMLElement, events: EditorEvents): Promise<ItemEditor> {
+    const host = new ItemEditor(events)
+    host.links = new ItemLinkStatus(askLinks, (targets) => host.drawLinksAgain(targets))
+    host.engine = await InkKitEditor.mount(
+      root,
+      {
+        changed({ text, generation }) {
+          host.pendingChanged = { text, generation }
+          queueMicrotask(() => host.flushChanges())
+        },
+        commandStateChanged(state) {
+          events.stateChanged({
+            ...state.caret,
+            sourceMode: state.mode === 'source',
+            inTable: !!state.table,
+            canUndo: state.commands.undo,
+            canRedo: state.commands.redo,
+            generation: state.generation,
+            formats: state.commands.format,
+            tables: state.commands.table,
+          })
+        },
+        openLink: events.openLink,
+        copy: events.copy,
+        error(error) {
+          postToHost(hostMessage(error))
+        },
+      },
+      {
+        // No `files` or `images` adapter: an embed or a picture stays the Markdown the item holds, and is saved as
+        // written. Because the wiki link adapter below is set, a link typed in full, such as `[[Note]]`, becomes a
+        // link and is saved as typed.
+        wikiLinks: {
+          // The app matches names against its items; a request the person has typed past is not sent.
+          suggest: wikiSuggest,
+          // The app tells which names no item answers to, and InkKit draws those links as missing.
+          resolve: (reference, context) =>
+            host.links.status(linkRef(reference), context.documentId),
+          // A link to this item's own heading is the page's to follow. Any other names an item, which only the
+          // app can find, so the app opens it. Command-click, or Enter or Space on the focused link, reaches here
+          // with the link's authored `raw` (see `LinkRef`).
+          open(reference, context) {
+            if (!reference.target) {
+              if (reference.fragment) host.revealHeading(reference.fragment)
+              return
+            }
+            postToHost({ type: 'openItemLink', item: context.documentId, ...linkRef(reference) })
+          },
+        },
+        slashMenu: { enabled: true },
+      },
+    )
+    host.engine.setViewport({ scrollContainer: document.body })
+    return host
+  }
+
+  setItem(id: string) {
+    this.item = id
+  }
+
+  /** The app's items changed: which items the links name is asked again. */
+  linksChanged() {
+    this.links.refresh()
+  }
+
+  /** Draws the links to these items again, after the app's answer for them changed. A page with no document yet, or
+   *  one that has ended, draws nothing, and each link it draws later is drawn from the answers held.
+   *  `refreshReferences` changes no text, so this works in a read-only item and during composition. */
+  private drawLinksAgain(targets: string[]) {
+    try {
+      this.engine.refreshReferences(targets)
+    } catch (error) {
+      if (!(error instanceof InkKitError)) throw error
+    }
+  }
+
+  /** Moves to the heading of the item on the page that has this text. Whether there was one. */
+  revealHeading(text: string, expected = this.generation): boolean {
+    const wanted = headingKey(text)
+    const heading = this.engine
+      .headings(expected)
+      .find((entry) => headingKey(entry.text) === wanted)
+    if (!heading) return false
+    this.engine.navigateHeading(heading)
+    // InkKit puts the caret in the heading and leaves the scrolling to ProseMirror's scroll to selection, which is
+    // skipped while the page holds no DOM selection, so the page reveals the caret itself.
+    const snapshot = this.engine.textSnapshot(expected)
+    const at = snapshot.selection.from
+    this.engine.revealTextRange({ snapshotId: snapshot.snapshotId, from: at, to: at })
+    return true
+  }
+
+  private flushChanges() {
+    const pending = this.pendingChanged
+    this.pendingChanged = undefined
+    if (!pending) return
+    if (pending.generation === this.generation) this.reported = pending.text
+    this.events.changed(pending.text, pending.generation)
+  }
+
+  get loadedGeneration() {
+    return this.generation
+  }
+
+  private replace(text: string, generation: number, editable: boolean, reload: boolean) {
+    const request = ++this.replacement
+    const documentId = this.item
+    const apply = () => {
+      if (request !== this.replacement) return
+      try {
+        this.flushChanges()
+        // Text the person typed that was not reported yet goes to the app before the page takes other text.
+        if (this.generation) {
+          const previous = this.snapshot()
+          if (previous.text !== this.reported)
+            this.events.changed(previous.text, previous.generation)
+        }
+        const input = { documentId, generation, format: 'md' as const, text }
+        if (reload) this.engine.reloadDocument(input)
+        else this.engine.loadDocument(input)
+        this.engine.setEditable(editable)
+        this.generation = generation
+        this.reported = text
+        this.original = text
+        if (!reload) window.scrollTo(0, 0)
+      } catch (error) {
+        if (
+          error instanceof InkKitError &&
+          (error.code === 'composition' || error.code === 'operation-pending')
+        ) {
+          setTimeout(apply, 50)
+          return
+        }
+        throw error
+      }
+    }
+    apply()
+  }
+
+  load(text: string, generation: number, editable = true) {
+    this.replace(text, generation, editable, false)
+  }
+
+  reload(text: string, generation: number, editable = true) {
+    this.replace(text, generation, editable, true)
+  }
+
+  setEditable(editable: boolean) {
+    this.engine.setEditable(editable)
+  }
+
+  snapshot(expected = this.generation) {
+    return this.engine.snapshot(expected)
+  }
+
+  /** The text as it now stands, or null when it is the text the page was given: an item opened and left alone has
+   *  nothing to save. */
+  markdown(): string | null {
+    const snapshot = this.snapshot()
+    return snapshot.text === this.original ? null : snapshot.text
+  }
+
+  /** The text not yet reported, or null when the app already has it. */
+  flush(expected = this.generation): string | null {
+    // A later load or reload reported this generation's text before it replaced it.
+    if (expected < this.generation) return null
+    const text = this.snapshot(expected).text
+    if (this.pendingChanged?.generation === expected) this.pendingChanged = undefined
+    if (text === this.reported) return null
+    this.reported = text
+    return text
+  }
+
+  focus() {
+    this.engine.focus()
+  }
+
+  blur(expected = this.generation) {
+    this.engine.blur(expected)
+  }
+
+  /** Native window activation, forwarded to InkKit, which paints the selection from
+   *  `--inkkit-selection-background` and `--inkkit-inactive-selection-background`. This changes no focus, text or
+   *  history. */
+  setHostActive(active: boolean) {
+    this.engine.setHostActive(active)
+  }
+
+  undo(expected = this.generation) {
+    this.engine.undo(expected)
+  }
+
+  redo(expected = this.generation) {
+    this.engine.redo(expected)
+  }
+
+  format(command: FormatCommand, arg?: string | number, expected = this.generation) {
+    const table =
+      command === 'alignColumn'
+        ? ({ left: 'alignLeft', center: 'alignCenter', right: 'alignRight' } as const)[
+            arg as 'left' | 'center' | 'right'
+          ]
+        : tables[command]
+    if (table) return this.engine.table(table, undefined, expected)
+    // Link takes the address to set, and with none takes the link off.
+    if (command === 'link')
+      return this.engine.format(
+        'link',
+        typeof arg === 'string' ? { destination: arg } : undefined,
+        expected,
+      )
+    return this.engine.format(
+      (command === 'heading' ? 'heading' + arg : command) as InkFormat,
+      undefined,
+      expected,
+    )
+  }
+
+  destroy() {
+    this.links.end()
+    this.replacement++
+    return this.engine.destroy()
+  }
+}
