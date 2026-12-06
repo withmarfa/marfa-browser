@@ -59,6 +59,10 @@ public final class WebhooksModel: OwnerDraftHolding {
     public private(set) var conflict: Webhook?
     public private(set) var deliveries: [WebhookDelivery] = []
     public private(set) var deliveriesNext: String?
+    /// The webhook the deliveries and their cursor belong to.
+    public private(set) var deliveriesWebhook: String?
+    private var deliveriesGeneration = 0
+    private var loadingMoreDeliveries = false
 
     /// The webhook being changed, and what the owner typed for it.
     ///
@@ -256,12 +260,24 @@ public final class WebhooksModel: OwnerDraftHolding {
             try await server.updateWebhook(
                 id: webhook.id, version: webhook.version, isActive: isActive, expecting: instance)
         }) {
-        case .success(let saved): replace(saved)
+        case .success(let saved):
+            replace(saved)
+            moveBase(to: saved)
         case .failure(let failure):
             problem = failure
             if failure.isConflict { await readCurrent(webhook.id) }
             await context.askForMore(failure)
         }
+    }
+
+    /// Takes the webhook the Marfa answered a change of the app's own as the edit's base, so the owner's next save sends
+    /// its version and keeps what they typed.
+    private func moveBase(to saved: Webhook) {
+        guard editing == saved.id else { return }
+        let current = WebhookDraft(saved)
+        draft = draft.rebased(from: base, onto: current)
+        base = current
+        baseVersion = saved.version
     }
 
     /// The owner chose to use what the Marfa holds now: their draft gives way to it.
@@ -330,6 +346,7 @@ public final class WebhooksModel: OwnerDraftHolding {
         }) {
         case .success(let created):
             replace(created.webhook)
+            moveBase(to: created.webhook)
             return ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
         case .failure(let failure):
             problem = failure
@@ -344,10 +361,19 @@ public final class WebhooksModel: OwnerDraftHolding {
     public func showDeliveries(of webhook: Webhook) async {
         guard canManage else { return }
         problem = nil
+        deliveriesGeneration += 1
+        let mine = deliveriesGeneration
+        loadingMoreDeliveries = false
+        if deliveriesWebhook != webhook.id {
+            deliveriesWebhook = webhook.id
+            deliveries = []
+            deliveriesNext = nil
+        }
         switch await context.call({ server throws(MarfaError) in
             try await server.webhookDeliveries(id: webhook.id, limit: 25)
         }) {
         case .success(let page):
+            guard mine == deliveriesGeneration else { return }
             deliveries = page.deliveries
             deliveriesNext = page.next
         case .failure(let failure): problem = failure
@@ -355,10 +381,16 @@ public final class WebhooksModel: OwnerDraftHolding {
     }
 
     public func loadMoreDeliveries(of webhook: Webhook) async {
-        guard canManage, let cursor = deliveriesNext else { return }
+        guard canManage, !loadingMoreDeliveries, deliveriesWebhook == webhook.id, let cursor = deliveriesNext else {
+            return
+        }
+        loadingMoreDeliveries = true
+        let mine = deliveriesGeneration
+        defer { if mine == deliveriesGeneration { loadingMoreDeliveries = false } }
         if case .success(let page) = await context.call({ server throws(MarfaError) in
             try await server.webhookDeliveries(id: webhook.id, after: cursor, limit: 25)
         }) {
+            guard mine == deliveriesGeneration else { return }
             deliveries += page.deliveries
             deliveriesNext = page.next
         }

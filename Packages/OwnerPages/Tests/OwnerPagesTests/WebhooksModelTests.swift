@@ -333,4 +333,156 @@ struct WebhooksModelTests {
         await signedWithAKey.reload()
         #expect(signedWithAKey.webhooks.allSatisfy { !signedWithAKey.isOwn($0) })
     }
+
+    @Test func turningSendingOffWhileEditingLetsTheNextSaveThrough() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): return .ok("{\"data\":[\(webhookJSON(version: 3))]}")
+            case ("PATCH", "/webhooks/wh-1"):
+                let body = request.json
+                if body?["active"] != nil, body?["url"] == nil {
+                    return .ok(inactive(webhookJSON(version: 4)))
+                }
+                guard body?["version"] as? Int == 4 else { return .refusal(409, "version_conflict", "changed") }
+                return .ok(inactive(webhookJSON(version: 5, url: "https://example.com/other")))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+        webhooks.beginEditing(webhook)
+        webhooks.draft.url = "https://example.com/other"
+
+        await webhooks.setActive(webhook, to: false)
+        let failure = await webhooks.saveEdit()
+
+        #expect(failure == nil)
+        #expect(webhooks.editing == nil)
+        #expect(webhooks.webhooks.first?.version == 5)
+        let sent = try #require(scripted.writes.last)
+        #expect(sent.json?["version"] as? Int == 4)
+        #expect(sent.json?["active"] as? Bool == false)
+    }
+
+    @Test func replacingTheSecretWhileEditingLetsTheNextSaveThrough() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): return .ok("{\"data\":[\(webhookJSON(version: 3))]}")
+            case ("POST", "/webhooks/wh-1/secret"):
+                return .ok(
+                    String(webhookJSON(version: 4).dropLast()) + ",\"secret\":\"whsec-1234567890abcdef1234567890ab\"}")
+            case ("PATCH", "/webhooks/wh-1"):
+                guard request.json?["version"] as? Int == 4 else { return .refusal(409, "version_conflict", "changed") }
+                return .ok(webhookJSON(version: 5, url: "https://example.com/other"))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+        webhooks.beginEditing(webhook)
+        webhooks.draft.url = "https://example.com/other"
+
+        #expect(await webhooks.replaceSecret(of: webhook) != nil)
+        let failure = await webhooks.saveEdit()
+
+        #expect(failure == nil)
+        #expect(webhooks.webhooks.first?.version == 5)
+    }
+
+    @Test func twoOverlappingLoadsOfDeliveriesAppendOnePage() async throws {
+        let gate = RequestGate()
+        let held = Mutex(false)
+        let scripted = try await ScriptedMarfa.start { request in
+            guard request.path == "/webhooks/wh-1/deliveries" else { return .ok("{\"data\":[\(webhookJSON())]}") }
+            guard request.query.contains("cursor") else { return .ok(deliveryPage(["d1"], next: "c1")) }
+            if !held.withLock({
+                let was = $0
+                $0 = true
+                return was
+            }) {
+                gate.hold()
+            }
+            return .ok(deliveryPage(["d2"], next: nil))
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+        await webhooks.showDeliveries(of: webhook)
+
+        let first = Task { await webhooks.loadMoreDeliveries(of: webhook) }
+        try await gate.waitForArrival()
+        await webhooks.loadMoreDeliveries(of: webhook)
+        gate.open()
+        await first.value
+
+        #expect(webhooks.deliveries.map(\.id) == ["d1", "d2"])
+        #expect(scripted.requests.filter { $0.query.contains("cursor") }.count == 1)
+    }
+
+    @Test func aPageOfDeliveriesThatArrivesAfterAnotherWebhookWasChosenIsDropped() async throws {
+        let gate = RequestGate()
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/webhooks/wh-1/deliveries":
+                guard request.query.contains("cursor") else { return .ok(deliveryPage(["d1"], next: "c1")) }
+                gate.hold()
+                return .ok(deliveryPage(["late"], next: "c2"))
+            case "/webhooks/wh-2/deliveries": return .ok(deliveryPage(["d9"], next: nil, webhook: "wh-2"))
+            default:
+                return .ok("{\"data\":[\(webhookJSON()),\(webhookJSON(id: "wh-2"))]}")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let one = try #require(webhooks.webhooks.first { $0.id == "wh-1" })
+        let two = try #require(webhooks.webhooks.first { $0.id == "wh-2" })
+        await webhooks.showDeliveries(of: one)
+
+        let late = Task { await webhooks.loadMoreDeliveries(of: one) }
+        try await gate.waitForArrival()
+        await webhooks.showDeliveries(of: two)
+        gate.open()
+        await late.value
+
+        #expect(webhooks.deliveries.map(\.id) == ["d9"])
+        #expect(webhooks.deliveriesNext == nil)
+    }
+
+    @Test func theNextPageOfDeliveriesIsNeverReadWithAnotherWebhooksCursor() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.path {
+            case "/webhooks/wh-1/deliveries": return .ok(deliveryPage(["d1"], next: "c1"))
+            default: return .ok("{\"data\":[\(webhookJSON()),\(webhookJSON(id: "wh-2"))]}")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let one = try #require(webhooks.webhooks.first { $0.id == "wh-1" })
+        let two = try #require(webhooks.webhooks.first { $0.id == "wh-2" })
+        await webhooks.showDeliveries(of: one)
+
+        await webhooks.loadMoreDeliveries(of: two)
+
+        #expect(scripted.requests.filter { $0.query.contains("cursor") }.isEmpty)
+        #expect(webhooks.deliveries.map(\.id) == ["d1"])
+    }
+}
+
+private func inactive(_ webhook: String) -> String {
+    webhook.replacingOccurrences(of: "\"active\":true", with: "\"active\":false")
+}
+
+private func deliveryPage(_ ids: [String], next: String?, webhook: String = "wh-1") -> String {
+    let rows = ids.map {
+        #"{"id":"\#($0)","status":"succeeded","webhook_id":"\#(webhook)","event_type":"item.created","status_code":200,"attempt":1,"succeeded":true,"error":null,"created_at":"2026-12-01T10:00:00.000Z"}"#
+    }
+    let cursor = next.map { "\"\($0)\"" } ?? "null"
+    return "{\"data\":[\(rows.joined(separator: ","))],\"next_cursor\":\(cursor)}"
 }

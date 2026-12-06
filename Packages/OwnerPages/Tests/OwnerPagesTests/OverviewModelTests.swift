@@ -124,7 +124,19 @@ struct OwnerPageGateTests {
 
     @Test func anyOneOfSeveralPermissionsOpensAPage() {
         #expect(
-            OwnerPageAccess.of(.housekeeping, connection: .connected, grants: FixedGrants([.configManage])) == .open)
+            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: FixedGrants([.blobsManage])) == .open)
+        #expect(
+            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: FixedGrants([.instanceRead])) == .open)
+    }
+
+    @Test func housekeepingAndFileStorageStayShutWithConfigManageAlone() {
+        let held = FixedGrants([.configManage])
+        #expect(
+            OwnerPageAccess.of(.housekeeping, connection: .connected, grants: held) == .needsPermission(.instanceRead))
+        #expect(
+            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: held) == .needsPermission(.blobsManage))
+        #expect(
+            OwnerPageAccess.of(.housekeeping, connection: .connected, grants: FixedGrants([.instanceRead])) == .open)
     }
 
     @Test func grantsThatAreNotKnownOpenThePage() {

@@ -28,6 +28,7 @@ public final class FileStoresModel {
     }
 
     public func reload() async {
+        problem = nil
         if canManage {
             if stores == nil { load = .loading }
             switch await context.call({ server throws(MarfaError) in try await server.blobStores() }) {
@@ -43,10 +44,13 @@ public final class FileStoresModel {
                 orphans = read
             }
         }
-        let usageRead = usageAllowance.isAllowed ? await readUsage() : nil
-        if case .success(let read)? = usageRead {
+        guard usageAllowance.isAllowed else { return }
+        switch await readUsage() {
+        case .success(let read):
             usage = read
             if !canManage { load = .loaded }
+        case .failure(let failure):
+            if canManage { problem = failure } else { load = .failed(failure) }
         }
     }
 }

@@ -81,7 +81,7 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
 These protect a person's text. Every change is held to them.
 
 - **Never drop or silently overwrite text.** A write that cannot be kept where it was meant goes where the person can get
-  it back, and the person is told. A save that fails returns the text to its caller; it never discards it.
+  it back, and the person is told. A save that fails returns the text to its caller; it never discards it. The one exception is a connector secret or a password: the app clears it even when the save fails, and never keeps it.
 - **An item's Markdown is held byte for byte** and is never rewritten unless the person edits it. Do not normalize line
   endings, trim whitespace, change the Unicode form or re-serialize the text on read, display, copy or save.
 - **Every text field that writes Marfa data registers with `UnsavedText`** when it appears and unregisters when it goes.
