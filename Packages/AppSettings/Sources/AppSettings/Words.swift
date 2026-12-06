@@ -81,7 +81,7 @@ enum Words {
     static var themeLight: String { String(localized: "Light", bundle: .module) }
     static var themeDark: String { String(localized: "Dark", bundle: .module) }
     static var appIcon: String { String(localized: "App icon", bundle: .module) }
-    static var appIconNote: String { String(localized: "In the Dock.", bundle: .module) }
+    static var appIconNote: String { String(localized: "Changes the icon in the Dock while Marfa Browser is open.", bundle: .module) }
     static var formatting: String { String(localized: "Formatting", bundle: .module) }
     static var showFormattingBar: String { String(localized: "Show the formatting bar", bundle: .module) }
     static var showFormattingBarNote: String {
