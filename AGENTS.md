@@ -94,11 +94,18 @@ a dependency between two feature packages. When a package needs something from a
   text as it is now and the person has been told, which only a flush whose report the person sees (a quit, a window
   closing, a sign-out) does.
 - Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent. Flushing one field
-  never cancels the other's pending save. Text that could not be saved goes to a file, and its field stays registered
-  with `UnsavedText` after its editor goes, until a flush whose report the person sees has said where the text is. A
-  window that holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it
+  never cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
+  already holds is still saved. Text that could not be saved goes to a file, and its field stays registered with
+  `UnsavedText` after its editor goes, until a flush whose report the person sees has said where the text is. A stopped
+  session sends nothing: it no longer hears of newer versions, so a save from it could write over text saved since. A
+  move to another item that is cancelled while the editor leaves makes no editor.
+- A window that holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it
   cannot be kept. The guard stands in front of SwiftUI's own window delegate, steps in front of a delegate SwiftUI sets
-  again, and asks that delegate whether the window may close only once the text is kept.
+  again, and asks that delegate whether the window may close only once the text is kept. SwiftUI's
+  `dismissalConfirmationDialog` cannot do this: it decides at the moment of the close, and any action but cancel lets the
+  window close as soon as the action returns, so it cannot wait for a save or keep the window open when the save fails.
+  A window closed in code without asking its delegate still stops its editors, which keep their text as leaving an item
+  does.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes

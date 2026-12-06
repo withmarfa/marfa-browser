@@ -295,7 +295,8 @@ struct EditorSessionKeepingTests {
         let readsBefore = document.reads
         document.readPause = .milliseconds(300)
         let saving = Task { await editor.save() }
-        #expect(await eventually { document.reads > readsBefore }, "The save became a copy, and the item is read again.")
+        #expect(
+            await eventually { document.reads > readsBefore }, "The save became a copy, and the item is read again.")
         editor.bodyEdited("Mine and more")
         await saving.value
 
