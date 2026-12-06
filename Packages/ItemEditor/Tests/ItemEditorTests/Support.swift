@@ -37,6 +37,8 @@ final class FakeDocument: ItemDocument, Sendable {
         var answer = Answer.server
         var sizeLimit: Int?
         var pause: Duration?
+        var readPause: Duration?
+        var reads = 0
         var otherWriterAfterSave: String?
         var updates: [AsyncStream<ItemText>.Continuation] = []
         var settlements: [AsyncStream<SaveSettlement>.Continuation] = []
@@ -78,6 +80,15 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.pause = newValue } }
     }
 
+    /// How long a read takes to answer, after it has taken the item.
+    var readPause: Duration? {
+        get { state.withLock { $0.readPause } }
+        set { state.withLock { $0.readPause = newValue } }
+    }
+
+    /// How many reads have started.
+    var reads: Int { state.withLock { $0.reads } }
+
     /// A body another writer saves just after the next save that applies, before that save answers.
     var otherWriterAfterSave: String? {
         get { state.withLock { $0.otherWriterAfterSave } }
@@ -85,7 +96,12 @@ final class FakeDocument: ItemDocument, Sendable {
     }
 
     func read() async throws -> ItemText? {
-        state.withLock { $0.deleted ? nil : $0.current }
+        let (item, pause) = state.withLock { state in
+            state.reads += 1
+            return (state.deleted ? nil : state.current, state.readPause)
+        }
+        if let pause { try? await Task.sleep(for: pause) }
+        return item
     }
 
     func updates() -> AsyncStream<ItemText> {

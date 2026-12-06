@@ -816,6 +816,12 @@ public final class EditorSession {
             return
         }
         let current = try? await document.read()
+        // Text typed while the item was read is held as if it had been typed before the answer.
+        guard same(draft(part), text) else {
+            states[part]?.copy = copyID
+            holdForCopy(part)
+            return
+        }
         states[part]?.copy = nil
         guard let current else { return }
         var after = states[part, default: State()]

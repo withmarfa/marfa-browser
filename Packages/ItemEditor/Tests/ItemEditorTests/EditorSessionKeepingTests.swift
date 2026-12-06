@@ -281,6 +281,33 @@ struct EditorSessionKeepingTests {
         #expect(document.current?.body == "Written elsewhere, and on")
     }
 
+    @Test func textTypedWhileTheItemIsReadAfterACopyIsHeldAndNeverReplaced() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        document.change(body: "Theirs", tell: false)
+        editor.bodyEdited("Mine")
+        let readsBefore = document.reads
+        document.readPause = .milliseconds(300)
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.reads > readsBefore }, "The save became a copy, and the item is read again.")
+        editor.bodyEdited("Mine and more")
+        await saving.value
+
+        #expect(document.copies["copy-1"]?.body == "Mine")
+        #expect(editor.body == "Mine and more", "The text typed during the read stays in the editor.")
+        #expect(page.shown.last != "Theirs")
+        #expect(editor.holdsTextOfACopy)
+        #expect(scratch.texts == ["Mine and more"], "The text typed during the read is in a file.")
+        #expect(document.current?.body == "Theirs")
+        #expect(await unsaved.flushAll().canProceed)
+    }
+
     @Test func textTypedBehindAQueuedSaveGoesOnItsOwnSoTheCoreCanSendItToACopy() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
