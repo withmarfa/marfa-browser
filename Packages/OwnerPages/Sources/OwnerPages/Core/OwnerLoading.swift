@@ -48,7 +48,9 @@ extension OwnerContext {
 struct DraftSlot {
     private var registration: UnsavedText.Registration?
 
-    /// Registers `holder`. Registering again while registered does nothing, so the list never holds it twice.
+    /// Registers `holder`.
+    ///
+    /// Registering again while registered does nothing, so the list never holds it twice.
     mutating func register(_ name: String, holder: some OwnerDraftHolding, in context: OwnerContext) {
         guard registration == nil else { return }
         registration = context.register(name, holder: holder)

@@ -19,6 +19,10 @@ private func settingsJSON(tokenSet: Bool) -> String {
     """
 }
 
+private func mappingJSON(version: Int, target: String = "user.issue") -> String {
+    "{\"version\":\(version),\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"\(target)\"}}}"
+}
+
 @MainActor
 private func model(_ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything) throws -> ConnectorModel
 {
@@ -195,7 +199,12 @@ struct ConnectorModelTests {
             switch (request.method, request.path) {
             case ("GET", "/plugins/github/connector"): .ok(control)
             case ("GET", "/plugins/github/connector/mapping"):
-                .ok("{\"version\":\(reads.withLock { $0 += 1; return $0 } == 1 ? 3 : 4),\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"user.issue\"}}}")
+                .ok(
+                    mappingJSON(
+                        version: reads.withLock { read in
+                            read += 1
+                            return read == 1 ? 3 : 4
+                        }))
             case ("PUT", "/plugins/github/connector/mapping"):
                 request.json?["version"] as? Int == 4
                     ? .ok("{\"version\":5,\"rewrites\":[],\"kinds\":{\"issue\":{\"target_type\":\"user.mine\"}}}")
@@ -253,7 +262,9 @@ struct ConnectorModelTests {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("POST", "/plugins/github/connector/sign-in"):
-                .ok(#"{"id":"si-1","url":"https://github.com/login/oauth?state=SECRET-STATE","expires_at":"2026-12-06T12:00:00.000Z"}"#)
+                .ok(
+                    #"{"id":"si-1","url":"https://github.com/login/oauth?state=SECRET-STATE","expires_at":"2026-12-06T12:00:00.000Z"}"#
+                )
             default: .refusal(404, "not_found")
             }
         }

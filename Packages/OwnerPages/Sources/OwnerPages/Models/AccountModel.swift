@@ -24,7 +24,9 @@ public final class AccountModel: OwnerDraftHolding {
     public var nameDraft = ""
     public var usernameDraft = ""
     public var emailDraft = ""
-    /// The passwords the owner types. Both leave the model once they are sent, whatever the Marfa answers.
+    /// The passwords the owner types.
+    ///
+    /// Both leave the model once they are sent, whatever the Marfa answers.
     public var currentPasswordDraft = ""
     public var newPasswordDraft = ""
 

@@ -54,7 +54,9 @@ public final class SourcesModel: OwnerDraftHolding {
         nameBase = ""
     }
 
-    /// Whether the owner typed a new name that is not saved. A name they left alone follows the Marfa.
+    /// Whether the owner typed a new name that is not saved.
+    ///
+    /// A name they left alone follows the Marfa.
     public var hasUnsavedDraft: Bool {
         guard editing != nil else { return false }
         let name = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -48,7 +48,9 @@ public struct NewKeyDraft: Hashable, Sendable {
     ///
     /// Empty means the key holds none of them.
     public var permissions: Set<KeyPermission> = []
-    /// What the key reaches. A family left empty reaches nothing in it.
+    /// What the key reaches.
+    ///
+    /// A family left empty reaches nothing in it.
     public var reach = KeyReach()
     public var tier: KeyTier = .library
     public var expiresAt: Date?

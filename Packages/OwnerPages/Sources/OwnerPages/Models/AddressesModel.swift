@@ -57,8 +57,10 @@ public final class AddressesModel: OwnerDraftHolding {
 
     public func unregisterDrafts() { slot.unregister(from: context) }
 
+    /// Answers that an address change is not made, before the app quits.
+    ///
     /// An address change is never made behind the owner's back: it is checked and shown to them first, and moving the
-    /// sign-in address asks them to confirm it is them. Before the app quits this answers that the change is not made.
+    /// sign-in address asks them to confirm it is them.
     public func saveDraft() async -> OwnerFailure? {
         guard hasUnsavedDraft else { return nil }
         return .rejected(

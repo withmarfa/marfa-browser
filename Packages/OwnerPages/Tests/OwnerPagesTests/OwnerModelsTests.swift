@@ -8,7 +8,9 @@ import Testing
 @testable import OwnerPages
 
 private struct NoTypes: OwnerTypeSource {
-    func itemTypes() async throws -> [ItemType] { throw MarfaError.forbidden(code: "forbidden", message: "no", server: nil) }
+    func itemTypes() async throws -> [ItemType] {
+        throw MarfaError.forbidden(code: "forbidden", message: "no", server: nil)
+    }
 }
 
 private struct NoCatalog: PluginCatalog {

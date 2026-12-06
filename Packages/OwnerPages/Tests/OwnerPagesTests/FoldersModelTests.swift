@@ -7,7 +7,10 @@ import Testing
 
 /// Folders this Mac keeps, which records what it was asked to do.
 private final class Kept: OwnerFolders {
-    enum Call: Hashable { case remove(String), revoke(String) }
+    enum Call: Hashable {
+        case remove(String)
+        case revoke(String)
+    }
 
     private let calls = Mutex<[Call]>([])
     private let listed: [ListedFolder]
@@ -31,7 +34,8 @@ private final class Kept: OwnerFolders {
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct FoldersModelTests {
-    private let notes = ListedFolder(directory: URL(filePath: "/tmp/Notes", directoryHint: .isDirectory), folderId: "f-1")
+    private let notes = ListedFolder(
+        directory: URL(filePath: "/tmp/Notes", directoryHint: .isDirectory), folderId: "f-1")
 
     private func model(_ kept: Kept, _ scripted: ScriptedMarfa) throws -> FoldersModel {
         FoldersModel(

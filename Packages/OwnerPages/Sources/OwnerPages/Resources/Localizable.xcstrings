@@ -122,6 +122,17 @@
         }
       }
     },
+    "Choose at least one event to send." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one event to send."
+          }
+        }
+      }
+    },
     "Choose where backups go first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose where backups go first."
+          }
+        }
+      }
+    },
+    "Confirm it’s you to do this. Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm it’s you to do this. Nothing was changed."
           }
         }
       }
@@ -155,6 +177,17 @@
         }
       }
     },
+    "Enter the whole address the webhook sends to." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the whole address the webhook sends to."
+          }
+        }
+      }
+    },
     "It can’t move from its present state to that one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,6 +195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It can’t move from its present state to that one."
+          }
+        }
+      }
+    },
+    "It changed somewhere else, so this was not done. Nothing was overwritten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It changed somewhere else, so this was not done. Nothing was overwritten."
           }
         }
       }
@@ -562,6 +606,17 @@
         }
       }
     },
+    "The address change isn’t made yet. Check it and make it, or discard it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address change isn’t made yet. Check it and make it, or discard it first."
+          }
+        }
+      }
+    },
     "The app isn’t allowed to change link types." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -789,6 +844,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The new address couldn’t be checked. Nothing was changed."
+          }
+        }
+      }
+    },
+    "The new key isn’t made yet. Make it or discard it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new key isn’t made yet. Make it or discard it first."
+          }
+        }
+      }
+    },
+    "The new webhook isn’t made yet. Make it or discard it first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new webhook isn’t made yet. Make it or discard it first."
           }
         }
       }

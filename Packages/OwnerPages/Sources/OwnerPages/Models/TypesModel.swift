@@ -188,8 +188,9 @@ public struct TypeTextDraft: Hashable, Sendable {
     /// Whether the owner changed any word from what the draft started with.
     public var hasChanges: Bool { words != base }
 
-    /// Takes the Marfa's current type as the new start. A word the owner did not touch takes its current value; a word the
-    /// owner changed stays as typed.
+    /// Takes the Marfa's current type as the new start.
+    ///
+    /// A word the owner did not touch takes its current value; a word the owner changed stays as typed.
     mutating func rebase(onto type: ItemType) {
         let current = TypeWords(type)
         if label == base.label { label = current.label }
@@ -346,7 +347,9 @@ public final class TypesModel: OwnerDraftHolding {
 
     public func unregisterDrafts() { slot.unregister(from: context) }
 
-    /// Saves every changed word of every type. A draft the owner did not change is never saved.
+    /// Saves every changed word of every type.
+    ///
+    /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits.
     ///
     /// The drafts of a refused save stay as typed.
     public func saveDraft() async -> OwnerFailure? {

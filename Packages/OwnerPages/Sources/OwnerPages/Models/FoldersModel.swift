@@ -34,7 +34,6 @@ public struct SyncedFolders: OwnerFolders {
     public func revoke(folder id: String) async throws { _ = try await copy.revokeFolder(id) }
 }
 
-
 /// One synced folder: where it is on this Mac and which folder of the Marfa it follows.
 public struct SyncedFolder: Hashable, Sendable, Identifiable {
     public let listed: ListedFolder
@@ -102,7 +101,9 @@ public final class FoldersModel {
         }
     }
 
-    /// Revokes the folder in the Marfa, so no device keeps it in step any more. Its items and where they were placed stay.
+    /// Revokes the folder in the Marfa, so no device keeps it in step any more.
+    ///
+    /// Its items and where they were placed stay.
     ///
     /// It answers whether the Marfa revoked it.
     @discardableResult
@@ -120,7 +121,9 @@ public final class FoldersModel {
         }
     }
 
-    /// Takes the folder off this Mac only. It stays in the Marfa, and other devices keep it in step.
+    /// Takes the folder off this Mac only.
+    ///
+    /// It stays in the Marfa, and other devices keep it in step.
     ///
     /// It answers whether the folder came off this Mac.
     @discardableResult

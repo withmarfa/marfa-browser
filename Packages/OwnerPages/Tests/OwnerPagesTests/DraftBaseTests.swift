@@ -53,7 +53,8 @@ struct DraftBaseTests {
         await addresses.reload()
         addresses.signInDraft = "https://new.example.com"
         held.withLock {
-            $0 = config(signIn: "https://marfa.example.com", addresses: ["https://a.example.com", "https://b.example.com"])
+            $0 = config(
+                signIn: "https://marfa.example.com", addresses: ["https://a.example.com", "https://b.example.com"])
         }
         await addresses.reload()
 
