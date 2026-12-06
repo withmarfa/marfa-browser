@@ -68,7 +68,8 @@ xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests'
 
 A Release build asks for the address of a Marfa and signs in with your browser. It asks for the owner's access, so that
 the app can look after your whole Marfa. The browser returns to the app through the `com.withmarfa.browser` URL scheme.
-The app also opens `marfa://` links.
+The app also opens `marfa://` links. A link opens in the browser window you used last, even when an item window is in
+front, and opens one new browser window only when none is open.
 
 Signing out never drops a change. The app saves every text field first, then looks for changes your Marfa has not taken.
 If there are any, it asks what to do with them and says how many of each kind there are. You can send the ones still
