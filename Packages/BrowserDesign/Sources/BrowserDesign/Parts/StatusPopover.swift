@@ -27,27 +27,30 @@ public struct RefusedChange: Identifiable, Sendable {
     public var reason: String
     public var icon: String?
     public var family: TypeFamily
+    /// What the More menu offers, in order. With none, the row has no menu.
+    public var actions: [RefusedAction]
 
-    public init(id: String, name: String, reason: String, icon: String?, family: TypeFamily) {
+    public init(
+        id: String, name: String, reason: String, icon: String?, family: TypeFamily, actions: [RefusedAction] = []
+    ) {
         self.id = id
         self.name = name
         self.reason = reason
         self.icon = icon
         self.family = family
+        self.actions = actions
     }
 }
 
-/// What can be done with a change Marfa did not take.
-public enum RefusedAction: Sendable, CaseIterable {
-    case sendAgain, remove, showCopy
+/// One thing a person can do with a change Marfa did not take, as an item of its More menu.
+public struct RefusedAction: Identifiable, Sendable {
+    public var id: String
+    /// The item's name in the menu.
+    public var title: String
 
-    /// The action's name in the menu.
-    public var name: Words {
-        switch self {
-        case .sendAgain: .sendAgain
-        case .remove: .remove
-        case .showCopy: .showCopy
-        }
+    public init(id: String, title: String) {
+        self.id = id
+        self.title = title
     }
 }
 
@@ -98,7 +101,7 @@ public struct StatusPopover: View {
     private let progress: CatchUpProgress?
     private let refusedHeading: Text?
     private let refused: [RefusedChange]
-    private let onRefused: @MainActor (RefusedChange.ID, RefusedAction) -> Void
+    private let onRefused: @MainActor (RefusedChange.ID, RefusedAction.ID) -> Void
     private let waitingHeading: Text?
     private let waiting: [WaitingChange]
     private let actions: [StatusAction]
@@ -112,7 +115,7 @@ public struct StatusPopover: View {
     ///   - progress: The first catch-up, if it is under way.
     ///   - refusedHeading: The heading over the changes Marfa did not take.
     ///   - refused: The changes Marfa did not take.
-    ///   - onRefused: What a person chose for one of them.
+    ///   - onRefused: The ID of the action a person chose from a change's More menu.
     ///   - waitingHeading: The heading over what waits, such as `Words.changesWaiting(3)`.
     ///   - waiting: The changes that wait.
     ///   - actions: The foot's small buttons, such as Try Again.
@@ -120,7 +123,7 @@ public struct StatusPopover: View {
     public init(
         title: Text, detail: Text? = nil, progress: CatchUpProgress? = nil, refusedHeading: Text? = nil,
         refused: [RefusedChange] = [],
-        onRefused: @escaping @MainActor (RefusedChange.ID, RefusedAction) -> Void = {
+        onRefused: @escaping @MainActor (RefusedChange.ID, RefusedAction.ID) -> Void = {
             _, _ in
         }, waitingHeading: Text? = nil, waiting: [WaitingChange] = [], actions: [StatusAction] = [], note: Text? = nil
     ) {
@@ -236,9 +239,11 @@ public struct StatusPopover: View {
                     .foregroundStyle(DesignColor.needsYou)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            IconMenu(.more, .more, size: .small, iconSize: PartSize.smallIcon) {
-                ForEach(RefusedAction.allCases, id: \.self) { action in
-                    Button(action.name.string) { onRefused(change.id, action) }
+            if !change.actions.isEmpty {
+                IconMenu(.more, .more, size: .small, iconSize: PartSize.smallIcon) {
+                    ForEach(change.actions) { action in
+                        Button(action.title) { onRefused(change.id, action.id) }
+                    }
                 }
             }
         }
@@ -288,7 +293,8 @@ struct StatusPopoverGallery: View {
                         RefusedChange(
                             id: "1", name: "Monstera on the landing",
                             reason: String(localized: Words.notAcceptedRequired("Species")),
-                            icon: "lucide:sticky-note", family: .gold),
+                            icon: "lucide:sticky-note", family: .gold,
+                            actions: [RefusedAction(id: "open", title: "Open Item")]),
                         RefusedChange(
                             id: "2", name: "Lisbon in May: what we decided",
                             reason: Words.changedElsewhere.string, icon: "lucide:sticky-note",
