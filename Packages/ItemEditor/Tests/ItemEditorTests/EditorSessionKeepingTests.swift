@@ -180,6 +180,7 @@ struct EditorSessionKeepingTests {
         _ = await editor.flush(.body)
         let first = try #require(editor.notices.first { $0.kind == .refused }?.file)
 
+        editor.bodyEdited("AB")
         page.held = .failed("The page did not answer.")
         _ = await editor.flush(.body)
 
@@ -190,6 +191,7 @@ struct EditorSessionKeepingTests {
         #expect(notice.message.contains(file.path))
         #expect(!notice.message.contains(first.path))
         #expect(scratch.files == [file])
+        #expect(scratch.texts == ["AB"])
     }
 
     @Test func aNoticeFollowsItsTextWhenItsFileIsWrittenAgain() async throws {
@@ -202,13 +204,16 @@ struct EditorSessionKeepingTests {
         editor.bodyEdited("A")
         _ = await editor.flush(.body)
         let first = try #require(editor.notices.first?.file)
-        try FileManager.default.removeItem(at: first)
+        // Changed outside the app, so the file no longer holds the text and its name stays taken.
+        try Data("changed".utf8).write(to: first)
 
         #expect(await editor.flush(.body) == .kept)
 
         let file = try #require(editor.notices.first?.file)
+        #expect(file != first)
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(editor.notices.first?.message.contains(file.path) == true)
+        #expect(editor.notices.first?.message.contains(first.path) == false)
         #expect(scratch.texts == ["A"])
     }
 

@@ -30,6 +30,25 @@ struct EditorSessionLeavingTests {
         #expect(unsaved.count == 0)
     }
 
+    @Test func textThatReachesTheSessionAfterItStoppedStaysRegisteredUntilItIsSaved() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        await editor.stop()
+        #expect(unsaved.count == 0)
+
+        // A report the page sent before it was let go.
+        editor.bodyEdited("Arrived late")
+
+        #expect(unsaved.count == 1)
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(document.current?.body == "Arrived late")
+        #expect(unsaved.count == 0)
+    }
+
     @Test func flushingOnePartLeavesTheOtherPartsPendingSaveInPlace() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
