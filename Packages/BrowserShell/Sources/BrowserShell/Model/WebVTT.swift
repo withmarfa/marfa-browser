@@ -46,29 +46,61 @@ enum WebVTT {
             }
         }
         finish()
-        return cues
+        return Self.inOrder(cues)
     }
+
+    /// The cues by start time, so ``current(in:at:)`` can search them.
+    ///
+    /// A file nearly always gives them that way.
+    private static func inOrder(_ cues: [TranscriptCue]) -> [TranscriptCue] {
+        guard !zip(cues, cues.dropFirst()).allSatisfy({ $0.start <= $1.start }) else { return cues }
+        let sorted = cues.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }
+        return sorted.enumerated().map { index, entry in
+            TranscriptCue(id: index, start: entry.element.start, end: entry.element.end, text: entry.element.text)
+        }
+    }
+
+    /// How many cues before the last one to start ``current(in:at:)`` looks at when that one has ended.
+    private static let overlapReach = 8
 
     /// The cue being said at `time`, or `nil` between cues and outside them.
     ///
-    /// Where cues overlap, it is the one that started last.
+    /// `cues` are by start time, as ``cues(in:)`` gives them. Where cues overlap, it is the one that started last and
+    /// has not ended.
     static func current(in cues: [TranscriptCue], at time: Double) -> Int? {
-        cues.lastIndex { $0.start <= time && time < $0.end }
+        var low = 0
+        var high = cues.count
+        while low < high {
+            let middle = (low + high) / 2
+            if cues[middle].start <= time { low = middle + 1 } else { high = middle }
+        }
+        for index in stride(from: low - 1, through: max(low - overlapReach, 0), by: -1) where time < cues[index].end {
+            return index
+        }
+        return nil
     }
 
     /// A time as `mm:ss.ttt` or `hh:mm:ss.ttt`, in seconds; a comma may stand for the point.
+    ///
+    /// Every part is ASCII digits, and the seconds may carry one point and its digits, so `1e3`, `inf` and a sign are
+    /// not times.
     static func seconds(_ text: Substring) -> Double? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2 || parts.count == 3 else { return nil }
-        let seconds = parts[parts.count - 1].replacing(",", with: ".")
-        guard let value = Double(seconds), value >= 0, value.isFinite,
-            parts[..<(parts.count - 1)].allSatisfy({ part in
-                !part.isEmpty && part.allSatisfy(\.isASCII) && part.allSatisfy(\.isNumber)
-            }),
-            let minutes = Double(parts[parts.count - 2]), minutes.isFinite
-        else { return nil }
+        let fields = parts[parts.count - 1].split(
+            omittingEmptySubsequences: false, whereSeparator: { $0 == "." || $0 == "," })
+        guard fields.count <= 2, fields.allSatisfy({ isDigits($0) }) else { return nil }
+        let whole = Double(fields[0]) ?? 0
+        let fraction = fields.count == 2 ? Double("0." + fields[1]) ?? 0 : 0
+        let clock = parts[..<(parts.count - 1)]
+        guard clock.allSatisfy({ isDigits($0) }), let minutes = Double(parts[parts.count - 2]) else { return nil }
         let hours = parts.count == 3 ? Double(parts[0]) ?? 0 : 0
-        return hours * 3600 + minutes * 60 + value
+        let total = hours * 3600 + minutes * 60 + whole + fraction
+        return total.isFinite ? total : nil
+    }
+
+    private static func isDigits(_ text: Substring) -> Bool {
+        !text.isEmpty && text.allSatisfy { $0.isASCII && $0.isNumber }
     }
 
     private static func times(in line: Substring) -> (start: Double, end: Double)? {
@@ -81,20 +113,34 @@ enum WebVTT {
     }
 
     /// A cue's line without its markup, with the character references a cue may hold decoded.
+    ///
+    /// A `<` opens markup only when a letter, `/` or digit follows it and a `>` follows later; otherwise it is the
+    /// character itself, as in `a < b`.
     private static func plain(_ line: Substring) -> String {
         var result = ""
-        var inTag = false
-        for character in line {
-            switch character {
-            case "<": inTag = true
-            case ">" where inTag: inTag = false
-            default: if !inTag { result.append(character) }
+        var index = line.startIndex
+        while index < line.endIndex {
+            let character = line[index]
+            if character == "<", let close = tagEnd(in: line, from: index) {
+                index = line.index(after: close)
+                continue
             }
+            result.append(character)
+            index = line.index(after: index)
         }
         for (reference, character) in references {
             result = result.replacing(reference, with: character)
         }
         return result.replacing("&amp;", with: "&").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Where the tag that starts at `open` ends, or `nil` where what follows `<` is not markup.
+    private static func tagEnd(in line: Substring, from open: Substring.Index) -> Substring.Index? {
+        let next = line.index(after: open)
+        guard next < line.endIndex else { return nil }
+        let first = line[next]
+        guard first.isLetter || first.isNumber || first == "/" else { return nil }
+        return line[next...].firstIndex(of: ">")
     }
 
     private static let references = [

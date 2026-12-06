@@ -13,12 +13,17 @@ final class ItemDetailModel {
 
     /// Reads the detail of one item.
     ///
-    /// A different item first drops what the last one showed.
+    /// A different item first drops what the last one showed. A read of the same item that fails leaves what it showed;
+    /// an item the copy does not hold shows none.
     func load(_ itemID: String, properties: [String], from reader: any ItemReading) async {
         if request?.itemID != itemID { detail = nil }
         request = (itemID, properties)
-        let read = try? await reader.detail(of: itemID, properties: properties)
-        if !Task.isCancelled, request?.itemID == itemID { detail = read }
+        do {
+            let read = try await reader.detail(of: itemID, properties: properties)
+            if !Task.isCancelled, request?.itemID == itemID { detail = read }
+        } catch {
+            // The last answer for this item stays: a read that failed says nothing about the item.
+        }
     }
 
     /// Reads the same item again, after a change the page made.
@@ -33,17 +38,28 @@ final class ItemDetailModel {
 @Observable
 final class TranscriptModel {
     private(set) var cues: [TranscriptCue] = []
+    /// The ID of the cue being said, or `nil` between cues.
+    private(set) var current: Int?
 
     /// Finds the transcript of `recordingID` and reads its cues; none where the recording has no transcript or the
     /// transcript cannot be read.
     func load(_ recordingID: String, reader: any ItemReading, files: any ItemFileAccess) async {
         cues = []
+        current = nil
         guard let transcript = try? await reader.transcriptItem(of: recordingID),
             let url = try? await files.fileCopy(of: transcript)
         else { return }
         defer { ItemFileLoad.remove(url) }
         let read = await Self.cues(in: url)
         if !Task.isCancelled { cues = read }
+    }
+
+    /// Moves the highlighted cue to the one said at `time`.
+    ///
+    /// Nothing changes, and nothing is drawn again, while the same cue goes on.
+    func follow(_ time: Double) {
+        let found = WebVTT.current(in: cues, at: time)
+        if found != current { current = found }
     }
 
     @concurrent private static func cues(in url: URL) async -> [TranscriptCue] {
@@ -73,21 +89,30 @@ final class ConversationModel {
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var itemID: String?
 
-    /// Reads the first page of a conversation's messages.
+    /// Reads a conversation's messages from the first, as many as were shown, or one page for a conversation not yet
+    /// shown.
     ///
-    /// The messages already shown stay until the new page replaces them.
+    /// The messages already shown stay until the new ones replace them, and a reload never cuts the list back to its
+    /// first page.
     func load(_ itemID: String, from reader: any ItemReading) async {
         if self.itemID != itemID {
             self.itemID = itemID
             messages = []
             state = .loading
         }
+        let wanted = messages.count
         do {
-            let page = try await reader.messages(of: itemID, after: nil, limit: Self.pageSize)
+            var read: [ConversationMessage] = []
+            var next: String?
+            repeat {
+                let page = try await reader.messages(of: itemID, after: next, limit: Self.pageSize)
+                read += page.messages
+                next = page.messages.isEmpty ? nil : page.next
+            } while read.count < wanted && next != nil
             guard !Task.isCancelled, self.itemID == itemID else { return }
-            messages = page.messages
-            cursor = page.next
-            hasMore = page.next != nil
+            messages = read
+            cursor = next
+            hasMore = next != nil
             state = .ready
         } catch {
             if !Task.isCancelled, self.itemID == itemID, messages.isEmpty { state = .failed }

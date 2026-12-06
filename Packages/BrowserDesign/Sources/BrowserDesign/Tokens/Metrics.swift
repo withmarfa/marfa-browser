@@ -102,6 +102,8 @@ public enum ColumnWidth {
     public static let tier: CGFloat = 84
     /// A time or a short date, at the row's end.
     public static let time: CGFloat = 64
+    /// A time in a recording, down to `h:mm:ss`, in the callout style.
+    public static let clock: CGFloat = 56
     /// A day and a time, such as when an item went to the bin.
     public static let date: CGFloat = 112
     /// How many a row holds.

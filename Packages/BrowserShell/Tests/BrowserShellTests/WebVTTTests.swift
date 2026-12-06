@@ -77,6 +77,26 @@ struct WebVTTTests {
         #expect(WebVTT.cues(in: text).first?.text == "Tom & me <3")
     }
 
+    @Test func aLessThanThatOpensNoMarkupIsKept() {
+        func words(_ line: String) -> String? {
+            WebVTT.cues(in: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n\(line)\n").first?.text
+        }
+        #expect(words("if a < b then") == "if a < b then")
+        #expect(words("2 <3 you") == "2 <3 you")
+        #expect(words("a <b and no end") == "a <b and no end")
+        #expect(words("<c.loud>Hi</c> there") == "Hi there")
+        #expect(words("<00:00:01.500>Hi") == "Hi")
+    }
+
+    @Test func aTimeIsAsciiDigitsWithOneOptionalPoint() {
+        #expect(WebVTT.seconds("00:01.500") == 1.5)
+        #expect(WebVTT.seconds("01:02:03,250") == 3723.25)
+        #expect(WebVTT.seconds("00:07") == 7)
+        for bad in ["00:1e3", "00:inf", "00:nan", "00:+1", "00:-1", "00:01.5.5", "00:01.", "00:.5", "00:0x1", "00:١٢"] {
+            #expect(WebVTT.seconds(Substring(bad)) == nil, "\(bad)")
+        }
+    }
+
     @Test func aCueWithBrokenTimesOrNoWordsIsLeftOut() {
         let text = """
             WEBVTT
@@ -111,5 +131,21 @@ struct WebVTTTests {
         let cues = WebVTT.cues(in: text)
         #expect(WebVTT.current(in: cues, at: 2.5) == 1)
         #expect(WebVTT.current(in: cues, at: 4) == 0)
+    }
+
+    @Test func cuesGivenOutOfOrderAreKeptByStartTimeWithTheirOwnIDs() {
+        let text = "WEBVTT\n\n00:00:05.000 --> 00:00:06.000\nLate\n\n00:00:01.000 --> 00:00:02.000\nEarly\n"
+        let cues = WebVTT.cues(in: text)
+        #expect(cues.map(\.text) == ["Early", "Late"])
+        #expect(cues.map(\.id) == [0, 1])
+        #expect(WebVTT.current(in: cues, at: 5.5) == 1)
+    }
+
+    @Test func theCurrentCueIsFoundAmongThousandsAndBeforeTheFirstIsNone() {
+        let cues = (0..<5000).map { TranscriptCue(id: $0, start: Double($0) * 2, end: Double($0) * 2 + 1.5, text: "x") }
+        #expect(WebVTT.current(in: cues, at: 7000.5) == 3500)
+        #expect(WebVTT.current(in: cues, at: 7001.7) == nil)
+        #expect(WebVTT.current(in: cues, at: -1) == nil)
+        #expect(WebVTT.current(in: [], at: 3) == nil)
     }
 }

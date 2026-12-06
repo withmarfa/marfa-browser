@@ -98,8 +98,10 @@ public struct ItemWindowView: View {
             setTier: { tier in Task { _ = await backend.apply(.setTier(tier), to: [id]) } },
             setArchived: { archived in Task { _ = await backend.apply(archived ? .archive : .unarchive, to: [id]) } },
             setFavourite: { on in
-                _ = await backend.apply(
-                    on ? .addTag(ItemDetail.favouriteTag) : .removeTag(ItemDetail.favouriteTag), to: [id])
+                let tag = ItemDetail.favouriteTag
+                let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [id])
+                if let first = result.failures.first { notice = first.reason }
+                return result.failures.isEmpty
             },
             openItem: nil,
             copyLink: {

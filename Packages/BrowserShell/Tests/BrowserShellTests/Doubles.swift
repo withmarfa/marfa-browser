@@ -118,11 +118,11 @@ final class FakeBackend: ShellBackend {
     var searched: [String] = []
     var created: [String] = []
     var detail: ItemDetail?
+    var detailFails = false
     var detailAsked: [(id: String, properties: [String])] = []
     var transcriptID: String?
     var messagePages: [String?: MessagePage] = [:]
     var messagesFail = false
-    var held: [HeldChange] = []
 
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { [] }
@@ -227,6 +227,7 @@ final class FakeBackend: ShellBackend {
 
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? {
         detailAsked.append((itemID, properties))
+        if detailFails { throw FakeFailure() }
         return detail
     }
 
@@ -236,8 +237,6 @@ final class FakeBackend: ShellBackend {
         if messagesFail { throw FakeFailure() }
         return messagePages[cursor] ?? MessagePage(messages: [])
     }
-
-    func heldChanges() async throws -> [HeldChange] { held }
 }
 
 struct FakeFailure: Error {}

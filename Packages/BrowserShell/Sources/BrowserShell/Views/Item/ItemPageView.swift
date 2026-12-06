@@ -27,12 +27,16 @@ struct ItemPageView: View {
     @Binding var panelShown: Bool
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
+    /// The star's new state while the change to it is being made, shown at once and taken back if the change fails.
+    @State private var favouriteInFlight: Bool?
 
     /// What a new read of the item's detail follows: the item, and the row changing under it.
     private struct DetailKey: Hashable {
         var itemID: String
         var type: String?
         var updated: Date?
+        /// A tag change moves no time, so the tags are part of the key.
+        var tags: [String]
     }
 
     var body: some View {
@@ -46,11 +50,17 @@ struct ItemPageView: View {
             page(status)
         }
         .modifier(PanelPlacement(isFloating: besideList, isShown: $panelShown) { panel })
-        .task(id: DetailKey(itemID: watcher.itemID, type: watcher.row?.type, updated: watcher.row?.updated)) {
+        .task(id: detailKey) {
             guard let row = watcher.row else { return }
             let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
-            await detail.load(row.id, properties: ItemProperties.names(for: lineage), from: context.reader)
+            let names = ItemProperties.names(for: lineage) + ItemFileFacts.names(for: lineage)
+            await detail.load(row.id, properties: names, from: context.reader)
         }
+    }
+
+    private var detailKey: DetailKey {
+        let row = watcher.row
+        return DetailKey(itemID: watcher.itemID, type: row?.type, updated: row?.updated, tags: row?.tags ?? [])
     }
 
     // MARK: Bar
@@ -60,10 +70,11 @@ struct ItemPageView: View {
         let holdsFile = ItemPageKind.holdsFile(type: row.type, in: context.types)
         let actions = context.actions
         let togglePanel: @MainActor () -> Void = { panelShown.toggle() }
-        let isFavourite = detail.detail?.isFavourite
+        let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
+        let isFavourite = favouriteInFlight ?? detail.detail?.isFavourite
         return ItemBar(
             name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), isFavourite: isFavourite ?? false,
-            panelIsShown: panelShown, onFavourite: isFavourite.map { current in { toggleFavourite(from: current) } },
+            panelIsShown: panelShown, onFavourite: isFavourite == nil ? nil : toggleStar,
             onPanel: togglePanel,
             onClose: besideList ? actions.close : nil
         ) {
@@ -94,13 +105,18 @@ struct ItemPageView: View {
         }
     }
 
-    /// Adds the item to the favourites or takes it out, then reads its tags again.
-    private func toggleFavourite(from current: Bool) {
+    /// Adds the item to the favourites or takes it out, as the star stands now, then reads its tags again.
+    ///
+    /// A click while the last change is still being made does nothing.
+    private func toggleFavourite() {
+        guard favouriteInFlight == nil, let current = detail.detail?.isFavourite else { return }
         let reader = context.reader
         let setFavourite = context.actions.setFavourite
+        favouriteInFlight = !current
         Task {
-            await setFavourite(!current)
+            _ = await setFavourite(!current)
             await detail.reload(from: reader)
+            favouriteInFlight = nil
         }
     }
 
@@ -170,9 +186,10 @@ struct ItemPageView: View {
 
     @ViewBuilder private var panel: some View {
         if let row = watcher.row {
+            let facts = ItemFileFacts.facts(properties: detail.detail?.properties ?? [:], pages: fileFacts.pages)
             ItemPanelContents(
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
-                detail: detail.detail, fileFacts: fileFacts.facts, setTier: context.actions.setTier,
+                detail: detail.detail, fileFacts: facts, setTier: context.actions.setTier,
                 openItem: context.actions.openItem)
         }
     }

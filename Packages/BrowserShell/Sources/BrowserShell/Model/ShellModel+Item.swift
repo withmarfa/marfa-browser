@@ -6,21 +6,23 @@ import Marfa
 ///
 /// Every closure goes through the paths the shell already has to the data layer.
 struct ItemPageActions {
-    var close: () -> Void
-    var putBack: () -> Void
-    var setTier: (Tier) -> Void
-    var setArchived: (Bool) -> Void
-    /// Adds the favourite tag to the item or takes it off, and returns once the change has been made.
-    var setFavourite: (Bool) async -> Void
+    var close: @MainActor @Sendable () -> Void
+    var putBack: @MainActor @Sendable () -> Void
+    var setTier: @MainActor @Sendable (Tier) -> Void
+    var setArchived: @MainActor @Sendable (Bool) -> Void
+    /// Adds the favourite tag to the item or takes it off, and returns whether the change was made.
+    ///
+    /// A failure is already said to the person.
+    var setFavourite: @MainActor @Sendable (Bool) async -> Bool
     /// Opens another item from the panel, or `nil` where the page has no way to.
-    var openItem: ((String) -> Void)?
-    var copyLink: () -> Void
+    var openItem: (@MainActor @Sendable (String) -> Void)?
+    var copyLink: @MainActor @Sendable () -> Void
     /// What the Share menu hands to another app, or `nil` while the item has no link.
     var shareLink: URL?
     /// `nil` where the page is already a window of its own.
-    var openInWindow: (() -> Void)?
+    var openInWindow: (@MainActor @Sendable () -> Void)?
     /// `nil` where the page cannot ask the question that deleting asks.
-    var moveToBin: (() -> Void)?
+    var moveToBin: (@MainActor @Sendable () -> Void)?
 }
 
 extension ItemPageActions {
@@ -34,6 +36,17 @@ extension ItemPageActions {
 }
 
 extension ShellModel {
+    /// Adds the favourite tag to an item or takes it off.
+    ///
+    /// Only a failure is said: the star showing the change is the answer.
+    func setFavourite(_ on: Bool, of id: String) async -> Bool {
+        let tag = ItemDetail.favouriteTag
+        let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [id])
+        guard let first = result.failures.first else { return true }
+        showProblem(Words.failure(first.reason, count: 1, of: 1))
+        return false
+    }
+
     /// The actions for the open item `id`, whatever the list has selected.
     func itemActions(for id: String) -> ItemPageActions {
         ItemPageActions(
@@ -41,9 +54,7 @@ extension ShellModel {
             putBack: { [self] in Task { await apply(.restore, to: [id]) } },
             setTier: { [self] tier in Task { await apply(.setTier(tier), to: [id]) } },
             setArchived: { [self] archived in Task { await apply(archived ? .archive : .unarchive, to: [id]) } },
-            setFavourite: { [self] on in
-                await apply(on ? .addTag(ItemDetail.favouriteTag) : .removeTag(ItemDetail.favouriteTag), to: [id])
-            },
+            setFavourite: { [self] on in await setFavourite(on, of: id) },
             openItem: { [self] other in open(other) },
             copyLink: { [self] in
                 if ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) {

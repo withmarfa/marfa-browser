@@ -82,24 +82,30 @@ struct ItemDetailTests {
 
     // MARK: File facts
 
-    @Test func fileFactsShowOnlyWhatTheFileGave() {
-        let none = ItemFileFacts.facts(of: FileMeasure())
-        #expect(none.isEmpty)
-        let some = ItemFileFacts.facts(of: FileMeasure(bytes: 2048, pages: 3, width: 640, height: 480, seconds: 75))
+    @Test func fileFactsShowOnlyWhatTheItemHolds() {
+        #expect(ItemFileFacts.facts(properties: [:], pages: nil).isEmpty)
+        let held: JSONObject = ["size_bytes": 2048, "width": 640, "height": 480, "duration": 75.5]
+        let some = ItemFileFacts.facts(properties: held, pages: 3)
         #expect(some.map(\.label) == [ItemWords.size, ItemWords.pages, ItemWords.dimensions, ItemWords.length])
         #expect(some.last?.value == "1:15")
         #expect(some[2].value == ItemWords.dimensions(width: 640, height: 480))
     }
 
-    @Test func fileFactsLeaveOutZeroPagesAndZeroLength() {
-        let some = ItemFileFacts.facts(of: FileMeasure(bytes: 10, pages: 0, width: 0, height: 5, seconds: 0))
+    @Test func fileFactsLeaveOutZeroPagesZeroLengthAndHalfADimension() {
+        let held: JSONObject = ["size_bytes": 10, "width": 0, "height": 5, "duration": 0]
+        let some = ItemFileFacts.facts(properties: held, pages: 0)
         #expect(some.map(\.label) == [ItemWords.size])
+        #expect(ItemFileFacts.facts(properties: ["width": 5], pages: nil).isEmpty)
     }
 
-    @Test func measuringAFileThatIsNotThereGivesNothing() async {
+    @Test func aFilesPropertiesAreReadOnlyForTypesThatAreFiles() {
+        #expect(ItemFileFacts.names(for: ["core.file.audio", "core.file"]).contains("duration"))
+        #expect(ItemFileFacts.names(for: ["core.note"]).isEmpty)
+    }
+
+    @Test func countingTheCopyOfAFileThatIsNotThereGivesNothing() async {
         let missing = FileManager.default.temporaryDirectory.appending(path: "none-\(UUID().uuidString).pdf")
-        let measure = await ItemFileFacts.measure(missing, kind: .pdf)
-        #expect(measure == FileMeasure())
+        #expect(await ItemFileFacts.pageCount(of: missing) == nil)
     }
 
     @Test func clockSurvivesAnUnreadableLength() {
@@ -157,6 +163,18 @@ struct ItemDetailTests {
         #expect(backend.detailAsked.last?.properties == ["status"])
     }
 
+    @Test func aFailedReadOfTheSameItemKeepsWhatWasShown() async {
+        let backend = FakeBackend()
+        backend.detail = ItemDetail(tags: ["trip"])
+        let model = ItemDetailModel()
+        await model.load("a", properties: [], from: backend)
+        backend.detailFails = true
+        await model.reload(from: backend)
+        #expect(model.detail?.tags == ["trip"])
+        await model.load("b", properties: [], from: backend)
+        #expect(model.detail == nil)
+    }
+
     @Test func aDifferentItemDropsTheLastItemsDetailAndAnItemNotHereHasNone() async {
         let backend = FakeBackend()
         backend.detail = ItemDetail(tags: ["trip"])
@@ -179,6 +197,35 @@ struct ItemDetailTests {
         await model.more(from: backend)
         #expect(model.messages.map(\.id) == ["1", "2"])
         #expect(!model.hasMore)
+    }
+
+    @Test func aReloadKeepsAsManyMessagesAsWereShown() async {
+        let backend = FakeBackend()
+        let size = ConversationModel.pageSize
+        func page(_ range: Range<Int>, next: String?) -> MessagePage {
+            let messages = range.map { ConversationMessage(id: "\($0)", author: "Ana", text: "m", sentAt: nil) }
+            return MessagePage(messages: messages, next: next)
+        }
+        backend.messagePages = [nil: page(0..<size, next: "c1"), "c1": page(size..<(2 * size), next: nil)]
+        let model = ConversationModel()
+        await model.load("conv", from: backend)
+        await model.more(from: backend)
+        #expect(model.messages.count == 2 * size)
+        await model.load("conv", from: backend)
+        #expect(model.messages.count == 2 * size)
+        #expect(!model.hasMore)
+    }
+
+    @Test func aReloadThatFailsLeavesTheMessagesShown() async {
+        let backend = FakeBackend()
+        let message = ConversationMessage(id: "1", author: "Ana", text: "Hi", sentAt: nil)
+        backend.messagePages = [nil: MessagePage(messages: [message])]
+        let model = ConversationModel()
+        await model.load("conv", from: backend)
+        backend.messagesFail = true
+        await model.load("conv", from: backend)
+        #expect(model.state == .ready)
+        #expect(model.messages.count == 1)
     }
 
     @Test func aConversationThatCannotBeReadSaysSo() async {
@@ -218,11 +265,22 @@ struct ItemDetailTests {
     @Test func theStarAddsAndTakesOffTheFavouriteTagThroughTheExistingActions() async {
         let rig = Rig()
         let actions = rig.model.itemActions(for: "a")
-        await actions.setFavourite(true)
-        await actions.setFavourite(false)
+        #expect(await actions.setFavourite(true))
+        #expect(await actions.setFavourite(false))
         #expect(rig.backend.applied.count == 2)
         #expect(rig.backend.applied[0].0 == .addTag("favorite"))
         #expect(rig.backend.applied[1].0 == .removeTag("favorite"))
         #expect(rig.backend.applied[0].1 == ["a"])
+    }
+
+    @Test func aFailedStarSaysSoAndASuccessfulOneSaysNothing() async {
+        let rig = Rig()
+        rig.backend.failing = ["a"]
+        let actions = rig.model.itemActions(for: "a")
+        #expect(await actions.setFavourite(true) == false)
+        #expect(rig.model.notice?.kind == .problem)
+        let quiet = Rig()
+        #expect(await quiet.model.itemActions(for: "b").setFavourite(true))
+        #expect(quiet.model.notice == nil)
     }
 }

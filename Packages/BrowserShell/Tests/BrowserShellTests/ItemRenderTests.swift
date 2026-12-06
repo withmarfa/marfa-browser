@@ -176,7 +176,7 @@ import enum Marfa.ItemState
                 })
         })
         let actions = ItemPageActions(
-            close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in },
+            close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
             openItem: { _ in },
             copyLink: {}, openInWindow: {}, moveToBin: {})
         let view = ItemPageHarness(

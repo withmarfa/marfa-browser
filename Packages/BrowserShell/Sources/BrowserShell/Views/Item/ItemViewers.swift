@@ -315,6 +315,8 @@ final class Playback {
     private(set) var duration: Double = 0
     private(set) var failed = false
     let player: AVPlayer
+    /// Called with the time at each tick, for what follows the recording without reading ``time`` in a view.
+    @ObservationIgnored var onTick: (@MainActor (Double) -> Void)?
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var status: NSKeyValueObservation?
     @ObservationIgnored private var ended: (any NSObjectProtocol)?
@@ -354,6 +356,7 @@ final class Playback {
 
     private func tick(_ cmTime: CMTime) {
         time = cmTime.seconds.isFinite ? cmTime.seconds : 0
+        onTick?(time)
         if let seconds = player.currentItem?.duration.seconds, seconds.isFinite { duration = seconds }
     }
 
@@ -455,7 +458,7 @@ struct AudioViewer: View {
                                 .textStyle(.callout)
                                 .foregroundStyle(DesignColor.textSecondary)
                                 .padding(.top, Spacing.step6)
-                            TranscriptList(cues: transcript.cues, time: playback.time)
+                            TranscriptList(transcript: transcript)
                         }
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -465,41 +468,66 @@ struct AudioViewer: View {
                 ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: url) { playback = Playback(url: url) }
+        .task(id: url) {
+            let made = Playback(url: url)
+            made.onTick = { [transcript] time in transcript.follow(time) }
+            playback = made
+        }
         .task(id: itemID) { await transcript.load(itemID, reader: reader, files: files) }
     }
 }
 
-/// The lines of a recording's transcript, with the one being played marked.
+/// The lines of a recording's transcript, with the one being played as a filled row.
+///
+/// The list reads only the cues, so it is drawn again when they arrive and not at each tick of the recording.
 struct TranscriptList: View {
-    let cues: [TranscriptCue]
-    let time: Double
+    let transcript: TranscriptModel
 
     var body: some View {
+        let cues = transcript.cues
         if !cues.isEmpty {
-            let current = WebVTT.current(in: cues, at: time)
-            VStack(alignment: .leading, spacing: Spacing.step8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: ItemWords.transcript)
                     .textStyle(.headline)
                     .padding(.top, Spacing.step24)
-                ForEach(cues) { cue in
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.step12) {
-                        Text(verbatim: Playback.clock(cue.start))
-                            .textStyle(.callout)
-                            .monospacedDigit()
-                            .foregroundStyle(DesignColor.textSecondary)
-                            .frame(width: 48, alignment: .trailing)
-                        Text(verbatim: cue.text)
-                            .textStyle(.body)
-                            .fontWeight(cue.id == current ? .semibold : .regular)
-                            .foregroundStyle(cue.id == current ? DesignColor.text : DesignColor.textSecondary)
+                    .padding(.bottom, Spacing.step8)
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(cues) { cue in
+                        TranscriptRow(cue: cue, transcript: transcript)
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(cue.id == current ? .isSelected : [])
                 }
             }
             .padding(.bottom, Spacing.step24)
         }
+    }
+}
+
+/// One line of the transcript.
+///
+/// It is the only view that reads which cue is current, so a new cue draws two rows.
+struct TranscriptRow: View {
+    let cue: TranscriptCue
+    let transcript: TranscriptModel
+
+    var body: some View {
+        let isCurrent = transcript.current == cue.id
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.step12) {
+            Text(verbatim: Playback.clock(cue.start))
+                .textStyle(.callout)
+                .monospacedDigit()
+                .foregroundStyle(DesignColor.textSecondary)
+                .frame(width: ColumnWidth.clock, alignment: .leading)
+            Text(verbatim: cue.text)
+                .textStyle(.body)
+                .foregroundStyle(DesignColor.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, Spacing.step8)
+        .padding(.horizontal, Spacing.textEdge)
+        .background(isCurrent ? DesignColor.current : .clear, in: .rect(cornerRadius: Radius.row))
+        .padding(.horizontal, -Spacing.textEdge)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
 

@@ -17,7 +17,7 @@ struct ItemPanelContents: View {
     let fileFacts: [ItemFact]
     let setTier: (Tier) -> Void
     /// Opens a linked item, or `nil` where this page cannot.
-    let openItem: ((String) -> Void)?
+    let openItem: (@MainActor @Sendable (String) -> Void)?
 
     var body: some View {
         if let choice = placeChoice {
@@ -32,7 +32,7 @@ struct ItemPanelContents: View {
             let groups = Self.linkGroups(detail.links, types: types)
             if !groups.isEmpty {
                 PanelSection(DesignWords.links, count: detail.links.reduce(0) { $0 + $1.items.count + $1.more }) {
-                    PanelLinks(groups, onOpen: openItem.map { open in { id in open(id) } })
+                    PanelLinks(groups, onOpen: openItem)
                 }
             }
             if !detail.shownTags.isEmpty {

@@ -1,78 +1,55 @@
-import AVFoundation
 import Foundation
-import ImageIO
+import Marfa
 import Observation
 import PDFKit
 
-/// What reading a file itself says about it.
-///
-/// A field is `nil` where the file does not say.
-struct FileMeasure: Equatable, Sendable {
-    var bytes: Int64?
-    var pages: Int?
-    var width: Int?
-    var height: Int?
-    var seconds: Double?
-}
-
-/// The facts of the open item's file, read from the file the viewer shows, for the panel.
-///
-/// The catalog holds no size, page count, dimensions or length for a file, so they are read from the copy the page
-/// already has.
+/// The page count of the open item's PDF, the one file fact the item does not hold, read from the file the viewer shows.
 @MainActor
 @Observable
 final class ItemFileFactsModel {
-    private(set) var facts: [ItemFact] = []
+    private(set) var pages: Int?
 
     func reset() {
-        facts = []
+        pages = nil
     }
 
-    /// Reads `url`, a file the viewer for `kind` shows.
+    /// Reads the page count of `url`, a file the viewer for `kind` shows.
+    ///
+    /// Only a PDF has one.
     func read(_ url: URL, kind: ItemPageKind) async {
-        let measure = await ItemFileFacts.measure(url, kind: kind)
-        if !Task.isCancelled { facts = ItemFileFacts.facts(of: measure) }
+        guard kind == .pdf else { return }
+        let count = await ItemFileFacts.pageCount(of: url)
+        if !Task.isCancelled { pages = count }
     }
 }
 
 enum ItemFileFacts {
-    /// Reads the size of the file and, by what the viewer shows, its pages, its dimensions or its length.
-    @concurrent static func measure(_ url: URL, kind: ItemPageKind) async -> FileMeasure {
-        var measure = FileMeasure()
-        measure.bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init)
-        switch kind {
-        case .pdf:
-            measure.pages = PDFDocument(url: url)?.pageCount
-        case .picture:
-            if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-            {
-                measure.width = properties[kCGImagePropertyPixelWidth] as? Int
-                measure.height = properties[kCGImagePropertyPixelHeight] as? Int
-            }
-        case .audio, .video:
-            let seconds = try? await AVURLAsset(url: url).load(.duration).seconds
-            measure.seconds = seconds.flatMap { $0.isFinite ? $0 : nil }
-        case .standard, .webPage, .conversation:
-            break
-        }
-        return measure
+    /// The properties of a file item that the panel shows.
+    ///
+    /// They are its size and, by its type, its dimensions or its length. The server fills each in from the file.
+    static func names(for lineage: [String]) -> [String] {
+        lineage.contains("core.file") ? ["size_bytes", "width", "height", "duration"] : []
     }
 
-    /// The facts to show for a measure: only those the file gave.
-    static func facts(of measure: FileMeasure) -> [ItemFact] {
+    /// The pages of a PDF, or `nil` where the file is not one that can be read.
+    @concurrent static func pageCount(of url: URL) async -> Int? {
+        PDFDocument(url: url)?.pageCount
+    }
+
+    /// The facts to show: only those the item holds, and the page count of a PDF where it has been read.
+    static func facts(properties: JSONObject, pages: Int?) -> [ItemFact] {
         var facts: [ItemFact] = []
-        if let bytes = measure.bytes {
+        if let bytes = properties["size_bytes"]?.integer, bytes >= 0 {
             facts.append(ItemFact(label: ItemWords.size, value: bytes.formatted(.byteCount(style: .file))))
         }
-        if let pages = measure.pages, pages > 0 {
+        if let pages, pages > 0 {
             facts.append(ItemFact(label: ItemWords.pages, value: pages.formatted()))
         }
-        if let width = measure.width, let height = measure.height, width > 0, height > 0 {
-            let value = ItemWords.dimensions(width: width, height: height)
+        if let width = properties["width"]?.integer, let height = properties["height"]?.integer, width > 0, height > 0 {
+            let value = ItemWords.dimensions(width: Int(clamping: width), height: Int(clamping: height))
             facts.append(ItemFact(label: ItemWords.dimensions, value: value))
         }
-        if let seconds = measure.seconds, seconds > 0 {
+        if let seconds = properties["duration"]?.number, seconds.isFinite, seconds > 0 {
             facts.append(ItemFact(label: ItemWords.length, value: Playback.clock(seconds)))
         }
         return facts

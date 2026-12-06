@@ -113,7 +113,7 @@ struct ItemViewerTests {
     }
 }
 
-@Test func aSavedPageMayLoadOnlyFilesBesideItsOwnCopy() throws {
+@MainActor @Test func aSavedPageMayLoadOnlyFilesBesideItsOwnCopy() throws {
     let file = URL(filePath: "/tmp/Marfa.Browser/Quick Look/42/A1B2/Page (1).html")
     let data = try #require(WebPageViewer.rules(for: file).data(using: .utf8))
     let rules = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: [String: String]]])
