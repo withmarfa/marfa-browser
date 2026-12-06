@@ -36,6 +36,9 @@ A Release build asks for the address of a Marfa and signs in with your browser. 
 the app can look after your whole Marfa. The browser returns to the app through the `com.withmarfa.browser` URL scheme.
 The app also opens `marfa://` links.
 
+Signing out never drops a change. The app saves every text field first, then looks for changes your Marfa has not taken.
+Until the window offers a choice, it sends them once and stays signed in if any are left, so nothing you typed is lost.
+
 ## Releases
 
 A release is a git tag. Pushing a `v*` tag on `main` runs the release workflow, which signs the app with a Developer ID,
