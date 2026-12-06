@@ -79,7 +79,8 @@ a dependency between two feature packages. When a package needs something from a
   showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the newer text.
 - `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`.
-- Every text written to a file is a new file of its own. A flush answers "kept" only when a file holds exactly the text
+- Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
+  that editor's earlier file for the field, and that file is removed once the field's text is saved. A flush answers "kept" only when a file holds exactly the text
   as it is now and the person has been told. Leaving an item writes text that could not be saved to a file, and a field
   whose text is neither saved nor in a file stays registered with `UnsavedText` after its editor goes. A window that
   holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it cannot be kept.

@@ -4,8 +4,8 @@ import Foundation
 /// Keeps text the Marfa did not take in files on this Mac, so the person can get it back if the window or the app goes
 /// before the text is saved.
 ///
-/// Every rescue is a new file, named for the item and the time, and only the person's own account can read it. A file is
-/// removed only when its own text is saved; one rescue never replaces another.
+/// Every rescue is a new file, named for the item and the time, and only the person's own account can read it. This type
+/// never removes a file on its own: ``release(_:)`` removes one when the editor asks.
 public struct TextRescue: Sendable {
     public let directory: URL
 
