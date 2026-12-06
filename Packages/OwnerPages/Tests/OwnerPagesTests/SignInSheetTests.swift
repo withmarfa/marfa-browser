@@ -41,7 +41,8 @@ struct SignInSheetTests {
 
     @Test func aScopeNoOwnerSignInGivesOffersNoSheetAndSaysWhatIsRefused() async throws {
         let asked = Asked()
-        let (keys, scripted) = try await keys(refusingWith: "user.note:write", grants: UnknownGrants(), asked: asked)
+        let ownerSignIn = FixedGrants(Set(OwnerAccess.permissions), scopes: Set(OwnerAccess.scopes))
+        let (keys, scripted) = try await keys(refusingWith: "user.note:write", grants: ownerSignIn, asked: asked)
         defer { scripted.stop() }
 
         await keys.revoke(try #require(keys.keys.first))
@@ -50,6 +51,32 @@ struct SignInSheetTests {
         let failure = try #require(keys.problem)
         #expect(!failure.offersSignIn)
         #expect(failure.message.contains("user.note:write"))
+    }
+
+    @Test func aScopeTheSignInLeftOutOffersTheSheet() async throws {
+        let asked = Asked()
+        let withoutContentWrite = FixedGrants(
+            Set(OwnerAccess.permissions), scopes: Set(OwnerAccess.scopes).subtracting(["content:write"]))
+        let (keys, scripted) = try await keys(
+            refusingWith: "common.ticket:write", grants: withoutContentWrite, asked: asked)
+        defer { scripted.stop() }
+
+        await keys.revoke(try #require(keys.keys.first))
+
+        #expect(asked.all == [[]])
+        #expect(keys.problem == .notPermitted("common.ticket:write"))
+        #expect(keys.problem?.offersSignIn == true)
+    }
+
+    @Test func aScopeRefusedToACredentialThatDoesNotSayWhatItHoldsOffersTheSheet() async throws {
+        let asked = Asked()
+        let (keys, scripted) = try await keys(refusingWith: "common.ticket:write", grants: UnknownGrants(), asked: asked)
+        defer { scripted.stop() }
+
+        await keys.revoke(try #require(keys.keys.first))
+
+        #expect(asked.all == [[]])
+        #expect(keys.problem?.offersSignIn == true)
     }
 
     @Test func aNarrowingTheMarfaCountsAsAWideningOffersNoSheetForAPermissionAlreadyHeld() async throws {

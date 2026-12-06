@@ -121,14 +121,19 @@ public struct OwnerContext {
         .timedOut, .dataNotAllowed, .internationalRoamingOff,
     ]
 
-    /// Tells a missing permission that signing in again could give from one it could not: a scope that is no owner
-    /// permission, or a permission the sign-in already holds.
+    /// Tells a missing permission that signing in again could give from one it could not: a permission the sign-in
+    /// already holds, or a scope that is no owner permission when the sign-in is known to hold every scope an owner
+    /// sign-in asks for.
+    ///
+    /// A scope such as `common.ticket:write` comes from an owner scope such as `content:write`, which the owner may have
+    /// left out, so while that is not known to be held, signing in again may give it.
     func classified(_ failure: OwnerFailure) -> OwnerFailure {
         guard case .notPermitted(let name?) = failure else { return failure }
-        guard let permission = InstancePermission(rawValue: name), grants.grants(permission) != true else {
-            return .notCuredBySignIn(name)
+        if let permission = InstancePermission(rawValue: name) {
+            return grants.grants(permission) == true ? .notCuredBySignIn(name) : failure
         }
-        return failure
+        let holdsOwnerScopes = OwnerAccess.scopes.allSatisfy { grants.holds(scope: $0) == true }
+        return holdsOwnerScopes ? .notCuredBySignIn(name) : failure
     }
 
     /// Asks the owner for what a refused call lacked.
