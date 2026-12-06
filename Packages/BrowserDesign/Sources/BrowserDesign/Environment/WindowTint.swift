@@ -118,6 +118,42 @@ extension EnvironmentValues {
     @Entry public var windowTint: WindowTint = .sky
     /// How the floating parts are drawn, which Settings sets.
     @Entry public var interfaceStyle: InterfaceStyle = .classic
+    /// Stands in for the system's Reduce Transparency setting.
+    ///
+    /// SwiftUI's environment cannot set that setting. Only a render of a part sets this; in the app it is `nil` and
+    /// the system's setting rules.
+    @Entry public var reduceTransparencyOverride: Bool?
+}
+
+/// What a floating part is made of: solid, or Liquid Glass.
+public enum FloatingGround: Sendable, Equatable {
+    case solid
+    case glass
+
+    /// Glass only when the interface style asks for it and Reduce Transparency is off.
+    public static func resolve(style: InterfaceStyle, reduceTransparency: Bool) -> FloatingGround {
+        style == .glass && !reduceTransparency ? .glass : .solid
+    }
+}
+
+/// How the window's toolbar is drawn over the desk.
+public struct ToolbarGround: Sendable, Equatable {
+    /// Whether the toolbar's own background shows.
+    public var visibility: Visibility
+    /// The scheme for the toolbar's words, or `nil` for the window's.
+    public var colorScheme: ColorScheme?
+
+    /// The toolbar for a tint.
+    ///
+    /// The toolbar keeps the tint. A deep tint shows its background so that the words can turn white. With Reduce
+    /// Transparency the background is shown and opaque, so the glass of the toolbar and the scroll edge effect
+    /// lie on the desk's color and not on the page. Increase Contrast changes nothing here: the design draws no
+    /// higher-contrast lines of its own, so the system's apply.
+    public static func resolve(tint: WindowTint, colorScheme: ColorScheme, reduceTransparency: Bool) -> ToolbarGround {
+        let barScheme = tint.barColorScheme(in: colorScheme)
+        return ToolbarGround(
+            visibility: barScheme != nil || reduceTransparency ? .visible : .automatic, colorScheme: barScheme)
+    }
 }
 
 extension View {
@@ -133,12 +169,16 @@ extension View {
 private struct FloatingSurfaceModifier<Surface: InsettableShape>: ViewModifier {
     @Environment(\.interfaceStyle) private var interfaceStyle
     @Environment(\.windowTint) private var windowTint
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
     let shape: Surface
     let shadow: ShadowToken
 
     func body(content: Content) -> some View {
-        switch interfaceStyle {
-        case .classic:
+        switch FloatingGround.resolve(
+            style: interfaceStyle, reduceTransparency: reduceTransparencyOverride ?? systemReduceTransparency)
+        {
+        case .solid:
             content.surface(DesignColor.panel, in: shape, shadow: shadow)
         case .glass:
             content.glassEffect(glass, in: shape)

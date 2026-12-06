@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import BrowserDesign
 import SwiftUI
 import Testing
 
@@ -55,6 +56,38 @@ import enum Marfa.Tier
         try await draw("N7-Empty-List", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme)
     }
 
+    /// A list with a notice and a selection bar floating over it, as the window stacks them, with Reduce Transparency
+    /// and Increase Contrast forced on, in the glass style.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheFloatingBarsUnderAccessibilitySettings(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        for (label, reduce, contrast) in [
+            ("standard", false, ColorSchemeContrast.standard), ("reduce-transparency", true, .standard),
+            ("increase-contrast", false, .increased),
+        ] {
+            let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
+            await rig.model.loadCatalog()
+            rig.model.sync()
+            rig.model.selection.select(only: "a2", at: 2)
+            rig.model.showNotice("Moved 3 items to the bin")
+            if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+            let model = rig.model
+            let view = GlassEffectContainer {
+                PageView(model: model, homeAttention: { AnyView(RenderWorld.notices) })
+                    .safeAreaBar(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
+            }
+            .environment(\.interfaceStyle, .glass)
+            .environment(\.reduceTransparencyOverride, reduce)
+            try write(
+                view, to: folder.appending(path: "L01-Notice-Selection-\(label)-\(name).png"), in: colorScheme,
+                increasedContrast: contrast == .increased)
+            model.dismissNotice()
+        }
+    }
+
     private func draw(
         _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
         colorScheme: ColorScheme, change: (ShellModel) -> Void = { _ in }
@@ -69,12 +102,17 @@ import enum Marfa.Tier
             to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme)
     }
 
-    private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
+    private func write(
+        _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false
+    ) throws {
         let host = NSHostingView(
             rootView: view.frame(width: Self.size.width, height: Self.size.height)
                 .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
                 .environment(\.locale, Locale(identifier: "en_GB")))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        host.appearance = NSAppearance(
+            named: increasedContrast
+                ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+                : (colorScheme == .dark ? .darkAqua : .aqua))
         host.frame = NSRect(origin: .zero, size: Self.size)
         // A window that is never ordered onto the screen, so that the system's own controls draw.
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

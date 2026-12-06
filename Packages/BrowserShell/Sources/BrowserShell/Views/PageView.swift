@@ -55,7 +55,7 @@ struct NoticeBar: View {
             .textStyle(.body)
             .padding(.horizontal, Spacing.statusInset)
             .padding(.vertical, Spacing.step8)
-            .glassEffect(.regular, in: .rect(cornerRadius: Radius.float))
+            .floatingSurface(in: .rect(cornerRadius: Radius.float), shadow: .float)
             .padding(.horizontal, Spacing.step16)
             .padding(.bottom, Spacing.step16)
             .transition(.move(edge: .bottom).combined(with: .opacity))

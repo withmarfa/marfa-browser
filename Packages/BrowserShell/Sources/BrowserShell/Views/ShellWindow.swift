@@ -16,10 +16,13 @@ struct ShellWindow: View {
             SidebarView(model: model)
                 .navigationSplitViewColumnWidth(PartSize.sidebar)
         } detail: {
-            PageView(model: model, homeAttention: homeAttention)
-                .navigationTitle(WindowTitle.text(for: model))
-                .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
-                .toolbar { ShellToolbar(model: model) }
+            // One container for the notice and the list's selection bar, which float over the same page.
+            GlassEffectContainer {
+                PageView(model: model, homeAttention: homeAttention)
+                    .safeAreaBar(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
+            }
+            .navigationTitle(WindowTitle.text(for: model))
+            .toolbar { ShellToolbar(model: model) }
         }
         .searchable(text: $searchText, placement: .toolbar, prompt: Text(DesignWords.search))
         .searchFocused($searchFocused)

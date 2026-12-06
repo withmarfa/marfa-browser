@@ -37,11 +37,35 @@ import Testing
         try write(HomePartsGallery(), to: folder.appending(path: "HomeParts-\(name).png"), in: colorScheme)
     }
 
-    private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
+    /// The floating parts as one glass container, with Reduce Transparency and Increase Contrast forced on.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheGlassPartsUnderAccessibilitySettings(colorScheme: ColorScheme) throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        for (label, reduce, contrast) in [
+            ("standard", false, ColorSchemeContrast.standard), ("reduce-transparency", true, .standard),
+            ("increase-contrast", false, .increased),
+        ] {
+            try write(
+                GlassPartsGallery().environment(\.reduceTransparencyOverride, reduce).environment(
+                    \.interfaceStyle, .glass),
+                to: folder.appending(path: "GlassParts-\(label)-\(name).png"), in: colorScheme,
+                increasedContrast: contrast == .increased)
+        }
+    }
+
+    private func write(
+        _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false
+    ) throws {
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key).environment(
                 \.locale, Locale(identifier: "en_GB")))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        host.appearance = NSAppearance(
+            named: increasedContrast
+                ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+                : (colorScheme == .dark ? .darkAqua : .aqua))
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         // A window that is never ordered onto the screen, so that the system's own controls draw.
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
@@ -50,5 +74,42 @@ import Testing
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+    }
+}
+
+/// A list with a notice and a selection bar floating over it, in one glass container.
+struct GlassPartsGallery: View {
+    var body: some View {
+        GlassEffectContainer {
+            VStack(spacing: Spacing.step8) {
+                ForEach(0..<8, id: \.self) { row in
+                    Text(verbatim: "Row \(row + 1): Packing list for Lisbon")
+                        .textStyle(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, Spacing.step6)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: Spacing.step8) {
+                    SymbolIcon(.check)
+                    Text(verbatim: "Moved 3 items to the bin").textStyle(.body)
+                    Spacer(minLength: 0)
+                    Text(verbatim: "Undo").textStyle(.body)
+                }
+                .padding(.horizontal, Spacing.statusInset)
+                .padding(.vertical, Spacing.step8)
+                .floatingSurface(in: .rect(cornerRadius: Radius.float), shadow: .float)
+                SelectionBar(
+                    count: 3,
+                    actions: [
+                        SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) {},
+                        SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) {},
+                    ],
+                    onDeselect: {})
+            }
+            .padding(Spacing.step16)
+        }
+        .foregroundStyle(DesignColor.text)
+        .frame(width: 560, height: 420)
+        .background(DesignColor.sheet)
     }
 }
