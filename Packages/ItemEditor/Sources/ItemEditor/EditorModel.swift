@@ -45,7 +45,7 @@ final class EditorModel {
                     bundle: .module))
         }
         handlers.openItemLink = { [weak self] item, link in
-            Task { await self?.follow(AuthoredLink(raw: link.raw, target: link.target), in: item) }
+            Task { await self?.follow(AuthoredLink(page: link, in: session.body), in: item) }
         }
         handlers.request = { request in
             switch request {
@@ -54,7 +54,7 @@ final class EditorModel {
             case .resolve(let item, let pageLinks):
                 var answers: [[String: Any]] = []
                 for link in pageLinks {
-                    let answer = await links.answer(for: AuthoredLink(raw: link.raw, target: link.target), in: item)
+                    let answer = await links.answer(for: AuthoredLink(page: link, in: session.body), in: item)
                     answers.append(["missing": answer == .missing])
                 }
                 return ["links": answers]
@@ -93,5 +93,25 @@ final class EditorModel {
     func open(_ item: LinkedItem) {
         linkChoices = []
         navigation.open(item.id)
+    }
+}
+
+extension AuthoredLink {
+    /// A link the page posted, with the text of `body` it stands in: its table when it is in a table cell, else its line.
+    init(page link: PageLink, in body: String) {
+        let lines = body.split(separator: "\n", omittingEmptySubsequences: false)
+        func isRow(_ line: Substring) -> Bool { line.drop { $0 == " " }.hasPrefix("|") }
+        let candidates = lines.indices.filter { lines[$0].contains(link.raw) }
+        guard let at = candidates.first(where: { isRow(lines[$0]) }) ?? candidates.first else {
+            self.init(raw: link.raw, target: link.target)
+            return
+        }
+        var first = at
+        var last = at
+        if isRow(lines[at]) {
+            while first > lines.startIndex, isRow(lines[first - 1]) { first -= 1 }
+            while last < lines.index(before: lines.endIndex), isRow(lines[last + 1]) { last += 1 }
+        }
+        self.init(raw: link.raw, target: link.target, context: lines[first...last].joined(separator: "\n"))
     }
 }

@@ -37,10 +37,9 @@ public struct WorkingCopyLinks: ItemLinkSource {
     }
 
     public func answer(for link: AuthoredLink, in itemID: String) async -> LinkAnswer {
-        // The core reads the link's authored text again: what the page decoded of it is not used, since the page reads
-        // a backslash as an escape and Marfa does not.
-        let parts = linkParts(in: link.raw)
-        guard parts.count == 1, let part = parts.first, part.text == link.raw,
+        // The core reads the link where it stands, since inside a table cell `[[Plan\|Label]]` names `Plan`, and
+        // outside one the backslash is text. What the page made of the target is not used.
+        guard let part = linkParts(in: link.context).first(where: { $0.text == link.raw }),
             let answers = try? await copy.items.linkCandidates(of: [part.target], in: itemID),
             let answer = answers.first
         else { return .choices([]) }

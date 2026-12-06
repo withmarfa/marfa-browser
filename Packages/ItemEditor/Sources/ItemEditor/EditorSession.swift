@@ -42,6 +42,18 @@ public protocol EditorPageDriving: AnyObject {
     func handOver() async -> PageHandOver
 }
 
+/// Whether two texts are the same bytes.
+///
+/// Swift's `==` counts "é" typed as one character and as two as equal, and a text that differs only so is still a
+/// different text to save.
+func same(_ first: String?, _ second: String?) -> Bool {
+    switch (first, second) {
+    case (nil, nil): true
+    case (let first?, let second?): first.utf8.elementsEqual(second.utf8)
+    default: false
+    }
+}
+
 /// The text of one open item and what became of every save of it.
 ///
 /// The session holds the title and the body as the person typed them, and the text the Marfa is known to hold, the text
@@ -102,7 +114,7 @@ public final class EditorSession {
     public private(set) var readOnly = false
     /// The title, as the person has it in the field.
     public var title = "" {
-        didSet { if title != oldValue { textChanged() } }
+        didSet { if !same(title, oldValue) { textChanged() } }
     }
     /// The body, as the page last reported it.
     public private(set) var body = ""
@@ -274,7 +286,7 @@ public final class EditorSession {
 
     private func isUnsaved(_ part: EditorPart) -> Bool {
         let state = states[part, default: State()]
-        return draft(part) != (state.queued ?? state.held)
+        return !same(draft(part), state.queued ?? state.held)
     }
 
     // MARK: Typing
@@ -309,7 +321,7 @@ public final class EditorSession {
         if part == .body, let page {
             switch await page.handOver() {
             case .nothing: break
-            case .text(let text): if text != body { bodyEdited(text) }
+            case .text(let text): if !same(text, body) { bodyEdited(text) }
             case .failed(let reason):
                 let place = keepApart(.body, text: body)
                 return .failed(reason: reason + place)
@@ -322,7 +334,7 @@ public final class EditorSession {
         }
         for _ in 0..<3 where isUnsaved(part) { await save(force: true) }
         var state = states[part, default: State()]
-        if let failed = state.failed, failed == draft(part) {
+        if let failed = state.failed, same(failed, draft(part)) {
             guard state.told else {
                 state.told = true
                 states[part] = state
@@ -381,9 +393,9 @@ public final class EditorSession {
         for part in EditorPart.allCases {
             let state = states[part, default: State()]
             let text = draft(part)
-            guard text != (state.queued ?? state.held) else { continue }
+            guard !same(text, state.queued ?? state.held) else { continue }
             if state.queued != nil, !force { continue }
-            if state.failed == text, !retrying { continue }
+            if same(state.failed, text), !retrying { continue }
             switch part {
             case .title: edit.title = text
             case .body: edit.body = text
@@ -455,10 +467,10 @@ public final class EditorSession {
         var state = states[part, default: State()]
         state.held = text
         if version > state.version { state.version = version }
-        if state.queued == text { state.queued = nil }
-        if state.failed == text { state.failed = nil; state.told = false }
+        if same(state.queued, text) { state.queued = nil }
+        if same(state.failed, text) { state.failed = nil; state.told = false }
         states[part] = state
-        if draft(part) == text { rescue.release(itemID: itemID, part: part.rawValue) }
+        if same(draft(part), text) { rescue.release(itemID: itemID, part: part.rawValue) }
         removeNotices { $0.part == part && $0.canTryAgain && !isUnsaved(part) }
     }
 
@@ -466,11 +478,11 @@ public final class EditorSession {
     /// the item holds now.
     private func keptAsCopy(_ part: EditorPart, _ text: String) async {
         var state = states[part, default: State()]
-        if state.queued == text { state.queued = nil }
-        if state.failed == text { state.failed = nil; state.told = false }
+        if same(state.queued, text) { state.queued = nil }
+        if same(state.failed, text) { state.failed = nil; state.told = false }
         states[part] = state
         rescue.release(itemID: itemID, part: part.rawValue)
-        guard draft(part) == text, let current = try? await document.read() else { return }
+        guard same(draft(part), text), let current = try? await document.read() else { return }
         var after = states[part, default: State()]
         after.held = Self.value(of: part, in: current)
         after.version = current.version
@@ -485,7 +497,7 @@ public final class EditorSession {
     private func keepUnsent(_ edit: DocumentEdit, kind: Notice.Kind, reason: String) {
         for (part, text) in parts(of: edit) {
             var state = states[part, default: State()]
-            if state.queued == text { state.queued = nil }
+            if same(state.queued, text) { state.queued = nil }
             state.failed = text
             state.told = false
             states[part] = state
@@ -521,8 +533,8 @@ public final class EditorSession {
         for part in EditorPart.allCases {
             let incoming = Self.value(of: part, in: text)
             var state = states[part, default: State()]
-            if incoming == state.held || incoming == state.sending { continue }
-            if incoming == draft(part) {
+            if same(incoming, state.held) || same(incoming, state.sending) { continue }
+            if same(incoming, draft(part)) {
                 state.held = incoming
                 state.version = text.version
                 state.failed = nil
