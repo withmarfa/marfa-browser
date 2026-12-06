@@ -309,6 +309,27 @@ struct SignOutTests {
         #expect(isOpen(connection))
     }
 
+    @Test func aWriteThatWaitsOnAWriteThatNeedsAPermissionAndOnOneSetAsideIsDiscarded() throws {
+        let grant = MissingGrant(kind: .type, name: "core.note", level: .write)
+        let queue = [
+            QueuedWrite(
+                id: "needs", kind: .createItem, itemId: "n", idempotencyKey: "k1",
+                verdict: .blocked(reason: .credentialRefused, refusal: Refusal(reason: "forbidden", grant: grant)),
+                queuedAt: "2026-12-06T00:00:00Z"),
+            QueuedWrite(
+                id: "held", kind: .createItem, itemId: "h", idempotencyKey: "k2",
+                verdict: .blocked(reason: .keySpent), queuedAt: "2026-12-06T00:00:01Z"),
+            QueuedWrite(
+                id: "link", kind: .createEdge, itemId: "n", toId: "h", idempotencyKey: "k3",
+                dependsOn: ["needs", "held"], waiting: true, queuedAt: "2026-12-06T00:00:02Z"),
+        ]
+        let question = SignOutQuestion(writes: HeldWrite.unsent(in: queue))
+        // Withdrawing `held` refuses `link`, which then can never go, so Discard Changes takes it.
+        #expect(Set(question.discards.map(\.id)) == ["held", "link"])
+        #expect(
+            question.message.contains("Discard Changes removes 2 changes that will not be sent and keeps the other one"))
+    }
+
     @Test func aWriteRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
         let refusal = Refusal(
@@ -335,9 +356,11 @@ struct SignOutTests {
             HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
             HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
             HeldWrite(id: "w3", itemID: "c", kind: .createItem, standing: .held),
-            HeldWrite(id: "w4", itemID: "c", kind: .updateItem, standing: .waitingOn("w3")),
+            HeldWrite(
+                id: "w4", itemID: "c", kind: .updateItem, standing: .waitingOn("w3"), own: .waiting, dependsOn: ["w3"]),
             HeldWrite(id: "w5", itemID: "d", kind: .updateItem, standing: .needsPermission(grant)),
-            HeldWrite(id: "w6", itemID: "d", kind: .addTag, standing: .waitingOn("w5")),
+            HeldWrite(
+                id: "w6", itemID: "d", kind: .addTag, standing: .waitingOn("w5"), own: .waiting, dependsOn: ["w5"]),
         ])
         #expect(question.choices == [.sendFirst, .keepCopy, .discard, .stay])
         #expect(question.discards.map(\.id) == ["w2", "w3", "w4"])

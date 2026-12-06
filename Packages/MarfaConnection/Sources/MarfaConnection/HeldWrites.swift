@@ -33,12 +33,22 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
     public let itemID: String?
     public let kind: WriteKind
     public let standing: Standing
+    /// Where the write stands by its own answer alone, whatever it waits on.
+    public let own: Standing
+    /// The writes this one cannot go without.
+    public let dependsOn: [String]
 
-    public init(id: String, itemID: String?, kind: WriteKind, standing: Standing) {
+    /// - Parameter own: Where the write stands by its own answer alone; `nil` takes `standing`.
+    public init(
+        id: String, itemID: String?, kind: WriteKind, standing: Standing, own: Standing? = nil,
+        dependsOn: [String] = []
+    ) {
         self.id = id
         self.itemID = itemID
         self.kind = kind
         self.standing = standing
+        self.own = own ?? standing
+        self.dependsOn = dependsOn
     }
 
     /// The writes in `queue` that the Marfa has not taken, each standing as the queue around it decides.
@@ -68,7 +78,8 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
         return unsent.map { write in
             HeldWrite(
                 id: write.id, itemID: write.itemId, kind: write.kind,
-                standing: resolved(write.id, []) ?? standing(of: write))
+                standing: resolved(write.id, []) ?? standing(of: write), own: standing(of: write),
+                dependsOn: write.dependsOn)
         }
     }
 
@@ -110,22 +121,35 @@ public struct SignOutQuestion: Sendable, Hashable {
     /// The writes that will not be sent as they are.
     public var neverSends: [HeldWrite] { writes.filter { !$0.standing.willSend } }
 
-    /// The writes Discard Changes takes out: those the Marfa refused, those the copy set aside, and those that cannot
-    /// go without one of them.
+    /// The writes Discard Changes takes out, counted by what the copy does when asked.
     ///
-    /// A write that needs a permission stays, since the copy cannot take it out, and so does a write waiting on it.
+    /// Withdrawing a write the copy set aside refuses every write that waits on it and has no answer yet or is held,
+    /// directly or through another such write, whatever else it also waits on. A refused write is then taken out unless
+    /// a write that stays unanswered or held still waits on it, which the copy does not allow. A write that needs a
+    /// permission stays, since the copy cannot take it out, and so does a write that waits only on writes that stay.
     public var discards: [HeldWrite] {
-        let removable = Set(writes.filter { Self.isRemovable($0.standing) }.map(\.id))
-        return writes.filter { write in
-            if case .waitingOn(let root) = write.standing { return removable.contains(root) }
-            return removable.contains(write.id)
+        let known = Dictionary(writes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var waiters: [String: [String]] = [:]
+        for write in writes {
+            for waited in write.dependsOn { waiters[waited, default: []].append(write.id) }
         }
-    }
-
-    private static func isRemovable(_ standing: HeldWrite.Standing) -> Bool {
-        switch standing {
-        case .refused, .held: true
-        case .waiting, .waitingForSignIn, .needsPermission, .waitingOn: false
+        let withdrawn = Set(writes.filter { $0.own == .held }.map(\.id))
+        var refused = Set(writes.filter { $0.own == .refused }.map(\.id))
+        var reached = Array(withdrawn)
+        var seen = withdrawn
+        while let id = reached.popLast() {
+            for waiter in waiters[id] ?? [] where !seen.contains(waiter) {
+                guard let write = known[waiter], write.own != .refused else { continue }
+                seen.insert(waiter)
+                reached.append(waiter)
+                if !withdrawn.contains(waiter) { refused.insert(waiter) }
+            }
+        }
+        let staying = Set(known.keys).subtracting(withdrawn).subtracting(refused)
+        return writes.filter { write in
+            if withdrawn.contains(write.id) { return true }
+            guard refused.contains(write.id) else { return false }
+            return (waiters[write.id] ?? []).allSatisfy { !staying.contains($0) }
         }
     }
 
