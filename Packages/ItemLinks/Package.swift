@@ -17,6 +17,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
         ),
         .testTarget(

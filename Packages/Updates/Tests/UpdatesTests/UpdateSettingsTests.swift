@@ -38,4 +38,22 @@ struct UpdateSettingsTests {
         let updater = AppUpdater(defaults: defaults, startingUpdater: false)
         #expect(updater.result == .unknown)
     }
+
+    @Test func onlyAFoundUpdateNamesAVersion() {
+        #expect(AppUpdater.Result.available(version: "0.2").availableVersion == "0.2")
+        #expect(AppUpdater.Result.upToDate.availableVersion == nil)
+        #expect(AppUpdater.Result.unknown.availableVersion == nil)
+    }
+
+    @MainActor
+    @Test func theBetaChoiceIsKeptOnThisMacForTheNextCheck() {
+        let name = "updates-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let updater = AppUpdater(defaults: defaults, startingUpdater: false)
+        #expect(!updater.betaVersions)
+        updater.betaVersions = true
+        #expect(defaults.bool(forKey: UpdateSettings.betaKey))
+        #expect(AppUpdater(defaults: defaults, startingUpdater: false).betaVersions)
+    }
 }

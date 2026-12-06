@@ -3,6 +3,13 @@ import Foundation
 import Marfa
 
 extension ShellModel {
+    /// What the command list draws: the commands and places, each command with the shortcut it has now.
+    var commandList: CommandListModel {
+        CommandListModel(
+            catalog: services.commands, types: types, views: savedViews, tags: tags,
+            isEnabled: { isEnabled($0) }, shortcut: services.shortcut)
+    }
+
     /// Whether the command can run now.
     ///
     /// A menu item or a command list entry that cannot run is dimmed, never hidden.

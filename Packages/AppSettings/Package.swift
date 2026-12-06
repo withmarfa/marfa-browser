@@ -18,6 +18,7 @@ let package = Package(
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "ItemLinks", package: "ItemLinks"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: [.swiftLanguageMode(.v6), .treatAllWarnings(as: .error)]
         ),
         .testTarget(

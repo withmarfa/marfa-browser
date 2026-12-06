@@ -13,12 +13,25 @@ public final class AppUpdater {
         case unknown
         case upToDate
         case available(version: String)
+
+        /// The version the last check found, if it found one.
+        public var availableVersion: String? {
+            if case .available(let version) = self { version } else { nil }
+        }
     }
 
     /// Whether a check may start now, which is not so while one runs.
     public private(set) var canCheckForUpdates = false
     /// What the last check in this run found.
     public private(set) var result = Result.unknown
+    /// The version the last check found, if it found one.
+    public var availableVersion: String? { result.availableVersion }
+    /// Whether the person is offered beta versions as well as releases.
+    ///
+    /// It stays on this Mac, and the next check applies it.
+    public var betaVersions: Bool {
+        didSet { defaults.set(betaVersions, forKey: UpdateSettings.betaKey) }
+    }
     /// When the updater last asked the feed, if it has.
     public var lastCheckDate: Date? { controller.updater.lastUpdateCheckDate }
     /// Whether the updater looks by itself, once a day.
@@ -27,6 +40,7 @@ public final class AppUpdater {
     }
 
     private let controller: SPUStandardUpdaterController
+    private let defaults: UserDefaults
     private let channels: Channels
     private var observation: NSKeyValueObservation?
 
@@ -44,6 +58,8 @@ public final class AppUpdater {
             startingUpdater: startingUpdater, updaterDelegate: channels, userDriverDelegate: nil)
         self.channels = channels
         self.controller = controller
+        self.defaults = defaults
+        betaVersions = defaults.bool(forKey: UpdateSettings.betaKey)
         checksAutomatically = controller.updater.automaticallyChecksForUpdates
         channels.owner = self
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) {

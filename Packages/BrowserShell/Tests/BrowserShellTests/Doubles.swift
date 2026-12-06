@@ -228,7 +228,8 @@ struct Rig {
     let defaults: UserDefaults
 
     init(
-        world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil
+        world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil,
+        shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut }
     ) {
         let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
         self.defaults = defaults
@@ -241,7 +242,7 @@ struct Rig {
         let services = BrowserServices(
             listings: source, documents: NoDocuments(), unsavedText: UnsavedText(), navigation: hub,
             preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
-            panes: PaneProviders())
+            panes: PaneProviders(), shortcut: shortcut)
         model = ShellModel(services: services, backend: backend, defaults: defaults)
     }
 }

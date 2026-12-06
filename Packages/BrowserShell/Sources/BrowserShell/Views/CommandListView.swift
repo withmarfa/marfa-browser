@@ -11,7 +11,7 @@ struct CommandListView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let entries = list.entries(matching: text)
+        let entries = model.commandList.entries(matching: text)
         VStack(spacing: 0) {
             TextField(Words.commandListPrompt, text: $text)
                 .textFieldStyle(.plain)
@@ -45,16 +45,10 @@ struct CommandListView: View {
         }
         .frame(width: 520, height: 380)
         .onAppear { focused = true }
-        .onChange(of: text) { highlighted = list.entries(matching: text).first?.id }
+        .onChange(of: text) { highlighted = model.commandList.entries(matching: text).first?.id }
         .onKeyPress(.downArrow) { move(1, in: entries) }
         .onKeyPress(.upArrow) { move(-1, in: entries) }
         .onExitCommand { model.commandListShown = false }
-    }
-
-    private var list: CommandListModel {
-        CommandListModel(
-            catalog: model.services.commands, types: model.types, views: model.savedViews, tags: model.tags,
-            isEnabled: { model.isEnabled($0) }, shortcut: { ShortcutBindings().shortcut(for: $0) })
     }
 
     private func move(_ delta: Int, in entries: [CommandListEntry]) -> KeyPress.Result {

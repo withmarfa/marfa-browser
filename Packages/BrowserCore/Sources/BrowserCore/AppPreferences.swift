@@ -43,11 +43,13 @@ public final class AppPreferences {
         public static let theme = "preferences.theme"
         public static let itemOpening = "preferences.itemOpening"
         public static let fileCacheLimit = "preferences.fileCacheLimit"
+        public static let showFormattingBar = "preferences.showFormattingBar"
     }
 
     public static let defaultTheme = AppTheme.system
     public static let defaultItemOpening = ItemOpening.fullPane
     public static let defaultFileCacheLimit = FileCacheLimit.gigabytes(5)
+    public static let defaultShowFormattingBar = true
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -59,6 +61,8 @@ public final class AppPreferences {
         fileCacheLimit =
             defaults.object(forKey: Key.fileCacheLimit) is Int
             ? FileCacheLimit(stored: defaults.integer(forKey: Key.fileCacheLimit)) : Self.defaultFileCacheLimit
+        showsFormattingBar =
+            defaults.object(forKey: Key.showFormattingBar) as? Bool ?? Self.defaultShowFormattingBar
     }
 
     public var theme: AppTheme {
@@ -72,5 +76,10 @@ public final class AppPreferences {
 
     public var fileCacheLimit: FileCacheLimit {
         didSet { defaults.set(fileCacheLimit.stored, forKey: Key.fileCacheLimit) }
+    }
+
+    /// Whether the editor shows its formatting bar under the text of an item.
+    public var showsFormattingBar: Bool {
+        didSet { defaults.set(showsFormattingBar, forKey: Key.showFormattingBar) }
     }
 }

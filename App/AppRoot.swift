@@ -41,6 +41,11 @@ final class AppRoot {
         BrowserCommand.foundation, BrowserShell.commands, ItemEditor.commands, ItemLinkRouter.commands,
         AppSettings.commands, OwnerPages.commands)
 
+    /// The settings window's models.
+    let shortcuts: ShortcutStore
+    let appIcon: AppIconStore
+    let openLinks = OpenLinksModel()
+    @ObservationIgnored lazy var fileCache = FileCacheModel(control: AppFileCache(root: self))
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var signingOut = false
@@ -59,7 +64,9 @@ final class AppRoot {
         bundleIdentifier = bundle.bundleIdentifier ?? "app"
         keychainAccessGroup = bundle.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
         preferences = AppPreferences(defaults: defaults)
-        links = ItemLinkRouter(navigation: navigation)
+        links = ItemLinkRouter(navigation: navigation, defaults: defaults)
+        shortcuts = ShortcutStore(catalog: commands, defaults: defaults)
+        appIcon = AppIconStore(defaults: defaults)
 
         #if DEVELOPER_ID && !DEBUG
         updater = AppUpdater.standard(info: bundle.infoDictionary, defaults: defaults)
@@ -84,6 +91,13 @@ final class AppRoot {
         }
         #endif
         watchFileCacheLimit()
+
+        links.context = AppLinkContext(root: self)
+        appIcon.applyChoice()
+        #if !DEBUG
+        // A Debug build never offers to take `marfa://` links from the installed app.
+        links.defaultOffer.offerOnFirstLaunch()
+        #endif
     }
 
     /// Gives the connection each file cache limit the person chooses in Settings, so it applies to the open Marfa at once.
@@ -95,6 +109,9 @@ final class AppRoot {
             }
         }
     }
+
+    /// Why a link opened nothing, and the offer to open links in this app.
+    var linkRouter: ItemLinkRouter { links }
 
     /// Acts on a URL the system asked the app to open, such as a `marfa://` link.
     ///
@@ -126,12 +143,14 @@ final class AppRoot {
         let data = MarfaData(copy: copy, server: connection.server)
         let documents = data.documents
         let unsavedText = unsavedText
+        let shortcuts = shortcuts
         let services = BrowserServices(
             listings: data, documents: documents, unsavedText: unsavedText, navigation: navigation,
             preferences: preferences, commands: commands,
             panes: PaneProviders(
                 editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
-                yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }))
+                yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
+            shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, copy: copy)
         let shell = Shell(services: services, backend: backend)
         composed = (copy, shell)

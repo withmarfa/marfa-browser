@@ -141,10 +141,13 @@ struct PreferencesTests {
         first.theme = .dark
         first.itemOpening = .besideList
         first.fileCacheLimit = .unlimited
+        #expect(first.showsFormattingBar)
+        first.showsFormattingBar = false
         let second = AppPreferences(defaults: defaults)
         #expect(second.theme == .dark)
         #expect(second.itemOpening == .besideList)
         #expect(second.fileCacheLimit == .unlimited)
+        #expect(!second.showsFormattingBar)
     }
 }
 
