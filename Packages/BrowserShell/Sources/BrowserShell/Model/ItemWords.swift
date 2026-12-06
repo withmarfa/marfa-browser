@@ -1,0 +1,23 @@
+import Foundation
+
+/// The words of the item pages that no other part of the app shares.
+enum ItemWords {
+    static var notOnThisMacYet: String { String(localized: "Not on this Mac yet", bundle: .module) }
+    static var opensWhenItArrives: String { String(localized: "It opens here when it arrives.", bundle: .module) }
+    static var readingFile: String { String(localized: "Reading the file…", bundle: .module) }
+    static var cantShowFile: String { String(localized: "Can’t show this file", bundle: .module) }
+    static var cantShowFileHint: String {
+        String(localized: "Marfa Browser can’t read it here. Quick Look may still show it.", bundle: .module)
+    }
+    static var created: String { String(localized: "Created", bundle: .module) }
+    static var edited: String { String(localized: "Edited", bundle: .module) }
+    static var date: String { String(localized: "Date", bundle: .module) }
+    static var source: String { String(localized: "Source", bundle: .module) }
+    static var today: String { String(localized: "Today", bundle: .module) }
+    static var yesterday: String { String(localized: "Yesterday", bundle: .module) }
+    static var playbackProblem: String { String(localized: "This file can’t be played.", bundle: .module) }
+
+    static func recordedOn(_ when: String) -> String {
+        String(localized: "Recorded \(when)", bundle: .module)
+    }
+}
