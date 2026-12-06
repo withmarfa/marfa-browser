@@ -1,13 +1,13 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
-    "%@ GB" : {
+    "%lld GB" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ GB"
+            "value" : "%lld GB"
           }
         }
       }
@@ -668,17 +668,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Theme"
-          }
-        }
-      }
-    },
-    "This app has no commands to give shortcuts to." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This app has no commands to give shortcuts to."
           }
         }
       }

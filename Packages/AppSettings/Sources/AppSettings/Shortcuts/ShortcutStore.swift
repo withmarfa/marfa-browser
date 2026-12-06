@@ -103,12 +103,6 @@ public final class ShortcutStore {
         set(shortcut, for: command)
     }
 
-    /// Gives `command` its default shortcut back.
-    public func restoreDefault(for command: BrowserCommand) {
-        overrides[command.id] = nil
-        save()
-    }
-
     /// Gives every command its default shortcut back.
     public func restoreDefaults() {
         overrides = [:]

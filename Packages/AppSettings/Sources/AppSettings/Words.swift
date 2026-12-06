@@ -45,9 +45,6 @@ enum Words {
     static var restoreMessage: String {
         String(localized: "Every command goes back to its own shortcut.", bundle: .module)
     }
-    static var noShortcuts: String {
-        String(localized: "This app has no commands to give shortcuts to.", bundle: .module)
-    }
     static var cacheReadFailed: String {
         String(localized: "The size of the opened files can’t be read.", bundle: .module)
     }
