@@ -113,7 +113,10 @@ struct AppIconAppearanceTests {
 
     @Test func lightUsesTheLightPictureAndDarkFallsBackToItWhileNoDarkOneExists() {
         #expect(AppIconChoice.leaf.artworkNames(for: .light) == ["marfa-app-icon-leaf-1024"])
-        #expect(AppIconChoice.leaf.artworkNames(for: .dark) == ["marfa-app-icon-leaf-dark-1024", "marfa-app-icon-leaf-1024"])
+        #expect(
+            AppIconChoice.leaf.artworkNames(for: .dark) == [
+                "marfa-app-icon-leaf-dark-1024", "marfa-app-icon-leaf-1024",
+            ])
         for choice in AppIconChoice.allCases {
             #expect(choice.artwork(for: .dark) != nil, "\(choice.rawValue) draws nothing in the dark")
             #expect(choice.dockImage(for: .dark)?.size == NSSize(width: 1024, height: 1024))
