@@ -20,7 +20,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
 | `AppTests/` | The tests of what the app target itself holds, such as the shell's backend adapter until it moves into `MarfaConnection`. The `MarfaBrowserTests` target compiles the files it tests itself, so the tests run without the app. To test another file of `App/`, add it to that target's membership exceptions for the `App` folder in the project. `LiveServerTests` runs only when its environment names a test Marfa, because the package's fake copy cannot preview a delete, trash or purge. |
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `UnsavedText`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
-| `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the app's words as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
+| `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing` and `ItemDocument` over the package's `LiveList` and `WorkingCopy`. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
 | `Packages/ItemEditor/` | The editor for an item's title and text, and the web page resource folder the editor loads. |
@@ -117,7 +117,8 @@ Writing section of Apple's Human Interface Guidelines.
   token covers. The accent is the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
-  does. Type no words into a view. Add a word to the catalog and to `Words` together: a test fails when they differ.
+  does. Type no words into a view. Add a word to a catalog and to its `Words` together. In `BrowserDesign`, a test fails
+  when they differ.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
@@ -218,8 +219,8 @@ Hold every change to these. A violation is a defect, not a preference.
 - Code lifted from Marfa for Mac without a note in the pull request saying what it lifted, or lifted without being
   rewritten, or one of the parts that must never be lifted.
 - A new view invents a look instead of using plain system controls or the agreed design.
-- A view writes a color, a number that a token covers or words into itself instead of taking them from `BrowserDesign`,
-  or draws by hand a control the system has.
+- A view writes a color, a number that a token covers or words into itself instead of taking them from `BrowserDesign`
+  (or, for words, from its own package's `Words`), or draws by hand a control the system has.
 - A release script prints names, never values, and the upload puts the appcast last.
 - Every action is pinned by commit SHA, and no workflow other than `pr-description.yml` runs on an edited description.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice

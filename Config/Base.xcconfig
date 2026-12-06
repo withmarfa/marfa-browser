@@ -1,6 +1,4 @@
 // Settings every configuration shares. Debug.xcconfig and Release.xcconfig include this file.
-//
-// Only the three names below and the distribution include name the app.
 
 PRODUCT_NAME = MarfaBrowser
 APP_DISPLAY_NAME = Marfa Browser
