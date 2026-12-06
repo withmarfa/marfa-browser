@@ -57,7 +57,12 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
 
 - **macOS 27 only, Apple silicon only.** Write no `#available` or `@available` for an older release.
 - **Swift 6 with complete strict concurrency, and warnings are errors** in the app and in every package. The app's
-  default isolation is the main actor; a package has none, so mark what needs the main actor or `Sendable`.
+  default isolation is the main actor; a package has none, so mark what needs the main actor or `Sendable`. The app and
+  every package build with the same upcoming features, so a `nonisolated async` function runs on its caller's actor in
+  both: `NonisolatedNonsendingByDefault`, `InferIsolatedConformances` and `MemberImportVisibility` (the app's
+  `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in `Config/Base.xcconfig`).
+  Every target and test target of a new package lists the three in its `swiftSettings` with
+  `.enableUpcomingFeature(_:)`. Mark work that must leave the caller's actor `@concurrent`.
 - **A Debug build never touches the login keychain and never updates itself.** It signs in with the key in
   `MARFA_API_URL` and `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key
   stays out of Git). `Config/Debug.xcconfig` empties the keychain access group and the update settings after
@@ -211,7 +216,8 @@ Hold every change to these. A violation is a defect, not a preference.
 - A package depends on the app or on another feature package, or an area edits a file another area owns.
 - A Debug build reaches the login keychain, an updater or a provisioning profile.
 - The app target stays thin: logic that a test could run belongs in a package, with a test.
-- No `#available`, no force unwrap, no `try!`, no warning, and no Swift 5 mode or relaxed concurrency setting.
+- No `#available`, no force unwrap, no `try!`, no warning, and no Swift 5 mode or relaxed concurrency setting. A package
+  target or test target lists the three upcoming features of the app's concurrency settings.
 - Every dependency is pinned exactly, in every place that names it, and `Scripts/check-pins.sh` passes.
 - The sign-in asks for more access than the owner's, or the app claims a URL scheme other than its bundle identifier and
   `marfa`.
