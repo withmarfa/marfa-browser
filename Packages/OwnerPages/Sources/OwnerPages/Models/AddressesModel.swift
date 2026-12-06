@@ -1,0 +1,188 @@
+import Foundation
+import Marfa
+import MarfaAPI
+import MarfaTypes
+import Observation
+
+/// The addresses the Marfa is reached at: the one sign-in uses and the others it answers to.
+///
+/// A change is checked first. The Marfa says what it would do, including what stops working at the old address, and the
+/// change is made only after the owner has seen that and chosen to go on.
+@MainActor @Observable
+public final class AddressesModel: OwnerDraftHolding {
+    public private(set) var load: OwnerLoad = .notLoaded
+    public private(set) var signInAddress: String?
+    public private(set) var addresses: [String] = []
+    /// What the owner typed. A refused check or change keeps it.
+    public var signInDraft = ""
+    public var addressesDraft = ""
+    /// What the Marfa said about the change the owner asked to check.
+    public private(set) var checked: AddressChangeCheck?
+    public private(set) var problem: OwnerFailure?
+    /// What the last change left for the owner to do.
+    public private(set) var after: Components.Schemas.SignInMove?
+
+    private let context: OwnerContext
+    private var registration: Any?
+
+    public init(context: OwnerContext) {
+        self.context = context
+    }
+
+    public var allowance: OwnerAllowance { context.allowance(of: .configManage) }
+    public var canChange: Bool { allowance.isAllowed }
+
+    public func reload() async {
+        guard canChange else { return }
+        if signInAddress == nil && addresses.isEmpty { load = .loading }
+        switch await context.call({ server throws(MarfaError) in try await server.config() }) {
+        case .success(let read):
+            let held = (read[.signInAddress], read[.addresses] ?? [])
+            if !hasUnsavedDraft {
+                signInDraft = held.0 ?? ""
+                addressesDraft = held.1.joined(separator: "\n")
+            }
+            signInAddress = held.0
+            addresses = held.1
+            load = .loaded
+        case .failure(let failure):
+            load = .failed(failure)
+            await context.askForMore(failure)
+        }
+    }
+
+    public var hasUnsavedDraft: Bool { change != AddressChange() }
+
+    public func registerDrafts() {
+        registration = context.register("Addresses", holder: self)
+    }
+
+    public func saveDraft() async -> OwnerFailure? {
+        guard hasUnsavedDraft else { return nil }
+        await check()
+        guard let checked, !checked.answer.requiresConfirmation else { return problem }
+        await apply()
+        return problem
+    }
+
+    /// What the owner asked for, against what the Marfa holds.
+    var change: AddressChange {
+        var change = AddressChange()
+        let sign = signInDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if sign != (signInAddress ?? "") { change.signInAddress = sign.isEmpty ? .clear : .set(sign) }
+        let lines = addressesDraft.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if lines != addresses { change.addresses = lines.isEmpty ? .clear : .set(lines) }
+        return change
+    }
+
+    /// Asks the Marfa what the change would do, writing nothing.
+    public func check() async {
+        guard canChange else { return }
+        problem = nil
+        checked = nil
+        let asked = change
+        guard asked != AddressChange() else { return }
+        switch await context.call({ server throws(MarfaError) in try await Client(server).check(asked) }) {
+        case .success(let read): checked = read
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+        }
+    }
+
+    /// Makes the change the last check described. It does nothing until a check has been read.
+    @discardableResult
+    public func apply() async -> Bool {
+        guard canChange, let checked else { return false }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await Client(server).apply(checked, expecting: instance)
+        }) {
+        case .success(let saved):
+            after = saved.signInMoved
+            self.checked = nil
+            await reload()
+            return true
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+            return false
+        }
+    }
+
+    public func discardDraft() {
+        signInDraft = signInAddress ?? ""
+        addressesDraft = addresses.joined(separator: "\n")
+        checked = nil
+        problem = nil
+    }
+}
+
+/// How the Marfa is linked to Marfa Cloud, and the steps that start or end the link.
+@MainActor @Observable
+public final class CloudLinkModel {
+    public private(set) var load: OwnerLoad = .notLoaded
+    public private(set) var link: CloudLink?
+    public private(set) var problem: OwnerFailure?
+    public private(set) var isWorking = false
+
+    private let context: OwnerContext
+
+    public init(context: OwnerContext) {
+        self.context = context
+    }
+
+    public var allowance: OwnerAllowance { context.allowance(of: .configManage) }
+    public var canChange: Bool { allowance.isAllowed }
+
+    public func reload() async {
+        guard canChange else { return }
+        if link == nil { load = .loading }
+        switch await context.call({ server throws(MarfaError) in try await server.cloudLink() }) {
+        case .success(let read):
+            link = read
+            load = .loaded
+        case .failure(let failure):
+            load = .failed(failure)
+            await context.askForMore(failure)
+        }
+    }
+
+    /// Starts the link. `signInAddress` and `confirmingMove` follow what the Marfa asked the owner about the sign-in address.
+    public func start(signInAddress: CloudSignInAddressChoice? = nil, confirmingMove: Bool = false) async {
+        guard canChange, !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.startCloudLink(
+                signInAddress: signInAddress, confirmingSignInAddressChange: confirmingMove, expecting: instance)
+        }) {
+        case .success(let read): link = read
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+        }
+    }
+
+    /// Ends the link.
+    public func unlink(confirmingMove: Bool = false) async {
+        guard canChange, !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        problem = nil
+        let instance = context.instanceID
+        switch await context.call({ server throws(MarfaError) in
+            try await server.unlinkCloud(confirmingSignInAddressChange: confirmingMove, expecting: instance)
+        }) {
+        case .success:
+            await reload()
+        case .failure(let failure):
+            problem = failure
+            await context.askForMore(failure)
+        }
+    }
+}

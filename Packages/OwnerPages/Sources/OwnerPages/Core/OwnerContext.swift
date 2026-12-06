@@ -57,6 +57,19 @@ public struct OwnerContext {
         }
     }
 
+    /// Runs one call whose errors the package does not type, and says how it ended in the owner's words.
+    func callAny<Value: Sendable>(
+        _ work: (Server) async throws -> Value
+    ) async -> Result<Value, OwnerFailure> {
+        do {
+            return .success(try await work(server))
+        } catch let error as MarfaError {
+            return .failure(OwnerFailure(error))
+        } catch {
+            return .failure(.failed(String(localized: "The Marfa answered in a way this app could not read.", bundle: .module)))
+        }
+    }
+
     /// Asks the owner for what a refused call lacked.
     func askForMore(_ failure: OwnerFailure) async {
         guard case .notPermitted(let name) = failure else { return }
