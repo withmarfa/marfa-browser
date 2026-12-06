@@ -1,0 +1,208 @@
+import SwiftUI
+
+/// Whether an item must meet all of a view's conditions or any of them.
+public enum FilterMatch: Sendable, CaseIterable {
+    case all, any
+
+    /// The word in the pop-up.
+    public var name: Words { self == .all ? .filterAll : .filterAny }
+}
+
+/// How a condition compares a field with its value, always in words and never as a symbol.
+public enum FilterOperator: Sendable, CaseIterable {
+    case `is`, isNot, contains, isBefore, isAfter, isEmpty
+
+    /// The words in the pop-up.
+    public var name: Words {
+        switch self {
+        case .is: .filterIs
+        case .isNot: .filterIsNot
+        case .contains: .filterContains
+        case .isBefore: .filterIsBefore
+        case .isAfter: .filterIsAfter
+        case .isEmpty: .filterIsEmpty
+        }
+    }
+}
+
+/// One condition's controls in the filter editor: what to filter on, how, and the value.
+///
+/// The first pop-up is 120 wide and the second 108, so the columns line up from one row to the next. The value's
+/// control takes the room that is left, so give it `maxWidth: .infinity`. Choose it by the field's kind: a pop-up for
+/// a choice, a status, a tier, a source or a type; a ``BoxedTextField`` for words or a number; a date picker for a
+/// date.
+public struct FilterConditionRow<Field: Hashable, FieldOptions: View, Value: View>: View {
+    private let field: Binding<Field>
+    private let how: Binding<FilterOperator>
+    private let operators: [FilterOperator]
+    private let fieldOptions: FieldOptions
+    private let value: Value
+
+    /// Creates a condition.
+    ///
+    /// - Parameters:
+    ///   - field: What the condition filters on.
+    ///   - how: How the condition compares it.
+    ///   - operators: The comparisons the field takes, which is all of them by default.
+    ///   - fieldOptions: One tagged view for each field.
+    ///   - value: The value's control.
+    public init(
+        field: Binding<Field>, how: Binding<FilterOperator>, operators: [FilterOperator] = FilterOperator.allCases,
+        @ViewBuilder fieldOptions: () -> FieldOptions, @ViewBuilder value: () -> Value
+    ) {
+        self.field = field
+        self.how = how
+        self.operators = operators
+        self.fieldOptions = fieldOptions()
+        self.value = value()
+    }
+
+    public var body: some View {
+        HStack(spacing: Spacing.step6) {
+            PopUp(Text(Words.filterField), selection: field, width: .fixed(PartSize.filterField)) { fieldOptions }
+            PopUp(Text(Words.filterCondition), selection: how, width: .fixed(PartSize.filterOperator)) {
+                ForEach(operators, id: \.self) { Text($0.name).tag($0) }
+            }
+            value
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// The popover behind the + in a list's filter row: one condition to a row, and Add Condition in its foot.
+///
+/// It is 440 wide, 12 in, with its parts 8 apart. Show it with the system's own `popover`, which draws the ground,
+/// the corners and the shadow; this is its content. From two conditions a first line reads "Match All of these", with
+/// a pop-up for All or Any. With one condition, Remove is unavailable. At ten conditions, which is as many as a view
+/// takes, Add Condition is unavailable. Changes apply as they are made, so there is no Apply button; when the popover
+/// closes, each condition is a token in the filter row.
+public struct FilterEditor<Condition: Identifiable, Row: View>: View {
+    private let match: Binding<FilterMatch>
+    private let conditions: [Condition]
+    private let onAdd: @MainActor () -> Void
+    private let onRemove: @MainActor (Condition.ID) -> Void
+    private let row: (Condition) -> Row
+
+    /// Creates the editor.
+    ///
+    /// - Parameters:
+    ///   - match: Whether items must meet all of the conditions or any.
+    ///   - conditions: The conditions, in order.
+    ///   - onAdd: Adds a condition.
+    ///   - onRemove: Removes the condition with the ID.
+    ///   - row: One condition's controls, as a ``FilterConditionRow``.
+    public init(
+        match: Binding<FilterMatch>, conditions: [Condition], onAdd: @escaping @MainActor () -> Void,
+        onRemove: @escaping @MainActor (Condition.ID) -> Void, @ViewBuilder row: @escaping (Condition) -> Row
+    ) {
+        self.match = match
+        self.conditions = conditions
+        self.onAdd = onAdd
+        self.onRemove = onRemove
+        self.row = row
+    }
+
+    /// Whether the line that asks for all or any shows, which it does from two conditions.
+    static func showsMatch(count: Int) -> Bool { count >= 2 }
+
+    /// Whether a condition can be removed, which it cannot while it is the only one.
+    static func canRemove(count: Int) -> Bool { count > 1 }
+
+    /// Whether a condition can be added, which it cannot at the most a view takes.
+    static func canAdd(count: Int) -> Bool { count < PartSize.filterConditionLimit }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step8) {
+            if FilterEditor.showsMatch(count: conditions.count) {
+                HStack(spacing: Spacing.step8) {
+                    Text(Words.filterMatch).foregroundStyle(DesignColor.textSecondary)
+                    PopUp(Text(Words.filterMatch), selection: match) {
+                        ForEach(FilterMatch.allCases, id: \.self) { choice in
+                            Text(choice.name).tag(choice)
+                        }
+                    }
+                    Text(Words.filterOfThese).foregroundStyle(DesignColor.textSecondary)
+                }
+                .frame(minHeight: PartSize.value)
+                .padding(.leading, Spacing.tight)
+            }
+            ForEach(conditions) { condition in
+                HStack(spacing: Spacing.step6) {
+                    row(condition)
+                    IconButton(.minus, .remove, size: .small, action: { onRemove(condition.id) })
+                        .disabled(!FilterEditor.canRemove(count: conditions.count))
+                }
+            }
+            HStack(spacing: Spacing.step8) {
+                CommandButton(.plain, isSmall: true, minimumWidth: 0, action: onAdd) {
+                    Label(.addCondition, symbol: .plus)
+                }
+                .disabled(!FilterEditor.canAdd(count: conditions.count))
+            }
+            .padding(.top, Spacing.step4)
+        }
+        .textStyle(.body)
+        .foregroundStyle(DesignColor.text)
+        .padding(Spacing.step12)
+        .frame(width: PartSize.filterEditor, alignment: .leading)
+    }
+}
+
+#if DEBUG
+struct FilterEditorGallery: View {
+    struct Sample: Identifiable {
+        var id: Int
+        var field: Words
+        var how: FilterOperator
+        var value: String
+        var isChoice: Bool
+
+        static let fields: [Words] = [.groupTag, .groupSource, .groupStatus, .groupType]
+    }
+
+    @State private var match = FilterMatch.all
+    @State private var typed = "travel"
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.step24) {
+            editor(samples: [Sample(id: 1, field: .groupTag, how: .is, value: "", isChoice: false)])
+            editor(samples: [
+                Sample(id: 1, field: .groupTag, how: .is, value: "", isChoice: false),
+                Sample(id: 2, field: .groupSource, how: .isNot, value: "Marfa Browser", isChoice: true),
+                Sample(id: 3, field: .groupStatus, how: .is, value: "In Progress", isChoice: true),
+            ])
+            editor(
+                samples: (1...10).map {
+                    Sample(id: $0, field: .groupType, how: .contains, value: "Notes", isChoice: true)
+                })
+        }
+        .padding(Spacing.step24)
+        .background(DesignColor.desk)
+    }
+
+    private func editor(samples: [Sample]) -> some View {
+        FilterEditor(match: $match, conditions: samples, onAdd: nothing, onRemove: { _ in }) { sample in
+            FilterConditionRow(field: .constant(sample.field), how: .constant(sample.how)) {
+                ForEach(Sample.fields, id: \.self) { Text($0).tag($0) }
+            } value: {
+                if sample.isChoice {
+                    PopUp(Text(Words.filterField), selection: .constant(sample.value), width: .full) {
+                        Text(sample.value).tag(sample.value)
+                    }
+                } else {
+                    BoxedTextField(Text(Words.search), text: $typed)
+                }
+            }
+        }
+        .surface(DesignColor.panel, in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float)
+    }
+}
+
+#Preview("Light") {
+    FilterEditorGallery().preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    FilterEditorGallery().preferredColorScheme(.dark)
+}
+#endif

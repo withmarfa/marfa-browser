@@ -70,7 +70,7 @@ public struct SelectionBar: View {
                 }
             }
             BarRule()
-            BarButton(.close, .deselectAll, iconSize: 11, action: onDeselect)
+            BarButton(.close, .deselectAll, iconSize: IconSize.selectionClose, action: onDeselect)
         }
     }
 }

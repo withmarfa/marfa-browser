@@ -1,0 +1,355 @@
+import SwiftUI
+
+/// How big an icon button is.
+public enum IconButtonSize: Sendable, CaseIterable {
+    /// 28 round: in the window's bar, an item's bar and a page's title row.
+    case regular
+    /// 24 round: at the end of a row, in the panel and in a popover.
+    case small
+
+    /// The button's side.
+    public var side: CGFloat { self == .regular ? PartSize.control : PartSize.smallControl }
+
+    /// The design's icon size for a symbol in the button.
+    public var iconSize: CGFloat { self == .regular ? IconSize.button : IconSize.smallButton }
+}
+
+/// What colour an icon button's icon takes.
+public enum IconButtonTint: Sendable {
+    /// The quiet gray.
+    case quiet
+    /// Something needs the person: orange, never red.
+    case warning
+    /// A favourite's star.
+    case star
+
+    /// The icon's colour, which is primary while the button is switched on.
+    func color(isOn: Bool) -> Color {
+        switch self {
+        case .warning: DesignColor.needsYou
+        case .star: DesignColor.star
+        case .quiet: isOn ? DesignColor.text : DesignColor.textSecondary
+        }
+    }
+}
+
+extension View {
+    /// Draws this icon as the design's icon button face: 28 or 24 round, in the tint's colour, gray when on.
+    ///
+    /// The button itself is the system's borderless button with a circular border shape, so the system draws the
+    /// press and the focus ring. Only the filled circle of a button that is switched on is the design's own.
+    func iconButtonFace(size: IconButtonSize, isOn: Bool, tint: IconButtonTint) -> some View {
+        foregroundStyle(tint.color(isOn: isOn))
+            .frame(width: size.side, height: size.side)
+            .background(isOn ? DesignColor.current : .clear, in: Circle())
+            .contentShape(Circle())
+    }
+}
+
+/// An icon alone as a button: a bare circle, with its name as its tip.
+public struct IconButton: View {
+    private let symbol: Symbol
+    private let name: Words
+    private let size: IconButtonSize
+    private let iconSize: CGFloat?
+    private let isOn: Bool
+    private let tint: IconButtonTint
+    private let action: @MainActor () -> Void
+
+    /// Creates a button.
+    ///
+    /// - Parameters:
+    ///   - symbol: The button's icon.
+    ///   - name: The button's name, for its tip and for assistive apps.
+    ///   - size: The button's size.
+    ///   - iconSize: The design's icon size, when it is not the size's own.
+    ///   - isOn: Whether the button is switched on, such as Filter while filters show.
+    ///   - tint: The icon's colour.
+    ///   - action: What the button does.
+    public init(
+        _ symbol: Symbol, _ name: Words, size: IconButtonSize = .regular, iconSize: CGFloat? = nil, isOn: Bool = false,
+        tint: IconButtonTint = .quiet, action: @escaping @MainActor () -> Void
+    ) {
+        self.symbol = symbol
+        self.name = name
+        self.size = size
+        self.iconSize = iconSize
+        self.isOn = isOn
+        self.tint = tint
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            SymbolIcon(symbol, size: iconSize ?? size.iconSize)
+                .iconButtonFace(size: size, isOn: isOn, tint: tint)
+        }
+        .buttonStyle(.borderless)
+        .buttonBorderShape(.circle)
+        .help(Text(name))
+        .accessibilityLabel(Text(name))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// An icon alone that opens the Mac's own menu, such as More.
+///
+/// The system draws the menu and does not say when it is open, so the button has no open state.
+public struct IconMenu<Content: View>: View {
+    private let symbol: Symbol
+    private let name: Words
+    private let size: IconButtonSize
+    private let iconSize: CGFloat?
+    private let content: Content
+
+    public init(
+        _ symbol: Symbol = .more, _ name: Words = .more, size: IconButtonSize = .regular, iconSize: CGFloat? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.symbol = symbol
+        self.name = name
+        self.size = size
+        self.iconSize = iconSize
+        self.content = content()
+    }
+
+    public var body: some View {
+        Menu {
+            content
+        } label: {
+            SymbolIcon(symbol, size: iconSize ?? size.iconSize)
+                .iconButtonFace(size: size, isOn: false, tint: .quiet)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .buttonBorderShape(.circle)
+        .menuIndicator(.hidden)
+        .tint(DesignColor.textSecondary)
+        .foregroundStyle(DesignColor.textSecondary)
+        .fixedSize()
+        .help(Text(name))
+        .accessibilityLabel(Text(name))
+    }
+}
+
+/// What a command button is for, which sets how it is drawn.
+public enum CommandKind: Sendable, CaseIterable {
+    /// A gray capsule.
+    case standard
+    /// The one main action: the accent, with its words in medium weight.
+    case main
+    /// Words alone, in the quiet gray.
+    case plain
+    /// Deleting: red words.
+    case destructive
+}
+
+/// A command: the system's capsule button, in the role the design gives it.
+///
+/// A standard command is the system's `bordered` capsule, the main one is `borderedProminent` in the tint, and a plain
+/// one is `borderless`. They are 28 high, or 24 for a small one, by the system's own control size. A button whose
+/// words alone say what it does, at a row's end or in a dialog's foot, is at least 80 wide, so pass `minimumWidth: 0`
+/// for a button anywhere else, such as one in a popover.
+public struct CommandButton<Label: View>: View {
+    private let kind: CommandKind
+    private let isSmall: Bool
+    private let minimumWidth: CGFloat
+    private let action: @MainActor () -> Void
+    private let label: Label
+
+    /// Creates a command.
+    ///
+    /// - Parameters:
+    ///   - kind: What the command is for.
+    ///   - isSmall: Whether the command is the small size, for a popover, a row or a foot.
+    ///   - minimumWidth: The least width of the command's words.
+    ///   - action: What the command does.
+    ///   - label: The command's words, and its icon when it has one.
+    public init(
+        _ kind: CommandKind = .standard, isSmall: Bool = false, minimumWidth: CGFloat = PartSize.textButtonMinimum,
+        action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
+    ) {
+        self.kind = kind
+        self.isSmall = isSmall
+        self.minimumWidth = minimumWidth
+        self.action = action
+        self.label = label()
+    }
+
+    public var body: some View {
+        Button(role: kind == .destructive ? .destructive : nil, action: action) {
+            words
+                .lineLimit(1)
+                .frame(minWidth: minimumWidth)
+        }
+        .commandStyle(kind)
+        .buttonBorderShape(.capsule)
+        .controlSize(isSmall ? .small : .large)
+    }
+}
+
+extension CommandButton {
+    /// The label in the colour the design gives its words, and in the system's own where it gives none.
+    @ViewBuilder private var words: some View {
+        switch kind {
+        case .plain: label.foregroundStyle(DesignColor.textSecondary)
+        case .destructive: label.foregroundStyle(DesignColor.destructive)
+        case .standard, .main: label
+        }
+    }
+}
+
+extension CommandButton where Label == Text {
+    /// Creates a command from one of the app's standard words.
+    public init(
+        _ words: Words, _ kind: CommandKind = .standard, isSmall: Bool = false,
+        minimumWidth: CGFloat = PartSize.textButtonMinimum, action: @escaping @MainActor () -> Void
+    ) {
+        self.init(kind, isSmall: isSmall, minimumWidth: minimumWidth, action: action) { Text(words) }
+    }
+}
+
+extension View {
+    /// Gives a button the system style of a command's kind, and its words the design's colour.
+    @ViewBuilder fileprivate func commandStyle(_ kind: CommandKind) -> some View {
+        switch kind {
+        case .main:
+            buttonStyle(.borderedProminent).fontWeight(.medium)
+        case .standard:
+            buttonStyle(.bordered)
+        case .plain:
+            buttonStyle(.borderless)
+        case .destructive:
+            buttonStyle(.bordered)
+        }
+    }
+}
+
+/// How wide a pop-up is.
+public enum PopUpWidth: Sendable {
+    /// As wide as its words.
+    case fitting
+    /// A set width, with its words cut to fit.
+    case fixed(CGFloat)
+    /// The width of what holds it.
+    case full
+}
+
+/// A pop-up: the system's own pop-up button, with the choice that is made.
+///
+/// Put a `Text` (or a `Label`) with a `tag` in the content for each choice, and the system ticks the one chosen.
+public struct PopUp<Selection: Hashable, Content: View>: View {
+    private let label: Text
+    private let selection: Binding<Selection>
+    private let width: PopUpWidth
+    private let content: Content
+
+    /// Creates a pop-up.
+    ///
+    /// - Parameters:
+    ///   - label: What the pop-up chooses, for assistive apps.
+    ///   - selection: The choice that is made.
+    ///   - width: How wide the pop-up is.
+    ///   - content: One tagged view for each choice.
+    public init(
+        _ label: Text, selection: Binding<Selection>, width: PopUpWidth = .fitting, @ViewBuilder content: () -> Content
+    ) {
+        self.label = label
+        self.selection = selection
+        self.width = width
+        self.content = content()
+    }
+
+    public var body: some View {
+        Picker(selection: selection) {
+            content
+        } label: {
+            label
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .modifier(PopUpFrame(width: width))
+    }
+}
+
+/// Sets a pop-up's width.
+private struct PopUpFrame: ViewModifier {
+    let width: PopUpWidth
+
+    func body(content: Content) -> some View {
+        switch width {
+        case .fitting: content.fixedSize()
+        case .fixed(let width): content.buttonSizing(.flexible).frame(width: width)
+        case .full: content.buttonSizing(.flexible).frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// A field for one value in a row or a popover: the system's rounded text field.
+public struct BoxedTextField: View {
+    private let placeholder: Text
+    private let text: Binding<String>
+
+    public init(_ placeholder: Text, text: Binding<String>) {
+        self.placeholder = placeholder
+        self.text = text
+    }
+
+    public var body: some View {
+        TextField(text: text) {
+            placeholder
+        }
+        .textFieldStyle(.roundedBorder)
+    }
+}
+
+#if DEBUG
+struct ControlsGallery: View {
+    @State private var text = ""
+    @State private var place = PanelPlaceChoice.library
+    @State private var how = FilterOperator.isNot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step24) {
+            HStack(spacing: Spacing.step8) {
+                IconButton(.filter, .filter, isOn: true, action: nothing)
+                IconButton(.filter, .filter, action: nothing)
+                IconButton(.starFilled, .addToFavourites, tint: .star, action: nothing)
+                IconButton(.warning, .more, tint: .warning, action: nothing)
+                IconButton(.close, .dismiss, action: nothing).disabled(true)
+                IconButton(.plus, .addFilter, size: .small, action: nothing)
+                IconMenu {
+                    Button(Words.copyLink.string, action: nothing)
+                }
+            }
+            HStack(spacing: Spacing.step8) {
+                CommandButton(.done, .main, action: nothing)
+                CommandButton(.done, .main, action: nothing).disabled(true)
+                CommandButton(.cancel, action: nothing)
+                CommandButton(.delete, .destructive, action: nothing)
+                CommandButton(.cancel, .plain, action: nothing).disabled(true)
+                CommandButton(.tryAgain, isSmall: true, minimumWidth: 0, action: nothing)
+            }
+            HStack(spacing: Spacing.step8) {
+                PopUp(Text(Words.items), selection: $place) {
+                    ForEach(PanelPlaceChoice.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                PopUp(Text(Words.filterIs), selection: $how, width: .fixed(PartSize.filterOperator)) {
+                    ForEach(FilterOperator.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                BoxedTextField(Text(Words.search), text: $text).frame(width: ControlWidth.choice)
+            }
+        }
+        .padding(Spacing.step32)
+        .background(DesignColor.sheet)
+    }
+}
+
+#Preview("Light") {
+    ControlsGallery().preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    ControlsGallery().preferredColorScheme(.dark)
+}
+#endif

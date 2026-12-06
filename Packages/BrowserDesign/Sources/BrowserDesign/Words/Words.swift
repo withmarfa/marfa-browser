@@ -9,6 +9,7 @@ public enum Words: String, CaseIterable, Sendable {
     // MARK: Buttons
 
     case add = "button.add"
+    case addCondition = "button.addCondition"
     case addField = "button.addField"
     case addFiles = "button.addFiles"
     case addHost = "button.addHost"
@@ -54,6 +55,7 @@ public enum Words: String, CaseIterable, Sendable {
     case restoreThisVersion = "button.restoreThisVersion"
     case runNow = "button.runNow"
     case saveAsView = "button.saveAsView"
+    case sendAgain = "button.sendAgain"
     case showAll = "button.showAll"
     case showEmptyProperties = "button.showEmptyProperties"
     case signIn = "button.signIn"
@@ -92,6 +94,7 @@ public enum Words: String, CaseIterable, Sendable {
     case settingsCommand = "menu.settings"
     case showArchived = "menu.showArchived"
     case showColumnLabels = "menu.showColumnLabels"
+    case showCopy = "menu.showCopy"
     case showPanel = "menu.showPanel"
     case showSidebar = "menu.showSidebar"
     case showVersions = "menu.showVersions"
@@ -125,6 +128,23 @@ public enum Words: String, CaseIterable, Sendable {
     case groupStatus = "group.status"
     case groupTag = "group.tag"
     case groupType = "group.type"
+
+    // MARK: The filter editor
+
+    case filterMatch = "filter.match"
+    case filterField = "filter.field"
+    case filterCondition = "filter.condition"
+    case filterTagged = "filter.tagged"
+    case filterSource = "filter.source"
+    case filterOfThese = "filter.ofThese"
+    case filterAll = "filter.all"
+    case filterAny = "filter.any"
+    case filterIs = "filter.is"
+    case filterIsNot = "filter.isNot"
+    case filterContains = "filter.contains"
+    case filterIsBefore = "filter.isBefore"
+    case filterIsAfter = "filter.isAfter"
+    case filterIsEmpty = "filter.isEmpty"
 
     // MARK: Places
 
@@ -161,6 +181,10 @@ public enum Words: String, CaseIterable, Sendable {
     case emptyMarfaDetail = "message.emptyMarfaDetail"
     case emptyMarfaPlugin = "message.emptyMarfaPlugin"
     case emptyMarfaTitle = "message.emptyMarfaTitle"
+    case gettingYourMarfa = "message.gettingYourMarfa"
+    case gettingYourMarfaDetail = "message.gettingYourMarfaDetail"
+    case keptOnThisMac = "message.keptOnThisMac"
+    case changedElsewhere = "message.changedElsewhere"
     case keptInLibrary = "message.keptInLibrary"
 
     // MARK: Statuses
@@ -194,6 +218,9 @@ public enum Words: String, CaseIterable, Sendable {
     case showControls = "tip.showControls"
     case skipBack = "tip.skipBack"
     case skipForward = "tip.skipForward"
+
+    /// What every search field says before anything is typed, wherever it is.
+    case search = "placeholder.search"
 
     // MARK: The bottom bar's controls
 
@@ -229,6 +256,7 @@ public enum Words: String, CaseIterable, Sendable {
 
     case accentColour = "settings.accentColour"
     case allTypes = "settings.allTypes"
+    case allTab = "tab.all"
     case always = "settings.always"
     case anywhereOnThisMac = "settings.anywhereOnThisMac"
     case appearance = "settings.appearance"
@@ -240,6 +268,7 @@ public enum Words: String, CaseIterable, Sendable {
     case everyHour = "settings.everyHour"
     case general = "settings.general"
     case glass = "settings.glass"
+    case in90Days = "settings.in90Days"
     case interfaceStyle = "settings.interfaceStyle"
     case keepDeletedItemsFor = "settings.keepDeletedItemsFor"
     case never = "settings.never"
@@ -247,7 +276,6 @@ public enum Words: String, CaseIterable, Sendable {
     case opening = "settings.opening"
     case readTextFromFiles = "settings.readTextFromFiles"
     case recordShortcut = "settings.recordShortcut"
-    case searchSettings = "settings.search"
     case shortcuts = "settings.shortcuts"
     case showTheFormattingBar = "settings.showTheFormattingBar"
     case textSize = "settings.textSize"
@@ -277,6 +305,7 @@ public enum Words: String, CaseIterable, Sendable {
     case conflictedCopy = "marfa.conflictedCopy"
     case createdBy = "marfa.createdBy"
     case excerpts = "marfa.excerpts"
+    case file = "marfa.file"
     case folders = "marfa.folders"
     case inCollection = "marfa.inCollection"
     case inFolder = "marfa.inFolder"
@@ -332,6 +361,38 @@ extension Words {
             "message.changesWaiting", defaultValue: "\(count) changes waiting to send", bundle: bundle)
     }
 
+    /// "Marfa didn’t take 2 changes", the head of the popover that lists the changes Marfa refused.
+    public static func changesNotTaken(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "message.changesNotTaken", defaultValue: "Marfa didn’t take \(count) changes", bundle: bundle)
+    }
+
+    /// "2 changes not accepted", the heading over the refused changes.
+    public static func changesNotAccepted(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "message.changesNotAccepted", defaultValue: "\(count) changes not accepted", bundle: bundle)
+    }
+
+    /// "1,240 of 4,812 items", under the bar that shows the first catch-up.
+    public static func catchUp(_ have: Int, of total: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.catchUp", defaultValue: "\(have) of \(total) items", bundle: bundle)
+    }
+
+    /// "Started at 09:14", where `when` is the time as the screen formats it.
+    public static func startedAt(_ when: String) -> LocalizedStringResource {
+        LocalizedStringResource("message.startedAt", defaultValue: "Started at \(when)", bundle: bundle)
+    }
+
+    /// "2 more", the quiet row that closes a list cut short.
+    public static func andMore(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.andMore", defaultValue: "\(count) more", bundle: bundle)
+    }
+
+    /// "23 items", beside a collection's name.
+    public static func itemCount(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.itemCount", defaultValue: "\(count) items", bundle: bundle)
+    }
+
     /// "Updated today at 09:16", where `when` is the time as the screen formats it.
     public static func updated(_ when: String) -> LocalizedStringResource {
         LocalizedStringResource("message.updated", defaultValue: "Updated \(when)", bundle: bundle)
@@ -362,16 +423,25 @@ extension Words {
         LocalizedStringResource("message.goWithIt", defaultValue: "\(count) items go with it.", bundle: bundle)
     }
 
-    /// "You can restore them for 60 days.", after ``goWithIt(_:)``.
-    public static func restoreFor(days: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "message.restoreFor", defaultValue: "You can restore them for \(days) days.", bundle: bundle)
+    /// "You can restore them for 60 days.", after ``goWithIt(_:)``, or "You can restore it for 60 days." for one item.
+    public static func restoreFor(days: Int, items: Int) -> LocalizedStringResource {
+        items == 1
+            ? LocalizedStringResource(
+                "message.restoreForOne", defaultValue: "You can restore it for \(days) days.", bundle: bundle)
+            : LocalizedStringResource(
+                "message.restoreFor", defaultValue: "You can restore them for \(days) days.", bundle: bundle)
     }
 
     /// "Items are deleted permanently after 60 days.", under the bin's title.
     public static func binKeeps(days: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "message.binKeeps", defaultValue: "Items are deleted permanently after \(days) days.", bundle: bundle)
+    }
+
+    /// "Not accepted: Species is required", under a change the server refused for a missing property.
+    public static func notAcceptedRequired(_ property: String) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "message.notAcceptedRequired", defaultValue: "Not accepted: \(property) is required", bundle: bundle)
     }
 
     /// "In 60 days", in the bin's Expires column, where one day is ``binExpiresTomorrow``.
@@ -405,7 +475,9 @@ extension Words {
     static let formattedKeys: Set<String> = [
         "button.addFilesCount", "message.itemsSelected", "message.changesWaiting", "message.updated",
         "message.edited", "message.saved", "message.recorded", "message.movesToBin", "message.goWithIt",
-        "message.restoreFor", "message.binKeeps", "message.binExpiresInDays", "message.deleteAlertTitle",
+        "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
+        "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
+        "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
         "message.binAlertTitle", "message.willOverwrite", "bar.pageOf",
     ]
 }
