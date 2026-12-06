@@ -6,7 +6,8 @@ import Testing
 @testable import OwnerPages
 
 private func webhookJSON(
-    id: String = "wh-1", version: Int = 3, makerKind: String = "app", makerID: String = "client-1", url: String = "https://example.com/hook"
+    id: String = "wh-1", version: Int = 3, makerKind: String = "app", makerID: String = "client-1",
+    url: String = "https://example.com/hook"
 ) -> String {
     """
     {"id":"\(id)","url":"\(url)","events":["item.created"],"type_filter":null,"active":true,"version":\(version),
@@ -20,7 +21,9 @@ private func model(
     _ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything, clientID: String? = "client-1"
 ) throws -> WebhooksModel {
     WebhooksModel(
-        context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: "01a1011b-b5e5-7be6-8f3b-77492475b5a4", clientID: clientID))
+        context: OwnerContext(
+            server: try scripted.server(), grants: grants, instanceID: "01a1011b-b5e5-7be6-8f3b-77492475b5a4",
+            clientID: clientID))
 }
 
 @Suite(.timeLimit(.minutes(1)))

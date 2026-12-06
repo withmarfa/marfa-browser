@@ -10,7 +10,9 @@ public final class AuditLogModel {
     public private(set) var entries: [AuditEntry] = []
     public private(set) var next: String?
     public private(set) var problem: OwnerFailure?
-    /// What the owner asked to see. Changing it and calling ``reload()`` starts the list again.
+    /// What the owner asked to see.
+    ///
+    /// Changing it and calling ``reload()`` starts the list again.
     public var filter = AuditFilter()
 
     private let context: OwnerContext
@@ -49,7 +51,9 @@ public final class AuditLogModel {
         }
     }
 
-    /// Reads the page after the last one shown. Nothing is read twice.
+    /// Reads the page after the last one shown.
+    ///
+    /// Nothing is read twice.
     public func loadMore() async {
         guard canRead, let cursor = next else { return }
         let mine = generation

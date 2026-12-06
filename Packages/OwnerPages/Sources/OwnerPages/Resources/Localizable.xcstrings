@@ -1,6 +1,1305 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A Marfa holds at most %lld webhooks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Marfa holds at most %lld webhooks."
+          }
+        }
+      }
+    },
+    "A backup holds this copy, so it can’t be removed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A backup holds this copy, so it can’t be removed."
+          }
+        }
+      }
+    },
+    "A different Marfa answers at this address. Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A different Marfa answers at this address. Nothing was changed."
+          }
+        }
+      }
+    },
+    "A plugin installed this type, so it changes only with the plugin. You can still choose its icon." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A plugin installed this type, so it changes only with the plugin. You can still choose its icon."
+          }
+        }
+      }
+    },
+    "A restore is running. Try again when it has finished." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A restore is running. Try again when it has finished."
+          }
+        }
+      }
+    },
+    "An app made this type. Its fields change when the app does." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An app made this type. Its fields change when the app does."
+          }
+        }
+      }
+    },
+    "Another key or plugin already holds that source." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another key or plugin already holds that source."
+          }
+        }
+      }
+    },
+    "Another link already uses that name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another link already uses that name."
+          }
+        }
+      }
+    },
+    "Change Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Settings"
+          }
+        }
+      }
+    },
+    "Change Types" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Types"
+          }
+        }
+      }
+    },
+    "Check what this change does, then confirm it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check what this change does, then confirm it."
+          }
+        }
+      }
+    },
+    "Choose where backups go first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where backups go first."
+          }
+        }
+      }
+    },
+    "Connect to a Marfa to see this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to a Marfa to see this page."
+          }
+        }
+      }
+    },
+    "Deleting for good needs your confirmation." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting for good needs your confirmation."
+          }
+        }
+      }
+    },
+    "It can’t move from its present state to that one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It can’t move from its present state to that one."
+          }
+        }
+      }
+    },
+    "It changed somewhere else. Your changes are kept here, and nothing was overwritten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It changed somewhere else. Your changes are kept here, and nothing was overwritten."
+          }
+        }
+      }
+    },
+    "It changed while this was happening. Read it again and then retry." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It changed while this was happening. Read it again and then retry."
+          }
+        }
+      }
+    },
+    "It was removed somewhere else." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was removed somewhere else."
+          }
+        }
+      }
+    },
+    "Items still use it, so it can’t be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items still use it, so it can’t be deleted."
+          }
+        }
+      }
+    },
+    "Last answered %@, %@. The app keeps trying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last answered %@, %@. The app keeps trying."
+          }
+        }
+      }
+    },
+    "Last answered today, %@. The app keeps trying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last answered today, %@. The app keeps trying."
+          }
+        }
+      }
+    },
+    "Make Keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make Keys"
+          }
+        }
+      }
+    },
+    "Manage Apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Apps"
+          }
+        }
+      }
+    },
+    "Manage Backups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Backups"
+          }
+        }
+      }
+    },
+    "Manage Connectors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Connectors"
+          }
+        }
+      }
+    },
+    "Manage Files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Files"
+          }
+        }
+      }
+    },
+    "Manage Keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Keys"
+          }
+        }
+      }
+    },
+    "Manage Sign-Ins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Sign-Ins"
+          }
+        }
+      }
+    },
+    "Manage Webhooks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Webhooks"
+          }
+        }
+      }
+    },
+    "Marfa Cloud isn’t answering right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Cloud isn’t answering right now."
+          }
+        }
+      }
+    },
+    "Marfa ships this type. You can choose its icon and make a type based on it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa ships this type. You can choose its icon and make a type based on it."
+          }
+        }
+      }
+    },
+    "Never used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never used"
+          }
+        }
+      }
+    },
+    "None" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "Nothing was changed: the sign-in wasn’t confirmed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was changed: the sign-in wasn’t confirmed."
+          }
+        }
+      }
+    },
+    "Only failed deliveries can be sent again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only failed deliveries can be sent again."
+          }
+        }
+      }
+    },
+    "Opening your Marfa." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening your Marfa."
+          }
+        }
+      }
+    },
+    "Other types are built on it, so it can’t be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other types are built on it, so it can’t be deleted."
+          }
+        }
+      }
+    },
+    "Part of this backup can’t be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of this backup can’t be read."
+          }
+        }
+      }
+    },
+    "Permanently Delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently Delete"
+          }
+        }
+      }
+    },
+    "Read Server Status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read Server Status"
+          }
+        }
+      }
+    },
+    "Read the Audit Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the Audit Log"
+          }
+        }
+      }
+    },
+    "Some of what this backup needs is missing, so it can’t be restored whole." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some of what this backup needs is missing, so it can’t be restored whole."
+          }
+        }
+      }
+    },
+    "That backup is no longer there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That backup is no longer there."
+          }
+        }
+      }
+    },
+    "That file is no longer stored there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That file is no longer stored there."
+          }
+        }
+      }
+    },
+    "That is more than %lld at once. Choose fewer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That is more than %lld at once. Choose fewer."
+          }
+        }
+      }
+    },
+    "That is more than can be done at once. Choose fewer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That is more than can be done at once. Choose fewer."
+          }
+        }
+      }
+    },
+    "That job is already running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That job is already running."
+          }
+        }
+      }
+    },
+    "That job is no longer there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That job is no longer there."
+          }
+        }
+      }
+    },
+    "That points at a private address. Allow private addresses first if you mean it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That points at a private address. Allow private addresses first if you mean it."
+          }
+        }
+      }
+    },
+    "That was already sent. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That was already sent. Try again."
+          }
+        }
+      }
+    },
+    "The Marfa answered in a way this app could not read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa answered in a way this app could not read."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to change link types." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to change link types."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to change types, their icons, words or fields." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to change types, their icons, words or fields."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to install, update or remove plugins." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to install, update or remove plugins."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to list, make, change or remove webhooks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to list, make, change or remove webhooks."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to list, narrow or disconnect apps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to list, narrow or disconnect apps."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to manage your browser sign-ins." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to manage your browser sign-ins."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to manage your passkeys." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to manage your passkeys."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to read the audit log." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to read the audit log."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to read the jobs the server runs by itself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to read the jobs the server runs by itself."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to rename or mark sources." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to rename or mark sources."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to see or change how the server is monitored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to see or change how the server is monitored."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to see or change how the server keeps files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to see or change how the server keeps files."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to see or change the server’s addresses." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to see or change the server’s addresses."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to see or change the server’s limits." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to see or change the server’s limits."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to see, pause, run or set up connectors." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to see, pause, run or set up connectors."
+          }
+        }
+      }
+    },
+    "The app isn’t allowed to see, take or restore backups." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app isn’t allowed to see, take or restore backups."
+          }
+        }
+      }
+    },
+    "The app keeps trying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app keeps trying."
+          }
+        }
+      }
+    },
+    "The change could not be made to this type." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The change could not be made to this type."
+          }
+        }
+      }
+    },
+    "The key or app that made this webhook no longer has access. Make a new webhook for future deliveries." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key or app that made this webhook no longer has access. Make a new webhook for future deliveries."
+          }
+        }
+      }
+    },
+    "The list of plugins to install needs a connection. Plugins you have still work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list of plugins to install needs a connection. Plugins you have still work."
+          }
+        }
+      }
+    },
+    "The new address couldn’t be checked. Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new address couldn’t be checked. Nothing was changed."
+          }
+        }
+      }
+    },
+    "The place files are kept can’t be reached right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The place files are kept can’t be reached right now."
+          }
+        }
+      }
+    },
+    "The plugin could not be downloaded. Check the connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plugin could not be downloaded. Check the connection and try again."
+          }
+        }
+      }
+    },
+    "The type’s name can use lower case letters, digits and dots." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The type’s name can use lower case letters, digits and dots."
+          }
+        }
+      }
+    },
+    "The update isn’t ready to install yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update isn’t ready to install yet."
+          }
+        }
+      }
+    },
+    "The write rules couldn’t be read. Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The write rules couldn’t be read. Nothing was changed."
+          }
+        }
+      }
+    },
+    "There is no update to install." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no update to install."
+          }
+        }
+      }
+    },
+    "This Marfa has no public address to link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Marfa has no public address to link."
+          }
+        }
+      }
+    },
+    "This Marfa holds as many webhooks as it can." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Marfa holds as many webhooks as it can."
+          }
+        }
+      }
+    },
+    "This Marfa is already linked to Marfa Cloud." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Marfa is already linked to Marfa Cloud."
+          }
+        }
+      }
+    },
+    "This app cannot change a type’s definition yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app cannot change a type’s definition yet."
+          }
+        }
+      }
+    },
+    "This delivery can’t be sent again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This delivery can’t be sent again."
+          }
+        }
+      }
+    },
+    "This delivery expired and can’t be sent again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This delivery expired and can’t be sent again."
+          }
+        }
+      }
+    },
+    "This needs a connection to your Marfa. Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This needs a connection to your Marfa. Nothing was changed."
+          }
+        }
+      }
+    },
+    "This needs the app you signed in with, not a key. Sign in again to do it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This needs the app you signed in with, not a key. Sign in again to do it."
+          }
+        }
+      }
+    },
+    "This would leave fewer copies of a file than the minimum." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This would leave fewer copies of a file than the minimum."
+          }
+        }
+      }
+    },
+    "Too many tries. Wait a little, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many tries. Wait a little, then try again."
+          }
+        }
+      }
+    },
+    "Turn on sending to send this delivery again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on sending to send this delivery again."
+          }
+        }
+      }
+    },
+    "Update and Maintain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update and Maintain"
+          }
+        }
+      }
+    },
+    "Used %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used %@"
+          }
+        }
+      }
+    },
+    "Used %lld days ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Used %lld day ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Used %lld days ago"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Used today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used today"
+          }
+        }
+      }
+    },
+    "Used yesterday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used yesterday"
+          }
+        }
+      }
+    },
+    "You haven’t allowed %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You haven’t allowed %@."
+          }
+        }
+      }
+    },
+    "You haven’t allowed this yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You haven’t allowed this yet."
+          }
+        }
+      }
+    },
+    "You haven’t allowed this yet: it needs “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You haven’t allowed this yet: it needs “%@”."
+          }
+        }
+      }
+    },
+    "Your Marfa doesn’t know that job." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa doesn’t know that job."
+          }
+        }
+      }
+    },
+    "Your Marfa ended this sign-in. Sign in again to go on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa ended this sign-in. Sign in again to go on."
+          }
+        }
+      }
+    },
+    "Your Marfa is busy with another change. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa is busy with another change. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Your Marfa refused this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa refused this."
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld"
+          }
+        }
+      }
+    },
+    "%@ ended the app’s sign-in. Sign in again to go on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ended the app’s sign-in. Sign in again to go on."
+          }
+        }
+      }
+    },
+    "changing settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "changing settings"
+          }
+        }
+      }
+    },
+    "changing types" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "changing types"
+          }
+        }
+      }
+    },
+    "deleting for good" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deleting for good"
+          }
+        }
+      }
+    },
+    "making keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "making keys"
+          }
+        }
+      }
+    },
+    "managing backups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing backups"
+          }
+        }
+      }
+    },
+    "managing connectors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing connectors"
+          }
+        }
+      }
+    },
+    "managing every key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing every key"
+          }
+        }
+      }
+    },
+    "managing other apps’ access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing other apps’ access"
+          }
+        }
+      }
+    },
+    "managing stored files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing stored files"
+          }
+        }
+      }
+    },
+    "managing webhooks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing webhooks"
+          }
+        }
+      }
+    },
+    "managing your sign-ins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "managing your sign-ins"
+          }
+        }
+      }
+    },
+    "reading the audit log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reading the audit log"
+          }
+        }
+      }
+    },
+    "reading your Marfa’s health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reading your Marfa’s health"
+          }
+        }
+      }
+    },
+    "updating and maintaining your Marfa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "updating and maintaining your Marfa"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

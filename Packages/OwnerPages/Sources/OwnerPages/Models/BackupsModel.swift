@@ -92,7 +92,8 @@ public final class BackupsModel {
         working = .exporting
         defer { working = nil }
         switch await context.call({ server throws(MarfaError) in
-            try await server.exportArchive(to: destination, format: format, filter: filter, includingFiles: includingFiles)
+            try await server.exportArchive(
+                to: destination, format: format, filter: filter, includingFiles: includingFiles)
         }) {
         case .success(let bytes): return bytes
         case .failure(let failure):
@@ -116,6 +117,10 @@ public final class BackupsModel {
         }
     }
 
+    private func adopt(expecting instance: String?) async -> Result<BackupFolderAdoption, OwnerFailure> {
+        await context.call { server throws(MarfaError) in try await server.adoptBackupFolder(expecting: instance) }
+    }
+
     /// Keeps backups in the folder the Marfa now points at, after the owner changed where they go.
     public func adoptBackupFolder() async {
         guard canManage, working == nil else { return }
@@ -123,7 +128,8 @@ public final class BackupsModel {
         working = .adopting
         defer { working = nil }
         let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in try await server.adoptBackupFolder(expecting: instance) }) {
+        let answer = await adopt(expecting: instance)
+        switch answer {
         case .success(let adopted):
             adoption = adopted
             await reload()

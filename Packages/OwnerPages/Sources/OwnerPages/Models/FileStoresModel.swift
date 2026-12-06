@@ -23,6 +23,10 @@ public final class FileStoresModel {
     public var canManage: Bool { allowance.isAllowed }
     public var usageAllowance: OwnerAllowance { context.allowance(of: .instanceRead) }
 
+    private func readUsage() async -> Result<StorageUsage, OwnerFailure> {
+        await context.call { server throws(MarfaError) in try await server.storageUsage() }
+    }
+
     public func reload() async {
         if canManage {
             if stores == nil { load = .loading }
@@ -34,13 +38,14 @@ public final class FileStoresModel {
                 load = .failed(failure)
                 await context.askForMore(failure)
             }
-            if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.blobOrphans() }) {
+            if case .success(let read) = await context.call({ server throws(MarfaError) in
+                try await server.blobOrphans()
+            }) {
                 orphans = read
             }
         }
-        if usageAllowance.isAllowed,
-            case .success(let read) = await context.call({ server throws(MarfaError) in try await server.storageUsage() })
-        {
+        let usageRead = usageAllowance.isAllowed ? await readUsage() : nil
+        if case .success(let read)? = usageRead {
             usage = read
             if !canManage { load = .loaded }
         }

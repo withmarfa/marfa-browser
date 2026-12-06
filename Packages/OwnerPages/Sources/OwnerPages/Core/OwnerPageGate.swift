@@ -20,7 +20,9 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     case account, passkeys, browsers, apps, keys, sources, types, links, plugins, connectors, webhooks
     case backups, housekeeping, limits, fileStorage, network, monitoring, activity, folders, trash
 
-    /// The permissions of which any one opens the page. Empty when the page opens for every sign-in.
+    /// The permissions of which any one opens the page.
+    ///
+    /// Empty when the page opens for every sign-in.
     public var permissions: [InstancePermission] {
         switch self {
         case .housekeeping, .limits, .fileStorage: [.instanceRead, .configManage]
@@ -43,11 +45,13 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
         case .passkeys: String(localized: "The app isn’t allowed to manage your passkeys.", bundle: .module)
         case .browsers: String(localized: "The app isn’t allowed to manage your browser sign-ins.", bundle: .module)
         case .apps: String(localized: "The app isn’t allowed to list, narrow or disconnect apps.", bundle: .module)
-        case .types: String(localized: "The app isn’t allowed to change types, their icons, words or fields.", bundle: .module)
+        case .types:
+            String(localized: "The app isn’t allowed to change types, their icons, words or fields.", bundle: .module)
         case .links: String(localized: "The app isn’t allowed to change link types.", bundle: .module)
         case .plugins: String(localized: "The app isn’t allowed to install, update or remove plugins.", bundle: .module)
         case .sources: String(localized: "The app isn’t allowed to rename or mark sources.", bundle: .module)
-        case .network: String(localized: "The app isn’t allowed to see or change the server’s addresses.", bundle: .module)
+        case .network:
+            String(localized: "The app isn’t allowed to see or change the server’s addresses.", bundle: .module)
         case .fileStorage:
             String(localized: "The app isn’t allowed to see or change how the server keeps files.", bundle: .module)
         case .connectors:
@@ -87,7 +91,9 @@ public enum OwnerPageAccess: Hashable, Sendable {
     /// The page shows its content.
     case open
 
-    /// Decides what `page` shows. A page never falls back to something of its own when it cannot open.
+    /// Decides what `page` shows.
+    ///
+    /// A page never falls back to something of its own when it cannot open.
     public static func of(
         _ page: OwnerPage, connection: OwnerConnection, grants: any OwnerGrants
     ) -> OwnerPageAccess {
@@ -101,7 +107,8 @@ public enum OwnerPageAccess: Hashable, Sendable {
     }
 
     /// The words under the title of the state, in the owner's terms.
-    public func line(for page: OwnerPage, serverName: String, now: Date = .now, calendar: Calendar = .current) -> String {
+    public func line(for page: OwnerPage, serverName: String, now: Date = .now, calendar: Calendar = .current) -> String
+    {
         switch self {
         case .opening: String(localized: "Opening your Marfa.", bundle: .module)
         case .noMarfa: String(localized: "Connect to a Marfa to see this page.", bundle: .module)

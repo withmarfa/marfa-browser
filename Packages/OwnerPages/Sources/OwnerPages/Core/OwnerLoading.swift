@@ -31,7 +31,9 @@ public protocol OwnerDraftHolding: AnyObject {
 
 extension OwnerContext {
     /// Registers `holder` with the app's list of text fields to save before it quits, and returns the place to give back
-    /// when the page goes. It does nothing when the app lends no list.
+    /// when the page goes.
+    ///
+    /// It does nothing when the app lends no list.
     func register(_ name: String, holder: some OwnerDraftHolding) -> UnsavedText.Registration? {
         unsaved?.register(name) { [weak holder] in
             guard let holder, holder.hasUnsavedDraft else { return .nothingToSave }

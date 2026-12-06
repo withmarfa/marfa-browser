@@ -44,7 +44,8 @@ public final class HealthModel {
             await context.askForMore(failure)
             return
         }
-        if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.storageUsage() }) {
+        if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.storageUsage() }
+        ) {
             usage = read
         }
         switch await context.call({ server throws(MarfaError) in try await server.housekeepingJobs() }) {
@@ -66,7 +67,9 @@ public final class HealthModel {
 
     // MARK: Jobs
 
-    /// Runs one housekeeping job now. It answers how it ended.
+    /// Runs one housekeeping job now.
+    ///
+    /// It answers how it ended.
     public func run(_ job: HousekeepingJob) async {
         guard canMaintain, running == nil else { return }
         problem = nil
@@ -78,7 +81,9 @@ public final class HealthModel {
         }) {
         case .success(let run):
             lastRun = run
-            if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.housekeepingJobs() }) {
+            if case .success(let read) = await context.call({ server throws(MarfaError) in
+                try await server.housekeepingJobs()
+            }) {
                 jobs = read.sorted { $0.name < $1.name }
             }
         case .failure(let failure):
@@ -87,8 +92,9 @@ public final class HealthModel {
         }
     }
 
-    /// Tells the Marfa the date on its clock is right, after the owner agreed to the date shown. Jobs that delete wait
-    /// while the clock reads far past the time the Marfa last trusted.
+    /// Tells the Marfa the date on its clock is right, after the owner agreed to the date shown.
+    ///
+    /// Jobs that delete wait while the clock reads far past the time the Marfa last trusted.
     public func confirmClock(agreedTo date: Date, calendar: Calendar = .current) async {
         guard canMaintain else { return }
         problem = nil

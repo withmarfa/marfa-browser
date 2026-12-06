@@ -18,7 +18,8 @@ private func settingsJSON(tokenSet: Bool) -> String {
 }
 
 @MainActor
-private func model(_ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything) throws -> ConnectorModel {
+private func model(_ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything) throws -> ConnectorModel
+{
     ConnectorModel(
         context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance), plugin: "github")
 }
@@ -112,7 +113,9 @@ struct ConnectorModelTests {
             switch (request.method, request.path) {
             case ("GET", "/plugins/github/connector"): .ok(control)
             case ("POST", "/plugins/github/connector/run"):
-                .ok(control.replacingOccurrences(of: "\"run_requested_at\":null", with: "").replacingOccurrences(of: "\"paused\":false", with: "\"paused\":true"))
+                .ok(
+                    control.replacingOccurrences(of: "\"run_requested_at\":null", with: "").replacingOccurrences(
+                        of: "\"paused\":false", with: "\"paused\":true"))
             default: .refusal(404, "not_found")
             }
         }

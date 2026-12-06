@@ -130,7 +130,8 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         case .notConfirmed:
             String(localized: "Nothing was changed: the sign-in wasn’t confirmed.", bundle: .module)
         case .appSignInRequired:
-            String(localized: "This needs the app you signed in with, not a key. Sign in again to do it.", bundle: .module)
+            String(
+                localized: "This needs the app you signed in with, not a key. Sign in again to do it.", bundle: .module)
         case .refused(let refusal): Self.line(for: refusal)
         case .rejected(let words), .failed(let words): words
         }
@@ -168,7 +169,8 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         case .backupNotFound:
             String(localized: "That backup is no longer there.", bundle: .module)
         case .backupFilesMissing, .backupPartsMissing:
-            String(localized: "Some of what this backup needs is missing, so it can’t be restored whole.", bundle: .module)
+            String(
+                localized: "Some of what this backup needs is missing, so it can’t be restored whole.", bundle: .module)
         case .entryUnrestorable:
             String(localized: "Part of this backup can’t be read.", bundle: .module)
         case .enforcementUnreadable:
@@ -212,7 +214,9 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         case .invalidTransition:
             String(localized: "It can’t move from its present state to that one.", bundle: .module)
         case .privateAddressRefused:
-            String(localized: "That points at a private address. Allow private addresses first if you mean it.", bundle: .module)
+            String(
+                localized: "That points at a private address. Allow private addresses first if you mean it.",
+                bundle: .module)
         case .webhookCap(let cap):
             cap.map { String(localized: "A Marfa holds at most \($0) webhooks.", bundle: .module) }
                 ?? String(localized: "This Marfa holds as many webhooks as it can.", bundle: .module)
@@ -227,7 +231,8 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         case .webhookInactive: String(localized: "Turn on sending to send this delivery again.", bundle: .module)
         case .credentialUnavailable:
             String(
-                localized: "The key or app that made this webhook no longer has access. Make a new webhook for future deliveries.",
+                localized:
+                    "The key or app that made this webhook no longer has access. Make a new webhook for future deliveries.",
                 bundle: .module)
         case .deliveryNotFailed: String(localized: "Only failed deliveries can be sent again.", bundle: .module)
         case .deliveryExpired: String(localized: "This delivery expired and can’t be sent again.", bundle: .module)

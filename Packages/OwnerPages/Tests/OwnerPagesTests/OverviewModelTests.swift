@@ -21,10 +21,12 @@ private func attention(_ references: [String]) -> String {
 @MainActor
 struct OverviewModelTests {
     private func model(
-        _ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything, dismissals: any AttentionDismissals = MemoryDismissals()
+        _ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything,
+        dismissals: any AttentionDismissals = MemoryDismissals()
     ) throws -> OverviewModel {
         OverviewModel(
-            context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance), dismissals: dismissals)
+            context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance),
+            dismissals: dismissals)
     }
 
     @Test func homeListsAtMostThreeAndADismissedItemStaysHidden() async throws {
@@ -103,7 +105,8 @@ struct OverviewModelTests {
     @Test func offlineSaysSo() async throws {
         let url = try await ScriptedMarfa.gone()
         let model = OverviewModel(
-            context: OwnerContext(server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance))
+            context: OwnerContext(
+                server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance))
         await model.reload()
 
         #expect(model.load.failure == .offline)

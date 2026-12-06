@@ -9,12 +9,17 @@ import Marfa
 public struct OwnerContext {
     public let server: Server
     public let grants: any OwnerGrants
-    /// The Marfa the page was shown for. A write sent with it is refused when another Marfa answers at the address.
+    /// The Marfa the page was shown for.
+    ///
+    /// A write sent with it is refused when another Marfa answers at the address.
     public let instanceID: String?
-    /// The OAuth client ID of the app's own sign-in, or `nil` when the Marfa is reached with a key. It tells the webhooks and
-    /// keys this app made from the ones other apps made.
+    /// The OAuth client ID of the app's own sign-in, or `nil` when the Marfa is reached with a key.
+    ///
+    /// It tells the webhooks and keys this app made from the ones other apps made.
     public let clientID: String?
-    /// Asks the owner to sign in again and allow `permissions`. It answers when the owner has decided.
+    /// Asks the owner to sign in again and allow `permissions`.
+    ///
+    /// It answers when the owner has decided.
     public let allowMore: @MainActor (Set<InstancePermission>) async -> Void
     /// The app's list of text fields to save before it quits, closes a window or signs out.
     public let unsaved: UnsavedText?
@@ -66,7 +71,8 @@ public struct OwnerContext {
         } catch let error as MarfaError {
             return .failure(OwnerFailure(error))
         } catch {
-            return .failure(.failed(String(localized: "The Marfa answered in a way this app could not read.", bundle: .module)))
+            return .failure(
+                .failed(String(localized: "The Marfa answered in a way this app could not read.", bundle: .module)))
         }
     }
 

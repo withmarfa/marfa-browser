@@ -20,7 +20,8 @@ private final class Types: OwnerTypeSource, TypeDefinitionSource {
 
     func definition(of id: String) async throws -> Components.Schemas.TypeDefinitionUpdate {
         let type = try #require(held.withLock { $0.first { $0.id == id } })
-        let json = "{\"id\":\"\(id)\",\"label\":\"\(type.label ?? "")\",\"fields\":{},\"revision\":\"stale-in-definition\"}"
+        let json =
+            "{\"id\":\"\(id)\",\"label\":\"\(type.label ?? "")\",\"fields\":{},\"revision\":\"stale-in-definition\"}"
         return try JSONDecoder().decode(Components.Schemas.TypeDefinitionUpdate.self, from: Data(json.utf8))
     }
 }
@@ -30,11 +31,13 @@ private func note(revision: String = "rev-1", label: String = "Note") -> ItemTyp
 }
 
 private let plugin = ItemType(
-    id: "github.issue", label: "Issue", revision: "rev-p", origin: .plugin, plugin: TypePlugin(name: "github", version: "1.0.0"))
+    id: "github.issue", label: "Issue", revision: "rev-p", origin: .plugin,
+    plugin: TypePlugin(name: "github", version: "1.0.0"))
 
 @MainActor
 private func model(
-    _ scripted: ScriptedMarfa, types: Types, grants: any OwnerGrants = FixedGrants.everything, withDefinitions: Bool = true
+    _ scripted: ScriptedMarfa, types: Types, grants: any OwnerGrants = FixedGrants.everything,
+    withDefinitions: Bool = true
 ) throws -> TypesModel {
     TypesModel(
         context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance), source: types,
@@ -72,7 +75,10 @@ struct TypesModelTests {
     @Test func theListGroupsTypesByWhoMadeThemAndLeavesMachineryOff() async throws {
         let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
         defer { scripted.stop() }
-        let types = Types([note(), plugin, ItemType(id: "system.audit", origin: .platform), ItemType(id: "core.page", origin: .platform)])
+        let types = Types([
+            note(), plugin, ItemType(id: "system.audit", origin: .platform),
+            ItemType(id: "core.page", origin: .platform),
+        ])
         let model = try model(scripted, types: types)
         await model.reload()
 
@@ -205,7 +211,8 @@ struct TypesModelTests {
     @Test func offlineSaysTheListNeedsAConnection() async throws {
         let url = try await ScriptedMarfa.gone()
         let model = TypesModel(
-            context: OwnerContext(server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance),
+            context: OwnerContext(
+                server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance),
             source: OfflineTypes())
         await model.reload()
 

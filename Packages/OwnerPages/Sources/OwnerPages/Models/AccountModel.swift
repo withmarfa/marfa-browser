@@ -12,7 +12,9 @@ public final class AccountModel: OwnerDraftHolding {
     public private(set) var signIns: [SignIn] = []
     /// Why the passkeys and sign-ins could not be read, where the rest of the page can still be shown.
     public private(set) var signInsFailure: OwnerFailure?
-    /// Why the last change was not made. The owner's drafts stay as typed.
+    /// Why the last change was not made.
+    ///
+    /// The owner's drafts stay as typed.
     public private(set) var problem: OwnerFailure?
     /// What the Marfa said about the password, in its own words.
     public private(set) var passwordProblem: String?
@@ -86,7 +88,9 @@ public final class AccountModel: OwnerDraftHolding {
         registration = context.register("Account", holder: self)
     }
 
-    /// Saves what changed in the name, username and email. A refusal keeps every draft as typed.
+    /// Saves what changed in the name, username and email.
+    ///
+    /// A refusal keeps every draft as typed.
     @discardableResult
     public func saveProfile() async -> Bool {
         await saveDraft() == nil
@@ -151,8 +155,10 @@ public final class AccountModel: OwnerDraftHolding {
     /// Whether the drafts hold both passwords.
     public var canChangePassword: Bool { !currentPasswordDraft.isEmpty && !newPasswordDraft.isEmpty }
 
-    /// Changes the password. Both drafts stay as typed until the Marfa takes the change, so a wrong current password costs
-    /// the owner nothing to try again.
+    /// Changes the password.
+    ///
+    /// Both drafts stay as typed until the Marfa takes the change, so a wrong current password costs the owner nothing to
+    /// try again.
     @discardableResult
     public func changePassword() async -> Bool {
         guard canChangePassword else { return false }
@@ -237,7 +243,9 @@ public final class AccountModel: OwnerDraftHolding {
         }
     }
 
-    /// Ends one sign-in. An app's own keys and data are kept unless the owner chose otherwise.
+    /// Ends one sign-in.
+    ///
+    /// An app's own keys and data are kept unless the owner chose otherwise.
     public func end(signIn id: String, revokingKeys: Bool = false) async {
         guard canManageSignIns else { return }
         problem = nil

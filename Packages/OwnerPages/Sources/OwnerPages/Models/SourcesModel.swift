@@ -8,7 +8,9 @@ public final class SourcesModel: OwnerDraftHolding {
     public private(set) var load: OwnerLoad = .notLoaded
     public private(set) var sources: [ItemSource] = []
     public private(set) var problem: OwnerFailure?
-    /// The source whose name the owner is editing, and what they typed. A refusal keeps both.
+    /// The source whose name the owner is editing, and what they typed.
+    ///
+    /// A refusal keeps both.
     public private(set) var editing: String?
     public var nameDraft = ""
 
@@ -59,7 +61,9 @@ public final class SourcesModel: OwnerDraftHolding {
         return editing == nil ? nil : problem
     }
 
-    /// Saves the typed name. A refusal keeps the sheet open with the name as typed.
+    /// Saves the typed name.
+    ///
+    /// A refusal keeps the sheet open with the name as typed.
     public func rename() async {
         guard let code = editing, hasUnsavedDraft else { return }
         await change(code, name: .set(nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)))

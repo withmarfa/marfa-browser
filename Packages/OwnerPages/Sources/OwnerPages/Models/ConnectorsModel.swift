@@ -3,12 +3,16 @@ import Marfa
 import MarfaAPI
 import Observation
 
-/// What the owner typed for a connector's settings. A secret is written to the Marfa and never read back, and the draft that
-/// held it is emptied as soon as the Marfa has it.
+/// What the owner typed for a connector's settings.
+///
+/// A secret is written to the Marfa and never read back, and the draft that held it is emptied as soon as the Marfa has
+/// it.
 public struct ConnectorSettingsDraft: Hashable, Sendable {
     /// Plain settings, by name.
     public var values: [String: String] = [:]
-    /// Secret settings the owner typed, by name. These are never filled from the Marfa.
+    /// Secret settings the owner typed, by name.
+    ///
+    /// These are never filled from the Marfa.
     public var secrets: [String: String] = [:]
     /// Secret settings the owner chose to remove.
     public var removed: Set<String> = []
@@ -91,15 +95,24 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     // MARK: Running
 
-    public func pause() async { await control { server, name, instance throws(MarfaError) in
-        try await server.pauseConnector(ofPlugin: name, expecting: instance) } }
+    public func pause() async {
+        await control { server, name, instance throws(MarfaError) in
+            try await server.pauseConnector(ofPlugin: name, expecting: instance)
+        }
+    }
 
-    public func resume() async { await control { server, name, instance throws(MarfaError) in
-        try await server.resumeConnector(ofPlugin: name, expecting: instance) } }
+    public func resume() async {
+        await control { server, name, instance throws(MarfaError) in
+            try await server.resumeConnector(ofPlugin: name, expecting: instance)
+        }
+    }
 
     /// Asks the connector to run as soon as it can.
-    public func runNow() async { await control { server, name, instance throws(MarfaError) in
-        try await server.runConnectorNow(ofPlugin: name, expecting: instance) } }
+    public func runNow() async {
+        await control { server, name, instance throws(MarfaError) in
+            try await server.runConnectorNow(ofPlugin: name, expecting: instance)
+        }
+    }
 
     /// Sets how often the connector runs, in minutes, or with `nil` goes back to its own.
     public func setInterval(minutes: Int?) async {
@@ -128,7 +141,9 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     // MARK: Settings and secrets
 
-    /// Whether `setting` holds a value. A secret is only ever told as set or not set.
+    /// Whether `setting` holds a value.
+    ///
+    /// A secret is only ever told as set or not set.
     public func isSet(_ setting: ConnectorSetting) -> Bool {
         switch setting.state {
         case .plain(_, _, let isSet): isSet
@@ -147,8 +162,9 @@ public final class ConnectorModel: OwnerDraftHolding {
         return problem
     }
 
-    /// Sends what the owner typed. The secrets leave the draft as soon as the Marfa has them, and are never read back. A
-    /// refusal keeps every value.
+    /// Sends what the owner typed.
+    ///
+    /// The secrets leave the draft as soon as the Marfa has them, and are never read back. A refusal keeps every value.
     @discardableResult
     public func saveSettings() async -> Bool {
         guard canManage, !draft.isEmpty else { return false }
@@ -158,7 +174,13 @@ public final class ConnectorModel: OwnerDraftHolding {
         for (name, text) in draft.values {
             switch known[name]?.kind {
             case .number?:
-                if let whole = Int(text) { changes[name] = .number(whole) } else if let number = Double(text) { changes[name] = .number(number) } else { changes[name] = .text(text) }
+                if let whole = Int(text) {
+                    changes[name] = .number(whole)
+                } else if let number = Double(text) {
+                    changes[name] = .number(number)
+                } else {
+                    changes[name] = .text(text)
+                }
             case .boolean?: changes[name] = .boolean(text == "true")
             default: changes[name] = .text(text)
             }
@@ -185,7 +207,9 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     // MARK: Signing in to the vendor
 
-    /// Starts the vendor's sign-in and gives the address the owner opens. The window that shows it belongs to the screen.
+    /// Starts the vendor's sign-in and gives the address the owner opens.
+    ///
+    /// The window that shows it belongs to the screen.
     @discardableResult
     public func startSignIn(returningTo returnTo: String? = nil) async -> URL? {
         guard canManage else { return nil }
@@ -220,8 +244,10 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     public var hasUnsavedMapping: Bool { mappingDraft != nil && mappingDraft != mapping }
 
-    /// Saves the mapping as the owner edited it. It is sent with the version the page read, and a mapping another sign-in
-    /// changed since is refused: ``mappingConflict`` holds what the Marfa holds now and the draft stays as edited.
+    /// Saves the mapping as the owner edited it.
+    ///
+    /// It is sent with the version the page read, and a mapping another sign-in changed since is refused:
+    /// ``mappingConflict`` holds what the Marfa holds now and the draft stays as edited.
     @discardableResult
     public func saveMapping() async -> Bool {
         guard canManage, let sent = mappingDraft else { return false }
@@ -238,9 +264,11 @@ public final class ConnectorModel: OwnerDraftHolding {
             return true
         case .failure(let failure):
             problem = failure
-            if failure.isConflict, case .success(let current) = await context.call({ server throws(MarfaError) in
-                try await server.connectorMapping(ofPlugin: name)
-            }) {
+            if failure.isConflict,
+                case .success(let current) = await context.call({ server throws(MarfaError) in
+                    try await server.connectorMapping(ofPlugin: name)
+                })
+            {
                 mappingConflict = current
             }
             await context.askForMore(failure)
@@ -259,7 +287,9 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     /// Asks the connector what one kind would make of an item with `mapping`, changing nothing.
     @discardableResult
-    public func preview(kind: String, itemID: String? = nil, with mapping: ConnectorMappingKind? = nil) async -> ConnectorPreview? {
+    public func preview(kind: String, itemID: String? = nil, with mapping: ConnectorMappingKind? = nil) async
+        -> ConnectorPreview?
+    {
         guard canManage else { return nil }
         problem = nil
         let name = plugin
@@ -294,7 +324,9 @@ public final class ConnectorModel: OwnerDraftHolding {
         let instance = context.instanceID
         if case .success(let read) = await context.call({ server throws(MarfaError) in
             try await server.rewriteConnectorItems(ofPlugin: name, kinds: kinds, dryRun: true, expecting: instance)
-        }) { return read }
+        }) {
+            return read
+        }
         return nil
     }
 }
@@ -306,7 +338,9 @@ public final class ConnectorsModel {
     public private(set) var connectors: [Connector] = []
     public private(set) var hosts: [ConnectorHost] = []
     public private(set) var problem: OwnerFailure?
-    /// The link a new host is set up with. It is shown once and not kept.
+    /// The link a new host is set up with.
+    ///
+    /// It is shown once and not kept.
     public private(set) var hostLink: ConnectorHostLink?
 
     private let context: OwnerContext
@@ -320,6 +354,10 @@ public final class ConnectorsModel {
 
     public func model(forPlugin name: String) -> ConnectorModel { ConnectorModel(context: context, plugin: name) }
 
+    private func readHosts() async -> Result<[ConnectorHost], OwnerFailure> {
+        await context.call { server throws(MarfaError) in try await server.connectorHosts() }
+    }
+
     public func reload() async {
         guard canManage else { return }
         if connectors.isEmpty { load = .loading }
@@ -332,12 +370,15 @@ public final class ConnectorsModel {
             await context.askForMore(failure)
             return
         }
-        if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.connectorHosts() }) {
+        let hostsRead = await readHosts()
+        if case .success(let read) = hostsRead {
             hosts = read
         }
     }
 
-    /// Makes a host and answers the link its machine is set up with. The link is held until ``forgetHostLink()``.
+    /// Makes a host and answers the link its machine is set up with.
+    ///
+    /// The link is held until ``forgetHostLink()``.
     @discardableResult
     public func addHost(named name: String) async -> ConnectorHostLink? {
         guard canManage else { return nil }

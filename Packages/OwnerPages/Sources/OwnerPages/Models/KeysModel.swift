@@ -23,7 +23,9 @@ public struct ShownKeyValue: Sendable, CustomStringConvertible, CustomDebugStrin
 public struct NewKeyDraft: Hashable, Sendable {
     public var label = ""
     public var source = ""
-    /// The owner permissions the key holds. Empty means the key holds none of them.
+    /// The owner permissions the key holds.
+    ///
+    /// Empty means the key holds none of them.
     public var permissions: Set<KeyPermission> = []
     public var tier: KeyTier = .library
     public var expiresAt: Date?
@@ -56,7 +58,9 @@ public final class KeysModel {
         return manage.isAllowed ? .allowed : (context.allowance(of: .keysMint).isAllowed ? .allowed : manage)
     }
 
-    public var canMake: Bool { context.allowance(of: .keysMint).isAllowed || context.allowance(of: .keysManage).isAllowed }
+    public var canMake: Bool {
+        context.allowance(of: .keysMint).isAllowed || context.allowance(of: .keysManage).isAllowed
+    }
     public var canRevoke: Bool { listAllowance.isAllowed }
 
     /// The permissions a new key can be given: only what the owner's own sign-in holds, since a key never holds more.
@@ -94,7 +98,9 @@ public final class KeysModel {
             && !draft.source.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    /// Makes the key. On success its value is in ``shown`` until ``finishShowing()``; on a refusal the draft stays as typed.
+    /// Makes the key.
+    ///
+    /// On success its value is in ``shown`` until ``finishShowing()``; on a refusal the draft stays as typed.
     @discardableResult
     public func make() async -> Bool {
         guard canSubmitDraft else { return false }
@@ -106,7 +112,8 @@ public final class KeysModel {
             source: draft.source.trimmingCharacters(in: .whitespaces),
             permissions: draft.permissions.sorted { $0.rawValue < $1.rawValue }, defaultTier: draft.tier,
             expiresAt: draft.expiresAt)
-        switch await context.call({ server throws(MarfaError) in try await server.createKey(new, expecting: instance) }) {
+        switch await context.call({ server throws(MarfaError) in try await server.createKey(new, expecting: instance) })
+        {
         case .success(let created):
             keys.insert(created.key, at: 0)
             shown = ShownKeyValue(keyID: created.key.id, label: created.key.label, value: created.secret)
@@ -119,7 +126,9 @@ public final class KeysModel {
         }
     }
 
-    /// The owner has copied the value and closed the sheet. Nothing keeps it.
+    /// The owner has copied the value and closed the sheet.
+    ///
+    /// Nothing keeps it.
     public func finishShowing() {
         shown = nil
     }
@@ -158,7 +167,9 @@ public final class KeysModel {
         guard canRevoke else { return }
         problem = nil
         let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in try await server.revoke(key: key.id, expecting: instance) }) {
+        switch await context.call({ server throws(MarfaError) in
+            try await server.revoke(key: key.id, expecting: instance)
+        }) {
         case .success: keys.removeAll { $0.id == key.id }
         case .failure(let failure):
             if failure.isGone { keys.removeAll { $0.id == key.id } }

@@ -18,7 +18,9 @@ extension TypesModel {
         return try JSONDecoder().decode(Components.Schemas.TypeDefinitionUpdate.self, from: edited)
     }
 
-    static func input(from update: Components.Schemas.TypeDefinitionUpdate) throws -> Components.Schemas.TypeDefinitionInput {
+    static func input(from update: Components.Schemas.TypeDefinitionUpdate) throws
+        -> Components.Schemas.TypeDefinitionInput
+    {
         let data = try JSONEncoder().encode(update)
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw EditError() }
         for key in ["revision", "provenance", "ancestor_guidance", "creatable"] { object.removeValue(forKey: key) }
@@ -28,7 +30,8 @@ extension TypesModel {
 
     static func definition(of new: NewType) throws -> Components.Schemas.TypeDefinitionInput {
         let name = new.name
-        guard !name.isEmpty, name.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "." || $0 == "_") }),
+        guard !name.isEmpty,
+            name.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "." || $0 == "_") }),
             !name.hasPrefix("."), !name.hasSuffix(".")
         else { throw EditError() }
         var object: [String: Any] = ["id": new.id, "label": new.label, "fields": [String: Any]()]
@@ -48,11 +51,17 @@ extension TypesModel {
         case .feedDays(let days):
             var policy = object["retention_policy"] as? [String: Any] ?? [:]
             if let days { policy["feed_days"] = days } else { policy.removeValue(forKey: "feed_days") }
-            if policy.isEmpty { object.removeValue(forKey: "retention_policy") } else { object["retention_policy"] = policy }
+            if policy.isEmpty {
+                object.removeValue(forKey: "retention_policy")
+            } else {
+                object["retention_policy"] = policy
+            }
         case .addField(let field):
             var fields = object["fields"] as? [String: Any] ?? [:]
             guard fields[field.name] == nil else { throw EditError() }
-            var definition: [String: Any] = ["type": field.kind, "label": field.label, "searchable": field.isSearchable]
+            var definition: [String: Any] = [
+                "type": field.kind, "label": field.label, "searchable": field.isSearchable,
+            ]
             if field.isRequired { definition["required"] = true }
             if field.kind == "enum" { definition["enum_values"] = field.choices }
             fields[field.name] = definition

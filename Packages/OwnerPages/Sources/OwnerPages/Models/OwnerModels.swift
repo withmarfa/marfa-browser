@@ -47,7 +47,9 @@ public final class OwnerModels {
     public let folders: FoldersModel
     public let thisMac: ThisMacModel
 
-    public init(context: OwnerContext, sources lent: OwnerSources, dismissals: any AttentionDismissals = MemoryDismissals()) {
+    public init(
+        context: OwnerContext, sources lent: OwnerSources, dismissals: any AttentionDismissals = MemoryDismissals()
+    ) {
         self.context = context
         overview = OverviewModel(context: context, dismissals: dismissals)
         account = AccountModel(context: context)
@@ -55,7 +57,8 @@ public final class OwnerModels {
         keys = KeysModel(context: context)
         sources = SourcesModel(context: context)
         webhooks = WebhooksModel(context: context)
-        types = TypesModel(context: context, source: lent.types, definitions: lent.definitions, ownVendor: lent.ownVendor)
+        types = TypesModel(
+            context: context, source: lent.types, definitions: lent.definitions, ownVendor: lent.ownVendor)
         plugins = PluginsModel(context: context, catalog: lent.plugins)
         connectors = ConnectorsModel(context: context)
         settings = SettingsModel(context: context)

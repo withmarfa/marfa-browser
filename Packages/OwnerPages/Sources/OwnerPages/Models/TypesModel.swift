@@ -4,8 +4,10 @@ import MarfaAPI
 import MarfaTypes
 import Observation
 
-/// Where the types come from. The app answers it from the working copy's catalog, which reads the Marfa's types with their
-/// revisions and where each came from.
+/// Where the types come from.
+///
+/// The app answers it from the working copy's catalog, which reads the Marfa's types with their revisions and where each
+/// came from.
 public protocol OwnerTypeSource: Sendable {
     /// The Marfa's item types, read from it now.
     func itemTypes() async throws -> [ItemType]
@@ -196,7 +198,9 @@ public final class TypesModel: OwnerDraftHolding {
 
     public var allowance: OwnerAllowance { context.allowance(of: .schemaWrite) }
     public var canChange: Bool { allowance.isAllowed }
-    /// Whether a definition can be changed from here. The package has no call yet that reads the whole definition.
+    /// Whether a definition can be changed from here.
+    ///
+    /// The package has no call yet that reads the whole definition.
     public var canChangeDefinitions: Bool { canChange && definitions != nil }
 
     public func rows(in group: TypeGroup) -> [TypeRow] { rows.filter { $0.group == group } }
@@ -206,11 +210,17 @@ public final class TypesModel: OwnerDraftHolding {
     public func fixedLine(of row: TypeRow) -> String? {
         switch row.group {
         case .yours: nil
-        case .fromApps: String(localized: "An app made this type. Its fields change when the app does.", bundle: .module)
+        case .fromApps:
+            String(localized: "An app made this type. Its fields change when the app does.", bundle: .module)
         case .fromPlugins:
-            String(localized: "A plugin installed this type, so it changes only with the plugin. You can still choose its icon.", bundle: .module)
+            String(
+                localized:
+                    "A plugin installed this type, so it changes only with the plugin. You can still choose its icon.",
+                bundle: .module)
         case .builtIn:
-            String(localized: "Marfa ships this type. You can choose its icon and make a type based on it.", bundle: .module)
+            String(
+                localized: "Marfa ships this type. You can choose its icon and make a type based on it.",
+                bundle: .module)
         }
     }
 
@@ -222,7 +232,8 @@ public final class TypesModel: OwnerDraftHolding {
             return
         }
         var counts: [String: Int] = [:]
-        if case .success(let overview) = await context.call({ server throws(MarfaError) in try await server.overview() }) {
+        if case .success(let overview) = await context.call({ server throws(MarfaError) in try await server.overview() }
+        ) {
             counts = Dictionary(overview.types.map { ($0.id, $0.count) }, uniquingKeysWith: { first, _ in first })
         }
         let shown = types.filter { !Self.isHidden($0.id, ownVendor: ownVendor) }
@@ -267,7 +278,9 @@ public final class TypesModel: OwnerDraftHolding {
         registration = context.register("Type words", holder: self)
     }
 
-    /// Saves every changed word of every type. The drafts of a refused save stay as typed.
+    /// Saves every changed word of every type.
+    ///
+    /// The drafts of a refused save stay as typed.
     public func saveDraft() async -> OwnerFailure? {
         var first: OwnerFailure?
         for id in drafts.keys.sorted() {
@@ -304,14 +317,17 @@ public final class TypesModel: OwnerDraftHolding {
 
     // MARK: Changing one type
 
-    /// Makes `edits` to the type `id`. The whole definition is read first, the edits are made on it, the Marfa checks it, and
-    /// only then is it sent with the revision the page read. It answers why it was not saved, or `nil`.
+    /// Makes `edits` to the type `id`.
+    ///
+    /// The whole definition is read first, the edits are made on it, the Marfa checks it, and only then is it sent with
+    /// the revision the page read. It answers why it was not saved, or `nil`.
     @discardableResult
     public func change(_ id: String, _ edits: [TypeEdit]) async -> OwnerFailure? {
         guard let row = row(id) else { return .notFound }
         guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard let definitions else {
-            return fail(id, .failed(String(localized: "This app cannot change a type’s definition yet.", bundle: .module)))
+            return fail(
+                id, .failed(String(localized: "This app cannot change a type’s definition yet.", bundle: .module)))
         }
         guard row.group == .yours || row.group == .fromApps else {
             return fail(id, .failed(fixedLine(of: row) ?? ""))
@@ -385,7 +401,9 @@ public final class TypesModel: OwnerDraftHolding {
 
     // MARK: Making and deleting
 
-    /// Makes a type of the owner's. The Marfa checks it first, and a refusal keeps what the owner typed.
+    /// Makes a type of the owner's.
+    ///
+    /// The Marfa checks it first, and a refusal keeps what the owner typed.
     @discardableResult
     public func make(_ new: NewType) async -> OwnerFailure? {
         guard canChange else { return fail(new.id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
@@ -396,7 +414,10 @@ public final class TypesModel: OwnerDraftHolding {
         do {
             definition = try Self.definition(of: new)
         } catch {
-            return fail(new.id, .rejected(String(localized: "The type’s name can use lower case letters, digits and dots.", bundle: .module)))
+            return fail(
+                new.id,
+                .rejected(
+                    String(localized: "The type’s name can use lower case letters, digits and dots.", bundle: .module)))
         }
         let client = Client(context.server)
         let checked = await context.callAny { _ in _ = try await client.check(itemType: definition) }
@@ -423,7 +444,9 @@ public final class TypesModel: OwnerDraftHolding {
         defer { isWorking = false }
         let client = Client(context.server)
         let revision = row.type.revision
-        let result = await context.callAny { _ in try await client.delete(itemType: id, force: force, revision: revision) }
+        let result = await context.callAny { _ in
+            try await client.delete(itemType: id, force: force, revision: revision)
+        }
         switch result {
         case .success:
             problems[id] = nil

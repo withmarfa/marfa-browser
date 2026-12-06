@@ -72,7 +72,8 @@ public final class PluginsModel {
         } catch {
             available = []
             catalogProblem = String(
-                localized: "The list of plugins to install needs a connection. Plugins you have still work.", bundle: .module)
+                localized: "The list of plugins to install needs a connection. Plugins you have still work.",
+                bundle: .module)
         }
     }
 
@@ -88,7 +89,9 @@ public final class PluginsModel {
             released = try await catalog.bundle(for: plugin.entry)
         } catch {
             problem = .failed(
-                String(localized: "The plugin could not be downloaded. Check the connection and try again.", bundle: .module))
+                String(
+                    localized: "The plugin could not be downloaded. Check the connection and try again.",
+                    bundle: .module))
             return false
         }
         return await install(bundle: released.bytes)
@@ -113,7 +116,9 @@ public final class PluginsModel {
         }
     }
 
-    /// Removes a plugin. Its types stay and its connector's state is kept, as ``removed`` says.
+    /// Removes a plugin.
+    ///
+    /// Its types stay and its connector's state is kept, as ``removed`` says.
     @discardableResult
     public func remove(_ plugin: Plugin) async -> Bool {
         guard canChange, working == nil else { return false }

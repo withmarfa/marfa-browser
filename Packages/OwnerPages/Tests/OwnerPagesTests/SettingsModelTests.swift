@@ -8,15 +8,18 @@ import Testing
 private let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
 
 private func configJSON(revision: String, strict: [String] = [], withoutWriter: [String] = []) -> String {
-    let levers = strict.isEmpty ? "{}" : "{\"strict_mode\":{\"types\":[\(strict.map { "\"\($0)\"" }.joined(separator: ","))]}}"
+    let levers =
+        strict.isEmpty ? "{}" : "{\"strict_mode\":{\"types\":[\(strict.map { "\"\($0)\"" }.joined(separator: ","))]}}"
     let missing = withoutWriter.map { "\"\($0)\"" }.joined(separator: ",")
-    return "{\"instance_id\":\"\(instance)\",\"enforcement\":\(levers),\"enforcement_revision\":\"\(revision)\",\"types_without_writer\":[\(missing)],\"secrets_set\":[\"object_store_secret_access_key\"]}"
+    return
+        "{\"instance_id\":\"\(instance)\",\"enforcement\":\(levers),\"enforcement_revision\":\"\(revision)\",\"types_without_writer\":[\(missing)],\"secrets_set\":[\"object_store_secret_access_key\"]}"
 }
 
 private let listing = "{\"data\":[],\"rules\":[],\"start_only\":[]}"
 
 @MainActor
-private func model(_ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything) throws -> SettingsModel {
+private func model(_ scripted: ScriptedMarfa, grants: any OwnerGrants = FixedGrants.everything) throws -> SettingsModel
+{
     SettingsModel(context: OwnerContext(server: try scripted.server(), grants: grants, instanceID: instance))
 }
 
@@ -28,7 +31,8 @@ struct SettingsModelTests {
             switch (request.method, request.path) {
             case ("GET", "/config/settings"): .ok(listing)
             case ("GET", "/config"): .ok(configJSON(revision: "r1"))
-            case ("PATCH", "/config"): .ok(configJSON(revision: "r2", strict: ["user.note"], withoutWriter: ["user.note"]))
+            case ("PATCH", "/config"):
+                .ok(configJSON(revision: "r2", strict: ["user.note"], withoutWriter: ["user.note"]))
             default: .refusal(404, "not_found")
             }
         }
@@ -136,7 +140,8 @@ struct SettingsModelTests {
     @Test func offlineSaysTheTaskNeedsAConnection() async throws {
         let url = try await ScriptedMarfa.gone()
         let settings = SettingsModel(
-            context: OwnerContext(server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance))
+            context: OwnerContext(
+                server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance))
         await settings.reload()
 
         let failure = try #require(settings.load.failure)

@@ -6,7 +6,9 @@ import Observation
 /// The write rules the owner is editing, with the revision they were read at.
 public struct EnforcementDraft: Hashable, Sendable {
     public var levers: Enforcement
-    /// The revision the page read. A save sends it, so a change made elsewhere since is refused and never overwritten.
+    /// The revision the page read.
+    ///
+    /// A save sends it, so a change made elsewhere since is refused and never overwritten.
     public let revision: String
 
     public init(levers: Enforcement, revision: String) {
@@ -30,7 +32,9 @@ public final class SettingsModel: OwnerDraftHolding {
     public private(set) var conflict: InstanceConfig?
     /// The types the last change to the write rules left with no sign-in that may write them.
     public private(set) var typesLeftWithoutWriter: [String] = []
-    /// What the owner edits in the write rules. A refused save keeps it.
+    /// What the owner edits in the write rules.
+    ///
+    /// A refused save keeps it.
     public var enforcementDraft: EnforcementDraft?
 
     private let context: OwnerContext
@@ -80,7 +84,9 @@ public final class SettingsModel: OwnerDraftHolding {
     /// The stored setting named `key`, with its value and default.
     public func entry(_ key: String) -> SettingEntry? { listing?.settings.first { $0.key == key } }
 
-    /// Whether the secret setting `key` holds a value. The value itself is never read.
+    /// Whether the secret setting `key` holds a value.
+    ///
+    /// The value itself is never read.
     public func isSet<Value: SettingValue>(_ key: ConfigKey<Value>) -> Bool {
         config?.secretsSet.contains(key.name) ?? entry(key.name)?.isSet ?? false
     }
@@ -90,7 +96,9 @@ public final class SettingsModel: OwnerDraftHolding {
 
     // MARK: Changing
 
-    /// Makes one change. A refusal keeps whatever the owner typed and says why; it answers whether the Marfa took it.
+    /// Makes one change.
+    ///
+    /// A refusal keeps whatever the owner typed and says why; it answers whether the Marfa took it.
     @discardableResult
     public func change(_ edit: (inout ConfigChange) -> Void) async -> Bool {
         guard canChange else { return false }
@@ -99,7 +107,9 @@ public final class SettingsModel: OwnerDraftHolding {
         problem = nil
         let instance = context.instanceID
         let sent = change
-        switch await context.call({ server throws(MarfaError) in try await server.updateConfig(sent, expecting: instance) }) {
+        switch await context.call({ server throws(MarfaError) in
+            try await server.updateConfig(sent, expecting: instance)
+        }) {
         case .success(let saved):
             let before = Set(config?.typesWithoutWriter ?? [])
             typesLeftWithoutWriter = saved.typesWithoutWriter.filter { !before.contains($0) }
@@ -123,7 +133,9 @@ public final class SettingsModel: OwnerDraftHolding {
     public func set(_ key: ConfigKey<Int>, to value: Int) async -> Bool { await change { $0.set(key, to: value) } }
 
     @discardableResult
-    public func set(_ key: ConfigKey<String>, to value: String) async -> Bool { await change { $0.set(key, to: value) } }
+    public func set(_ key: ConfigKey<String>, to value: String) async -> Bool {
+        await change { $0.set(key, to: value) }
+    }
 
     /// Puts the Marfa's own default back.
     @discardableResult
@@ -152,8 +164,10 @@ public final class SettingsModel: OwnerDraftHolding {
         registration = context.register("Write rules", holder: self)
     }
 
-    /// Saves the write rules the owner edited, sent with the revision they were read at. If another sign-in changed them
-    /// meanwhile the Marfa refuses: the draft stays as edited and ``conflict`` holds what the Marfa now holds.
+    /// Saves the write rules the owner edited, sent with the revision they were read at.
+    ///
+    /// If another sign-in changed them meanwhile the Marfa refuses: the draft stays as edited and ``conflict`` holds what
+    /// the Marfa now holds.
     public func saveDraft() async -> OwnerFailure? {
         await saveEnforcement()
         return problem

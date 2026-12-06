@@ -45,14 +45,17 @@ public enum OwnerWords {
 
     /// How many of the owner's permissions something holds: "None", or "3 of 14".
     public static func permissionCount(_ held: Int, of total: Int = InstancePermission.allCases.count) -> String {
-        held == 0 ? String(localized: "None", bundle: .module) : String(localized: "\(held) of \(total)", bundle: .module)
+        held == 0
+            ? String(localized: "None", bundle: .module) : String(localized: "\(held) of \(total)", bundle: .module)
     }
 
     /// When something was last used, in words: "Used today", or "Never used".
     public static func used(_ date: Date?, now: Date = .now, calendar: Calendar = .current) -> String {
         guard let date else { return String(localized: "Never used", bundle: .module) }
         if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Used today", bundle: .module) }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
             return String(localized: "Used yesterday", bundle: .module)
         }
         let days = calendar.dateComponents([.day], from: date, to: now).day ?? 0

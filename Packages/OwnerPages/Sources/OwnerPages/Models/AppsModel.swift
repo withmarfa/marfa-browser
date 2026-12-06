@@ -44,7 +44,8 @@ public final class AppsModel {
             await context.askForMore(failure)
             return
         }
-        if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.appVendors() }) {
+        if case .success(let read) = await context.call({ server throws(MarfaError) in try await server.appVendors() })
+        {
             vendors = read
         }
     }
@@ -54,8 +55,9 @@ public final class AppsModel {
         AccessSummary(scopes: grant.scopes)
     }
 
-    /// Lowers what an app reaches. The scopes the owner saw are sent too, so a change made elsewhere meanwhile is refused
-    /// and shown, not overwritten.
+    /// Lowers what an app reaches.
+    ///
+    /// The scopes the owner saw are sent too, so a change made elsewhere meanwhile is refused and shown, not overwritten.
     public func narrow(_ grant: AppGrant, to scopes: [String]) async {
         guard canManage else { return }
         problem = nil
@@ -70,7 +72,9 @@ public final class AppsModel {
         }
     }
 
-    /// Ends an app's access. Its keys and data are kept unless the owner chose to remove them.
+    /// Ends an app's access.
+    ///
+    /// Its keys and data are kept unless the owner chose to remove them.
     public func disconnect(_ grant: AppGrant, revokingKeys: Bool = false, removingData: Bool = false) async {
         guard canManage, !removingData || canDeleteData else { return }
         problem = nil
@@ -88,11 +92,14 @@ public final class AppsModel {
 
     // MARK: What an app keeps
 
-    /// The first page of what the app named `vendor` keeps. Later pages follow with ``loadMoreData(of:)``.
+    /// The first page of what the app named `vendor` keeps.
+    ///
+    /// Later pages follow with ``loadMoreData(of:)``.
     public func showData(of vendor: String) async {
         guard canManage else { return }
         problem = nil
-        switch await context.call({ server throws(MarfaError) in try await server.appData(vendor: vendor, limit: 50) }) {
+        switch await context.call({ server throws(MarfaError) in try await server.appData(vendor: vendor, limit: 50) })
+        {
         case .success(let page):
             dataVendor = vendor
             dataTypes = page.types
@@ -114,7 +121,9 @@ public final class AppsModel {
         }
     }
 
-    /// Deletes everything the app keeps, for good. A stop part way is kept in ``removal`` with what was left.
+    /// Deletes everything the app keeps, for good.
+    ///
+    /// A stop part way is kept in ``removal`` with what was left.
     public func deleteData(of vendor: String) async {
         guard canDeleteData else { return }
         problem = nil
@@ -186,8 +195,10 @@ public struct AccessSummary: Hashable, Sendable {
         permissions = held
     }
 
-    /// The scopes that hold what `pattern` may do lowered to `level`, and nothing widened. What was a write becomes a read
-    /// where no read stands beside it, so "read only" never sends nothing for the pattern.
+    /// The scopes that hold what `pattern` may do lowered to `level`, and nothing widened.
+    ///
+    /// What was a write becomes a read where no read stands beside it, so "read only" never sends nothing for the
+    /// pattern.
     public static func narrowed(_ scopes: [String], pattern: String, to level: AccessLevel) -> [String] {
         let read = pattern + ":read"
         let write = pattern + ":write"

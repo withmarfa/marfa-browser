@@ -13,7 +13,9 @@ public final class AddressesModel: OwnerDraftHolding {
     public private(set) var load: OwnerLoad = .notLoaded
     public private(set) var signInAddress: String?
     public private(set) var addresses: [String] = []
-    /// What the owner typed. A refused check or change keeps it.
+    /// What the owner typed.
+    ///
+    /// A refused check or change keeps it.
     public var signInDraft = ""
     public var addressesDraft = ""
     /// What the Marfa said about the change the owner asked to check.
@@ -91,7 +93,9 @@ public final class AddressesModel: OwnerDraftHolding {
         }
     }
 
-    /// Makes the change the last check described. It does nothing until a check has been read.
+    /// Makes the change the last check described.
+    ///
+    /// It does nothing until a check has been read.
     @discardableResult
     public func apply() async -> Bool {
         guard canChange, let checked else { return false }

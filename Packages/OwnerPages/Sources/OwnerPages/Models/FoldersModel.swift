@@ -3,7 +3,9 @@ import Marfa
 import MarfaAPI
 import Observation
 
-/// What the owner's pages need of the folders this Mac keeps in step with the Marfa. The package's `Folders` meets it.
+/// What the owner's pages need of the folders this Mac keeps in step with the Marfa.
+///
+/// The package's `Folders` meets it.
 public protocol OwnerFolders: Sendable {
     func list() async throws -> [ListedFolder]
     func pause(_ directory: URL) async throws -> Bool
@@ -49,7 +51,9 @@ public final class FoldersModel {
         switch result {
         case .success(let listed):
             var titles: [String: String] = [:]
-            if case .success(let overview) = await context.call({ server throws(MarfaError) in try await server.overview() }) {
+            if case .success(let overview) = await context.call({ server throws(MarfaError) in
+                try await server.overview()
+            }) {
                 titles = Dictionary(overview.folders.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
             }
             folders = listed.map { SyncedFolder(listed: $0, title: titles[$0.folderId]) }
@@ -77,7 +81,9 @@ public final class FoldersModel {
         }
     }
 
-    /// Stops keeping the folder in step. It answers whether the folder came off this Mac.
+    /// Stops keeping the folder in step.
+    ///
+    /// It answers whether the folder came off this Mac.
     @discardableResult
     public func stop(_ folder: SyncedFolder) async -> Bool {
         problem = nil
@@ -96,8 +102,9 @@ public final class FoldersModel {
     }
 }
 
-/// The page for this Mac's own settings: what stays on this Mac and does not belong to the Marfa. Another piece fills it, and
-/// until then the page shows that nothing is here yet.
+/// The page for this Mac's own settings: what stays on this Mac and does not belong to the Marfa.
+///
+/// Another piece fills it, and until then the page shows that nothing is here yet.
 @MainActor @Observable
 public final class ThisMacModel {
     public init() {}
