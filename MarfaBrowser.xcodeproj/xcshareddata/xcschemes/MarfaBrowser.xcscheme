@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
-               BuildableName = "MarfaApp.app"
-               BlueprintName = "MarfaApp"
-               ReferencedContainer = "container:MarfaApp.xcodeproj">
+               BuildableName = "MarfaBrowser.app"
+               BlueprintName = "MarfaBrowser"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -43,9 +43,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
                BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
-               BuildableName = "MarfaApp.app"
-               BlueprintName = "MarfaApp"
-               ReferencedContainer = "container:MarfaApp.xcodeproj">
+               BuildableName = "MarfaBrowser.app"
+               BlueprintName = "MarfaBrowser"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -60,9 +60,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
                BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
-               BuildableName = "MarfaApp.app"
-               BlueprintName = "MarfaApp"
-               ReferencedContainer = "container:MarfaApp.xcodeproj">
+               BuildableName = "MarfaBrowser.app"
+               BlueprintName = "MarfaBrowser"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

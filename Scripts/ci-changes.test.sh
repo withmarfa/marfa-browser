@@ -45,7 +45,7 @@ runs "a release test fixture" true Scripts/release/fixtures/feed-existing.xml
 runs "an app source" true App/AppRoot.swift
 runs "a package source" true Packages/Updates/Sources/Updates/AppUpdater.swift
 runs "a build setting" true Config/Base.xcconfig
-runs "the project" true MarfaApp.xcodeproj/project.pbxproj
+runs "the project" true MarfaBrowser.xcodeproj/project.pbxproj
 runs "an entitlements file" true App/Entitlements/Plain.entitlements
 runs "a path no rule names" true Tools/new.swift
 runs "documentation beside Swift" true README.md App/AppRoot.swift
@@ -69,7 +69,7 @@ releases "a build setting" true Config/Base.xcconfig
 releases "the app's Info.plist" true App/Info.plist
 releases "an app source leaves the release check out" false App/AppRoot.swift
 releases "a package source leaves it out" false Packages/Updates/Sources/Updates/AppUpdater.swift
-releases "the project file leaves it out" false MarfaApp.xcodeproj/project.pbxproj
+releases "the project file leaves it out" false MarfaBrowser.xcodeproj/project.pbxproj
 releases "documentation leaves it out" false README.md
 releases "a mix with one release path starts it" true README.md Scripts/release/archive.sh
 releases "an empty change cannot be told from an unread one" true

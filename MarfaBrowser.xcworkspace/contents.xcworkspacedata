@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace
+   version = "1.0">
+   <FileRef
+      location = "group:MarfaBrowser.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/MarfaConnection">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Updates">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/BrowserCore">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/BrowserShell">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/ItemEditor">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/ItemLinks">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/AppSettings">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/OwnerPages">
+   </FileRef>
+</Workspace>

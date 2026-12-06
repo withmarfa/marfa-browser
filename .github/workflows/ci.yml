@@ -86,8 +86,6 @@ jobs:
         run: Scripts/ci-changes.test.sh
       - name: Test the pull request description check
         run: Scripts/check-pr-description.test.sh
-      - name: Test the setup script
-        run: python3 Scripts/test_setup.py
       - name: Test the release scripts
         run: python3 Scripts/release/test_release.py
 
@@ -124,15 +122,15 @@ jobs:
           path: ${{ runner.temp }}/SourcePackages
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Package.resolved') }}-${{ runner.temp }}
 
-      # The app and both packages' tests build once, in the workspace, and the packages' tests run from the same build.
+      # The app and every package's tests build once, in the workspace, and the packages' tests run from the same build.
       # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project.
       - name: Build Debug and run the tests
         run: |
-          xcodebuild test -workspace MarfaApp.xcworkspace -scheme 'MarfaApp Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
+          xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "${RUNNER_TEMP}/derived" -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages" \
             -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
       - name: Check what the Debug build carries
-        run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaApp.app"
+        run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaBrowser.app"
 
       # The release scripts' tests, with the macOS-only ones that sign and read real bundles.
       - name: Test the release scripts

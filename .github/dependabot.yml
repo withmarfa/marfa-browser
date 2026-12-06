@@ -15,7 +15,13 @@ updates:
   # or `Package.resolved` on another version, so a bump edits all of them in one pull request.
   - package-ecosystem: "swift"
     directories:
+      - "/Packages/AppSettings"
+      - "/Packages/BrowserCore"
+      - "/Packages/BrowserShell"
+      - "/Packages/ItemEditor"
+      - "/Packages/ItemLinks"
       - "/Packages/MarfaConnection"
+      - "/Packages/OwnerPages"
       - "/Packages/Updates"
     schedule:
       interval: "monthly"

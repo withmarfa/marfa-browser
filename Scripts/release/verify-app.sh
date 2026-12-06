@@ -28,6 +28,11 @@ expect() {
 expect CFBundleIdentifier "$APP_BUNDLE_ID"
 expect CFBundleShortVersionString "$version"
 expect CFBundleVersion "$build"
+# The sign-in returns to the bundle identifier as a scheme, and `marfa` links open the app, both with the Editor role.
+expect CFBundleURLTypes:0:CFBundleURLSchemes:0 "$APP_BUNDLE_ID"
+expect CFBundleURLTypes:0:CFBundleTypeRole Editor
+expect CFBundleURLTypes:1:CFBundleURLSchemes:0 marfa
+expect CFBundleURLTypes:1:CFBundleTypeRole Editor
 expect SUVerifyUpdateBeforeExtraction "true"
 expect SUEnableAutomaticChecks "true"
 [ -n "$(read_key SUPublicEDKey)" ] || fail "SUPublicEDKey is empty."

@@ -351,7 +351,7 @@ class VerifyAppTests(unittest.TestCase):
         names = subprocess.run(["bash", str(HERE / "app-info.sh")], capture_output=True, text=True, check=True).stdout
         self.bundle_id = dict(line.split("=", 1) for line in names.splitlines())["APP_BUNDLE_ID"]
 
-    def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False):
+    def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False, url_types=None):
         app = self.directory / "Test.app"
         shutil.rmtree(app, ignore_errors=True)
         (app / "Contents/MacOS").mkdir(parents=True)
@@ -362,6 +362,10 @@ class VerifyAppTests(unittest.TestCase):
             "SUVerifyUpdateBeforeExtraction": True, "SUEnableAutomaticChecks": True,
             "SUPublicEDKey": public_key or self.KEY, "SUFeedURL": self.FEED + "appcast.xml",
             "KeychainAccessGroup": group_in_plist,
+            "CFBundleURLTypes": url_types if url_types is not None else [
+                {"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": [self.bundle_id]},
+                {"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": ["marfa"]},
+            ],
         }
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
         if profile:
@@ -389,6 +393,21 @@ class VerifyAppTests(unittest.TestCase):
     def test_an_app_with_no_group_and_none_set_passes(self):
         result = self.verify(self.make_app())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_app_that_does_not_claim_the_marfa_scheme_is_refused(self):
+        app = self.make_app(url_types=[{"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": [self.bundle_id]}])
+        result = self.verify(app)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CFBundleURLTypes:1:CFBundleURLSchemes:0", result.stdout)
+
+    def test_a_scheme_without_the_editor_role_is_refused(self):
+        app = self.make_app(url_types=[
+            {"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": [self.bundle_id]},
+            {"CFBundleTypeRole": "Viewer", "CFBundleURLSchemes": ["marfa"]},
+        ])
+        result = self.verify(app)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CFBundleURLTypes:1:CFBundleTypeRole", result.stdout)
 
     def test_an_app_with_the_group_the_build_set_passes_ad_hoc_without_a_profile(self):
         app = self.make_app(group_in_plist=GROUP, entitlement_groups=[GROUP])

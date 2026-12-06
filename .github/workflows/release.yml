@@ -32,10 +32,11 @@ jobs:
     timeout-minutes: 90
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
     # Set only for a tag run, so a dry run never builds with a keychain access group it has no profile for. The values
-    # are identifiers, not secrets: the group is in the app's Info.plist, and the profile's identifier only names it.
+    # are identifiers, not secrets, so they are repository variables: the group is in the app's Info.plist, and the
+    # profile's identifier only names it.
     env:
-      KEYCHAIN_ACCESS_GROUP: ${{ github.event_name == 'push' && secrets.KEYCHAIN_ACCESS_GROUP || '' }}
-      PROVISIONING_PROFILE_ID: ${{ github.event_name == 'push' && secrets.PROVISIONING_PROFILE_ID || '' }}
+      KEYCHAIN_ACCESS_GROUP: ${{ github.event_name == 'push' && vars.KEYCHAIN_ACCESS_GROUP || '' }}
+      PROVISIONING_PROFILE_ID: ${{ github.event_name == 'push' && vars.PROVISIONING_PROFILE_ID || '' }}
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}

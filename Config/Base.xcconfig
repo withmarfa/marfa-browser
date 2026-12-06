@@ -1,10 +1,10 @@
 // Settings every configuration shares. Debug.xcconfig and Release.xcconfig include this file.
 //
-// Scripts/setup rewrites the three names below and the distribution include. Nothing else here names the app.
+// Scripts/setup rewrote the three names below and the distribution include. Nothing else here names the app.
 
-PRODUCT_NAME = MarfaApp
-APP_DISPLAY_NAME = Marfa App
-PRODUCT_BUNDLE_IDENTIFIER = com.example.marfa-app
+PRODUCT_NAME = MarfaBrowser
+APP_DISPLAY_NAME = Marfa Browser
+PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser
 
 // A version exists only as a git tag, and a release build gets its version and build number from the tag.
 MARKETING_VERSION = 0.0.0
@@ -51,7 +51,7 @@ UPDATE_FEED_URL =
 UPDATE_PUBLIC_KEY =
 ENTITLEMENTS_NAME = Plain
 
-// The distribution this repository builds. Scripts/setup rewrites this line.
+// The distribution this repository builds.
 #include "Distribution/DeveloperID.xcconfig"
 
 #include? "Local.xcconfig"
