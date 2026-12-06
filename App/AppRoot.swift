@@ -36,8 +36,7 @@ final class AppRoot {
     /// alert of its own when no window is open.
     let editorReports = UnkeptTextReports()
 
-    /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
-    /// window or signs out.
+    /// Every text field that writes Marfa data registers here, and the app flushes them before it quits or signs out.
     let unsavedText = UnsavedText()
     let navigation = NavigationHub()
     /// The browser windows that are open, and how to open one.
