@@ -18,35 +18,29 @@ public final class FileStoresModel {
         self.context = context
     }
 
-    /// Reading where files are kept needs `blobs.manage`; the usage bar needs `instance.read`.
-    public var allowance: OwnerAllowance { context.allowance(of: .blobsManage) }
+    /// Reading where files are kept, the files nothing uses and the usage needs `instance.read`.
+    public var allowance: OwnerAllowance { context.allowance(of: .instanceRead) }
     public var canManage: Bool { allowance.isAllowed }
-    public var usageAllowance: OwnerAllowance { context.allowance(of: .instanceRead) }
-
-    private func readUsage() async -> Result<StorageUsage, OwnerFailure> {
-        await context.call { server throws(MarfaError) in try await server.storageUsage() }
-    }
 
     public func reload() async {
-        if canManage {
-            if stores == nil { load = .loading }
-            switch await context.call({ server throws(MarfaError) in try await server.blobStores() }) {
-            case .success(let read):
-                stores = read
-                load = .loaded
-            case .failure(let failure):
-                load = .failed(failure)
-            }
-            if case .success(let read) = await context.call({ server throws(MarfaError) in
-                try await server.blobOrphans()
-            }) {
-                orphans = read
-            }
+        problem = nil
+        guard canManage else { return }
+        if stores == nil { load = .loading }
+        switch await context.call({ server throws(MarfaError) in try await server.blobStores() }) {
+        case .success(let read):
+            stores = read
+            load = .loaded
+        case .failure(let failure):
+            load = .failed(failure)
         }
-        let usageRead = usageAllowance.isAllowed ? await readUsage() : nil
-        if case .success(let read)? = usageRead {
-            usage = read
-            if !canManage { load = .loaded }
+        if case .success(let read) = await context.call({ server throws(MarfaError) in
+            try await server.blobOrphans()
+        }) {
+            orphans = read
+        }
+        switch await context.call({ server throws(MarfaError) in try await server.storageUsage() }) {
+        case .success(let read): usage = read
+        case .failure(let failure): problem = failure
         }
     }
 }
