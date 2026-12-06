@@ -17,8 +17,10 @@ public struct AuthoredLink: Hashable, Sendable {
     public var raw: String
     /// The text between the brackets that names the item, as the page read it.
     public var target: String
-    /// The text the link stands in: the whole table when it is in a table cell, where `\|` is the table's own bar, and
-    /// otherwise its line. The core reads the link in it.
+    /// The text the link stands in.
+    ///
+    /// That is the whole table when the link is in a table cell, where `\|` is the table's own bar, and otherwise its
+    /// line. The core reads the link in it.
     public var context: String
 
     public init(raw: String, target: String, context: String? = nil) {

@@ -145,7 +145,9 @@ private struct EditorContent: View {
                     }
                 }
                 if case .keptAsCopy(let copy) = notice.kind {
-                    Button(String(localized: "Open the Copy", bundle: .module)) { model.open(LinkedItem(id: copy, title: "")) }
+                    Button(String(localized: "Open the Copy", bundle: .module)) {
+                        model.open(LinkedItem(id: copy, title: ""))
+                    }
                 }
                 Button(String(localized: "Dismiss", bundle: .module)) { model.session.dismiss(notice) }
             }

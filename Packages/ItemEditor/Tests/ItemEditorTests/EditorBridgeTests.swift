@@ -37,7 +37,9 @@ struct EditorBridgeTests {
         #expect(try message("changed") == .changed("x", generation: 1))
         #expect(try message("hiddenText") == .hiddenText("x"))
         #expect(try message("openLink") == .openLink("https://example.com"))
-        #expect(try message("openItemLink") == .openItemLink(item: "x", link: PageLink(page: ["raw": "[[x]]", "target": "x"])!))
+        #expect(
+            try message("openItemLink")
+                == .openItemLink(item: "x", link: PageLink(page: ["raw": "[[x]]", "target": "x"])!))
         #expect(try message("copy") == .copy("x"))
         guard case .state(let state) = try message("state") else {
             Issue.record("The state message did not decode as a state.")

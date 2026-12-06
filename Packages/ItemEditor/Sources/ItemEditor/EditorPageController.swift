@@ -43,7 +43,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private var watchers: [Task<Void, Never>] = []
 
     /// Refusals of a flush that pass once the page is done composing or importing.
-    private static let passingRefusals: Set<String> = ["composition", "operation-pending", "stale-document", "hidden-text"]
+    private static let passingRefusals: Set<String> = [
+        "composition", "operation-pending", "stale-document", "hidden-text",
+    ]
 
     /// - Parameter page: The editor page's folder, which holds `index.html`.
     init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5)) {
@@ -99,7 +101,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     // MARK: Page calls
 
-    /// Calls `window.editor.<expression>` in the page. A call made before the page is ready waits for it.
+    /// Calls `window.editor.<expression>` in the page.
+    ///
+    /// The callers check that the page is ready first.
     private func call(_ expression: String, _ arguments: [String: Any] = [:]) {
         webView.callAsyncJavaScript(
             "return window.editor.\(expression)", arguments: arguments, in: nil, in: .page
@@ -124,7 +128,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         let command = format.command
         call(
             "format(name, argument, generation)",
-            ["name": command.name, "argument": (argument ?? command.argument).map { $0 as Any } ?? NSNull(), "generation": generation])
+            [
+                "name": command.name, "argument": (argument ?? command.argument).map { $0 as Any } ?? NSNull(),
+                "generation": generation,
+            ])
     }
 
     /// Sets a link's address on the selection, or takes the link off when `address` is `nil`.
@@ -139,7 +146,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     func normalizedAddress(_ input: String) async -> String? {
         guard isReady else { return nil }
         let result = try? await webView.callAsyncJavaScript(
-            "return window.editor.normalizeLinkAddress(input)", arguments: ["input": input], in: nil, contentWorld: .page)
+            "return window.editor.normalizeLinkAddress(input)", arguments: ["input": input], in: nil,
+            contentWorld: .page)
         return result as? String
     }
 
@@ -227,7 +235,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         case noAnswer
     }
 
-    /// A value from the page. It is read once, on the main actor.
+    /// A value from the page.
+    ///
+    /// It is read once, on the main actor.
     private struct Box: @unchecked Sendable {
         let value: Any?
     }
@@ -265,8 +275,11 @@ public final class EditorPageController: NSObject, EditorPageDriving {
                     let code = (error as NSError).code
                     let inPage =
                         (error as NSError).domain == WKError.errorDomain
-                        && [WKError.javaScriptExceptionOccurred.rawValue, WKError.javaScriptResultTypeIsUnsupported.rawValue]
-                            .contains(code)
+                        && [
+                            WKError.javaScriptExceptionOccurred.rawValue,
+                            WKError.javaScriptResultTypeIsUnsupported.rawValue,
+                        ]
+                        .contains(code)
                     first.give(inPage ? .failedInPage : .notRun)
                 }
             }
@@ -336,7 +349,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             self.controller = controller
         }
 
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        func userContentController(
+            _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
+        ) {
             guard let controller else { return }
             guard let decoded = EditorMessage(body: message.body) else {
                 // A change that did not decode still holds the person's text, so it is kept, never dropped.

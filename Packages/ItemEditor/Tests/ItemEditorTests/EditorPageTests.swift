@@ -14,10 +14,12 @@ struct EditorPageTests {
         while text.count < count {
             n += 1
             guard structured else {
-                text += "Paragraph \(n) of plain writing, about as long as a few lines of a note. It has commas, a second sentence and a third, so that it reads like a person wrote it and not like a list of numbers. It ends here.\n\n"
+                text +=
+                    "Paragraph \(n) of plain writing, about as long as a few lines of a note. It has commas, a second sentence and a third, so that it reads like a person wrote it and not like a list of numbers. It ends here.\n\n"
                 continue
             }
-            text += "## Section \(n)\n\nA paragraph with **bold**, *italic*, `code`, a [[Plan]] and a [site](https://example.com/\(n)).\n\n"
+            text +=
+                "## Section \(n)\n\nA paragraph with **bold**, *italic*, `code`, a [[Plan]] and a [site](https://example.com/\(n)).\n\n"
             text += "- first point \(n)\n- second point\n\n| Name | Value |\n| --- | --- |\n| Plan\\|Label | \(n) |\n\n"
         }
         return String(text.prefix(count))
@@ -59,7 +61,9 @@ struct EditorPageTests {
         }
         let held = await settle(controller)
         let elapsed = started.duration(to: clock.now)
-        print("Opening a \(structured ? "structured" : "plain") body of 1,000,000 characters: the page held it after \(String(describing: opened)); the page then confirmed it had nothing unreported after \(elapsed).")
+        print(
+            "Opening a \(structured ? "structured" : "plain") body of 1,000,000 characters: the page held it after \(String(describing: opened)); the page then confirmed it had nothing unreported after \(elapsed)."
+        )
         #expect(opened != nil)
 
         #expect(held == .nothing, "The page holds exactly the text it was given: there is nothing to save.")
@@ -74,7 +78,8 @@ struct EditorPageTests {
         let folder = try #require(ItemEditor.pageFolder)
         let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
         defer { controller.teardown() }
-        let body = "# Title  \r\n\r\ntext with trailing spaces   \r\n\r\n\u{00E9} and e\u{0301}\r\n\r\n- [ ] task\r\n\r\n\r\n"
+        let body =
+            "# Title  \r\n\r\ntext with trailing spaces   \r\n\r\n\u{00E9} and e\u{0301}\r\n\r\n- [ ] task\r\n\r\n\r\n"
         controller.show(body)
         #expect(await settle(controller) == .nothing)
 

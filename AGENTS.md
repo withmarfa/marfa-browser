@@ -22,7 +22,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
-| `Packages/ItemEditor/` | The editor for an item's title and text, and the web page resource folder the editor loads. |
+| `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
 | `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
@@ -59,6 +59,26 @@ a dependency between two feature packages. When a package needs something from a
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
+
+### The editor
+
+`ItemEditor` reads and saves one item only through `ItemDocument`, and registers its title field and its body each with
+`UnsavedText`. Any new text field that writes Marfa data registers too. The rules that keep a person's text:
+
+- Text is held byte for byte. An item opened and left alone is never saved, and two texts that differ only in how a
+  character is composed are different texts.
+- A save sends only the part that changed, based on the version that part was read at. Every `SaveOutcome` has a visible
+  result: text that is held or refused stays in the editor and in a file (`TextRescue`) and the person can copy it or try
+  again.
+- A change made elsewhere to the open item never replaces unsaved typing, and one item open in two windows saves through
+  the Marfa's own merge, never over the other window's text.
+- A link is read by the core where it stands (`AuthoredLink.context`), because `\|` in a table cell is the table's bar.
+
+The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
+in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install
+--frozen-lockfile && pnpm test && pnpm build` in `Page/` and commit the built file: CI builds it again and fails when the
+committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app say to each other, and
+both sides test against it.
 
 Add a field or a type to `BrowserCore` only in a pull request that says why more than one package needs it.
 
@@ -199,8 +219,9 @@ Do not launch the app from an agent session: it opens a window.
 
 ## CI
 
-`ci.yml` has four jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift` and
-`Lint workflows and scripts` run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
+`ci.yml` has five jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift`,
+`Lint workflows and scripts` and `Check the editor page` (which builds the editor page again and compares it with the
+committed file) run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
 once, and the runner is slow, so the job stays lean: 70 minutes at most). It builds the package code and the app once, in
 one derived data folder, and the packages' tests run from that build. It builds Release only for the ad hoc archive below.
 It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data.

@@ -173,7 +173,9 @@ struct Scratch {
     }
 }
 
-func item(_ id: String = "item-1", title: String = "Plan", body: String = "Old", version: Int64 = 1, readOnly: Bool = false)
+func item(
+    _ id: String = "item-1", title: String = "Plan", body: String = "Old", version: Int64 = 1, readOnly: Bool = false
+)
     -> ItemText
 {
     ItemText(id: id, title: title, body: body, version: version, readOnly: readOnly)

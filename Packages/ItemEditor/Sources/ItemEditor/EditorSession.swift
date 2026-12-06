@@ -110,7 +110,9 @@ public final class EditorSession {
     public private(set) var notices: [Notice] = []
     /// Whether the item was read, so its text can be edited.
     public var canEdit: Bool { opened }
-    /// Whether a connector keeps the item read only. This is advice: editing is allowed.
+    /// Whether a connector keeps the item read only.
+    ///
+    /// This is advice: editing is allowed.
     public private(set) var readOnly = false
     /// The title, as the person has it in the field.
     public var title = "" {
@@ -291,8 +293,10 @@ public final class EditorSession {
 
     // MARK: Typing
 
-    /// The page reports the body. A report of a replaced load is text the person typed before the page took other text,
-    /// so it is kept and shown again.
+    /// The page reports the body.
+    ///
+    /// A report of a replaced load is text the person typed before the page took other text, so it is kept and shown
+    /// again.
     public func bodyEdited(_ markdown: String, replaced: Bool = false) {
         guard opened else { return }
         body = markdown
@@ -340,9 +344,12 @@ public final class EditorSession {
                 states[part] = state
                 return .failed(reason: reasonText(for: part))
             }
-            return rescue.kept(itemID: itemID, part: part.rawValue) == nil ? .failed(reason: reasonText(for: part)) : .kept
+            return rescue.kept(itemID: itemID, part: part.rawValue) == nil
+                ? .failed(reason: reasonText(for: part)) : .kept
         }
-        if isUnsaved(part) { return .failed(reason: String(localized: "The text didn’t finish saving.", bundle: .module)) }
+        if isUnsaved(part) {
+            return .failed(reason: String(localized: "The text didn’t finish saving.", bundle: .module))
+        }
         return .kept
     }
 
@@ -454,8 +461,10 @@ public final class EditorSession {
             }
         case .keptAsCopy(let copyID, _):
             for (part, text) in parts(of: edit) { await keptAsCopy(part, text) }
-            let words = String(localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
-            replaceNotices(of: nil, with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: nil))
+            let words = String(
+                localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
+            replaceNotices(
+                of: nil, with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: nil))
         case .held(let unsent):
             keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .held, reason: unsent.reason)
         case .refused(let unsent):
@@ -468,18 +477,25 @@ public final class EditorSession {
         state.held = text
         if version > state.version { state.version = version }
         if same(state.queued, text) { state.queued = nil }
-        if same(state.failed, text) { state.failed = nil; state.told = false }
+        if same(state.failed, text) {
+            state.failed = nil
+            state.told = false
+        }
         states[part] = state
         if same(draft(part), text) { rescue.release(itemID: itemID, part: part.rawValue) }
         removeNotices { $0.part == part && $0.canTryAgain && !isUnsaved(part) }
     }
 
-    /// The Marfa kept its own text, so the person's is in a copy. Where nothing was typed since, the editor shows what
-    /// the item holds now.
+    /// The Marfa kept its own text, so the person's is in a copy.
+    ///
+    /// Where nothing was typed since, the editor shows what the item holds now.
     private func keptAsCopy(_ part: EditorPart, _ text: String) async {
         var state = states[part, default: State()]
         if same(state.queued, text) { state.queued = nil }
-        if same(state.failed, text) { state.failed = nil; state.told = false }
+        if same(state.failed, text) {
+            state.failed = nil
+            state.told = false
+        }
         states[part] = state
         rescue.release(itemID: itemID, part: part.rawValue)
         guard same(draft(part), text), let current = try? await document.read() else { return }
@@ -502,9 +518,14 @@ public final class EditorSession {
             state.told = false
             states[part] = state
             let place = rescue.keep(text, itemID: itemID, part: part.rawValue)
-            let words = place.map { reason + " " + String(localized: "A copy of your text is in \($0.path).", bundle: .module) } ?? reason
+            let words =
+                place.map { reason + " " + String(localized: "A copy of your text is in \($0.path).", bundle: .module) }
+                ?? reason
             replaceNotices(
-                of: part, with: Notice(id: UUID(), kind: kind, message: words, part: part, unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil)))
+                of: part,
+                with: Notice(
+                    id: UUID(), kind: kind, message: words, part: part,
+                    unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil)))
         }
     }
 
@@ -543,8 +564,14 @@ public final class EditorSession {
                 continue
             }
             if isUnsaved(part) || state.failed != nil {
-                let words = String(localized: "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.", bundle: .module)
-                replaceNotices(of: part, with: Notice(id: UUID(), kind: .changedElsewhere, message: words, part: part, unsent: nil), onlyKind: .changedElsewhere)
+                let words = String(
+                    localized:
+                        "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.",
+                    bundle: .module)
+                replaceNotices(
+                    of: part,
+                    with: Notice(id: UUID(), kind: .changedElsewhere, message: words, part: part, unsent: nil),
+                    onlyKind: .changedElsewhere)
                 continue
             }
             state.held = incoming
@@ -560,7 +587,9 @@ public final class EditorSession {
     private func presenceChanged(_ state: ItemPresence) async {
         switch state {
         case .here:
-            if !opened { await read() } else if phase == .gone {
+            if !opened {
+                await read()
+            } else if phase == .gone {
                 phase = .ready
                 removeNotices { $0.kind == .deleted }
             }
@@ -568,8 +597,13 @@ public final class EditorSession {
             if !opened { phase = .notHereYet }
         case .gone:
             phase = .gone
-            let words = String(localized: "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it.", bundle: .module)
-            replaceNotices(of: nil, with: Notice(id: UUID(), kind: .deleted, message: words, part: nil, unsent: nil), onlyKind: .deleted)
+            let words = String(
+                localized:
+                    "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it.",
+                bundle: .module)
+            replaceNotices(
+                of: nil, with: Notice(id: UUID(), kind: .deleted, message: words, part: nil, unsent: nil),
+                onlyKind: .deleted)
         }
     }
 
@@ -577,16 +611,24 @@ public final class EditorSession {
 
     /// Tells the person something went wrong with the page itself.
     public func pageTrouble(_ message: String) {
-        replaceNotices(of: nil, with: Notice(id: UUID(), kind: .pageTrouble, message: message, part: nil, unsent: nil), onlyKind: .pageTrouble)
+        replaceNotices(
+            of: nil, with: Notice(id: UUID(), kind: .pageTrouble, message: message, part: nil, unsent: nil),
+            onlyKind: .pageTrouble)
     }
 
     /// Keeps text the page refused in a file, and tells the person.
     public func keepRefusedText(_ text: String) {
         guard !text.isEmpty else { return }
         let place = rescue.keep(text, itemID: itemID, part: "refused")
-        var words = String(localized: "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.", bundle: .module)
+        var words = String(
+            localized:
+                "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.",
+            bundle: .module)
         if let place { words += " " + String(localized: "A copy of your text is in \(place.path).", bundle: .module) }
-        replaceNotices(of: nil, with: Notice(id: UUID(), kind: .pageTrouble, message: words, part: nil, unsent: DocumentEdit(body: text)), onlyKind: .pageTrouble)
+        replaceNotices(
+            of: nil,
+            with: Notice(id: UUID(), kind: .pageTrouble, message: words, part: nil, unsent: DocumentEdit(body: text)),
+            onlyKind: .pageTrouble)
     }
 
     public func dismiss(_ notice: Notice) {

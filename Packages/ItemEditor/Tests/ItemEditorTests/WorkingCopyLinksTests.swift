@@ -73,7 +73,8 @@ struct WorkingCopyLinksTests {
     @Test func aLinkIsFoundInTheTableRowOfTheBodyThatHoldsIt() {
         let body = "[[Plan\\|Label]] outside\n\n| a | b |\n| - | - |\n| x | [[Plan\\|Label]] |\n\n[[Other]]"
         let link = AuthoredLink(page: PageLink(page: ["raw": "[[Plan\\|Label]]", "target": "Plan"])!, in: body)
-        #expect(link.context == "| a | b |\n| - | - |\n| x | [[Plan\\|Label]] |", "A link in a table is read in its table.")
+        #expect(
+            link.context == "| a | b |\n| - | - |\n| x | [[Plan\\|Label]] |", "A link in a table is read in its table.")
         let outside = AuthoredLink(page: PageLink(page: ["raw": "[[Other]]", "target": "Other"])!, in: body)
         #expect(outside.context == "[[Other]]")
         let unknown = AuthoredLink(page: PageLink(page: ["raw": "[[New]]", "target": "New"])!, in: body)

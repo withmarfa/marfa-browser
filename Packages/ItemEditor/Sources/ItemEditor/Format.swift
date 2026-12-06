@@ -100,7 +100,9 @@ enum Format: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// Whether the page can run the command where the caret is. A command the page does not report can run.
+    /// Whether the page can run the command where the caret is.
+    ///
+    /// A command the page does not report can run.
     func isEnabled(in caret: CaretState) -> Bool {
         if self == .table { return !caret.inTable }
         return caret.formats[command.name == "heading" ? "heading\(command.argument ?? "")" : command.name] ?? true

@@ -14,7 +14,9 @@ public struct TextRescue: Sendable {
         let base =
             fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
-        return TextRescue(directory: base.appending(path: "Marfa Browser", directoryHint: .isDirectory).appending(path: "Unsaved Text", directoryHint: .isDirectory))
+        return TextRescue(
+            directory: base.appending(path: "Marfa Browser", directoryHint: .isDirectory).appending(
+                path: "Unsaved Text", directoryHint: .isDirectory))
     }
 
     /// Writes `text`, and gives the file's place, or `nil` when it could not be written.
@@ -32,7 +34,9 @@ public struct TextRescue: Sendable {
         }
     }
 
-    /// Removes the file for `itemID` and `part`, once its text is saved. Nothing happens when there is none.
+    /// Removes the file for `itemID` and `part`, once its text is saved.
+    ///
+    /// Nothing happens when there is none.
     public func release(itemID: String, part: String) {
         try? FileManager.default.removeItem(at: file(itemID: itemID, part: part))
     }
