@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import MarfaAPI
 import Synchronization
 import Testing
 

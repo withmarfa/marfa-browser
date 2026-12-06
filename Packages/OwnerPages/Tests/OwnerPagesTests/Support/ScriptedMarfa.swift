@@ -1,5 +1,6 @@
 import Foundation
 import Marfa
+import MarfaAPI
 import MarfaTypes
 import Network
 import Synchronization
