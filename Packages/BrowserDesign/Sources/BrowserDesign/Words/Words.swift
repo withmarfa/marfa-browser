@@ -357,12 +357,12 @@ extension Words {
         LocalizedStringResource("message.movesToBin", defaultValue: "Moves to the bin in \(days) days", bundle: bundle)
     }
 
-    /// "12 items go with it."
+    /// "12 items go with it.", in the alert before an item that holds others is binned.
     public static func goWithIt(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.goWithIt", defaultValue: "\(count) items go with it.", bundle: bundle)
     }
 
-    /// "You can restore them for 60 days."
+    /// "You can restore them for 60 days.", after ``goWithIt(_:)``.
     public static func restoreFor(days: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "message.restoreFor", defaultValue: "You can restore them for \(days) days.", bundle: bundle)
@@ -374,7 +374,7 @@ extension Words {
             "message.binKeeps", defaultValue: "Items are deleted permanently after \(days) days.", bundle: bundle)
     }
 
-    /// "In 60 days", in the bin's Expires column. One day is ``binExpiresTomorrow``.
+    /// "In 60 days", in the bin's Expires column, where one day is ``binExpiresTomorrow``.
     public static func binExpires(inDays days: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.binExpiresInDays", defaultValue: "In \(days) days", bundle: bundle)
     }
