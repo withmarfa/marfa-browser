@@ -103,8 +103,10 @@ public struct CatchUp: Hashable, Sendable {
     }
 }
 
-/// What the status popover reads of the copy's sync: the first fill, when it last caught up, and the changes the Marfa
-/// has not taken. It changes nothing but through ``sendAgain(_:)``.
+/// What the status popover reads of the copy's sync.
+///
+/// That is the first fill, when the copy last caught up, and the changes the Marfa has not taken. It changes nothing
+/// but through ``sendAgain(_:)``.
 ///
 /// The properties are observable, so the bar's button follows them.
 @MainActor

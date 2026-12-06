@@ -225,7 +225,7 @@ struct StatusPanel: View {
             title: head.title, detail: head.detail,
             progress: StatusRows.progress(changes.catchUp),
             refusedHeading: refused.isEmpty ? nil : Text(DesignWords.changesNotAccepted(refused.count)),
-            refusedNote: refused.isEmpty ? nil : Text(Words.refusedDetail),
+            refusedNote: refused.isEmpty || headSaysIt ? nil : Text(Words.refusedDetail),
             refused: refused,
             onRefused: { id, choice in perform(choice, on: id) },
             waitingHeading: waiting.isEmpty || head.isWaiting ? nil : Text(DesignWords.changesWaiting(waiting.count)),
@@ -235,6 +235,9 @@ struct StatusPanel: View {
                 Text(DesignWords.updated($0.formatted(date: .abbreviated, time: .shortened)))
             })
     }
+
+    /// Whether the head already carries the note on refused words, so the section does not repeat it.
+    private var headSaysIt: Bool { status == nil && counts.refused > 0 }
 
     private var head: (title: Text, detail: Text, isWaiting: Bool) {
         if let status { return (status.title, status.detail, false) }

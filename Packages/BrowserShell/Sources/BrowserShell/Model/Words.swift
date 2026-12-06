@@ -401,6 +401,13 @@ enum Words {
     static var openItem: String { String(localized: "Open Item", bundle: .module) }
     static var copyText: String { String(localized: "Copy Text", bundle: .module) }
     static var notSentReason: String { String(localized: "Marfa has not taken this change.", bundle: .module) }
-    static var refusedDetail: String { String(localized: "Your words stay on this Mac. Copy them or open the item first: signing out asks before it discards them.", bundle: .module) }
-    static var waitingDetail: String { String(localized: "They are kept on this Mac and go when Marfa can take them.", bundle: .module) }
+    static var refusedDetail: String {
+        String(
+            localized:
+                "Your words stay on this Mac. Copy them or open the item first: signing out asks before it discards them.",
+            bundle: .module)
+    }
+    static var waitingDetail: String {
+        String(localized: "They are kept on this Mac and go when Marfa can take them.", bundle: .module)
+    }
 }

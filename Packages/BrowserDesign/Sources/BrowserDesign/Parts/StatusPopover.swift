@@ -27,7 +27,9 @@ public struct RefusedChange: Identifiable, Sendable {
     public var reason: String
     public var icon: String?
     public var family: TypeFamily
-    /// What the More menu offers, in order. With none, the row has no menu.
+    /// What the More menu offers, in order.
+    ///
+    /// With none, the row has no menu.
     public var actions: [RefusedAction]
 
     public init(
