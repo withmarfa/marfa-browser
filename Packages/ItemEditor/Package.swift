@@ -17,7 +17,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
             ],
-            resources: [.copy("Editor")],
+            resources: [.process("Resources"), .copy("Editor")],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),

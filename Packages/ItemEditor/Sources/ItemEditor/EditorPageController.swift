@@ -1,0 +1,379 @@
+import AppKit
+import Observation
+import WebKit
+
+/// What the formatting bar reads of the page.
+@MainActor
+@Observable
+final class EditorCaret {
+    var state = CaretState()
+}
+
+/// What the page asks the app to do, which the editor model answers.
+struct EditorPageHandlers {
+    /// The page reports the body. `replaced` is set when the page had already taken other text.
+    var changed: @MainActor (_ markdown: String, _ replaced: Bool) -> Void = { _, _ in }
+    var hiddenText: @MainActor (_ text: String) -> Void = { _ in }
+    var failed: @MainActor (_ message: String) -> Void = { _ in }
+    var pageLost: @MainActor () -> Void = {}
+    var openItemLink: @MainActor (_ item: String, _ link: PageLink) -> Void = { _, _ in }
+    var request: @MainActor (_ request: ItemRequest) async -> Any? = { _ in nil }
+}
+
+/// Hosts the editor page in a web view and speaks to it.
+///
+/// The page is a fixed, bundled file: it loads nothing else and follows no link. It reports each change as it is made, so
+/// the app holds the text, and it hands over anything not yet reported when asked.
+@MainActor
+public final class EditorPageController: NSObject, EditorPageDriving {
+    let webView: WKWebView
+    let caret = EditorCaret()
+    var handlers = EditorPageHandlers()
+
+    private let pageURL: URL
+    private let folder: URL
+    private let flushLimit: Duration
+    private var router: Router?
+    private var itemID = ""
+    private var isReady = false
+    private var generation = 0
+    private var hasText = false
+    private var loadedOnce = false
+    private var latest = ""
+    private var watchers: [Task<Void, Never>] = []
+
+    /// Refusals of a flush that pass once the page is done composing or importing.
+    private static let passingRefusals: Set<String> = ["composition", "operation-pending", "stale-document", "hidden-text"]
+
+    /// - Parameter page: The editor page's folder, which holds `index.html`.
+    init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5)) {
+        self.folder = folder
+        self.pageURL = folder.appending(path: "index.html")
+        self.itemID = itemID
+        self.flushLimit = flushLimit
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        let router = Router(controller: self)
+        self.router = router
+        configuration.userContentController.add(router, name: "host")
+        configuration.userContentController.addScriptMessageHandler(router, contentWorld: .page, name: "items")
+        webView.navigationDelegate = router
+        webView.uiDelegate = router
+        loadPage()
+        watchers.append(
+            Task { [weak self] in
+                let center = NotificationCenter.default
+                for await note in center.notifications(named: NSWindow.didBecomeKeyNotification) {
+                    guard let self else { return }
+                    if note.object as? NSWindow === self.webView.window { self.setHostActive(true) }
+                }
+            })
+        watchers.append(
+            Task { [weak self] in
+                let center = NotificationCenter.default
+                for await note in center.notifications(named: NSWindow.didResignKeyNotification) {
+                    guard let self else { return }
+                    if note.object as? NSWindow === self.webView.window { self.setHostActive(false) }
+                }
+            })
+    }
+
+    private func loadPage() {
+        webView.loadFileURL(pageURL, allowingReadAccessTo: folder)
+    }
+
+    /// Lets the web view go: removes its handlers, which would keep this controller alive.
+    func teardown() {
+        for watcher in watchers { watcher.cancel() }
+        watchers = []
+        let content = webView.configuration.userContentController
+        content.removeScriptMessageHandler(forName: "host")
+        content.removeScriptMessageHandler(forName: "items", contentWorld: .page)
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        webView.stopLoading()
+        router = nil
+    }
+
+    // MARK: Page calls
+
+    /// Calls `window.editor.<expression>` in the page. A call made before the page is ready waits for it.
+    private func call(_ expression: String, _ arguments: [String: Any] = [:]) {
+        webView.callAsyncJavaScript(
+            "return window.editor.\(expression)", arguments: arguments, in: nil, in: .page
+        ) { _ in }
+    }
+
+    public func show(_ markdown: String) {
+        latest = markdown
+        generation += 1
+        hasText = true
+        if isReady { pushText() }
+    }
+
+    private func pushText() {
+        let function = loadedOnce ? "reload" : "load"
+        loadedOnce = true
+        call("\(function)(text, generation, true)", ["text": latest, "generation": generation])
+    }
+
+    func format(_ format: Format, argument: String? = nil) {
+        guard isReady else { return }
+        let command = format.command
+        call(
+            "format(name, argument, generation)",
+            ["name": command.name, "argument": (argument ?? command.argument).map { $0 as Any } ?? NSNull(), "generation": generation])
+    }
+
+    /// Sets a link's address on the selection, or takes the link off when `address` is `nil`.
+    func link(_ address: String?) {
+        guard isReady else { return }
+        call(
+            "format('link', address, generation)",
+            ["address": address ?? NSNull(), "generation": generation])
+    }
+
+    /// The address the page would make of `input`, or `nil` when it is not one it can link.
+    func normalizedAddress(_ input: String) async -> String? {
+        guard isReady else { return nil }
+        let result = try? await webView.callAsyncJavaScript(
+            "return window.editor.normalizeLinkAddress(input)", arguments: ["input": input], in: nil, contentWorld: .page)
+        return result as? String
+    }
+
+    func undo() {
+        guard isReady else { return }
+        call("undo(generation)", ["generation": generation])
+    }
+
+    func redo() {
+        guard isReady else { return }
+        call("redo(generation)", ["generation": generation])
+    }
+
+    func focus() {
+        guard isReady else { return }
+        webView.window?.makeFirstResponder(webView)
+        call("focus()")
+    }
+
+    func refreshLinks() {
+        guard isReady else { return }
+        call("linksChanged()")
+    }
+
+    private func setHostActive(_ active: Bool) {
+        guard isReady else { return }
+        call("setHostActive(active)", ["active": active])
+    }
+
+    // MARK: Handing over
+
+    public func handOver() async -> PageHandOver {
+        guard hasText else { return .nothing }
+        let clock = ContinuousClock()
+        let deadline = clock.now + flushLimit
+        while clock.now < deadline {
+            guard isReady else {
+                try? await Task.sleep(for: .milliseconds(50))
+                continue
+            }
+            // The page's own error listener hears an exception thrown into a script the app runs only as "Script
+            // error.", so the script answers it as a refusal instead.
+            let script = """
+                try { return window.editor.flush(generation) }
+                catch (error) { return { commandError: 'exception', message: String(error) } }
+                """
+            switch await run(script, ["generation": generation], within: deadline - clock.now) {
+            case .value(let box):
+                if let text = box.value as? String { return .text(text) }
+                guard let refusal = box.value as? [String: Any] else { return .nothing }
+                if let code = refusal["commandError"] as? String, Self.passingRefusals.contains(code) {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
+                return .failed(
+                    String(
+                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
+                        bundle: .module))
+            case .failedInPage:
+                return .failed(
+                    String(
+                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
+                        bundle: .module))
+            case .notRun:
+                // The call did not reach the page, as when its process ended: asking again finds the page back or gone.
+                try? await Task.sleep(for: .milliseconds(50))
+            case .noAnswer:
+                return stoppedResponding
+            }
+        }
+        return stoppedResponding
+    }
+
+    private var stoppedResponding: PageHandOver {
+        .failed(
+            String(
+                localized: "The editor stopped responding, so your most recent typing might not be saved.",
+                bundle: .module))
+    }
+
+    private enum Answer: @unchecked Sendable {
+        case value(Box)
+        case failedInPage
+        case notRun
+        case noAnswer
+    }
+
+    /// A value from the page. It is read once, on the main actor.
+    private struct Box: @unchecked Sendable {
+        let value: Any?
+    }
+
+    /// Takes the first of an answer and the end of the time.
+    @MainActor
+    private final class FirstAnswer {
+        private var continuation: CheckedContinuation<Answer, Never>?
+
+        func wait(_ start: (FirstAnswer) -> Void) async -> Answer {
+            await withCheckedContinuation { continuation in
+                self.continuation = continuation
+                start(self)
+            }
+        }
+
+        func give(_ answer: Answer) {
+            continuation?.resume(returning: answer)
+            continuation = nil
+        }
+    }
+
+    /// Runs `script` in the page and gives its answer, or says it did not answer within `limit`.
+    private func run(_ script: String, _ arguments: [String: Any], within limit: Duration) async -> Answer {
+        let webView = webView
+        let first = FirstAnswer()
+        return await first.wait { first in
+            nonisolated(unsafe) let arguments = arguments
+            Task { @MainActor in
+                do {
+                    let value = try await webView.callAsyncJavaScript(
+                        script, arguments: arguments, in: nil, contentWorld: .page)
+                    first.give(.value(Box(value: value)))
+                } catch {
+                    let code = (error as NSError).code
+                    let inPage =
+                        (error as NSError).domain == WKError.errorDomain
+                        && [WKError.javaScriptExceptionOccurred.rawValue, WKError.javaScriptResultTypeIsUnsupported.rawValue]
+                            .contains(code)
+                    first.give(inPage ? .failedInPage : .notRun)
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: limit)
+                first.give(.noAnswer)
+            }
+        }
+    }
+
+    // MARK: From the page
+
+    fileprivate func receive(_ message: EditorMessage) {
+        switch message {
+        case .ready:
+            isReady = true
+            call("setItem(id)", ["id": itemID])
+            if hasText { pushText() }
+        case .changed(let markdown, let messageGeneration):
+            let replaced = messageGeneration != generation
+            if !replaced { latest = markdown }
+            handlers.changed(markdown, replaced)
+        case .state(let state):
+            caret.state = state
+        case .openLink(let href):
+            Self.openExternally(href)
+        case .openItemLink(let item, let link):
+            handlers.openItemLink(item, link)
+        case .copy(let text):
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        case .hiddenText(let text):
+            handlers.hiddenText(text)
+        case .error(let message):
+            handlers.failed(message)
+        case .diagnostic:
+            break
+        }
+    }
+
+    fileprivate func processEnded() {
+        let hadText = hasText
+        isReady = false
+        loadedOnce = false
+        if hadText { handlers.pageLost() }
+        loadPage()
+    }
+
+    /// Opens a web, mail or phone address in the system's own app, and nothing else.
+    static func openExternally(_ href: String) {
+        guard let url = URL(string: href), let scheme = url.scheme?.lowercased(),
+            ["http", "https", "mailto", "tel"].contains(scheme)
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    // MARK: Message routing
+
+    /// Holds the web view's handlers apart from the controller, so the web view does not keep it alive.
+    @MainActor
+    private final class Router: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate,
+        WKUIDelegate
+    {
+        weak var controller: EditorPageController?
+
+        init(controller: EditorPageController) {
+            self.controller = controller
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let controller else { return }
+            guard let decoded = EditorMessage(body: message.body) else {
+                // A change that did not decode still holds the person's text, so it is kept, never dropped.
+                if let text = EditorMessage.unreadableChange(message.body) { controller.handlers.hiddenText(text) }
+                return
+            }
+            controller.receive(decoded)
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+            replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
+        ) {
+            guard let controller, let request = ItemRequest(body: message.body) else { return replyHandler(nil, nil) }
+            Task { replyHandler(await controller.handlers.request(request), nil) }
+        }
+
+        func webView(
+            _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+        ) {
+            // Only the bundled page itself, once. A link in the text opens through the app, never in this view.
+            let allowed =
+                navigationAction.request.url == controller?.pageURL
+                && [.other, .reload].contains(navigationAction.navigationType)
+            decisionHandler(allowed ? .allow : .cancel)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            controller?.processEnded()
+        }
+
+        func webView(
+            _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            nil
+        }
+    }
+}

@@ -162,11 +162,17 @@ final class AppRoot {
         let documents = data.documents
         let unsavedText = unsavedText
         let shortcuts = shortcuts
+        let (preferences, navigation) = (preferences, navigation)
+        let editorLinks = WorkingCopyLinks(copy: copy)
         let services = BrowserServices(
             listings: data, documents: documents, unsavedText: unsavedText, navigation: navigation,
             preferences: preferences, commands: commands,
             panes: PaneProviders(
-                editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
+                editor: {
+                    ItemEditor.pane(
+                        for: $0, documents: documents, unsavedText: unsavedText, preferences: preferences,
+                        navigation: navigation, links: editorLinks)
+                },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
