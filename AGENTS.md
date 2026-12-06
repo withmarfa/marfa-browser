@@ -73,6 +73,20 @@ a dependency between two feature packages. When a package needs something from a
 - A change made elsewhere to the open item never replaces unsaved typing, and one item open in two windows saves through
   the Marfa's own merge, never over the other window's text.
 - A link is read by the core where it stands (`AuthoredLink.context`), because `\|` in a table cell is the table's bar.
+  Reading where the links stand runs off the main actor, because a long body takes long enough to stall the window.
+- Each report from the page carries the number of the showing it was typed into, and the session remembers the version
+  each recent showing was based on. Text the page reports from a showing it has since replaced is saved on that
+  showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the newer text.
+- `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
+  save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`.
+- Every text written to a file is a new file of its own. A flush answers "kept" only when a file holds exactly the text
+  as it is now and the person has been told. Leaving an item writes text that could not be saved to a file, and a field
+  whose text is neither saved nor in a file stays registered with `UnsavedText` after its editor goes. A window that
+  holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it cannot be kept.
+- Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
+  the core moves it onto the version the earlier save makes. It never waits only in memory.
+- After a save is kept as a copy, text typed since goes to a file, never to the item on the version the copy was made
+  from, until the person opens the copy or shows the item's text.
 
 The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
 in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install
