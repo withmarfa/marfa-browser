@@ -80,9 +80,11 @@ public final class ShellModel {
     @ObservationIgnored private var progressSheetShown = false
     /// What the model reads the time from, which a test replaces.
     @ObservationIgnored var now: () -> Date = Date.init
-    /// How long a question stands in the way of another delete request before the model takes it for one that never
-    /// reached the screen. A question on screen takes the window's keys, so a request that comes later was not made
-    /// while the question was showing; one that comes at once is a key held down.
+    /// How long a question stands in the way of another delete request.
+    ///
+    /// After that the model takes it for one that never reached the screen. A question on screen takes the window's
+    /// keys, so a request that comes later was not made while the question was showing; one that comes at once is a key
+    /// held down.
     static let questionGrace: TimeInterval = 1
     /// Whether a delete is being read, asked about or made, so a second request does nothing.
     @ObservationIgnored private var isDeleting = false
