@@ -50,18 +50,20 @@ final class EditorModel {
                     bundle: .module))
         }
         handlers.openItemLink = { [weak self] item, link in
-            let authored =
-                AuthoredLink.contexts(of: [link], in: session.body).first
-                ?? AuthoredLink(raw: link.raw, target: link.target)
-            Task { await self?.follow(authored, in: item) }
+            let body = session.body
+            Task {
+                let authored =
+                    await AuthoredLink.placing([link], in: body).first
+                    ?? AuthoredLink(raw: link.raw, target: link.target)
+                await self?.follow(authored, in: item)
+            }
         }
         handlers.request = { request in
             switch request {
             case .suggest(let query, let item):
                 return await links.titles(matching: query, in: item)
             case .resolve(let item, let pageLinks):
-                let asked = AuthoredLink.contexts(of: pageLinks, in: session.body)
-                let answers = await links.answers(for: asked, in: item)
+                let answers = await Self.answers(for: pageLinks, in: session.body, item: item, links: links)
                 return ["links": answers.map { ["missing": $0 == .missing] }]
             }
         }
@@ -92,6 +94,14 @@ final class EditorModel {
         windowGuard?.remove(session)
         windowGuard = window.map { EditorWindowGuard.guarding($0, unsavedText: unsavedText) }
         windowGuard?.add(session)
+    }
+
+    /// What each of the page's `pageLinks` names, where it stands in `body`.
+    static func answers(
+        for pageLinks: [PageLink], in body: String, item: String, links: any ItemLinkSource
+    ) async -> [LinkAnswer] {
+        let asked = await AuthoredLink.placing(pageLinks, in: body)
+        return await links.answers(for: asked, in: item)
     }
 
     /// Follows a link in the text to the item it names.
@@ -154,6 +164,13 @@ extension AuthoredLink {
             }
             return AuthoredLink(raw: link.raw, target: link.target)
         }
+    }
+
+    /// ``contexts(of:in:)`` away from the caller's actor, since reading a long body takes long enough to stall the
+    /// window.
+    @concurrent
+    static func placing(_ links: [PageLink], in body: String) async -> [AuthoredLink] {
+        contexts(of: links, in: body)
     }
 
     /// The text from each `[[` in `line` to the next `]]`.

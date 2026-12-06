@@ -155,9 +155,8 @@ struct WorkingCopyLinksTests {
             ])
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    @MainActor
-    func aMillionCharacterBodyWithThousandsOfDistinctLinksIsAnsweredQuickly() async throws {
+    /// A body of 1,000,000 characters with thousands of distinct links, half of which name an item.
+    private static func millionCharacterBody() -> (body: String, asked: [PageLink], items: [Item]) {
         var body = ""
         var asked: [PageLink] = []
         var items: [Item] = [Self.item("self", "This item")]
@@ -173,6 +172,43 @@ struct WorkingCopyLinksTests {
             if n.isMultiple(of: 2) { items.append(Self.item("topic-\(n)", "Topic \(n)")) }
         }
         body += String(repeating: "x", count: 1_000_000 - body.count)
+        return (body, asked, items)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func theMainActorStaysFreeWhileTheLinksOfAMillionCharacterBodyAreChecked() async throws {
+        let (body, asked, _) = Self.millionCharacterBody()
+        let clock = ContinuousClock()
+        let started = clock.now
+        _ = AuthoredLink.contexts(of: asked, in: body)
+        let placing = started.duration(to: clock.now)
+
+        let ticker = Task { @MainActor in
+            var last = clock.now
+            var longest = Duration.zero
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(1))
+                let now = clock.now
+                longest = max(longest, last.duration(to: now))
+                last = now
+            }
+            return longest
+        }
+        await Task.yield()
+        let answers = await EditorModel.answers(for: asked, in: body, item: "self", links: NoLinks())
+        ticker.cancel()
+        let longest = await ticker.value
+        print("Placing the links took \(placing); the main actor’s longest wait while they were checked was \(longest).")
+
+        #expect(answers.count == asked.count)
+        #expect(longest < placing / 2, "Placing the links in the body never holds the main actor.")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func aMillionCharacterBodyWithThousandsOfDistinctLinksIsAnsweredQuickly() async throws {
+        let (body, asked, items) = Self.millionCharacterBody()
         #expect(body.count == 1_000_000)
         #expect(asked.count > 4_000)
         let links = Self.links(items)
@@ -184,7 +220,7 @@ struct WorkingCopyLinksTests {
         let answers = await links.answers(for: contexts, in: "self")
         let answered = started.duration(to: clock.now)
         print(
-            "Resolving \(asked.count) distinct links in a body of 1,000,000 characters: placed on the main actor in \(placed), answered in \(answered)."
+            "Resolving \(asked.count) distinct links in a body of 1,000,000 characters: placed in \(placed), answered in \(answered)."
         )
 
         #expect(answers.count == asked.count)
