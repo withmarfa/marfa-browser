@@ -219,7 +219,7 @@ struct SettingsModelTests {
     }
 
     @Test func offlineSaysTheTaskNeedsAConnection() async throws {
-        let url = try await ScriptedMarfa.gone()
+        let url = try ScriptedMarfa.gone()
         let settings = SettingsModel(
             context: OwnerContext(
                 server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance))

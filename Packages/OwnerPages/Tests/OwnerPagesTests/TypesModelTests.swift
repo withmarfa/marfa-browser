@@ -350,7 +350,7 @@ struct TypesModelTests {
     }
 
     @Test func offlineSaysTheListNeedsAConnection() async throws {
-        let url = try await ScriptedMarfa.gone()
+        let url = try ScriptedMarfa.gone()
         let model = TypesModel(
             context: OwnerContext(
                 server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, instanceID: instance),

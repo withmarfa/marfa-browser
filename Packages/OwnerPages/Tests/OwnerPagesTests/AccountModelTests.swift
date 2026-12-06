@@ -167,7 +167,7 @@ struct AccountModelTests {
         }
         let account = try model(live)
         await account.reload()
-        live.stop()
+        await live.stopped()
         account.nameDraft = "Ada L"
         #expect(await account.saveProfile() == false)
 

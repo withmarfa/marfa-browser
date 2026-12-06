@@ -69,20 +69,11 @@ final class ScriptedMarfa: Sendable {
 
     /// The address of a Marfa that was there and has gone, so a call fails as offline.
     ///
-    /// It returns only once the listener has closed its port: `cancel()` closes it later, and a call that came first
-    /// would connect, get no answer and fail as an unreadable answer instead.
-    static func gone() async throws -> URL {
-        let scripted = try await start { _ in .ok("{}") }
-        let listener = scripted.listener
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            listener.stateUpdateHandler = { state in
-                guard case .cancelled = state else { return }
-                listener.stateUpdateHandler = nil
-                continuation.resume()
-            }
-            scripted.stop()
-        }
-        return scripted.url
+    /// Port 1 on the loopback address: every scripted Marfa listens on a port the system picks from its ephemeral range,
+    /// so none can be there, and a call is refused at once. A stopped scripted Marfa's port would not do: tests run in
+    /// parallel, and another one can be given that port and answer.
+    static func gone() throws -> URL {
+        try #require(URL(string: "http://127.0.0.1:1"))
     }
 
     static func start(handler: @escaping Handler) async throws -> ScriptedMarfa {
@@ -119,6 +110,22 @@ final class ScriptedMarfa: Sendable {
     func stop() {
         listener.cancel()
         for connection in connections.withLock({ $0 }) { connection.cancel() }
+    }
+
+    /// Stops listening and returns once the port is closed, so a call that follows is refused.
+    ///
+    /// Until the listener reports it is cancelled it still takes new connections and answers them, so a test that calls
+    /// a stopped Marfa to see it offline waits for this first.
+    func stopped() async {
+        let listener = listener
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            listener.stateUpdateHandler = { state in
+                guard case .cancelled = state else { return }
+                listener.stateUpdateHandler = nil
+                continuation.resume()
+            }
+            stop()
+        }
     }
 
     private final class Box: @unchecked Sendable {

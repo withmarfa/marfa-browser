@@ -113,7 +113,7 @@ struct WebhooksModelTests {
     }
 
     @Test func offlineSaysTheTaskNeedsAConnection() async throws {
-        let url = try await ScriptedMarfa.gone()
+        let url = try ScriptedMarfa.gone()
         let webhooks = WebhooksModel(
             context: OwnerContext(server: try Server(url: url, key: "k"), grants: FixedGrants.everything))
         await webhooks.reload()
