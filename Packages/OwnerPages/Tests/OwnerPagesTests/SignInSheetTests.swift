@@ -70,7 +70,8 @@ struct SignInSheetTests {
 
     @Test func aScopeRefusedToACredentialThatDoesNotSayWhatItHoldsOffersTheSheet() async throws {
         let asked = Asked()
-        let (keys, scripted) = try await keys(refusingWith: "common.ticket:write", grants: UnknownGrants(), asked: asked)
+        let (keys, scripted) = try await keys(
+            refusingWith: "common.ticket:write", grants: UnknownGrants(), asked: asked)
         defer { scripted.stop() }
 
         await keys.revoke(try #require(keys.keys.first))
