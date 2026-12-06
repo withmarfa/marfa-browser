@@ -105,7 +105,9 @@ enum RenderWorld {
     static let rows: [ItemRow] = [
         row("a0", "Packing list for Lisbon", "core.note", .library, "Marfa Browser", 0.5),
         row("a1", "beach.png", "core.file", .library, "Lisbon folder", 0.7),
-        row("a2", "Chinati Foundation: 100 untitled works in mill aluminum", "core.bookmark", .feed, "Raindrop.io", 1.2),
+        row(
+            "a2", "Chinati Foundation: 100 untitled works in mill aluminum", "core.bookmark", .feed, "Raindrop.io",
+            1.2),
         row("a3", "Excerpt from The Death and Life of Great American Cities", "core.highlight", .feed, "Readwise", 2),
         row("a4", "Book flights to Lisbon", "core.task", .feed, "Todoist", 2.5),
         row("a5", "Rows lose their selection after a sync", "core.note", .library, "Claude Code", 30),
@@ -171,7 +173,9 @@ final class RenderBackend: ShellBackend {
     var instanceID: String { "render" }
 
     func types() async -> [TypeEntry] { RenderWorld.types }
-    func views() async -> [NamedItem] { [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")] }
+    func views() async -> [NamedItem] {
+        [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
+    }
     func query(forView id: String) async -> ItemQuery? { ItemQuery() }
     func tags() async -> [TagUse] { [TagUse(name: "lisbon", count: 4)] }
     func webURL(of itemID: String) -> URL? { nil }
