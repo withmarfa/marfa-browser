@@ -121,10 +121,14 @@ public struct DeletePreview: Hashable, Sendable {
     ///
     /// The shell passes them back unchanged.
     public var plans: [DeletePlan]
+    /// The items asked for that cannot be deleted, such as one deleted elsewhere since the list was read, each with why.
+    ///
+    /// ``named`` leaves them out.
+    public var refused: [BatchResult.Failure]
 
     public init(
         named: [String], taken: [Taken] = [], takenIsWhole: Bool = true, othersCount: Int? = nil,
-        countIsExact: Bool = true, plans: [DeletePlan] = []
+        countIsExact: Bool = true, plans: [DeletePlan] = [], refused: [BatchResult.Failure] = []
     ) {
         self.named = named
         self.taken = taken
@@ -132,13 +136,14 @@ public struct DeletePreview: Hashable, Sendable {
         self.othersCount = othersCount ?? taken.count
         self.countIsExact = countIsExact
         self.plans = plans
+        self.refused = refused
     }
 
     /// Sums previews so that an item is listed once, and never a named item among what goes with the others.
     ///
     /// Where a preview was cut short, its count stands for what it does not list. Two cut previews can count one item
     /// twice, so their sum is the most there can be.
-    public init(named: [String], plans: [DeletePlan]) {
+    public init(named: [String], plans: [DeletePlan], refused: [BatchResult.Failure] = []) {
         let isNamed = Set(named)
         var seen: Set<String> = []
         let taken = plans.flatMap(\.takes).filter { !isNamed.contains($0.id) && seen.insert($0.id).inserted }
@@ -146,7 +151,7 @@ public struct DeletePreview: Hashable, Sendable {
         let others = whole ? taken.count : plans.reduce(0) { $0 + max(0, $1.count - $1.entries.count) }
         self.init(
             named: named, taken: taken, takenIsWhole: whole, othersCount: others,
-            countIsExact: whole || plans.count == 1, plans: plans)
+            countIsExact: whole || plans.count == 1, plans: plans, refused: refused)
     }
 
     /// Every item the person was shown going, where ``takenIsWhole``: the named items and what goes with them.
@@ -256,7 +261,8 @@ public protocol ItemActions: AnyObject, Sendable {
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult
     /// Reads what deleting `ids` would take to the Bin with them, and changes nothing.
     ///
-    /// Only the server can answer, so it throws while the Marfa cannot be reached.
+    /// Only the server can answer, so it throws while the Marfa cannot be reached, and for a failure that is not about
+    /// one of the items. An item that cannot be deleted is listed in ``DeletePreview/refused``.
     func deletePreview(of ids: [String]) async throws -> DeletePreview
     /// Moves to the Bin what `preview` showed: the named items and what goes with them.
     func delete(_ preview: DeletePreview) async -> BatchResult

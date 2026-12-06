@@ -52,6 +52,8 @@ final class ScriptedServer: ServerItems {
     /// Items deleted for good elsewhere.
     var gone: Set<String> = []
     var offline = false
+    /// What every preview throws, where set.
+    var previewFailure: MarfaError?
 
     private(set) var inBin: Set<String> = []
     private(set) var trashed: [[String]] = []
@@ -60,6 +62,7 @@ final class ScriptedServer: ServerItems {
     func previewTrash(ids: [String]) async throws -> DeletePlan {
         previewed.append(ids)
         if offline { throw MarfaError.noConnection(message: "The server cannot be reached.") }
+        if let previewFailure { throw previewFailure }
         return try plan(for: ids)
     }
 
@@ -312,6 +315,26 @@ struct GroupedDeleteTests {
         let result = try await deleted(rig) { rig.server.children = ["i22": ["new"]] }
         #expect(result.failures.map(\.id) == ["i22"])
         #expect(rig.server.inBin == Set(ids).subtracting(["i22"]))
+    }
+
+    @Test func aPreviewNamingAnItemDeletedElsewhereLeavesItOutAndSaysWhy() async throws {
+        let rig = try Rig()
+        rig.server.gone = ["i3"]
+        let preview = try await rig.backend.deletePreview(of: ids)
+        #expect(preview.named == ids.filter { $0 != "i3" })
+        #expect(preview.refused.map(\.id) == ["i3"])
+        #expect(preview.refused.first?.reason.isEmpty == false)
+
+        #expect(await rig.backend.delete(preview).failures == [])
+        #expect(rig.server.inBin == Set(ids).subtracting(["i3"]))
+    }
+
+    @Test func aPreviewFailureThatIsNotAboutAnItemIsThrown() async throws {
+        let rig = try Rig()
+        rig.server.previewFailure = MarfaError.server(
+            status: 500, code: "internal_error", message: "The server failed.", details: nil, server: nil)
+        await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ids) }
+        #expect(rig.server.previewed.count == 1)
     }
 
     @Test func anItemDeletedElsewhereIsNamedAndTheOthersInItsGroupStillGo() async throws {

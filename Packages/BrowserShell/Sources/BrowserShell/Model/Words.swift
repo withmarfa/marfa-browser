@@ -124,6 +124,10 @@ enum Words {
         return String(localized: "\(count) of \(total) items could not be changed. \(reason)", bundle: .module)
     }
 
+    static func couldNotReadDelete(_ reason: String) -> String {
+        String(localized: "Nothing was deleted, because what goes to the Bin can’t be read. \(reason)", bundle: .module)
+    }
+
     static var binEmptied: String { String(localized: "The Bin is empty.", bundle: .module) }
 
     // MARK: Confirmations
@@ -157,9 +161,18 @@ enum Words {
                     localized: "\(confirmation.ids.count) items are deleted for good. This cannot be undone.",
                     bundle: .module)
         case .moveToBin:
-            deleteTakes(confirmation, names: names) + " "
-                + String(localized: "Put Back brings back all of it.", bundle: .module)
+            [
+                deleteTakes(confirmation, names: names), refusedNote(confirmation.preview),
+                String(localized: "Put Back brings back all of it.", bundle: .module),
+            ].compactMap { $0 }.joined(separator: " ")
         }
+    }
+
+    /// How many of the items asked for cannot be deleted, and the first reason.
+    private static func refusedNote(_ preview: DeletePreview?) -> String? {
+        guard let preview, let first = preview.refused.first else { return nil }
+        return String(
+            localized: "\(preview.refused.count) of the items can’t be deleted. \(first.reason)", bundle: .module)
     }
 
     /// What goes to the Bin with the items named: by type where the server listed every one, else how many.

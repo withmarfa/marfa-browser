@@ -5,6 +5,7 @@ import Observation
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
 import enum Marfa.ItemState
+import enum Marfa.MarfaError
 import struct Marfa.SearchExcerpt
 import enum Marfa.Tier
 
@@ -123,8 +124,10 @@ final class FakeBackend: ShellBackend {
 
     /// What goes to the Bin with any items named, as the server would list it.
     var takenWithDelete: [DeletePreview.Taken] = []
-    /// Whether the server cannot be asked what a delete takes.
-    var previewFails = false
+    /// What asking the server what a delete takes throws.
+    var previewError: (any Error)?
+    /// The items the server says cannot be deleted, with why.
+    var refusedOnPreview: [String: String] = [:]
     /// A gate each preview waits at, for a test of a second request made while the first is read.
     var previewGate: AsyncStream<Void>?
     private(set) var previewed: [[String]] = []
@@ -133,16 +136,16 @@ final class FakeBackend: ShellBackend {
     func deletePreview(of ids: [String]) async throws -> DeletePreview {
         previewed.append(ids)
         if let previewGate { for await _ in previewGate { break } }
-        if previewFails { throw Unreachable() }
-        return DeletePreview(named: ids, taken: takenWithDelete)
+        if let previewError { throw previewError }
+        return DeletePreview(
+            named: ids.filter { refusedOnPreview[$0] == nil }, taken: takenWithDelete,
+            refused: ids.compactMap { id in refusedOnPreview[id].map { .init(id: id, reason: $0) } })
     }
 
     func delete(_ preview: DeletePreview) async -> BatchResult {
         deleted.append(preview)
         return BatchResult(failures: preview.named.filter(failing.contains).map { .init(id: $0, reason: "No.") })
     }
-
-    struct Unreachable: Error {}
 
     func emptyBin() async -> BatchResult { BatchResult() }
 

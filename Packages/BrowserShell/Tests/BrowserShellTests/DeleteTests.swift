@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Marfa
 import SwiftUI
 import Testing
 
@@ -50,7 +51,7 @@ struct DeleteTests {
 
     @Test func aDeleteTheServerCannotPreviewSaysSoAndAsksFirst() async throws {
         let rig = selected()
-        rig.backend.previewFails = true
+        rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
         await rig.model.prepareDelete(["a", "b"])
 
         let asked = try #require(rig.model.confirmation)
@@ -63,6 +64,46 @@ struct DeleteTests {
         #expect(rig.backend.applied.first?.0 == .moveToBin)
         #expect(rig.backend.applied.first?.1 == ["a", "b"])
         #expect(rig.backend.deleted.isEmpty)
+    }
+
+    @Test func aPreviewRefusedForAnyOtherReasonSaysWhyAndDeletesNothing() async throws {
+        let rig = selected()
+        rig.backend.previewError = MarfaError.forbidden(
+            code: "type_not_permitted", message: "The key may not delete notes.", server: nil)
+        await rig.model.prepareDelete(["a", "b"])
+
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.backend.deleted.isEmpty)
+        let notice = try #require(rig.model.notice)
+        #expect(notice.kind == .problem)
+        #expect(notice.text.contains("The key may not delete notes."))
+        #expect(!notice.text.contains("can’t be reached"))
+    }
+
+    @Test func anItemThatCanNoLongerBeDeletedIsNamedAndTheRestGo() async throws {
+        let rig = selected()
+        rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
+        await rig.model.prepareDelete(["a", "b"])
+
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+        #expect(rig.backend.applied.isEmpty)
+        let notice = try #require(rig.model.notice)
+        #expect(notice.kind == .problem)
+        #expect(notice.text.contains("1 of 2"))
+        #expect(notice.text.contains("The item is no longer here."))
+    }
+
+    @Test func aQuestionAboutADeleteSaysWhichItemsCannotBeDeleted() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
+        rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
+        await rig.model.prepareDelete(["a", "b"])
+
+        let asked = try #require(rig.model.confirmation)
+        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        #expect(message.contains("1 of the items can’t be deleted. The item is no longer here."))
     }
 
     @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {

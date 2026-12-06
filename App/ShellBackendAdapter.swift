@@ -155,11 +155,28 @@ final class MarfaShellBackend: ShellBackend {
         }
     }
 
+    /// Reads what deleting `ids` takes, one group of at most 20 at a time.
+    ///
+    /// The server refuses a whole group for one item it cannot delete, such as one deleted elsewhere since the list was
+    /// read. That group's items are then previewed one at a time, the ones that cannot be deleted are set apart with
+    /// why, and the rest are previewed again together. A failure that is not about an item is thrown.
     func deletePreview(of ids: [String]) async throws -> DeletePreview {
-        let chunks = Self.previewChunks(of: ids)
         var plans: [DeletePlan] = []
-        for chunk in chunks { plans.append(try await server.previewTrash(ids: chunk)) }
-        return DeletePreview(named: chunks.flatMap { $0 }, plans: plans)
+        var refused: [BatchResult.Failure] = []
+        for chunk in Self.previewChunks(of: ids) {
+            var names = chunk
+            for attempt in 1...Self.attempts where !names.isEmpty {
+                do {
+                    plans.append(try await server.previewTrash(ids: names))
+                    break
+                } catch let error where Self.refusesSomeItems(error) && attempt < Self.attempts {
+                    let sorted = await stillHere(names, binIsDone: false)
+                    refused += sorted.failures
+                    names = sorted.here
+                }
+            }
+        }
+        return DeletePreview(named: plans.flatMap(\.named), plans: plans, refused: refused)
     }
 
     /// The IDs to preview, each once and in the order given, in groups one preview can name.
@@ -252,7 +269,9 @@ final class MarfaShellBackend: ShellBackend {
                 plan = nil
             } catch let error where Self.refusesSomeItems(error) {
                 plan = nil
-                names = await stillHere(names, in: &run)
+                let sorted = await stillHere(names, binIsDone: true)
+                run.failures += sorted.failures
+                names = sorted.here
             } catch {
                 run.fail(names, Self.reason(error))
                 return
@@ -273,22 +292,29 @@ final class MarfaShellBackend: ShellBackend {
         return entry.count <= before.count
     }
 
-    /// The items of `ids` that can still be deleted, each previewed alone.
+    /// The items of `ids` that can still be deleted, each previewed alone, and why each of the others cannot.
     ///
-    /// The others are failures, except an item the Bin already holds, which is where the delete would put it.
-    private func stillHere(_ ids: [String], in run: inout DeleteRun) async -> [String] {
+    /// - Parameter binIsDone: Whether an item the Bin already holds is where the delete would put it, as when an earlier
+    ///   group took it, rather than a failure.
+    private func stillHere(_ ids: [String], binIsDone: Bool) async -> (here: [String], failures: [BatchResult.Failure])
+    {
         var here: [String] = []
+        var failures: [BatchResult.Failure] = []
         for id in ids {
             do {
                 _ = try await server.previewTrash(ids: [id])
                 here.append(id)
             } catch MarfaError.notFound {
-                if await !isInBin(id) { run.fail([id], Self.goneReason) }
+                if await isInBin(id) {
+                    if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
+                } else {
+                    failures.append(.init(id: id, reason: Self.goneReason))
+                }
             } catch {
-                run.fail([id], Self.reason(error))
+                failures.append(.init(id: id, reason: Self.reason(error)))
             }
         }
-        return here
+        return (here, failures)
     }
 
     private func isInBin(_ id: String) async -> Bool {
@@ -332,6 +358,8 @@ final class MarfaShellBackend: ShellBackend {
     }
 
     private static var goneReason: String { String(localized: "The item is no longer here.") }
+
+    private static var inBinReason: String { String(localized: "The item is already in the Bin.") }
 
     /// Deletes items in the Bin for good.
     ///

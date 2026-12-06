@@ -463,13 +463,24 @@ public final class ShellModel {
 
     /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named.
     ///
-    /// A delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the server cannot say
-    /// what goes, the person is told so and asked.
+    /// A delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the Marfa cannot be
+    /// reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
+    /// other reason, the person is told why, and nothing is deleted.
     func prepareDelete(_ ids: [String]) async {
         isPreparingDelete = true
         defer { isPreparingDelete = false }
-        guard link.canAskServer, let preview = try? await backend.deletePreview(of: ids) else {
+        guard link.canAskServer else {
             confirmation = Confirmation(kind: .moveToBin, ids: ids)
+            return
+        }
+        let preview: DeletePreview
+        do {
+            preview = try await backend.deletePreview(of: ids)
+        } catch let error where Self.isUnreachable(error) {
+            confirmation = Confirmation(kind: .moveToBin, ids: ids)
+            return
+        } catch {
+            showProblem(Words.couldNotReadDelete(Words.reason(error)))
             return
         }
         if preview.othersCount > 0 {
@@ -479,8 +490,18 @@ public final class ShellModel {
         }
     }
 
+    /// Whether a failure means the Marfa could not be reached, rather than that it refused.
+    static func isUnreachable(_ error: any Error) -> Bool {
+        guard let error = error as? MarfaError else { return false }
+        if case .noServer = error { return true }
+        return error.isOffline
+    }
+
     private func delete(_ preview: DeletePreview) async {
-        report(await backend.delete(preview), of: .moveToBin, on: preview.named)
+        let result = preview.named.isEmpty ? BatchResult() : await backend.delete(preview)
+        report(
+            BatchResult(failures: preview.refused + result.failures), of: .moveToBin,
+            on: preview.named + preview.refused.map(\.id))
     }
 
     func requestEmptyBin() {
