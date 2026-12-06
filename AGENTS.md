@@ -105,10 +105,13 @@ a dependency between two feature packages. When a package needs something from a
   editor's pane goes, such as when its window closes, the editor saves as it does when leaving an item
   (`EditorModel.close()`), and the save finishes after the window has gone. Text that cannot be saved goes to a file,
   and the person is told at once: `EditorSession.reportAfterClosing()` flushes the fields it left registered as a report
-  the person sees, and `UnkeptTextReports` shows the report in the browser window active last, or in an alert of its own
-  when no window is open. The alert names the item, the field and the file, and offers Show in Finder. A report moves
-  to another window, or to an alert of its own, when the window that shows it closes, so it is never lost. The text then
-  counts as told, so the next quit does not ask again; text that could not go to a file never counts as told.
+  the person sees, and `UnkeptTextReports` shows the report in the window active last (a browser window or an item
+  window), or in an alert of its own when no window is open. The alert names the item, the field and the file, and
+  offers Show in Finder. A report moves to another window, or to an alert of its own, when the window that shows it
+  closes, so it is never lost. That window may be minimised, on another Space or hidden, so a report counts as read
+  only when the person dismisses it with one of its buttons: until then it is registered with `UnsavedText`, and a
+  quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does not ask again; text that
+  could not go to a file never counts as told.
 - A window whose editor holds text known not to be in the Marfa asks before it closes, with SwiftUI's
   `dismissalConfirmationDialog` (`EditorSession.hasTextNotKept`): text refused or held, text a save could not send, text
   typed since a save became a copy, text typed into a deleted item, and text only in a file whose notice is still

@@ -368,8 +368,9 @@ public final class EditorSession {
     /// Once the session has stopped, makes sure a file holds each text it could not save, and says what to tell the
     /// person, or gives `nil` when there is nothing to tell.
     ///
-    /// The flush counts as one whose report the person sees, so the caller shows the report. The text then counts as
-    /// told, and the next quit does not ask about it again. Text that could not go to a file is never counted as told.
+    /// The flush counts as one whose report the person sees, so the caller hands the report to ``UnkeptTextReports``,
+    /// which makes a quit ask about it until the person has read it. After that the text counts as told. Text that could
+    /// not go to a file is never counted as told.
     public func reportAfterClosing() async -> UnkeptTextReport? {
         guard stopped, let unsavedText else { return nil }
         let parts = EditorPart.allCases.filter { lingering[$0] != nil }

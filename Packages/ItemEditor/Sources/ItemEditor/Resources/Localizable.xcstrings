@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en-GB",
   "strings": {
+    "%@ in “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in “%2$@”"
+          }
+        }
+      }
+    },
     "A connector keeps this item, so it’s meant to be read only. You can still edit it.": {
       "extractionState": "manual",
       "localizations": {

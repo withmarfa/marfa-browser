@@ -32,12 +32,12 @@ final class AppRoot {
     let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
     /// Runs the sign-out, and stops one that is asking before a quit or a disconnect saves the text fields.
     @ObservationIgnored private(set) lazy var signOuts = SignOutRunner(prompt: signOutPrompt)
-    /// Text an editor could not save as its window closed, which the browser window active last shows at once, or an
-    /// alert of its own when no window is open.
-    let editorReports = UnkeptTextReports()
+    /// Text an editor could not save as its window closed, which the window active last shows at once, or an alert of
+    /// its own when no window is open. A report not yet read makes a quit or a sign-out ask.
+    let editorReports: UnkeptTextReports
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits or signs out.
-    let unsavedText = UnsavedText()
+    let unsavedText: UnsavedText
     let navigation = NavigationHub()
     /// The browser windows that are open, and how to open one.
     let browserWindows = BrowserWindows()
@@ -72,6 +72,9 @@ final class AppRoot {
         defaults: UserDefaults = .standard
     ) {
         self.defaults = defaults
+        let unsavedText = UnsavedText()
+        self.unsavedText = unsavedText
+        editorReports = UnkeptTextReports(unsavedText: unsavedText)
         bundleIdentifier = bundle.bundleIdentifier ?? "app"
         keychainAccessGroup = bundle.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
         preferences = AppPreferences(defaults: defaults)

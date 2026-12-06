@@ -2,6 +2,7 @@ import AppKit
 import AppSettings
 import BrowserCore
 import BrowserShell
+import ItemEditor
 import ItemLinks
 import MarfaConnection
 import SwiftUI
@@ -38,14 +39,17 @@ struct AppMain: App {
                 closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } })
         }
         WindowGroup(for: ItemWindowValue.self) { $value in
-            if let value, let shell = root.shell {
-                ItemWindowView(
-                    value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
-                )
-                .appearance(of: root.preferences)
-            } else {
-                ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
+            Group {
+                if let value, let shell = root.shell {
+                    ItemWindowView(
+                        value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
+                    )
+                    .appearance(of: root.preferences)
+                } else {
+                    ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
+                }
             }
+            .unkeptTextReports(root.editorReports)
         }
         Settings {
             AppSettingsView(

@@ -32,9 +32,13 @@ public struct UnkeptTextReport: Identifiable, Hashable, Sendable {
 
 /// The reports of text that editors could not save as they closed, and the browser window that shows them.
 ///
-/// Each browser window says when it appears, becomes active and closes. A report shows in the window active last when
-/// it came, and stays there while that window is open. When that window closes, its reports move to the window active
-/// last, or each to an alert of its own when no window is open, so a report is never lost with a window.
+/// Each window says when it appears, becomes active and closes. A report shows in the window active last when it came,
+/// and stays there while that window is open. When that window closes, its reports move to the window active last, or
+/// each to an alert of its own when no window is open, so a report is never lost with a window.
+///
+/// The window may be minimised, on another Space or hidden, so a report counts as read only once the person dismisses
+/// it. Until then it is registered with `UnsavedText` and every flush fails with it, so a quit or a sign-out asks and
+/// lists it.
 @MainActor
 @Observable
 public final class UnkeptTextReports {
@@ -47,12 +51,22 @@ public final class UnkeptTextReports {
     public var holder: UUID? { pinned ?? windows.last }
 
     @ObservationIgnored private let standalone: @MainActor (UnkeptTextReport) -> Void
+    @ObservationIgnored private let unsavedText: UnsavedText?
     /// The open windows, the one active last at the end.
     private var windows: [UUID] = []
     private var pinned: UUID?
+    /// What each waiting report registered with `UnsavedText`.
+    @ObservationIgnored private var registrations: [UUID: [UnsavedText.Registration]] = [:]
 
-    /// - Parameter standalone: Shows a report in an alert of its own, when no window is open.
-    public init(standalone: @escaping @MainActor (UnkeptTextReport) -> Void = UnkeptTextReports.alert) {
+    /// - Parameters:
+    ///   - unsavedText: Where a report waits to be read, so a quit or a sign-out asks about it.
+    ///   - standalone: Shows a report in an alert of its own, when no window is open. It returns once the person has
+    ///     read it.
+    public init(
+        unsavedText: UnsavedText? = nil,
+        standalone: @escaping @MainActor (UnkeptTextReport) -> Void = UnkeptTextReports.alert
+    ) {
+        self.unsavedText = unsavedText
         self.standalone = standalone
     }
 
@@ -60,10 +74,31 @@ public final class UnkeptTextReports {
     public func tell(_ report: UnkeptTextReport) {
         guard let window = holder else {
             standalone(report)
+            release(report.id)
             return
         }
         pinned = window
         waiting.append(report)
+        hold(report)
+    }
+
+    /// Registers `report` with `UnsavedText`, one field for each of its failures, until the person reads it.
+    private func hold(_ report: UnkeptTextReport) {
+        guard let unsavedText, registrations[report.id] == nil else { return }
+        let failures =
+            report.failures.isEmpty
+            ? [FlushReport.Failure(name: report.item, reason: report.title)]
+            : report.failures.map {
+                FlushReport.Failure(
+                    name: String(localized: "\($0.name) in “\(report.item)”", bundle: .module), reason: $0.reason)
+            }
+        registrations[report.id] = failures.map { failure in
+            unsavedText.register(failure.name) { .failed(reason: failure.reason) }
+        }
+    }
+
+    private func release(_ id: UUID) {
+        for registration in registrations.removeValue(forKey: id) ?? [] { unsavedText?.unregister(registration) }
     }
 
     /// Clears the report showing, once the person has read it.
@@ -72,10 +107,11 @@ public final class UnkeptTextReports {
     public func dismiss(_ id: UUID) {
         guard current?.id == id else { return }
         waiting.removeFirst()
+        release(id)
         if waiting.isEmpty { pinned = nil }
     }
 
-    /// A browser window appeared, which makes it the window active last.
+    /// A window appeared, which makes it the window active last.
     public func windowAppeared(_ id: UUID) {
         windowActivated(id)
     }
@@ -85,7 +121,7 @@ public final class UnkeptTextReports {
         windows.append(id)
     }
 
-    /// A browser window closed.
+    /// A window closed.
     ///
     /// The reports it showed move to the window active last, or to alerts of their own.
     public func windowClosed(_ id: UUID) {
@@ -116,7 +152,7 @@ public final class UnkeptTextReports {
 extension View {
     /// Shows the reports of text that editors could not save as they closed, when this window holds them.
     ///
-    /// The app puts this on each browser window.
+    /// The app puts this on each window that can show an editor, so a report shows where the person is working.
     public func unkeptTextReports(_ reports: UnkeptTextReports) -> some View {
         modifier(UnkeptTextAlert(reports: reports))
     }
@@ -132,14 +168,14 @@ private struct UnkeptTextAlert: ViewModifier {
         content
             .alert(
                 shown?.title ?? "",
-                isPresented: Binding(
-                    get: { shown != nil },
-                    set: { if !$0, let shown { reports.dismiss(shown.id) } }),
+                // Only a button reads the report: a window that goes away moves it instead (`windowClosed`).
+                isPresented: Binding(get: { shown != nil }, set: { _ in }),
                 presenting: shown
             ) { report in
-                Button(String(localized: "OK", bundle: .module)) {}
+                Button(String(localized: "OK", bundle: .module)) { reports.dismiss(report.id) }
                 if !report.files.isEmpty {
                     Button(String(localized: "Show in Finder", bundle: .module)) {
+                        reports.dismiss(report.id)
                         NSWorkspace.shared.activateFileViewerSelecting(report.files)
                     }
                 }

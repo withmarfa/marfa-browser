@@ -91,6 +91,52 @@ struct EditorClosingTests {
         #expect(!quit.canProceed, "Text in no file is never counted as kept.")
     }
 
+    @Test func aReportNobodyHasReadHoldsTheNextQuitAndSignOutUntilItIsDismissed() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let unsaved = UnsavedText()
+        let told = Told()
+        let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { told.reports.append($0) })
+        // A window that is minimised, on another Space or hidden still holds the report.
+        reports.windowAppeared(UUID())
+        let model = try Self.model(document, unsaved, scratch.rescue, reports)
+        await model.start()
+        model.session.title = "Typed just before closing"
+
+        await model.close()
+
+        let report = try #require(reports.current, "The report waits in the window.")
+        let file = try #require(scratch.files.first)
+        let quit = await unsaved.flushAll()
+        #expect(!quit.canProceed, "A quit or a sign-out asks while the report is unread.")
+        #expect(quit.failures.map(\.name) == ["Title in “Typed just before closing”"], "It names the item.")
+        #expect(quit.failures.first?.reason.contains(file.path) == true, "It names the file.")
+        #expect(!(await unsaved.flushAll().canProceed), "It asks until the person has read the report.")
+
+        reports.dismiss(report.id)
+        #expect(await unsaved.flushAll().canProceed, "Once read, the next quit goes ahead.")
+        #expect(told.reports.isEmpty)
+    }
+
+    @Test func aReportMovedToAnAlertOfItsOwnNoLongerHoldsAQuit() async {
+        let unsaved = UnsavedText()
+        let told = Told()
+        let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { told.reports.append($0) })
+        let window = UUID()
+        reports.windowAppeared(window)
+        let report = UnkeptTextReport(
+            item: "Plan", failures: [FlushReport.Failure(name: "Text", reason: "Not saved.")], files: [])
+        reports.tell(report)
+        #expect(!(await unsaved.flushAll().canProceed))
+
+        reports.windowClosed(window)
+
+        #expect(told.reports == [report], "An alert of its own is read before it goes.")
+        #expect(await unsaved.flushAll().canProceed)
+    }
+
     @Test func aReportOutlivesTheWindowThatHeldIt() {
         let told = Told()
         let reports = told.reporting
