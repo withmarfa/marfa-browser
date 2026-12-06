@@ -195,20 +195,25 @@ struct KeysModelTests {
         #expect(keys.keys.first?.typePermissions == ["user.note": .read])
     }
 
-    @Test func aNarrowingRefusedAsAWideningReadsTheKeysAgain() async throws {
+    @Test(arguments: [
+        ("config.manage", FixedGrants.everything as any OwnerGrants),
+        ("audit.read", UnknownGrants() as any OwnerGrants),
+        ("user.note:write", UnknownGrants() as any OwnerGrants),
+    ])
+    func aNarrowingRefusedAsAWideningReadsTheKeysAgain(scope: String, grants: any OwnerGrants) async throws {
         let changedElsewhere = Mutex(false)
         let scripted = try await ScriptedMarfa.start { request in
             switch request.method {
             case "PATCH":
                 changedElsewhere.withLock { $0 = true }
-                return .refusal(403, "forbidden", "refused", details: #"{"required_scope":"config.manage"}"#)
+                return .refusal(403, "forbidden", "refused", details: "{\"required_scope\":\"\(scope)\"}")
             default:
                 let types = changedElsewhere.withLock { $0 } ? #"{"user.note":"read"}"# : #"{"*":"write"}"#
                 return .ok("{\"data\":[\(keyJSON(types: types))]}")
             }
         }
         defer { scripted.stop() }
-        let keys = try model(scripted)
+        let keys = try model(scripted, grants: grants)
         await keys.reload()
         let key = try #require(keys.keys.first)
         var reach = KeyReach(key)
@@ -220,6 +225,21 @@ struct KeysModelTests {
         let problem = try #require(keys.problem)
         #expect(!problem.offersSignIn)
         #expect(problem.message.contains("changed somewhere else"))
+    }
+
+    @Test func aNarrowingRefusedForWantOfKeyPermissionsStillOffersTheSheet() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            request.method == "PATCH"
+                ? .refusal(403, "forbidden", "refused", details: #"{"required_scope":"keys.manage"}"#)
+                : .ok("{\"data\":[\(keyJSON())]}")
+        }
+        defer { scripted.stop() }
+        let keys = try model(scripted, grants: UnknownGrants())
+        await keys.reload()
+
+        await keys.narrow(try #require(keys.keys.first), permissions: [])
+
+        #expect(keys.problem == .notPermitted("keys.manage"))
     }
 
     @Test func aKeyTheOwnerIsChoosingStopsAQuitAndIsNotMadeBehindTheirBack() async throws {

@@ -228,7 +228,8 @@ public final class KeysModel: OwnerDraftHolding {
 
     /// A narrowing the Marfa counts as a widening names what the key would gain, which signing in again does not give.
     ///
-    /// Here that means the key changed somewhere else since the page read it, so the page reads the keys again.
+    /// Here that means the key changed somewhere else since the page read it, so the page reads the keys again. Where the
+    /// grants are not known, the named scope is taken as a widening unless it is a permission that changing keys needs.
     private func change(_ key: APIKey, _ changes: APIKeyChanges, narrowing: Bool = false) async {
         guard canRevoke else { return }
         problem = nil
@@ -240,7 +241,7 @@ public final class KeysModel: OwnerDraftHolding {
             if let index = keys.firstIndex(where: { $0.id == key.id }) { keys[index] = updated }
         case .failure(let failure):
             if failure.isGone { keys.removeAll { $0.id == key.id } }
-            if narrowing, case .notCuredBySignIn = failure {
+            if narrowing, Self.isWidening(failure) {
                 problem = .rejected(
                     String(
                         localized:
@@ -251,6 +252,15 @@ public final class KeysModel: OwnerDraftHolding {
             }
             problem = failure
             await context.askForMore(failure)
+        }
+    }
+
+    private static func isWidening(_ failure: OwnerFailure) -> Bool {
+        switch failure {
+        case .notCuredBySignIn: true
+        case .notPermitted(let scope?):
+            scope != InstancePermission.keysManage.rawValue && scope != InstancePermission.keysMint.rawValue
+        default: false
         }
     }
 
