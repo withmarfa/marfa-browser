@@ -17,7 +17,7 @@ public protocol OwnerTypeSource: Sendable {
 ///
 /// A replacement sends the whole definition, so a change must start from everything the Marfa holds for the type. The
 /// package has no typed call that reads it yet, so the app lends none and the page offers no change to a definition until it
-/// does (marfa-swift issue "Read one item type's whole definition for an owner app").
+/// does (withmarfa/marfa-swift#691).
 public protocol TypeDefinitionSource: Sendable {
     func definition(of id: String) async throws -> Components.Schemas.TypeDefinitionUpdate
 }
