@@ -53,7 +53,9 @@ public struct TextRescue: Sendable {
         return data == Data(text.utf8)
     }
 
-    /// Removes the file at `url`, once its text is saved. A file outside the folder is never removed.
+    /// Removes the file at `url`, once its text is saved.
+    ///
+    /// A file outside the folder is never removed.
     public func release(_ url: URL) {
         guard url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
         try? FileManager.default.removeItem(at: url)

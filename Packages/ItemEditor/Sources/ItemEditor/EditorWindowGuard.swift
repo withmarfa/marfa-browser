@@ -28,7 +28,8 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
     }
 
     init(
-        window: NSWindow, unsavedText: UnsavedText, close: @escaping @MainActor (NSWindow) -> Void = { $0.performClose(nil) },
+        window: NSWindow, unsavedText: UnsavedText,
+        close: @escaping @MainActor (NSWindow) -> Void = { $0.performClose(nil) },
         tell: @escaping Tell = EditorWindowGuard.alert
     ) {
         self.window = window
@@ -45,7 +46,7 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
         if let window, window.delegate == nil || window.delegate === self { window.delegate = previous }
     }
 
-    /// Saves `session`'s text before the window closes.
+    /// Saves the text of `session` before the window closes.
     func add(_ session: EditorSession) {
         editors[ObjectIdentifier(session)] = { [weak session] in session?.registrations ?? [] }
     }

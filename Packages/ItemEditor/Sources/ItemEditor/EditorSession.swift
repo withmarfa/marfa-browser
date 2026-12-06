@@ -382,7 +382,8 @@ public final class EditorSession {
             keepInFile(
                 text,
                 reason: String(
-                    localized: "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.",
+                    localized:
+                        "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.",
                     bundle: .module))
             return
         }
@@ -435,7 +436,8 @@ public final class EditorSession {
         await save()
         var state = states[part, default: State()]
         if part == .body, !fileUnfiled() {
-            return .failed(reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
+            return .failed(
+                reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
         }
         if state.copy != nil {
             return secured(part) ? .kept : .failed(reason: reasonText(for: part))
@@ -459,13 +461,13 @@ public final class EditorSession {
         return note?.message ?? String(localized: "The text wasn’t saved.", bundle: .module)
     }
 
-    /// Whether a file this session wrote holds exactly `part`'s text now, writing one if none does.
+    /// Whether a file this session wrote holds exactly the text of `part` now, writing one if none does.
     private func secured(_ part: EditorPart) -> Bool {
         if let file = states[part]?.file, rescue.holds(file.url, exactly: draft(part)) { return true }
         return rescueDraft(part) != nil
     }
 
-    /// Writes `part`'s text to a new file, and gives its place.
+    /// Writes the text of `part` to a new file, and gives its place.
     @discardableResult
     private func rescueDraft(_ part: EditorPart) -> URL? {
         rescue(part, text: draft(part))
@@ -765,7 +767,9 @@ public final class EditorSession {
             onlyKind: .keptAsCopy(copyID))
     }
 
-    /// Shows what the item holds in place of text typed since a save became a copy. That text stays in its file.
+    /// Shows what the item holds in place of text typed since a save became a copy.
+    ///
+    /// That text stays in its file.
     public func showItemText() async {
         let held = EditorPart.allCases.filter { states[$0]?.copy != nil }
         guard !held.isEmpty, let current = try? await document.read() else { return }

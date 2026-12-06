@@ -126,8 +126,10 @@ final class EditorModel {
 }
 
 extension AuthoredLink {
-    /// The links the page posted, each with the text of `body` it stands in: its table when it is in a table cell, else
-    /// its line. A link the body does not hold stands in its own text.
+    /// The links the page posted, each with the text of `body` it stands in.
+    ///
+    /// That is its table when it is in a table cell, else its line. A link the body does not hold stands in its own
+    /// text.
     ///
     /// The body is read once for every link, however many there are.
     static func contexts(of links: [PageLink], in body: String) -> [AuthoredLink] {

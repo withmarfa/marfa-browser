@@ -5,7 +5,9 @@ import Testing
 
 @testable import ItemEditor
 
-/// A window that holds an editor saves its text before it closes. The windows here are never shown.
+/// A window that holds an editor saves its text before it closes.
+///
+/// The windows here are never shown.
 @MainActor
 struct EditorWindowGuardTests {
     final class Delegate: NSObject, NSWindowDelegate {

@@ -163,7 +163,8 @@ struct WorkingCopyLinksTests {
         var n = 0
         while true {
             n += 1
-            var block = "Paragraph \(n) is about [[Topic \(n)]], written out at some length so it reads like a note.\n\n"
+            var block =
+                "Paragraph \(n) is about [[Topic \(n)]], written out at some length so it reads like a note.\n\n"
             if n.isMultiple(of: 10) { block += "| Name | Link |\n| --- | --- |\n| Row | [[Table \(n)\\|Label]] |\n\n" }
             guard body.utf8.count + block.utf8.count < 1_000_000 else { break }
             body += block
