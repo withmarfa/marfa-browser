@@ -52,10 +52,33 @@ private final class KeyMonitor {
     }
 }
 
+/// What a field that is recording does with each event it sees.
+@MainActor
+enum RecordingKeys {
+    /// Acts on `event` and answers whether it was taken, so that it goes no further.
+    static func respond(
+        to event: NSEvent, stop: () -> Void, clear: () -> Void, record: (CommandShortcut) -> Void
+    ) -> Bool {
+        if event.type == .leftMouseDown {
+            // Stopping and then passing the click on would let it reach the field's own button, which starts again.
+            stop()
+            return true
+        }
+        if event.isEscape {
+            stop()
+        } else if event.isBareDelete {
+            clear()
+        } else if let shortcut = CommandShortcut(event: event) {
+            record(shortcut)
+        }
+        return true
+    }
+}
+
 /// A field that records a shortcut: the keys in the middle, a button to clear them at its end.
 ///
 /// The system has no shortcut recorder, so this takes key presses itself while it is recording. Escape stops, Delete
-/// clears, and a click anywhere else stops.
+/// clears, and a click anywhere stops it and goes no further.
 struct ShortcutField: View {
     let title: String
     let keys: String?
@@ -104,18 +127,7 @@ struct ShortcutField: View {
         .onChange(of: isRecording, initial: true) { _, recording in
             if recording {
                 monitor.start { event in
-                    if event.type == .leftMouseDown {
-                        stop()
-                        return false
-                    }
-                    if event.isEscape {
-                        stop()
-                    } else if event.isBareDelete {
-                        clear()
-                    } else if let shortcut = CommandShortcut(event: event) {
-                        record(shortcut)
-                    }
-                    return true
+                    RecordingKeys.respond(to: event, stop: stop, clear: clear, record: record)
                 }
             } else {
                 monitor.stop()

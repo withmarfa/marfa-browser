@@ -1,6 +1,7 @@
 import AppKit
 import BrowserCore
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import AppSettings
@@ -290,5 +291,86 @@ struct ShortcutRecordingTests {
         recording.stop()
         #expect(!recording.isRecording(newItem))
         #expect(recording.store.shortcut(for: newItem) == CommandShortcut("n"))
+    }
+}
+
+@MainActor
+struct ShortcutMenuTests {
+    @Test func aMenuItemAnswersToTheDefaultUntilTheShortcutIsChanged() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let store = makeStore(scratch)
+        #expect(store.keyboardShortcut(for: newItem) == KeyboardShortcut("n", modifiers: .command))
+        #expect(store.keyboardShortcut(for: search) == KeyboardShortcut("f", modifiers: [.command, .shift]))
+        #expect(store.keyboardShortcut(for: bare) == nil)
+    }
+
+    @Test func aMenuItemAnswersToTheShortcutThePersonSet() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let store = makeStore(scratch)
+        store.set(CommandShortcut("j", [.command, .option]), for: newItem)
+        store.set(CommandShortcut("g", .control), for: bare)
+        #expect(store.keyboardShortcut(for: newItem) == KeyboardShortcut("j", modifiers: [.command, .option]))
+        #expect(store.keyboardShortcut(for: bare) == KeyboardShortcut("g", modifiers: .control))
+    }
+
+    @Test func aMenuItemThePersonGaveNoShortcutHasNone() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let store = makeStore(scratch)
+        store.set(nil, for: open)
+        #expect(store.keyboardShortcut(for: open) == nil)
+    }
+
+    @Test func aShortcutThePersonSetIsSeenByAMenuMadeLater() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        makeStore(scratch).set(CommandShortcut("j"), for: open)
+        #expect(makeStore(scratch).keyboardShortcut(for: open) == KeyboardShortcut("j", modifiers: .command))
+    }
+}
+
+@MainActor
+struct RecordingKeysTests {
+    private func mouseDown() throws -> NSEvent {
+        try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+
+    @Test func aClickWhileRecordingStopsItAndTheClickGoesNoFurther() throws {
+        var stops = 0
+        let taken = RecordingKeys.respond(to: try mouseDown(), stop: { stops += 1 }, clear: {}, record: { _ in })
+        #expect(stops == 1)
+        // Left to go on, the click would reach the field's button and start recording again.
+        #expect(taken)
+    }
+
+    @Test func aShortcutIsRecordedAndNoOtherKeyIsSeenByTheWindow() throws {
+        var recorded: [CommandShortcut] = []
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.command], timestamp: 0, windowNumber: 0,
+                context: nil, characters: "n", charactersIgnoringModifiers: "n", isARepeat: false, keyCode: 45))
+        let taken = RecordingKeys.respond(to: event, stop: {}, clear: {}, record: { recorded.append($0) })
+        #expect(recorded == [CommandShortcut("n")])
+        #expect(taken)
+    }
+
+    @Test func escapeStopsAndDeleteClears() throws {
+        var stops = 0
+        var clears = 0
+        func key(_ code: UInt16) throws -> NSEvent {
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                    characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+        }
+        #expect(RecordingKeys.respond(to: try key(53), stop: { stops += 1 }, clear: { clears += 1 }, record: { _ in }))
+        #expect(RecordingKeys.respond(to: try key(51), stop: { stops += 1 }, clear: { clears += 1 }, record: { _ in }))
+        #expect(stops == 1)
+        #expect(clears == 1)
     }
 }
