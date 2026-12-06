@@ -80,8 +80,6 @@ public enum ItemAction: Hashable, Sendable {
     case moveToBin
     /// Takes items out of the bin.
     case restore
-    /// Deletes for good. Only the server can do it, and nothing undoes it.
-    case purge
     case addTag(String)
     case removeTag(String)
 }
@@ -210,6 +208,31 @@ public struct DeletePlan: Hashable, Sendable {
     public var isCut: Bool { entries.contains(where: \.isCut) }
 }
 
+/// The items in the Bin a delete for good names, each at the version the person was shown.
+///
+/// The server refuses to delete an item that changed since, so nothing goes that the person did not see.
+public struct PurgePlan: Hashable, Sendable {
+    public struct Item: Hashable, Sendable {
+        public var id: String
+        public var version: Int64
+
+        public init(id: String, version: Int64) {
+            self.id = id
+            self.version = version
+        }
+    }
+
+    /// Each item once, in the order asked.
+    public var items: [Item]
+    /// The items asked for that the Bin no longer holds, each with why.
+    public var refused: [BatchResult.Failure]
+
+    public init(items: [Item], refused: [BatchResult.Failure] = []) {
+        self.items = items
+        self.refused = refused
+    }
+}
+
 /// What became of an action on several items.
 ///
 /// An action on many items can succeed for some and fail for others, so the result names each failure.
@@ -266,6 +289,11 @@ public protocol ItemActions: AnyObject, Sendable {
     func deletePreview(of ids: [String]) async throws -> DeletePreview
     /// Moves to the Bin what `preview` showed: the named items and what goes with them.
     func delete(_ preview: DeletePreview) async -> BatchResult
+    /// Reads the version of each item in the Bin as the person sees it now, to ask them about deleting it for good.
+    func purgePlan(of ids: [String]) async -> PurgePlan
+    /// Deletes for good the items `plan` names, each only at its version. Only the server can do it, and nothing undoes
+    /// it.
+    func purge(_ plan: PurgePlan) async -> BatchResult
     /// Deletes every item in the bin for good.
     func emptyBin() async -> BatchResult
     /// Makes a new item of `type` and returns its ID.

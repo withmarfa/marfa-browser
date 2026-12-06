@@ -378,14 +378,22 @@ struct StatesTests {
         #expect(LinkState(.stopped(.canceled(message: "test"))) == .stopped)
     }
 
-    @Test func deletingForGoodNeedsTheServerAndAsksFirst() {
+    @Test func deletingForGoodNeedsTheServerAndAsksFirst() async throws {
         let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.model.click(0, command: false, shift: false)
         #expect(rig.model.isEnabled(.moveToBin))
-        rig.model.perform(.moveToBin)
-        #expect(rig.model.confirmation?.kind == .purge)
+        await rig.model.preparePurge(["a"])
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .purge)
+        #expect(asked.purge?.items == [.init(id: "a", version: 1)])
+        #expect(rig.backend.purged.isEmpty)
         #expect(rig.backend.applied.isEmpty)
+
+        await rig.model.confirm(asked)
+        #expect(rig.backend.purged == [asked.purge])
+        #expect(rig.model.notice?.kind == .info)
+        #expect(rig.model.selection.isEmpty)
 
         rig.source.made.first?.connection = .offline(.canceled(message: "test"))
         #expect(!rig.model.isEnabled(.moveToBin))

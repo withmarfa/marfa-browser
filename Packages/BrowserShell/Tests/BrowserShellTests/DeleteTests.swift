@@ -106,6 +106,16 @@ struct DeleteTests {
         #expect(message.contains("1 of the items can’t be deleted. The item is no longer here."))
     }
 
+    @Test func deletingForGoodAnItemTheBinNoLongerHoldsSaysSoWithoutAsking() async throws {
+        let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
+        rig.backend.refusedOnPurgePlan = ["a": "The item is no longer in the Bin."]
+        await rig.model.preparePurge(["a"])
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.purged.isEmpty)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text == "The item is no longer in the Bin.")
+    }
+
     @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {
         let rig = selected()
         rig.source.made.first?.connection = .offline(.canceled(message: "test"))

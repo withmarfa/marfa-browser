@@ -4,10 +4,10 @@ import Foundation
 import Marfa
 import UniformTypeIdentifiers
 
-/// The calls on items that only the server answers: the bin, a purge, and a delete with its preview.
+/// The calls on items that the package's fake copy cannot make: the server's bin, a purge, a delete with its preview,
+/// sending the queue, and reading an item in the Bin by its ID.
 ///
-/// The adapter reaches them through this protocol because the package's fake copy makes none of them, so a test scripts
-/// them.
+/// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
 protocol ServerItems {
     func bin(after cursor: String?, limit: Int) async throws -> BinPage
@@ -16,6 +16,8 @@ protocol ServerItems {
     func trash(_ plan: DeletePlan) async throws
     /// Sends the writes the queue holds once.
     func sendWaitingWrites() async throws
+    /// The version the copy holds an item in the Bin at, or `nil` where it holds none.
+    func heldBinVersion(of id: String) async -> Int64?
 }
 
 /// The server-only calls of a working copy.
@@ -44,6 +46,12 @@ struct CopyServerItems: ServerItems {
 
     func sendWaitingWrites() async throws {
         _ = try await queue.drain()
+    }
+
+    func heldBinVersion(of id: String) async -> Int64? {
+        var filters = ListFilters(states: [.trashed])
+        filters.filter = "id eq \"\(id)\""
+        return try? await items.list(filters).rows.first?.version
     }
 }
 
@@ -128,7 +136,6 @@ final class MarfaShellBackend: ShellBackend {
     // MARK: ItemActions
 
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
-        if action == .purge { return await purge(ids) }
         var failures: [BatchResult.Failure] = []
         for id in ids {
             do {
@@ -149,7 +156,6 @@ final class MarfaShellBackend: ShellBackend {
         case .unarchive: _ = try await copy.items.transition(id, to: .active)
         case .moveToBin: _ = try await copy.items.delete(id)
         case .restore: _ = try await copy.items.restore(id)
-        case .purge: try await server.purge(id, version: nil)
         case .addTag(let name): _ = try await copy.tags.add(name, to: id)
         case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
         }
@@ -317,11 +323,7 @@ final class MarfaShellBackend: ShellBackend {
         return (here, failures)
     }
 
-    private func isInBin(_ id: String) async -> Bool {
-        var filters = ListFilters(states: [.trashed])
-        filters.filter = "id eq \"\(id)\""
-        return (try? await copy.items.list(filters).rows.isEmpty) == false
-    }
+    private func isInBin(_ id: String) async -> Bool { await server.heldBinVersion(of: id) != nil }
 
     /// Whether the server refused a group for something about one of its items, such as one deleted elsewhere, rather
     /// than for the whole request.
@@ -361,22 +363,18 @@ final class MarfaShellBackend: ShellBackend {
 
     private static var inBinReason: String { String(localized: "The item is already in the Bin.") }
 
-    /// Deletes items in the Bin for good.
+    /// Reads the version of each item as the Bin shows it now: the copy's for an item it holds, else the server's.
     ///
-    /// The copy purges an item it holds at the version it holds. The Bin is the server's, and can hold an item the copy
-    /// does not, which can only be purged at the version the server gives. Those are looked for in the server's bin, a
-    /// page at a time, and the reading stops when each is found.
-    private func purge(_ ids: [String]) async -> BatchResult {
+    /// The Bin is the server's, and can hold an item the copy does not. Those are looked for in the server's bin, a page
+    /// at a time, and the reading stops when each is found.
+    func purgePlan(of ids: [String]) async -> PurgePlan {
+        var seen: Set<String> = []
+        let asked = ids.filter { seen.insert($0).inserted }
+        var versions: [String: Int64] = [:]
         var failed: [String: String] = [:]
         var notHeld: Set<String> = []
-        for id in ids {
-            do {
-                try await server.purge(id, version: nil)
-            } catch MarfaError.notFound(code: "not_held", _, _) {
-                notHeld.insert(id)
-            } catch {
-                failed[id] = Self.reason(error)
-            }
+        for id in asked {
+            if let version = await server.heldBinVersion(of: id) { versions[id] = version } else { notHeld.insert(id) }
         }
 
         var cursor: String?
@@ -389,18 +387,39 @@ final class MarfaShellBackend: ShellBackend {
                 notHeld = []
                 break
             }
-            for item in page.items where notHeld.remove(item.id) != nil {
-                do {
-                    try await server.purge(item.id, version: item.version)
-                } catch {
-                    failed[item.id] = Self.reason(error)
-                }
-            }
+            for item in page.items where notHeld.remove(item.id) != nil { versions[item.id] = item.version }
             guard let next = page.nextCursor else { break }
             cursor = next
         }
-        for id in notHeld { failed[id] = String(localized: "The item is no longer in the Bin.") }
-        return BatchResult(failures: ids.compactMap { id in failed[id].map { .init(id: id, reason: $0) } })
+        for id in notHeld { failed[id] = Self.notInBinReason }
+        return PurgePlan(
+            items: asked.compactMap { id in versions[id].map { .init(id: id, version: $0) } },
+            refused: asked.compactMap { id in failed[id].map { .init(id: id, reason: $0) } })
+    }
+
+    /// Deletes for good each item `plan` names, at the version the person was shown.
+    func purge(_ plan: PurgePlan) async -> BatchResult {
+        var failures: [BatchResult.Failure] = []
+        for item in plan.items {
+            do {
+                try await server.purge(item.id, version: item.version)
+            } catch MarfaError.versionConflict {
+                failures.append(.init(id: item.id, reason: Self.purgeChangedReason))
+            } catch MarfaError.notFound {
+                failures.append(.init(id: item.id, reason: Self.notInBinReason))
+            } catch {
+                failures.append(.init(id: item.id, reason: Self.reason(error)))
+            }
+        }
+        return BatchResult(failures: failures)
+    }
+
+    private static var notInBinReason: String { String(localized: "The item is no longer in the Bin.") }
+
+    private static var purgeChangedReason: String {
+        String(
+            localized: "This item changed since you chose to delete it for good, so it was kept. Look at it in the Bin."
+        )
     }
 
     /// Deletes everything in the server's bin for good, at the version the server gives for each item.

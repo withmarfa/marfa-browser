@@ -12,6 +12,10 @@ final class ScriptedServer: ServerItems {
     /// The items the copy does not hold, which a purge with no version cannot name.
     var notHeld: Set<String> = []
     var refusedPurges: Set<String> = []
+    /// The items the copy holds in the Bin, at their versions.
+    var heldInBin: [String: Int64] = [:]
+    /// The version the server holds each item in the bin at, where a test sets one.
+    var binVersions: [String: Int64] = [:]
     var binFails = false
 
     private(set) var binReads: [String?] = []
@@ -32,6 +36,9 @@ final class ScriptedServer: ServerItems {
     func purge(_ id: String, version: Int64?) async throws {
         if version == nil, notHeld.contains(id) {
             throw MarfaError.notFound(code: "not_held", message: "The copy does not hold \(id).", server: nil)
+        }
+        if let version, let current = binVersions[id], version != current {
+            throw MarfaError.versionConflict(message: "\(id) is at version \(current).", server: nil)
         }
         if refusedPurges.contains(id) {
             throw MarfaError.forbidden(code: "forbidden", message: "The key may not purge \(id).", server: nil)
@@ -81,6 +88,8 @@ final class ScriptedServer: ServerItems {
         inBin.formUnion(all)
         trashed.append(plan.named)
     }
+
+    func heldBinVersion(of id: String) async -> Int64? { heldInBin[id] }
 
     func sendWaitingWrites() async throws {
         sends += 1
@@ -418,30 +427,51 @@ struct BinTests {
         #expect(rig.server.purged.isEmpty)
     }
 
-    @Test func deletingForGoodAnItemTheCopyHoldsSendsItOnce() async throws {
-        let rig = try Rig(items: [Fixtures.item("a", state: .trashed)])
-        #expect(await rig.backend.apply(.purge, to: ["a"]).isComplete)
-        #expect(rig.server.purged == [.init(id: "a", version: nil)])
+    @Test func anItemTheCopyHoldsIsDeletedForGoodAtTheVersionShown() async throws {
+        let rig = try Rig()
+        rig.server.heldInBin = ["a": 3]
+        let plan = await rig.backend.purgePlan(of: ["a"])
+        #expect(plan.items == [.init(id: "a", version: 3)])
+        #expect(plan.refused.isEmpty)
         #expect(rig.server.binReads.isEmpty)
+
+        #expect(await rig.backend.purge(plan).isComplete)
+        #expect(rig.server.purged == [.init(id: "a", version: 3)])
     }
 
-    @Test func deletingForGoodAnItemTheCopyDoesNotHoldUsesTheServersVersion() async throws {
+    @Test func anItemTheCopyDoesNotHoldIsShownAtTheVersionInTheServersBin() async throws {
         let rig = try Rig()
         rig.server.notHeld = ["far"]
         rig.server.pages = [nil: page(["x"], next: "c1"), "c1": page(["far"], version: 12, next: "c2")]
-
-        let result = await rig.backend.apply(.purge, to: ["far"])
-        #expect(result.isComplete)
-        #expect(rig.server.purged == [.init(id: "far", version: 12)])
+        let plan = await rig.backend.purgePlan(of: ["far"])
+        #expect(plan.items == [.init(id: "far", version: 12)])
         #expect(rig.server.binReads == [nil, "c1"])
+
+        #expect(await rig.backend.purge(plan).isComplete)
+        #expect(rig.server.purged == [.init(id: "far", version: 12)])
     }
 
-    @Test func deletingForGoodAnItemThatIsNotInTheBinSaysSo() async throws {
+    @Test func anItemThatChangedAfterItWasShownIsNotDeletedForGoodAndSaysSo() async throws {
+        let rig = try Rig()
+        rig.server.notHeld = ["far"]
+        rig.server.pages = [nil: page(["far"], version: 12)]
+        let plan = await rig.backend.purgePlan(of: ["far"])
+
+        rig.server.pages = [nil: page(["far"], version: 13)]
+        rig.server.binVersions = ["far": 13]
+        let result = await rig.backend.purge(plan)
+        #expect(result.failures.map(\.id) == ["far"])
+        #expect(result.failures.first?.reason.contains("changed") == true)
+        #expect(rig.server.purged.isEmpty)
+    }
+
+    @Test func anItemThatIsNotInTheBinIsSetApartBeforeTheQuestion() async throws {
         let rig = try Rig()
         rig.server.notHeld = ["gone"]
         rig.server.pages = [nil: page(["x"])]
-        let result = await rig.backend.apply(.purge, to: ["gone"])
-        #expect(result.failures.map(\.id) == ["gone"])
+        let plan = await rig.backend.purgePlan(of: ["gone"])
+        #expect(plan.items.isEmpty)
+        #expect(plan.refused.map(\.id) == ["gone"])
         #expect(rig.server.purged.isEmpty)
     }
 }

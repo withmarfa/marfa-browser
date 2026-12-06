@@ -147,6 +147,23 @@ final class FakeBackend: ShellBackend {
         return BatchResult(failures: preview.named.filter(failing.contains).map { .init(id: $0, reason: "No.") })
     }
 
+    /// The items the Bin no longer holds, with why.
+    var refusedOnPurgePlan: [String: String] = [:]
+    private(set) var purgePlanned: [[String]] = []
+    private(set) var purged: [PurgePlan] = []
+
+    func purgePlan(of ids: [String]) async -> PurgePlan {
+        purgePlanned.append(ids)
+        return PurgePlan(
+            items: ids.filter { refusedOnPurgePlan[$0] == nil }.map { .init(id: $0, version: 1) },
+            refused: ids.compactMap { id in refusedOnPurgePlan[id].map { .init(id: id, reason: $0) } })
+    }
+
+    func purge(_ plan: PurgePlan) async -> BatchResult {
+        purged.append(plan)
+        return BatchResult(failures: plan.items.map(\.id).filter(failing.contains).map { .init(id: $0, reason: "No.") })
+    }
+
     func emptyBin() async -> BatchResult { BatchResult() }
 
     func createItem(type: String, tier: Tier) async throws -> String {

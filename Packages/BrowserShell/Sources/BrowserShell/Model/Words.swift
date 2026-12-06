@@ -104,10 +104,6 @@ enum Words {
             return one
                 ? String(localized: "Put back.", bundle: .module)
                 : String(localized: "\(count) items put back.", bundle: .module)
-        case .purge:
-            return one
-                ? String(localized: "Deleted for good.", bundle: .module)
-                : String(localized: "\(count) items deleted for good.", bundle: .module)
         case .addTag(let name):
             return one
                 ? String(localized: "Tagged \(name).", bundle: .module)
@@ -117,6 +113,12 @@ enum Words {
                 ? String(localized: "Removed the tag \(name).", bundle: .module)
                 : String(localized: "Removed the tag \(name) from \(count) items.", bundle: .module)
         }
+    }
+
+    static func purged(count: Int) -> String {
+        count == 1
+            ? String(localized: "Deleted for good.", bundle: .module)
+            : String(localized: "\(count) items deleted for good.", bundle: .module)
     }
 
     static func failure(_ reason: String, count: Int, of total: Int?) -> String {

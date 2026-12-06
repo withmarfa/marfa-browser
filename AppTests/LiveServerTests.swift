@@ -54,7 +54,9 @@ struct LiveServerTests {
         let deleted = await backend.delete(preview)
         #expect(deleted.failures.map(\.reason) == [])
 
-        let purged = await backend.apply(.purge, to: live.children + [live.parent])
+        let plan = await backend.purgePlan(of: live.children + [live.parent])
+        #expect(plan.refused.map(\.reason) == [])
+        let purged = await backend.purge(plan)
         #expect(purged.failures.map(\.reason) == [])
         await copy.close()
     }

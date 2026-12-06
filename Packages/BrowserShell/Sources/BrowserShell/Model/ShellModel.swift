@@ -98,6 +98,8 @@ public final class ShellModel {
         var ids: [String]
         /// What a delete takes to the Bin, or `nil` where the server could not be asked.
         var preview: DeletePreview?
+        /// What a delete for good names, at the versions the person is shown.
+        var purge: PurgePlan?
     }
 
     public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
@@ -421,7 +423,7 @@ public final class ShellModel {
         let failed = Set(result.failures.map(\.id))
         let done = ids.filter { !failed.contains($0) }
         switch action {
-        case .archive, .moveToBin, .purge, .restore, .unarchive:
+        case .archive, .moveToBin, .restore, .unarchive:
             selection.remove(done)
         default: break
         }
@@ -453,10 +455,10 @@ public final class ShellModel {
     /// A request made while another is being read or asked about does nothing, so a key held down deletes once.
     func requestDelete(_ ids: [String]) {
         guard !ids.isEmpty, confirmation == nil, !isPreparingDelete else { return }
+        isPreparingDelete = true
         if place == .bin {
-            confirmation = Confirmation(kind: .purge, ids: ids)
+            Task { await preparePurge(ids) }
         } else {
-            isPreparingDelete = true
             Task { await prepareDelete(ids) }
         }
     }
@@ -490,6 +492,30 @@ public final class ShellModel {
         }
     }
 
+    /// Reads the version of each item as the Bin shows it, and asks the person first.
+    ///
+    /// The delete for good goes at those versions, so an item that changed after the question is refused.
+    func preparePurge(_ ids: [String]) async {
+        isPreparingDelete = true
+        defer { isPreparingDelete = false }
+        let plan = await backend.purgePlan(of: ids)
+        guard !plan.items.isEmpty else {
+            reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
+            return
+        }
+        confirmation = Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan)
+    }
+
+    private func reportPurge(_ result: BatchResult, on ids: [String]) {
+        let failed = Set(result.failures.map(\.id))
+        selection.remove(ids.filter { !failed.contains($0) })
+        if let first = result.failures.first {
+            showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
+        } else {
+            showNotice(Words.purged(count: ids.count))
+        }
+    }
+
     /// Whether a failure means the Marfa could not be reached, rather than that it refused.
     static func isUnreachable(_ error: any Error) -> Bool {
         guard let error = error as? MarfaError else { return false }
@@ -517,7 +543,12 @@ public final class ShellModel {
             } else {
                 await apply(.moveToBin, to: confirmation.ids)
             }
-        case .purge: await apply(.purge, to: confirmation.ids)
+        case .purge:
+            guard let plan = confirmation.purge else { return }
+            let result = await backend.purge(plan)
+            reportPurge(
+                BatchResult(failures: plan.refused + result.failures),
+                on: plan.items.map(\.id) + plan.refused.map(\.id))
         case .emptyBin:
             let result = await backend.emptyBin()
             if let first = result.failures.first {
