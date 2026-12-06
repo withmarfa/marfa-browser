@@ -213,6 +213,45 @@ struct EditorClosingTests {
         #expect(await unsaved.flushAll().canProceed)
     }
 
+    @Test func theDialogNamesNoFileThatDoesNotHoldTheTextAsItIsNow() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let unsaved = UnsavedText()
+        let told = Told()
+        let model = try Self.model(document, unsaved, scratch.rescue, told.reporting)
+        await model.start()
+        model.session.title = "A"
+        await model.session.save()
+        let first = try #require(scratch.files.first)
+        #expect(model.session.filesOfTextNotKept == [first])
+        #expect(!model.session.textNotKeptOutsideFiles)
+
+        model.session.title = "AB"
+
+        #expect(model.session.hasTextNotKept)
+        #expect(model.session.filesOfTextNotKept.isEmpty, "The file holds “A”, not the text as it is now.")
+        #expect(model.session.textNotKeptOutsideFiles)
+        let message = EditorPane.notKeptMessage(
+            files: model.session.filesOfTextNotKept, rest: model.session.textNotKeptOutsideFiles)
+        #expect(!message.contains(first.path))
+        #expect(message.contains("If you close the window, it goes to a file, and you’re told where."))
+
+        model.session.closeConfirmed()
+        await model.close()
+        #expect(scratch.texts == ["AB"], "Closing keeps the text as it is now, in a file the report names.")
+        #expect(told.reports.first?.files == scratch.files)
+    }
+
+    @Test func theDialogNamesTheFilesThatHoldTheTextAndSaysTheRestGoesToAFile() {
+        let file = URL(filePath: "/tmp/Plan Text.md")
+        let message = EditorPane.notKeptMessage(files: [file], rest: true)
+        #expect(message.contains(file.path))
+        #expect(message.hasSuffix("If you close the window, the rest goes to a file, and you’re told where."))
+        #expect(!EditorPane.notKeptMessage(files: [file], rest: false).contains("the rest"))
+    }
+
     // MARK: Whether the close asks first
 
     @Test func noTextIsNotKeptWhileItSavesOrOnceItIsSaved() async throws {

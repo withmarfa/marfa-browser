@@ -115,8 +115,10 @@ a dependency between two feature packages. When a package needs something from a
 - A window whose editor holds text known not to be in the Marfa asks before it closes, with SwiftUI's
   `dismissalConfirmationDialog` (`EditorSession.hasTextNotKept`): text refused or held, text a save could not send, text
   typed since a save became a copy, text typed into a deleted item, and text only in a file whose notice is still
-  showing. The dialog says where the text is. Cancel keeps the window open; Close closes it, and text a file holds as it
-  is now counts as told, so closing does not report it again.
+  showing. The dialog names only files that hold the text byte for byte as it is now, the same check Close makes; text
+  typed since its file was written is said to go to a file when the window closes, and the report then names it. Cancel
+  keeps the window open; Close closes it, and text a file holds as it is now counts as told, so closing does not report
+  it again.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes

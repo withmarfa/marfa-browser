@@ -335,10 +335,32 @@ public final class EditorSession {
         return !unfiled.isEmpty || !filedNotices.isEmpty || EditorPart.allCases.contains(where: isNotKept)
     }
 
-    /// The files that hold the text that is not kept, for the person to be told where it is.
+    /// The files that hold text that is not kept, byte for byte as it is now, for the person to be told where it is.
+    ///
+    /// A file written for an earlier draft is not one of them: closing replaces it with a file of the text now.
     public var filesOfTextNotKept: [URL] {
-        let files = EditorPart.allCases.filter(isNotKept).compactMap { states[$0]?.file?.url }
-        return files + filedNotices.compactMap(\.file)
+        let files = EditorPart.allCases.filter(isNotKept).compactMap(fileHoldingDraft)
+        let filed = filedNotices.compactMap { notice -> URL? in
+            guard let file = notice.file, let text = notice.unsent?.body, rescue.holds(file, exactly: text) else {
+                return nil
+            }
+            return file
+        }
+        return files + filed
+    }
+
+    /// Whether some text that is not kept is in no file as it is now, so closing writes it to one and says where.
+    public var textNotKeptOutsideFiles: Bool {
+        !unfiled.isEmpty || EditorPart.allCases.filter(isNotKept).contains { fileHoldingDraft($0) == nil }
+    }
+
+    /// The file this session wrote for `part`, when it holds the text of `part` byte for byte as it is now.
+    private func fileHoldingDraft(_ part: EditorPart) -> URL? {
+        let text = draft(part)
+        guard let file = states[part]?.file, same(file.text, text), rescue.holds(file.url, exactly: text) else {
+            return nil
+        }
+        return file.url
     }
 
     private func isNotKept(_ part: EditorPart) -> Bool {
@@ -358,8 +380,7 @@ public final class EditorSession {
     public func closeConfirmed() {
         for part in EditorPart.allCases where isNotKept(part) {
             let text = draft(part)
-            guard let file = states[part]?.file, same(file.text, text), rescue.holds(file.url, exactly: text)
-            else { continue }
+            guard fileHoldingDraft(part) != nil else { continue }
             if same(states[part]?.failed, text) { states[part]?.told = true }
             toldAfterStopping[part] = text
         }

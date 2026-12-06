@@ -32,6 +32,29 @@ struct EditorPane: View {
         }
         .onDisappear { slot.clear() }
     }
+
+    /// What the dialog before a close says about text that is not saved to the item, and where it is.
+    ///
+    /// - Parameters:
+    ///   - files: The files that hold some of that text exactly as it is now.
+    ///   - rest: Whether some of that text is in no such file, so closing writes it to one.
+    static func notKeptMessage(files: [URL], rest: Bool) -> String {
+        let start = String(localized: "Some of your text isn’t saved to this item.", bundle: .module)
+        guard !files.isEmpty else {
+            return start + " "
+                + String(
+                    localized: "If you close the window, it goes to a file, and you’re told where.", bundle: .module)
+        }
+        let paths = files.map(\.path).joined(separator: "\n")
+        var message = start + " " + String(localized: "It’s in:", bundle: .module) + "\n" + paths
+        if rest {
+            message += "\n"
+                + String(
+                    localized: "If you close the window, the rest goes to a file, and you’re told where.",
+                    bundle: .module)
+        }
+        return message
+    }
 }
 
 private struct EditorContent: View {
@@ -72,7 +95,7 @@ private struct EditorContent: View {
             Button(String(localized: "Close", bundle: .module), role: .destructive) { session.closeConfirmed() }
             Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
         } message: {
-            Text(Self.notKeptMessage(files: session.filesOfTextNotKept))
+            Text(EditorPane.notKeptMessage(files: session.filesOfTextNotKept, rest: session.textNotKeptOutsideFiles))
         }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
@@ -176,18 +199,6 @@ private struct EditorContent: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(.quaternary)
-    }
-
-    /// What the dialog before a close says about text that is not saved to the item, and where it is.
-    static func notKeptMessage(files: [URL]) -> String {
-        let start = String(localized: "Some of your text isn’t saved to this item.", bundle: .module)
-        guard !files.isEmpty else {
-            return start + " "
-                + String(
-                    localized: "If you close the window, it goes to a file, and you’re told where.", bundle: .module)
-        }
-        let paths = files.map(\.path).joined(separator: "\n")
-        return start + " " + String(localized: "It’s in:", bundle: .module) + "\n" + paths
     }
 
     /// Draws the links again when the app comes forward, since what they name may have changed meanwhile.

@@ -243,6 +243,17 @@
         }
       }
     },
+    "If you close the window, the rest goes to a file, and you’re told where.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you close the window, the rest goes to a file, and you’re told where."
+          }
+        }
+      }
+    },
     "Italic": {
       "extractionState": "manual",
       "localizations": {
