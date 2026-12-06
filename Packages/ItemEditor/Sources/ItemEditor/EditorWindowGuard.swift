@@ -41,7 +41,8 @@ final class EditorWindowGuard: NSObject, NSWindowDelegate {
     }
 
     isolated deinit {
-        if let window, window.delegate === self { window.delegate = previous }
+        // The window's weak reference to a guard that is going away already reads as nil.
+        if let window, window.delegate == nil || window.delegate === self { window.delegate = previous }
     }
 
     /// Saves `session`'s text before the window closes.

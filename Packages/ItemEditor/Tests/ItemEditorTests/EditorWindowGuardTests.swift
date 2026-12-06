@@ -123,7 +123,8 @@ struct EditorWindowGuardTests {
         let delegate = Delegate()
         window.delegate = delegate
         let unsaved = UnsavedText()
-        do {
+        // AppKit hands the delegate back autoreleased, so the pool is drained before the guard can be gone.
+        autoreleasepool {
             let guarding = EditorWindowGuard.guarding(window, unsavedText: unsaved)
             #expect(window.delegate === guarding)
             #expect(EditorWindowGuard.guarding(window, unsavedText: unsaved) === guarding, "A window has one guard.")
