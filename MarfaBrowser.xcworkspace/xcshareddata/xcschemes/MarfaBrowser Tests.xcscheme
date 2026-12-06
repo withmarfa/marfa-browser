@@ -70,6 +70,20 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BrowserDesignTests"
+               BuildableName = "BrowserDesignTests"
+               BlueprintName = "BrowserDesignTests"
+               ReferencedContainer = "container:Packages/BrowserDesign">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "BrowserShellTests"
                BuildableName = "BrowserShellTests"
                BlueprintName = "BrowserShellTests"
@@ -182,6 +196,16 @@
                BuildableName = "BrowserCoreTests"
                BlueprintName = "BrowserCoreTests"
                ReferencedContainer = "container:Packages/BrowserCore">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BrowserDesignTests"
+               BuildableName = "BrowserDesignTests"
+               BlueprintName = "BrowserDesignTests"
+               ReferencedContainer = "container:Packages/BrowserDesign">
             </BuildableReference>
          </TestableReference>
          <TestableReference

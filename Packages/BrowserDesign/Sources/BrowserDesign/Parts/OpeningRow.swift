@@ -1,0 +1,232 @@
+import SwiftUI
+
+/// The size of a row, which sets its height, its inner edge and its icon.
+public enum RowSize: Sendable, CaseIterable {
+    /// A list row, 36 high.
+    case list
+    /// A compact row, 32 high, for the folded list and panels.
+    case compact
+    /// A row in the sidebar or the list of sections, 30 high.
+    case sidebar
+
+    /// The row's height.
+    public var height: CGFloat {
+        switch self {
+        case .list: RowHeight.list
+        case .compact: RowHeight.compact
+        case .sidebar: RowHeight.sidebar
+        }
+    }
+
+    /// How far the row's content sits in from each end.
+    public var edge: CGFloat { self == .list ? Spacing.step12 : Spacing.step8 }
+
+    /// The space between the row's leading mark, its name and what follows.
+    public var spacing: CGFloat { self == .list ? 10 : Spacing.step8 }
+
+    /// The side of the row's leading mark.
+    public var iconSize: CGFloat { self == .sidebar ? PartSize.smallIcon : PartSize.icon }
+
+    /// The row's corner radius.
+    public var radius: CGFloat { self == .list ? Radius.row : Radius.field }
+
+    /// How far a row inside another steps in, so that its mark sits under the name above it.
+    public var step: CGFloat { iconSize + spacing }
+}
+
+/// How a row is filled, because a row's state is a fill and never a line.
+public enum RowHighlight: Sendable {
+    case none
+    /// The open row, or the current place.
+    case current
+    /// One of the selected rows.
+    case selected
+}
+
+/// A row that can hold others: a type with types under it, or a collection with collections in it.
+///
+/// A row has one leading mark. At rest it is the row's own icon. While the pointer is over a row that holds others,
+/// the icon becomes a gray chevron in the same spot: clicking the chevron shows or hides what is inside, and
+/// clicking the name opens the row's place. A row that holds nothing changes only its fill under the pointer.
+/// Draw what is inside as rows one `level` deeper.
+public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
+    @State private var isHovered = false
+    private let size: RowSize
+    private let level: Int
+    private let highlight: RowHighlight
+    private let isExpanded: Binding<Bool>?
+    private let showsChevron: Bool?
+    private let open: @MainActor () -> Void
+    private let lead: Lead
+    private let label: Label
+    private let trailing: Trailing
+
+    /// Creates a row.
+    ///
+    /// - Parameters:
+    ///   - size: The row's size.
+    ///   - level: How many rows the row is inside.
+    ///   - highlight: Whether the row is current or selected.
+    ///   - isExpanded: Whether what is inside the row shows, or `nil` for a row that holds nothing.
+    ///   - open: Opens the row's place.
+    ///   - lead: The row's own icon, at the row's `iconSize`.
+    ///   - label: The row's name.
+    ///   - trailing: What ends the row, such as a ``RowCount``.
+    public init(
+        size: RowSize = .list, level: Int = 0, highlight: RowHighlight = .none, isExpanded: Binding<Bool>? = nil,
+        open: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead, @ViewBuilder label: () -> Label,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.init(
+            size: size, level: level, highlight: highlight, isExpanded: isExpanded, showsChevron: nil, open: open,
+            lead: lead, label: label, trailing: trailing)
+    }
+
+    init(
+        size: RowSize, level: Int, highlight: RowHighlight, isExpanded: Binding<Bool>?, showsChevron: Bool?,
+        open: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead, @ViewBuilder label: () -> Label,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.size = size
+        self.level = level
+        self.highlight = highlight
+        self.isExpanded = isExpanded
+        self.showsChevron = showsChevron
+        self.open = open
+        self.lead = lead()
+        self.label = label()
+        self.trailing = trailing()
+    }
+
+    public var body: some View {
+        HStack(spacing: size.spacing) {
+            leadingMark
+            label
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+        }
+        .textStyle(.body)
+        .foregroundStyle(DesignColor.text)
+        .padding(.leading, size.edge + CGFloat(level) * size.step)
+        .padding(.trailing, size.edge)
+        .frame(height: size.height)
+        .background(fill, in: .rect(cornerRadius: size.radius))
+        .contentShape(.rect(cornerRadius: size.radius))
+        .onTapGesture(perform: open)
+        .onHover { isHovered = $0 }
+        .accessibilityRepresentation {
+            if let isExpanded {
+                DisclosureGroup(isExpanded: isExpanded) {
+                    EmptyView()
+                } label: {
+                    Button(action: open) { label }
+                }
+            } else {
+                Button(action: open) { label }
+            }
+        }
+    }
+
+    @ViewBuilder private var leadingMark: some View {
+        if let isExpanded, showsChevron ?? isHovered {
+            SymbolIcon(
+                isExpanded.wrappedValue ? .chevronDown : .forward, size: PartSize.chevron, box: size.iconSize
+            )
+            .foregroundStyle(DesignColor.textSecondary)
+            .contentShape(Rectangle())
+            .onTapGesture { isExpanded.wrappedValue.toggle() }
+        } else {
+            lead.frame(width: size.iconSize, height: size.iconSize)
+        }
+    }
+
+    private var fill: AnyShapeStyle {
+        switch highlight {
+        case .selected: AnyShapeStyle(.accentTint)
+        case .current: AnyShapeStyle(DesignColor.current)
+        case .none: AnyShapeStyle(showsChevron ?? isHovered ? DesignColor.hover : .clear)
+        }
+    }
+}
+
+/// How many a row holds, at the row's end: quiet, in tabular figures.
+public struct RowCount: View {
+    private let count: Int
+
+    public init(_ count: Int) {
+        self.count = count
+    }
+
+    public var body: some View {
+        Text(count, format: .number)
+            .textStyle(.callout)
+            .monospacedDigit()
+            .foregroundStyle(DesignColor.textSecondary)
+    }
+}
+
+#if DEBUG
+/// What a control in a part's preview does.
+@MainActor func nothing() {}
+
+struct OpeningRowGallery: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.step24) {
+            column(size: .sidebar, filesOpen: false, pointerOnFiles: false)
+            column(size: .sidebar, filesOpen: false, pointerOnFiles: true)
+            column(size: .sidebar, filesOpen: true, pointerOnFiles: false)
+            column(size: .sidebar, filesOpen: true, pointerOnFiles: true)
+            column(size: .list, filesOpen: true, pointerOnFiles: true)
+        }
+        .padding(Spacing.step24)
+        .background(DesignColor.sheet)
+    }
+
+    private func column(size: RowSize, filesOpen: Bool, pointerOnFiles: Bool) -> some View {
+        VStack(spacing: 1) {
+            row("Highlights", icon: "lucide:highlighter", type: "core.highlight", count: 731, size: size)
+            row(
+                "Bookmarks", icon: "lucide:bookmark", type: "core.bookmark", count: 540, size: size,
+                highlight: size == .list ? .selected : .current)
+            row(
+                "Files", icon: "lucide:file", type: "core.file", count: 468, size: size,
+                isExpanded: .constant(filesOpen), showsChevron: pointerOnFiles)
+            if filesOpen {
+                row("Images", icon: "lucide:file-image", type: "core.file.image", count: 214, size: size, level: 1)
+                row("Audio", icon: "lucide:file-music", type: "core.file.audio", count: 38, size: size, level: 1)
+                row("Web Pages", icon: "lucide:globe", type: "core.file.webpage", count: 61, size: size, level: 1)
+            }
+            row(
+                "Notes with a name too long to fit in the row", icon: "lucide:sticky-note", type: "core.note",
+                count: 4812, size: size)
+        }
+        .frame(width: size == .list ? 320 : 216)
+    }
+
+    private func row(
+        _ name: String, icon: String, type: String, count: Int, size: RowSize, level: Int = 0,
+        highlight: RowHighlight = .none, isExpanded: Binding<Bool>? = nil, showsChevron: Bool = false
+    ) -> some View {
+        OpeningRow(
+            size: size, level: level, highlight: highlight, isExpanded: isExpanded, showsChevron: showsChevron,
+            open: nothing
+        ) {
+            TypeIcon(icon, family: .of(type: type), size: size.iconSize)
+        } label: {
+            Text(verbatim: name)
+        } trailing: {
+            RowCount(count)
+        }
+    }
+}
+
+#Preview("Light") {
+    OpeningRowGallery().preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    OpeningRowGallery().preferredColorScheme(.dark)
+}
+#endif
