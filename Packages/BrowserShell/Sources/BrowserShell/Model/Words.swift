@@ -168,24 +168,25 @@ enum Words {
         case .emptyBin:
             String(localized: "Everything in the Bin is deleted for good. This cannot be undone.", bundle: .module)
         case .purge:
-            confirmation.ids.count == 1
-                ? String(localized: "The item is deleted for good. This cannot be undone.", bundle: .module)
-                : String(
-                    localized: "\(confirmation.ids.count) items are deleted for good. This cannot be undone.",
-                    bundle: .module)
+            [
+                confirmation.ids.count == 1
+                    ? String(localized: "The item is deleted for good.", bundle: .module)
+                    : String(localized: "\(confirmation.ids.count) items are deleted for good.", bundle: .module),
+                refusedNote(confirmation.purge?.refused ?? []),
+                String(localized: "This cannot be undone.", bundle: .module),
+            ].compactMap { $0 }.joined(separator: " ")
         case .moveToBin:
             [
-                deleteTakes(confirmation, names: names), refusedNote(confirmation.preview),
+                deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
                 String(localized: "Put Back brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
     }
 
     /// How many of the items asked for cannot be deleted, and the first reason.
-    private static func refusedNote(_ preview: DeletePreview?) -> String? {
-        guard let preview, let first = preview.refused.first else { return nil }
-        return String(
-            localized: "\(preview.refused.count) of the items can’t be deleted. \(first.reason)", bundle: .module)
+    private static func refusedNote(_ refused: [BatchResult.Failure]) -> String? {
+        guard let first = refused.first else { return nil }
+        return String(localized: "\(refused.count) of the items can’t be deleted. \(first.reason)", bundle: .module)
     }
 
     /// What goes to the Bin with the items named: by type where the server listed every one, else how many.

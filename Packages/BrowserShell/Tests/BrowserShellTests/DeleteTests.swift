@@ -122,6 +122,20 @@ struct DeleteTests {
         #expect(rig.model.notice?.text == "The item is no longer in the Bin.")
     }
 
+    @Test func deletingForGoodNamesTheItemsTheBinNoLongerHoldsInTheQuestion() async throws {
+        let rig = Rig(world: [ItemRow.make("a", state: .trashed), ItemRow.make("b", state: .trashed)], place: .bin)
+        rig.backend.refusedOnPurgePlan = ["b": "The item is no longer in the Bin."]
+        await rig.model.preparePurge(["a", "b"])
+
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.ids == ["a"])
+        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        #expect(
+            message
+                == "The item is deleted for good. 1 of the items can’t be deleted. The item is no longer in the Bin. This cannot be undone."
+        )
+    }
+
     @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {
         let rig = selected()
         rig.source.made.first?.connection = .offline(.canceled(message: "test"))
