@@ -139,8 +139,8 @@ final class RowDetails {
 
     /// Finds out whether an update that asks to read everything changed the catalog.
     ///
-    /// A name or a thumbnail read under the old catalog would be wrong. The catalog is compared with the one the details were read under, so a write
-    /// that touched no type leaves every row as it is.
+    /// A name or a thumbnail read under the old catalog would be wrong. The catalog is compared with the one the details
+    /// were read under, so a write that touched no type leaves every row as it is.
     private func checkCatalog() async {
         guard let found = try? await copy.catalog.itemTypes() else { return }
         let now = Set(found)
