@@ -174,8 +174,9 @@ struct SignOutTests {
         #expect(!isOpen(connection))
     }
 
-    /// A send that ends while the question is on screen, such as one the browser window started, can carry a write the
-    /// person then chooses to keep. They are told it reached the Marfa before the sign-out finishes.
+    /// A kept write that a send carried while the question was on screen is told before the sign-out finishes.
+    ///
+    /// The send can be one the browser window started, which ends while the person reads the question.
     @Test func aKeptWriteSentWhileThePersonChoseIsToldBeforeTheSignOut() async throws {
         let fake = try await unsentFake()
         let connection = await open(fake)
