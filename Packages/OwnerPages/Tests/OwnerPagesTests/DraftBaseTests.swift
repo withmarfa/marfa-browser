@@ -63,6 +63,41 @@ struct DraftBaseTests {
         #expect(addresses.change.signInAddress == .set("https://new.example.com"))
     }
 
+    @Test func anAppliedAddressChangeLeavesNoDraftWhenTheMarfaStoresItsPlainestSpelling() async throws {
+        let held = Mutex(config(signIn: "https://marfa.example.com", addresses: ["https://a.example.com"]))
+        let check =
+            #"{"sign_in_address":"https://b.example.com","addresses":["https://a.example.com","https://b.example.com"],"requires_confirmation":false,"consequences":[],"next_steps":[]}"#
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/config"): return .ok(held.withLock { $0 })
+            case ("POST", "/config/address-check"): return .ok(check)
+            case ("PATCH", "/config"):
+                let stored = config(
+                    signIn: "https://b.example.com", addresses: ["https://a.example.com", "https://b.example.com"])
+                held.withLock { $0 = stored }
+                return .ok(stored)
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let addresses = AddressesModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance, unsaved: unsaved))
+        addresses.registerDrafts()
+        await addresses.reload()
+        addresses.signInDraft = "https://B.example.com/"
+        addresses.addressesDraft = "https://a.example.com\nhttps://B.example.com:443/"
+
+        await addresses.check()
+        #expect(await addresses.apply())
+
+        #expect(addresses.signInDraft == "https://b.example.com")
+        #expect(addresses.addressesDraft == "https://a.example.com\nhttps://b.example.com")
+        #expect(!addresses.hasUnsavedDraft)
+        #expect(await unsaved.flushAll().canProceed)
+    }
+
     @Test func anAddressChangeIsNeverMadeBehindTheOwnersBackBeforeAQuit() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.path == "/config" && request.method == "GET"

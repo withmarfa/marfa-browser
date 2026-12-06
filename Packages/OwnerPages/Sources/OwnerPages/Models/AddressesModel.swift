@@ -97,18 +97,26 @@ public final class AddressesModel: OwnerDraftHolding {
 
     /// Makes the change the last check described.
     ///
-    /// It does nothing until a check has been read.
+    /// It does nothing until a check has been read. Once made, each field it changed shows the address as the Marfa stores
+    /// it, in its plainest spelling, unless the owner typed in that field while the change was being made.
     @discardableResult
     public func apply() async -> Bool {
         guard canChange, let checked else { return false }
         problem = nil
         let instance = context.instanceID
+        let sent = (signIn: signInDraft, addresses: addressesDraft)
         switch await context.call({ server throws(MarfaError) in
             try await Client(server).apply(checked, expecting: instance)
         }) {
         case .success(let saved):
             after = saved.signInMoved
             self.checked = nil
+            if let stored = saved.signInAddress { signInAddress = stored }
+            if let stored = saved.addresses { addresses = stored }
+            if checked.change.signInAddress != nil, signInDraft == sent.signIn { signInDraft = signInAddress ?? "" }
+            if checked.change.addresses != nil, addressesDraft == sent.addresses {
+                addressesDraft = addresses.joined(separator: "\n")
+            }
             await reload()
             return true
         case .failure(let failure):
