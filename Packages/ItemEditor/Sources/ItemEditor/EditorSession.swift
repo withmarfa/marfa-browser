@@ -36,8 +36,10 @@ public enum PageHandOver: Hashable, Sendable {
 /// The page that shows the body, as the session sees it.
 @MainActor
 public protocol EditorPageDriving: AnyObject {
-    /// Shows `markdown` in place of what the page holds.
-    func show(_ markdown: String)
+    /// Shows `markdown` in place of what the page holds, and gives the number of this showing.
+    ///
+    /// Each report of the page's text carries the number of the showing it was typed into.
+    @discardableResult func show(_ markdown: String) -> Int
     /// Asks the page for text it has not reported.
     func handOver() async -> PageHandOver
 }
@@ -59,6 +61,7 @@ func same(_ first: String?, _ second: String?) -> Bool {
 /// The session holds the title and the body as the person typed them, and the text the Marfa is known to hold, the text
 /// waiting in the queue and the text a save did not keep. It saves only the part that changed, based on the version
 /// that part was read at, and never lets an answer, a remote change or a closing window replace text it has not saved.
+/// Text it cannot save goes to a new file of its own (``TextRescue``), and the person is told where.
 @MainActor
 @Observable
 public final class EditorSession {
@@ -86,6 +89,10 @@ public final class EditorSession {
             case changedElsewhere
             case deleted
             case pageTrouble
+            /// The page did not take text typed into a folded section. Each such text has a notice of its own.
+            case foldedText
+            /// Text that cannot go to the item is in a file.
+            case keptInFile
         }
 
         public let id: UUID
@@ -95,6 +102,8 @@ public final class EditorSession {
         public var part: EditorPart?
         /// The text a save did not keep, for the person to copy.
         public var unsent: DocumentEdit?
+        /// The file that holds the text, for the person to find.
+        public var file: URL?
 
         /// Whether Try Again does anything for this notice.
         public var canTryAgain: Bool {
@@ -114,12 +123,20 @@ public final class EditorSession {
     ///
     /// This is advice: editing is allowed.
     public private(set) var readOnly = false
+    /// Whether text typed since a save became a copy is kept in a file instead of going to the item.
+    public var holdsTextOfACopy: Bool { states.values.contains { $0.copy != nil } }
     /// The title, as the person has it in the field.
     public var title = "" {
         didSet { if !same(title, oldValue) { textChanged() } }
     }
     /// The body, as the page last reported it.
     public private(set) var body = ""
+
+    /// A file this session wrote, and the text it wrote there.
+    private struct Rescued {
+        var url: URL
+        var text: String
+    }
 
     private struct State {
         /// What the Marfa is known to hold, and the version it was read at.
@@ -133,32 +150,55 @@ public final class EditorSession {
         var failed: String?
         /// Whether a flush has already said that `failed` was not kept.
         var told = false
+        /// The latest file this session wrote the part's text to.
+        var file: Rescued?
+        /// The copy the part's text went to, while what is typed since is kept in a file instead of sent.
+        var copy: String?
     }
+
+    /// What the page showed in one showing: the body and the version it was based on.
+    private struct Showing {
+        var text: String
+        var version: Int64
+    }
+
+    /// Text the page reported from a showing it had already replaced, to save on that showing's version.
+    private struct LateText {
+        var text: String
+        var version: Int64
+    }
+
+    /// How many recent showings the session remembers, for reports that arrive after newer text was shown.
+    private static let showingsKept = 8
 
     private var states: [EditorPart: State] = [.title: State(), .body: State()]
     private var opened = false
     private var page: (any EditorPageDriving)?
-    private var registrations: [UnsavedText.Registration] = []
+    private(set) var registrations: [UnsavedText.Registration] = []
+    private var lingering: [EditorPart: UnsavedText.Registration] = [:]
     private var watchers: [Task<Void, Never>] = []
     private var debounce: Task<Void, Never>?
     private var tail: Task<Void, Never>?
     private var heldBack: ItemText?
+    /// The newest version of the item the session has heard of.
+    private var latest: ItemText?
+    private var showings: [Int: Showing] = [:]
+    private var showing = 0
+    private var late: [LateText] = []
+    private var lateQueued: [String] = []
+    /// Text that has no file yet, because writing one failed.
+    private var unfiled: [String] = []
 
     private let document: any ItemDocument
     private let presence: AsyncStream<ItemPresence>?
     private let unsavedText: UnsavedText?
     private let rescue: TextRescue
     private let saveDelay: Duration
-    private let settlementWait: Duration
 
-    /// - Parameters:
-    ///   - saveDelay: How long typing pauses before the text is saved.
-    ///   - settlementWait: How long a flush waits for the Marfa to answer an earlier save of the same text before it
-    ///     sends the newer text anyway.
+    /// - Parameter saveDelay: How long typing pauses before the text is saved.
     public init(
         document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue = .standard(),
-        presence: AsyncStream<ItemPresence>? = nil, saveDelay: Duration = .seconds(1),
-        settlementWait: Duration = .seconds(3)
+        presence: AsyncStream<ItemPresence>? = nil, saveDelay: Duration = .seconds(1)
     ) {
         self.document = document
         self.itemID = document.id
@@ -166,7 +206,6 @@ public final class EditorSession {
         self.rescue = rescue
         self.presence = presence
         self.saveDelay = saveDelay
-        self.settlementWait = settlementWait
     }
 
     // MARK: Lifecycle
@@ -205,14 +244,20 @@ public final class EditorSession {
 
     /// Saves what is unsaved, then unregisters and stops following the item.
     ///
-    /// Showing another item, closing the window and signing out call this or ``flush(_:)`` first.
+    /// Text that could not be saved goes to a file first. A part whose text has neither been saved nor written to a
+    /// file stays registered with `UnsavedText`, holding the session, so a quit still asks about it. Showing another
+    /// item, closing the window and signing out call this.
     public func stop() async {
-        _ = await flush(.title)
-        _ = await flush(.body)
+        var unkept: [EditorPart] = []
+        for part in EditorPart.allCases {
+            guard case .failed = await flush(part) else { continue }
+            if !secured(part) { unkept.append(part) }
+        }
         debounce?.cancel()
         for watcher in watchers { watcher.cancel() }
         watchers = []
         unregister()
+        for part in unkept { linger(part) }
     }
 
     private func register() {
@@ -231,10 +276,25 @@ public final class EditorSession {
         registrations = []
     }
 
+    /// Keeps `part` registered after the session stopped, until its text is saved or in a file.
+    private func linger(_ part: EditorPart) {
+        guard let unsavedText, lingering[part] == nil else { return }
+        // Held strongly: nothing else keeps the session, and its text, once its editor has gone.
+        lingering[part] = unsavedText.register(part.fieldName) {
+            await self.tryAgain()
+            let outcome = await self.flush(part)
+            if case .failed = outcome, !self.secured(part) { return outcome }
+            if let registration = self.lingering.removeValue(forKey: part) {
+                self.unsavedText?.unregister(registration)
+            }
+            return outcome
+        }
+    }
+
     /// Connects the page that shows the body, and shows it the text now.
     public func attach(_ page: any EditorPageDriving) {
         self.page = page
-        if opened { page.show(body) }
+        if opened { showBody(body) }
     }
 
     public func detach(_ page: any EditorPageDriving) {
@@ -258,21 +318,29 @@ public final class EditorSession {
     private func open(_ text: ItemText) {
         opened = true
         readOnly = text.readOnly
+        latest = text
         for part in EditorPart.allCases {
             states[part] = State(held: Self.value(of: part, in: text), version: text.version)
         }
-        setTitleFromMarfa(Self.value(of: .title, in: text))
-        setBodyFromMarfa(Self.value(of: .body, in: text))
+        title = Self.value(of: .title, in: text)
+        showBody(Self.value(of: .body, in: text))
         phase = .ready
     }
 
-    private func setTitleFromMarfa(_ value: String) {
-        title = value
+    /// Puts `text` in the body and on the page, and remembers the version this showing is based on.
+    private func showBody(_ text: String) {
+        body = text
+        guard let page else { return }
+        showing = page.show(text)
+        showings[showing] = Showing(text: text, version: states[.body, default: State()].version)
+        showings = showings.filter { $0.key > showing - Self.showingsKept }
     }
 
-    private func setBodyFromMarfa(_ value: String) {
-        body = value
-        page?.show(value)
+    private func show(_ part: EditorPart, _ text: String) {
+        switch part {
+        case .title: title = text
+        case .body: showBody(text)
+        }
     }
 
     private static func value(of part: EditorPart, in text: ItemText) -> String {
@@ -295,13 +363,39 @@ public final class EditorSession {
 
     /// The page reports the body.
     ///
-    /// A report of a replaced load is text the person typed before the page took other text, so it is kept and shown
-    /// again.
-    public func bodyEdited(_ markdown: String, replaced: Bool = false) {
+    /// - Parameter generation: The showing the text was typed into, or `nil` for the one now on the page. Text typed
+    ///   into a showing the page has since replaced is saved on the version that showing was based on, so the Marfa
+    ///   merges it or keeps it as a copy, and never writes it over the newer text. Text from a showing the session no
+    ///   longer remembers goes to a file.
+    public func bodyEdited(_ markdown: String, generation: Int? = nil) {
         guard opened else { return }
+        if let generation, generation != showing {
+            reportedLate(markdown, generation: generation)
+            return
+        }
         body = markdown
-        if replaced { page?.show(markdown) }
         textChanged()
+    }
+
+    private func reportedLate(_ text: String, generation: Int) {
+        guard let shown = showings[generation] else {
+            keepInFile(
+                text,
+                reason: String(
+                    localized: "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.",
+                    bundle: .module))
+            return
+        }
+        guard !same(text, shown.text), !same(text, body) else { return }
+        late.append(LateText(text: text, version: shown.version))
+        let words = String(
+            localized:
+                "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.",
+            bundle: .module)
+        replaceNotices(
+            of: .body, with: Notice(id: UUID(), kind: .changedElsewhere, message: words, part: .body, unsent: nil),
+            onlyKind: .changedElsewhere)
+        Task { await self.save() }
     }
 
     private func textChanged() {
@@ -310,7 +404,7 @@ public final class EditorSession {
         debounce = Task { [weak self, saveDelay] in
             try? await Task.sleep(for: saveDelay)
             guard !Task.isCancelled, let self else { return }
-            await self.save(force: false)
+            await self.save()
         }
     }
 
@@ -319,7 +413,7 @@ public final class EditorSession {
     /// Saves `part` now, and says what became of its text.
     ///
     /// The text counts as kept once the Marfa has it or has it queued, or, after a save did not keep it and the person
-    /// was told, once it is in the file ``TextRescue`` wrote. A later flush of text that was not kept says so first.
+    /// was told, once a file holds exactly the text as it is now. A later flush of text that was not kept says so first.
     public func flush(_ part: EditorPart) async -> FlushOutcome {
         guard opened else { return .nothingToSave }
         if part == .body, let page {
@@ -327,25 +421,32 @@ public final class EditorSession {
             case .nothing: break
             case .text(let text): if !same(text, body) { bodyEdited(text) }
             case .failed(let reason):
-                let place = keepApart(.body, text: body)
-                return .failed(reason: reason + place)
+                let place = rescueDraft(.body)
+                return .failed(reason: reason + Self.whereKept(place))
             }
         }
         debounce?.cancel()
         let before = states[part, default: State()]
-        guard isUnsaved(part) || before.queued != nil || before.sending != nil || before.failed != nil else {
-            return .nothingToSave
-        }
-        for _ in 0..<3 where isUnsaved(part) { await save(force: true) }
+        let pending = part == .body && (!late.isEmpty || !unfiled.isEmpty)
+        guard
+            isUnsaved(part) || pending || before.queued != nil || before.sending != nil || before.failed != nil
+                || before.copy != nil
+        else { return .nothingToSave }
+        await save()
         var state = states[part, default: State()]
+        if part == .body, !fileUnfiled() {
+            return .failed(reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
+        }
+        if state.copy != nil {
+            return secured(part) ? .kept : .failed(reason: reasonText(for: part))
+        }
         if let failed = state.failed, same(failed, draft(part)) {
             guard state.told else {
                 state.told = true
                 states[part] = state
                 return .failed(reason: reasonText(for: part))
             }
-            return rescue.kept(itemID: itemID, part: part.rawValue) == nil
-                ? .failed(reason: reasonText(for: part)) : .kept
+            return secured(part) ? .kept : .failed(reason: reasonText(for: part))
         }
         if isUnsaved(part) {
             return .failed(reason: String(localized: "The text didn’t finish saving.", bundle: .module))
@@ -355,83 +456,183 @@ public final class EditorSession {
 
     private func reasonText(for part: EditorPart) -> String {
         let note = notices.last { $0.part == part && $0.canTryAgain }
-        let why = note?.message ?? String(localized: "The text wasn’t saved.", bundle: .module)
-        return why
+        return note?.message ?? String(localized: "The text wasn’t saved.", bundle: .module)
     }
 
-    /// Keeps text in a file, and says where, as a sentence to add to a reason.
-    private func keepApart(_ part: EditorPart, text: String) -> String {
-        guard let url = rescue.keep(text, itemID: itemID, part: part.rawValue) else { return "" }
-        return " " + String(localized: "A copy of your text is in \(url.path).", bundle: .module)
+    /// Whether a file this session wrote holds exactly `part`'s text now, writing one if none does.
+    private func secured(_ part: EditorPart) -> Bool {
+        if let file = states[part]?.file, rescue.holds(file.url, exactly: draft(part)) { return true }
+        return rescueDraft(part) != nil
+    }
+
+    /// Writes `part`'s text to a new file, and gives its place.
+    @discardableResult
+    private func rescueDraft(_ part: EditorPart) -> URL? {
+        rescue(part, text: draft(part))
+    }
+
+    /// Writes `text` of `part` to a new file, which takes the place of the file this session wrote for the part before.
+    private func rescue(_ part: EditorPart, text: String) -> URL? {
+        guard let url = rescue.keep(text, title: fileTitle, label: part.fieldName) else { return nil }
+        // A file removed outside the app can free its name for the new one.
+        if let earlier = states[part]?.file, earlier.url != url { rescue.release(earlier.url) }
+        states[part, default: State()].file = Rescued(url: url, text: text)
+        return url
+    }
+
+    /// Lets go of the file this session wrote for `part`, when it holds `text`.
+    private func release(_ part: EditorPart, holding text: String) {
+        guard let file = states[part]?.file, same(file.text, text) else { return }
+        rescue.release(file.url)
+        states[part]?.file = nil
+    }
+
+    /// Text that is not the item's, kept in a file the session never removes, and the person is told.
+    private func keepInFile(_ text: String, reason: String, kind: Notice.Kind = .keptInFile) {
+        let place = rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName)
+        if place == nil { unfiled.append(text) }
+        notices.append(
+            Notice(
+                id: UUID(), kind: kind, message: reason + Self.whereKept(place), part: nil,
+                unsent: DocumentEdit(body: text), file: place))
+    }
+
+    /// Writes text that has no file yet, and says whether every such text now has one.
+    private func fileUnfiled() -> Bool {
+        unfiled.removeAll { text in rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName) != nil }
+        return unfiled.isEmpty
+    }
+
+    private var fileTitle: String {
+        let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? states[.title, default: State()].held : typed
+    }
+
+    private static func whereKept(_ place: URL?) -> String {
+        guard let place else { return "" }
+        return " " + String(localized: "A copy of your text is in \(place.path).", bundle: .module)
     }
 
     // MARK: Saving
 
     /// Saves the parts that changed.
     ///
-    /// - Parameter force: Sends text even where an earlier save of the same part has no answer yet. Without it, text
-    ///   waits for that answer, so one save never lands on another of the same session as if it were another writer's.
-    public func save(force: Bool) async {
-        await save(force: force, retrying: false)
+    /// Text typed while an earlier save of the same part waits in the queue goes to the queue too, on the version both
+    /// were read at: the Marfa's core moves it onto the version the earlier save makes once that is accepted.
+    public func save() async {
+        await save(retrying: false)
     }
 
     /// Sends the text a save did not keep once more.
     public func tryAgain() async {
-        await save(force: true, retrying: true)
+        await save(retrying: true)
     }
 
-    private func save(force: Bool, retrying: Bool) async {
+    private func save(retrying: Bool) async {
         let previous = tail
         let pass = Task { [weak self] in
             await previous?.value
-            await self?.pass(force: force, retrying: retrying)
+            await self?.pass(retrying: retrying)
         }
         tail = pass
         await pass.value
     }
 
-    private func pass(force: Bool, retrying: Bool) async {
+    private func pass(retrying: Bool) async {
         guard opened else { return }
-        if force {
-            for part in EditorPart.allCases where isUnsaved(part) { await settlementOrWait(part) }
-        }
+        while !late.isEmpty { await send(late.removeFirst()) }
         var edit = DocumentEdit()
         var base = Int64.max
+        var behindQueued = false
         for part in EditorPart.allCases {
             let state = states[part, default: State()]
             let text = draft(part)
             guard !same(text, state.queued ?? state.held) else { continue }
-            if state.queued != nil, !force { continue }
+            if state.copy != nil {
+                holdForCopy(part)
+                continue
+            }
             if same(state.failed, text), !retrying { continue }
             switch part {
             case .title: edit.title = text
             case .body: edit.body = text
             }
             base = min(base, state.version)
+            behindQueued = behindQueued || state.queued != nil
         }
         guard !edit.isEmpty else { return }
+        if behindQueued { base = await landed(edit, on: base) }
         for (part, text) in parts(of: edit) { states[part, default: State()].sending = text }
+        let outcome: SaveOutcome?
+        let failure: (any Error)?
         do {
-            let outcome = try await document.save(edit, readAt: base)
-            await handle(outcome, for: edit)
+            outcome = try await document.save(edit, readAt: base)
+            failure = nil
         } catch {
-            keepUnsent(edit, kind: .couldNotKeep, reason: Self.couldNotKeep(error))
+            outcome = nil
+            failure = error
         }
         for (part, _) in parts(of: edit) { states[part, default: State()].sending = nil }
+        if let outcome { await handle(outcome, for: edit) }
+        if let failure { keepUnsent(edit, kind: .couldNotKeep, reason: Self.couldNotKeep(failure)) }
         removeNotices { $0.kind == .changedElsewhere && !isUnsaved($0.part ?? .body) }
     }
 
-    /// Waits for the answer to an earlier save of `part`, for a while.
-    private func settlementOrWait(_ part: EditorPart) async {
-        guard states[part]?.queued != nil else { return }
-        let clock = ContinuousClock()
-        let deadline = clock.now + settlementWait
-        while states[part]?.queued != nil, clock.now < deadline, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(20))
+    /// The version to base `edit` on when earlier text of its parts waits in the queue.
+    ///
+    /// Once the copy holds that earlier text at a later version, the earlier save has landed, and the edit is based on
+    /// the version it made. Otherwise both stay on the version they were read at.
+    private func landed(_ edit: DocumentEdit, on base: Int64) async -> Int64 {
+        guard let current = try? await document.read(), current.version > base else { return base }
+        for (part, _) in parts(of: edit) {
+            let state = states[part, default: State()]
+            guard same(Self.value(of: part, in: current), state.queued ?? state.held) else { return base }
+        }
+        return current.version
+    }
+
+    private func send(_ text: LateText) async {
+        let edit = DocumentEdit(body: text.text)
+        do {
+            let outcome = try await document.save(edit, readAt: text.version)
+            lateAnswered(outcome, text: text.text)
+        } catch {
+            lateNotKept(text.text, reason: Self.couldNotKeep(error))
         }
     }
 
+    private func lateAnswered(_ outcome: SaveOutcome, text: String) {
+        switch outcome {
+        case .saved, .merged:
+            // The item's new text reaches the session as an update.
+            break
+        case .queued:
+            lateQueued.append(text)
+        case .keptAsCopy(let copyID, _):
+            let words = String(
+                localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
+            replaceNotices(
+                of: nil, with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: nil),
+                onlyKind: .keptAsCopy(copyID))
+        case .held(let unsent), .refused(let unsent):
+            lateNotKept(text, reason: unsent.reason)
+        }
+    }
+
+    private func lateNotKept(_ text: String, reason: String) {
+        let words =
+            reason.hasSuffix(".") || reason.hasSuffix("?") || reason.hasSuffix("!") ? reason : reason + "."
+        keepInFile(text, reason: words)
+    }
+
     private func settled(_ settlement: SaveSettlement) async {
+        if settlement.edit.title == nil, let body = settlement.edit.body,
+            let index = lateQueued.firstIndex(where: { same($0, body) })
+        {
+            lateQueued.remove(at: index)
+            lateAnswered(settlement.outcome, text: body)
+            return
+        }
         await handle(settlement.outcome, for: settlement.edit)
         if let held = heldBack, !hasQueued {
             heldBack = nil
@@ -455,16 +656,14 @@ public final class EditorSession {
         switch outcome {
         case .saved(let version), .merged(let version, _):
             for (part, text) in parts(of: edit) { accepted(part, text, version: version) }
+            await catchUp()
         case .queued:
             for (part, text) in parts(of: edit) {
                 states[part, default: State()].queued = text
             }
         case .keptAsCopy(let copyID, _):
-            for (part, text) in parts(of: edit) { await keptAsCopy(part, text) }
-            let words = String(
-                localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
-            replaceNotices(
-                of: nil, with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: nil))
+            for (part, text) in parts(of: edit) { await keptAsCopy(part, text, copyID: copyID) }
+            noticeCopy(copyID)
         case .held(let unsent):
             keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .held, reason: unsent.reason)
         case .refused(let unsent):
@@ -472,24 +671,44 @@ public final class EditorSession {
         }
     }
 
+    /// The Marfa holds `text` at `version`, the version this write made.
+    ///
+    /// A later change reaches the session as an update, so the version is never raised past this one.
     private func accepted(_ part: EditorPart, _ text: String, version: Int64) {
         var state = states[part, default: State()]
+        if same(state.queued, text) { state.queued = nil }
+        // Text that went to a copy and went on from there is not the item's.
+        guard state.copy == nil else {
+            states[part] = state
+            return
+        }
         state.held = text
         if version > state.version { state.version = version }
-        if same(state.queued, text) { state.queued = nil }
         if same(state.failed, text) {
             state.failed = nil
             state.told = false
         }
         states[part] = state
-        if same(draft(part), text) { rescue.release(itemID: itemID, part: part.rawValue) }
+        if same(draft(part), text), let file = state.file {
+            rescue.release(file.url)
+            states[part]?.file = nil
+        }
         removeNotices { $0.part == part && $0.canTryAgain && !isUnsaved(part) }
+    }
+
+    /// Takes up the newest change the session heard of while it was saving, which its own save's answer leaves out.
+    private func catchUp() async {
+        guard let latest, !hasQueued,
+            EditorPart.allCases.contains(where: { latest.version > states[$0, default: State()].version })
+        else { return }
+        await received(latest)
     }
 
     /// The Marfa kept its own text, so the person's is in a copy.
     ///
-    /// Where nothing was typed since, the editor shows what the item holds now.
-    private func keptAsCopy(_ part: EditorPart, _ text: String) async {
+    /// Where nothing was typed since, the editor shows what the item holds now. Text typed since is held: it goes to a
+    /// file on each pause, never to the item on the version the copy was made from.
+    private func keptAsCopy(_ part: EditorPart, _ text: String, copyID: String) async {
         var state = states[part, default: State()]
         if same(state.queued, text) { state.queued = nil }
         if same(state.failed, text) {
@@ -497,15 +716,69 @@ public final class EditorSession {
             state.told = false
         }
         states[part] = state
-        rescue.release(itemID: itemID, part: part.rawValue)
-        guard same(draft(part), text), let current = try? await document.read() else { return }
+        release(part, holding: text)
+        guard same(draft(part), text) else {
+            states[part]?.copy = copyID
+            holdForCopy(part)
+            return
+        }
+        guard let current = try? await document.read() else { return }
         var after = states[part, default: State()]
         after.held = Self.value(of: part, in: current)
         after.version = current.version
         states[part] = after
-        switch part {
-        case .title: setTitleFromMarfa(after.held)
-        case .body: setBodyFromMarfa(after.held)
+        show(part, after.held)
+    }
+
+    /// Keeps the text of a part whose earlier text went to a copy in a file, and says so in the copy's notice.
+    private func holdForCopy(_ part: EditorPart) {
+        guard let copyID = states[part]?.copy else { return }
+        if let file = states[part]?.file, same(file.text, draft(part)), rescue.holds(file.url, exactly: file.text) {
+            noticeCopy(copyID)
+            return
+        }
+        rescueDraft(part)
+        noticeCopy(copyID)
+    }
+
+    private func noticeCopy(_ copyID: String) {
+        let held = EditorPart.allCases.filter { states[$0]?.copy == copyID }
+        var words = String(
+            localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
+        var unsent: DocumentEdit?
+        var file: URL?
+        if !held.isEmpty {
+            words +=
+                " "
+                + String(
+                    localized:
+                        "What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
+                    bundle: .module)
+            unsent = DocumentEdit(
+                title: held.contains(.title) ? title : nil, body: held.contains(.body) ? body : nil)
+            file = held.compactMap { states[$0]?.file?.url }.last
+            words += Self.whereKept(file)
+        }
+        replaceNotices(
+            of: nil,
+            with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: unsent, file: file),
+            onlyKind: .keptAsCopy(copyID))
+    }
+
+    /// Shows what the item holds in place of text typed since a save became a copy. That text stays in its file.
+    public func showItemText() async {
+        let held = EditorPart.allCases.filter { states[$0]?.copy != nil }
+        guard !held.isEmpty, let current = try? await document.read() else { return }
+        latest = current
+        for part in held {
+            var state = State(held: Self.value(of: part, in: current), version: current.version)
+            state.file = nil
+            states[part] = state
+            show(part, state.held)
+        }
+        removeNotices { notice in
+            if case .keptAsCopy = notice.kind { return true }
+            return notice.part.map(held.contains) ?? false
         }
     }
 
@@ -517,15 +790,13 @@ public final class EditorSession {
             state.failed = text
             state.told = false
             states[part] = state
-            let place = rescue.keep(text, itemID: itemID, part: part.rawValue)
-            let words =
-                place.map { reason + " " + String(localized: "A copy of your text is in \($0.path).", bundle: .module) }
-                ?? reason
+            let place = rescue(part, text: text)
             replaceNotices(
                 of: part,
                 with: Notice(
-                    id: UUID(), kind: kind, message: words, part: part,
-                    unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil)))
+                    id: UUID(), kind: kind, message: reason + Self.whereKept(place), part: part,
+                    unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil),
+                    file: place))
         }
     }
 
@@ -545,6 +816,7 @@ public final class EditorSession {
             open(text)
             return
         }
+        if text.version >= (latest?.version ?? 0) { latest = text }
         readOnly = text.readOnly
         // The Marfa shows a save of this editor at once, and may take it back: nothing is replaced until it answers.
         guard !hasQueued else {
@@ -554,13 +826,15 @@ public final class EditorSession {
         for part in EditorPart.allCases {
             let incoming = Self.value(of: part, in: text)
             var state = states[part, default: State()]
+            // An update older than what the part is based on is already overtaken.
+            if text.version < state.version || state.copy != nil { continue }
             if same(incoming, state.held) || same(incoming, state.sending) { continue }
             if same(incoming, draft(part)) {
                 state.held = incoming
                 state.version = text.version
                 state.failed = nil
                 states[part] = state
-                rescue.release(itemID: itemID, part: part.rawValue)
+                release(part, holding: incoming)
                 continue
             }
             if isUnsaved(part) || state.failed != nil {
@@ -577,10 +851,7 @@ public final class EditorSession {
             state.held = incoming
             state.version = text.version
             states[part] = state
-            switch part {
-            case .title: setTitleFromMarfa(incoming)
-            case .body: setBodyFromMarfa(incoming)
-            }
+            show(part, incoming)
         }
     }
 
@@ -616,19 +887,16 @@ public final class EditorSession {
             onlyKind: .pageTrouble)
     }
 
-    /// Keeps text the page refused in a file, and tells the person.
+    /// Keeps text the page refused in a new file, and tells the person in a notice of its own.
     public func keepRefusedText(_ text: String) {
         guard !text.isEmpty else { return }
-        let place = rescue.keep(text, itemID: itemID, part: "refused")
-        var words = String(
-            localized:
-                "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.",
-            bundle: .module)
-        if let place { words += " " + String(localized: "A copy of your text is in \(place.path).", bundle: .module) }
-        replaceNotices(
-            of: nil,
-            with: Notice(id: UUID(), kind: .pageTrouble, message: words, part: nil, unsent: DocumentEdit(body: text)),
-            onlyKind: .pageTrouble)
+        keepInFile(
+            text,
+            reason: String(
+                localized:
+                    "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.",
+                bundle: .module),
+            kind: .foldedText)
     }
 
     public func dismiss(_ notice: Notice) {

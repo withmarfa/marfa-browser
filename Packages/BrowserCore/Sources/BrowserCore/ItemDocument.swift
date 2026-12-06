@@ -58,6 +58,10 @@ public struct UnsentEdit: Hashable, Sendable {
 /// Every case either holds the person's text safe or hands it back. No case drops it.
 public enum SaveOutcome: Hashable, Sendable {
     /// The server took the edit, and the item is now at this version.
+    ///
+    /// The version is the one this write produced, never a later one: a change made after it, by another writer or
+    /// another window, reaches the editor through ``ItemDocument/updates()``. An editor raises the version it bases
+    /// its next save on only to this one, so it never skips over a change it has not seen.
     case saved(version: Int64)
     /// The edit is kept in the working copy's queue and goes out when the Marfa is reachable. It is not lost, and
     /// ``ItemDocument/settlements()`` reports the server's answer when it comes.

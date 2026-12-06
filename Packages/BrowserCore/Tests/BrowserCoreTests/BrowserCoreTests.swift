@@ -58,6 +58,31 @@ struct UnsavedTextTests {
         #expect(asked.names.isEmpty)
         #expect(unsaved.count == 0)
     }
+
+    @Test func aFlushOfSomeFieldsAsksOnlyThose() async {
+        let unsaved = UnsavedText(timeout: .milliseconds(200))
+        let asked = Asked()
+        let title = unsaved.register("title") {
+            asked.names.append("title")
+            return .kept
+        }
+        let body = unsaved.register("body") {
+            asked.names.append("body")
+            return .failed(reason: "The disk is full.")
+        }
+        let gone = unsaved.register("gone") { .kept }
+        unsaved.unregister(gone)
+        _ = unsaved.register("other window") {
+            asked.names.append("other window")
+            return .kept
+        }
+
+        let report = await unsaved.flush([title, body, gone])
+
+        #expect(Set(asked.names) == ["title", "body"])
+        #expect(report.failures == [.init(name: "body", reason: "The disk is full.")])
+        #expect(await unsaved.flush([]).canProceed)
+    }
 }
 
 struct CommandTests {

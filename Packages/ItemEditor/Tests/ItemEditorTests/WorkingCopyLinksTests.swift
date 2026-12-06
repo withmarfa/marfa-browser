@@ -23,13 +23,14 @@ struct WorkingCopyLinksTests {
 
     /// A copy whose core binds a name to the item of that title, and leaves two items of one title ambiguous.
     private static func links(_ items: [Item], asked: Asked = Asked()) -> WorkingCopyLinks {
+        let byTitle = Dictionary(grouping: items) { $0.title ?? "" }
         let fake = WorkingCopy.fake(
             items: items, itemTypes: [note],
             linkCandidates: { target, _ in
                 asked.record(target)
                 // The core takes a name and an alias together, as `Plan|Label`, and names the item by the name.
                 let name = target.split(separator: "|", maxSplits: 1).first.map(String.init) ?? target
-                let named = items.filter { $0.title == name }
+                let named = byTitle[name] ?? []
                 switch named.count {
                 case 0: return LinkCandidates(target: target, state: .unresolved, item: nil, candidates: [])
                 case 1:
@@ -53,8 +54,8 @@ struct WorkingCopyLinksTests {
         let links = Self.links([Self.item("plan", "Plan"), Self.item("a", "Notes")], asked: asked)
         let body = "Intro\n\n| Name | Link |\n| --- | --- |\n| Roadmap | [[Plan\\|Label]] |\n\nAfter"
 
-        let answer = await links.answer(
-            for: AuthoredLink(page: PageLink(page: ["raw": "[[Plan\\|Label]]", "target": "Plan"])!, in: body), in: "a")
+        let link = AuthoredLink.contexts(of: [PageLink(raw: "[[Plan\\|Label]]", target: "Plan")], in: body)[0]
+        let answer = await links.answer(for: link, in: "a")
 
         #expect(answer == .item(LinkedItem(id: "plan", title: "Plan")))
         #expect(asked.all == ["Plan|Label"], "The core reads the link in its table, where \\| is the bar.")
@@ -72,13 +73,16 @@ struct WorkingCopyLinksTests {
 
     @Test func aLinkIsFoundInTheTableRowOfTheBodyThatHoldsIt() {
         let body = "[[Plan\\|Label]] outside\n\n| a | b |\n| - | - |\n| x | [[Plan\\|Label]] |\n\n[[Other]]"
-        let link = AuthoredLink(page: PageLink(page: ["raw": "[[Plan\\|Label]]", "target": "Plan"])!, in: body)
+        let links = AuthoredLink.contexts(
+            of: [
+                PageLink(raw: "[[Plan\\|Label]]", target: "Plan"), PageLink(raw: "[[Other]]", target: "Other"),
+                PageLink(raw: "[[New]]", target: "New"),
+            ], in: body)
         #expect(
-            link.context == "| a | b |\n| - | - |\n| x | [[Plan\\|Label]] |", "A link in a table is read in its table.")
-        let outside = AuthoredLink(page: PageLink(page: ["raw": "[[Other]]", "target": "Other"])!, in: body)
-        #expect(outside.context == "[[Other]]")
-        let unknown = AuthoredLink(page: PageLink(page: ["raw": "[[New]]", "target": "New"])!, in: body)
-        #expect(unknown.context == "[[New]]")
+            links[0].context == "| a | b |\n| - | - |\n| x | [[Plan\\|Label]] |",
+            "A link in a table is read in its table.")
+        #expect(links[1].context == "[[Other]]")
+        #expect(links[2].context == "[[New]]")
     }
 
     @Test func aLinkToANameNoItemHasIsMissing() async {
@@ -110,5 +114,83 @@ struct WorkingCopyLinksTests {
     @Test func nothingIsOfferedForNothingTyped() async {
         let links = Self.links([Self.item("a", "Notes")])
         #expect(await links.titles(matching: "  ", in: "a").isEmpty)
+    }
+
+    // MARK: Many links at once
+
+    @Test func eachLinkOfARequestIsReadWhereItStands() {
+        let body = "[[A]] first\n\nThen [[B]] and [[A]]\n\n| x |\n| - |\n| [[C\\|Label]] |\n| [[D]] |\n\nLast [[D]]"
+        let asked = [
+            PageLink(raw: "[[A]]", target: "A"), PageLink(raw: "[[B]]", target: "B"),
+            PageLink(raw: "[[C\\|Label]]", target: "C"), PageLink(raw: "[[D]]", target: "D"),
+            PageLink(raw: "[[Gone]]", target: "Gone"),
+        ]
+
+        let links = AuthoredLink.contexts(of: asked, in: body)
+
+        #expect(
+            links.map(\.context) == [
+                "[[A]] first", "Then [[B]] and [[A]]", "| x |\n| - |\n| [[C\\|Label]] |\n| [[D]] |",
+                "| x |\n| - |\n| [[C\\|Label]] |\n| [[D]] |", "[[Gone]]",
+            ])
+        #expect(links.map(\.raw) == asked.map(\.raw))
+    }
+
+    @Test func theLinksOfARequestAreAnsweredInTheOrderAsked() async {
+        let links = Self.links([Self.item("plan", "Plan"), Self.item("one", "Two"), Self.item("two", "Two")])
+        let body = "[[Plan]] and [[Nowhere]]\n\n| a |\n| - |\n| [[Plan\\|Label]] |\n\n[[Two]]"
+        let asked = AuthoredLink.contexts(
+            of: [
+                PageLink(raw: "[[Plan]]", target: "Plan"), PageLink(raw: "[[Nowhere]]", target: "Nowhere"),
+                PageLink(raw: "[[Plan\\|Label]]", target: "Plan"), PageLink(raw: "[[Two]]", target: "Two"),
+            ], in: body)
+
+        let answers = await links.answers(for: asked, in: "plan")
+
+        let plan = LinkedItem(id: "plan", title: "Plan")
+        #expect(
+            answers == [
+                .item(plan), .missing, .item(plan),
+                .choices([LinkedItem(id: "one", title: "Two"), LinkedItem(id: "two", title: "Two")]),
+            ])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func aMillionCharacterBodyWithThousandsOfDistinctLinksIsAnsweredQuickly() async throws {
+        var body = ""
+        var asked: [PageLink] = []
+        var items: [Item] = [Self.item("self", "This item")]
+        var n = 0
+        while true {
+            n += 1
+            var block = "Paragraph \(n) is about [[Topic \(n)]], written out at some length so it reads like a note.\n\n"
+            if n.isMultiple(of: 10) { block += "| Name | Link |\n| --- | --- |\n| Row | [[Table \(n)\\|Label]] |\n\n" }
+            guard body.utf8.count + block.utf8.count < 1_000_000 else { break }
+            body += block
+            asked.append(PageLink(raw: "[[Topic \(n)]]", target: "Topic \(n)"))
+            if n.isMultiple(of: 10) { asked.append(PageLink(raw: "[[Table \(n)\\|Label]]", target: "Table \(n)")) }
+            if n.isMultiple(of: 2) { items.append(Self.item("topic-\(n)", "Topic \(n)")) }
+        }
+        body += String(repeating: "x", count: 1_000_000 - body.count)
+        #expect(body.count == 1_000_000)
+        #expect(asked.count > 4_000)
+        let links = Self.links(items)
+
+        let clock = ContinuousClock()
+        let started = clock.now
+        let contexts = AuthoredLink.contexts(of: asked, in: body)
+        let placed = started.duration(to: clock.now)
+        let answers = await links.answers(for: contexts, in: "self")
+        let answered = started.duration(to: clock.now)
+        print(
+            "Resolving \(asked.count) distinct links in a body of 1,000,000 characters: placed on the main actor in \(placed), answered in \(answered)."
+        )
+
+        #expect(answers.count == asked.count)
+        #expect(answers[0] == .missing)
+        #expect(answers[1] == .item(LinkedItem(id: "topic-2", title: "Topic 2")))
+        #expect(placed < .seconds(1))
+        #expect(answered < .seconds(10))
     }
 }

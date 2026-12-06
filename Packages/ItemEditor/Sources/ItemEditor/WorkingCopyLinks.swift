@@ -4,7 +4,8 @@ import Marfa
 /// Answers the editor's questions about links from a working copy alone, with no request to the Marfa.
 ///
 /// The core says which item a link names (`linkCandidates`), so this never guesses: a name two items answer to is a
-/// choice, and a name none answers to is missing. Title suggestions come from the copy's search, a page at a time, never
+/// choice, and a name none answers to is missing. The links of one request are one question to the core, however many
+/// there are. Title suggestions come from the copy's search, a page at a time, never
 /// from a read of every item.
 public struct WorkingCopyLinks: ItemLinkSource {
     private let copy: WorkingCopy
@@ -36,27 +37,49 @@ public struct WorkingCopyLinks: ItemLinkSource {
             .map(\.0.title)
     }
 
-    public func answer(for link: AuthoredLink, in itemID: String) async -> LinkAnswer {
-        // The core reads the link where it stands, since inside a table cell `[[Plan\|Label]]` names `Plan`, and
+    public func answers(for links: [AuthoredLink], in itemID: String) async -> [LinkAnswer] {
+        // The core reads each link where it stands, since inside a table cell `[[Plan\|Label]]` names `Plan`, and
         // outside one the backslash is text. What the page made of the target is not used.
-        guard let part = linkParts(in: link.context).first(where: { $0.text == link.raw }),
-            let answers = try? await copy.items.linkCandidates(of: [part.target], in: itemID),
-            let answer = answers.first
-        else { return .choices([]) }
-        let ids =
-            answer.state == .bound
-            ? (answer.item.map { [$0] } ?? answer.candidates) : answer.candidates
-        guard !ids.isEmpty else { return answer.state == .unresolved ? .missing : .choices([]) }
-        var items: [LinkedItem] = []
-        for id in ids {
-            guard let held = try? await copy.items.get(id), held.trashedAt == nil else { continue }
-            items.append(LinkedItem(id: id, title: held.title ?? ""))
+        var parsed: [String: [LinkParts]] = [:]
+        let targets = links.map { link -> String? in
+            let parts = parsed[link.context] ?? linkParts(in: link.context)
+            parsed[link.context] = parts
+            return parts.first { $0.text == link.raw }?.target
         }
-        switch items.count {
-        case 0: return .missing
-        case 1: return .item(items[0])
-        default: return .choices(items)
+        let asked = Array(Set(targets.compactMap { $0 }))
+        guard !asked.isEmpty,
+            let candidates = try? await copy.items.linkCandidates(of: asked, in: itemID),
+            candidates.count == asked.count
+        else { return links.map { _ in .choices([]) } }
+        let byTarget = Dictionary(zip(asked, candidates), uniquingKeysWith: { first, _ in first })
+        var held: [String: LinkedItem?] = [:]
+        var answers: [LinkAnswer] = []
+        for target in targets {
+            guard let target, let answer = byTarget[target] else {
+                answers.append(.choices([]))
+                continue
+            }
+            let ids = answer.state == .bound ? (answer.item.map { [$0] } ?? answer.candidates) : answer.candidates
+            guard !ids.isEmpty else {
+                answers.append(answer.state == .unresolved ? .missing : .choices([]))
+                continue
+            }
+            var items: [LinkedItem] = []
+            for id in ids {
+                if held[id] == nil {
+                    let item = try? await copy.items.get(id)
+                    held[id] = .some(
+                        item.flatMap { $0.trashedAt == nil ? LinkedItem(id: id, title: $0.title ?? "") : nil })
+                }
+                if let item = held[id] ?? nil { items.append(item) }
+            }
+            switch items.count {
+            case 0: answers.append(.missing)
+            case 1: answers.append(.item(items[0]))
+            default: answers.append(.choices(items))
+            }
         }
+        return answers
     }
 
     /// Whether `[[title]]` is one link the core reads with exactly that name, so a suggestion survives as written.

@@ -90,7 +90,7 @@ struct EditorSessionTests {
 
         #expect(!report.canProceed)
         #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
-        #expect(scratch.rescue.kept(itemID: "item-1", part: "body") == "Typed text")
+        #expect(scratch.texts == ["Typed text"])
     }
 
     // MARK: Saves that are not kept
@@ -113,7 +113,7 @@ struct EditorSessionTests {
         #expect(notice.kind == .refused)
         #expect(notice.canTryAgain)
         #expect(editor.unsentText(of: notice) == "Text the Marfa refuses")
-        #expect(scratch.rescue.kept(itemID: "item-1", part: "body") == "Text the Marfa refuses")
+        #expect(scratch.texts == ["Text the Marfa refuses"])
 
         // A later quit finds the text kept in a file the person was told of, so it does not hold the quit again.
         let second = await unsaved.flushAll()
@@ -124,7 +124,7 @@ struct EditorSessionTests {
         await editor.tryAgain()
         #expect(document.current?.body == "Text the Marfa refuses")
         #expect(editor.notices.isEmpty)
-        #expect(scratch.rescue.kept(itemID: "item-1", part: "body") == nil)
+        #expect(scratch.texts.isEmpty, "Once the text is saved, the file the session wrote for it goes.")
     }
 
     @Test func aSaveThatCannotReachTheCopyKeepsTheText() async throws {
@@ -145,7 +145,7 @@ struct EditorSessionTests {
         #expect(reason.contains("The connection dropped."))
         #expect(editor.title == "Typed title")
         #expect(editor.notices.first?.kind == .couldNotKeep)
-        #expect(scratch.rescue.kept(itemID: "item-1", part: "title") == "Typed title")
+        #expect(scratch.texts == ["Typed title"])
     }
 
     @Test func aSaveHeldForSizeSaysWhyKeepsTheTextAndSendsOnceItIsShorter() async throws {
@@ -158,24 +158,24 @@ struct EditorSessionTests {
 
         let atTheLimit = String(repeating: "a", count: 250_000)
         editor.bodyEdited(atTheLimit)
-        await editor.save(force: false)
+        await editor.save()
         #expect(document.saves.last?.edit.body?.count == 250_000, "A body of 250,000 characters is sent.")
         #expect(editor.notices.isEmpty)
 
         let over = atTheLimit + "b"
         editor.bodyEdited(over)
-        await editor.save(force: false)
+        await editor.save()
         let notice = try #require(editor.notices.first)
         #expect(notice.kind == .held)
         #expect(notice.message.hasPrefix("The text is too large to send."))
         #expect(editor.body.count == 250_001, "The text stays where it was typed.")
         #expect(document.current?.body?.count == 250_000)
 
-        await editor.save(force: false)
+        await editor.save()
         #expect(document.saves.count == 2, "Held text is not sent again until it changes.")
 
         editor.bodyEdited(String(over.dropLast(1_000)))
-        await editor.save(force: false)
+        await editor.save()
         #expect(document.current?.body?.count == 249_001, "Shortened text is sent.")
         #expect(editor.notices.isEmpty)
     }
@@ -188,7 +188,7 @@ struct EditorSessionTests {
         let editor = session(document, rescue: scratch.rescue)
         await editor.start()
         editor.bodyEdited("Text in a blocked write")
-        await editor.save(force: false)
+        await editor.save()
         #expect(editor.notices.map(\.kind) == [.held])
 
         // The final answer is a refusal: the notice changes, the text stays.
@@ -198,12 +198,12 @@ struct EditorSessionTests {
         #expect(await eventually { editor.notices.map(\.kind) == [.refused] })
         #expect(editor.body == "Text in a blocked write")
         #expect(editor.unsentText(of: try #require(editor.notices.first)) == "Text in a blocked write")
-        #expect(scratch.rescue.kept(itemID: "item-1", part: "body") == "Text in a blocked write")
+        #expect(scratch.texts == ["Text in a blocked write"])
     }
 
     // MARK: Queued saves
 
-    @Test func aQueuedSaveCountsAsKeptAndLaterTextWaitsForItsAnswer() async throws {
+    @Test func textTypedWhileASaveIsQueuedGoesToTheQueueAtOnceOnTheVersionBothWereReadAt() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item())
@@ -215,19 +215,28 @@ struct EditorSessionTests {
         editor.bodyEdited("First")
         #expect(await unsaved.flushAll().canProceed, "Text queued in the working copy is durable.")
         editor.bodyEdited("Second")
-        await editor.save(force: false)
-        #expect(document.saves.count == 1, "A later save of the same text waits for the answer to the first.")
+        await editor.save()
 
-        let first = DocumentEdit(body: "First")
+        // The core moves the second edit onto the version the first makes, once the first is accepted
+        // (`queue-and-verdicts/edit-on-answer`), so it waits in the queue and never only in memory.
+        #expect(
+            document.saves == [
+                .init(edit: DocumentEdit(body: "First"), readAt: 1),
+                .init(edit: DocumentEdit(body: "Second"), readAt: 1),
+            ])
+        #expect(await editor.flush(.body) == .kept)
+
+        document.settle(SaveSettlement(edit: DocumentEdit(body: "First"), outcome: .saved(version: 2)))
+        document.settle(SaveSettlement(edit: DocumentEdit(body: "Second"), outcome: .saved(version: 3)))
         document.answer = .server
-        document.settle(SaveSettlement(edit: first, outcome: .saved(version: 7)))
-        // The text goes once the answer has been taken in, which a save that finds it still waiting leaves for later.
-        let end = ContinuousClock.now + .seconds(10)
-        while document.saves.count < 2, ContinuousClock.now < end {
-            await editor.save(force: false)
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(document.saves.last == .init(edit: DocumentEdit(body: "Second"), readAt: 7))
+        document.change(body: "Second", tell: false)
+        document.change(body: "Second", tell: false)
+        try await Task.sleep(for: .milliseconds(100))
+        editor.bodyEdited("Third")
+        await editor.save()
+        #expect(document.saves.last == .init(edit: DocumentEdit(body: "Third"), readAt: 3))
+        #expect(document.copies.isEmpty)
+        #expect(scratch.texts.isEmpty)
     }
 
     @Test func aQuitDoesNotWaitForeverOnAnUnansweredQueuedSave() async throws {
@@ -235,10 +244,10 @@ struct EditorSessionTests {
         defer { scratch.remove() }
         let document = FakeDocument(item())
         document.answer = .queued
-        let editor = session(document, rescue: scratch.rescue, settlementWait: .milliseconds(50))
+        let editor = session(document, rescue: scratch.rescue)
         await editor.start()
         editor.bodyEdited("First")
-        await editor.save(force: false)
+        await editor.save()
         editor.bodyEdited("Second")
 
         let outcome = await editor.flush(.body)
@@ -258,7 +267,7 @@ struct EditorSessionTests {
         let shown = page.shown.count
         editor.bodyEdited("Mine")
 
-        await editor.save(force: false)
+        await editor.save()
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(editor.body == "Mine")
@@ -369,7 +378,7 @@ struct EditorSessionTests {
         #expect(page.shown.last == "Changed elsewhere")
         #expect(editor.notices.isEmpty)
         editor.bodyEdited("Continued")
-        await editor.save(force: false)
+        await editor.save()
         #expect(document.saves.last == .init(edit: DocumentEdit(body: "Continued"), readAt: 2))
     }
 
@@ -396,7 +405,7 @@ struct EditorSessionTests {
             return
         }
         #expect(editor.body == "Typed after the deletion")
-        #expect(scratch.rescue.kept(itemID: "item-1", part: "body") == "Typed after the deletion")
+        #expect(scratch.texts == ["Typed after the deletion"])
     }
 
     @Test func anItemTheCopyDoesNotHoldIsGone() async throws {
@@ -457,7 +466,7 @@ struct EditorSessionTests {
         await editor.start()
 
         editor.bodyEdited("cafe\u{0301}")
-        await editor.save(force: false)
+        await editor.save()
 
         #expect(Array(document.current?.body?.utf8 ?? "".utf8) == Array("cafe\u{0301}".utf8))
         #expect(document.saves.count == 1)
@@ -471,7 +480,7 @@ struct EditorSessionTests {
         await editor.start()
 
         editor.title = "Plan B"
-        await editor.save(force: false)
+        await editor.save()
 
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Plan B"), readAt: 1)])
     }

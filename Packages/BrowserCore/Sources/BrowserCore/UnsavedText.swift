@@ -87,7 +87,18 @@ public final class UnsavedText {
     /// A field that has not answered when the time runs out counts as failed, so a stuck field never lets the app quit
     /// as if its text were safe.
     public func flushAll() async -> FlushReport {
-        let pending = entries
+        await flush(entries)
+    }
+
+    /// Asks the fields of `registrations` that are still registered to save, all at once, as ``flushAll()`` does.
+    ///
+    /// A window flushes only the fields in it before it closes.
+    public func flush(_ registrations: [Registration]) async -> FlushReport {
+        let asked = Set(registrations.map(\.id))
+        return await flush(entries.filter { asked.contains($0.key) })
+    }
+
+    private func flush(_ pending: [UUID: Entry]) async -> FlushReport {
         guard !pending.isEmpty else { return FlushReport() }
         let race = FlushRace(expected: pending.count)
         for entry in pending {

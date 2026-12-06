@@ -1,3 +1,4 @@
+import AppKit
 import BrowserCore
 import Foundation
 import Observation
@@ -15,6 +16,9 @@ final class EditorModel {
 
     private let links: any ItemLinkSource
     private let navigation: NavigationHub
+    private let unsavedText: UnsavedText
+    @ObservationIgnored private var windowGuard: EditorWindowGuard?
+    @ObservationIgnored private var stopped = false
 
     init(
         folder: URL, document: any ItemDocument, unsavedText: UnsavedText, links: any ItemLinkSource,
@@ -22,6 +26,7 @@ final class EditorModel {
     ) {
         self.links = links
         self.navigation = navigation
+        self.unsavedText = unsavedText
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue, presence: presence)
         controller = EditorPageController(folder: folder, itemID: document.id)
         wire()
@@ -31,7 +36,7 @@ final class EditorModel {
         let session = session
         let links = links
         var handlers = EditorPageHandlers()
-        handlers.changed = { markdown, replaced in session.bodyEdited(markdown, replaced: replaced) }
+        handlers.changed = { markdown, generation in session.bodyEdited(markdown, generation: generation) }
         handlers.hiddenText = { text in session.keepRefusedText(text) }
         handlers.failed = { _ in
             session.pageTrouble(
@@ -45,19 +50,19 @@ final class EditorModel {
                     bundle: .module))
         }
         handlers.openItemLink = { [weak self] item, link in
-            Task { await self?.follow(AuthoredLink(page: link, in: session.body), in: item) }
+            let authored =
+                AuthoredLink.contexts(of: [link], in: session.body).first
+                ?? AuthoredLink(raw: link.raw, target: link.target)
+            Task { await self?.follow(authored, in: item) }
         }
         handlers.request = { request in
             switch request {
             case .suggest(let query, let item):
                 return await links.titles(matching: query, in: item)
             case .resolve(let item, let pageLinks):
-                var answers: [[String: Any]] = []
-                for link in pageLinks {
-                    let answer = await links.answer(for: AuthoredLink(page: link, in: session.body), in: item)
-                    answers.append(["missing": answer == .missing])
-                }
-                return ["links": answers]
+                let asked = AuthoredLink.contexts(of: pageLinks, in: session.body)
+                let answers = await links.answers(for: asked, in: item)
+                return ["links": answers.map { ["missing": $0 == .missing] }]
             }
         }
         controller.handlers = handlers
@@ -70,11 +75,23 @@ final class EditorModel {
 
     /// Saves what is unsaved and lets the page go.
     func stop() async {
+        stopped = true
+        windowGuard?.remove(session)
+        windowGuard = nil
         // An unstructured task, so the save runs to its end even when the view that asked has been cancelled.
         let session = session
         await Task { await session.stop() }.value
         session.detach(controller)
         controller.teardown()
+    }
+
+    /// The editor is now in `window`, whose closing saves its text first.
+    func windowChanged(_ window: NSWindow?) {
+        guard !stopped else { return }
+        if let window, windowGuard?.window === window { return }
+        windowGuard?.remove(session)
+        windowGuard = window.map { EditorWindowGuard.guarding($0, unsavedText: unsavedText) }
+        windowGuard?.add(session)
     }
 
     /// Follows a link in the text to the item it names.
@@ -97,21 +114,56 @@ final class EditorModel {
 }
 
 extension AuthoredLink {
-    /// A link the page posted, with the text of `body` it stands in: its table when it is in a table cell, else its line.
-    init(page link: PageLink, in body: String) {
+    /// The links the page posted, each with the text of `body` it stands in: its table when it is in a table cell, else
+    /// its line. A link the body does not hold stands in its own text.
+    ///
+    /// The body is read once for every link, however many there are.
+    static func contexts(of links: [PageLink], in body: String) -> [AuthoredLink] {
+        let wanted = Set(links.map(\.raw))
         let lines = body.split(separator: "\n", omittingEmptySubsequences: false)
         func isRow(_ line: Substring) -> Bool { line.drop { $0 == " " }.hasPrefix("|") }
-        let candidates = lines.indices.filter { lines[$0].contains(link.raw) }
-        guard let at = candidates.first(where: { isRow(lines[$0]) }) ?? candidates.first else {
-            self.init(raw: link.raw, target: link.target)
-            return
+        var firstLine: [String: Int] = [:]
+        var firstRow: [String: Int] = [:]
+        // The first row of the table that holds each row asked about.
+        var tableStart: [Int: Int] = [:]
+        var start: Int?
+        for (index, line) in lines.enumerated() {
+            let row = isRow(line)
+            start = row ? (start ?? index) : nil
+            guard line.contains("[[") else { continue }
+            for raw in spans(in: line) where wanted.contains(raw) {
+                if firstLine[raw] == nil { firstLine[raw] = index }
+                if row, firstRow[raw] == nil, let start {
+                    firstRow[raw] = index
+                    tableStart[index] = start
+                }
+            }
         }
-        var first = at
-        var last = at
-        if isRow(lines[at]) {
-            while first > lines.startIndex, isRow(lines[first - 1]) { first -= 1 }
-            while last < lines.index(before: lines.endIndex), isRow(lines[last + 1]) { last += 1 }
+        var tables: [Int: String] = [:]
+        return links.map { link in
+            if let row = firstRow[link.raw], let first = tableStart[row] {
+                if let table = tables[first] { return AuthoredLink(raw: link.raw, target: link.target, context: table) }
+                var last = row
+                while last + 1 < lines.count, isRow(lines[last + 1]) { last += 1 }
+                let table = lines[first...last].joined(separator: "\n")
+                tables[first] = table
+                return AuthoredLink(raw: link.raw, target: link.target, context: table)
+            }
+            if let line = firstLine[link.raw] {
+                return AuthoredLink(raw: link.raw, target: link.target, context: String(lines[line]))
+            }
+            return AuthoredLink(raw: link.raw, target: link.target)
         }
-        self.init(raw: link.raw, target: link.target, context: lines[first...last].joined(separator: "\n"))
+    }
+
+    /// The text from each `[[` in `line` to the next `]]`.
+    private static func spans(in line: Substring) -> [String] {
+        var result: [String] = []
+        var rest = line[...]
+        while let open = rest.firstRange(of: "[["), let close = rest[open.upperBound...].firstRange(of: "]]") {
+            result.append(String(rest[open.lowerBound..<close.upperBound]))
+            rest = rest[rest.index(after: open.lowerBound)...]
+        }
+        return result
     }
 }

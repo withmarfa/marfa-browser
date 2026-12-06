@@ -11,8 +11,8 @@ final class EditorCaret {
 
 /// What the page asks the app to do, which the editor model answers.
 struct EditorPageHandlers {
-    /// The page reports the body. `replaced` is set when the page had already taken other text.
-    var changed: @MainActor (_ markdown: String, _ replaced: Bool) -> Void = { _, _ in }
+    /// The page reports the body, with the number of the showing it was typed into.
+    var changed: @MainActor (_ markdown: String, _ generation: Int) -> Void = { _, _ in }
     var hiddenText: @MainActor (_ text: String) -> Void = { _ in }
     var failed: @MainActor (_ message: String) -> Void = { _ in }
     var pageLost: @MainActor () -> Void = {}
@@ -110,11 +110,13 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         ) { _ in }
     }
 
-    public func show(_ markdown: String) {
+    @discardableResult
+    public func show(_ markdown: String) -> Int {
         latest = markdown
         generation += 1
         hasText = true
         if isReady { pushText() }
+        return generation
     }
 
     private func pushText() {
@@ -299,9 +301,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             call("setItem(id)", ["id": itemID])
             if hasText { pushText() }
         case .changed(let markdown, let messageGeneration):
-            let replaced = messageGeneration != generation
-            if !replaced { latest = markdown }
-            handlers.changed(markdown, replaced)
+            if messageGeneration == generation { latest = markdown }
+            handlers.changed(markdown, messageGeneration)
         case .state(let state):
             caret.state = state
         case .openLink(let href):

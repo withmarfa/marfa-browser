@@ -1,0 +1,318 @@
+import BrowserCore
+import Foundation
+import Testing
+
+@testable import ItemEditor
+
+/// Text that reaches the session late, out of turn or after a save went wrong, and is never lost or written over newer
+/// text.
+@MainActor
+struct EditorSessionKeepingTests {
+    // MARK: Late reports from the page
+
+    @Test func aLateReportOfTextTypedBeforeAChangeElsewhereIsSavedOnTheVersionItWasTypedOn() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        let typedOn = page.generation
+        document.change(body: "Theirs")
+        #expect(await eventually { page.shown.last == "Theirs" })
+
+        // The person typed into the old text just before the page took the new.
+        editor.bodyEdited("Old and mine", generation: typedOn)
+
+        #expect(await eventually { document.saves.count == 1 })
+        #expect(document.saves == [.init(edit: DocumentEdit(body: "Old and mine"), readAt: 1)])
+        #expect(document.current?.body == "Theirs", "Another writer’s text is never written over.")
+        #expect(document.copies.values.map(\.body) == ["Old and mine"], "The Marfa keeps the late text as a copy.")
+        #expect(editor.body == "Theirs")
+        #expect(page.shown.last == "Theirs", "The page keeps showing what the item holds.")
+        #expect(await eventually { editor.notices.contains { $0.kind == .keptAsCopy("copy-1") } })
+    }
+
+    @Test func aLateReportTheMarfaCannotTakeIsKeptInAFileAndThePersonIsTold() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        let typedOn = page.generation
+        document.change(body: "Theirs")
+        #expect(await eventually { page.shown.last == "Theirs" })
+        document.answer = .refused("Your Marfa won’t take this change.")
+
+        editor.bodyEdited("Old and mine", generation: typedOn)
+
+        #expect(await eventually { scratch.texts == ["Old and mine"] })
+        let notice = try #require(editor.notices.first { $0.kind == .keptInFile })
+        #expect(editor.unsentText(of: notice) == "Old and mine")
+        #expect(notice.file != nil)
+        #expect(await editor.flush(.body) == .nothingToSave, "The late text is in its file, so a quit need not wait.")
+    }
+
+    @Test func aReportFromAShowingTheSessionNoLongerKnowsIsKeptInAFileAndNotSaved() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        let typedOn = page.generation
+        for n in 0..<12 {
+            document.change(body: "Theirs \(n)")
+            #expect(await eventually { page.shown.last == "Theirs \(n)" })
+        }
+
+        editor.bodyEdited("Typed long ago", generation: typedOn)
+
+        #expect(scratch.texts == ["Typed long ago"])
+        #expect(editor.notices.map(\.kind) == [.keptInFile])
+        #expect(editor.body == "Theirs 11")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(document.saves.isEmpty, "Text whose version is not known is never sent.")
+    }
+
+    // MARK: Files of text that was not saved
+
+    @Test func twoWindowsWhoseSavesAreRefusedEachKeepTheirTextInAFileOfItsOwn() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let first = session(document, rescue: scratch.rescue)
+        let second = session(document, rescue: scratch.rescue)
+        await first.start()
+        await second.start()
+
+        first.bodyEdited("From the first window")
+        second.bodyEdited("From the second window")
+        _ = await first.flush(.body)
+        _ = await second.flush(.body)
+
+        #expect(scratch.texts == ["From the first window", "From the second window"])
+    }
+
+    @Test func aFlushSaysKeptOnlyWhenAFileHoldsExactlyTheTextNow() async throws {
+        let scratch = Scratch()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scratch.directory.path)
+            scratch.remove()
+        }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+
+        editor.bodyEdited("A")
+        guard case .failed = await editor.flush(.body) else {
+            Issue.record("The first flush of refused text says it was not saved.")
+            return
+        }
+        #expect(await editor.flush(.body) == .kept, "The person was told, and a file holds the text.")
+
+        // Nothing more can be written to the folder, so newer text has no file.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: scratch.directory.path)
+        editor.bodyEdited("AB")
+        _ = await editor.flush(.body)
+        let outcome = await editor.flush(.body)
+
+        guard case .failed = outcome else {
+            Issue.record("The flush was \(outcome), though no file holds “AB”.")
+            return
+        }
+        #expect(scratch.texts == ["A"])
+    }
+
+    @Test func aFileWhoseTextWasRemovedIsWrittenAgainBeforeAFlushSaysKept() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        _ = await editor.flush(.body)
+        for file in scratch.files { try FileManager.default.removeItem(at: file) }
+
+        #expect(await editor.flush(.body) == .kept)
+        #expect(scratch.texts == ["A"])
+    }
+
+    @Test func aConflictKeptAsACopyNeverRemovesAFileThatHoldsNewerText() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .queued
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        await editor.save()
+        document.answer = .refused("Your Marfa won’t take this change.")
+        editor.bodyEdited("AB")
+        _ = await editor.flush(.body)
+        #expect(scratch.texts == ["AB"])
+
+        document.settle(
+            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+
+        #expect(await eventually { editor.notices.contains { $0.kind == .keptAsCopy("copy-9") } })
+        #expect(scratch.texts == ["AB"], "Only text that is in the copy lets its file go.")
+        #expect(editor.body == "AB")
+    }
+
+    @Test func eachInputRefusedInAFoldedSectionHasAFileAndANoticeOfItsOwn() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let editor = session(FakeDocument(item()), rescue: scratch.rescue)
+        await editor.start()
+
+        editor.keepRefusedText("one")
+        editor.keepRefusedText("two")
+        editor.pageTrouble("The editor couldn’t make that change, so your text is as it was.")
+
+        #expect(scratch.texts == ["one", "two"])
+        let folded = editor.notices.filter { $0.kind == .foldedText }
+        #expect(folded.compactMap { editor.unsentText(of: $0) } == ["one", "two"])
+        #expect(folded.allSatisfy { $0.file != nil })
+        #expect(editor.notices.filter { $0.kind == .pageTrouble }.count == 1, "Page trouble replaces only itself.")
+    }
+
+    // MARK: Leaving an item
+
+    @Test func leavingAnItemWhoseTextCouldNotBeSavedKeepsItInAFile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        document.answer = .failure
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        editor.title = "Typed title"
+        editor.bodyEdited("Typed body")
+
+        await editor.stop()
+
+        #expect(scratch.texts == ["Typed body", "Typed title"])
+        #expect(unsaved.count == 0)
+    }
+
+    @Test func leavingAnItemWhoseTextCouldNotBeSavedOrKeptStaysRegisteredSoAQuitStillAsks() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        document.answer = .failure
+        let unsaved = UnsavedText()
+        do {
+            let editor = session(document, unsavedText: unsaved, rescue: scratch.blocked)
+            await editor.start()
+            editor.bodyEdited("Typed body")
+            await editor.stop()
+        }
+
+        #expect(unsaved.count == 1, "The body is still registered, though its editor is gone.")
+        let report = await unsaved.flushAll()
+        #expect(report.failures.map(\.name) == ["Text"])
+
+        document.answer = .server
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(document.current?.body == "Typed body")
+        #expect(unsaved.count == 0)
+    }
+
+    // MARK: After a copy
+
+    @Test func textTypedWhileASaveBecameACopyIsHeldAndNeverSentOnTheOldVersion() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        document.change(body: "Written elsewhere", tell: false)
+        document.pause = .milliseconds(300)
+        editor.bodyEdited("Mine")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 1 })
+        editor.bodyEdited("Mine and more")
+        await saving.value
+        #expect(document.copies["copy-1"]?.body == "Mine")
+
+        await editor.save()
+
+        #expect(document.saves.count == 1, "Nothing more goes to the item on the version its copy was made from.")
+        #expect(document.current?.body == "Written elsewhere")
+        #expect(editor.body == "Mine and more")
+        #expect(scratch.texts == ["Mine and more"])
+        let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") })
+        #expect(editor.unsentText(of: notice) == "Mine and more")
+        #expect(notice.file != nil)
+        #expect(await unsaved.flushAll().canProceed, "The text typed since is in a file the person was told of.")
+
+        editor.bodyEdited("Mine and more again")
+        await editor.save()
+        #expect(scratch.texts == ["Mine and more again"], "The newer file takes the place of this editor’s older one.")
+        #expect(await editor.flush(.body) == .kept)
+        #expect(document.saves.count == 1)
+
+        await editor.showItemText()
+        #expect(editor.body == "Written elsewhere")
+        #expect(page.shown.last == "Written elsewhere")
+        #expect(scratch.texts == ["Mine and more again"], "The text typed since stays in its file.")
+        editor.bodyEdited("Written elsewhere, and on")
+        await editor.save()
+        #expect(document.saves.last == .init(edit: DocumentEdit(body: "Written elsewhere, and on"), readAt: 2))
+        #expect(document.current?.body == "Written elsewhere, and on")
+    }
+
+    // MARK: Versions a save reports
+
+    @Test func aSaveRaisesTheBaseOnlyToTheVersionItMadeAndAChangeSeenMeanwhileIsShown() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.pause = .milliseconds(200)
+        document.otherWriterAfterSave = "Theirs"
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+
+        editor.bodyEdited("Mine")
+        await editor.save()
+
+        #expect(await eventually { editor.body == "Theirs" }, "The change made after the save is taken up.")
+        #expect(page.shown.last == "Theirs")
+        document.pause = nil
+        editor.bodyEdited("Theirs and more")
+        await editor.save()
+        #expect(document.saves.last == .init(edit: DocumentEdit(body: "Theirs and more"), readAt: 3))
+        #expect(document.copies.isEmpty)
+    }
+
+    @Test func aChangeElsewhereAfterASaveIsNeverSkippedOver() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("Mine")
+        await editor.save()
+        document.change(body: "Theirs", tell: false)
+
+        editor.bodyEdited("Mine, and more")
+        await editor.save()
+
+        #expect(document.saves.last == .init(edit: DocumentEdit(body: "Mine, and more"), readAt: 2))
+        #expect(document.current?.body == "Theirs")
+        #expect(document.copies.values.map(\.body) == ["Mine, and more"])
+    }
+}

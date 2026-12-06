@@ -1,7 +1,11 @@
+import Darwin
 import Foundation
 
-/// Keeps text the Marfa did not take in a file on this Mac, so the person can get it back if the window or the app goes
+/// Keeps text the Marfa did not take in files on this Mac, so the person can get it back if the window or the app goes
 /// before the text is saved.
+///
+/// Every rescue is a new file, named for the item and the time, and only the person's own account can read it. A file is
+/// removed only when its own text is saved; one rescue never replaces another.
 public struct TextRescue: Sendable {
     public let directory: URL
 
@@ -10,6 +14,9 @@ public struct TextRescue: Sendable {
     }
 
     /// The folder the app keeps unsaved text in, inside its Application Support folder.
+    ///
+    /// The App Store build is sandboxed with no access to the person's folders, so the files stay in the app's own
+    /// container, and the editor's notices show them in the Finder.
     public static func standard(fileManager: FileManager = .default) -> TextRescue {
         let base =
             fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -19,35 +26,107 @@ public struct TextRescue: Sendable {
                 path: "Unsaved Text", directoryHint: .isDirectory))
     }
 
-    /// Writes `text`, and gives the file's place, or `nil` when it could not be written.
+    /// Writes `text` to a new file, and gives its place, or `nil` when it could not be written.
     ///
-    /// A later call for the same item and part replaces the earlier file, so one file holds the latest text.
-    @discardableResult
-    public func keep(_ text: String, itemID: String, part: String) -> URL? {
-        let file = file(itemID: itemID, part: part)
+    /// - Parameters:
+    ///   - title: The item's title, which starts the file's name.
+    ///   - label: Which text it is, such as Title or Text.
+    ///   - date: The time in the file's name.
+    public func keep(_ text: String, title: String, label: String, at date: Date = .now) -> URL? {
+        guard prepareFolder() else { return nil }
+        let stem = "\(Self.clean(title)) (\(Self.clean(label))) \(Self.stamp(date))"
+        for attempt in 1...100 {
+            let name = attempt == 1 ? "\(stem).md" : "\(stem) \(attempt).md"
+            let file = directory.appending(path: name, directoryHint: .notDirectory)
+            switch Self.create(file, holding: Data(text.utf8)) {
+            case .written: return file
+            case .taken: continue
+            case .failed: return nil
+            }
+        }
+        return nil
+    }
+
+    /// Whether the file at `url` holds exactly `text`, byte for byte.
+    public func holds(_ url: URL, exactly text: String) -> Bool {
+        guard let data = try? Data(contentsOf: url) else { return false }
+        return data == Data(text.utf8)
+    }
+
+    /// Removes the file at `url`, once its text is saved. A file outside the folder is never removed.
+    public func release(_ url: URL) {
+        guard url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func prepareFolder() -> Bool {
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory) {
+            return isDirectory.boolValue
+        }
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try Data(text.utf8).write(to: file, options: .atomic)
-            return file
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            return true
         } catch {
-            return nil
+            return false
         }
     }
 
-    /// Removes the file for `itemID` and `part`, once its text is saved.
-    ///
-    /// Nothing happens when there is none.
-    public func release(itemID: String, part: String) {
-        try? FileManager.default.removeItem(at: file(itemID: itemID, part: part))
+    private enum Creation {
+        case written
+        case taken
+        case failed
     }
 
-    /// The text kept for `itemID` and `part`, if any.
-    public func kept(itemID: String, part: String) -> String? {
-        try? String(contentsOf: file(itemID: itemID, part: part), encoding: .utf8)
+    /// Makes a file no one else can read, never opening one that is already there.
+    private static func create(_ file: URL, holding data: Data) -> Creation {
+        let descriptor = open(file.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { return errno == EEXIST ? .taken : .failed }
+        let written = fchmod(descriptor, 0o600) == 0 && write(data, to: descriptor) && fsync(descriptor) == 0
+        let closed = close(descriptor) == 0
+        guard written, closed else {
+            unlink(file.path)
+            return .failed
+        }
+        return .written
     }
 
-    private func file(itemID: String, part: String) -> URL {
-        let name = "\(itemID) \(part)".replacing("/", with: "_").replacing(":", with: "_")
-        return directory.appending(path: "\(name).md", directoryHint: .notDirectory)
+    private static func write(_ data: Data, to descriptor: Int32) -> Bool {
+        data.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return true }
+            var offset = 0
+            while offset < buffer.count {
+                let count = Darwin.write(descriptor, base + offset, buffer.count - offset)
+                if count < 0, errno == EINTR { continue }
+                guard count > 0 else { return false }
+                offset += count
+            }
+            return true
+        }
+    }
+
+    /// A name the Finder shows as typed, that cannot leave the folder or hide.
+    private static func clean(_ text: String) -> String {
+        var cleaned = String(
+            String.UnicodeScalarView(
+                text.unicodeScalars.map { scalar -> Unicode.Scalar in
+                    if scalar == "/" || scalar == ":" { return "-" }
+                    if scalar.properties.generalCategory == .control || scalar.properties.isWhitespace { return " " }
+                    return scalar
+                }))
+        cleaned = cleaned.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        cleaned = String(cleaned.drop { $0 == "." || $0 == " " })
+        while cleaned.utf8.count > 100 { cleaned.removeLast() }
+        cleaned = cleaned.trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? String(localized: "Untitled", bundle: .module) : cleaned
+    }
+
+    private static func stamp(_ date: Date) -> String {
+        let style = Date.VerbatimFormatStyle(
+            format:
+                "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)",
+            timeZone: .current, calendar: Calendar(identifier: .gregorian))
+        return date.formatted(style)
     }
 }

@@ -42,16 +42,25 @@ public enum LinkAnswer: Hashable, Sendable {
 
 /// Answers the editor's questions about links, so the editor never reaches the Marfa itself.
 ///
-/// The app supplies one that reads the working copy. The editor asks it which titles to offer after `[[`, and what a
-/// link names where it stands in an item.
+/// The app supplies one that reads the working copy. The editor asks it which titles to offer after `[[`, and what the
+/// links in an item name where they stand.
 public protocol ItemLinkSource: Sendable {
     /// The titles that answer what the person has typed after `[[` in item `itemID`, best first. Each is one the link
     /// `[[title]]` names that item alone by.
     func titles(matching query: String, in itemID: String) async -> [String]
 
-    /// What `link` names, where it stands in item `itemID`. The answer to a link the source cannot read is
-    /// ``LinkAnswer/choices(_:)`` with no items, so the editor assumes nothing about it.
-    func answer(for link: AuthoredLink, in itemID: String) async -> LinkAnswer
+    /// What each of `links` names, where it stands in item `itemID`, in the order asked.
+    ///
+    /// The answer to a link the source cannot read is ``LinkAnswer/choices(_:)`` with no items, so the editor assumes
+    /// nothing about it.
+    func answers(for links: [AuthoredLink], in itemID: String) async -> [LinkAnswer]
+}
+
+extension ItemLinkSource {
+    /// What `link` names, where it stands in item `itemID`.
+    public func answer(for link: AuthoredLink, in itemID: String) async -> LinkAnswer {
+        await answers(for: [link], in: itemID).first ?? .choices([])
+    }
 }
 
 /// A source that knows no items, for an editor shown with no link lookup.
@@ -60,5 +69,7 @@ public struct NoLinks: ItemLinkSource {
 
     public func titles(matching query: String, in itemID: String) async -> [String] { [] }
 
-    public func answer(for link: AuthoredLink, in itemID: String) async -> LinkAnswer { .choices([]) }
+    public func answers(for links: [AuthoredLink], in itemID: String) async -> [LinkAnswer] {
+        links.map { _ in .choices([]) }
+    }
 }

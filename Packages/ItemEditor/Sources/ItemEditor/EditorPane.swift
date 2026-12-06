@@ -70,6 +70,7 @@ private struct EditorContent: View {
                 editor
             }
         }
+        .background { WindowReader { model.windowChanged($0) } }
         .task { await watchForeground() }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
@@ -144,9 +145,19 @@ private struct EditorContent: View {
                         NSPasteboard.general.setString(text, forType: .string)
                     }
                 }
+                if let file = notice.file {
+                    Button(String(localized: "Show in Finder", bundle: .module)) {
+                        NSWorkspace.shared.activateFileViewerSelecting([file])
+                    }
+                }
                 if case .keptAsCopy(let copy) = notice.kind {
                     Button(String(localized: "Open the Copy", bundle: .module)) {
                         model.open(LinkedItem(id: copy, title: ""))
+                    }
+                    if model.session.holdsTextOfACopy {
+                        Button(String(localized: "Show the Item’s Text", bundle: .module)) {
+                            Task { await model.session.showItemText() }
+                        }
                     }
                 }
                 Button(String(localized: "Dismiss", bundle: .module)) { model.session.dismiss(notice) }

@@ -5,6 +5,11 @@ struct PageLink: Hashable, Sendable {
     var raw: String
     var target: String
 
+    init(raw: String, target: String) {
+        self.raw = raw
+        self.target = target
+    }
+
     init?(page body: [String: Any]) {
         guard let raw = body["raw"] as? String, let target = body["target"] as? String else { return nil }
         self.raw = raw

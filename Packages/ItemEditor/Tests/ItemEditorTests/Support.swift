@@ -30,6 +30,8 @@ final class FakeDocument: ItemDocument, Sendable {
         var copies: [String: DocumentEdit] = [:]
         var answer = Answer.server
         var sizeLimit: Int?
+        var pause: Duration?
+        var otherWriterAfterSave: String?
         var updates: [AsyncStream<ItemText>.Continuation] = []
         var settlements: [AsyncStream<SaveSettlement>.Continuation] = []
         var deleted = false
@@ -62,6 +64,18 @@ final class FakeDocument: ItemDocument, Sendable {
     var sizeLimit: Int? {
         get { state.withLock { $0.sizeLimit } }
         set { state.withLock { $0.sizeLimit = newValue } }
+    }
+
+    /// How long a save takes to answer, after the Marfa has taken it.
+    var pause: Duration? {
+        get { state.withLock { $0.pause } }
+        set { state.withLock { $0.pause = newValue } }
+    }
+
+    /// A body another writer saves just after the next save that applies, before that save answers.
+    var otherWriterAfterSave: String? {
+        get { state.withLock { $0.otherWriterAfterSave } }
+        set { state.withLock { $0.otherWriterAfterSave = newValue } }
     }
 
     func read() async throws -> ItemText? {
@@ -116,11 +130,22 @@ final class FakeDocument: ItemDocument, Sendable {
                 return .applied(item)
             }
         }
+        let pause = self.pause
         switch step {
-        case .answered(let outcome): return outcome
+        case .answered(let outcome):
+            if let pause { try? await Task.sleep(for: pause) }
+            return outcome
         case .failed: throw Failure()
         case .applied(let item):
             send(item)
+            if let other = state.withLock({ state -> String? in
+                defer { state.otherWriterAfterSave = nil }
+                return state.otherWriterAfterSave
+            }) {
+                change(body: other)
+            }
+            if let pause { try? await Task.sleep(for: pause) }
+            // The version this write made, which a later change does not move.
             return .saved(version: item.version)
         }
     }
@@ -158,8 +183,15 @@ final class FakeDocument: ItemDocument, Sendable {
 final class FakePage: EditorPageDriving {
     var shown: [String] = []
     var held = PageHandOver.nothing
+    /// The number of the latest showing, which the page's reports carry.
+    private(set) var generation = 0
 
-    func show(_ markdown: String) { shown.append(markdown) }
+    func show(_ markdown: String) -> Int {
+        shown.append(markdown)
+        generation += 1
+        return generation
+    }
+
     func handOver() async -> PageHandOver { held }
 }
 
@@ -167,6 +199,25 @@ final class FakePage: EditorPageDriving {
 struct Scratch {
     let directory = FileManager.default.temporaryDirectory.appending(path: "ItemEditorTests \(UUID().uuidString)")
     var rescue: TextRescue { TextRescue(directory: directory) }
+
+    /// A rescue that cannot write, since its folder would be inside a file.
+    var blocked: TextRescue {
+        let file = directory.appending(path: "a file")
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: file.path, contents: Data())
+        return TextRescue(directory: file.appending(path: "Unsaved Text"))
+    }
+
+    /// The files in the folder, by name.
+    var files: [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.sorted().map { directory.appending(path: $0) }
+    }
+
+    /// The text of every file in the folder.
+    var texts: [String] {
+        files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.sorted()
+    }
 
     func remove() {
         try? FileManager.default.removeItem(at: directory)
@@ -196,9 +247,8 @@ func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> 
 @MainActor
 func session(
     _ document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue,
-    presence: AsyncStream<ItemPresence>? = nil, settlementWait: Duration = .milliseconds(200)
+    presence: AsyncStream<ItemPresence>? = nil
 ) -> EditorSession {
     EditorSession(
-        document: document, unsavedText: unsavedText, rescue: rescue, presence: presence, saveDelay: .seconds(3600),
-        settlementWait: settlementWait)
+        document: document, unsavedText: unsavedText, rescue: rescue, presence: presence, saveDelay: .seconds(3600))
 }
