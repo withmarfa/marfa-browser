@@ -1,5 +1,4 @@
 import BrowserCore
-import BrowserDesign
 import SwiftUI
 
 /// The browser's window: the sidebar, the lists and the item structure.
@@ -28,6 +27,3 @@ public struct BrowserShellView: View {
 
 /// What the shell offers beyond the foundation.
 public enum BrowserShell {}
-
-/// The design system's shared words, which the shell's own `Words` would otherwise hide.
-typealias DesignWords = BrowserDesign.Words
