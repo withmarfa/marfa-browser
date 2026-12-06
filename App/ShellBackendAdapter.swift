@@ -45,6 +45,8 @@ struct CopyServerItems: ServerItems {
 final class MarfaShellBackend: ShellBackend {
     /// The most items one preview names, which Marfa allows.
     static let mostPreviewed = 20
+    /// The most items one page of the bin holds, which Marfa allows.
+    private static let binPage = 100
 
     let instanceID: String
     private let address: URL
@@ -113,6 +115,7 @@ final class MarfaShellBackend: ShellBackend {
     // MARK: ItemActions
 
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
+        if action == .purge { return await purge(ids) }
         var failures: [BatchResult.Failure] = []
         for id in ids {
             do {
@@ -133,23 +136,26 @@ final class MarfaShellBackend: ShellBackend {
         case .unarchive: _ = try await copy.items.transition(id, to: .active)
         case .moveToBin: _ = try await copy.items.delete(id)
         case .restore: _ = try await copy.items.restore(id)
-        case .purge: try await copy.items.purge(id)
+        case .purge: try await server.purge(id, version: nil)
         case .addTag(let name): _ = try await copy.tags.add(name, to: id)
         case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
         }
     }
 
     func deletePreview(of ids: [String]) async throws -> DeletePreview {
+        let chunks = Self.previewChunks(of: ids)
+        var plans: [TrashPreview] = []
+        for chunk in chunks { plans.append(try await server.previewTrash(ids: chunk)) }
+        return DeletePreview(named: chunks.flatMap { $0 }, plans: plans)
+    }
+
+    /// The IDs to preview, each once and in the order given, in groups one preview can name.
+    static func previewChunks(of ids: [String]) -> [[String]] {
         var seen: Set<String> = []
         let named = ids.filter { seen.insert($0).inserted }
-        var plans: [TrashPreview] = []
-        var start = 0
-        while start < named.count {
-            let end = min(start + Self.mostPreviewed, named.count)
-            plans.append(try await server.previewTrash(ids: Array(named[start..<end])))
-            start = end
+        return stride(from: 0, to: named.count, by: mostPreviewed).map {
+            Array(named[$0..<min($0 + mostPreviewed, named.count)])
         }
-        return DeletePreview(named: named, plans: plans)
     }
 
     /// Moves to the Bin what each of the package's previews showed, all of a preview or none of it.
@@ -175,20 +181,66 @@ final class MarfaShellBackend: ShellBackend {
         return BatchResult(failures: failures)
     }
 
+    /// Deletes items in the Bin for good.
+    ///
+    /// The copy purges an item it holds at the version it holds. The Bin is the server's, and can hold an item the copy
+    /// does not, which can only be purged at the version the server gives. Those are looked for in the server's bin, a
+    /// page at a time, and the reading stops when each is found.
+    private func purge(_ ids: [String]) async -> BatchResult {
+        var failed: [String: String] = [:]
+        var notHeld: Set<String> = []
+        for id in ids {
+            do {
+                try await server.purge(id, version: nil)
+            } catch MarfaError.notFound(code: "not_held", _, _) {
+                notHeld.insert(id)
+            } catch {
+                failed[id] = Self.reason(error)
+            }
+        }
+
+        var cursor: String?
+        while !notHeld.isEmpty {
+            let page: BinPage
+            do {
+                page = try await server.bin(after: cursor, limit: Self.binPage)
+            } catch {
+                for id in notHeld { failed[id] = Self.reason(error) }
+                notHeld = []
+                break
+            }
+            for item in page.items where notHeld.remove(item.id) != nil {
+                do {
+                    try await server.purge(item.id, version: item.version)
+                } catch {
+                    failed[item.id] = Self.reason(error)
+                }
+            }
+            guard let next = page.nextCursor else { break }
+            cursor = next
+        }
+        for id in notHeld { failed[id] = String(localized: "The item is no longer in the Bin.") }
+        return BatchResult(failures: ids.compactMap { id in failed[id].map { .init(id: id, reason: $0) } })
+    }
+
+    /// Deletes everything in the server's bin for good, at the version the server gives for each item.
+    ///
+    /// The copy's own version would do only for the items the copy holds, and the Bin holds every item that was deleted,
+    /// whatever part of the Marfa the copy keeps.
     func emptyBin() async -> BatchResult {
         var failures: [BatchResult.Failure] = []
         var cursor: String?
         repeat {
             let page: BinPage
             do {
-                page = try await copy.items.bin(after: cursor, limit: 100)
+                page = try await server.bin(after: cursor, limit: Self.binPage)
             } catch {
                 failures.append(.init(id: "", reason: Self.reason(error)))
                 break
             }
             for item in page.items {
                 do {
-                    try await copy.items.purge(item.id)
+                    try await server.purge(item.id, version: item.version)
                 } catch {
                     failures.append(.init(id: item.id, reason: Self.reason(error)))
                 }
