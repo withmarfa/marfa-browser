@@ -48,7 +48,8 @@ struct EditorPane: View {
         let paths = files.map(\.path).joined(separator: "\n")
         var message = start + " " + String(localized: "It’s in:", bundle: .module) + "\n" + paths
         if rest {
-            message += "\n"
+            message +=
+                "\n"
                 + String(
                     localized: "If you close the window, the rest goes to a file, and you’re told where.",
                     bundle: .module)

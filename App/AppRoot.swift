@@ -32,8 +32,10 @@ final class AppRoot {
     let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
     /// Runs the sign-out, and stops one that is asking before a quit or a disconnect saves the text fields.
     @ObservationIgnored private(set) lazy var signOuts = SignOutRunner(prompt: signOutPrompt)
-    /// Text an editor could not save as its window closed, which the window active last shows at once, or an alert of
-    /// its own when no window is open. A report not yet read makes a quit or a sign-out ask.
+    /// The reports of text an editor could not save as its window closed.
+    ///
+    /// The window active last shows each at once, or an alert of its own when no window is open. A report not yet read
+    /// makes a quit or a sign-out ask.
     let editorReports: UnkeptTextReports
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits or signs out.
