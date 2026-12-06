@@ -29,4 +29,4 @@ case "${1:-}" in
     ;;
 esac
 
-swift format lint --strict --configuration "${configuration}" -r App Packages Scripts/release/*.swift
+swift format lint --strict --configuration "${configuration}" -r App AppTests Packages Scripts/release/*.swift

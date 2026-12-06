@@ -1,0 +1,260 @@
+import BrowserCore
+import Foundation
+import Observation
+
+import enum Marfa.Completeness
+import enum Marfa.CopyConnection
+import enum Marfa.ItemState
+import enum Marfa.MarfaError
+import struct Marfa.SearchExcerpt
+import enum Marfa.Tier
+
+@testable import BrowserShell
+
+/// A listing over rows in memory that counts what the shell asks of it.
+@MainActor
+@Observable
+final class FakeListing: ItemListing {
+    var query: ItemQuery
+    var rows: [ItemRow]
+    /// A count to report in place of the rows', for a list too long to build.
+    var fixedCount: Int?
+    var completeness: Completeness = .complete
+    var isLoading = false
+    var error: (any Error)?
+    var connection: CopyConnection = .following
+
+    @ObservationIgnored private(set) var rowReads: Set<Int> = []
+    @ObservationIgnored private(set) var prefetched: [Range<Int>] = []
+    @ObservationIgnored private(set) var queries: [ItemQuery] = []
+
+    init(query: ItemQuery = ItemQuery(), rows: [ItemRow] = []) {
+        self.query = query
+        self.rows = rows
+    }
+
+    var count: Int { fixedCount ?? rows.count }
+
+    func id(at index: Int) -> String? {
+        if fixedCount != nil { return (0..<count).contains(index) ? "id-\(index)" : nil }
+        return rows.indices.contains(index) ? rows[index].id : nil
+    }
+
+    /// Whether the rows are read.
+    ///
+    /// While `false` the listing knows its IDs and holds no row, as while it reads again.
+    var rowsAreRead = true
+
+    func row(at index: Int) -> ItemRow? {
+        guard rowsAreRead, rows.indices.contains(index) else { return nil }
+        rowReads.insert(index)
+        return rows[index]
+    }
+
+    func prefetch(_ visible: Range<Int>) { prefetched.append(visible) }
+
+    func change(to query: ItemQuery) {
+        queries.append(query)
+        self.query = query
+    }
+
+    func refresh() async {}
+}
+
+/// A source that makes a ``FakeListing`` for each query and keeps it, so a test reaches the listing the shell made.
+@MainActor
+final class FakeSource: ItemListingSource {
+    private(set) var made: [FakeListing] = []
+    /// Every row the Marfa holds.
+    ///
+    /// A listing for one item holds that item's row when it is here.
+    var world: [ItemRow] = []
+    /// A count to give the listing of the list shown, for a test of a long list.
+    var longList: Int?
+
+    func listing(for query: ItemQuery) -> any ItemListing {
+        let listing = FakeListing(query: query, rows: rows(for: query))
+        if let longList, query.filters.filter == nil, query.filters.tier == nil, query.filters.types == nil {
+            listing.fixedCount = longList
+        }
+        made.append(listing)
+        return listing
+    }
+
+    /// The rows an item query selects: the world's rows named in its filter, or all of them.
+    private func rows(for query: ItemQuery) -> [ItemRow] {
+        guard let filter = query.filters.filter else {
+            let states = query.filters.states ?? [.active]
+            return world.filter { states.contains($0.state) }
+        }
+        return world.filter { filter.contains("\"\($0.id)\"") }
+    }
+
+    /// The listing the shell made for the item with this ID.
+    func itemListing(_ id: String) -> FakeListing? {
+        made.last { $0.query.filters.filter == "id eq \"\(id)\"" }
+    }
+}
+
+/// A backend that records what the shell asks of it.
+@MainActor
+final class FakeBackend: ShellBackend {
+    var instanceID = "instance-a"
+    var typeList: [TypeEntry] = [
+        TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        TypeEntry(id: "core.file", label: "File", plural: "Files", isFile: true),
+    ]
+    var applied: [(ItemAction, [String])] = []
+    var failing: Set<String> = []
+    var fileURL: URL?
+    var added: [URL] = []
+    var searched: [String] = []
+    var created: [String] = []
+
+    func types() async -> [TypeEntry] { typeList }
+    func views() async -> [NamedItem] { [] }
+    func query(forView id: String) async -> ItemQuery? { nil }
+    func tags() async -> [TagUse] { [] }
+    func webURL(of itemID: String) -> URL? { nil }
+
+    func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
+        applied.append((action, ids))
+        return BatchResult(failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") })
+    }
+
+    /// What goes to the Bin with any items named, as the server would list it.
+    var takenWithDelete: [DeletePreview.Taken] = []
+    /// What asking the server what a delete takes throws.
+    var previewError: (any Error)?
+    /// The items the server says cannot be deleted, with why.
+    var refusedOnPreview: [String: String] = [:]
+    /// A gate each preview waits at before it reads, for a test of a second request made while the first is read.
+    var previewGate: AsyncStream<Void>?
+    /// A gate a long preview or delete waits at after its first request.
+    var groupGate: AsyncStream<Void>?
+    /// How many items one request names, as the server allows.
+    var groupSize = 20
+    private(set) var previewed: [[String]] = []
+    private(set) var deleted: [DeletePreview] = []
+
+    private func groups(_ ids: [String]) -> [[String]] {
+        stride(from: 0, to: ids.count, by: groupSize).map { Array(ids[$0..<min($0 + groupSize, ids.count)]) }
+    }
+
+    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
+        previewed.append(ids)
+        if let previewGate { for await _ in previewGate { break } }
+        if let previewError { throw previewError }
+        let named = ids.filter { refusedOnPreview[$0] == nil }
+        var read = 0
+        for (index, group) in groups(named).enumerated() {
+            try Task.checkCancellation()
+            read += group.count
+            progress(read)
+            if index == 0, let groupGate { for await _ in groupGate { break } }
+        }
+        return DeletePreview(
+            named: named, taken: takenWithDelete,
+            plans: groups(named).map { DeletePlan(entries: $0.map { .init(id: $0, type: "core.note") }) },
+            refused: ids.compactMap { id in refusedOnPreview[id].map { .init(id: id, reason: $0) } })
+    }
+
+    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
+        deleted.append(preview)
+        var failures: [BatchResult.Failure] = []
+        var done = 0
+        for (index, group) in groups(preview.named).enumerated() {
+            if Task.isCancelled {
+                failures += group.map { .init(id: $0, reason: "Stopped.") }
+                continue
+            }
+            failures += group.filter(failing.contains).map { .init(id: $0, reason: "No.") }
+            done += group.count
+            progress(done)
+            if index == 0, let groupGate { for await _ in groupGate { break } }
+        }
+        return BatchResult(failures: failures)
+    }
+
+    /// The items the Bin no longer holds, with why.
+    var refusedOnPurgePlan: [String: String] = [:]
+    private(set) var purgePlanned: [[String]] = []
+    private(set) var purged: [PurgePlan] = []
+
+    func purgePlan(of ids: [String]) async -> PurgePlan {
+        purgePlanned.append(ids)
+        return PurgePlan(
+            items: ids.filter { refusedOnPurgePlan[$0] == nil }.map { .init(id: $0, version: 1) },
+            refused: ids.compactMap { id in refusedOnPurgePlan[id].map { .init(id: id, reason: $0) } })
+    }
+
+    func purge(_ plan: PurgePlan) async -> BatchResult {
+        purged.append(plan)
+        return BatchResult(failures: plan.items.map(\.id).filter(failing.contains).map { .init(id: $0, reason: "No.") })
+    }
+
+    func emptyBin() async -> BatchResult { BatchResult() }
+
+    func createItem(type: String, tier: Tier) async throws -> String {
+        created.append(type)
+        return "made-\(created.count)"
+    }
+
+    func addFile(_ file: URL) async throws -> String {
+        added.append(file)
+        return "file-\(added.count)"
+    }
+
+    func search(_ text: String, limit: Int) async throws -> [FoundItem] {
+        searched.append(text)
+        return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
+    }
+
+    func fileCopy(of itemID: String) async throws -> URL? { fileURL }
+}
+
+struct NoDocuments: ItemDocumentSource {
+    func document(for id: String) -> any ItemDocument { fatalError("The shell reads no document.") }
+}
+
+/// What a test of the model needs: the model and the doubles under it.
+@MainActor
+struct Rig {
+    let model: ShellModel
+    let source: FakeSource
+    let backend: FakeBackend
+    let hub: NavigationHub
+    let preferences: AppPreferences
+    let defaults: UserDefaults
+
+    init(
+        world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil
+    ) {
+        let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
+        self.defaults = defaults
+        source = FakeSource()
+        source.world = world
+        backend = FakeBackend()
+        backend.instanceID = instance
+        hub = NavigationHub(place: place)
+        preferences = AppPreferences(defaults: defaults)
+        let services = BrowserServices(
+            listings: source, documents: NoDocuments(), unsavedText: UnsavedText(), navigation: hub,
+            preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
+            panes: PaneProviders())
+        model = ShellModel(services: services, backend: backend, defaults: defaults)
+    }
+}
+
+extension ItemRow {
+    static func make(
+        _ id: String, title: String? = nil, type: String = "core.note", tier: Tier? = .library,
+        state: ItemState = .active,
+        updated: Date = Date(timeIntervalSince1970: 1_000_000)
+    ) -> ItemRow {
+        ItemRow(
+            id: id, title: title ?? "Item \(id)", type: type, tier: tier, state: state, sourceName: nil,
+            created: updated,
+            updated: updated, occurred: updated)
+    }
+}

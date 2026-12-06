@@ -1,0 +1,376 @@
+import BrowserCore
+import Foundation
+import Marfa
+import SwiftUI
+import Testing
+
+@testable import BrowserShell
+
+@MainActor
+struct DeleteTests {
+    private func selected(_ world: [ItemRow] = [.make("a"), .make("b")]) -> Rig {
+        let rig = Rig(world: world)
+        rig.model.sync()
+        rig.model.click(0, command: false, shift: false)
+        return rig
+    }
+
+    /// Waits for a delete running in its own task to reach a state, for at most two seconds.
+    private func until(_ reached: () -> Bool) async throws {
+        for _ in 0..<200 where !reached() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(reached())
+    }
+
+    @Test func aDeleteThatTakesNothingElseGoesAheadAndOffersToUndoIt() async {
+        let rig = selected()
+        await rig.model.prepareDelete(["a"])
+        #expect(rig.backend.previewed == [["a"]])
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+        #expect(rig.model.notice?.undo?.action == .restore)
+        #expect(rig.model.notice?.undo?.ids == ["a"])
+        #expect(rig.model.selection.isEmpty)
+    }
+
+    @Test func aDeleteThatTakesOtherItemsShowsThemAndWaitsForTheAnswer() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [
+            .init(id: "c1", type: "core.note"), .init(id: "c2", type: "core.note"), .init(id: "f1", type: "core.file"),
+        ]
+        await rig.model.loadCatalog()
+        await rig.model.prepareDelete(["a"])
+
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .moveToBin)
+        #expect(asked.preview?.othersCount == 3)
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(rig.backend.applied.isEmpty)
+        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        #expect(message.contains("2 Notes"))
+        #expect(message.contains("1 File"))
+
+        await rig.model.confirm(asked)
+        #expect(rig.backend.deleted.first?.taken.count == 3)
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.notice?.undo?.action == .restore)
+    }
+
+    @Test func aDeleteTheServerCannotPreviewSaysSoAndAsksFirst() async throws {
+        let rig = selected()
+        rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
+        await rig.model.prepareDelete(["a", "b"])
+
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .moveToBin)
+        #expect(asked.preview == nil)
+        #expect(rig.backend.applied.isEmpty)
+        #expect(Words.confirmMessage(asked, names: rig.model.typeNames).contains("can’t be shown"))
+
+        await rig.model.confirm(asked)
+        #expect(rig.backend.applied.first?.0 == .moveToBin)
+        #expect(rig.backend.applied.first?.1 == ["a", "b"])
+        #expect(rig.backend.deleted.isEmpty)
+    }
+
+    @Test func aPreviewRefusedForAnyOtherReasonSaysWhyAndDeletesNothing() async throws {
+        let rig = selected()
+        rig.backend.previewError = MarfaError.forbidden(
+            code: "type_not_permitted", message: "The key may not delete notes.", server: nil)
+        await rig.model.prepareDelete(["a", "b"])
+
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.backend.deleted.isEmpty)
+        let notice = try #require(rig.model.notice)
+        #expect(notice.kind == .problem)
+        #expect(notice.text.contains("The key may not delete notes."))
+        #expect(!notice.text.contains("can’t be reached"))
+    }
+
+    @Test func anItemThatCanNoLongerBeDeletedIsNamedAndTheRestGo() async throws {
+        let rig = selected()
+        rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
+        await rig.model.prepareDelete(["a", "b"])
+
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+        #expect(rig.backend.applied.isEmpty)
+        let notice = try #require(rig.model.notice)
+        #expect(notice.kind == .problem)
+        #expect(notice.text.contains("1 of 2"))
+        #expect(notice.text.contains("The item is no longer here."))
+    }
+
+    @Test func aQuestionAboutADeleteSaysWhichItemsCannotBeDeleted() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
+        rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
+        await rig.model.prepareDelete(["a", "b"])
+
+        let asked = try #require(rig.model.confirmation)
+        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        #expect(message.contains("1 of the items can’t be deleted. The item is no longer here."))
+    }
+
+    @Test func deletingForGoodAnItemTheBinNoLongerHoldsSaysSoWithoutAsking() async throws {
+        let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
+        rig.backend.refusedOnPurgePlan = ["a": "The item is no longer in the Bin."]
+        await rig.model.preparePurge(["a"])
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.purged.isEmpty)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text == "The item is no longer in the Bin.")
+    }
+
+    @Test func deletingForGoodNamesTheItemsTheBinNoLongerHoldsInTheQuestion() async throws {
+        let rig = Rig(world: [ItemRow.make("a", state: .trashed), ItemRow.make("b", state: .trashed)], place: .bin)
+        rig.backend.refusedOnPurgePlan = ["b": "The item is no longer in the Bin."]
+        await rig.model.preparePurge(["a", "b"])
+
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.ids == ["a"])
+        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        #expect(
+            message
+                == "The item is deleted for good. 1 of the items can’t be deleted. The item is no longer in the Bin. This cannot be undone."
+        )
+    }
+
+    @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {
+        let rig = selected()
+        rig.source.made.first?.connection = .offline(.canceled(message: "test"))
+        await rig.model.prepareDelete(["a"])
+        #expect(rig.backend.previewed.isEmpty)
+        #expect(try #require(rig.model.confirmation).preview == nil)
+    }
+
+    @Test func aSecondDeleteWhileTheFirstIsReadOrAskedDoesNothing() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.previewGate = gate
+
+        rig.model.perform(.moveToBin)
+        rig.model.perform(.moveToBin)
+        try await Task.sleep(for: .milliseconds(30))
+        rig.model.perform(.moveToBin)
+        open.yield()
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.backend.previewed.count == 1)
+        let asked = try #require(rig.model.confirmation)
+        rig.model.perform(.moveToBin)
+        #expect(rig.model.confirmation?.id == asked.id)
+        #expect(rig.backend.previewed.count == 1)
+    }
+
+    @Test func aFailedDeleteSaysWhyAndKeepsTheSelection() async {
+        let rig = selected()
+        rig.backend.failing = ["a"]
+        await rig.model.prepareDelete(["a"])
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.selection.ids == ["a"])
+    }
+
+    @Test func aLongDeleteShowsHowFarItHasGotAndAsksFirstEvenWhenNothingElseGoes() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+
+        rig.model.requestDelete(ids)
+        try await until { rig.model.deleteProgress != nil }
+        #expect(rig.model.deleteProgress == .init(stage: .reading, done: 20, total: 50))
+        rig.model.requestDelete(ids)
+        open.yield()
+        try await until { rig.model.confirmation != nil }
+
+        #expect(rig.backend.previewed.count == 1)
+        #expect(rig.model.deleteProgress == nil)
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.preview?.othersCount == 0)
+        #expect(Words.confirmMessage(asked, names: rig.model.typeNames).contains("Nothing else goes"))
+        #expect(rig.backend.deleted.isEmpty)
+
+        let (deleteGate, openDelete) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = deleteGate
+        let confirming = Task { await rig.model.confirm(asked) }
+        try await until { rig.model.deleteProgress != nil }
+        #expect(rig.model.deleteProgress == .init(stage: .deleting, done: 20, total: 50))
+        openDelete.yield()
+        await confirming.value
+        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.notice?.undo?.ids.count == 50)
+    }
+
+    @Test func theQuestionAfterALongDeleteWaitsForTheProgressSheetToGo() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+
+        rig.model.requestDelete(ids)
+        try await until { rig.model.deleteProgress != nil }
+        rig.model.progressSheetAppeared()
+        open.yield()
+        try await until { rig.model.deleteProgress == nil }
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.model.confirmation == nil)
+        rig.model.progressSheetDismissed()
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .moveToBin)
+        #expect(asked.preview?.othersCount == 0)
+        rig.model.progressSheetDismissed()
+        #expect(rig.model.confirmation?.id == asked.id)
+    }
+
+    @Test func aQuestionThatNeverReachedTheScreenDoesNotStopTheNextDelete() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
+        var clock = Date(timeIntervalSince1970: 1_000)
+        rig.model.now = { clock }
+
+        rig.model.requestDelete(["a"])
+        try await until { rig.model.confirmation != nil }
+        let stale = try #require(rig.model.confirmation)
+
+        rig.model.requestDelete(["a"])
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(rig.model.confirmation?.id == stale.id)
+        #expect(rig.backend.previewed.count == 1)
+
+        clock.addTimeInterval(ShellModel.questionGrace + 1)
+        rig.model.requestDelete(["a"])
+        try await until { rig.backend.previewed.count == 2 }
+        try await until { rig.model.confirmation?.id != stale.id }
+        #expect(rig.model.confirmation?.kind == .moveToBin)
+    }
+
+    @Test func aQuestionHeldBackForASheetThatNeverShowedStillComesUp() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        await rig.model.prepareDelete(ids)
+        #expect(rig.model.confirmation != nil)
+        #expect(rig.model.deleteProgress == nil)
+    }
+
+    @Test func stoppingWhileWhatGoesIsReadDeletesNothingAndAsksNothing() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+
+        rig.model.requestDelete(ids)
+        try await until { rig.model.deleteProgress != nil }
+        rig.model.cancelDelete()
+        open.yield()
+        try await until { rig.model.deleteProgress == nil }
+
+        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.notice == nil)
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(rig.backend.applied.isEmpty)
+    }
+
+    @Test func stoppingADeleteKeepsWhatItDidNotReachAndSaysSo() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        await rig.model.prepareDelete(ids)
+        let asked = try #require(rig.model.confirmation)
+
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+        let confirming = Task { await rig.model.confirm(asked) }
+        try await until { rig.model.deleteProgress != nil }
+        rig.model.cancelDelete()
+        open.yield()
+        await confirming.value
+
+        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text.contains("30 of 50") == true)
+    }
+
+    @Test func aPreviewTheServerCutShortSaysHowManyGoWithoutNamingThem() {
+        let cut = DeletePreview(named: ["a"], taken: [], takenIsWhole: false, othersCount: 250)
+        let asked = ShellModel.Confirmation(kind: .moveToBin, ids: ["a"], preview: cut)
+        #expect(Words.confirmMessage(asked, names: TypeNames()).contains("250 other items"))
+
+        let most = DeletePreview(named: ["a", "b"], takenIsWhole: false, othersCount: 40, countIsExact: false)
+        let askedMost = ShellModel.Confirmation(kind: .moveToBin, ids: ["a", "b"], preview: most)
+        #expect(Words.confirmMessage(askedMost, names: TypeNames()).contains("Up to 40 other items"))
+    }
+}
+
+struct DeletePreviewSumTests {
+    private func taken(_ ids: String...) -> [DeletePreview.Taken] { ids.map { .init(id: $0, type: "core.note") } }
+
+    private func plan(_ named: [String], takes: [DeletePreview.Taken], count: Int, cut: Bool = false) -> DeletePlan {
+        var entries = named.map { DeletePlan.Entry(id: $0, type: "core.note") }
+        entries[0].takes = takes
+        entries[0].isCut = cut
+        return DeletePlan(entries: entries, count: count)
+    }
+
+    @Test func anItemTwoNamedItemsShareIsListedOnceAndANamedItemIsNeverAmongTheOthers() {
+        let sum = DeletePreview(
+            named: ["a", "b", "c"],
+            plans: [
+                plan(["a", "b"], takes: taken("x", "y", "x"), count: 4),
+                plan(["c"], takes: taken("y", "z", "a"), count: 4),
+            ])
+        #expect(sum.taken.map(\.id) == ["x", "y", "z"])
+        #expect(sum.othersCount == 3)
+        #expect(sum.takenIsWhole)
+        #expect(sum.countIsExact)
+    }
+
+    @Test func onePreviewCutShortStillCountsExactly() {
+        let sum = DeletePreview(named: ["a"], plans: [plan(["a"], takes: taken("x", "y"), count: 251, cut: true)])
+        #expect(sum.othersCount == 250)
+        #expect(!sum.takenIsWhole)
+        #expect(sum.countIsExact)
+    }
+
+    @Test func severalPreviewsWithOneCutShortGiveTheMostThereCanBe() {
+        let sum = DeletePreview(
+            named: ["a", "b"],
+            plans: [plan(["a"], takes: taken("x"), count: 201, cut: true), plan(["b"], takes: taken("x"), count: 2)])
+        #expect(sum.othersCount == 201)
+        #expect(!sum.countIsExact)
+    }
+
+    @Test func aDeleteThatTakesNothingElseHasNoOthers() {
+        let sum = DeletePreview(named: ["a"], plans: [plan(["a"], takes: [], count: 1)])
+        #expect(sum.othersCount == 0)
+        #expect(sum.taken.isEmpty)
+    }
+}
+
+@MainActor
+struct ListKeyTests {
+    @Test func aHeldDeleteKeyDeletesOnce() {
+        #expect(ListKeys.action(for: .delete, shift: false, isRepeat: false) == .delete)
+        #expect(ListKeys.action(for: .delete, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .deleteForward, shift: false, isRepeat: true) == .nothing)
+    }
+
+    @Test func aHeldArrowKeepsMovingAndOtherKeysActOnce() {
+        #expect(ListKeys.action(for: .downArrow, shift: false, isRepeat: true) == .move(1, extending: false))
+        #expect(ListKeys.action(for: .upArrow, shift: true, isRepeat: false) == .move(-1, extending: true))
+        #expect(ListKeys.action(for: .return, shift: false, isRepeat: false) == .open)
+        #expect(ListKeys.action(for: .return, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .space, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: "x", shift: false, isRepeat: false) == nil)
+    }
+
+    @Test func aCommandThatChangesItemsRunsOnceForEachPress() {
+        #expect(BrowserShell.runsOncePerPress(.moveToBin))
+        #expect(BrowserShell.runsOncePerPress(.putBack))
+        #expect(BrowserShell.runsOncePerPress(.archive))
+        #expect(!BrowserShell.runsOncePerPress(.back))
+        #expect(!BrowserShell.runsOncePerPress(.goHome))
+    }
+}

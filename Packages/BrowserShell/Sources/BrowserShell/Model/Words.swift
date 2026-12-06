@@ -1,0 +1,333 @@
+import BrowserCore
+import Foundation
+import Marfa
+
+/// Every word the shell shows, in one place so the String Catalog and the copy stay in step.
+enum Words {
+    // MARK: Places
+    static var home: String { String(localized: "Home", bundle: .module) }
+    static var allItems: String { String(localized: "All Items", bundle: .module) }
+    static var library: String { String(localized: "Library", bundle: .module) }
+    static var feed: String { String(localized: "Feed", bundle: .module) }
+    static var bin: String { String(localized: "Bin", bundle: .module) }
+    static var types: String { String(localized: "Types", bundle: .module) }
+    static var views: String { String(localized: "Views", bundle: .module) }
+    static var tags: String { String(localized: "Tags", bundle: .module) }
+    static var places: String { String(localized: "Places", bundle: .module) }
+    static var items: String { String(localized: "Items", bundle: .module) }
+    static var item: String { String(localized: "Item", bundle: .module) }
+    static var search: String { String(localized: "Search", bundle: .module) }
+    static var yourMarfa: String { String(localized: "Your Marfa", bundle: .module) }
+    static var favourites: String { String(localized: "Favourites", bundle: .module) }
+    static var recentlyOpened: String { String(localized: "Recently Opened", bundle: .module) }
+    static var goMenu: String { String(localized: "Go", bundle: .module) }
+
+    // MARK: Toolbar and menus
+    static var back: String { String(localized: "Back", bundle: .module) }
+    static var forward: String { String(localized: "Forward", bundle: .module) }
+    static var display: String { String(localized: "Display", bundle: .module) }
+    static var list: String { String(localized: "List", bundle: .module) }
+    static var gallery: String { String(localized: "Gallery", bundle: .module) }
+    static var sort: String { String(localized: "Sort", bundle: .module) }
+    static var sortBy: String { String(localized: "Sort by", bundle: .module) }
+    static var order: String { String(localized: "Order", bundle: .module) }
+    static var created: String { String(localized: "Created", bundle: .module) }
+    static var edited: String { String(localized: "Edited", bundle: .module) }
+    static var date: String { String(localized: "Date", bundle: .module) }
+    static var newestFirst: String { String(localized: "Newest first", bundle: .module) }
+    static var oldestFirst: String { String(localized: "Oldest first", bundle: .module) }
+    static var showArchived: String { String(localized: "Show archived items", bundle: .module) }
+    static var newItem: String { String(localized: "New Item", bundle: .module) }
+    static var commandList: String { String(localized: "Command List", bundle: .module) }
+    static var share: String { String(localized: "Share", bundle: .module) }
+    static var properties: String { String(localized: "Properties", bundle: .module) }
+    static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
+    static var searchPrompt: String { String(localized: "Search Marfa", bundle: .module) }
+    static var dismiss: String { String(localized: "Dismiss", bundle: .module) }
+    static var cancel: String { String(localized: "Cancel", bundle: .module) }
+
+    // MARK: Narrowing
+    static var all: String { String(localized: "All", bundle: .module) }
+    static var tier: String { String(localized: "Tier", bundle: .module) }
+    static var bothTiers: String { String(localized: "Library and Feed", bundle: .module) }
+    static var mostTypes: String { String(localized: "A list can be narrowed to ten types at most.", bundle: .module) }
+    static var nothingMatches: String { String(localized: "Nothing matches", bundle: .module) }
+    static var nothingMatchesHint: String {
+        String(localized: "No item has all of the types, tags and tier you chose.", bundle: .module)
+    }
+    static var clearNarrowing: String { String(localized: "Show everything here", bundle: .module) }
+
+    // MARK: Selection and actions
+    static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
+    static var deleteForGood: String { String(localized: "Delete for Good", bundle: .module) }
+    static var putBack: String { String(localized: "Put Back", bundle: .module) }
+    static var addTag: String { String(localized: "Add Tag", bundle: .module) }
+    static var tagName: String { String(localized: "Tag name", bundle: .module) }
+    static var undoArchive: String { String(localized: "Undo", bundle: .module) }
+    static var undoBin: String { String(localized: "Undo", bundle: .module) }
+    static var itemList: String { String(localized: "Items", bundle: .module) }
+
+    static func selected(_ count: Int) -> String {
+        String(localized: "\(count) selected", bundle: .module)
+    }
+
+    static func addTagTitle(count: Int) -> String {
+        count == 1
+            ? String(localized: "Add a tag to this item", bundle: .module)
+            : String(localized: "Add a tag to \(count) items", bundle: .module)
+    }
+
+    static func done(_ action: ItemAction, count: Int) -> String {
+        let one = count == 1
+        switch action {
+        case .setTier(.library):
+            return one
+                ? String(localized: "Kept in the Library.", bundle: .module)
+                : String(localized: "\(count) items kept in the Library.", bundle: .module)
+        case .setTier(.feed):
+            return one
+                ? String(localized: "Moved to the Feed.", bundle: .module)
+                : String(localized: "\(count) items moved to the Feed.", bundle: .module)
+        case .archive:
+            return one
+                ? String(localized: "Archived.", bundle: .module)
+                : String(localized: "\(count) items archived.", bundle: .module)
+        case .unarchive:
+            return one
+                ? String(localized: "Unarchived.", bundle: .module)
+                : String(localized: "\(count) items unarchived.", bundle: .module)
+        case .moveToBin:
+            return one
+                ? String(localized: "Moved to the Bin.", bundle: .module)
+                : String(localized: "\(count) items moved to the Bin.", bundle: .module)
+        case .restore:
+            return one
+                ? String(localized: "Put back.", bundle: .module)
+                : String(localized: "\(count) items put back.", bundle: .module)
+        case .addTag(let name):
+            return one
+                ? String(localized: "Tagged \(name).", bundle: .module)
+                : String(localized: "\(count) items tagged \(name).", bundle: .module)
+        case .removeTag(let name):
+            return one
+                ? String(localized: "Removed the tag \(name).", bundle: .module)
+                : String(localized: "Removed the tag \(name) from \(count) items.", bundle: .module)
+        }
+    }
+
+    static func purged(count: Int) -> String {
+        count == 1
+            ? String(localized: "Deleted for good.", bundle: .module)
+            : String(localized: "\(count) items deleted for good.", bundle: .module)
+    }
+
+    static func failure(_ reason: String, count: Int, of total: Int?) -> String {
+        guard let total, total > 1 else { return reason }
+        return String(localized: "\(count) of \(total) items could not be changed. \(reason)", bundle: .module)
+    }
+
+    static func deleteProgressTitle(_ stage: ShellModel.DeleteProgress.Stage) -> String {
+        switch stage {
+        case .reading: String(localized: "Reading what goes to the Bin…", bundle: .module)
+        case .deleting: String(localized: "Moving items to the Bin…", bundle: .module)
+        }
+    }
+
+    static func deleteProgressCount(_ done: Int, of total: Int) -> String {
+        String(localized: "\(done) of \(total) items", bundle: .module)
+    }
+
+    static func couldNotReadDelete(_ reason: String) -> String {
+        String(localized: "Nothing was deleted, because what goes to the Bin can’t be read. \(reason)", bundle: .module)
+    }
+
+    static var binEmptied: String { String(localized: "The Bin is empty.", bundle: .module) }
+
+    // MARK: Confirmations
+    @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
+        switch confirmation?.kind {
+        case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
+        case .purge: String(localized: "Delete for good?", bundle: .module)
+        case .moveToBin, nil:
+            (confirmation?.ids.count ?? 1) == 1
+                ? String(localized: "Delete this item?", bundle: .module)
+                : String(localized: "Delete \(confirmation?.ids.count ?? 0) items?", bundle: .module)
+        }
+    }
+
+    static func confirmButton(_ kind: ShellModel.Confirmation.Kind) -> String {
+        switch kind {
+        case .emptyBin: String(localized: "Empty Bin", bundle: .module)
+        case .purge: String(localized: "Delete for Good", bundle: .module)
+        case .moveToBin: String(localized: "Delete", bundle: .module)
+        }
+    }
+
+    static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
+        switch confirmation.kind {
+        case .emptyBin:
+            String(localized: "Everything in the Bin is deleted for good. This cannot be undone.", bundle: .module)
+        case .purge:
+            [
+                confirmation.ids.count == 1
+                    ? String(localized: "The item is deleted for good.", bundle: .module)
+                    : String(localized: "\(confirmation.ids.count) items are deleted for good.", bundle: .module),
+                refusedNote(confirmation.purge?.refused ?? []),
+                String(localized: "This cannot be undone.", bundle: .module),
+            ].compactMap { $0 }.joined(separator: " ")
+        case .moveToBin:
+            [
+                deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
+                String(localized: "Put Back brings back all of it.", bundle: .module),
+            ].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
+    /// How many of the items asked for cannot be deleted, and the first reason.
+    private static func refusedNote(_ refused: [BatchResult.Failure]) -> String? {
+        guard let first = refused.first else { return nil }
+        return String(localized: "\(refused.count) of the items can’t be deleted. \(first.reason)", bundle: .module)
+    }
+
+    /// What goes to the Bin with the items named: by type where the server listed every one, else how many.
+    private static func deleteTakes(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
+        guard let preview = confirmation.preview else {
+            return confirmation.ids.count == 1
+                ? String(
+                    localized: "Your Marfa can’t be reached, so what goes to the Bin with this item can’t be shown.",
+                    bundle: .module)
+                : String(
+                    localized: "Your Marfa can’t be reached, so what goes to the Bin with these items can’t be shown.",
+                    bundle: .module)
+        }
+        let count = preview.othersCount
+        if count == 0 { return String(localized: "Nothing else goes to the Bin with them.", bundle: .module) }
+        if preview.takenIsWhole, preview.countIsExact, let list = takenList(preview.taken, names: names) {
+            return count == 1
+                ? String(localized: "\(list) also goes to the Bin.", bundle: .module)
+                : String(localized: "\(list) also go to the Bin.", bundle: .module)
+        }
+        if !preview.countIsExact {
+            return String(localized: "Up to \(count) other items also go to the Bin.", bundle: .module)
+        }
+        return count == 1
+            ? String(localized: "1 other item also goes to the Bin.", bundle: .module)
+            : String(localized: "\(count) other items also go to the Bin.", bundle: .module)
+    }
+
+    /// The items a delete takes, counted by type, most first: `2 Notes and 1 File`.
+    ///
+    /// Items of a type the shell cannot name are counted together, last.
+    private static func takenList(_ taken: [DeletePreview.Taken], names: TypeNames) -> String? {
+        guard !taken.isEmpty else { return nil }
+        var counts: [String: Int] = [:]
+        var unnamed = 0
+        for item in taken {
+            if names.entry(item.type) == nil { unnamed += 1 } else { counts[item.type, default: 0] += 1 }
+        }
+        var parts = counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map { type, count in
+            count == 1 ? "1 \(names.label(type))" : "\(count) \(names.plural(type))"
+        }
+        if unnamed > 0 {
+            let others = !parts.isEmpty
+            parts.append(
+                unnamed == 1
+                    ? (others
+                        ? String(localized: "1 other item", bundle: .module)
+                        : String(localized: "1 item", bundle: .module))
+                    : (others
+                        ? String(localized: "\(unnamed) other items", bundle: .module)
+                        : String(localized: "\(unnamed) items", bundle: .module)))
+        }
+        return parts.formatted(.list(type: .and))
+    }
+
+    // MARK: States
+    static var reading: String { String(localized: "Reading…", bundle: .module) }
+    static var tryAgain: String { String(localized: "Try Again", bundle: .module) }
+    static var couldNotReadList: String { String(localized: "Could not read this list", bundle: .module) }
+    static var stillFilling: String {
+        String(localized: "Still catching up with your Marfa. More items will appear.", bundle: .module)
+    }
+    static var outOfDate: String {
+        String(localized: "This list may be out of date. It updates when your Marfa is reached.", bundle: .module)
+    }
+    static var emptyMarfa: String { String(localized: "Nothing in this Marfa yet", bundle: .module) }
+    static var emptyMarfaHint: String {
+        String(localized: "Drop files here to add them, or make an item.", bundle: .module)
+    }
+    static var emptyPlaceHint: String { String(localized: "Drop files here to add them.", bundle: .module) }
+
+    static func emptyPlace(_ place: Place) -> String {
+        switch place {
+        case .bin: String(localized: "The Bin is empty", bundle: .module)
+        case .feed: String(localized: "The Feed is empty", bundle: .module)
+        case .library: String(localized: "The Library is empty", bundle: .module)
+        default: String(localized: "No items here", bundle: .module)
+        }
+    }
+
+    static func linkNotice(_ link: LinkState) -> String? {
+        switch link {
+        case .online: nil
+        case .connecting: String(localized: "Connecting to your Marfa…", bundle: .module)
+        case .offline:
+            String(localized: "Offline. Changes are kept and sent when your Marfa can be reached.", bundle: .module)
+        case .stopped: String(localized: "Syncing has stopped. Your changes are kept.", bundle: .module)
+        case .signInRefused: String(localized: "Your Marfa refused the sign-in. Sign in again.", bundle: .module)
+        }
+    }
+
+    static func reason(_ error: any Error) -> String {
+        (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
+    }
+
+    static func stateName(_ state: ItemState) -> String {
+        switch state {
+        case .active: ""
+        case .archived: String(localized: "Archived", bundle: .module)
+        case .trashed: String(localized: "In Bin", bundle: .module)
+        case .revoked: String(localized: "Revoked", bundle: .module)
+        }
+    }
+
+    // MARK: One item
+    static var itemGone: String { String(localized: "This item is gone", bundle: .module) }
+    static var itemGoneHint: String {
+        String(localized: "It was deleted somewhere else, so there is nothing to show here.", bundle: .module)
+    }
+    static var itemInBin: String { String(localized: "This item is in the Bin.", bundle: .module) }
+    static var closeItem: String { String(localized: "Close", bundle: .module) }
+    static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }
+
+    // MARK: Search and the command list
+    static var searching: String { String(localized: "Searching…", bundle: .module) }
+    static var searchEmpty: String { String(localized: "No results", bundle: .module) }
+    static var searchEmptyHint: String { String(localized: "Try other words.", bundle: .module) }
+    static var searchFailed: String { String(localized: "Search did not finish", bundle: .module) }
+    static var commandListPrompt: String { String(localized: "Run a command or go to a place", bundle: .module) }
+    static var noCommands: String { String(localized: "Nothing matches", bundle: .module) }
+    static var commandGroup: String { String(localized: "Command", bundle: .module) }
+    static var placeGroup: String { String(localized: "Place", bundle: .module) }
+    static var typeGroup: String { String(localized: "Type", bundle: .module) }
+    static var viewGroup: String { String(localized: "View", bundle: .module) }
+    static var tagGroup: String { String(localized: "Tag", bundle: .module) }
+    static var viewMissing: String { String(localized: "This view is no longer there.", bundle: .module) }
+
+    // MARK: Files and links
+    static var noFile: String { String(localized: "This item holds no file.", bundle: .module) }
+    static var couldNotShowFile: String { String(localized: "The file could not be shown.", bundle: .module) }
+    static var noLink: String { String(localized: "This item has no link yet.", bundle: .module) }
+    static var linkCopied: String { String(localized: "Link copied.", bundle: .module) }
+    static var couldNotMake: String { String(localized: "The item could not be made.", bundle: .module) }
+
+    static func filesAdded(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "Added 1 file.", bundle: .module)
+            : String(localized: "Added \(count) files.", bundle: .module)
+    }
+
+    static func filesNotAdded(failed: Int, of total: Int) -> String {
+        String(localized: "\(failed) of \(total) files could not be added.", bundle: .module)
+    }
+}

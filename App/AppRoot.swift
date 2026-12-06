@@ -42,7 +42,7 @@ final class AppRoot {
         AppSettings.commands, OwnerPages.commands)
 
     @ObservationIgnored private let links: ItemLinkRouter
-    @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
+    @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -103,9 +103,26 @@ final class AppRoot {
         links.handle(url)
     }
 
-    /// The services the browser window shows an open Marfa through, made once for each open copy.
-    func services(for connection: Connection, copy: WorkingCopy) -> BrowserServices {
-        if let composed, composed.copy === copy { return composed.services }
+    /// What a browser window or an item window draws an open Marfa from.
+    struct Shell {
+        let services: BrowserServices
+        let backend: MarfaShellBackend
+    }
+
+    /// The parts of the open Marfa's windows, once it is open, made once for each open copy.
+    ///
+    /// It reads the connection's state, so a window that reads it draws again when the copy opens, closes or is
+    /// replaced, and no window keeps the parts of a copy that has closed.
+    var shell: Shell? {
+        guard let connection, let opened = connection.opened else {
+            composed = nil
+            return nil
+        }
+        return shell(for: connection, instance: opened.instance, copy: opened.copy)
+    }
+
+    private func shell(for connection: Connection, instance: Connection.Instance, copy: WorkingCopy) -> Shell {
+        if let composed, composed.copy === copy { return composed.shell }
         let data = MarfaData(copy: copy, server: connection.server)
         let documents = data.documents
         let unsavedText = unsavedText
@@ -115,8 +132,10 @@ final class AppRoot {
             panes: PaneProviders(
                 editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }))
-        composed = (copy, services)
-        return services
+        let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, copy: copy)
+        let shell = Shell(services: services, backend: backend)
+        composed = (copy, shell)
+        return shell
     }
 
     /// Saves every text field, then closes the Marfa and forgets its address, so a Release build asks for one again.
@@ -138,7 +157,9 @@ final class AppRoot {
         guard let connection, !signingOut else { return }
         signingOut = true
         defer { signingOut = false }
-        signOutPrompt.finished(await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask))
+        let result = await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask)
+        if case .signedOut = result { composed = nil }
+        signOutPrompt.finished(result)
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.

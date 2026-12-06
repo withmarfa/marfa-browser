@@ -111,8 +111,10 @@ private struct ConnectionView: View {
                 Button("Sign In") { Task { await connection.signIn(using: webAuthenticationSession) } }
                     .keyboardShortcut(.defaultAction)
             }
-        case .open(_, let copy):
-            BrowserShellView(services: root.services(for: connection, copy: copy))
+        case .open:
+            if let shell = root.shell {
+                BrowserShellView(services: shell.services, backend: shell.backend)
+            }
         case .failed(let message):
             ContentUnavailableView {
                 Label("Could not open the Marfa", systemImage: "exclamationmark.triangle")

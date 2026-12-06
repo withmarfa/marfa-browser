@@ -1,0 +1,718 @@
+import BrowserCore
+import Foundation
+import Marfa
+import Observation
+
+/// How a list is drawn.
+public enum ListDisplay: String, Hashable, Sendable, Codable, CaseIterable {
+    case list
+    case gallery
+}
+
+/// The value an item's own window is keyed by.
+///
+/// It names the Marfa as well as the item, so a window restored for a Marfa that is not open waits for it instead of
+/// showing another's item.
+public struct ItemWindowValue: Hashable, Codable, Sendable {
+    public var instanceID: String
+    public var itemID: String
+
+    public init(instanceID: String, itemID: String) {
+        self.instanceID = instanceID
+        self.itemID = itemID
+    }
+}
+
+/// What one browser window shows and does.
+///
+/// It turns the place and the open item of ``NavigationHub`` into the listings the views draw, keeps the selection by
+/// item ID, and runs the commands. It holds no row: the views read them from the listing as they appear.
+@MainActor
+@Observable
+public final class ShellModel {
+    let services: BrowserServices
+    let backend: any ShellBackend
+
+    // What the Marfa offers to narrow by and go to.
+    private(set) var types: [TypeEntry] = []
+    private(set) var savedViews: [NamedItem] = []
+    private(set) var tags: [TagUse] = []
+
+    /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
+    let overview: any ItemListing
+    /// The listing of the place shown, or `nil` for a place that is not a list.
+    private(set) var listing: (any ItemListing)?
+    /// What narrows and orders the place shown.
+    private(set) var narrowing = ListNarrowing()
+    var display: ListDisplay {
+        didSet { defaults.set(display.rawValue, forKey: Self.displayKey(instanceID)) }
+    }
+    var selection = ListSelection()
+    @ObservationIgnored private var viewport = ListViewport()
+    @ObservationIgnored private var lastPrefetch: Range<Int>?
+
+    /// The item shown in place of the list, followed so the page can say when it is gone.
+    private(set) var watcher: ItemWatcher?
+    /// Where an item should open in a window of its own, until the view asks for the window.
+    var pendingWindow: ItemWindowValue?
+
+    // Home.
+    private(set) var favourites: (any ItemListing)?
+    private(set) var recents: RecentItems
+    private var recentListing: (any ItemListing)?
+
+    // Search.
+    private(set) var searchHits: [FoundItem] = []
+    private(set) var isSearching = false
+    private(set) var searchProblem: String?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+
+    // Panels and prompts.
+    var sidebarVisible = true
+    var infoPanelShown = false
+    var commandListShown = false
+    var tagPromptShown = false
+    var confirmation: Confirmation?
+    /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
+    /// is dismissing can be dropped.
+    @ObservationIgnored private var heldConfirmation: Confirmation?
+    /// Whether the progress sheet is on screen, as the sheet reports it.
+    @ObservationIgnored private var progressSheetShown = false
+    /// What the model reads the time from, which a test replaces.
+    @ObservationIgnored var now: () -> Date = Date.init
+    /// How long a question stands in the way of another delete request.
+    ///
+    /// After that the model takes it for one that never reached the screen. A question on screen takes the window's
+    /// keys, so a request that comes later was not made while the question was showing; one that comes at once is a key
+    /// held down.
+    static let questionGrace: TimeInterval = 1
+    /// Whether a delete is being read, asked about or made, so a second request does nothing.
+    @ObservationIgnored private var isDeleting = false
+    /// How far a long delete has got, while one shows its progress.
+    private(set) var deleteProgress: DeleteProgress?
+    /// The delete being read or made, which Cancel stops.
+    @ObservationIgnored private var deleteTask: Task<Void, Never>?
+    private(set) var notice: ShellNotice?
+    var previewURL: URL?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+
+    @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
+    @ObservationIgnored private var viewQueries: [String: ItemQuery] = [:]
+    @ObservationIgnored private var syncedPlace: Place?
+    private let defaults: UserDefaults
+    let instanceID: String
+
+    /// How far a delete that takes more than one request to the server has got.
+    struct DeleteProgress: Equatable {
+        enum Stage: Equatable {
+            case reading
+            case deleting
+        }
+
+        var stage: Stage
+        /// How many of the items the delete names it has dealt with.
+        var done: Int
+        var total: Int
+    }
+
+    /// A thing the person must confirm before it happens.
+    struct Confirmation: Identifiable, Equatable {
+        enum Kind: Equatable {
+            case moveToBin
+            case purge
+            case emptyBin
+        }
+
+        let id = UUID()
+        /// When the question was put to the person.
+        var askedAt = Date()
+        var kind: Kind
+        var ids: [String]
+        /// What a delete takes to the Bin, or `nil` where the server could not be asked.
+        var preview: DeletePreview?
+        /// What a delete for good names, at the versions the person is shown.
+        var purge: PurgePlan?
+    }
+
+    public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
+        self.services = services
+        self.backend = backend
+        self.defaults = defaults
+        instanceID = backend.instanceID
+        overview = services.listings.listing(
+            for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
+        display =
+            defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
+        recents = RecentItems(instanceID: backend.instanceID, defaults: defaults)
+    }
+
+    static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
+
+    var navigation: NavigationHub { services.navigation }
+    var place: Place { services.navigation.place }
+    var typeNames: TypeNames { TypeNames(types) }
+
+    /// How the Marfa is reached now.
+    var link: LinkState { LinkState(overview.connection) }
+
+    /// Whether the Marfa holds no item at all, so the page offers a start instead of an empty list.
+    var isEmptyMarfa: Bool {
+        overview.count == 0 && overview.completeness == .complete && !overview.isLoading && overview.error == nil
+    }
+
+    /// Whether the open item fills the page, as opposed to sitting beside the list.
+    var itemFillsPage: Bool {
+        guard navigation.openItemID != nil else { return false }
+        return listing == nil || services.preferences.itemOpening != .besideList
+    }
+
+    var isItemBesideList: Bool { navigation.openItemID != nil && !itemFillsPage }
+
+    // MARK: Catalog
+
+    /// Reads what the Marfa offers to narrow by and go to.
+    ///
+    /// Safe to call again.
+    func loadCatalog() async {
+        async let types = backend.types()
+        async let views = backend.views()
+        async let tags = backend.tags()
+        self.types = await types
+        savedViews = await views
+        self.tags = await tags
+    }
+
+    func refreshTags() async {
+        tags = await backend.tags()
+    }
+
+    // MARK: Keeping the page in step with navigation
+
+    /// Brings the listings, the open item and the recents in step with where the navigation is.
+    ///
+    /// The window calls it when the place, the open item or an open request changes. It does the same work however
+    /// often it is called.
+    func sync() {
+        if let request = navigation.takeOpenRequest() { open(request.itemID, as: request.opening) }
+
+        let place = navigation.place
+        if place != syncedPlace {
+            syncedPlace = place
+            selection.clear()
+            viewport.reset()
+            lastPrefetch = nil
+            narrowing = narrowings[place] ?? ListNarrowing()
+            previewURL = nil
+            infoPanelShown = false
+            if case .search(let text) = place { search(text) } else { cancelSearch() }
+            syncHome(place == .home)
+        }
+        updateListing()
+
+        let openID = navigation.openItemID
+        if watcher?.itemID != openID {
+            watcher = openID.map { ItemWatcher(itemID: $0, source: services.listings) }
+            infoPanelShown = false
+            if let openID {
+                recents.opened(openID)
+                syncHome(place == .home)
+            }
+        }
+    }
+
+    private func updateListing() {
+        let place = navigation.place
+        var viewQuery: ItemQuery?
+        if case .view(let id) = place {
+            viewQuery = viewQueries[id]
+            if viewQuery == nil { loadView(id) }
+        }
+        guard let query = PlaceQuery.query(for: place, narrowing: narrowing, view: viewQuery) else {
+            listing = nil
+            return
+        }
+        if let listing {
+            listing.change(to: query)
+        } else {
+            listing = services.listings.listing(for: query)
+        }
+    }
+
+    private func loadView(_ id: String) {
+        Task {
+            guard let query = await backend.query(forView: id) else {
+                showProblem(Words.viewMissing)
+                return
+            }
+            viewQueries[id] = query
+            if navigation.place == .view(id) { updateListing() }
+        }
+    }
+
+    /// Reads the lists Home shows, which only Home needs.
+    private func syncHome(_ atHome: Bool) {
+        guard atHome else {
+            favourites = nil
+            recentListing = nil
+            return
+        }
+        if favourites == nil,
+            let query = PlaceQuery.query(for: .tag("favorite"), narrowing: ListNarrowing())
+        {
+            favourites = services.listings.listing(for: query)
+        }
+        recentListing = PlaceQuery.items(withIDs: recents.ids, states: [.active, .archived]).map {
+            services.listings.listing(for: $0)
+        }
+    }
+
+    /// The recent items that still exist, newest first, read against the Marfa.
+    ///
+    /// An item that no longer exists is skipped, and forgotten once the copy is whole and still does not hold it.
+    var recentRows: [ItemRow] {
+        guard let recentListing else { return [] }
+        let found = (0..<recentListing.count).compactMap { recentListing.row(at: $0) }
+        return recents.ordered(found)
+    }
+
+    /// Forgets the recent items the copy no longer holds.
+    ///
+    /// Does nothing until the copy is whole.
+    func pruneRecents() {
+        guard let recentListing, recentListing.completeness == .complete, !recentListing.isLoading else { return }
+        let found = Set((0..<recentListing.count).compactMap { recentListing.id(at: $0) })
+        recents.forget(recents.ids.filter { !found.contains($0) })
+    }
+
+    // MARK: Narrowing
+
+    func setNarrowing(_ narrowing: ListNarrowing) {
+        guard narrowing != self.narrowing else { return }
+        self.narrowing = narrowing
+        narrowings[navigation.place] = narrowing
+        viewport.reset()
+        lastPrefetch = nil
+        updateListing()
+    }
+
+    // MARK: Rows on screen
+
+    func rowAppeared(_ index: Int) {
+        viewport.appeared(index)
+        guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
+        lastPrefetch = window
+        listing.prefetch(window)
+    }
+
+    func rowDisappeared(_ index: Int) {
+        viewport.disappeared(index)
+    }
+
+    // MARK: Selection
+
+    /// The ID of the row at `index` of the list shown.
+    func id(at index: Int) -> String? { listing?.id(at: index) }
+
+    func click(_ index: Int, command: Bool, shift: Bool) {
+        guard let listing, let id = listing.id(at: index) else { return }
+        if shift {
+            selection.extend(to: index, count: listing.count, idAt: listing.id(at:))
+        } else if command {
+            selection.toggle(id, at: index)
+        } else {
+            selection.select(only: id, at: index)
+        }
+    }
+
+    func selectAll() {
+        guard let listing else { return }
+        selection.selectAll(count: listing.count, idAt: listing.id(at:))
+    }
+
+    @discardableResult
+    func moveSelection(by delta: Int, extending: Bool) -> Int? {
+        guard let listing else { return nil }
+        return selection.move(by: delta, extending: extending, count: listing.count, idAt: listing.id(at:))
+    }
+
+    /// The items an action applies to: the selection, or the open item when nothing is selected.
+    var targets: [String] {
+        if !selection.isEmpty { return orderedSelection }
+        return navigation.openItemID.map { [$0] } ?? []
+    }
+
+    private var orderedSelection: [String] {
+        selection.ids.sorted()
+    }
+
+    // MARK: Opening
+
+    func open(_ id: String, as opening: ItemOpening? = nil) {
+        switch opening ?? services.preferences.itemOpening {
+        case .ownWindow:
+            pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
+            recents.opened(id)
+        case .fullPane, .besideList:
+            navigation.show(item: id)
+            sync()
+        }
+    }
+
+    func openRow(at index: Int) {
+        guard let id = listing?.id(at: index) else { return }
+        open(id)
+    }
+
+    func closeItem() {
+        navigation.show(item: nil)
+        sync()
+    }
+
+    func go(to place: Place) {
+        navigation.go(to: place)
+        sync()
+    }
+
+    func back() {
+        navigation.back()
+        sync()
+    }
+
+    func forward() {
+        navigation.forward()
+        sync()
+    }
+
+    // MARK: Notices
+
+    func showNotice(_ text: String, undo: UndoStep? = nil) {
+        post(ShellNotice(text: text, kind: .info, undo: undo), lasting: true)
+    }
+
+    func showProblem(_ text: String) {
+        post(ShellNotice(text: text, kind: .problem), lasting: false)
+    }
+
+    func dismissNotice() {
+        noticeTask?.cancel()
+        notice = nil
+    }
+
+    private func post(_ notice: ShellNotice, lasting: Bool) {
+        noticeTask?.cancel()
+        self.notice = notice
+        guard lasting else { return }
+        let id = notice.id
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, let self, self.notice?.id == id else { return }
+            self.notice = nil
+        }
+    }
+
+    // MARK: Search
+
+    func search(_ text: String) {
+        searchTask?.cancel()
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            searchHits = []
+            isSearching = false
+            searchProblem = nil
+            return
+        }
+        isSearching = true
+        searchProblem = nil
+        searchTask = Task { [backend] in
+            do {
+                let hits = try await backend.search(trimmed, limit: 100)
+                guard !Task.isCancelled else { return }
+                searchHits = hits
+                isSearching = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                searchHits = []
+                isSearching = false
+                searchProblem = Words.searchFailed
+            }
+        }
+    }
+
+    private func cancelSearch() {
+        searchTask?.cancel()
+        isSearching = false
+    }
+
+    // MARK: Changing items
+
+    /// Applies an action to items and says what became of it.
+    func apply(_ action: ItemAction, to ids: [String]) async {
+        guard !ids.isEmpty else { return }
+        report(await backend.apply(action, to: ids), of: action, on: ids)
+    }
+
+    private func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
+        let failed = Set(result.failures.map(\.id))
+        let done = ids.filter { !failed.contains($0) }
+        switch action {
+        case .archive, .moveToBin, .restore, .unarchive:
+            selection.remove(done)
+        default: break
+        }
+        if let first = result.failures.first {
+            showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
+        } else {
+            showNotice(Words.done(action, count: ids.count), undo: Self.undo(for: action, ids: ids))
+        }
+    }
+
+    private static func undo(for action: ItemAction, ids: [String]) -> UndoStep? {
+        switch action {
+        case .archive: UndoStep(title: Words.undoArchive, action: .unarchive, ids: ids)
+        case .moveToBin: UndoStep(title: Words.undoBin, action: .restore, ids: ids)
+        default: nil
+        }
+    }
+
+    func undo(_ step: UndoStep) async {
+        dismissNotice()
+        let result = await backend.apply(step.action, to: step.ids)
+        if let first = result.failures.first {
+            showProblem(Words.failure(first.reason, count: result.failures.count, of: step.ids.count))
+        }
+    }
+
+    /// Starts a delete: for good from the Bin, which always asks first, and to the Bin from anywhere else.
+    ///
+    /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
+    func requestDelete(_ ids: [String]) {
+        guard !ids.isEmpty, !isDeleting, !isAsking else { return }
+        heldConfirmation = nil
+        confirmation = nil
+        isDeleting = true
+        if place == .bin {
+            Task { await preparePurge(ids) }
+        } else {
+            deleteTask = Task { await prepareDelete(ids) }
+        }
+    }
+
+    /// Whether a question is up that this request must not replace: one asked less than ``questionGrace`` ago.
+    ///
+    /// An older one never reached the screen or was lost on the way, and must not stop every delete after it.
+    private var isAsking: Bool {
+        guard let confirmation else { return false }
+        return now().timeIntervalSince(confirmation.askedAt) < Self.questionGrace
+    }
+
+    /// Puts `question` to the person, once the progress sheet is gone when one is on screen.
+    private func ask(_ question: Confirmation) {
+        var question = question
+        question.askedAt = now()
+        if progressSheetShown {
+            heldConfirmation = question
+            deleteProgress = nil
+        } else {
+            deleteProgress = nil
+            confirmation = question
+        }
+    }
+
+    /// The progress sheet came on screen.
+    func progressSheetAppeared() {
+        progressSheetShown = true
+    }
+
+    /// The progress sheet has gone: the question it held back goes up now.
+    func progressSheetDismissed() {
+        progressSheetShown = false
+        guard var question = heldConfirmation else { return }
+        heldConfirmation = nil
+        question.askedAt = now()
+        confirmation = question
+    }
+
+    /// Stops the delete being read or made, leaving in the Bin what it already moved there.
+    func cancelDelete() {
+        deleteTask?.cancel()
+    }
+
+    /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named or
+    /// needs more than one request to the server.
+    ///
+    /// A short delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the Marfa cannot
+    /// be reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
+    /// other reason, the person is told why, and nothing is deleted.
+    func prepareDelete(_ ids: [String]) async {
+        isDeleting = true
+        defer {
+            isDeleting = false
+            deleteProgress = nil
+        }
+        guard link.canAskServer else {
+            ask(Confirmation(kind: .moveToBin, ids: ids))
+            return
+        }
+        let preview: DeletePreview
+        do {
+            preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
+            try Task.checkCancellation()
+        } catch is CancellationError {
+            return
+        } catch let error where Self.isUnreachable(error) {
+            ask(Confirmation(kind: .moveToBin, ids: ids))
+            return
+        } catch {
+            showProblem(Words.couldNotReadDelete(Words.reason(error)))
+            return
+        }
+        if preview.othersCount > 0 || preview.plans.count > 1 {
+            ask(Confirmation(kind: .moveToBin, ids: ids, preview: preview))
+        } else {
+            deleteProgress = nil
+            await delete(preview)
+        }
+    }
+
+    /// Shows how far a delete has got, once it is clear it takes more than one request.
+    private func showProgress(_ stage: DeleteProgress.Stage, done: Int, of total: Int) {
+        guard done < total || deleteProgress != nil else { return }
+        deleteProgress = DeleteProgress(stage: stage, done: done, total: total)
+    }
+
+    /// Reads the version of each item as the Bin shows it, and asks the person first.
+    ///
+    /// The delete for good goes at those versions, so an item that changed after the question is refused.
+    func preparePurge(_ ids: [String]) async {
+        isDeleting = true
+        defer { isDeleting = false }
+        let plan = await backend.purgePlan(of: ids)
+        guard !plan.items.isEmpty else {
+            reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
+            return
+        }
+        ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan))
+    }
+
+    private func reportPurge(_ result: BatchResult, on ids: [String]) {
+        let failed = Set(result.failures.map(\.id))
+        selection.remove(ids.filter { !failed.contains($0) })
+        if let first = result.failures.first {
+            showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
+        } else {
+            showNotice(Words.purged(count: ids.count))
+        }
+    }
+
+    /// Whether a failure means the Marfa could not be reached, rather than that it refused.
+    static func isUnreachable(_ error: any Error) -> Bool {
+        guard let error = error as? MarfaError else { return false }
+        if case .noServer = error { return true }
+        return error.isOffline
+    }
+
+    private func delete(_ preview: DeletePreview) async {
+        defer { deleteProgress = nil }
+        let result =
+            preview.named.isEmpty
+            ? BatchResult()
+            : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
+        report(
+            BatchResult(failures: preview.refused + result.failures), of: .moveToBin,
+            on: preview.named + preview.refused.map(\.id))
+    }
+
+    func requestEmptyBin() {
+        ask(Confirmation(kind: .emptyBin, ids: []))
+    }
+
+    func confirm(_ confirmation: Confirmation) async {
+        self.confirmation = nil
+        switch confirmation.kind {
+        case .moveToBin:
+            if let preview = confirmation.preview {
+                isDeleting = true
+                defer { isDeleting = false }
+                let task = Task { await delete(preview) }
+                deleteTask = task
+                await task.value
+            } else {
+                await apply(.moveToBin, to: confirmation.ids)
+            }
+        case .purge:
+            guard let plan = confirmation.purge else { return }
+            let result = await backend.purge(plan)
+            reportPurge(
+                BatchResult(failures: plan.refused + result.failures),
+                on: plan.items.map(\.id) + plan.refused.map(\.id))
+        case .emptyBin:
+            let result = await backend.emptyBin()
+            if let first = result.failures.first {
+                showProblem(Words.failure(first.reason, count: result.failures.count, of: nil))
+            } else {
+                showNotice(Words.binEmptied)
+            }
+            selection.clear()
+        }
+    }
+
+    func newItem(type: String? = nil) async {
+        let chosen = type ?? creatableType
+        do {
+            let id = try await backend.createItem(type: chosen, tier: .library)
+            open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
+        } catch {
+            showProblem(Words.couldNotMake)
+        }
+    }
+
+    /// The type a new item is made as: the type of the place shown, or the first the person may make.
+    private var creatableType: String {
+        if case .type(let id) = place, types.first(where: { $0.id == id })?.creatable != false { return id }
+        return types.first { $0.id == "core.note" && $0.creatable }?.id ?? types.first { $0.creatable }?.id
+            ?? "core.note"
+    }
+
+    func addFiles(_ files: [URL]) async {
+        guard !files.isEmpty else { return }
+        var failed = 0
+        var added: [String] = []
+        for file in files {
+            do { added.append(try await backend.addFile(file)) } catch { failed += 1 }
+        }
+        if failed > 0 {
+            showProblem(Words.filesNotAdded(failed: failed, of: files.count))
+        } else {
+            showNotice(Words.filesAdded(added.count))
+        }
+    }
+
+    // MARK: Files and links
+
+    /// Shows the file of the one selected or open item in Quick Look.
+    func quickLook() async {
+        guard let id = targets.first, targets.count == 1 else { return }
+        do {
+            guard let url = try await backend.fileCopy(of: id) else {
+                showNotice(Words.noFile)
+                return
+            }
+            previewURL = url
+        } catch {
+            showProblem(Words.couldNotShowFile)
+        }
+    }
+
+    /// The link to hand to another app: the web address when the Marfa gave one, else the app's own link.
+    func shareLink(of id: String) -> URL? {
+        ShellLinks.share(instanceID: instanceID, itemID: id, web: backend.webURL(of: id))
+    }
+
+    /// The link that opens the item in this app.
+    func appLink(of id: String) -> URL? {
+        ItemAppLink(instanceID: instanceID, itemID: id)?.url
+    }
+
+    /// The item's address on the web, or `nil` while the Marfa has not given one.
+    func webLink(of id: String) -> URL? { backend.webURL(of: id) }
+}

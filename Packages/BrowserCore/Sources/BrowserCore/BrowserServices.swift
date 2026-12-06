@@ -23,11 +23,20 @@ public final class NavigationHub {
     }
 
     public private(set) var place: Place
+    /// The item the page of ``place`` shows in place of its list, or `nil` when it shows the list.
+    ///
+    /// Back and Forward walk it with the places, so an item opened in the full pane is one step of the history.
+    public private(set) var openItemID: String?
     /// The latest request to open an item, until the shell takes it with ``takeOpenRequest()``.
     public private(set) var openRequest: OpenRequest?
 
-    private var past: [Place] = []
-    private var future: [Place] = []
+    private struct Stop: Hashable {
+        var place: Place
+        var itemID: String?
+    }
+
+    private var past: [Stop] = []
+    private var future: [Stop] = []
 
     public init(place: Place = .home) {
         self.place = place
@@ -36,24 +45,39 @@ public final class NavigationHub {
     public var canGoBack: Bool { !past.isEmpty }
     public var canGoForward: Bool { !future.isEmpty }
 
+    private var current: Stop { Stop(place: place, itemID: openItemID) }
+
     /// Moves to `place`, and clears what was forward.
+    ///
+    /// Going to the place already shown closes an item that is open in it.
     public func go(to place: Place) {
-        guard place != self.place else { return }
-        past.append(self.place)
+        guard place != self.place || openItemID != nil else { return }
+        past.append(current)
         future.removeAll()
         self.place = place
+        openItemID = nil
+    }
+
+    /// Shows an item in the page of the current place, or the list again with `nil`, as one step of the history.
+    public func show(item itemID: String?) {
+        guard itemID != openItemID else { return }
+        past.append(current)
+        future.removeAll()
+        openItemID = itemID
     }
 
     public func back() {
         guard let previous = past.popLast() else { return }
-        future.append(place)
-        place = previous
+        future.append(current)
+        place = previous.place
+        openItemID = previous.itemID
     }
 
     public func forward() {
         guard let next = future.popLast() else { return }
-        past.append(place)
-        place = next
+        past.append(current)
+        place = next.place
+        openItemID = next.itemID
     }
 
     /// Asks the shell to open an item.

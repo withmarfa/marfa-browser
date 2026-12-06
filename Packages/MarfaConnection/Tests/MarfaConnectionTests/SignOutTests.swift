@@ -2,6 +2,8 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Observation
+import Synchronization
 import Testing
 
 @testable import MarfaConnection
@@ -46,6 +48,25 @@ struct SignOutTests {
 
     private func isOpen(_ connection: Connection) -> Bool {
         if case .open = connection.state { true } else { false }
+    }
+
+    @Test func theOpenCopyIsReadableAndTellsAReaderWhenASignOutClosesIt() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a")])
+        let connection = await open(fake)
+        let opened = try #require(connection.opened)
+        #expect(opened.copy === fake.copy)
+        #expect(opened.instance.id == instance)
+
+        let told = Mutex(false)
+        withObservationTracking {
+            _ = connection.opened
+        } onChange: {
+            told.withLock { $0 = true }
+        }
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        #expect(result == .signedOut(kept: 0, discarded: 0))
+        #expect(told.withLock { $0 })
+        #expect(connection.opened?.instance == nil)
     }
 
     @Test func withNothingUnsentItSignsOutWithoutAsking() async throws {

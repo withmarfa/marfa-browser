@@ -68,6 +68,12 @@ public final class Connection {
 
     public let address: URL
     public private(set) var state: State = .idle
+    /// The Marfa and the copy that are open, or `nil` while none is.
+    ///
+    /// It reads ``state``, so a view that reads it draws again when the copy opens, closes or is replaced.
+    public var opened: (instance: Instance, copy: WorkingCopy)? {
+        if case .open(let instance, let copy) = state { (instance, copy) } else { nil }
+    }
     /// The server the open copy talks to, for the calls that need the Marfa itself, such as an owner's pages. `nil`
     /// while no copy is open.
     public private(set) var server: Server?

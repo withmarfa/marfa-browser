@@ -1,0 +1,328 @@
+import BrowserCore
+import Foundation
+import Marfa
+
+/// A type the shell can narrow a list by or name an item with.
+public struct TypeEntry: Hashable, Sendable, Identifiable {
+    /// The type's identifier, such as `core.note`.
+    public var id: String
+    /// The type's name in the singular, such as Note.
+    public var label: String
+    /// The type's name in the plural, such as Notes.
+    public var plural: String
+    /// The identifier of the type this one sits beneath, or `nil` for a root type.
+    public var parent: String?
+    /// An Iconify identifier such as `lucide:book-open`, or `nil` when the type names none.
+    public var icon: String?
+    /// Whether items of this type hold a file, so Quick Look, drag out and Share apply.
+    public var isFile: Bool
+    /// Whether the person may make an item of this type.
+    public var creatable: Bool
+
+    public init(
+        id: String, label: String, plural: String, parent: String? = nil, icon: String? = nil, isFile: Bool = false,
+        creatable: Bool = true
+    ) {
+        self.id = id
+        self.label = label
+        self.plural = plural
+        self.parent = parent
+        self.icon = icon
+        self.isFile = isFile
+        self.creatable = creatable
+    }
+}
+
+/// A saved view or a collection, by name.
+public struct NamedItem: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+
+    public init(id: String, title: String) {
+        self.id = id
+        self.title = title
+    }
+}
+
+/// A tag and how many items carry it.
+public struct TagUse: Hashable, Sendable, Identifiable {
+    public var name: String
+    /// How many items carry the tag, or `nil` where the count is not known.
+    public var count: Int?
+    public var id: String { name }
+
+    public init(name: String, count: Int? = nil) {
+        self.name = name
+        self.count = count
+    }
+}
+
+/// One result of a search.
+public struct FoundItem: Hashable, Sendable, Identifiable {
+    public var row: ItemRow
+    /// The words around the match, marked where the search matched, or `nil` where Marfa gave none.
+    public var excerpt: SearchExcerpt?
+    public var id: String { row.id }
+
+    public init(row: ItemRow, excerpt: SearchExcerpt? = nil) {
+        self.row = row
+        self.excerpt = excerpt
+    }
+}
+
+/// What the shell asks the data layer to do to items.
+public enum ItemAction: Hashable, Sendable {
+    /// Moves items to the Library or the Feed.
+    case setTier(Tier)
+    case archive
+    case unarchive
+    /// Deletes: the items go to the bin, with what a delete takes with them.
+    case moveToBin
+    /// Takes items out of the bin.
+    case restore
+    case addTag(String)
+    case removeTag(String)
+}
+
+/// What deleting items takes to the Bin with them, as the server read it.
+///
+/// A delete takes the items a cascading edge reaches, such as an item's children, and the item's parts, such as its
+/// attached files and comments.
+public struct DeletePreview: Hashable, Sendable {
+    /// An item that goes to the Bin with a named one.
+    public struct Taken: Hashable, Sendable, Identifiable {
+        public var id: String
+        /// The identifier of the item's type, such as `core.note`.
+        public var type: String
+
+        public init(id: String, type: String) {
+            self.id = id
+            self.type = type
+        }
+    }
+
+    /// The items the person named, each once, in the order named.
+    public var named: [String]
+    /// The other items that go with them, each once, as far as the server listed them.
+    public var taken: [Taken]
+    /// Whether ``taken`` lists every other item that goes.
+    ///
+    /// The server lists at most 100 for each named item.
+    public var takenIsWhole: Bool
+    /// How many items go besides the named ones.
+    public var othersCount: Int
+    /// Whether ``othersCount`` counts each item once.
+    ///
+    /// When `false` it is the most there can be.
+    public var countIsExact: Bool
+    /// The server's previews, at most 20 named items each, which bind the delete to what the server read.
+    ///
+    /// The shell passes them back unchanged.
+    public var plans: [DeletePlan]
+    /// The items asked for that cannot be deleted, such as one deleted elsewhere since the list was read, each with why.
+    ///
+    /// ``named`` leaves them out.
+    public var refused: [BatchResult.Failure]
+
+    public init(
+        named: [String], taken: [Taken] = [], takenIsWhole: Bool = true, othersCount: Int? = nil,
+        countIsExact: Bool = true, plans: [DeletePlan] = [], refused: [BatchResult.Failure] = []
+    ) {
+        self.named = named
+        self.taken = taken
+        self.takenIsWhole = takenIsWhole
+        self.othersCount = othersCount ?? taken.count
+        self.countIsExact = countIsExact
+        self.plans = plans
+        self.refused = refused
+    }
+
+    /// Sums previews so that an item is listed once, and never a named item among what goes with the others.
+    ///
+    /// Where a preview was cut short, its count stands for what it does not list. Two cut previews can count one item
+    /// twice, so their sum is the most there can be.
+    public init(named: [String], plans: [DeletePlan], refused: [BatchResult.Failure] = []) {
+        let isNamed = Set(named)
+        var seen: Set<String> = []
+        let taken = plans.flatMap(\.takes).filter { !isNamed.contains($0.id) && seen.insert($0.id).inserted }
+        let whole = !plans.contains(where: \.isCut)
+        let others = whole ? taken.count : plans.reduce(0) { $0 + max(0, $1.count - $1.entries.count) }
+        self.init(
+            named: named, taken: taken, takenIsWhole: whole, othersCount: others,
+            countIsExact: whole || plans.count == 1, plans: plans, refused: refused)
+    }
+
+    /// Every item the person was shown going, where ``takenIsWhole``: the named items and what goes with them.
+    public var shownIDs: Set<String> { Set(named).union(taken.map(\.id)) }
+}
+
+/// What trashing at most 20 named items takes, as the server read it in one preview.
+public struct DeletePlan: Hashable, Sendable {
+    /// What goes with one named item.
+    public struct Entry: Hashable, Sendable {
+        public var id: String
+        /// The identifier of the item's type, such as `core.note`.
+        public var type: String
+        /// What goes with the item, as far as the server listed it, never the item itself.
+        public var takes: [DeletePreview.Taken]
+        /// How many items go for this one, the item itself included.
+        public var count: Int
+        /// Whether the server cut ``takes`` short.
+        public var isCut: Bool
+
+        public init(id: String, type: String, takes: [DeletePreview.Taken] = [], count: Int? = nil, isCut: Bool = false)
+        {
+            self.id = id
+            self.type = type
+            self.takes = takes
+            self.count = count ?? takes.count + 1
+            self.isCut = isCut
+        }
+    }
+
+    /// Each named item once, in the order named.
+    public var entries: [Entry]
+    /// How many distinct items go, the named ones included.
+    public var count: Int
+    /// The package's preview this plan was read from, which a trash must name; `nil` for a plan made in a test.
+    public var preview: TrashPreview?
+
+    public init(entries: [Entry], count: Int? = nil, preview: TrashPreview? = nil) {
+        self.entries = entries
+        self.count = count ?? Set(entries.flatMap { [$0.id] + $0.takes.map(\.id) }).count
+        self.preview = preview
+    }
+
+    public init(_ preview: TrashPreview) {
+        self.init(
+            entries: preview.items.map { entry in
+                Entry(
+                    id: entry.id, type: entry.type, takes: entry.takes.map { .init(id: $0.id, type: $0.type) },
+                    count: Int(clamping: entry.count), isCut: entry.truncated)
+            },
+            count: Int(clamping: preview.count), preview: preview)
+    }
+
+    public var named: [String] { entries.map(\.id) }
+    public var takes: [DeletePreview.Taken] { entries.flatMap(\.takes) }
+    public var isCut: Bool { entries.contains(where: \.isCut) }
+}
+
+/// The items in the Bin a delete for good names, each at the version the person was shown.
+///
+/// The server refuses to delete an item that changed since, so nothing goes that the person did not see.
+public struct PurgePlan: Hashable, Sendable {
+    public struct Item: Hashable, Sendable {
+        public var id: String
+        public var version: Int64
+
+        public init(id: String, version: Int64) {
+            self.id = id
+            self.version = version
+        }
+    }
+
+    /// Each item once, in the order asked.
+    public var items: [Item]
+    /// The items asked for that the Bin no longer holds, each with why.
+    public var refused: [BatchResult.Failure]
+
+    public init(items: [Item], refused: [BatchResult.Failure] = []) {
+        self.items = items
+        self.refused = refused
+    }
+}
+
+/// What became of an action on several items.
+///
+/// An action on many items can succeed for some and fail for others, so the result names each failure.
+public struct BatchResult: Hashable, Sendable {
+    public struct Failure: Hashable, Sendable {
+        public var id: String
+        /// Why, in words to show the person.
+        public var reason: String
+
+        public init(id: String, reason: String) {
+            self.id = id
+            self.reason = reason
+        }
+    }
+
+    public var failures: [Failure]
+
+    public init(failures: [Failure] = []) {
+        self.failures = failures
+    }
+
+    public var isComplete: Bool { failures.isEmpty }
+}
+
+/// Reads what the shell offers to narrow by and to go to.
+@MainActor
+public protocol ItemCatalog: AnyObject, Sendable {
+    /// The open Marfa's instance ID, which keys what the shell keeps on this Mac.
+    var instanceID: String { get }
+
+    /// The types the person can read, with every type beneath another listed as its own entry.
+    func types() async -> [TypeEntry]
+    /// The saved views.
+    func views() async -> [NamedItem]
+    /// The query a saved view selects and orders by, or `nil` where the copy cannot answer it.
+    func query(forView id: String) async -> ItemQuery?
+    /// The tags in use.
+    func tags() async -> [TagUse]
+    /// An item's address on the web, `<address>/i/<item id>` as the Marfa's `web_url` is made, or `nil` where it cannot be made.
+    func webURL(of itemID: String) -> URL?
+}
+
+/// Changes items.
+///
+/// Every call goes through the data layer, which queues the write.
+@MainActor
+public protocol ItemActions: AnyObject, Sendable {
+    /// Applies `action` to each item. A failure on one item never stops the others.
+    func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult
+    /// Reads what deleting `ids` would take to the Bin with them, and changes nothing.
+    ///
+    /// Only the server can answer, so it throws while the Marfa cannot be reached, and for a failure that is not about
+    /// one of the items. An item that cannot be deleted is listed in ``DeletePreview/refused``. It tells `progress` how
+    /// many of `ids` it has read after each request, and throws `CancellationError` when its task is cancelled.
+    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview
+    /// Moves to the Bin what `preview` showed: the named items and what goes with them.
+    ///
+    /// It tells `progress` how many of the named items it has dealt with after each request. When its task is
+    /// cancelled it stops before the next group of at most 20 named items, and the items it did not reach are failures.
+    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult
+    /// Reads the version of each item in the Bin as the person sees it now, to ask them about deleting it for good.
+    func purgePlan(of ids: [String]) async -> PurgePlan
+    /// Deletes for good the items `plan` names, each only at its version. Only the server can do it, and nothing undoes
+    /// it.
+    func purge(_ plan: PurgePlan) async -> BatchResult
+    /// Deletes every item in the bin for good.
+    func emptyBin() async -> BatchResult
+    /// Makes a new item of `type` and returns its ID.
+    func createItem(type: String, tier: Tier) async throws -> String
+    /// Adds a file as a new item and returns its ID.
+    func addFile(_ file: URL) async throws -> String
+}
+
+/// Finds items by the words they hold.
+@MainActor
+public protocol ItemSearch: AnyObject, Sendable {
+    /// The best matches, best first, at most `limit`.
+    func search(_ text: String, limit: Int) async throws -> [FoundItem]
+}
+
+/// Gives a file to Quick Look, a drag and the Share menu.
+@MainActor
+public protocol ItemFileAccess: AnyObject, Sendable {
+    /// A copy of an item's file at a temporary location, named after the item, or `nil` when the item holds no file.
+    ///
+    /// The caller may hand the copy to another app. It is never the kept file itself.
+    func fileCopy(of itemID: String) async throws -> URL?
+}
+
+/// Everything the shell asks of the data layer beyond listings and documents.
+///
+/// `BrowserCore` holds no such protocol, so the shell defines it and the app provides it when it composes the window.
+public typealias ShellBackend = ItemCatalog & ItemActions & ItemSearch & ItemFileAccess

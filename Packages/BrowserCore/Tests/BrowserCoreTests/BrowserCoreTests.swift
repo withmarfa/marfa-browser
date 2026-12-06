@@ -89,6 +89,38 @@ struct NavigationTests {
         #expect(!hub.canGoForward)
     }
 
+    @Test func anItemShownInAPlaceIsOneStepOfTheHistory() {
+        let hub = NavigationHub()
+        hub.go(to: .library)
+        hub.show(item: "a")
+        hub.go(to: .feed)
+        hub.back()
+        #expect(hub.place == .library)
+        #expect(hub.openItemID == "a")
+        hub.back()
+        #expect(hub.place == .library)
+        #expect(hub.openItemID == nil)
+        hub.forward()
+        #expect(hub.openItemID == "a")
+        hub.forward()
+        #expect(hub.place == .feed)
+        #expect(hub.openItemID == nil)
+    }
+
+    @Test func goingToThePlaceShownClosesTheItemAndShowingTheSameItemChangesNothing() {
+        let hub = NavigationHub()
+        hub.go(to: .library)
+        hub.show(item: "a")
+        hub.show(item: "a")
+        hub.go(to: .library)
+        #expect(hub.openItemID == nil)
+        hub.back()
+        #expect(hub.openItemID == "a")
+        hub.back()
+        #expect(hub.openItemID == nil)
+        #expect(hub.canGoBack)
+    }
+
     @Test func anOpenRequestIsTakenOnce() {
         let hub = NavigationHub()
         hub.open("item-1", as: .ownWindow)
