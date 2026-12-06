@@ -7,7 +7,8 @@ extension BrowserCommand {
         defaultShortcut: CommandShortcut("k"), menu: .go)
 
     public static let goHome = BrowserCommand(
-        id: "go.home", title: String(localized: "Home", bundle: .module), defaultShortcut: CommandShortcut("1"), menu: .go)
+        id: "go.home", title: String(localized: "Home", bundle: .module), defaultShortcut: CommandShortcut("1"),
+        menu: .go)
     public static let goAllItems = BrowserCommand(
         id: "go.all-items", title: String(localized: "All Items", bundle: .module),
         defaultShortcut: CommandShortcut("2"), menu: .go)

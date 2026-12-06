@@ -70,15 +70,20 @@ private struct ItemCard: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
             Text(verbatim: RowText.name(row)).lineLimit(2).font(.body)
-            Text(verbatim: "\(model.typeNames.label(row.type)), \(ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            Text(
+                verbatim:
+                    "\(model.typeNames.label(row.type)), \(ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 10).fill(selected ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08)))
+            RoundedRectangle(cornerRadius: 10).fill(
+                selected ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08))
+        )
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             model.click(index, command: false, shift: false)

@@ -7,6 +7,25 @@ Marfa Browser is a Mac app for browsing, reading, editing and looking after your
 **Marfa Browser is in early development.** The app signs in to a Marfa and opens a local copy of it, and the rest is being
 built. There is no release to download yet.
 
+## What the browser window does
+
+The window has a bar and an optional sidebar. You move between Home, All Items, the Library, the Feed, the Bin, types,
+tags and saved views, and **Back** and **Forward** walk through the places and items you opened.
+
+- **Lists:** each place is a List or a Gallery. A list draws only the rows on screen, so a Marfa of tens of thousands of
+  items scrolls without reading them all. Narrow a list by type, tier and tags, sort it by created, edited or date, and
+  show or hide archived items.
+- **Selection and actions:** select several items with the keyboard or the pointer. The actions bar keeps an item in the
+  Library, moves it to the Feed, archives it, tags it or deletes it. A selection follows the items, not their rows, so it
+  holds when the list changes under it.
+- **Opening an item:** an item opens in the full pane, beside the list or in its own window, as the setting says. The
+  context menu always offers its own window.
+- **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
+  a place; **Search** (Shift-Command-F) finds items by the words they hold.
+- **Files:** press Space for Quick Look, drag files in to add them, drag an item's file out, or use Share.
+- **Offline:** a list keeps working from the local copy and says so. What only the server can do, such as deleting for
+  good, waits until the Marfa can be reached.
+
 [AGENTS.md](AGENTS.md) says how the repository is laid out, the rules for the code and how to build, test and release the
 app.
 

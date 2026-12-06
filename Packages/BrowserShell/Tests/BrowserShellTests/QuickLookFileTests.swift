@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 
 struct QuickLookFileTests {
     private func scratch() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appending(path: "ql-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "ql-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
@@ -33,7 +34,8 @@ struct QuickLookFileTests {
         let original = root.appending(path: "hash1234", directoryHint: .notDirectory)
         try Data("bytes".utf8).write(to: original)
 
-        let copy = try #require(QuickLookFile.copy(of: original, titled: "Report", as: .plainText, in: root, process: 42))
+        let copy = try #require(
+            QuickLookFile.copy(of: original, titled: "Report", as: .plainText, in: root, process: 42))
         #expect(copy.url.lastPathComponent == "Report.txt")
         #expect(copy.url.path.contains("/42/"))
         #expect(try Data(contentsOf: copy.url) == Data("bytes".utf8))

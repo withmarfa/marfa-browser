@@ -45,7 +45,7 @@ public struct NamedItem: Hashable, Sendable, Identifiable {
 }
 
 /// A tag and how many items carry it.
-public struct TagCount: Hashable, Sendable, Identifiable {
+public struct TagUse: Hashable, Sendable, Identifiable {
     public var name: String
     /// How many items carry the tag, or `nil` where the count is not known.
     public var count: Int?
@@ -58,7 +58,7 @@ public struct TagCount: Hashable, Sendable, Identifiable {
 }
 
 /// One result of a search.
-public struct SearchHit: Hashable, Sendable, Identifiable {
+public struct FoundItem: Hashable, Sendable, Identifiable {
     public var row: ItemRow
     /// The words around the match, as plain text.
     public var snippet: String?
@@ -123,12 +123,14 @@ public protocol ItemCatalog: AnyObject, Sendable {
     /// The query a saved view selects and orders by, or `nil` where the copy cannot answer it.
     func query(forView id: String) async -> ItemQuery?
     /// The tags in use.
-    func tags() async -> [TagCount]
-    /// An item's address on the web, as the server states it, or `nil` where the Marfa has not given one.
+    func tags() async -> [TagUse]
+    /// An item's address on the web, `<address>/i/<item id>` as the Marfa's `web_url` is made, or `nil` where it cannot be made.
     func webURL(of itemID: String) -> URL?
 }
 
-/// Changes items. Every call goes through the data layer, which queues the write.
+/// Changes items.
+///
+/// Every call goes through the data layer, which queues the write.
 @MainActor
 public protocol ItemActions: AnyObject, Sendable {
     /// Applies `action` to each item. A failure on one item never stops the others.
@@ -145,7 +147,7 @@ public protocol ItemActions: AnyObject, Sendable {
 @MainActor
 public protocol ItemSearch: AnyObject, Sendable {
     /// The best matches, best first, at most `limit`.
-    func search(_ text: String, limit: Int) async throws -> [SearchHit]
+    func search(_ text: String, limit: Int) async throws -> [FoundItem]
 }
 
 /// Gives a file to Quick Look, a drag and the Share menu.

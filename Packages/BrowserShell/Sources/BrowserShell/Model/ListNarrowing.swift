@@ -25,7 +25,9 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     /// The most types a list is narrowed by at once, which Marfa allows.
     public static let mostTypes = 10
 
-    /// The types chosen in the type row. Empty narrows nothing.
+    /// The types chosen in the type row.
+    ///
+    /// Empty narrows nothing.
     public private(set) var types: [String]
     /// The tier chosen, or `nil` for both.
     public var tier: TierChoice?
@@ -159,7 +161,9 @@ public enum PlaceQuery {
 enum FilterText {
     /// `text` as a string of the grammar, or `nil` where it holds a character the shell does not escape.
     static func quoted(_ text: String) -> String? {
-        let refused = text.unicodeScalars.contains { $0 == "\"" || $0 == "\\" || $0.properties.generalCategory == .control }
+        let refused = text.unicodeScalars.contains {
+            $0 == "\"" || $0 == "\\" || $0.properties.generalCategory == .control
+        }
         return refused ? nil : "\"\(text)\""
     }
 

@@ -1,10 +1,11 @@
 import BrowserCore
 import Foundation
-import enum Marfa.Tier
+import Testing
+
 import enum Marfa.ItemState
 import struct Marfa.ListFilters
 import struct Marfa.Sort
-import Testing
+import enum Marfa.Tier
 
 @testable import BrowserShell
 

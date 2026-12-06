@@ -1,10 +1,11 @@
 import BrowserCore
 import Foundation
-import enum Marfa.Tier
-import enum Marfa.ItemState
+import Observation
+
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
-import Observation
+import enum Marfa.ItemState
+import enum Marfa.Tier
 
 @testable import BrowserShell
 
@@ -57,7 +58,9 @@ final class FakeListing: ItemListing {
 @MainActor
 final class FakeSource: ItemListingSource {
     private(set) var made: [FakeListing] = []
-    /// Every row the Marfa holds. A listing for one item holds that item's row when it is here.
+    /// Every row the Marfa holds.
+    ///
+    /// A listing for one item holds that item's row when it is here.
     var world: [ItemRow] = []
     /// A count to give the listing of the list shown, for a test of a long list.
     var longList: Int?
@@ -104,7 +107,7 @@ final class FakeBackend: ShellBackend {
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { [] }
     func query(forView id: String) async -> ItemQuery? { nil }
-    func tags() async -> [TagCount] { [] }
+    func tags() async -> [TagUse] { [] }
     func webURL(of itemID: String) -> URL? { nil }
 
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
@@ -124,9 +127,9 @@ final class FakeBackend: ShellBackend {
         return "file-\(added.count)"
     }
 
-    func search(_ text: String, limit: Int) async throws -> [SearchHit] {
+    func search(_ text: String, limit: Int) async throws -> [FoundItem] {
         searched.append(text)
-        return [SearchHit(row: .make("hit"), snippet: "…")]
+        return [FoundItem(row: .make("hit"), snippet: "…")]
     }
 
     func fileCopy(of itemID: String) async throws -> URL? { fileURL }
@@ -146,7 +149,9 @@ struct Rig {
     let preferences: AppPreferences
     let defaults: UserDefaults
 
-    init(world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil) {
+    init(
+        world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil
+    ) {
         let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
         self.defaults = defaults
         source = FakeSource()
@@ -165,11 +170,13 @@ struct Rig {
 
 extension ItemRow {
     static func make(
-        _ id: String, title: String? = nil, type: String = "core.note", tier: Tier? = .library, state: ItemState = .active,
+        _ id: String, title: String? = nil, type: String = "core.note", tier: Tier? = .library,
+        state: ItemState = .active,
         updated: Date = Date(timeIntervalSince1970: 1_000_000)
     ) -> ItemRow {
         ItemRow(
-            id: id, title: title ?? "Item \(id)", type: type, tier: tier, state: state, sourceName: nil, created: updated,
+            id: id, title: title ?? "Item \(id)", type: type, tier: tier, state: state, sourceName: nil,
+            created: updated,
             updated: updated, occurred: updated)
     }
 }

@@ -8,7 +8,7 @@ import Testing
 struct CommandTests {
     private let catalog = CommandCatalog(BrowserCommand.foundation, BrowserShell.commands)
 
-    private func list(tags: [TagCount] = []) -> CommandListModel {
+    private func list(tags: [TagUse] = []) -> CommandListModel {
         CommandListModel(
             catalog: catalog,
             types: [TypeEntry(id: "core.note", label: "Note", plural: "Notes")],
@@ -48,7 +48,7 @@ struct CommandTests {
     }
 
     @Test func aPlaceCanBeReachedByName() {
-        let found = list(tags: [TagCount(name: "later", count: 3)]).entries(matching: "later")
+        let found = list(tags: [TagUse(name: "later", count: 3)]).entries(matching: "later")
         #expect(found.first?.kind == .place(.tag("later")))
         #expect(list().entries(matching: "notes").first?.kind == .place(.type("core.note")))
     }

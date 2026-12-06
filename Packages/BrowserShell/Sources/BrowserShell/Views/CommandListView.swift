@@ -1,7 +1,9 @@
 import BrowserCore
 import SwiftUI
 
-/// The command list: type to run a command or go to a place. It is not search, and never reads an item's words.
+/// The command list: type to run a command or go to a place.
+///
+/// It is not search, and never reads an item's words.
 struct CommandListView: View {
     let model: ShellModel
     @State private var text = ""
@@ -85,7 +87,8 @@ struct TagPrompt: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(suggestions) { tag in
-                            Button(tag.name) { name = tag.name }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+                            Button(tag.name) { name = tag.name }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                .controlSize(.small)
                         }
                     }
                 }
@@ -104,7 +107,7 @@ struct TagPrompt: View {
         .onAppear { focused = true }
     }
 
-    private var suggestions: [TagCount] {
+    private var suggestions: [TagUse] {
         let needle = name.lowercased()
         return model.tags.filter { needle.isEmpty || $0.name.lowercased().contains(needle) }.prefix(8).map { $0 }
     }

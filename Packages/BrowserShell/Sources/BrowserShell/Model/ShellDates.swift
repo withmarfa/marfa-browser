@@ -11,7 +11,9 @@ enum ShellDates {
         if calendar.isDate(date, inSameDayAs: now) {
             return format(date, "HH:mm", calendar, locale)
         }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
             return String(localized: "Yesterday", bundle: .module)
         }
         if calendar.component(.year, from: date) == calendar.component(.year, from: now) {

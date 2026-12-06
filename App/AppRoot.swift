@@ -42,7 +42,7 @@ final class AppRoot {
         AppSettings.commands, OwnerPages.commands)
 
     @ObservationIgnored private let links: ItemLinkRouter
-    @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
+    @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -103,9 +103,18 @@ final class AppRoot {
         links.handle(url)
     }
 
-    /// The services the browser window shows an open Marfa through, made once for each open copy.
-    func services(for connection: Connection, copy: WorkingCopy) -> BrowserServices {
-        if let composed, composed.copy === copy { return composed.services }
+    /// What a browser window or an item window draws an open Marfa from.
+    struct Shell {
+        let services: BrowserServices
+        let backend: MarfaShellBackend
+    }
+
+    /// The parts of the open Marfa's windows, once it is open.
+    var shell: Shell? { composed?.shell }
+
+    /// The services and backend the browser window shows an open Marfa through, made once for each open copy.
+    func shell(for connection: Connection, instance: Connection.Instance, copy: WorkingCopy) -> Shell {
+        if let composed, composed.copy === copy { return composed.shell }
         let data = MarfaData(copy: copy, server: connection.server)
         let documents = data.documents
         let unsavedText = unsavedText
@@ -115,8 +124,9 @@ final class AppRoot {
             panes: PaneProviders(
                 editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }))
-        composed = (copy, services)
-        return services
+        let shell = Shell(services: services, backend: MarfaShellBackend(instance: instance, copy: copy))
+        composed = (copy, shell)
+        return shell
     }
 
     /// Saves every text field, then closes the Marfa and forgets its address, so a Release build asks for one again.

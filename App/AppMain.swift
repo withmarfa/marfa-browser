@@ -1,6 +1,7 @@
 import AppKit
 import AppSettings
 import BrowserCore
+import BrowserShell
 import MarfaConnection
 import SwiftUI
 import Updates
@@ -25,29 +26,18 @@ struct AppMain: App {
                         .disabled(!updater.canCheckForUpdates)
                 }
             }
-            NavigationCommands(navigation: root.navigation)
+            ShellCommands(catalog: root.commands)
+        }
+        WindowGroup(for: ItemWindowValue.self) { $value in
+            if let value, let shell = root.shell {
+                ItemWindowView(value: value, services: shell.services, backend: shell.backend)
+                    .preferredColorScheme(root.preferences.theme.colorScheme)
+            } else {
+                ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
+            }
         }
         Settings {
             AppSettingsView(preferences: root.preferences)
-        }
-    }
-}
-
-/// The commands that move through the places the browser has been.
-///
-/// Each package adds the menu items for its own commands here or in its own view's toolbar, reading its entries from
-/// the command catalog, so no package edits another's menu.
-private struct NavigationCommands: Commands {
-    let navigation: NavigationHub
-
-    var body: some Commands {
-        CommandGroup(after: .toolbar) {
-            Button(BrowserCommand.back.title) { navigation.back() }
-                .keyboardShortcut(BrowserCommand.back)
-                .disabled(!navigation.canGoBack)
-            Button(BrowserCommand.forward.title) { navigation.forward() }
-                .keyboardShortcut(BrowserCommand.forward)
-                .disabled(!navigation.canGoForward)
         }
     }
 }
@@ -60,28 +50,6 @@ extension AppTheme {
         case .light: .light
         case .dark: .dark
         }
-    }
-}
-
-extension View {
-    /// Gives the view the shortcut a command carries, when it has one.
-    @ViewBuilder fileprivate func keyboardShortcut(_ command: BrowserCommand) -> some View {
-        if let shortcut = command.defaultShortcut {
-            keyboardShortcut(KeyEquivalent(shortcut.key), modifiers: shortcut.modifiers.eventModifiers)
-        } else {
-            self
-        }
-    }
-}
-
-extension CommandModifiers {
-    fileprivate var eventModifiers: EventModifiers {
-        var result: EventModifiers = []
-        if contains(.command) { result.insert(.command) }
-        if contains(.shift) { result.insert(.shift) }
-        if contains(.option) { result.insert(.option) }
-        if contains(.control) { result.insert(.control) }
-        return result
     }
 }
 

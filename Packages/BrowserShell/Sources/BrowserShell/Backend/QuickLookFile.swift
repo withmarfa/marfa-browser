@@ -46,8 +46,10 @@ public struct QuickLookFile: Sendable {
         return String(kept) + ending
     }
 
-    /// The folder that holds this process's copies. Another process of this app, such as a test run beside a build a
-    /// person is using, has a folder of its own, so neither clears the other's files.
+    /// The folder that holds this process's copies.
+    ///
+    /// Another process of this app, such as a test run beside a build a person is using, has a folder of its own, so
+    /// neither clears the other's files.
     static func processFolder(in root: URL, process: Int32) -> URL {
         root.appending(path: String(process), directoryHint: .isDirectory)
     }
@@ -75,9 +77,10 @@ public struct QuickLookFile: Sendable {
         }
     }
 
-    /// Removes what earlier runs left in the temporary folder. Copies may be read by the receiving app for as long as
-    /// it likes, so nothing else can say when they are done with. Only the folders of processes that are no longer
-    /// running go.
+    /// Removes what earlier runs left in the temporary folder.
+    ///
+    /// Copies may be read by the receiving app for as long as it likes, so nothing else can say when they are done
+    /// with. Only the folders of processes that are no longer running go.
     public static func removeLeftovers(in root: URL = temporaryRoot, isRunning: (Int32) -> Bool = isRunningCopy) {
         let entries = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         for entry in entries {

@@ -32,7 +32,7 @@ struct CommandListModel {
 
     /// Builds the list from the catalog, the places the Marfa offers and what can run now.
     init(
-        catalog: CommandCatalog, types: [TypeEntry], views: [NamedItem], tags: [TagCount],
+        catalog: CommandCatalog, types: [TypeEntry], views: [NamedItem], tags: [TagUse],
         isEnabled: (BrowserCommand) -> Bool, shortcut: (BrowserCommand) -> CommandShortcut?
     ) {
         commands = catalog.commands.filter { $0.id != BrowserCommand.settings.id }.map { command in
@@ -55,7 +55,9 @@ struct CommandListModel {
         self.places = places
     }
 
-    /// The entries that match `text`, the best first. With no text, every command and then the main places.
+    /// The entries that match `text`, the best first.
+    ///
+    /// With no text, every command and then the main places.
     func entries(matching text: String) -> [CommandListEntry] {
         let needle = text.trimmingCharacters(in: .whitespaces).lowercased()
         guard !needle.isEmpty else {
@@ -71,8 +73,10 @@ struct CommandListModel {
         }.map(\.0)
     }
 
-    /// How well a title matches: lower is better, `nil` is no match. A title that starts with the words ranks first,
-    /// then one with a word that starts with them, then one that holds them in order.
+    /// How well a title matches: lower is better, `nil` is no match.
+    ///
+    /// A title that starts with the words ranks first, then one with a word that starts with them, then one that
+    /// holds them in order.
     static func score(_ title: String, _ needle: String) -> Int? {
         if title.hasPrefix(needle) { return 0 }
         if title.split(separator: " ").contains(where: { $0.hasPrefix(needle) }) { return 1 }

@@ -150,7 +150,9 @@ enum Words {
         case .purge:
             confirmation.ids.count == 1
                 ? String(localized: "The item is deleted for good. This cannot be undone.", bundle: .module)
-                : String(localized: "\(confirmation.ids.count) items are deleted for good. This cannot be undone.", bundle: .module)
+                : String(
+                    localized: "\(confirmation.ids.count) items are deleted for good. This cannot be undone.",
+                    bundle: .module)
         case .moveToBin:
             String(localized: "The items go to the Bin.", bundle: .module)
         }

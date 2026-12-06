@@ -2,18 +2,22 @@ import BrowserCore
 import MarfaIcons
 import SwiftUI
 
-/// The results of a search, best first. The search field is the window's own.
+/// The results of a search, best first.
+///
+/// The search field is the window's own.
 struct SearchView: View {
     let model: ShellModel
 
     var body: some View {
         Group {
             if let problem = model.searchProblem {
-                ContentUnavailableView(Words.searchFailed, systemImage: "exclamationmark.triangle", description: Text(verbatim: problem))
+                ContentUnavailableView(
+                    Words.searchFailed, systemImage: "exclamationmark.triangle", description: Text(verbatim: problem))
             } else if model.isSearching && model.searchHits.isEmpty {
                 ProgressView(Words.searching).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.searchHits.isEmpty {
-                ContentUnavailableView(Words.searchEmpty, systemImage: "magnifyingglass", description: Text(Words.searchEmptyHint))
+                ContentUnavailableView(
+                    Words.searchEmpty, systemImage: "magnifyingglass", description: Text(Words.searchEmptyHint))
             } else {
                 List(model.searchHits) { hit in
                     Button {

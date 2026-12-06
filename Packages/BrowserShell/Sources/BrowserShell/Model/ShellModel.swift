@@ -36,7 +36,7 @@ public final class ShellModel {
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
     private(set) var savedViews: [NamedItem] = []
-    private(set) var tags: [TagCount] = []
+    private(set) var tags: [TagUse] = []
 
     /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
     let overview: any ItemListing
@@ -62,7 +62,7 @@ public final class ShellModel {
     private var recentListing: (any ItemListing)?
 
     // Search.
-    private(set) var searchHits: [SearchHit] = []
+    private(set) var searchHits: [FoundItem] = []
     private(set) var isSearching = false
     private(set) var searchProblem: String?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
@@ -103,7 +103,8 @@ public final class ShellModel {
         instanceID = backend.instanceID
         overview = services.listings.listing(
             for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
-        display = defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
+        display =
+            defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
         recents = RecentItems(instanceID: backend.instanceID, defaults: defaults)
     }
 
@@ -131,7 +132,9 @@ public final class ShellModel {
 
     // MARK: Catalog
 
-    /// Reads what the Marfa offers to narrow by and go to. Safe to call again.
+    /// Reads what the Marfa offers to narrow by and go to.
+    ///
+    /// Safe to call again.
     func loadCatalog() async {
         async let types = backend.types()
         async let views = backend.views()
@@ -234,7 +237,9 @@ public final class ShellModel {
         return recents.ordered(found)
     }
 
-    /// Forgets the recent items the copy no longer holds. Does nothing until the copy is whole.
+    /// Forgets the recent items the copy no longer holds.
+    ///
+    /// Does nothing until the copy is whole.
     func pruneRecents() {
         guard let recentListing, recentListing.completeness == .complete, !recentListing.isLoading else { return }
         let found = Set((0..<recentListing.count).compactMap { recentListing.id(at: $0) })
@@ -479,7 +484,8 @@ public final class ShellModel {
     /// The type a new item is made as: the type of the place shown, or the first the person may make.
     private var creatableType: String {
         if case .type(let id) = place, types.first(where: { $0.id == id })?.creatable != false { return id }
-        return types.first { $0.id == "core.note" && $0.creatable }?.id ?? types.first { $0.creatable }?.id ?? "core.note"
+        return types.first { $0.id == "core.note" && $0.creatable }?.id ?? types.first { $0.creatable }?.id
+            ?? "core.note"
     }
 
     func addFiles(_ files: [URL]) async {

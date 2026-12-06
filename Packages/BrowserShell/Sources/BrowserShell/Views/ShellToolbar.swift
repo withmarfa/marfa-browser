@@ -1,7 +1,9 @@
 import BrowserCore
 import SwiftUI
 
-/// The window's toolbar. Every button is also a menu command.
+/// The window's toolbar.
+///
+/// Every button is also a menu command.
 struct ShellToolbar: ToolbarContent {
     let model: ShellModel
 
