@@ -24,8 +24,8 @@ public struct OwnerContext {
     public let allowMore: @MainActor (Set<InstancePermission>) async -> Void
     /// The app's list of text fields to save before it quits, closes a window or signs out.
     public let unsaved: UnsavedText?
-    /// Has the owner sign in again within `maxAgeSeconds`, through the sheet the app set the server up with.
-    private let confirm: @MainActor (UInt64) async throws(MarfaError) -> Void
+    /// How the owner confirms it is them, where the app lent its own way; otherwise the server's.
+    private let confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)?
 
     /// - Parameter confirm: how the owner confirms it is them. It defaults to the server's own
     ///   `confirmSignIn(maxAgeSeconds:)`, which works once the app builds the server with `Server.confirming(...)`; a key
@@ -42,7 +42,7 @@ public struct OwnerContext {
         self.clientID = clientID
         self.allowMore = allowMore
         self.unsaved = unsaved
-        self.confirm = confirm ?? { age throws(MarfaError) in try await server.confirmSignIn(maxAgeSeconds: age) }
+        self.confirm = confirm
     }
 
     /// Has the owner confirm it is them, before an action that needs a sign-in from the last few minutes.
@@ -54,7 +54,11 @@ public struct OwnerContext {
     /// The app builds its server with `Server.confirming(...)`, or this answers that the server was not set up for it.
     public func confirmItsYou(maxAgeSeconds: UInt64 = 0) async -> OwnerFailure? {
         do {
-            try await confirm(maxAgeSeconds)
+            if let confirm {
+                try await confirm(maxAgeSeconds)
+            } else {
+                try await server.confirmSignIn(maxAgeSeconds: maxAgeSeconds)
+            }
             return nil
         } catch {
             return OwnerFailure(error)

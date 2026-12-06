@@ -406,14 +406,14 @@ public final class TypesModel: OwnerDraftHolding {
     /// they typed.
     @discardableResult
     public func change(_ id: String, _ edits: [TypeEdit], revision: String? = nil) async -> OwnerFailure? {
-        guard let row = row(id) else { return .notFound }
+        guard let held = row(id) else { return .notFound }
         guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard let definitions else {
             return fail(
                 id, .failed(String(localized: "This app cannot change a type’s definition yet.", bundle: .module)))
         }
-        guard row.group == .yours || row.group == .fromApps else {
-            return fail(id, .failed(fixedLine(of: row) ?? ""))
+        guard held.group == .yours || held.group == .fromApps else {
+            return fail(id, .failed(fixedLine(of: held) ?? ""))
         }
         isWorking = true
         defer { isWorking = false }
@@ -423,12 +423,12 @@ public final class TypesModel: OwnerDraftHolding {
         {
             return fail(id, failure)
         }
-        let sentRevision = revision ?? row.type.revision
+        let sentRevision = revision ?? held.type.revision
         let sent: Components.Schemas.TypeDefinitionUpdate
         let input: Components.Schemas.TypeDefinitionInput
         do {
-            let held = try await definitions.definition(of: id)
-            sent = try Self.apply(edits, to: held, revision: sentRevision)
+            let definition = try await definitions.definition(of: id)
+            sent = try Self.apply(edits, to: definition, revision: sentRevision)
             input = try Self.input(from: sent)
         } catch let error as MarfaError {
             return fail(id, OwnerFailure(error))
