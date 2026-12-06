@@ -22,6 +22,33 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 320)
+        .modifier(SignOutDialog(prompt: root.signOutPrompt))
+    }
+}
+
+/// Shows the question a sign-out waits on in this window. Closing the window answers it as Cancel does.
+private struct SignOutDialog: ViewModifier {
+    let prompt: SignOutPrompt
+
+    func body(content: Content) -> some View {
+        let round = prompt.round
+        content
+            .confirmationDialog(
+                prompt.question?.title ?? "",
+                isPresented: Binding(
+                    get: { prompt.question != nil }, set: { if !$0 { prompt.dismiss(round: round) } }),
+                presenting: prompt.question
+            ) { question in
+                ForEach(question.choices, id: \.self) { choice in
+                    Button(choice.title, role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil) {
+                        prompt.answer(choice)
+                    }
+                }
+            } message: { question in
+                Text(question.message)
+            }
+            .onAppear { prompt.windowAppeared() }
+            .onDisappear { prompt.windowClosed() }
     }
 }
 
@@ -47,20 +74,6 @@ private struct ConnectionView: View {
                 Button("OK") {}
             } message: { problem in
                 Text(problem)
-            }
-            .confirmationDialog(
-                root.signOutQuestion?.title ?? "",
-                isPresented: Binding(
-                    get: { root.signOutQuestion != nil }, set: { if !$0 { root.answer(.stay) } }),
-                presenting: root.signOutQuestion
-            ) { question in
-                ForEach(question.choices, id: \.self) { choice in
-                    Button(choice.title, role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil) {
-                        root.answer(choice)
-                    }
-                }
-            } message: { question in
-                Text(question.message)
             }
     }
 
