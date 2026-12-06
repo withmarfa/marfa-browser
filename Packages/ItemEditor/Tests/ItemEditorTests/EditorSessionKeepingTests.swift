@@ -298,6 +298,33 @@ struct EditorSessionKeepingTests {
         #expect(document.copies.isEmpty)
     }
 
+    @Test func textTypedWhileASaveWasOutIsNeverSavedOverAChangeMadeMeanwhile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        document.pause = .milliseconds(300)
+        document.otherWriterAfterSave = "Theirs"
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+
+        editor.bodyEdited("Mine")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.current?.body == "Theirs" })
+        editor.bodyEdited("Mine and more")
+        await saving.value
+        document.pause = nil
+        await editor.save()
+
+        #expect(
+            document.saves.last == .init(edit: DocumentEdit(body: "Mine and more"), readAt: 2),
+            "The text builds on the version the save made, not the newer one it has not seen.")
+        #expect(document.current?.body == "Theirs", "Another writer’s change is never written over.")
+        #expect(document.copies.values.map(\.body) == ["Mine and more"], "The person’s text is in the copy.")
+        #expect(editor.notices.contains { $0.kind == .keptAsCopy("copy-1") })
+    }
+
     @Test func aChangeElsewhereAfterASaveIsNeverSkippedOver() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
