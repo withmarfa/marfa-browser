@@ -35,8 +35,8 @@ final class AppRoot {
     let preferences: AppPreferences
     /// Every command of the app: the foundation's and each package's.
     let commands = CommandCatalog(
-        BrowserCommand.foundation, BrowserShell.commands, ItemEditor.commands, ItemLinks.commands, AppSettings.commands,
-        OwnerPages.commands)
+        BrowserCommand.foundation, BrowserShell.commands, ItemEditor.commands, ItemLinkRouter.commands,
+        AppSettings.commands, OwnerPages.commands)
 
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?

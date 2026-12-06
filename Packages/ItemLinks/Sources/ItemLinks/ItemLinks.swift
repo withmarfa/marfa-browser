@@ -4,6 +4,11 @@ import Foundation
 /// Sends a `marfa://` link to the place it names.
 @MainActor
 public final class ItemLinkRouter {
+    /// The commands the links package adds.
+    ///
+    /// The app lists them with every package's commands.
+    public static let commands: [BrowserCommand] = []
+
     private let navigation: NavigationHub
 
     public init(navigation: NavigationHub) {
@@ -18,12 +23,4 @@ public final class ItemLinkRouter {
     public func handle(_ url: URL) -> Bool {
         false
     }
-}
-
-/// What the links package adds beyond the foundation.
-public enum ItemLinks {
-    /// The commands the links package adds.
-    ///
-    /// The app lists them with every package's commands.
-    public static let commands: [BrowserCommand] = []
 }
