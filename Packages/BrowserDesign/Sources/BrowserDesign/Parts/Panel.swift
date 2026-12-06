@@ -1,55 +1,41 @@
 import SwiftUI
 
-/// The panel: 300 wide, it says where the item is, then shows the item's facts and sections.
+/// The floating panel: 300 wide, it says where the item is, then shows the item's facts and sections.
 ///
-/// It floats over the page, 8 in from the sheet's edges, or sits fixed beside the page in a wide window. Its body is
-/// 16 in with its parts 16 apart, and scrolls when it is taller than the window. Put what says where the item is
-/// first, then the item's facts, then a ``PanelSection`` for each of the rest. A floating panel is solid or Liquid
+/// It floats over the page, 8 in from the sheet's edges: place it with `floatingPanel(_:)`. Its body is 16 in with its
+/// parts 16 apart, and scrolls when it is taller than the window. Put what says where the item is first
+/// (``PanelPlace``), then the item's facts, then a ``PanelSection`` for each of the rest. It is solid or Liquid
 /// Glass, as the `interfaceStyle` environment value says.
+///
+/// In a wide window the panel sits fixed beside the page instead, and the system draws it: use `fixedPanel(isPresented:onCustomise:content:)`.
 public struct Panel<Content: View>: View {
-    /// Where the panel sits.
-    public enum Placement: Sendable {
-        /// Over the page, with a shadow. Place it with `floatingPanel(_:)`.
-        case floating
-        /// Beside the page, behind a hairline.
-        case fixed
-    }
-
-    private let placement: Placement
     private let onCustomise: (@MainActor () -> Void)?
     private let content: Content
 
     /// Creates a panel.
     ///
     /// - Parameters:
-    ///   - placement: Where the panel sits.
     ///   - onCustomise: Opens the choice of what the panel shows. With `nil`, the panel has no foot.
     ///   - content: The panel's parts.
-    public init(
-        _ placement: Placement = .floating, onCustomise: (@MainActor () -> Void)? = nil,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.placement = placement
+    public init(onCustomise: (@MainActor () -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.onCustomise = onCustomise
         self.content = content()
     }
 
     public var body: some View {
-        switch placement {
-        case .floating:
-            parts
-                .clipShape(.rect(cornerRadius: Radius.float))
-                .floatingSurface(in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float)
-        case .fixed:
-            parts
-                .background(DesignColor.panel)
-                .overlay(alignment: .leading) {
-                    Rectangle().fill(DesignColor.line).frame(width: 1)
-                }
-        }
+        PanelBody(onCustomise: onCustomise) { content }
+            .frame(width: PartSize.panel)
+            .clipShape(.rect(cornerRadius: Radius.float))
+            .floatingSurface(in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float)
     }
+}
 
-    private var parts: some View {
+/// What the floating and the fixed panel share: the scrolling body and the foot.
+struct PanelBody<Content: View>: View {
+    let onCustomise: (@MainActor () -> Void)?
+    @ViewBuilder let content: Content
+
+    var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.step16) {
@@ -65,8 +51,7 @@ public struct Panel<Content: View>: View {
                     Button(action: onCustomise) {
                         Label(.customisePanel, symbol: .checklist)
                     }
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
+                    .buttonStyle(CommandButtonStyle(.plain, isSmall: true, minimumWidth: 0))
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.step12)
@@ -75,7 +60,6 @@ public struct Panel<Content: View>: View {
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
-        .frame(width: PartSize.panel)
     }
 }
 
@@ -84,6 +68,81 @@ extension View {
     public func floatingPanel(@ViewBuilder _ panel: () -> some View) -> some View {
         overlay(alignment: .trailing) {
             panel().padding(Spacing.step8)
+        }
+    }
+
+    /// Shows the panel fixed beside this page, in the system's own inspector, 300 wide.
+    ///
+    /// The system draws the inspector's ground, its edge and its animation, and the window's toolbar button and
+    /// the Mac's Show Inspector command can drive `isPresented`. Use `floatingPanel(_:)` with ``Panel`` for the panel
+    /// that floats.
+    ///
+    /// - Parameters:
+    ///   - isPresented: Whether the panel shows.
+    ///   - onCustomise: Opens the choice of what the panel shows. With `nil`, the panel has no foot.
+    ///   - content: The panel's parts.
+    public func fixedPanel(
+        isPresented: Binding<Bool>, onCustomise: (@MainActor () -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> some View
+    ) -> some View {
+        inspector(isPresented: isPresented) {
+            PanelBody(onCustomise: onCustomise) { content() }
+                .inspectorColumnWidth(min: PartSize.panel, ideal: PartSize.panel, max: PartSize.panel)
+        }
+    }
+}
+
+/// Where the panel says an item is.
+public enum PanelPlaceChoice: Sendable, CaseIterable {
+    case library, feed
+
+    /// The place's name.
+    public var name: Words { self == .library ? .library : .feed }
+
+    /// The place's icon.
+    public var symbol: Symbol { self == .library ? .library : .feed }
+}
+
+/// Where the item is: Library or Feed, as a pop-up the width of the panel, with one quiet line under it when there is
+/// something to say, such as "Moves to the bin in 26 days".
+public struct PanelPlace: View {
+    private let place: PanelPlaceChoice
+    private let note: Text?
+    private let onChoose: @MainActor (PanelPlaceChoice) -> Void
+
+    /// Creates the place.
+    ///
+    /// - Parameters:
+    ///   - place: Where the item is.
+    ///   - note: The quiet line.
+    ///   - onChoose: Moves the item to the place the person chose.
+    public init(
+        _ place: PanelPlaceChoice, note: Text? = nil, onChoose: @escaping @MainActor (PanelPlaceChoice) -> Void
+    ) {
+        self.place = place
+        self.note = note
+        self.onChoose = onChoose
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step8) {
+            PopUp(Text(place.name), symbol: place.symbol, width: .full) {
+                Picker(
+                    selection: Binding(get: { place }, set: { onChoose($0) })
+                ) {
+                    ForEach(PanelPlaceChoice.allCases, id: \.self) { choice in
+                        Label(choice.name, symbol: choice.symbol).tag(choice)
+                    }
+                } label: {
+                    Text(Words.items)
+                }
+                .pickerStyle(.inline)
+            }
+            if let note {
+                note
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+            }
         }
     }
 }
@@ -133,12 +192,7 @@ public struct PanelSection<Content: View>: View {
                     }
                     Spacer(minLength: 0)
                     if let onAdd {
-                        Button(action: onAdd) {
-                            SymbolIcon(.plus, size: 12)
-                        }
-                        .buttonStyle(.borderless)
-                        .help(Text(Words.add))
-                        .accessibilityLabel(Text(Words.add))
+                        IconButton(.plus, .add, size: .small, action: onAdd)
                     }
                 }
                 .frame(height: PartSize.label)
@@ -185,29 +239,233 @@ public struct PanelFacts: View {
     }
 }
 
+/// One item that a link names, as a row in ``PanelLinks``.
+public struct PanelLink: Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    /// The item type's icon ID, such as `lucide:sticky-note`.
+    public var icon: String?
+    public var family: TypeFamily
+
+    public init(id: String, name: String, icon: String?, family: TypeFamily) {
+        self.id = id
+        self.name = name
+        self.icon = icon
+        self.family = family
+    }
+}
+
+/// The links of one kind, such as In Collection or Referenced By.
+public struct PanelLinkGroup: Identifiable {
+    public var id: String
+    /// How the items link, in the quiet callout style.
+    public var label: Text
+    public var links: [PanelLink]
+    /// How many more there are than `links` holds.
+    ///
+    /// A quiet "N more" row closes the group. Zero for none.
+    public var more: Int
+
+    public init(id: String, label: Text, links: [PanelLink], more: Int = 0) {
+        self.id = id
+        self.label = label
+        self.links = links
+        self.more = more
+    }
+}
+
+/// An item's links in the panel, grouped by how they link.
+///
+/// Each group's label is in the callout style, 6 above its rows; each item is a row 28 high with its type's icon 8
+/// before its name, which is cut with an ellipsis. A long group shows its first items and ends in "N more". With
+/// `onOpen`, a row opens its item.
+public struct PanelLinks: View {
+    private let groups: [PanelLinkGroup]
+    private let onOpen: (@MainActor (PanelLink.ID) -> Void)?
+
+    public init(_ groups: [PanelLinkGroup], onOpen: (@MainActor (PanelLink.ID) -> Void)? = nil) {
+        self.groups = groups
+        self.onOpen = onOpen
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(groups) { group in
+                group.label
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .padding(.top, Spacing.step6)
+                    .padding(.bottom, 2)
+                ForEach(group.links) { link in
+                    if let onOpen {
+                        Button {
+                            onOpen(link.id)
+                        } label: {
+                            row(link)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        row(link)
+                    }
+                }
+                if group.more > 0 {
+                    Text(Words.andMore(group.more))
+                        .foregroundStyle(DesignColor.textSecondary)
+                        .frame(height: RowHeight.small)
+                }
+            }
+        }
+    }
+
+    private func row(_ link: PanelLink) -> some View {
+        HStack(spacing: Spacing.step8) {
+            TypeIcon(link.icon, family: link.family, size: PartSize.icon)
+            Text(verbatim: link.name)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 0)
+        }
+        .frame(height: RowHeight.small)
+        .contentShape(.rect)
+    }
+}
+
+/// The headings of an item's text, in the panel: 6 apart, 10 in behind a hairline, with the one in view in primary
+/// words and the rest quiet.
+public struct Outline: View {
+    private let headings: [String]
+    private let current: Int?
+
+    /// Creates the outline.
+    ///
+    /// - Parameters:
+    ///   - headings: The headings, in order.
+    ///   - current: The index of the heading in view.
+    public init(_ headings: [String], current: Int? = nil) {
+        self.headings = headings
+        self.current = current
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step6) {
+            ForEach(headings.indices, id: \.self) { index in
+                Text(verbatim: headings[index])
+                    .foregroundStyle(index == current ? DesignColor.text : DesignColor.textSecondary)
+                    .accessibilityAddTraits(index == current ? .isSelected : [])
+            }
+        }
+        .padding(.top, 2)
+        .padding(.leading, 10)
+        .overlay(alignment: .leading) {
+            Rectangle().fill(DesignColor.line).frame(width: 1)
+        }
+    }
+}
+
+/// A tag, as a small label: 20 high on the gray control fill.
+public struct TagLabel: View {
+    private let name: Text
+
+    public init(_ name: Text) {
+        self.name = name
+    }
+
+    public var body: some View {
+        name
+            .textStyle(.callout)
+            .foregroundStyle(DesignColor.text)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .frame(height: PartSize.label)
+            .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.label))
+    }
+}
+
+/// An item's tags, side by side, wrapping onto the next line 6 below.
+public struct Tags: View {
+    private let tags: [String]
+
+    public init(_ tags: [String]) {
+        self.tags = tags
+    }
+
+    public var body: some View {
+        FlowLayout(spacing: Spacing.step6) {
+            ForEach(tags, id: \.self) { tag in
+                TagLabel(Text(verbatim: tag))
+            }
+        }
+    }
+}
+
+/// Lays its views out in lines, left to right, starting a new line when the next one does not fit.
+struct FlowLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let arrangement = arrange(width: bounds.width, subviews: subviews)
+        for (subview, origin) in zip(subviews, arrangement.origins) {
+            subview.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint]) {
+        var origins: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            origins.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return (CGSize(width: widest, height: y + lineHeight), origins)
+    }
+}
+
 #if DEBUG
 struct PanelGallery: View {
+    @State private var showsFixed = true
+
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.step32) {
-            Panel(.floating, onCustomise: nothing) { sample }
-            Panel(.fixed, onCustomise: nothing) { sample }
-            Panel(.floating) {
+            Panel(onCustomise: nothing) { sample }
+            Panel {
                 PanelSection(.tags, showsRule: false) {
                     Text(verbatim: "Marfa found no text.")
                         .foregroundStyle(DesignColor.textSecondary)
                 }
             }
             .frame(height: 120)
+            Panel {
+                PanelPlace(.feed, onChoose: { _ in })
+                Outline(["Where to stay", "Getting about", "What to eat", "Day trips"], current: 1)
+                Tags(["travel", "lisbon", "2027", "food", "a tag long enough to start the next line", "trains"])
+            }
+            Color.clear
+                .frame(width: 320, height: 420)
+                .fixedPanel(isPresented: $showsFixed, onCustomise: nothing) { sample }
+                .frame(width: 620)
         }
-        .frame(height: 420)
+        .frame(height: 560)
         .padding(Spacing.step32)
         .background(DesignColor.sheet)
     }
 
     @ViewBuilder private var sample: some View {
-        Text(Words.movesToBin(inDays: 26))
-            .textStyle(.callout)
-            .foregroundStyle(DesignColor.textSecondary)
+        PanelPlace(.library, note: Text(Words.movesToBin(inDays: 26)), onChoose: { _ in })
         PanelFacts([
             (Text(Words.sortCreated), Text(verbatim: "2 Dec, 09:14")),
             (Text(Words.sortEdited), Text(verbatim: "Today, 09:14")),
@@ -215,18 +473,27 @@ struct PanelGallery: View {
             (Text(Words.groupType), Text(verbatim: "A value long enough to wrap within its half of the panel")),
         ])
         PanelSection(.links, count: 4, onAdd: nothing) {
-            Text(Words.inCollection)
-                .textStyle(.callout)
-                .foregroundStyle(DesignColor.textSecondary)
-            HStack(spacing: Spacing.step8) {
-                TypeIcon("lucide:layers", family: .of(type: "core.collection"), size: PartSize.smallIcon)
-                Text(verbatim: "Lisbon, May 2027")
-            }
-            .frame(height: RowHeight.small)
+            PanelLinks([
+                PanelLinkGroup(
+                    id: "collection", label: Text(Words.inCollection),
+                    links: [
+                        PanelLink(
+                            id: "1", name: "Lisbon, May 2027", icon: "lucide:layers",
+                            family: .of(type: "core.collection"))
+                    ]),
+                PanelLinkGroup(
+                    id: "about", label: Text(Words.about),
+                    links: [
+                        PanelLink(
+                            id: "2", name: "Flights, with a name too long to fit in the panel's width",
+                            icon: "lucide:bookmark", family: .of(type: "core.bookmark")),
+                        PanelLink(
+                            id: "3", name: "Inês", icon: "lucide:user", family: .of(type: "core.entity.person")),
+                    ], more: 1),
+            ])
         }
-        PanelSection(.tags, count: 1204, onAdd: nothing) {
-            Text(verbatim: "travel   lisbon   2027")
-                .foregroundStyle(DesignColor.textSecondary)
+        PanelSection(.tags, count: 3, onAdd: nothing) {
+            Tags(["travel", "lisbon", "2027"])
         }
     }
 }

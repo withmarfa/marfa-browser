@@ -5,25 +5,33 @@ import SwiftUI
 /// It is 44 high, with its controls 6 in from each end and 2 apart. Put ``BarButton``, ``BarWordButton`` and
 /// ``BarValue`` in it, with a ``BarGap`` between groups. A bar that can fold ends in a hairline and the control
 /// that folds it to its one control that matters, 32 high. Show a bar only when there is something to control, and
-/// place it with `bottomBar(_:)`.
+/// place it with `bottomBar(_:)`, which keeps 16 clear at each side of the page.
+///
+/// A bar that would not fit gives up its last group to a ``BarMore`` menu, then the next. Give the bar those
+/// narrower forms in `narrow`, each a ``BarForm`` holding a complete set of controls that ends in `BarMore`, the
+/// widest first; the bar shows the first that fits. The main control and the bar's own control are in every form and never go.
 ///
 /// The bar is solid or Liquid Glass, as the `interfaceStyle` environment value says.
-public struct BottomBar<Content: View, Folded: View>: View {
+public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
     private let isFolded: Binding<Bool>?
     private let content: Content
+    private let narrow: Narrow
     private let folded: Folded
 
-    /// Creates a bar that can fold.
+    /// Creates a bar that can fold and has narrower forms.
     ///
     /// - Parameters:
     ///   - isFolded: Whether the bar is folded.
     ///   - content: The bar's controls.
+    ///   - narrow: The narrower forms of the controls, as separate views, the widest first.
     ///   - folded: The one control that stays when the bar is folded, such as play with the time.
     public init(
-        isFolded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder folded: () -> Folded
+        isFolded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder narrow: () -> Narrow,
+        @ViewBuilder folded: () -> Folded
     ) {
         self.isFolded = isFolded
         self.content = content()
+        self.narrow = narrow()
         self.folded = folded()
     }
 
@@ -37,32 +45,106 @@ public struct BottomBar<Content: View, Folded: View>: View {
                 .padding(.horizontal, Spacing.step4)
                 .frame(height: PartSize.bottomBarFolded)
                 .environment(\.barIsFolded, true)
+                .bar()
             } else {
-                HStack(spacing: 2) {
-                    content
-                    if let isFolded {
-                        BarRule()
-                        BarButton(.chevronDown, .hideControls, iconSize: 10) { isFolded.wrappedValue = true }
+                ViewThatFits(in: .horizontal) {
+                    controls(content)
+                    ForEach(subviews: narrow) { form in
+                        controls(form)
                     }
                 }
-                .padding(.horizontal, Spacing.step6)
-                .frame(height: PartSize.bottomBar)
             }
         }
-        .textStyle(.body)
-        .foregroundStyle(DesignColor.text)
-        .lineLimit(1)
-        .fixedSize()
-        .floatingSurface(in: Capsule(), shadow: .bar)
+    }
+
+    private func controls(_ controls: some View) -> some View {
+        HStack(spacing: 2) {
+            controls
+            if let isFolded {
+                BarRule()
+                BarButton(.chevronDown, .hideControls, iconSize: 10) { isFolded.wrappedValue = true }
+            }
+        }
+        .padding(.horizontal, Spacing.step6)
+        .frame(height: PartSize.bottomBar)
+        .bar()
     }
 }
 
-extension BottomBar where Folded == EmptyView {
+extension View {
+    /// Draws this view as the bottom bar's capsule.
+    fileprivate func bar() -> some View {
+        textStyle(.body)
+            .foregroundStyle(DesignColor.text)
+            .lineLimit(1)
+            .fixedSize()
+            .floatingSurface(in: Capsule(), shadow: .bar)
+    }
+}
+
+extension BottomBar where Narrow == EmptyView {
+    /// Creates a bar that can fold and has one form.
+    ///
+    /// - Parameters:
+    ///   - isFolded: Whether the bar is folded.
+    ///   - content: The bar's controls.
+    ///   - folded: The one control that stays when the bar is folded, such as play with the time.
+    public init(
+        isFolded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder folded: () -> Folded
+    ) {
+        self.init(isFolded: isFolded, content: content, narrow: { EmptyView() }, folded: folded)
+    }
+}
+
+extension BottomBar where Narrow == EmptyView, Folded == EmptyView {
     /// Creates a bar that does not fold, such as the selection bar.
     public init(@ViewBuilder content: () -> Content) {
         self.isFolded = nil
         self.content = content()
+        self.narrow = EmptyView()
         self.folded = EmptyView()
+    }
+}
+
+/// One narrower form of a bottom bar's controls, for the bar's `narrow` parameter.
+///
+/// Wrap each form in one, so that the bar takes it as a single choice.
+public struct BarForm<Content: View>: View {
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        HStack(spacing: 2) { content }
+    }
+}
+
+/// The menu that holds the controls a narrow bottom bar gave up: an icon, 32 round, that opens the Mac's own menu.
+///
+/// Put a `Button` in it for each control that moved, named as its icon's tip. The system does not say when a menu is
+/// open, so the button has no open state.
+public struct BarMore<Content: View>: View {
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        Menu {
+            content
+        } label: {
+            SymbolIcon(.more, size: 15)
+                .frame(width: PartSize.bottomBarButton, height: PartSize.bottomBarButton)
+                .contentShape(Circle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(Text(Words.more))
+        .accessibilityLabel(Text(Words.more))
     }
 }
 
@@ -353,6 +435,11 @@ struct BottomBarGallery: View {
             } folded: {
                 BarValue(Text(Words.page(1, of: 3)), .page) {}
             }
+            VStack(alignment: .leading, spacing: Spacing.step16) {
+                ForEach([560, 460, 380], id: \.self) { width in
+                    NarrowFormattingBar(width: CGFloat(width))
+                }
+            }
             HStack(spacing: Spacing.step16) {
                 BottomBar(isFolded: $foldedIsFolded) {
                     EmptyView()
@@ -379,6 +466,61 @@ struct BottomBarGallery: View {
         }
         .padding(Spacing.step32)
         .background(DesignColor.sheet)
+    }
+}
+
+/// The formatting bar in a page too narrow for all of it, which gives its last groups to More.
+struct NarrowFormattingBar: View {
+    @State private var isFolded = false
+    let width: CGFloat
+
+    var body: some View {
+        BottomBar(isFolded: $isFolded) {
+            BarValue(Text(Words.styleBody), .paragraphStyle) {}
+            BarGap()
+            BarButton(.bold, .bold, iconSize: 13) {}
+            BarButton(.italic, .italic, iconSize: 13) {}
+            BarButton(.strikethrough, .strikethrough) {}
+            BarButton(.link, .link) {}
+            BarGap()
+            BarButton(.list, .bulletedList) {}
+            BarButton(.numberedList, .numberedList) {}
+            BarButton(.checklist, .checklist) {}
+        } narrow: {
+            BarForm {
+                BarValue(Text(Words.styleBody), .paragraphStyle) {}
+                BarGap()
+                BarButton(.bold, .bold, iconSize: 13) {}
+                BarButton(.italic, .italic, iconSize: 13) {}
+                BarButton(.strikethrough, .strikethrough) {}
+                BarButton(.link, .link) {}
+                BarGap()
+                BarMore {
+                    Button(Words.bulletedList.string, action: nothing)
+                    Button(Words.numberedList.string, action: nothing)
+                    Button(Words.checklist.string, action: nothing)
+                }
+            }
+            BarForm {
+                BarValue(Text(Words.styleBody), .paragraphStyle) {}
+                BarGap()
+                BarButton(.bold, .bold, iconSize: 13) {}
+                BarButton(.italic, .italic, iconSize: 13) {}
+                BarButton(.link, .link) {}
+                BarGap()
+                BarMore {
+                    Button(Words.strikethrough.string, action: nothing)
+                    Button(Words.bulletedList.string, action: nothing)
+                    Button(Words.numberedList.string, action: nothing)
+                    Button(Words.checklist.string, action: nothing)
+                }
+            }
+        } folded: {
+            BarButton(.textSize, .formatting, iconSize: 12) {}
+        }
+        .padding(.horizontal, Spacing.step16)
+        .frame(width: width, alignment: .leading)
+        .border(DesignColor.line)
     }
 }
 
