@@ -120,10 +120,13 @@ public struct SignOutQuestion: Sendable, Hashable {
     public let writes: [HeldWrite]
     /// Why the question is asked again, or `nil` the first time.
     public let retry: Retry?
+    /// How many of the writes the person chose to discard the Marfa took before this Mac could discard them.
+    public let sentInstead: Int
 
-    public init(writes: [HeldWrite], retry: Retry? = nil) {
+    public init(writes: [HeldWrite], retry: Retry? = nil, sentInstead: Int = 0) {
         self.writes = writes
         self.retry = retry
+        self.sentInstead = sentInstead
     }
 
     /// The writes that will still be sent: now, or once the person signs in again.
@@ -167,8 +170,9 @@ public struct SignOutQuestion: Sendable, Hashable {
     /// The choices that apply, in the order to show them.
     ///
     /// Sending is offered only for writes that a send can carry, and discarding only for writes it can take out, and not
-    /// again straight after a discard that took out nothing.
+    /// again straight after a discard that took out nothing. With no write left, the person signs out or stays.
     public var choices: [UnsentChoice] {
+        guard !writes.isEmpty else { return [.signOut, .stay] }
         var choices: [UnsentChoice] = []
         if writes.contains(where: { $0.standing == .waiting }) { choices.append(.sendFirst) }
         choices.append(.keepCopy)
@@ -177,16 +181,23 @@ public struct SignOutQuestion: Sendable, Hashable {
         return choices
     }
 
-    public var title: String { "Some changes have not been sent" }
+    public var title: String {
+        writes.isEmpty ? "Some changes reached your Marfa" : "Some changes have not been sent"
+    }
 
-    /// Why the question is asked again, what each kind of unsent write is, then what Keep on This Mac and Discard
-    /// Changes do with them.
+    /// Why the question is asked again, which changes the person chose to discard reached the Marfa, what each kind of
+    /// unsent write is, then what Keep on This Mac and Discard Changes do with them.
     public var message: String {
         var sentences: [String] = []
         switch retry {
         case .changed?: sentences.append("Discarding changed what is left on this Mac.")
         case .nothingDiscarded?: sentences.append("This Mac could not discard those changes.")
         case nil: break
+        }
+        if sentInstead > 0 {
+            sentences.append(
+                "\(Self.changes(sentInstead).capitalizedFirst) you chose to discard reached your Marfa before this Mac "
+                    + "could discard \(Self.them(sentInstead)).")
         }
         let waiting = writes.count { $0.standing == .waiting }
         if waiting > 0 {
@@ -287,6 +298,8 @@ public enum UnsentChoice: Sendable, Hashable {
     /// Take out the writes ``SignOutQuestion/discards`` names and keep the rest in the copy, then sign out, or ask again
     /// when what is left stands differently from what the question said.
     case discard
+    /// Sign out, offered when no write is left to keep or discard.
+    case signOut
     /// Do not sign out.
     case stay
 
@@ -296,6 +309,7 @@ public enum UnsentChoice: Sendable, Hashable {
         case .sendFirst: "Send Now"
         case .keepCopy: "Keep on This Mac"
         case .discard: "Discard Changes"
+        case .signOut: "Sign Out"
         case .stay: "Stay Signed In"
         }
     }

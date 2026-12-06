@@ -337,6 +337,69 @@ struct SignOutTests {
         #expect(again.choices == [.sendFirst, .keepCopy, .stay])
     }
 
+    @Test func aWriteADiscardFreedIsToldBeforeATextSaveCanSendIt() async throws {
+        let (fake, create, edit) = try await heldCreateWithEdit()
+        let created = try #require(try await fake.copy.queue.all().first { $0.id == create }?.itemId)
+        fake.landedCreates = [created]
+        fake.verdict = { _ in .accepted }
+        let connection = await open(fake)
+        let text = UnsavedText()
+        var flushes = 0
+        // A field's save sends the queue, as a document's save does.
+        _ = text.register("Note") { @MainActor in
+            flushes += 1
+            if flushes > 1 { _ = try? await fake.copy.queue.drain() }
+            return .kept
+        }
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: text) { question in
+            questions.append(question)
+            return questions.count == 1 ? .discard : .stay
+        }
+        #expect(result == .stayedSignedIn(.chose))
+        #expect(questions.count == 2)
+        let again = try #require(questions.last)
+        #expect(again.retry == .changed)
+        #expect(again.writes.map(\.id) == [edit])
+        #expect(again.writes.first?.standing == .waiting)
+        #expect(isOpen(connection))
+    }
+
+    @Test func aDiscardedWriteSentBeforeTheQueueIsReadAgainIsToldAndNothingIsLeftToKeep() async throws {
+        let (fake, create, _) = try await heldCreateWithEdit()
+        let created = try #require(try await fake.copy.queue.all().first { $0.id == create }?.itemId)
+        fake.landedCreates = [created]
+        fake.verdict = { _ in .accepted }
+        let services = Connection.Services(
+            describe: { _ in
+                InstanceDescription(
+                    name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
+            },
+            openCopy: { _, _ in fake.copy }, keeper: { _ in RecordingKeeper() },
+            queue: { SendingAfterWithdrawQueue(inner: $0.queue) })
+        let stores = StoreLocation(
+            root: FileManager.default.temporaryDirectory.appending(path: "signout-tests-\(UUID().uuidString)"))
+        let connection = Connection(address: address, method: .key("a-key"), stores: stores, services: services)
+        await connection.open()
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            return questions.count == 1 ? .discard : .signOut
+        }
+        #expect(questions.count == 2)
+        let again = try #require(questions.last)
+        #expect(again.writes.isEmpty)
+        #expect(again.sentInstead == 1)
+        #expect(again.title == "Some changes reached your Marfa")
+        #expect(
+            again.message
+                == "Discarding changed what is left on this Mac. One change you chose to discard reached your Marfa "
+                + "before this Mac could discard it.")
+        #expect(again.choices == [.signOut, .stay])
+        #expect(result == .signedOut(kept: 0, discarded: 1))
+        #expect(!isOpen(connection))
+    }
+
     @Test func aWriteThatWaitsOnAWriteThatNeedsAPermissionAndOnOneSetAsideIsDiscarded() throws {
         let grant = MissingGrant(kind: .type, name: "core.note", level: .write)
         let queue = [
@@ -473,6 +536,7 @@ struct SignOutTests {
         #expect(UnsentChoice.sendFirst.title == "Send Now")
         #expect(UnsentChoice.keepCopy.title == "Keep on This Mac")
         #expect(UnsentChoice.discard.title == "Discard Changes")
+        #expect(UnsentChoice.signOut.title == "Sign Out")
         #expect(UnsentChoice.stay.title == "Stay Signed In")
         #expect(StayReason.chose.words == nil)
         #expect(StayReason.failed("The queue could not be read.").words == "The queue could not be read.")
@@ -559,5 +623,25 @@ private struct BatchQueue: QueueEditing {
         var discarded = false
         for member in batch where try await inner.discard(member) { discarded = true }
         return discarded
+    }
+}
+
+/// The stand-in's queue, sent once straight after each withdraw, as the package may send on its own between a withdraw
+/// and the next read.
+private struct SendingAfterWithdrawQueue: QueueEditing {
+    let inner: Queue
+
+    func all() async throws -> [QueuedWrite] {
+        try await inner.all()
+    }
+
+    func withdraw(_ id: String) async throws -> [String] {
+        let withdrawn = try await inner.withdraw(id)
+        _ = try await inner.drain()
+        return withdrawn
+    }
+
+    func discard(_ id: String) async throws -> Bool {
+        try await inner.discard(id)
     }
 }

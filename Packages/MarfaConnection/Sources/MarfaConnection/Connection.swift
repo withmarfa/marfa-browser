@@ -157,14 +157,20 @@ public final class Connection {
         }
     }
 
-    /// Ends the sign-in, so the person has to sign in again, and never drops text or a write on the way.
+    /// Ends the sign-in, so the person has to sign in again, and drops no text or write without telling the person.
     ///
     /// It asks every text field to save, then reads the writes the Marfa has not taken and, if there are any it has not
     /// asked about, asks `decide` what to do: send them, keep them in the copy, discard what
-    /// ``SignOutQuestion/discards`` names, or stay signed in. After a send or a discard it reads the queue again, and asks
-    /// again whenever a write is left that the person was not told would stay as it now stands, so the person is never
-    /// told a write stays or goes when the opposite happens. It saves the text fields once more just before it closes the
-    /// copy, so text typed while the person chose is kept. A field that cannot keep its text stops the sign-out.
+    /// ``SignOutQuestion/discards`` names, or stay signed in. After a send it reads the queue again and asks again about
+    /// any write the person was not told would stay as it now stands. After a discard it reads the queue again before
+    /// any text field saves, and asks again when a write is left that the person was not told would stay as it now
+    /// stands, or when the queue holds the Marfa's answer to a write the person chose to discard. It saves the text
+    /// fields once more just before it closes the copy, so text typed while the person chose is kept. A field that
+    /// cannot keep its text stops the sign-out.
+    ///
+    /// The copy can send a write that a discard freed, such as one that waited on a create whose earlier send reached
+    /// the Marfa, before that read. The person is told about it only while the queue still holds its answer: a document
+    /// that saved the write clears the answer once it sees it, and the write then counts as discarded.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
@@ -176,8 +182,7 @@ public final class Connection {
         var discarded = 0
         /// The writes the person agreed to leave in the copy, each as it stood when they agreed.
         var agreed: [String: HeldWrite.Standing] = [:]
-        var retry: SignOutQuestion.Retry?
-        while true {
+        reading: while true {
             let report = await text.flushAll()
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
             guard case .open(_, let copy) = state else { break }
@@ -186,24 +191,31 @@ public final class Connection {
                 let unsent = HeldWrite.unsent(in: try await queue.all())
                 leftInCopy = unsent.count
                 guard unsent.contains(where: { agreed[$0.id] != $0.standing }) else { break }
-                let question = SignOutQuestion(writes: unsent, retry: retry)
-                retry = nil
-                switch await decide(question) {
-                case .stay:
-                    return .stayedSignedIn(.chose)
-                case .sendFirst:
-                    await services.keeper(copy).sendWrites()
-                case .keepCopy:
-                    agreed = Dictionary(unsent.map { ($0.id, $0.standing) }, uniquingKeysWith: { first, _ in first })
-                case .discard:
-                    let taking = question.discards
-                    let taken = try await Self.discard(taking, in: queue)
-                    discarded += taken
-                    let kept = Set(unsent.map(\.id)).subtracting(taking.map(\.id))
-                    agreed = Dictionary(
-                        unsent.filter { kept.contains($0.id) }.map { ($0.id, $0.standing) },
-                        uniquingKeysWith: { first, _ in first })
-                    retry = taken == 0 ? .nothingDiscarded : .changed
+                var question = SignOutQuestion(writes: unsent)
+                while true {
+                    switch await decide(question) {
+                    case .stay:
+                        return .stayedSignedIn(.chose)
+                    case .sendFirst:
+                        await services.keeper(copy).sendWrites()
+                        continue reading
+                    case .keepCopy, .signOut:
+                        agreed = Self.standings(of: question.writes)
+                        continue reading
+                    case .discard:
+                        let taking = question.discards
+                        let taken = try await Self.discard(taking, in: queue)
+                        discarded += taken
+                        let after = try await queue.all()
+                        let left = HeldWrite.unsent(in: after)
+                        let takingIDs = Set(taking.map(\.id))
+                        agreed = Self.standings(of: question.writes.filter { !takingIDs.contains($0.id) })
+                        let sentInstead = after.count { takingIDs.contains($0.id) && !HeldWrite.isUnsent($0) }
+                        guard taken == 0 || sentInstead > 0 || left.contains(where: { agreed[$0.id] != $0.standing })
+                        else { continue reading }
+                        question = SignOutQuestion(
+                            writes: left, retry: taken == 0 ? .nothingDiscarded : .changed, sentInstead: sentInstead)
+                    }
                 }
             } catch {
                 return .stayedSignedIn(.failed(Self.reason(for: error)))
@@ -220,6 +232,11 @@ public final class Connection {
             fail(error)
             return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
+    }
+
+    /// Each of `writes` as it stands now, by ID.
+    private static func standings(of writes: [HeldWrite]) -> [String: HeldWrite.Standing] {
+        Dictionary(writes.map { ($0.id, $0.standing) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Takes out `writes`, and answers how many writes left the queue.
