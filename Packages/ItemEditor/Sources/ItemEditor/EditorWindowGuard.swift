@@ -5,11 +5,12 @@ import SwiftUI
 /// Saves the text of a window's editors before the window closes, and keeps the window open when some of it cannot be
 /// kept.
 ///
-/// SwiftUI owns the window's delegate (its window controller, which handles closing and restoration itself), and macOS
-/// 27 gives a SwiftUI window no other way to wait before it closes. So the guard stands in front of that delegate, passes
-/// every other call on, and asks it whether the window may close only once the text is kept. When SwiftUI sets a
-/// delegate again, the guard steps in front of the new one. A window has one guard, which the editors in it hold; it
-/// steps aside when the last of them lets it go.
+/// SwiftUI owns the window's delegate (its window controller, which handles closing and restoration itself). SwiftUI's
+/// `dismissalConfirmationDialog` can hold a window open, but only behind a dialog decided at once, so it cannot wait for
+/// a save to finish before the window closes. So the guard stands in front of that delegate, passes every other call on,
+/// and asks it whether the window may close only once the text is kept. When SwiftUI sets a delegate again, the guard
+/// steps in front of the new one. A window has one guard, which the editors in it hold; it steps aside when the last of
+/// them lets it go.
 @MainActor
 final class EditorWindowGuard: NSObject, NSWindowDelegate {
     /// Tells the person why the window stayed open.
