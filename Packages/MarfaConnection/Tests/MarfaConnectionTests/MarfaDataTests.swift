@@ -151,6 +151,7 @@ struct MarfaDataTests {
         let offline = MarfaError.network(message: "offline")
         #expect(MarfaData.binError(offline) as? DataError == .binNeedsMarfa)
         #expect(MarfaData.binError(MarfaError.noServer(message: "none")) as? DataError == .binNeedsMarfa)
+        #expect(MarfaData.binError(MarfaError.noConnection(message: "no route")) as? DataError == .binNeedsMarfa)
     }
 
     @Test func aListThatIsNotFilledYetSaysItIsNotHereYet() {
@@ -164,6 +165,16 @@ struct MarfaDataTests {
         let listing = data.listing(for: .collection("col-1"), narrowedBy: ItemQuery(filters: narrowing))
         #expect(listing.count == 0)
         #expect(listing.error != nil)
+    }
+
+    @Test func aListingWhoseFilterCannotBeMadeRecoversWhenTheNarrowingChanges() async throws {
+        let (data, _, _) = data([Fixtures.item("a")])
+        let listing = data.listing(
+            for: .collection("col-1"), narrowedBy: ItemQuery(filters: ListFilters(filter: "this is not a filter")))
+        #expect(listing.error != nil)
+        listing.change(to: ItemQuery())
+        #expect(listing.error == nil)
+        #expect(listing.query == ItemQuery())
     }
 
     // MARK: Long lists

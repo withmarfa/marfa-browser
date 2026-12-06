@@ -71,7 +71,9 @@ public final class MarfaData: ItemListingSource {
                 }
             }
         } catch {
-            return FailedListing(query: query, error: error)
+            // Only a collection's narrowing can fail, and a collection is read as items: the live listing says why, and
+            // reads again when the narrowing changes.
+            return LiveListing(copy: copy, place: place, query: query, details: details)
         }
     }
 
@@ -102,9 +104,8 @@ public final class MarfaData: ItemListingSource {
     /// The bin is kept on the Marfa: offline it cannot be read, and the words say so.
     nonisolated static func binError(_ error: any Error) -> any Error {
         guard let error = error as? MarfaError else { return error }
-        switch error {
-        case .network, .noServer: return DataError.binNeedsMarfa
-        default: return DataError.shown(error)
-        }
+        if error.isOffline { return DataError.binNeedsMarfa }
+        if case .noServer = error { return DataError.binNeedsMarfa }
+        return DataError.shown(error)
     }
 }
