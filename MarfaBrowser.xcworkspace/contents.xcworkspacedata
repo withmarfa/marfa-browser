@@ -31,4 +31,7 @@
    <FileRef
       location = "group:Packages/OwnerPages">
    </FileRef>
+   <FileRef
+      location = "group:Packages/LiveScreens">
+   </FileRef>
 </Workspace>

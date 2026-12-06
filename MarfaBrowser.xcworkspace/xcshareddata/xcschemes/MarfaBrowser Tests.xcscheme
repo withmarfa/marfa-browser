@@ -146,6 +146,20 @@
                ReferencedContainer = "container:Packages/OwnerPages">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "LiveScreensTests"
+               BuildableName = "LiveScreensTests"
+               BlueprintName = "LiveScreensTests"
+               ReferencedContainer = "container:Packages/LiveScreens">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -242,6 +256,16 @@
                BuildableName = "OwnerPagesTests"
                BlueprintName = "OwnerPagesTests"
                ReferencedContainer = "container:Packages/OwnerPages">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "LiveScreensTests"
+               BuildableName = "LiveScreensTests"
+               BlueprintName = "LiveScreensTests"
+               ReferencedContainer = "container:Packages/LiveScreens">
             </BuildableReference>
          </TestableReference>
       </Testables>
