@@ -44,7 +44,7 @@ struct SyncStatusTests {
         #expect(status.isCatchingUp == false)
     }
 
-    @Test func aCopyThatNeedsFillingIsFilledOnceUntilItFollows() async throws {
+    @Test func aCopyThatNeedsFillingIsFilledOnceEachTimeItComesToNeedIt() async throws {
         let (syncStatus, fake, keeper) = status()
         defer { withExtendedLifetime(syncStatus) {} }
         let needs = CopyUpdate(reread: .everything, connection: .needsHydration(nil))
@@ -53,6 +53,27 @@ struct SyncStatusTests {
         fake.sendUpdate(needs)
         try? await Task.sleep(for: .milliseconds(200))
         #expect(keeper.hydrations == 1)
+    }
+
+    @Test func aCopyThatNeedsFillingAgainAfterGoingOfflineIsFilledAgain() async throws {
+        let (syncStatus, fake, keeper) = status()
+        defer { withExtendedLifetime(syncStatus) {} }
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
+        #expect(await eventually { keeper.hydrations == 1 })
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.network(message: "offline"))))
+        #expect(await eventually { syncStatus.connection != .needsHydration(nil) })
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
+        #expect(await eventually { keeper.hydrations == 2 })
+    }
+
+    @Test func catchUpNowFillsACopyThatNeedsItInsteadOfAskingForChanges() async throws {
+        let (syncStatus, fake, keeper) = status()
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
+        #expect(await eventually { keeper.hydrations == 1 && syncStatus.connection == .needsHydration(nil) })
+        await syncStatus.catchUpNow()
+        #expect(keeper.sends == 1)
+        #expect(keeper.hydrations == 2)
+        #expect(keeper.catchUps == 0)
     }
 
     @Test func thePackageKeeperCountsWhatIsUnsentAndWhatWasRefused() async throws {

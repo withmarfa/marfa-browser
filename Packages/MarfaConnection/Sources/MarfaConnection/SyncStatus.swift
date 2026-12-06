@@ -29,7 +29,6 @@ public final class SyncStatus {
     private let keeper: any CopyKeeping
     @ObservationIgnored private var follow: Task<Void, Never>?
     @ObservationIgnored private var hydration: Task<Void, Never>?
-    @ObservationIgnored private var hydrationAsked = false
 
     /// Follows `copy` until it closes or the status is released.
     public init(copy: WorkingCopy, keeper: any CopyKeeping) {
@@ -60,8 +59,28 @@ public final class SyncStatus {
         isCatchingUp = true
         defer { isCatchingUp = false }
         counts = await keeper.sendWrites()
-        if let synced = await keeper.catchUpNow() { lastCaughtUp = synced }
+        if case .needsHydration = connection {
+            await hydrate(connection)
+        } else if let synced = await keeper.catchUpNow() {
+            lastCaughtUp = synced
+        }
         counts = await keeper.counts()
+    }
+
+    /// Fills the copy once: joins a fill already running, or starts one.
+    private func hydrate(_ connection: CopyConnection) async {
+        await (hydration ?? startHydration(connection)).value
+    }
+
+    @discardableResult
+    private func startHydration(_ connection: CopyConnection) -> Task<Void, Never> {
+        let keeper = keeper
+        let running = Task { [weak self] in
+            await keeper.hydrateIfNeeded(connection)
+            self?.hydration = nil
+        }
+        hydration = running
+        return running
     }
 
     /// Reads the queue's counts again, as after the app's own write.
@@ -69,19 +88,25 @@ public final class SyncStatus {
         counts = await keeper.counts()
     }
 
+    private static func needsHydration(_ connection: CopyConnection) -> Bool {
+        if case .needsHydration = connection { true } else { false }
+    }
+
     private func setLastCaughtUp(_ date: Date) {
         if lastCaughtUp.map({ $0 < date }) ?? true { lastCaughtUp = date }
     }
 
+    /// Takes in one update from the copy.
+    ///
+    /// Each move into needing a fill starts one fill, unless one is running; the copy paces itself, so a copy that goes
+    /// offline and comes back to needing a fill is filled again.
     private func heard(_ update: CopyUpdate) async {
+        let before = connection
         if connection != update.connection { connection = update.connection }
         if fill != update.fill { fill = update.fill }
         if let synced = update.lastSynced { setLastCaughtUp(synced) }
-        if case .following = update.connection { hydrationAsked = false }
-        if case .needsHydration = update.connection, !hydrationAsked {
-            hydrationAsked = true
-            let (keeper, connection) = (keeper, update.connection)
-            hydration = Task { await keeper.hydrateIfNeeded(connection) }
+        if case .needsHydration = update.connection, !Self.needsHydration(before), hydration == nil {
+            startHydration(update.connection)
         }
         let queueChanged: Bool
         switch update.reread {
