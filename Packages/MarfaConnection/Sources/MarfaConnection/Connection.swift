@@ -157,19 +157,22 @@ public final class Connection {
     ///
     /// It asks every text field to save, then reads the writes the Marfa has not taken and, if there are any it has not
     /// asked about, asks `decide` what to do: send them, keep them in the copy, discard what
-    /// ``SignOutQuestion/discards`` names, or stay signed in. A discard the copy does not fully carry out keeps the person
-    /// signed in, and says so. It asks again after a send, and saves the text fields once more just before it closes the
+    /// ``SignOutQuestion/discards`` names, or stay signed in. After a send or a discard it reads the queue again, and asks
+    /// again whenever a write is left that the person was not told would stay as it now stands, so the person is never
+    /// told a write stays or goes when the opposite happens. It saves the text fields once more just before it closes the
     /// copy, so text typed while the person chose is kept. A field that cannot keep its text stops the sign-out.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
-    ///   - decide: Called with the writes the Marfa has not taken, and again with those left after a send.
+    ///   - decide: Called with the writes the Marfa has not taken, and again with those left after a send or a discard.
     public func signOut(
         flushing text: UnsavedText, deciding decide: @MainActor (_ question: SignOutQuestion) async -> UnsentChoice
     ) async -> SignOutResult {
         var leftInCopy = 0
         var discarded = 0
-        var decided = Set<String>()
+        /// The writes the person agreed to leave in the copy, each as it stood when they agreed.
+        var agreed: [String: HeldWrite.Standing] = [:]
+        var retry: SignOutQuestion.Retry?
         while true {
             let report = await text.flushAll()
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
@@ -177,20 +180,25 @@ public final class Connection {
             do {
                 let unsent = try await Self.unsent(in: copy)
                 leftInCopy = unsent.count
-                guard unsent.contains(where: { !decided.contains($0.id) }) else { break }
-                let question = SignOutQuestion(writes: unsent)
+                guard unsent.contains(where: { agreed[$0.id] != $0.standing }) else { break }
+                let question = SignOutQuestion(writes: unsent, retry: retry)
+                retry = nil
                 switch await decide(question) {
                 case .stay:
                     return .stayedSignedIn(.chose)
                 case .sendFirst:
                     await services.keeper(copy).sendWrites()
                 case .keepCopy:
-                    decided.formUnion(unsent.map(\.id))
+                    agreed = Dictionary(unsent.map { ($0.id, $0.standing) }, uniquingKeysWith: { first, _ in first })
                 case .discard:
-                    let outcome = try await Self.discard(question.discards, in: copy)
-                    discarded += outcome.taken
-                    guard outcome.left == 0 else { return .stayedSignedIn(.notDiscarded(outcome.left)) }
-                    decided.formUnion(unsent.map(\.id))
+                    let taking = question.discards
+                    let taken = try await Self.discard(taking, in: copy)
+                    discarded += taken
+                    let kept = Set(unsent.map(\.id)).subtracting(taking.map(\.id))
+                    agreed = Dictionary(
+                        unsent.filter { kept.contains($0.id) }.map { ($0.id, $0.standing) },
+                        uniquingKeysWith: { first, _ in first })
+                    retry = taken == 0 ? .nothingDiscarded : .changed
                 }
             } catch {
                 return .stayedSignedIn(.failed(Self.reason(for: error)))
@@ -214,32 +222,30 @@ public final class Connection {
         HeldWrite.unsent(in: try await copy.queue.all())
     }
 
-    /// Takes out `writes`, and answers how many went and how many of them the copy still holds.
+    /// Takes out `writes`, and answers how many writes left the queue.
     ///
     /// Each write the copy set aside is withdrawn, which refuses the writes waiting on it; then every refused one is
-    /// discarded, a write waiting on another before the write it waits on. A withdraw that takes nothing is tried once
-    /// more, since the copy answers nothing when it changed while it read.
-    private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> (taken: Int, left: Int) {
+    /// discarded. A withdraw that takes nothing is tried once more, since the copy answers nothing when it changed while
+    /// it read. A withdrawn create whose earlier send reached the Marfa leaves the queue as accepted, and the writes that
+    /// waited on it go on, so the caller reads the queue again rather than trusting `writes`.
+    private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> Int {
         let targets = Set(writes.map(\.id))
-        var taken = Set<String>()
-        for write in writes where write.standing == .held {
+        var gone = Set<String>()
+        for write in writes where write.own == .held {
             var withdrawn = try await copy.queue.withdraw(write.id)
             if withdrawn.isEmpty { withdrawn = try await copy.queue.withdraw(write.id) }
-            taken.formUnion(withdrawn)
+            gone.formUnion(withdrawn)
         }
-        var queue = try await copy.queue.all()
         var progressed = true
         while progressed {
             progressed = false
-            for write in queue where targets.contains(write.id) && !taken.contains(write.id) {
+            for write in try await copy.queue.all() where targets.contains(write.id) && !gone.contains(write.id) {
                 guard case .refused? = write.verdict, try await copy.queue.discard(write.id) else { continue }
-                taken.insert(write.id)
+                gone.insert(write.id)
                 progressed = true
             }
-            queue = try await copy.queue.all()
         }
-        let left = queue.count { targets.contains($0.id) }
-        return (taken.count, left)
+        return gone.count
     }
 
     /// Closes the copy and leaves the sign-in as it is.

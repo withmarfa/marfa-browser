@@ -108,11 +108,22 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
 /// It separates the writes that will still be sent from those that will not, offers only the choices that apply, and
 /// says in words for the person to read exactly what each choice does.
 public struct SignOutQuestion: Sendable, Hashable {
+    /// Why the question is asked again after the person chose Discard Changes.
+    public enum Retry: Sendable, Hashable {
+        /// Discarding took out some writes and left others standing differently from what the question said.
+        case changed
+        /// The copy took out none of the writes, so Discard Changes is not offered again.
+        case nothingDiscarded
+    }
+
     /// Every write the Marfa has not taken.
     public let writes: [HeldWrite]
+    /// Why the question is asked again, or `nil` the first time.
+    public let retry: Retry?
 
-    public init(writes: [HeldWrite]) {
+    public init(writes: [HeldWrite], retry: Retry? = nil) {
         self.writes = writes
+        self.retry = retry
     }
 
     /// The writes that will still be sent: now, or once the person signs in again.
@@ -155,21 +166,28 @@ public struct SignOutQuestion: Sendable, Hashable {
 
     /// The choices that apply, in the order to show them.
     ///
-    /// Sending is offered only for writes that a send can carry, and discarding only for writes it can take out.
+    /// Sending is offered only for writes that a send can carry, and discarding only for writes it can take out, and not
+    /// again straight after a discard that took out nothing.
     public var choices: [UnsentChoice] {
         var choices: [UnsentChoice] = []
         if writes.contains(where: { $0.standing == .waiting }) { choices.append(.sendFirst) }
         choices.append(.keepCopy)
-        if !discards.isEmpty { choices.append(.discard) }
+        if !discards.isEmpty, retry != .nothingDiscarded { choices.append(.discard) }
         choices.append(.stay)
         return choices
     }
 
     public var title: String { "Some changes have not been sent" }
 
-    /// What each kind of unsent write is, then what Keep on This Mac and Discard Changes do with them.
+    /// Why the question is asked again, what each kind of unsent write is, then what Keep on This Mac and Discard
+    /// Changes do with them.
     public var message: String {
         var sentences: [String] = []
+        switch retry {
+        case .changed?: sentences.append("Discarding changed what is left on this Mac.")
+        case .nothingDiscarded?: sentences.append("This Mac could not discard those changes.")
+        case nil: break
+        }
         let waiting = writes.count { $0.standing == .waiting }
         if waiting > 0 {
             sentences.append(
@@ -212,7 +230,7 @@ public struct SignOutQuestion: Sendable, Hashable {
                     + "again.")
         }
         let discards = discards.count
-        if discards > 0 {
+        if discards > 0, retry != .nothingDiscarded {
             let kept = writes.count - discards
             let rest = kept > 0 ? " and keeps the other \(kept == 1 ? "one" : String(kept)) on this Mac" : ""
             sentences.append("Discard Changes removes \(Self.changes(discards)) that will not be sent\(rest).")
@@ -266,7 +284,8 @@ public enum UnsentChoice: Sendable, Hashable {
     case sendFirst
     /// Sign out and leave them in the copy, where those that can still be sent go after the next sign-in to this Marfa.
     case keepCopy
-    /// Take out the writes ``SignOutQuestion/discards`` names, keep the rest in the copy, and sign out.
+    /// Take out the writes ``SignOutQuestion/discards`` names and keep the rest in the copy, then sign out, or ask again
+    /// when what is left stands differently from what the question said.
     case discard
     /// Do not sign out.
     case stay
@@ -296,8 +315,6 @@ public enum StayReason: Sendable, Hashable {
     case textNotKept(FlushReport)
     /// The person chose to stay.
     case chose
-    /// The person chose to discard, and the copy would not let go of this many of those writes, which it still holds.
-    case notDiscarded(Int)
     /// The queue could not be read or emptied as asked, so nothing was dropped. The words say why.
     case failed(String)
 
@@ -308,10 +325,6 @@ public enum StayReason: Sendable, Hashable {
             report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
         case .chose:
             nil
-        case .notDiscarded(let count):
-            count == 1
-                ? "One change could not be discarded, so you are still signed in. It is still on this Mac."
-                : "\(count) changes could not be discarded, so you are still signed in. They are still on this Mac."
         case .failed(let reason):
             reason
         }

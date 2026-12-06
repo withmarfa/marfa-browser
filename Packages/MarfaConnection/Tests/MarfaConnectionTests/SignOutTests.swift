@@ -290,23 +290,48 @@ struct SignOutTests {
         #expect(result == .signedOut(kept: 0, discarded: 2))
     }
 
-    @Test func aWriteThatCouldNotBeDiscardedKeepsThePersonSignedInAndSaysSo() async throws {
+    @Test func aDiscardThatTakesNothingAsksAgainWithoutOfferingDiscard() async throws {
         let (fake, create, _) = try await heldCreateWithEdit()
         let connection = await open(fake)
-        var rounds = 0
-        let result = await connection.signOut(flushing: UnsavedText()) { _ in
-            rounds += 1
-            guard rounds == 1 else { return .stay }
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            guard questions.count == 1 else { return .stay }
             // The write changes while the person chooses, so the copy no longer lets it go.
             _ = try? await fake.copy.queue.release(create)
             return .discard
         }
-        guard case .stayedSignedIn(let reason) = result else {
-            Issue.record("The result was \(result).")
-            return
-        }
-        #expect(reason.words?.contains("could not be discarded") == true)
+        #expect(result == .stayedSignedIn(.chose))
+        #expect(questions.count == 2)
+        let again = try #require(questions.last)
+        #expect(again.retry == .nothingDiscarded)
+        #expect(again.writes.allSatisfy { $0.standing == .waiting })
+        #expect(again.choices == [.sendFirst, .keepCopy, .stay])
+        #expect(again.message.hasPrefix("This Mac could not discard those changes."))
+        #expect(!again.message.contains("Discard Changes"))
         #expect(isOpen(connection))
+    }
+
+    @Test func aDiscardThatLeavesAWriteToBeSentAsksAgainAndSaysItWillBeSent() async throws {
+        let (fake, create, edit) = try await heldCreateWithEdit()
+        // The create's first send reached the Marfa, so withdrawing it settles it as accepted and the edit goes on.
+        let created = try #require(try await fake.copy.queue.all().first { $0.id == create }?.itemId)
+        fake.landedCreates = [created]
+        let connection = await open(fake)
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            return questions.count == 1 ? .discard : .stay
+        }
+        #expect(questions.count == 2)
+        #expect(result == .stayedSignedIn(.chose))
+        let again = try #require(questions.last)
+        #expect(again.writes.map(\.id) == [edit])
+        #expect(again.writes.first?.standing == .waiting)
+        #expect(again.retry == .changed)
+        #expect(again.message.hasPrefix("Discarding changed what is left on this Mac."))
+        #expect(again.message.contains("not reached your Marfa yet"))
+        #expect(again.choices == [.sendFirst, .keepCopy, .stay])
     }
 
     @Test func aWriteThatWaitsOnAWriteThatNeedsAPermissionAndOnOneSetAsideIsDiscarded() throws {

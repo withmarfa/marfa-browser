@@ -40,8 +40,9 @@ Signing out never drops a change. The app saves every text field first, then loo
 If there are any, it asks what to do with them and says how many of each kind there are. You can send the ones still
 waiting, or keep them all on this Mac, where the ones that can still be sent go after you sign in again. You can also
 discard the ones that will never be sent: those your Marfa refused, those the app set aside, and those that depend on
-one of them. A change your sign-in lacks the permission for stays on this Mac. If the app can't discard a change, you
-stay signed in and the app says so. Closing the window while the app asks counts as staying signed in. The app saves
+one of them. A change your sign-in lacks the permission for stays on this Mac. If discarding leaves a change in a state
+the app didn't describe, such as a change that can now be sent, or discards nothing, the app asks again and says what is
+left. Closing the window while the app asks counts as staying signed in. The app saves
 every text field again just before it signs out, so text you type while you choose is kept.
 
 ## Releases
