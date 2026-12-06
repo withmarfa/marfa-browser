@@ -295,6 +295,17 @@ enum FilterValues {
 }
 
 /// The filter editor behind a list's +: all or any of up to ten conditions, applied as they change.
+extension FilterDraft {
+    /// Whether a changed value is typed into a field, not picked from a menu, so it waits for a pause before it applies.
+    @MainActor
+    func typesFreely(since previous: FilterDraft, model: ShellModel) -> Bool {
+        conditions.contains { condition in
+            previous.conditions.first { $0.id == condition.id }?.value != condition.value
+                && FilterValues.choices(condition.field, model: model).isEmpty
+        }
+    }
+}
+
 private struct ListFilterEditor: View {
     let model: ShellModel
     @Binding var draft: FilterDraft
@@ -318,7 +329,7 @@ private struct ListFilterEditor: View {
         }
         .onChange(of: draft) { previous, draft in
             typing?.cancel()
-            if draft.isTyping(since: previous) {
+            if draft.isTyping(since: previous), draft.typesFreely(since: previous, model: model) {
                 typing = Task {
                     try? await Task.sleep(for: Self.typingPause)
                     guard !Task.isCancelled else { return }

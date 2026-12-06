@@ -5,6 +5,7 @@ import BrowserCore
 struct DisplayChoices: Equatable {
     /// Whether the page is a list that can show as a list or a gallery.
     let showsLayout: Bool
+    /// Whether the order can be chosen, which the Bin fixes to when items were deleted, so its day headings hold.
     let showsOrder: Bool
     /// Whether the columns can be chosen, which they cannot where the page fixes its own or draws cards.
     let showsColumns: Bool
@@ -15,11 +16,10 @@ struct DisplayChoices: Equatable {
     init(model: ShellModel) {
         let isList = model.place != .home
         showsLayout = isList
-        showsOrder = isList
+        showsOrder = isList && model.place != .bin
         showsGrouping = isList
         showsArchived = isList && model.place != .bin
         showsColumns =
             isList && model.display == .list && model.place != .bin && BarPlace(model.place) != .collections
-            && !model.isItemBesideList
     }
 }

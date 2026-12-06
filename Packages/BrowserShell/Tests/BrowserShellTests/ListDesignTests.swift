@@ -177,6 +177,20 @@ struct FilterTypingTests {
         #expect(after.isTyping(since: before))
     }
 
+    @Test @MainActor func onlyAValueTypedIntoAFieldWaitsForAPause() {
+        let model = Rig(place: .library).model
+        let before = FilterDraft(ListNarrowing(tags: ["a"]))
+        var typed = before
+        typed.conditions[0].value = "ab"
+        #expect(model.tags.isEmpty)
+        #expect(typed.typesFreely(since: before, model: model))
+        var picked = before
+        picked.conditions[0] = FilterCondition(id: before.conditions[0].id, field: .tier, value: "library")
+        var repicked = picked
+        repicked.conditions[0].value = "feed"
+        #expect(!repicked.typesFreely(since: picked, model: model))
+    }
+
     @Test func aChangeOfFieldOperatorOrNumberOfConditionsIsNotTyping() {
         let before = FilterDraft(ListNarrowing(tags: ["a"]))
         var added = before
@@ -200,10 +214,10 @@ struct DisplayChoicesTests {
         #expect(!choices.showsGrouping && !choices.showsArchived)
     }
 
-    @Test func theBinHasNoColumnChoiceAndNoArchivedItems() {
+    @Test func theBinHasNoColumnOrOrderChoiceAndNoArchivedItems() {
         let choices = DisplayChoices(model: Rig(place: .bin).model)
-        #expect(!choices.showsColumns && !choices.showsArchived)
-        #expect(choices.showsOrder && choices.showsGrouping && choices.showsLayout)
+        #expect(!choices.showsColumns && !choices.showsArchived && !choices.showsOrder)
+        #expect(choices.showsGrouping && choices.showsLayout)
     }
 
     @Test func collectionsAndAGalleryHaveNoColumnChoice() {
