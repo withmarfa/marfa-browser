@@ -1,0 +1,104 @@
+import BrowserCore
+import QuickLook
+import SwiftUI
+
+/// The main window: the optional sidebar and the page beside it.
+struct ShellWindow: View {
+    let model: ShellModel
+    let homeAttention: @MainActor () -> AnyView
+    @Environment(\.openWindow) private var openWindow
+    @State private var searchText = ""
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: columns) {
+            SidebarView(model: model)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
+        } detail: {
+            PageView(model: model, homeAttention: homeAttention)
+                .navigationTitle(WindowTitle.text(for: model))
+                .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
+                .toolbar { ShellToolbar(model: model) }
+        }
+        .searchable(text: $searchText, placement: .toolbar, prompt: Words.searchPrompt)
+        .searchFocused($searchFocused)
+        .onSubmit(of: .search) { model.go(to: .search(searchText)) }
+        .onChange(of: searchText) { _, text in
+            if case .search = model.place {
+            } else if !text.isEmpty {
+                model.go(to: .search(""))
+            }
+            model.search(text)
+        }
+        .onChange(of: model.place) { _, place in
+            if case .search(let text) = place {
+                if text != searchText, !text.isEmpty { searchText = text }
+            } else {
+                searchText = ""
+            }
+        }
+        .focusedSceneValue(\.shell, model)
+        .sheet(isPresented: Bindable(model).commandListShown) { CommandListView(model: model) }
+        .sheet(isPresented: Bindable(model).tagPromptShown) { TagPrompt(model: model) }
+        .confirmationDialog(
+            Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
+        ) { confirmation in
+            Button(Words.confirmButton(confirmation.kind), role: .destructive) {
+                Task { await model.confirm(confirmation) }
+            }
+        } message: { confirmation in
+            Text(Words.confirmMessage(confirmation, link: model.link))
+        }
+        .quickLookPreview(Bindable(model).previewURL)
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            guard !files.isEmpty else { return false }
+            Task { await model.addFiles(files) }
+            return true
+        }
+        .task { await model.loadCatalog() }
+        .task { model.sync() }
+        .onChange(of: model.navigation.place) { model.sync() }
+        .onChange(of: model.navigation.openItemID) { model.sync() }
+        .onChange(of: model.navigation.openRequest) { model.sync() }
+        .onChange(of: model.pendingWindow) { _, value in
+            guard let value else { return }
+            model.pendingWindow = nil
+            openWindow(value: value)
+        }
+        .onChange(of: model.link) { _, link in
+            if link == .online { Task { await model.loadCatalog() } }
+        }
+        .frame(minWidth: 640, minHeight: 420)
+    }
+
+    private var columns: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { model.sidebarVisible ? .all : .detailOnly },
+            set: { model.sidebarVisible = $0 != .detailOnly })
+    }
+
+    private var confirming: Binding<Bool> {
+        Binding(get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } })
+    }
+}
+
+/// The title of the window: where the browser is.
+@MainActor
+enum WindowTitle {
+    static func text(for model: ShellModel) -> String {
+        switch model.place {
+        case .home: Words.home
+        case .allItems: Words.allItems
+        case .library: Words.library
+        case .feed: Words.feed
+        case .bin: Words.bin
+        case .type(let id): model.typeNames.plural(id)
+        case .tag(let name): name
+        case .view(let id): model.savedViews.first { $0.id == id }?.title ?? Words.items
+        case .collection: Words.items
+        case .search: Words.search
+        case .yourMarfa: Words.yourMarfa
+        }
+    }
+}

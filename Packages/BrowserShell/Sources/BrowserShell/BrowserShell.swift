@@ -3,26 +3,27 @@ import SwiftUI
 
 /// The browser's window: the sidebar, the lists and the item structure.
 ///
-/// The app shows one of these for each window and passes it the services it composed. The shell draws what it is given
-/// and depends on no other package of the app.
+/// The app shows one of these for each window and passes it the services it composed and the backend that changes
+/// items. The shell draws what it is given and depends on no other package of the app.
 public struct BrowserShellView: View {
-    private let services: BrowserServices
+    @State private var model: ShellModel
+    private let homeAttention: @MainActor () -> AnyView
 
-    public init(services: BrowserServices) {
-        self.services = services
+    /// - Parameters:
+    ///   - homeAttention: What Home shows above its lists for what needs the owner's attention, which another package
+    ///     makes. It shows nothing by default.
+    public init(
+        services: BrowserServices, backend: any ShellBackend,
+        homeAttention: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }
+    ) {
+        _model = State(initialValue: ShellModel(services: services, backend: backend))
+        self.homeAttention = homeAttention
     }
 
     public var body: some View {
-        ContentUnavailableView(
-            "Marfa Browser", systemImage: "tray.full",
-            description: Text("Nothing here yet. The browser is being built."))
+        ShellWindow(model: model, homeAttention: homeAttention)
     }
 }
 
 /// What the shell offers beyond the foundation.
-public enum BrowserShell {
-    /// The commands the shell adds.
-    ///
-    /// The app lists them with every package's commands.
-    public static let commands: [BrowserCommand] = []
-}
+public enum BrowserShell {}

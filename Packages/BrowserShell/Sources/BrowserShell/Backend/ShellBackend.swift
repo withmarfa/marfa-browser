@@ -112,7 +112,7 @@ public struct BatchResult: Hashable, Sendable {
 
 /// Reads what the shell offers to narrow by and to go to.
 @MainActor
-public protocol ItemCatalog: AnyObject {
+public protocol ItemCatalog: AnyObject, Sendable {
     /// The open Marfa's instance ID, which keys what the shell keeps on this Mac.
     var instanceID: String { get }
 
@@ -130,7 +130,7 @@ public protocol ItemCatalog: AnyObject {
 
 /// Changes items. Every call goes through the data layer, which queues the write.
 @MainActor
-public protocol ItemActions: AnyObject {
+public protocol ItemActions: AnyObject, Sendable {
     /// Applies `action` to each item. A failure on one item never stops the others.
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult
     /// Deletes every item in the bin for good.
@@ -143,14 +143,14 @@ public protocol ItemActions: AnyObject {
 
 /// Finds items by the words they hold.
 @MainActor
-public protocol ItemSearch: AnyObject {
+public protocol ItemSearch: AnyObject, Sendable {
     /// The best matches, best first, at most `limit`.
     func search(_ text: String, limit: Int) async throws -> [SearchHit]
 }
 
 /// Gives a file to Quick Look, a drag and the Share menu.
 @MainActor
-public protocol ItemFileAccess: AnyObject {
+public protocol ItemFileAccess: AnyObject, Sendable {
     /// A copy of an item's file at a temporary location, named after the item, or `nil` when the item holds no file.
     ///
     /// The caller may hand the copy to another app. It is never the kept file itself.

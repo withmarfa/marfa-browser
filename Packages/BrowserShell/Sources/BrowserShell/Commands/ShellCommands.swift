@@ -1,0 +1,90 @@
+import BrowserCore
+
+extension BrowserCommand {
+    /// Opens the command list.
+    public static let commandList = BrowserCommand(
+        id: "command-list", title: String(localized: "Command List", bundle: .module),
+        defaultShortcut: CommandShortcut("k"), menu: .go)
+
+    public static let goHome = BrowserCommand(
+        id: "go.home", title: String(localized: "Home", bundle: .module), defaultShortcut: CommandShortcut("1"), menu: .go)
+    public static let goAllItems = BrowserCommand(
+        id: "go.all-items", title: String(localized: "All Items", bundle: .module),
+        defaultShortcut: CommandShortcut("2"), menu: .go)
+    public static let goLibrary = BrowserCommand(
+        id: "go.library", title: String(localized: "Library", bundle: .module), defaultShortcut: CommandShortcut("3"),
+        menu: .go)
+    public static let goFeed = BrowserCommand(
+        id: "go.feed", title: String(localized: "Feed", bundle: .module), defaultShortcut: CommandShortcut("4"),
+        menu: .go)
+    public static let goBin = BrowserCommand(
+        id: "go.bin", title: String(localized: "Bin", bundle: .module), defaultShortcut: CommandShortcut("5"),
+        menu: .go)
+
+    public static let showAsList = BrowserCommand(
+        id: "view.list", title: String(localized: "as List", bundle: .module),
+        defaultShortcut: CommandShortcut("1", [.command, .option]), menu: .view)
+    public static let showAsGallery = BrowserCommand(
+        id: "view.gallery", title: String(localized: "as Gallery", bundle: .module),
+        defaultShortcut: CommandShortcut("2", [.command, .option]), menu: .view)
+    public static let toggleArchived = BrowserCommand(
+        id: "view.archived", title: String(localized: "Show Archived Items", bundle: .module),
+        defaultShortcut: CommandShortcut(".", [.command, .shift]), menu: .view)
+
+    public static let openItem = BrowserCommand(
+        id: "item.open", title: String(localized: "Open", bundle: .module), defaultShortcut: CommandShortcut("o"),
+        menu: .file)
+    public static let quickLook = BrowserCommand(
+        id: "item.quick-look", title: String(localized: "Quick Look", bundle: .module),
+        defaultShortcut: CommandShortcut("y"), menu: .file)
+    public static let copyLink = BrowserCommand(
+        id: "item.copy-link", title: String(localized: "Copy Link to Item", bundle: .module),
+        defaultShortcut: CommandShortcut("c", [.command, .option]), menu: .file)
+    public static let keepInLibrary = BrowserCommand(
+        id: "item.keep", title: String(localized: "Keep in Library", bundle: .module),
+        defaultShortcut: CommandShortcut("l", [.command, .option]), menu: .file)
+    public static let moveToFeed = BrowserCommand(
+        id: "item.move-to-feed", title: String(localized: "Move to Feed", bundle: .module),
+        defaultShortcut: CommandShortcut("f", [.command, .option]), menu: .file)
+    public static let archive = BrowserCommand(
+        id: "item.archive", title: String(localized: "Archive", bundle: .module),
+        defaultShortcut: CommandShortcut("e"), menu: .file)
+    public static let unarchive = BrowserCommand(
+        id: "item.unarchive", title: String(localized: "Unarchive", bundle: .module),
+        defaultShortcut: CommandShortcut("e", [.command, .shift]), menu: .file)
+    public static let addTag = BrowserCommand(
+        id: "item.add-tag", title: String(localized: "Add Tag", bundle: .module),
+        defaultShortcut: CommandShortcut("t", [.command, .shift]), menu: .file)
+    public static let moveToBin = BrowserCommand(
+        id: "item.delete", title: String(localized: "Delete", bundle: .module),
+        defaultShortcut: CommandShortcut("\u{7F}"), menu: .file)
+    public static let putBack = BrowserCommand(
+        id: "item.put-back", title: String(localized: "Put Back", bundle: .module),
+        defaultShortcut: CommandShortcut("\u{7F}", [.command, .option]), menu: .file)
+    public static let selectAllItems = BrowserCommand(
+        id: "list.select-all", title: String(localized: "Select All Items", bundle: .module), menu: .none)
+    public static let toggleInfo = BrowserCommand(
+        id: "item.info", title: String(localized: "Show Properties", bundle: .module),
+        defaultShortcut: CommandShortcut("i"), menu: .view)
+    public static let emptyBin = BrowserCommand(
+        id: "bin.empty", title: String(localized: "Empty Bin", bundle: .module), menu: .none)
+    public static let closeItem = BrowserCommand(
+        id: "item.close", title: String(localized: "Close Item", bundle: .module),
+        defaultShortcut: CommandShortcut("w", [.command, .shift]), menu: .none)
+}
+
+extension BrowserShell {
+    /// The commands the shell adds to the foundation's.
+    ///
+    /// The app lists them with every package's commands, and the menus and the command list read them from there.
+    public static let commands: [BrowserCommand] = [
+        .commandList, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList, .showAsGallery,
+        .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
+        .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem,
+    ]
+
+    /// The commands of the foundation that the shell runs.
+    static let foundationCommands: [BrowserCommand] = [
+        .newItem, .search, .openInNewWindow, .toggleSidebar, .back, .forward,
+    ]
+}

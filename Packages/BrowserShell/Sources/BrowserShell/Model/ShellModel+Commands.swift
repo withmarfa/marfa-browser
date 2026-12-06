@@ -1,0 +1,100 @@
+import BrowserCore
+import Foundation
+import Marfa
+
+extension ShellModel {
+    /// Whether the command can run now.
+    ///
+    /// A menu item or a command list entry that cannot run is dimmed, never hidden.
+    func isEnabled(_ command: BrowserCommand) -> Bool {
+        let hasTargets = !targets.isEmpty
+        let single = targets.count == 1
+        switch command {
+        case .back: return navigation.canGoBack
+        case .forward: return navigation.canGoForward
+        case .openItem: return single
+        case .openInNewWindow: return single
+        case .quickLook: return single
+        case .copyLink: return single
+        case .keepInLibrary, .moveToFeed, .addTag: return hasTargets && place != .bin
+        case .archive: return hasTargets && place != .bin
+        case .unarchive: return hasTargets && place != .bin
+        case .moveToBin: return hasTargets && (place != .bin || link.canAskServer)
+        case .putBack: return hasTargets && place == .bin
+        case .emptyBin: return place == .bin && link.canAskServer && overview.completeness == .complete
+        case .selectAllItems, .showAsList, .showAsGallery, .toggleArchived: return listing != nil
+        case .toggleInfo, .closeItem: return navigation.openItemID != nil
+        case .newItem: return true
+        default: return true
+        }
+    }
+
+    /// Runs the command, if it can run now.
+    func perform(_ command: BrowserCommand) {
+        guard isEnabled(command) else { return }
+        switch command {
+        case .back: back()
+        case .forward: forward()
+        case .search: go(to: .search(""))
+        case .toggleSidebar: sidebarVisible.toggle()
+        case .newItem: Task { await newItem() }
+        case .commandList: commandListShown = true
+        case .goHome: go(to: .home)
+        case .goAllItems: go(to: .allItems)
+        case .goLibrary: go(to: .library)
+        case .goFeed: go(to: .feed)
+        case .goBin: go(to: .bin)
+        case .showAsList: display = .list
+        case .showAsGallery: display = .gallery
+        case .toggleArchived:
+            var changed = narrowing
+            changed.showArchived.toggle()
+            setNarrowing(changed)
+        case .openItem:
+            if let id = targets.first { open(id) }
+        case .openInNewWindow:
+            if let id = targets.first { open(id, as: .ownWindow) }
+        case .quickLook: Task { await quickLook() }
+        case .copyLink: copyLink()
+        case .keepInLibrary: Task { await apply(.setTier(.library), to: targets) }
+        case .moveToFeed: Task { await apply(.setTier(.feed), to: targets) }
+        case .archive: Task { await apply(.archive, to: targets) }
+        case .unarchive: Task { await apply(.unarchive, to: targets) }
+        case .addTag: tagPromptShown = true
+        case .moveToBin: requestDelete(targets)
+        case .putBack: Task { await apply(.restore, to: targets) }
+        case .selectAllItems: selectAll()
+        case .toggleInfo: infoPanelShown.toggle()
+        case .emptyBin: requestEmptyBin()
+        case .closeItem: closeItem()
+        default: break
+        }
+    }
+
+    /// Puts the link of the one selected or open item on the pasteboard, as the app's link.
+    func copyLink() {
+        guard let id = targets.first, let url = appLink(of: id) else {
+            showProblem(Words.noLink)
+            return
+        }
+        Pasteboard.copy(url.absoluteString)
+        showNotice(Words.linkCopied)
+    }
+
+    /// Adds a tag to the targets, then reads the tags again.
+    func addTag(_ name: String) async {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        await apply(.addTag(trimmed), to: targets)
+        await refreshTags()
+    }
+
+    /// Runs the command a command list entry stands for, or goes to the place it stands for.
+    func run(_ entry: CommandListEntry) {
+        commandListShown = false
+        switch entry.kind {
+        case .command(let command): perform(command)
+        case .place(let place): go(to: place)
+        }
+    }
+}

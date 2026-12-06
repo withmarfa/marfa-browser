@@ -1,0 +1,527 @@
+import BrowserCore
+import Foundation
+import Marfa
+import Observation
+
+/// How a list is drawn.
+public enum ListDisplay: String, Hashable, Sendable, Codable, CaseIterable {
+    case list
+    case gallery
+}
+
+/// The value an item's own window is keyed by.
+///
+/// It names the Marfa as well as the item, so a window restored for a Marfa that is not open waits for it instead of
+/// showing another's item.
+public struct ItemWindowValue: Hashable, Codable, Sendable {
+    public var instanceID: String
+    public var itemID: String
+
+    public init(instanceID: String, itemID: String) {
+        self.instanceID = instanceID
+        self.itemID = itemID
+    }
+}
+
+/// What one browser window shows and does.
+///
+/// It turns the place and the open item of ``NavigationHub`` into the listings the views draw, keeps the selection by
+/// item ID, and runs the commands. It holds no row: the views read them from the listing as they appear.
+@MainActor
+@Observable
+public final class ShellModel {
+    let services: BrowserServices
+    let backend: any ShellBackend
+
+    // What the Marfa offers to narrow by and go to.
+    private(set) var types: [TypeEntry] = []
+    private(set) var savedViews: [NamedItem] = []
+    private(set) var tags: [TagCount] = []
+
+    /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
+    let overview: any ItemListing
+    /// The listing of the place shown, or `nil` for a place that is not a list.
+    private(set) var listing: (any ItemListing)?
+    /// What narrows and orders the place shown.
+    private(set) var narrowing = ListNarrowing()
+    var display: ListDisplay {
+        didSet { defaults.set(display.rawValue, forKey: Self.displayKey(instanceID)) }
+    }
+    var selection = ListSelection()
+    @ObservationIgnored private var viewport = ListViewport()
+    @ObservationIgnored private var lastPrefetch: Range<Int>?
+
+    /// The item shown in place of the list, followed so the page can say when it is gone.
+    private(set) var watcher: ItemWatcher?
+    /// Where an item should open in a window of its own, until the view asks for the window.
+    var pendingWindow: ItemWindowValue?
+
+    // Home.
+    private(set) var favourites: (any ItemListing)?
+    private(set) var recents: RecentItems
+    private var recentListing: (any ItemListing)?
+
+    // Search.
+    private(set) var searchHits: [SearchHit] = []
+    private(set) var isSearching = false
+    private(set) var searchProblem: String?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+
+    // Panels and prompts.
+    var sidebarVisible = true
+    var infoPanelShown = false
+    var commandListShown = false
+    var tagPromptShown = false
+    var confirmation: Confirmation?
+    private(set) var notice: ShellNotice?
+    var previewURL: URL?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+
+    @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
+    @ObservationIgnored private var viewQueries: [String: ItemQuery] = [:]
+    @ObservationIgnored private var syncedPlace: Place?
+    private let defaults: UserDefaults
+    let instanceID: String
+
+    /// A thing the person must confirm before it happens.
+    struct Confirmation: Identifiable, Equatable {
+        enum Kind: Equatable {
+            case moveToBin
+            case purge
+            case emptyBin
+        }
+
+        let id = UUID()
+        var kind: Kind
+        var ids: [String]
+    }
+
+    public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
+        self.services = services
+        self.backend = backend
+        self.defaults = defaults
+        instanceID = backend.instanceID
+        overview = services.listings.listing(
+            for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
+        display = defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
+        recents = RecentItems(instanceID: backend.instanceID, defaults: defaults)
+    }
+
+    static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
+
+    var navigation: NavigationHub { services.navigation }
+    var place: Place { services.navigation.place }
+    var typeNames: TypeNames { TypeNames(types) }
+
+    /// How the Marfa is reached now.
+    var link: LinkState { LinkState(overview.connection) }
+
+    /// Whether the Marfa holds no item at all, so the page offers a start instead of an empty list.
+    var isEmptyMarfa: Bool {
+        overview.count == 0 && overview.completeness == .complete && !overview.isLoading && overview.error == nil
+    }
+
+    /// Whether the open item fills the page, as opposed to sitting beside the list.
+    var itemFillsPage: Bool {
+        guard navigation.openItemID != nil else { return false }
+        return listing == nil || services.preferences.itemOpening != .besideList
+    }
+
+    var isItemBesideList: Bool { navigation.openItemID != nil && !itemFillsPage }
+
+    // MARK: Catalog
+
+    /// Reads what the Marfa offers to narrow by and go to. Safe to call again.
+    func loadCatalog() async {
+        async let types = backend.types()
+        async let views = backend.views()
+        async let tags = backend.tags()
+        self.types = await types
+        savedViews = await views
+        self.tags = await tags
+    }
+
+    func refreshTags() async {
+        tags = await backend.tags()
+    }
+
+    // MARK: Keeping the page in step with navigation
+
+    /// Brings the listings, the open item and the recents in step with where the navigation is.
+    ///
+    /// The window calls it when the place, the open item or an open request changes. It does the same work however
+    /// often it is called.
+    func sync() {
+        if let request = navigation.takeOpenRequest() { open(request.itemID, as: request.opening) }
+
+        let place = navigation.place
+        if place != syncedPlace {
+            syncedPlace = place
+            selection.clear()
+            viewport.reset()
+            lastPrefetch = nil
+            narrowing = narrowings[place] ?? ListNarrowing()
+            previewURL = nil
+            infoPanelShown = false
+            if case .search(let text) = place { search(text) } else { cancelSearch() }
+            syncHome(place == .home)
+        }
+        updateListing()
+
+        let openID = navigation.openItemID
+        if watcher?.itemID != openID {
+            watcher = openID.map { ItemWatcher(itemID: $0, source: services.listings) }
+            infoPanelShown = false
+            if let openID {
+                recents.opened(openID)
+                syncHome(place == .home)
+            }
+        }
+    }
+
+    private func updateListing() {
+        let place = navigation.place
+        var viewQuery: ItemQuery?
+        if case .view(let id) = place {
+            viewQuery = viewQueries[id]
+            if viewQuery == nil { loadView(id) }
+        }
+        guard let query = PlaceQuery.query(for: place, narrowing: narrowing, view: viewQuery) else {
+            listing = nil
+            return
+        }
+        if let listing {
+            listing.change(to: query)
+        } else {
+            listing = services.listings.listing(for: query)
+        }
+    }
+
+    private func loadView(_ id: String) {
+        Task {
+            guard let query = await backend.query(forView: id) else {
+                showProblem(Words.viewMissing)
+                return
+            }
+            viewQueries[id] = query
+            if navigation.place == .view(id) { updateListing() }
+        }
+    }
+
+    /// Reads the lists Home shows, which only Home needs.
+    private func syncHome(_ atHome: Bool) {
+        guard atHome else {
+            favourites = nil
+            recentListing = nil
+            return
+        }
+        if favourites == nil,
+            let query = PlaceQuery.query(for: .tag("favorite"), narrowing: ListNarrowing())
+        {
+            favourites = services.listings.listing(for: query)
+        }
+        recentListing = PlaceQuery.items(withIDs: recents.ids, states: [.active, .archived]).map {
+            services.listings.listing(for: $0)
+        }
+    }
+
+    /// The recent items that still exist, newest first, read against the Marfa.
+    ///
+    /// An item that no longer exists is skipped, and forgotten once the copy is whole and still does not hold it.
+    var recentRows: [ItemRow] {
+        guard let recentListing else { return [] }
+        let found = (0..<recentListing.count).compactMap { recentListing.row(at: $0) }
+        return recents.ordered(found)
+    }
+
+    /// Forgets the recent items the copy no longer holds. Does nothing until the copy is whole.
+    func pruneRecents() {
+        guard let recentListing, recentListing.completeness == .complete, !recentListing.isLoading else { return }
+        let found = Set((0..<recentListing.count).compactMap { recentListing.id(at: $0) })
+        recents.forget(recents.ids.filter { !found.contains($0) })
+    }
+
+    // MARK: Narrowing
+
+    func setNarrowing(_ narrowing: ListNarrowing) {
+        guard narrowing != self.narrowing else { return }
+        self.narrowing = narrowing
+        narrowings[navigation.place] = narrowing
+        viewport.reset()
+        lastPrefetch = nil
+        updateListing()
+    }
+
+    // MARK: Rows on screen
+
+    func rowAppeared(_ index: Int) {
+        viewport.appeared(index)
+        guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
+        lastPrefetch = window
+        listing.prefetch(window)
+    }
+
+    func rowDisappeared(_ index: Int) {
+        viewport.disappeared(index)
+    }
+
+    // MARK: Selection
+
+    /// The ID of the row at `index` of the list shown.
+    func id(at index: Int) -> String? { listing?.id(at: index) }
+
+    func click(_ index: Int, command: Bool, shift: Bool) {
+        guard let listing, let id = listing.id(at: index) else { return }
+        if shift {
+            selection.extend(to: index, count: listing.count, idAt: listing.id(at:))
+        } else if command {
+            selection.toggle(id, at: index)
+        } else {
+            selection.select(only: id, at: index)
+        }
+    }
+
+    func selectAll() {
+        guard let listing else { return }
+        selection.selectAll(count: listing.count, idAt: listing.id(at:))
+    }
+
+    @discardableResult
+    func moveSelection(by delta: Int, extending: Bool) -> Int? {
+        guard let listing else { return nil }
+        return selection.move(by: delta, extending: extending, count: listing.count, idAt: listing.id(at:))
+    }
+
+    /// The items an action applies to: the selection, or the open item when nothing is selected.
+    var targets: [String] {
+        if !selection.isEmpty { return orderedSelection }
+        return navigation.openItemID.map { [$0] } ?? []
+    }
+
+    private var orderedSelection: [String] {
+        selection.ids.sorted()
+    }
+
+    // MARK: Opening
+
+    func open(_ id: String, as opening: ItemOpening? = nil) {
+        switch opening ?? services.preferences.itemOpening {
+        case .ownWindow:
+            pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
+            recents.opened(id)
+        case .fullPane, .besideList:
+            navigation.show(item: id)
+            sync()
+        }
+    }
+
+    func openRow(at index: Int) {
+        guard let id = listing?.id(at: index) else { return }
+        open(id)
+    }
+
+    func closeItem() {
+        navigation.show(item: nil)
+        sync()
+    }
+
+    func go(to place: Place) {
+        navigation.go(to: place)
+        sync()
+    }
+
+    func back() {
+        navigation.back()
+        sync()
+    }
+
+    func forward() {
+        navigation.forward()
+        sync()
+    }
+
+    // MARK: Notices
+
+    func showNotice(_ text: String, undo: UndoStep? = nil) {
+        post(ShellNotice(text: text, kind: .info, undo: undo), lasting: true)
+    }
+
+    func showProblem(_ text: String) {
+        post(ShellNotice(text: text, kind: .problem), lasting: false)
+    }
+
+    func dismissNotice() {
+        noticeTask?.cancel()
+        notice = nil
+    }
+
+    private func post(_ notice: ShellNotice, lasting: Bool) {
+        noticeTask?.cancel()
+        self.notice = notice
+        guard lasting else { return }
+        let id = notice.id
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, let self, self.notice?.id == id else { return }
+            self.notice = nil
+        }
+    }
+
+    // MARK: Search
+
+    func search(_ text: String) {
+        searchTask?.cancel()
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            searchHits = []
+            isSearching = false
+            searchProblem = nil
+            return
+        }
+        isSearching = true
+        searchProblem = nil
+        searchTask = Task { [backend] in
+            do {
+                let hits = try await backend.search(trimmed, limit: 100)
+                guard !Task.isCancelled else { return }
+                searchHits = hits
+                isSearching = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                searchHits = []
+                isSearching = false
+                searchProblem = Words.searchFailed
+            }
+        }
+    }
+
+    private func cancelSearch() {
+        searchTask?.cancel()
+        isSearching = false
+    }
+
+    // MARK: Changing items
+
+    /// Applies an action to items and says what became of it.
+    func apply(_ action: ItemAction, to ids: [String]) async {
+        guard !ids.isEmpty else { return }
+        let result = await backend.apply(action, to: ids)
+        let failed = Set(result.failures.map(\.id))
+        let done = ids.filter { !failed.contains($0) }
+        switch action {
+        case .archive, .moveToBin, .purge, .restore, .unarchive:
+            selection.remove(done)
+        default: break
+        }
+        if let first = result.failures.first {
+            showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
+        } else {
+            showNotice(Words.done(action, count: ids.count), undo: Self.undo(for: action, ids: ids))
+        }
+    }
+
+    private static func undo(for action: ItemAction, ids: [String]) -> UndoStep? {
+        switch action {
+        case .archive: UndoStep(title: Words.undoArchive, action: .unarchive, ids: ids)
+        case .moveToBin: UndoStep(title: Words.undoBin, action: .restore, ids: ids)
+        default: nil
+        }
+    }
+
+    func undo(_ step: UndoStep) async {
+        dismissNotice()
+        let result = await backend.apply(step.action, to: step.ids)
+        if let first = result.failures.first {
+            showProblem(Words.failure(first.reason, count: result.failures.count, of: step.ids.count))
+        }
+    }
+
+    /// Asks the person before a delete, or does it at once for an action that loses nothing.
+    func requestDelete(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        if place == .bin {
+            confirmation = Confirmation(kind: .purge, ids: ids)
+        } else {
+            Task { await apply(.moveToBin, to: ids) }
+        }
+    }
+
+    func requestEmptyBin() {
+        confirmation = Confirmation(kind: .emptyBin, ids: [])
+    }
+
+    func confirm(_ confirmation: Confirmation) async {
+        self.confirmation = nil
+        switch confirmation.kind {
+        case .moveToBin: await apply(.moveToBin, to: confirmation.ids)
+        case .purge: await apply(.purge, to: confirmation.ids)
+        case .emptyBin:
+            let result = await backend.emptyBin()
+            if let first = result.failures.first {
+                showProblem(Words.failure(first.reason, count: result.failures.count, of: nil))
+            } else {
+                showNotice(Words.binEmptied)
+            }
+            selection.clear()
+        }
+    }
+
+    func newItem(type: String? = nil) async {
+        let chosen = type ?? creatableType
+        do {
+            let id = try await backend.createItem(type: chosen, tier: .library)
+            open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
+        } catch {
+            showProblem(Words.couldNotMake)
+        }
+    }
+
+    /// The type a new item is made as: the type of the place shown, or the first the person may make.
+    private var creatableType: String {
+        if case .type(let id) = place, types.first(where: { $0.id == id })?.creatable != false { return id }
+        return types.first { $0.id == "core.note" && $0.creatable }?.id ?? types.first { $0.creatable }?.id ?? "core.note"
+    }
+
+    func addFiles(_ files: [URL]) async {
+        guard !files.isEmpty else { return }
+        var failed = 0
+        var added: [String] = []
+        for file in files {
+            do { added.append(try await backend.addFile(file)) } catch { failed += 1 }
+        }
+        if failed > 0 {
+            showProblem(Words.filesNotAdded(failed: failed, of: files.count))
+        } else {
+            showNotice(Words.filesAdded(added.count))
+        }
+    }
+
+    // MARK: Files and links
+
+    /// Shows the file of the one selected or open item in Quick Look.
+    func quickLook() async {
+        guard let id = targets.first, targets.count == 1 else { return }
+        do {
+            guard let url = try await backend.fileCopy(of: id) else {
+                showNotice(Words.noFile)
+                return
+            }
+            previewURL = url
+        } catch {
+            showProblem(Words.couldNotShowFile)
+        }
+    }
+
+    /// The link to hand to another app: the web address when the Marfa gave one, else the app's own link.
+    func shareLink(of id: String) -> URL? {
+        ShellLinks.share(instanceID: instanceID, itemID: id, web: backend.webURL(of: id))
+    }
+
+    /// The link that opens the item in this app.
+    func appLink(of id: String) -> URL? {
+        ItemAppLink(instanceID: instanceID, itemID: id)?.url
+    }
+
+    /// The item's address on the web, or `nil` while the Marfa has not given one.
+    func webLink(of id: String) -> URL? { backend.webURL(of: id) }
+}
