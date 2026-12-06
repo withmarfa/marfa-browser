@@ -98,6 +98,63 @@ struct DraftBaseTests {
         #expect(await unsaved.flushAll().canProceed)
     }
 
+    /// The Marfa's answer to a cleared field leaves the field out, and the page shows that even when the read after fails.
+    private func clearing(
+        _ edit: (AddressesModel) -> Void, answer: String
+    ) async throws -> AddressesModel {
+        let reads = Mutex(0)
+        let check =
+            #"{"sign_in_address":"https://marfa.example.com","addresses":["https://a.example.com"],"requires_confirmation":false,"consequences":[],"next_steps":[]}"#
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/config"):
+                let first = reads.withLock { count in
+                    count += 1
+                    return count == 1
+                }
+                return first
+                    ? .ok(config(signIn: "https://marfa.example.com", addresses: ["https://a.example.com"]))
+                    : .refusal(500, "internal_error")
+            case ("POST", "/config/address-check"): return .ok(check)
+            case ("PATCH", "/config"): return .ok(answer)
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let addresses = AddressesModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, instanceID: instance))
+        await addresses.reload()
+        edit(addresses)
+        await addresses.check()
+        #expect(await addresses.apply())
+        #expect(reads.withLock { $0 } == 2)
+        return addresses
+    }
+
+    @Test func aClearedSignInAddressIsNotShownAsSavedWhenTheReadAfterFails() async throws {
+        let addresses = try await clearing(
+            { $0.signInDraft = "" },
+            answer:
+                #"{"instance_id":"\#(instance)","enforcement":{},"enforcement_revision":"r1","types_without_writer":[],"secrets_set":[],"addresses":["https://a.example.com"]}"#
+        )
+
+        #expect(addresses.signInAddress == nil)
+        #expect(addresses.signInDraft == "")
+        #expect(!addresses.hasUnsavedDraft)
+    }
+
+    @Test func aClearedAddressListIsNotShownAsSavedWhenTheReadAfterFails() async throws {
+        let addresses = try await clearing(
+            { $0.addressesDraft = "" },
+            answer:
+                #"{"instance_id":"\#(instance)","enforcement":{},"enforcement_revision":"r1","types_without_writer":[],"secrets_set":[],"sign_in_address":"https://marfa.example.com"}"#
+        )
+
+        #expect(addresses.addresses.isEmpty)
+        #expect(addresses.addressesDraft == "")
+        #expect(!addresses.hasUnsavedDraft)
+    }
+
     @Test func anAddressChangeIsNeverMadeBehindTheOwnersBackBeforeAQuit() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.path == "/config" && request.method == "GET"

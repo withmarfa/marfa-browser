@@ -111,8 +111,9 @@ public final class AddressesModel: OwnerDraftHolding {
         case .success(let saved):
             after = saved.signInMoved
             self.checked = nil
-            if let stored = saved.signInAddress { signInAddress = stored }
-            if let stored = saved.addresses { addresses = stored }
+            // The answer leaves a cleared field out, so a field the change named takes the answer even when it is empty.
+            if checked.change.signInAddress != nil { signInAddress = saved.signInAddress }
+            if checked.change.addresses != nil { addresses = saved.addresses ?? [] }
             if checked.change.signInAddress != nil, signInDraft == sent.signIn { signInDraft = signInAddress ?? "" }
             if checked.change.addresses != nil, addressesDraft == sent.addresses {
                 addressesDraft = addresses.joined(separator: "\n")
