@@ -115,6 +115,29 @@ final class FakeBackend: ShellBackend {
         return BatchResult(failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") })
     }
 
+    /// What goes to the Bin with any items named, as the server would list it.
+    var takenWithDelete: [DeletePreview.Taken] = []
+    /// Whether the server cannot be asked what a delete takes.
+    var previewFails = false
+    /// A gate each preview waits at, for a test of a second request made while the first is read.
+    var previewGate: AsyncStream<Void>?
+    private(set) var previewed: [[String]] = []
+    private(set) var deleted: [DeletePreview] = []
+
+    func deletePreview(of ids: [String]) async throws -> DeletePreview {
+        previewed.append(ids)
+        if let previewGate { for await _ in previewGate { break } }
+        if previewFails { throw Unreachable() }
+        return DeletePreview(named: ids, taken: takenWithDelete)
+    }
+
+    func delete(_ preview: DeletePreview) async -> BatchResult {
+        deleted.append(preview)
+        return BatchResult(failures: preview.named.filter(failing.contains).map { .init(id: $0, reason: "No.") })
+    }
+
+    struct Unreachable: Error {}
+
     func emptyBin() async -> BatchResult { BatchResult() }
 
     func createItem(type: String, tier: Tier) async throws -> String {

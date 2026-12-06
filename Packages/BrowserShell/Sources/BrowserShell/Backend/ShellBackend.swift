@@ -86,6 +86,93 @@ public enum ItemAction: Hashable, Sendable {
     case removeTag(String)
 }
 
+/// What deleting items takes to the Bin with them, as the server read it.
+///
+/// A delete takes the items a cascading edge reaches, such as an item's children, and the item's parts, such as its
+/// attached files and comments.
+public struct DeletePreview: Hashable, Sendable {
+    /// An item that goes to the Bin with a named one.
+    public struct Taken: Hashable, Sendable, Identifiable {
+        public var id: String
+        /// The identifier of the item's type, such as `core.note`.
+        public var type: String
+
+        public init(id: String, type: String) {
+            self.id = id
+            self.type = type
+        }
+    }
+
+    /// The items the person named, each once, in the order named.
+    public var named: [String]
+    /// The other items that go with them, each once, as far as the server listed them.
+    public var taken: [Taken]
+    /// Whether ``taken`` lists every other item that goes.
+    ///
+    /// The server lists at most 100 for each named item.
+    public var takenIsWhole: Bool
+    /// How many items go besides the named ones.
+    public var othersCount: Int
+    /// Whether ``othersCount`` counts each item once.
+    ///
+    /// When `false` it is the most there can be.
+    public var countIsExact: Bool
+    /// The package's own previews, which bind the delete to what the server read.
+    ///
+    /// The shell passes them back unchanged.
+    public var plans: [TrashPreview]
+
+    public init(
+        named: [String], taken: [Taken] = [], takenIsWhole: Bool = true, othersCount: Int? = nil,
+        countIsExact: Bool = true, plans: [TrashPreview] = []
+    ) {
+        self.named = named
+        self.taken = taken
+        self.takenIsWhole = takenIsWhole
+        self.othersCount = othersCount ?? taken.count
+        self.countIsExact = countIsExact
+        self.plans = plans
+    }
+
+    /// What one of the package's previews holds, in the terms the sum is made from.
+    struct Part: Hashable, Sendable {
+        /// How many of the named items this preview covers.
+        var namedCount: Int
+        /// What goes with them, as far as the server listed it.
+        var takes: [Taken]
+        /// How many distinct items go, the named ones included.
+        var count: Int
+        /// Whether the server cut `takes` short.
+        var truncated: Bool
+    }
+
+    /// Sums the package's previews of `named`, which Marfa reads for at most 20 items at a time.
+    public init(named: [String], plans: [TrashPreview]) {
+        let parts = plans.map { plan in
+            Part(
+                namedCount: plan.items.count,
+                takes: plan.items.flatMap { $0.takes.map { Taken(id: $0.id, type: $0.type) } },
+                count: Int(clamping: plan.count), truncated: plan.items.contains(where: \.truncated))
+        }
+        self.init(named: named, parts: parts, plans: plans)
+    }
+
+    /// Sums previews so that an item is listed once, and never a named item among what goes with the others.
+    ///
+    /// Where a preview was cut short, its count stands for what it does not list. Two cut previews can count one item
+    /// twice, so their sum is the most there can be.
+    init(named: [String], parts: [Part], plans: [TrashPreview] = []) {
+        let isNamed = Set(named)
+        var seen: Set<String> = []
+        let taken = parts.flatMap(\.takes).filter { !isNamed.contains($0.id) && seen.insert($0.id).inserted }
+        let whole = !parts.contains(where: \.truncated)
+        let others = whole ? taken.count : parts.reduce(0) { $0 + max(0, $1.count - $1.namedCount) }
+        self.init(
+            named: named, taken: taken, takenIsWhole: whole, othersCount: others,
+            countIsExact: whole || parts.count == 1, plans: plans)
+    }
+}
+
 /// What became of an action on several items.
 ///
 /// An action on many items can succeed for some and fail for others, so the result names each failure.
@@ -135,6 +222,12 @@ public protocol ItemCatalog: AnyObject, Sendable {
 public protocol ItemActions: AnyObject, Sendable {
     /// Applies `action` to each item. A failure on one item never stops the others.
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult
+    /// Reads what deleting `ids` would take to the Bin with them, and changes nothing.
+    ///
+    /// Only the server can answer, so it throws while the Marfa cannot be reached.
+    func deletePreview(of ids: [String]) async throws -> DeletePreview
+    /// Moves to the Bin what `preview` showed: the named items and what goes with them.
+    func delete(_ preview: DeletePreview) async -> BatchResult
     /// Deletes every item in the bin for good.
     func emptyBin() async -> BatchResult
     /// Makes a new item of `type` and returns its ID.

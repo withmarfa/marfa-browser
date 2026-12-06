@@ -39,31 +39,52 @@ struct ItemListView: View {
     }
 }
 
+/// What a key does in a list.
+enum ListKeyAction: Equatable {
+    case move(Int, extending: Bool)
+    case open
+    case quickLook
+    case clearSelection
+    case delete
+    /// The key is the list's, and held down: it acts once for each press, so the repeat does nothing.
+    case nothing
+}
+
 /// The keys a list answers.
 @MainActor
 enum ListKeys {
+    /// What `key` does in a list, or `nil` when the list does not use it.
+    ///
+    /// Only the arrows repeat while held. Every other key acts once for each press, so a held Delete deletes once.
+    static func action(for key: KeyEquivalent, shift: Bool, isRepeat: Bool) -> ListKeyAction? {
+        let once: ListKeyAction
+        switch key {
+        case .upArrow: return .move(-1, extending: shift)
+        case .downArrow: return .move(1, extending: shift)
+        case .return: once = .open
+        case .space: once = .quickLook
+        case .escape: once = .clearSelection
+        case .delete, .deleteForward: once = .delete
+        default: return nil
+        }
+        return isRepeat ? .nothing : once
+    }
+
     /// Acts on the key and returns where the selection moved to (`.some(nil)` when it did not move), or `nil` when the
     /// list does not use the key.
     static func handle(_ press: KeyPress, model: ShellModel) -> Int?? {
-        let extending = press.modifiers.contains(.shift)
-        switch press.key {
-        case .upArrow: return .some(model.moveSelection(by: -1, extending: extending))
-        case .downArrow: return .some(model.moveSelection(by: 1, extending: extending))
-        case .return:
-            model.perform(.openItem)
-            return .some(nil)
-        case .space:
-            model.perform(.quickLook)
-            return .some(nil)
-        case .escape:
-            model.selection.clear()
-            return .some(nil)
-        case .delete, .deleteForward:
-            model.perform(.moveToBin)
-            return .some(nil)
-        default:
-            return nil
+        let action = action(
+            for: press.key, shift: press.modifiers.contains(.shift), isRepeat: press.phase == .repeat)
+        switch action {
+        case .move(let delta, let extending): return .some(model.moveSelection(by: delta, extending: extending))
+        case .open: model.perform(.openItem)
+        case .quickLook: model.perform(.quickLook)
+        case .clearSelection: model.selection.clear()
+        case .delete: model.perform(.moveToBin)
+        case .nothing: break
+        case nil: return nil
         }
+        return .some(nil)
     }
 }
 

@@ -74,8 +74,17 @@ public struct ShellCommands: Commands {
 
     @ViewBuilder private func item(_ command: BrowserCommand) -> some View {
         let known = catalog.command(id: command.id) ?? command
-        Button(known.title) { shell?.perform(known) }
-            .keyboardShortcut(known, bindings: bindings)
-            .disabled(shell.map { !$0.isEnabled(known) } ?? true)
+        Button(known.title) {
+            if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
+            shell?.perform(known)
+        }
+        .keyboardShortcut(known, bindings: bindings)
+        .disabled(shell.map { !$0.isEnabled(known) } ?? true)
+    }
+
+    /// Whether the menu item is being run by a key that is held down.
+    @MainActor private static var isKeyRepeat: Bool {
+        guard let event = NSApp.currentEvent, event.type == .keyDown else { return false }
+        return event.isARepeat
     }
 }

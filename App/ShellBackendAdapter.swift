@@ -2,8 +2,40 @@ import BrowserCore
 import BrowserShell
 import Foundation
 import Marfa
-import MarfaConnection
 import UniformTypeIdentifiers
+
+/// The calls on items that only the server answers: the bin, a purge, and a delete with its preview.
+///
+/// The adapter reaches them through this protocol because the package's fake copy makes none of them, so a test scripts
+/// them.
+@MainActor
+protocol ServerItems {
+    func bin(after cursor: String?, limit: Int) async throws -> BinPage
+    func purge(_ id: String, version: Int64?) async throws
+    func previewTrash(ids: [String]) async throws -> TrashPreview
+    func trash(_ preview: TrashPreview) async throws
+}
+
+/// The server-only calls of a working copy.
+struct CopyServerItems: ServerItems {
+    let items: Items
+
+    func bin(after cursor: String?, limit: Int) async throws -> BinPage {
+        try await items.bin(after: cursor, limit: limit)
+    }
+
+    func purge(_ id: String, version: Int64?) async throws {
+        try await items.purge(id, version: version)
+    }
+
+    func previewTrash(ids: [String]) async throws -> TrashPreview {
+        try await items.previewTrash(ids: ids)
+    }
+
+    func trash(_ preview: TrashPreview) async throws {
+        _ = try await items.trash(preview)
+    }
+}
 
 /// What the browser window asks of one open Marfa beyond listings, answered by its working copy.
 ///
@@ -11,14 +43,22 @@ import UniformTypeIdentifiers
 /// package that owns the copy.
 @MainActor
 final class MarfaShellBackend: ShellBackend {
+    /// The most items one preview names, which Marfa allows.
+    static let mostPreviewed = 20
+
     let instanceID: String
     private let address: URL
     private let copy: WorkingCopy
+    private let server: any ServerItems
 
-    init(instance: Connection.Instance, copy: WorkingCopy) {
-        instanceID = instance.id
-        address = instance.address
+    /// - Parameters:
+    ///   - address: The Marfa's address, which an item's web address is made from.
+    ///   - server: The server-only calls. The copy's own by default.
+    init(instanceID: String, address: URL, copy: WorkingCopy, server: (any ServerItems)? = nil) {
+        self.instanceID = instanceID
+        self.address = address
         self.copy = copy
+        self.server = server ?? CopyServerItems(items: copy.items)
     }
 
     // MARK: ItemCatalog
@@ -97,6 +137,42 @@ final class MarfaShellBackend: ShellBackend {
         case .addTag(let name): _ = try await copy.tags.add(name, to: id)
         case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
         }
+    }
+
+    func deletePreview(of ids: [String]) async throws -> DeletePreview {
+        var seen: Set<String> = []
+        let named = ids.filter { seen.insert($0).inserted }
+        var plans: [TrashPreview] = []
+        var start = 0
+        while start < named.count {
+            let end = min(start + Self.mostPreviewed, named.count)
+            plans.append(try await server.previewTrash(ids: Array(named[start..<end])))
+            start = end
+        }
+        return DeletePreview(named: named, plans: plans)
+    }
+
+    /// Moves to the Bin what each of the package's previews showed, all of a preview or none of it.
+    ///
+    /// The server refuses a previewed trash while a write to one of its items still waits to be sent, such as an edit
+    /// made a moment ago. Those items are deleted one at a time through the queue instead, which sends each delete after
+    /// the write it waits on.
+    func delete(_ preview: DeletePreview) async -> BatchResult {
+        var failures: [BatchResult.Failure] = []
+        for plan in preview.plans {
+            let ids = plan.items.map(\.id)
+            do {
+                try await server.trash(plan)
+            } catch MarfaError.validation(code: "writes_waiting", _, _, _) {
+                failures += await apply(.moveToBin, to: ids).failures
+            } catch MarfaError.trashPlanChanged {
+                let reason = String(localized: "These items changed. Delete them again to see what goes now.")
+                failures += ids.map { .init(id: $0, reason: reason) }
+            } catch {
+                failures += ids.map { .init(id: $0, reason: Self.reason(error)) }
+            }
+        }
+        return BatchResult(failures: failures)
     }
 
     func emptyBin() async -> BatchResult {

@@ -124,7 +124,8 @@ final class AppRoot {
             panes: PaneProviders(
                 editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }))
-        let shell = Shell(services: services, backend: MarfaShellBackend(instance: instance, copy: copy))
+        let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, copy: copy)
+        let shell = Shell(services: services, backend: backend)
         composed = (copy, shell)
         return shell
     }

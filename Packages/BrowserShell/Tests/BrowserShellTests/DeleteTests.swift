@@ -1,0 +1,181 @@
+import BrowserCore
+import Foundation
+import SwiftUI
+import Testing
+
+@testable import BrowserShell
+
+@MainActor
+struct DeleteTests {
+    private func selected(_ world: [ItemRow] = [.make("a"), .make("b")]) -> Rig {
+        let rig = Rig(world: world)
+        rig.model.sync()
+        rig.model.click(0, command: false, shift: false)
+        return rig
+    }
+
+    @Test func aDeleteThatTakesNothingElseGoesAheadAndOffersToUndoIt() async {
+        let rig = selected()
+        await rig.model.prepareDelete(["a"])
+        #expect(rig.backend.previewed == [["a"]])
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+        #expect(rig.model.notice?.undo?.action == .restore)
+        #expect(rig.model.notice?.undo?.ids == ["a"])
+        #expect(rig.model.selection.isEmpty)
+    }
+
+    @Test func aDeleteThatTakesOtherItemsShowsThemAndWaitsForTheAnswer() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [
+            .init(id: "c1", type: "core.note"), .init(id: "c2", type: "core.note"), .init(id: "f1", type: "core.file"),
+        ]
+        await rig.model.loadCatalog()
+        await rig.model.prepareDelete(["a"])
+
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .moveToBin)
+        #expect(asked.preview?.othersCount == 3)
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(rig.backend.applied.isEmpty)
+        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        #expect(message.contains("2 Notes"))
+        #expect(message.contains("1 File"))
+
+        await rig.model.confirm(asked)
+        #expect(rig.backend.deleted.first?.taken.count == 3)
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.notice?.undo?.action == .restore)
+    }
+
+    @Test func aDeleteTheServerCannotPreviewSaysSoAndAsksFirst() async throws {
+        let rig = selected()
+        rig.backend.previewFails = true
+        await rig.model.prepareDelete(["a", "b"])
+
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .moveToBin)
+        #expect(asked.preview == nil)
+        #expect(rig.backend.applied.isEmpty)
+        #expect(Words.confirmMessage(asked, names: rig.model.typeNames).contains("can’t be shown"))
+
+        await rig.model.confirm(asked)
+        #expect(rig.backend.applied.first?.0 == .moveToBin)
+        #expect(rig.backend.applied.first?.1 == ["a", "b"])
+        #expect(rig.backend.deleted.isEmpty)
+    }
+
+    @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {
+        let rig = selected()
+        rig.source.made.first?.connection = .offline(.canceled(message: "test"))
+        await rig.model.prepareDelete(["a"])
+        #expect(rig.backend.previewed.isEmpty)
+        #expect(try #require(rig.model.confirmation).preview == nil)
+    }
+
+    @Test func aSecondDeleteWhileTheFirstIsReadOrAskedDoesNothing() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.previewGate = gate
+
+        rig.model.perform(.moveToBin)
+        rig.model.perform(.moveToBin)
+        try await Task.sleep(for: .milliseconds(30))
+        rig.model.perform(.moveToBin)
+        open.yield()
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.backend.previewed.count == 1)
+        let asked = try #require(rig.model.confirmation)
+        rig.model.perform(.moveToBin)
+        #expect(rig.model.confirmation?.id == asked.id)
+        #expect(rig.backend.previewed.count == 1)
+    }
+
+    @Test func aFailedDeleteSaysWhyAndKeepsTheSelection() async {
+        let rig = selected()
+        rig.backend.failing = ["a"]
+        await rig.model.prepareDelete(["a"])
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.selection.ids == ["a"])
+    }
+
+    @Test func aPreviewTheServerCutShortSaysHowManyGoWithoutNamingThem() {
+        let cut = DeletePreview(named: ["a"], taken: [], takenIsWhole: false, othersCount: 250)
+        let asked = ShellModel.Confirmation(kind: .moveToBin, ids: ["a"], preview: cut)
+        #expect(Words.confirmMessage(asked, names: TypeNames()).contains("250 other items"))
+
+        let most = DeletePreview(named: ["a", "b"], takenIsWhole: false, othersCount: 40, countIsExact: false)
+        let askedMost = ShellModel.Confirmation(kind: .moveToBin, ids: ["a", "b"], preview: most)
+        #expect(Words.confirmMessage(askedMost, names: TypeNames()).contains("Up to 40 other items"))
+    }
+}
+
+struct DeletePreviewSumTests {
+    private func taken(_ ids: String...) -> [DeletePreview.Taken] { ids.map { .init(id: $0, type: "core.note") } }
+
+    @Test func anItemTwoNamedItemsShareIsListedOnceAndANamedItemIsNeverAmongTheOthers() {
+        let sum = DeletePreview(
+            named: ["a", "b", "c"],
+            parts: [
+                .init(namedCount: 2, takes: taken("x", "y", "x"), count: 4, truncated: false),
+                .init(namedCount: 1, takes: taken("y", "z", "a"), count: 4, truncated: false),
+            ])
+        #expect(sum.taken.map(\.id) == ["x", "y", "z"])
+        #expect(sum.othersCount == 3)
+        #expect(sum.takenIsWhole)
+        #expect(sum.countIsExact)
+    }
+
+    @Test func onePreviewCutShortStillCountsExactly() {
+        let sum = DeletePreview(
+            named: ["a"], parts: [.init(namedCount: 1, takes: taken("x", "y"), count: 251, truncated: true)])
+        #expect(sum.othersCount == 250)
+        #expect(!sum.takenIsWhole)
+        #expect(sum.countIsExact)
+    }
+
+    @Test func severalPreviewsWithOneCutShortGiveTheMostThereCanBe() {
+        let sum = DeletePreview(
+            named: ["a", "b"],
+            parts: [
+                .init(namedCount: 1, takes: taken("x"), count: 201, truncated: true),
+                .init(namedCount: 1, takes: taken("x"), count: 2, truncated: false),
+            ])
+        #expect(sum.othersCount == 201)
+        #expect(!sum.countIsExact)
+    }
+
+    @Test func aDeleteThatTakesNothingElseHasNoOthers() {
+        let sum = DeletePreview(named: ["a"], parts: [.init(namedCount: 1, takes: [], count: 1, truncated: false)])
+        #expect(sum.othersCount == 0)
+        #expect(sum.taken.isEmpty)
+    }
+}
+
+@MainActor
+struct ListKeyTests {
+    @Test func aHeldDeleteKeyDeletesOnce() {
+        #expect(ListKeys.action(for: .delete, shift: false, isRepeat: false) == .delete)
+        #expect(ListKeys.action(for: .delete, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .deleteForward, shift: false, isRepeat: true) == .nothing)
+    }
+
+    @Test func aHeldArrowKeepsMovingAndOtherKeysActOnce() {
+        #expect(ListKeys.action(for: .downArrow, shift: false, isRepeat: true) == .move(1, extending: false))
+        #expect(ListKeys.action(for: .upArrow, shift: true, isRepeat: false) == .move(-1, extending: true))
+        #expect(ListKeys.action(for: .return, shift: false, isRepeat: false) == .open)
+        #expect(ListKeys.action(for: .return, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .space, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: "x", shift: false, isRepeat: false) == nil)
+    }
+
+    @Test func aCommandThatChangesItemsRunsOnceForEachPress() {
+        #expect(BrowserShell.runsOncePerPress(.moveToBin))
+        #expect(BrowserShell.runsOncePerPress(.putBack))
+        #expect(BrowserShell.runsOncePerPress(.archive))
+        #expect(!BrowserShell.runsOncePerPress(.back))
+        #expect(!BrowserShell.runsOncePerPress(.goHome))
+    }
+}

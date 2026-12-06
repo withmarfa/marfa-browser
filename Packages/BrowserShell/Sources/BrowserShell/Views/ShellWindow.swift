@@ -47,7 +47,7 @@ struct ShellWindow: View {
                 Task { await model.confirm(confirmation) }
             }
         } message: { confirmation in
-            Text(Words.confirmMessage(confirmation, link: model.link))
+            Text(Words.confirmMessage(confirmation, names: model.typeNames))
         }
         .quickLookPreview(Bindable(model).previewURL)
         .dropDestination(for: URL.self) { urls, _ in

@@ -73,6 +73,8 @@ public final class ShellModel {
     var commandListShown = false
     var tagPromptShown = false
     var confirmation: Confirmation?
+    /// Whether the server is being asked what a delete takes, before the delete or the question about it.
+    @ObservationIgnored private var isPreparingDelete = false
     private(set) var notice: ShellNotice?
     var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -94,6 +96,8 @@ public final class ShellModel {
         let id = UUID()
         var kind: Kind
         var ids: [String]
+        /// What a delete takes to the Bin, or `nil` where the server could not be asked.
+        var preview: DeletePreview?
     }
 
     public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
@@ -410,7 +414,10 @@ public final class ShellModel {
     /// Applies an action to items and says what became of it.
     func apply(_ action: ItemAction, to ids: [String]) async {
         guard !ids.isEmpty else { return }
-        let result = await backend.apply(action, to: ids)
+        report(await backend.apply(action, to: ids), of: action, on: ids)
+    }
+
+    private func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
         let failed = Set(result.failures.map(\.id))
         let done = ids.filter { !failed.contains($0) }
         switch action {
@@ -441,14 +448,39 @@ public final class ShellModel {
         }
     }
 
-    /// Asks the person before a delete, or does it at once for an action that loses nothing.
+    /// Starts a delete: for good from the Bin, which always asks first, and to the Bin from anywhere else.
+    ///
+    /// A request made while another is being read or asked about does nothing, so a key held down deletes once.
     func requestDelete(_ ids: [String]) {
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, confirmation == nil, !isPreparingDelete else { return }
         if place == .bin {
             confirmation = Confirmation(kind: .purge, ids: ids)
         } else {
-            Task { await apply(.moveToBin, to: ids) }
+            isPreparingDelete = true
+            Task { await prepareDelete(ids) }
         }
+    }
+
+    /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named.
+    ///
+    /// A delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the server cannot say
+    /// what goes, the person is told so and asked.
+    func prepareDelete(_ ids: [String]) async {
+        isPreparingDelete = true
+        defer { isPreparingDelete = false }
+        guard link.canAskServer, let preview = try? await backend.deletePreview(of: ids) else {
+            confirmation = Confirmation(kind: .moveToBin, ids: ids)
+            return
+        }
+        if preview.othersCount > 0 {
+            confirmation = Confirmation(kind: .moveToBin, ids: ids, preview: preview)
+        } else {
+            await delete(preview)
+        }
+    }
+
+    private func delete(_ preview: DeletePreview) async {
+        report(await backend.delete(preview), of: .moveToBin, on: preview.named)
     }
 
     func requestEmptyBin() {
@@ -458,7 +490,12 @@ public final class ShellModel {
     func confirm(_ confirmation: Confirmation) async {
         self.confirmation = nil
         switch confirmation.kind {
-        case .moveToBin: await apply(.moveToBin, to: confirmation.ids)
+        case .moveToBin:
+            if let preview = confirmation.preview {
+                await delete(preview)
+            } else {
+                await apply(.moveToBin, to: confirmation.ids)
+            }
         case .purge: await apply(.purge, to: confirmation.ids)
         case .emptyBin:
             let result = await backend.emptyBin()

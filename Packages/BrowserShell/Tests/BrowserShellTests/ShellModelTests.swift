@@ -341,14 +341,14 @@ struct StatesTests {
         #expect(!rig.model.isEnabled(.emptyBin))
     }
 
-    @Test func deletingAnItemMovesItToTheBinWithoutAsking() async throws {
+    @Test func theDeleteCommandMovesAnItemWithNothingElseToTheBinWithoutAsking() async throws {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
         try await Task.sleep(for: .milliseconds(50))
         #expect(rig.model.confirmation == nil)
-        #expect(rig.backend.applied.first?.0 == .moveToBin)
+        #expect(rig.backend.deleted.first?.named == ["a"])
         #expect(rig.model.notice?.undo?.action == .restore)
     }
 

@@ -131,7 +131,10 @@ enum Words {
         switch confirmation?.kind {
         case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
         case .purge: String(localized: "Delete for good?", bundle: .module)
-        case .moveToBin, nil: String(localized: "Delete?", bundle: .module)
+        case .moveToBin, nil:
+            (confirmation?.ids.count ?? 1) == 1
+                ? String(localized: "Delete this item?", bundle: .module)
+                : String(localized: "Delete \(confirmation?.ids.count ?? 0) items?", bundle: .module)
         }
     }
 
@@ -143,7 +146,7 @@ enum Words {
         }
     }
 
-    static func confirmMessage(_ confirmation: ShellModel.Confirmation, link: LinkState) -> String {
+    static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
         case .emptyBin:
             String(localized: "Everything in the Bin is deleted for good. This cannot be undone.", bundle: .module)
@@ -154,8 +157,61 @@ enum Words {
                     localized: "\(confirmation.ids.count) items are deleted for good. This cannot be undone.",
                     bundle: .module)
         case .moveToBin:
-            String(localized: "The items go to the Bin.", bundle: .module)
+            deleteTakes(confirmation, names: names) + " "
+                + String(localized: "Put Back brings back all of it.", bundle: .module)
         }
+    }
+
+    /// What goes to the Bin with the items named: by type where the server listed every one, else how many.
+    private static func deleteTakes(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
+        guard let preview = confirmation.preview else {
+            return confirmation.ids.count == 1
+                ? String(
+                    localized: "Your Marfa can’t be reached, so what goes to the Bin with this item can’t be shown.",
+                    bundle: .module)
+                : String(
+                    localized: "Your Marfa can’t be reached, so what goes to the Bin with these items can’t be shown.",
+                    bundle: .module)
+        }
+        let count = preview.othersCount
+        if preview.takenIsWhole, preview.countIsExact, let list = takenList(preview.taken, names: names) {
+            return count == 1
+                ? String(localized: "\(list) also goes to the Bin.", bundle: .module)
+                : String(localized: "\(list) also go to the Bin.", bundle: .module)
+        }
+        if !preview.countIsExact {
+            return String(localized: "Up to \(count) other items also go to the Bin.", bundle: .module)
+        }
+        return count == 1
+            ? String(localized: "1 other item also goes to the Bin.", bundle: .module)
+            : String(localized: "\(count) other items also go to the Bin.", bundle: .module)
+    }
+
+    /// The items a delete takes, counted by type, most first: `2 Notes and 1 File`.
+    ///
+    /// Items of a type the shell cannot name are counted together, last.
+    private static func takenList(_ taken: [DeletePreview.Taken], names: TypeNames) -> String? {
+        guard !taken.isEmpty else { return nil }
+        var counts: [String: Int] = [:]
+        var unnamed = 0
+        for item in taken {
+            if names.entry(item.type) == nil { unnamed += 1 } else { counts[item.type, default: 0] += 1 }
+        }
+        var parts = counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map { type, count in
+            count == 1 ? "1 \(names.label(type))" : "\(count) \(names.plural(type))"
+        }
+        if unnamed > 0 {
+            let others = !parts.isEmpty
+            parts.append(
+                unnamed == 1
+                    ? (others
+                        ? String(localized: "1 other item", bundle: .module)
+                        : String(localized: "1 item", bundle: .module))
+                    : (others
+                        ? String(localized: "\(unnamed) other items", bundle: .module)
+                        : String(localized: "\(unnamed) items", bundle: .module)))
+        }
+        return parts.formatted(.list(type: .and))
     }
 
     // MARK: States

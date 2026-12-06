@@ -84,6 +84,19 @@ extension BrowserShell {
         .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem,
     ]
 
+    /// The commands that change items.
+    static let itemChanges: [BrowserCommand] = [
+        .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag, .moveToBin, .putBack, .emptyBin, .newItem,
+    ]
+
+    /// Whether a shortcut held down runs the command once, and not again for each repeat of the key.
+    ///
+    /// A command that changes items acts on what is selected when it runs, and the selection moves on after a delete, so
+    /// a repeat would change an item the person never chose.
+    static func runsOncePerPress(_ command: BrowserCommand) -> Bool {
+        itemChanges.contains { $0.id == command.id }
+    }
+
     /// The commands of the foundation that the shell runs.
     static let foundationCommands: [BrowserCommand] = [
         .newItem, .search, .openInNewWindow, .toggleSidebar, .back, .forward,
