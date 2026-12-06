@@ -31,8 +31,12 @@ public struct PageTitle<Icon: View, Controls: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.related) {
-            icon.padding(.trailing, -Spacing.tight)
+        // Top-aligned, with the icon and the controls each centred on the title's first line, so a title that wraps
+        // keeps them level with its first line.
+        HStack(alignment: .top, spacing: Spacing.related) {
+            icon
+                .padding(.trailing, -Spacing.tight)
+                .frame(height: TextStyle.title1.linePoints)
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.related) {
                     title
@@ -56,6 +60,7 @@ public struct PageTitle<Icon: View, Controls: View>: View {
             }
             Spacer(minLength: Spacing.step8)
             HStack(spacing: Spacing.step4) { controls }
+                .frame(height: TextStyle.title1.linePoints)
         }
         .foregroundStyle(DesignColor.text)
         .padding(.top, Spacing.step24)

@@ -33,6 +33,8 @@ import Testing
         try write(PageTitleGallery(), to: folder.appending(path: "PageTitle-\(name).png"), in: colorScheme)
         try write(StatusPopoverGallery(), to: folder.appending(path: "StatusPopover-\(name).png"), in: colorScheme)
         try write(FilterEditorGallery(), to: folder.appending(path: "FilterEditor-\(name).png"), in: colorScheme)
+        try write(ListRowGallery(), to: folder.appending(path: "ListRow-\(name).png"), in: colorScheme)
+        try write(HomePartsGallery(), to: folder.appending(path: "HomeParts-\(name).png"), in: colorScheme)
     }
 
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {

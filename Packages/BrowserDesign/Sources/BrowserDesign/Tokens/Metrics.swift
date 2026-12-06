@@ -60,6 +60,8 @@ public enum IconSize {
     public static let tokenRemove: CGFloat = 8
     /// The chevron between a page crumb's parts, and the one that unfolds the bottom bar.
     public static let crumbChevron: CGFloat = 9
+    /// The chevron at the end of a row that starts something.
+    public static let rowChevron: CGFloat = 11
 }
 
 /// The heights of rows.
@@ -86,6 +88,24 @@ public enum ControlWidth {
     public static let sentence: CGFloat = 320
     /// A number with its unit.
     public static let number: CGFloat = 64
+}
+
+/// The widths of a list row's columns, which keep their width while the name takes the room left.
+public enum ColumnWidth {
+    /// An item's type.
+    public static let type: CGFloat = 128
+    /// Where an item came from.
+    public static let source: CGFloat = 164
+    /// An item's tags, as many as fit.
+    public static let tags: CGFloat = 150
+    /// Library or Feed.
+    public static let tier: CGFloat = 84
+    /// A time or a short date, at the row's end.
+    public static let time: CGFloat = 64
+    /// A day and a time, such as when an item went to the bin.
+    public static let date: CGFloat = 112
+    /// How many a row holds.
+    public static let count: CGFloat = 72
 }
 
 /// The heights and widths the parts are built to.
@@ -156,6 +176,26 @@ public enum PartSize {
     public static let description: CGFloat = 640
     /// The most rows of waiting changes a popover lists before it says how many more.
     public static let popoverRows = 5
+    /// A section's heading on Home.
+    public static let sectionHeading: CGFloat = 24
+    /// A favourite on Home.
+    public static let tile: CGFloat = 36
+    /// The badge on a card's preview that carries the item's type.
+    public static let cardBadge: CGFloat = 24
+    /// The tick on a selected card.
+    public static let cardTick: CGFloat = 20
+    /// The list of ways things arrive in an empty Marfa.
+    public static let ways: CGFloat = 420
+    /// A row in that list.
+    public static let wayRow: CGFloat = 52
+    /// The most an empty list's detail is wide.
+    public static let emptyDetail: CGFloat = 360
+    /// The room under an empty list's message, which lifts it above the middle.
+    public static let emptyLift: CGFloat = 60
+    /// The room under an empty Marfa's list of ways, which lifts it above the middle.
+    public static let waysLift: CGFloat = 96
+    /// A card's preview, width to height.
+    public static let cardRatio: CGFloat = 4.0 / 3.0
 }
 
 /// The widths of a page's column, not counting its side margins.
