@@ -3,22 +3,28 @@ import Testing
 
 @testable import BrowserCore
 
+/// What the registered fields were asked, kept where a main actor closure can write it.
+@MainActor
+private final class Asked {
+    var names: [String] = []
+}
+
 @MainActor
 struct UnsavedTextTests {
     @Test func flushReachesEveryRegisteredField() async {
         let unsaved = UnsavedText()
-        var flushed: [String] = []
+        let asked = Asked()
         _ = unsaved.register("title") {
-            flushed.append("title")
+            asked.names.append("title")
             return .kept
         }
         _ = unsaved.register("body") {
-            flushed.append("body")
+            asked.names.append("body")
             return .nothingToSave
         }
         let report = await unsaved.flushAll()
         #expect(report.canProceed)
-        #expect(Set(flushed) == ["title", "body"])
+        #expect(Set(asked.names) == ["title", "body"])
     }
 
     @Test func aFieldThatCannotKeepItsTextBlocksTheQuit() async {
@@ -41,15 +47,15 @@ struct UnsavedTextTests {
 
     @Test func anUnregisteredFieldIsNotAsked() async {
         let unsaved = UnsavedText()
-        var asked = false
+        let asked = Asked()
         let registration = unsaved.register("gone") {
-            asked = true
+            asked.names.append("gone")
             return .kept
         }
         unsaved.unregister(registration)
         unsaved.unregister(registration)
         _ = await unsaved.flushAll()
-        #expect(!asked)
+        #expect(asked.names.isEmpty)
         #expect(unsaved.count == 0)
     }
 }

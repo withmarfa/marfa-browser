@@ -86,23 +86,16 @@ public final class UnsavedText {
     public func flushAll() async -> FlushReport {
         let pending = entries
         guard !pending.isEmpty else { return FlushReport() }
-        let timeout = timeout
-        var answers: [UUID: FlushOutcome] = [:]
-        await withTaskGroup(of: (UUID, FlushOutcome)?.self) { group in
-            for (id, entry) in pending {
-                group.addTask { @MainActor in (id, await entry.flush()) }
-            }
-            group.addTask {
-                try? await Task.sleep(for: timeout)
-                return nil
-            }
-            while let answer = await group.next() {
-                guard let (id, outcome) = answer else { break }
-                answers[id] = outcome
-                if answers.count == pending.count { break }
-            }
-            group.cancelAll()
+        let race = FlushRace(expected: pending.count)
+        for entry in pending {
+            Task { race.record(entry.key, await entry.value.flush()) }
         }
+        let timer = Task { [timeout] in
+            try? await Task.sleep(for: timeout)
+            race.timeOut()
+        }
+        let answers = await race.answers()
+        timer.cancel()
         let failures = pending.sorted { $0.value.name < $1.value.name }.compactMap {
             id, entry -> FlushReport.Failure? in
             switch answers[id] {
@@ -112,5 +105,38 @@ public final class UnsavedText {
             }
         }
         return FlushReport(failures: failures)
+    }
+}
+
+/// Gathers the answers of a flush, and ends the wait when every field has answered or the time has run out.
+@MainActor
+private final class FlushRace {
+    private let expected: Int
+    private var received: [UUID: FlushOutcome] = [:]
+    private var waiting: CheckedContinuation<[UUID: FlushOutcome], Never>?
+    private var finished = false
+
+    init(expected: Int) {
+        self.expected = expected
+    }
+
+    func record(_ id: UUID, _ outcome: FlushOutcome) {
+        received[id] = outcome
+        if received.count == expected { finish() }
+    }
+
+    func timeOut() {
+        finish()
+    }
+
+    func answers() async -> [UUID: FlushOutcome] {
+        if finished { return received }
+        return await withCheckedContinuation { waiting = $0 }
+    }
+
+    private func finish() {
+        finished = true
+        waiting?.resume(returning: received)
+        waiting = nil
     }
 }

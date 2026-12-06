@@ -1,5 +1,5 @@
 /// The title and text of one item, as it was read.
-public struct ItemSnapshot: Hashable, Sendable {
+public struct ItemText: Hashable, Sendable {
     public var id: String
     /// The item's name, or `nil` when it has none.
     public var title: String?
@@ -95,7 +95,7 @@ public protocol ItemDocument: Sendable {
     var id: String { get }
 
     /// The item as it is now, with the version a save must name. `nil` when the copy does not hold the item.
-    func read() async throws -> ItemSnapshot?
+    func read() async throws -> ItemText?
 
     /// Saves only what `edit` names, based on the version the editor read.
     ///
@@ -104,7 +104,7 @@ public protocol ItemDocument: Sendable {
     func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome
 
     /// The item each time it changes, whoever changed it.
-    func updates() -> AsyncStream<ItemSnapshot>
+    func updates() -> AsyncStream<ItemText>
 
     /// The server's answers to saves that were queued, as they arrive, so a refusal after the fact reaches the editor.
     func settlements() -> AsyncStream<SaveSettlement>
