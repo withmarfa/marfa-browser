@@ -111,6 +111,9 @@ enum ItemFacts {
         return facts
     }
 
+    /// The same, as of now, here and in British English.
+    static func when(_ date: Date) -> String { when(date, .now, .current, Locale(identifier: "en_GB")) }
+
     /// `Today, 09:14`, `Yesterday, 18:38`, `2 Dec, 15:02`, and the year after that from an earlier year.
     static func when(_ date: Date, _ now: Date, _ calendar: Calendar, _ locale: Locale) -> String {
         let time = format(date, "HH:mm", calendar, locale)

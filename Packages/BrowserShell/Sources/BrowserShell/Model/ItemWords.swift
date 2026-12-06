@@ -15,6 +15,7 @@ enum ItemWords {
     static var source: String { String(localized: "Source", bundle: .module) }
     static var today: String { String(localized: "Today", bundle: .module) }
     static var yesterday: String { String(localized: "Yesterday", bundle: .module) }
+    static var unarchive: String { String(localized: "Unarchive", bundle: .module) }
     static var playbackProblem: String { String(localized: "This file can’t be played.", bundle: .module) }
 
     static func recordedOn(_ when: String) -> String {

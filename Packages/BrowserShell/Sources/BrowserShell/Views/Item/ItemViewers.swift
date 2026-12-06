@@ -270,7 +270,9 @@ final class Playback {
     init(url: URL) {
         let item = AVPlayerItem(url: url)
         player = AVPlayer(playerItem: item)
-        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) {
+        observer = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+        ) {
             [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
