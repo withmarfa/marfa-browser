@@ -96,9 +96,11 @@ a dependency between two feature packages. When a package needs something from a
 - Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent. Flushing one field
   never cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
   already holds is still saved. Text that could not be saved goes to a file, and its field stays registered with
-  `UnsavedText` after its editor goes, until a flush whose report the person sees has said where the text is. A stopped
-  session sends nothing: it no longer hears of newer versions, so a save from it could write over text saved since. A
-  move to another item that is cancelled while the editor leaves makes no editor.
+  `UnsavedText` after its editor goes, until a flush whose report the person sees has said where the text is. So does
+  text that leaving puts in a file, such as text held for a copy or a late report the Marfa refuses, since the notice
+  that names the file closes with the editor. A stopped session sends nothing: it no longer hears of newer versions, so
+  a save from it could write over text saved since. A move to another item that is cancelled while the editor leaves
+  makes no editor, and stops none that a newer move made.
 - A window that holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it
   cannot be kept. The guard stands in front of SwiftUI's own window delegate, steps in front of a delegate SwiftUI sets
   again, and asks that delegate whether the window may close only once the text is kept. SwiftUI's
