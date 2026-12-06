@@ -25,10 +25,11 @@ final class AppRoot {
     let updater: AppUpdater?
     /// Why the app could not make its connection, for the person to read.
     private(set) var problem: String?
-    /// Why the app did not sign out or disconnect: a text field that could not keep its text. `nil` when it did.
+    /// Why the app did not close the Marfa: a text field that could not keep its text. `nil` when it did.
     private(set) var unsavedProblem: String?
-    /// The question about unsent changes a sign-out waits on, which each window shows.
-    let signOutPrompt = SignOutPrompt()
+    /// The question about unsent changes a sign-out waits on, and why a sign-out did not happen, which the window active
+    /// last shows, or an alert of its own when no window is open.
+    let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
     /// window or signs out.
@@ -131,17 +132,13 @@ final class AppRoot {
 
     /// Signs out of the Marfa without dropping text or a change.
     ///
-    /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it and
-    /// takes the person's choice. When the app stays signed in, ``unsavedProblem`` says why.
+    /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it, takes
+    /// the person's choice and, when the app stays signed in for a reason the person did not choose, says why.
     func signOut() async {
         guard let connection, !signingOut else { return }
         signingOut = true
         defer { signingOut = false }
-        let result = await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask)
-        switch result {
-        case .signedOut: unsavedProblem = nil
-        case .stayedSignedIn(let reason): unsavedProblem = reason.words
-        }
+        signOutPrompt.finished(await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask))
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
