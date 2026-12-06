@@ -10,6 +10,10 @@ struct ItemPageActions {
     var putBack: () -> Void
     var setTier: (Tier) -> Void
     var setArchived: (Bool) -> Void
+    /// Adds the favourite tag to the item or takes it off, and returns once the change has been made.
+    var setFavourite: (Bool) async -> Void
+    /// Opens another item from the panel, or `nil` where the page has no way to.
+    var openItem: ((String) -> Void)?
     var copyLink: () -> Void
     /// What the Share menu hands to another app, or `nil` while the item has no link.
     var shareLink: URL?
@@ -37,6 +41,10 @@ extension ShellModel {
             putBack: { [self] in Task { await apply(.restore, to: [id]) } },
             setTier: { [self] tier in Task { await apply(.setTier(tier), to: [id]) } },
             setArchived: { [self] archived in Task { await apply(archived ? .archive : .unarchive, to: [id]) } },
+            setFavourite: { [self] on in
+                await apply(on ? .addTag(ItemDetail.favouriteTag) : .removeTag(ItemDetail.favouriteTag), to: [id])
+            },
+            openItem: { [self] other in open(other) },
             copyLink: { [self] in
                 if ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) {
                     showNotice(Words.linkCopied)

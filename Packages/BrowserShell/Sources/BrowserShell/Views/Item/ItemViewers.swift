@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import AppKit
+import BrowserCore
 import BrowserDesign
 import Observation
 import PDFKit
@@ -384,8 +385,8 @@ final class Playback {
     static func speedLabel(_ speed: Float) -> String { speed.formatted() + "×" }
 
     /// `1:54` or `1:02:07`.
-    static func clock(_ seconds: Double) -> String {
-        let total = Int(max(seconds, 0))
+    nonisolated static func clock(_ seconds: Double) -> String {
+        let total = seconds.isFinite ? Int(min(max(seconds, 0), 359_999)) : 0
         let (hours, minutes, rest) = (total / 3600, total % 3600 / 60, total % 60)
         return hours > 0
             ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
@@ -433,7 +434,11 @@ struct AudioViewer: View {
     let url: URL
     let title: String
     let recorded: String
+    let itemID: String
+    let reader: any ItemReading
+    let files: any ItemFileAccess
     @State private var playback: Playback?
+    @State private var transcript = TranscriptModel()
 
     var body: some View {
         Group {
@@ -441,15 +446,17 @@ struct AudioViewer: View {
                 if playback.failed {
                     ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
                 } else {
-                    PageColumn(.reading) {
-                        Text(verbatim: title)
-                            .textStyle(.largeTitle)
-                            .padding(.top, Spacing.step32)
-                        Text(verbatim: recorded)
-                            .textStyle(.callout)
-                            .foregroundStyle(DesignColor.textSecondary)
-                            .padding(.top, Spacing.step6)
-                        Spacer(minLength: 0)
+                    ScrollView {
+                        PageColumn(.reading) {
+                            Text(verbatim: title)
+                                .textStyle(.largeTitle)
+                                .padding(.top, Spacing.step32)
+                            Text(verbatim: recorded)
+                                .textStyle(.callout)
+                                .foregroundStyle(DesignColor.textSecondary)
+                                .padding(.top, Spacing.step6)
+                            TranscriptList(cues: transcript.cues, time: playback.time)
+                        }
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
                     .bottomBar { PlayBar(playback: playback) }
@@ -459,6 +466,40 @@ struct AudioViewer: View {
             }
         }
         .task(id: url) { playback = Playback(url: url) }
+        .task(id: itemID) { await transcript.load(itemID, reader: reader, files: files) }
+    }
+}
+
+/// The lines of a recording's transcript, with the one being played marked.
+struct TranscriptList: View {
+    let cues: [TranscriptCue]
+    let time: Double
+
+    var body: some View {
+        if !cues.isEmpty {
+            let current = WebVTT.current(in: cues, at: time)
+            VStack(alignment: .leading, spacing: Spacing.step8) {
+                Text(verbatim: ItemWords.transcript)
+                    .textStyle(.headline)
+                    .padding(.top, Spacing.step24)
+                ForEach(cues) { cue in
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.step12) {
+                        Text(verbatim: Playback.clock(cue.start))
+                            .textStyle(.callout)
+                            .monospacedDigit()
+                            .foregroundStyle(DesignColor.textSecondary)
+                            .frame(width: 48, alignment: .trailing)
+                        Text(verbatim: cue.text)
+                            .textStyle(.body)
+                            .fontWeight(cue.id == current ? .semibold : .regular)
+                            .foregroundStyle(cue.id == current ? DesignColor.text : DesignColor.textSecondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(cue.id == current ? .isSelected : [])
+                }
+            }
+            .padding(.bottom, Spacing.step24)
+        }
     }
 }
 

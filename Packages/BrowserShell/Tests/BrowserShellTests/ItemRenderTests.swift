@@ -82,11 +82,11 @@ import enum Marfa.ItemState
                 })
         })
         let actions = ItemPageActions(
-            close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, copyLink: {}, openInWindow: {},
-            moveToBin: {})
+            close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in }, openItem: { _ in },
+            copyLink: {}, openInWindow: {}, moveToBin: {})
         let view = ItemPageHarness(
             watcher: watcher,
-            context: ItemPageContext(panes: panes, files: backend, types: types, actions: actions),
+            context: ItemPageContext(panes: panes, files: backend, reader: backend, types: types, actions: actions),
             beside: item.beside, panel: item.panel
         )
         .background(DesignColor.sheet)

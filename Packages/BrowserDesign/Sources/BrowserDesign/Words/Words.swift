@@ -314,6 +314,7 @@ public enum Words: String, CaseIterable, Sendable {
     case kind = "marfa.kind"
     case links = "marfa.links"
     case marfasOwn = "marfa.marfasOwn"
+    case outline = "marfa.outline"
     case ownData = "marfa.ownData"
     case ownerTasks = "marfa.ownerTasks"
     case passkey = "marfa.passkey"

@@ -13,6 +13,8 @@ enum ItemPageKind: Hashable {
     case webPage
     case audio
     case video
+    /// The messages of a conversation, in place of the editor.
+    case conversation
 
     /// The page a type gets from its identifier and the types above it.
     ///
@@ -25,6 +27,7 @@ enum ItemPageKind: Hashable {
             case "core.file.webpage": return .webPage
             case "core.file.audio": return .audio
             case "core.file.video": return .video
+            case "core.conversation": return .conversation
             default: continue
             }
         }
@@ -47,10 +50,11 @@ enum ItemPageKind: Hashable {
         return self
     }
 
-    /// Whether the page shows the file in place of the editor.
-    var isViewer: Bool { self != .standard }
+    /// Whether the page shows the item's file in place of the editor.
+    var isViewer: Bool { self != .standard && self != .conversation }
 
-    private static func lineage(of id: String, in types: TypeNames) -> [String] {
+    /// The type, then the types above it, nearest first.
+    static func lineage(of id: String, in types: TypeNames) -> [String] {
         var chain = [id]
         var next = types.entry(id)?.parent
         while let parent = next, !chain.contains(parent) {
@@ -90,6 +94,14 @@ struct ItemTypeLook: Equatable {
 struct ItemFact: Equatable {
     var label: String
     var value: String
+    /// What the value is for, shown quietly after it, such as `work` after an email address.
+    var note: String?
+
+    init(label: String, value: String, note: String? = nil) {
+        self.label = label
+        self.value = value
+        self.note = note
+    }
 }
 
 enum ItemFacts {
@@ -109,6 +121,14 @@ enum ItemFacts {
             facts.append(ItemFact(label: ItemWords.source, value: source))
         }
         return facts
+    }
+
+    /// A day with no time, in the form of `locale`; the year follows for a day from an earlier year.
+    static func day(_ date: Date, _ now: Date, _ calendar: Calendar, _ locale: Locale) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        let short = style.day().month(.abbreviated)
+        return date.formatted(sameYear ? short : short.year())
     }
 
     /// The same, as of now and here.
