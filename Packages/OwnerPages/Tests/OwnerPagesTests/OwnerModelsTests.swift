@@ -92,4 +92,20 @@ struct OwnerModelsTests {
         models.unregisterDrafts()
         #expect(unsaved.count == 0)
     }
+
+    @Test func anOpenConnectorPageIsRegisteredAgainWhenYourMarfaReopens() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let models = try models(scripted, unsaved: unsaved)
+        models.registerDrafts()
+        let connector = models.connectors.model(forPlugin: "github")
+        connector.draft.values["owner"] = "withmarfa"
+        #expect(unsaved.count == 8)
+
+        models.unregisterDrafts()
+        models.registerDrafts()
+
+        #expect(unsaved.count == 8)
+    }
 }
