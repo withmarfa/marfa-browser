@@ -109,11 +109,19 @@ final class AppRoot {
         let backend: MarfaShellBackend
     }
 
-    /// The parts of the open Marfa's windows, once it is open.
-    var shell: Shell? { composed?.shell }
+    /// The parts of the open Marfa's windows, once it is open, made once for each open copy.
+    ///
+    /// It reads the connection's state, so a window that reads it draws again when the copy opens, closes or is
+    /// replaced, and no window keeps the parts of a copy that has closed.
+    var shell: Shell? {
+        guard let connection, let opened = connection.opened else {
+            composed = nil
+            return nil
+        }
+        return shell(for: connection, instance: opened.instance, copy: opened.copy)
+    }
 
-    /// The services and backend the browser window shows an open Marfa through, made once for each open copy.
-    func shell(for connection: Connection, instance: Connection.Instance, copy: WorkingCopy) -> Shell {
+    private func shell(for connection: Connection, instance: Connection.Instance, copy: WorkingCopy) -> Shell {
         if let composed, composed.copy === copy { return composed.shell }
         let data = MarfaData(copy: copy, server: connection.server)
         let documents = data.documents
@@ -149,7 +157,9 @@ final class AppRoot {
         guard let connection, !signingOut else { return }
         signingOut = true
         defer { signingOut = false }
-        signOutPrompt.finished(await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask))
+        let result = await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask)
+        if case .signedOut = result { composed = nil }
+        signOutPrompt.finished(result)
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
