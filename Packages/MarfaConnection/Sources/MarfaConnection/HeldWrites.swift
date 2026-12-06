@@ -148,7 +148,8 @@ public struct SignOutQuestion: Sendable, Hashable {
         var sentences: [String] = []
         let waiting = writes.count { $0.standing == .waiting }
         if waiting > 0 {
-            sentences.append("\(Self.changes(waiting).capitalizedFirst) \(Self.have(waiting)) not reached your Marfa yet.")
+            sentences.append(
+                "\(Self.changes(waiting).capitalizedFirst) \(Self.have(waiting)) not reached your Marfa yet.")
         }
         let forSignIn = writes.count { $0.standing == .waitingForSignIn }
         if forSignIn > 0 {
@@ -166,7 +167,8 @@ public struct SignOutQuestion: Sendable, Hashable {
         }
         let refused = writes.count { $0.standing == .refused }
         if refused > 0 {
-            sentences.append("Your Marfa refused \(Self.changes(refused)), so this Mac will not send \(Self.them(refused)).")
+            sentences.append(
+                "Your Marfa refused \(Self.changes(refused)), so this Mac will not send \(Self.them(refused)).")
         }
         let held = writes.count { $0.standing == .held }
         if held > 0 {

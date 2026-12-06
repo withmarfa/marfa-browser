@@ -26,7 +26,9 @@ struct ContentView: View {
     }
 }
 
-/// Shows the question a sign-out waits on in this window. Closing the window answers it as Cancel does.
+/// Shows the question a sign-out waits on in this window.
+///
+/// Closing the window answers it as Cancel does.
 private struct SignOutDialog: ViewModifier {
     let prompt: SignOutPrompt
 
