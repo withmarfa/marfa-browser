@@ -199,7 +199,8 @@ extension Words {
     static func heldForSignIn(_ count: Int) -> String {
         String(
             localized: LocalizedStringResource(
-                "held.forSignIn", defaultValue: "\(count) changes can be sent only after you sign in to this Marfa again.",
+                "held.forSignIn",
+                defaultValue: "\(count) changes can be sent only after you sign in to this Marfa again.",
                 bundle: bundle))
     }
 
@@ -321,7 +322,8 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "save.tooLargeBy",
-                defaultValue: "This change is \(size), and your Marfa takes at most \(most) at once, so it was not saved.",
+                defaultValue:
+                    "This change is \(size), and your Marfa takes at most \(most) at once, so it was not saved.",
                 bundle: bundle))
     }
 
@@ -329,7 +331,8 @@ extension Words {
 
     static func signOutFailureLine(_ name: String, reason: String) -> String {
         String(
-            localized: LocalizedStringResource("signOut.failureLine", defaultValue: "\(name): \(reason)", bundle: bundle))
+            localized: LocalizedStringResource(
+                "signOut.failureLine", defaultValue: "\(name): \(reason)", bundle: bundle))
     }
 
     static func signOutStillSignedIn(_ why: String) -> String {
