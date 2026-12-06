@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 
@@ -24,6 +25,17 @@ struct TypeNames: Sendable {
     }
 
     func isFile(_ id: String) -> Bool { entries[id]?.isFile ?? false }
+
+    /// The type's family of color, from the type and the types it sits beneath.
+    func family(_ id: String) -> TypeFamily {
+        var ancestors: [String] = []
+        var next = entries[id]?.parent
+        while let parent = next, !ancestors.contains(parent), parent != id {
+            ancestors.append(parent)
+            next = entries[parent]?.parent
+        }
+        return TypeFamily.of(type: id, ancestors: ancestors)
+    }
 
     /// `core.web_page` as `Web page`.
     static func name(fromIdentifier id: String) -> String {

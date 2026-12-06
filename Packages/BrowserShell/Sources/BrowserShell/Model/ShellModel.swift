@@ -48,6 +48,8 @@ public final class ShellModel {
         didSet { defaults.set(display.rawValue, forKey: Self.displayKey(instanceID)) }
     }
     var selection = ListSelection()
+    /// How the lists lay out their rows.
+    private(set) var layout: ListLayout
     @ObservationIgnored private var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
 
@@ -58,6 +60,12 @@ public final class ShellModel {
 
     // Home.
     private(set) var favourites: (any ItemListing)?
+    /// The newest items of the Library, for Home's cards.
+    private(set) var homeLibrary: (any ItemListing)?
+    /// The newest items of the Feed, for Home's list.
+    private(set) var homeFeed: (any ItemListing)?
+    /// The collection the page shows, read for its name.
+    private(set) var placeItem: (any ItemListing)?
     private(set) var recents: RecentItems
     private var recentListing: (any ItemListing)?
 
@@ -68,7 +76,10 @@ public final class ShellModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
     // Panels and prompts.
-    var sidebarVisible = true
+    /// Whether the sidebar shows.
+    ///
+    /// The bar's places do its work, so it starts hidden.
+    var sidebarVisible = false
     var infoPanelShown = false
     var commandListShown = false
     var tagPromptShown = false
@@ -99,7 +110,7 @@ public final class ShellModel {
     @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
     @ObservationIgnored private var viewQueries: [String: ItemQuery] = [:]
     @ObservationIgnored private var syncedPlace: Place?
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     let instanceID: String
 
     /// How far a delete that takes more than one request to the server has got.
@@ -144,7 +155,14 @@ public final class ShellModel {
         display =
             defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
         recents = RecentItems(instanceID: backend.instanceID, defaults: defaults)
+        layout = ListLayout.read(backend.instanceID, from: defaults)
+        favourites = PlaceQuery.query(for: .tag(Self.favouriteTag), narrowing: ListNarrowing()).map {
+            services.listings.listing(for: $0)
+        }
     }
+
+    /// The tag that makes an item a favourite.
+    static let favouriteTag = "favorite"
 
     static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
 
@@ -206,6 +224,11 @@ public final class ShellModel {
             infoPanelShown = false
             if case .search(let text) = place { search(text) } else { cancelSearch() }
             syncHome(place == .home)
+            if case .collection(let id) = place {
+                placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
+            } else {
+                placeItem = nil
+            }
         }
         updateListing()
 
@@ -252,18 +275,28 @@ public final class ShellModel {
     /// Reads the lists Home shows, which only Home needs.
     private func syncHome(_ atHome: Bool) {
         guard atHome else {
-            favourites = nil
+            homeLibrary = nil
+            homeFeed = nil
             recentListing = nil
             return
         }
-        if favourites == nil,
-            let query = PlaceQuery.query(for: .tag("favorite"), narrowing: ListNarrowing())
-        {
-            favourites = services.listings.listing(for: query)
+        if homeLibrary == nil, let query = PlaceQuery.query(for: .library, narrowing: ListNarrowing()) {
+            homeLibrary = services.listings.listing(for: query)
+        }
+        if homeFeed == nil, let query = PlaceQuery.query(for: .feed, narrowing: ListNarrowing()) {
+            homeFeed = services.listings.listing(for: query)
         }
         recentListing = PlaceQuery.items(withIDs: recents.ids, states: [.active, .archived]).map {
             services.listings.listing(for: $0)
         }
+    }
+
+    /// The favourite items, which a menu reads to offer Add to Favourites or Remove from Favourites.
+    ///
+    /// Favourites are the items tagged `favorite`. A listing holds every ID it lists, so this reads no row.
+    var favouriteIDs: Set<String> {
+        guard let favourites else { return [] }
+        return Set((0..<favourites.count).compactMap { favourites.id(at: $0) })
     }
 
     /// The recent items that still exist, newest first, read against the Marfa.
@@ -282,6 +315,15 @@ public final class ShellModel {
         guard let recentListing, recentListing.completeness == .complete, !recentListing.isLoading else { return }
         let found = Set((0..<recentListing.count).compactMap { recentListing.id(at: $0) })
         recents.forget(recents.ids.filter { !found.contains($0) })
+    }
+
+    // MARK: Layout
+
+    /// Keeps how the Marfa's lists are laid out.
+    func setLayout(_ layout: ListLayout) {
+        guard layout != self.layout else { return }
+        self.layout = layout
+        layout.write(instanceID, to: defaults)
     }
 
     // MARK: Narrowing

@@ -1,73 +1,270 @@
 import BrowserCore
+import BrowserDesign
+import Marfa
 import SwiftUI
 
-/// The window's toolbar.
+/// The window's bar: back and forward, the four places, then the status, Display, New and Your Marfa.
 ///
-/// Every button is also a menu command.
+/// Search is the window's own field, which the system puts in the bar. Every button is also a menu command.
 struct ShellToolbar: ToolbarContent {
     let model: ShellModel
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
-            Button(Words.back, systemImage: "chevron.backward") { model.back() }
+            Button(Words.back, systemImage: Symbol.back.systemName) { model.back() }
                 .disabled(!model.navigation.canGoBack)
                 .help(Words.back)
-            Button(Words.forward, systemImage: "chevron.forward") { model.forward() }
+            Button(Words.forward, systemImage: Symbol.forward.systemName) { model.forward() }
                 .disabled(!model.navigation.canGoForward)
                 .help(Words.forward)
         }
+        ToolbarItem(placement: .navigation) {
+            PlacePicker(model: model)
+        }
         ToolbarItemGroup(placement: .primaryAction) {
-            if model.listing != nil, !model.isItemBesideList, model.navigation.openItemID == nil {
-                DisplayPicker(model: model)
-                ListOptionsMenu(model: model)
+            if SyncStatus(model: model) != nil {
+                StatusButton(model: model)
             }
             if model.navigation.openItemID != nil {
                 ItemShareButtons(model: model)
-                Button(Words.properties, systemImage: "info.circle") { model.perform(.toggleInfo) }
+                Button(Words.properties, systemImage: Symbol.info.systemName) { model.perform(.toggleInfo) }
                     .help(Words.properties)
+            } else if model.listing != nil || model.place == .home {
+                DisplayMenu(model: model)
             }
             NewItemMenu(model: model)
-            Button(Words.commandList, systemImage: "command") { model.perform(.commandList) }
-                .help(Words.commandList)
+            Button {
+                model.go(to: .yourMarfa(.overview))
+            } label: {
+                Label {
+                    Text(DesignWords.yourMarfa)
+                } icon: {
+                    Image(symbol: .gearFilled).foregroundStyle(.tint)
+                }
+            }
+            .help(Text(DesignWords.yourMarfa))
         }
     }
 }
 
-/// Switches between List and Gallery.
-struct DisplayPicker: View {
+/// The four places on the bar.
+///
+/// Items holds every list that is not a view or a collection, so the Library, the Feed, a type, a tag and the Bin all
+/// show Items as the place.
+enum BarPlace: Hashable, CaseIterable {
+    case home
+    case items
+    case views
+    case collections
+
+    /// The collection type, whose items the Collections place lists.
+    static let collectionType = "core.collection"
+
+    init?(_ place: Place) {
+        switch place {
+        case .home: self = .home
+        case .view: self = .views
+        case .collection: self = .collections
+        case .type(let id) where id == Self.collectionType: self = .collections
+        case .allItems, .library, .feed, .type, .tag, .bin: self = .items
+        case .search, .yourMarfa: return nil
+        }
+    }
+
+    var name: DesignWords {
+        switch self {
+        case .home: .home
+        case .items: .items
+        case .views: .views
+        case .collections: .collections
+        }
+    }
+
+    /// Where the place goes: Views to the first saved view, or `nil` while there is none.
+    @MainActor func destination(in model: ShellModel) -> Place? {
+        switch self {
+        case .home: .home
+        case .items: .allItems
+        case .views: model.savedViews.first.map { .view($0.id) }
+        case .collections: .type(Self.collectionType)
+        }
+    }
+}
+
+/// The places as one segmented control, which the bar folds into its overflow menu when the window is narrow.
+struct PlacePicker: View {
     let model: ShellModel
 
     var body: some View {
-        Picker(Words.display, selection: Bindable(model).display) {
-            Label(Words.list, systemImage: "list.bullet").tag(ListDisplay.list)
-            Label(Words.gallery, systemImage: "square.grid.2x2").tag(ListDisplay.gallery)
+        Picker(selection: selection) {
+            ForEach(BarPlace.allCases, id: \.self) { place in
+                Text(place.name).tag(Optional(place))
+                    .selectionDisabled(place.destination(in: model) == nil)
+            }
+        } label: {
+            Text(Words.places)
         }
         .pickerStyle(.segmented)
-        .help(Words.display)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var selection: Binding<BarPlace?> {
+        Binding(
+            get: { BarPlace(model.place) },
+            set: { chosen in
+                guard let chosen, chosen != BarPlace(model.place), let place = chosen.destination(in: model) else {
+                    return
+                }
+                model.go(to: place)
+            })
     }
 }
 
-/// Sort order and archived items.
-struct ListOptionsMenu: View {
+/// How the copy stands with its Marfa when the bar must say so: offline, catching up, or stopped.
+enum SyncStatus: Equatable {
+    case catchingUp
+    case offline
+    case stopped
+    case signInRefused
+
+    @MainActor init?(model: ShellModel) {
+        switch model.link {
+        case .offline: self = .offline
+        case .stopped: self = .stopped
+        case .signInRefused: self = .signInRefused
+        case .connecting: self = .catchingUp
+        case .online:
+            guard model.overview.completeness == .partial else { return nil }
+            self = .catchingUp
+        }
+    }
+}
+
+extension SyncStatus {
+    /// The words on the bar.
+    var name: Text {
+        switch self {
+        case .catchingUp: Text(DesignWords.gettingYourMarfa)
+        case .offline: Text(Words.offline)
+        case .stopped: Text(Words.notSyncing)
+        case .signInRefused: Text(Words.signInAgain)
+        }
+    }
+
+    /// What is wrong, at the top of the popover.
+    var title: Text {
+        switch self {
+        case .catchingUp: Text(DesignWords.gettingYourMarfa)
+        case .offline: Text(DesignWords.cantConnect)
+        case .stopped: Text(verbatim: Words.linkNotice(.stopped) ?? "")
+        case .signInRefused: Text(verbatim: Words.linkNotice(.signInRefused) ?? "")
+        }
+    }
+
+    /// What still works.
+    var detail: Text {
+        switch self {
+        case .catchingUp: Text(DesignWords.gettingYourMarfaDetail)
+        case .offline, .stopped, .signInRefused: Text(DesignWords.cantConnectDetail)
+        }
+    }
+}
+
+/// The status on the bar, with the popover that says what is wrong and what still works.
+struct StatusButton: View {
+    let model: ShellModel
+    @State private var isShown = false
+
+    var body: some View {
+        let status = SyncStatus(model: model) ?? .catchingUp
+        Button {
+            isShown.toggle()
+        } label: {
+            Label {
+                status.name
+            } icon: {
+                Image(symbol: status == .catchingUp ? .sync : .warning)
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .foregroundStyle(DesignColor.textSecondary)
+        .help(status.name)
+        .popover(isPresented: $isShown, arrowEdge: .bottom) {
+            StatusPopover(
+                title: status.title, detail: status.detail,
+                actions: status == .catchingUp
+                    ? []
+                    : [
+                        StatusAction(id: "retry", title: Text(DesignWords.tryAgain)) {
+                            Task { await model.overview.refresh() }
+                        }
+                    ])
+        }
+    }
+}
+
+/// The Display menu: how the list shows, where items open, its order, columns and grouping.
+struct DisplayMenu: View {
     let model: ShellModel
 
     var body: some View {
         Menu {
-            Picker(Words.sortBy, selection: sort) {
-                Text(Words.created).tag(SortChoice.created)
-                Text(Words.edited).tag(SortChoice.edited)
-                Text(Words.date).tag(SortChoice.date)
+            Section {
+                Picker(selection: Bindable(model).display) {
+                    Label(DesignWords.list, symbol: .list).tag(ListDisplay.list)
+                    Label(DesignWords.gallery, symbol: .gallery).tag(ListDisplay.gallery)
+                } label: {
+                    Text(DesignWords.showAs)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text(DesignWords.showAs)
             }
-            Picker(Words.order, selection: ascending) {
-                Text(Words.newestFirst).tag(false)
-                Text(Words.oldestFirst).tag(true)
+            Section {
+                Picker(selection: opening) {
+                    Label(DesignWords.fullPane, symbol: .window).tag(ItemOpening.fullPane)
+                    Label(DesignWords.besideTheList, symbol: .sidebarTrailing).tag(ItemOpening.besideList)
+                } label: {
+                    Text(DesignWords.openItems)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text(DesignWords.openItems)
             }
             Divider()
-            Toggle(Words.showArchived, isOn: archived)
+            Picker(selection: sort) {
+                Text(DesignWords.sortCreated).tag(SortChoice.created)
+                Text(DesignWords.sortEdited).tag(SortChoice.edited)
+                Text(DesignWords.sortDate).tag(SortChoice.date)
+            } label: {
+                Label(DesignWords.sortBy, symbol: .sort)
+            }
+            Menu {
+                ForEach(ListColumn.allCases, id: \.self) { column in
+                    Toggle(Words.columnName(column), isOn: shows(column))
+                }
+                Divider()
+                Toggle(isOn: layout(\.showsColumnLabels)) { Text(DesignWords.showColumnLabels) }
+            } label: {
+                Label(DesignWords.columns, symbol: .columns)
+            }
+            Divider()
+            Toggle(isOn: layout(\.groupsByDay)) { Label(DesignWords.groupByDay, symbol: .recent) }
+            Toggle(isOn: archived) { Label(DesignWords.showArchived, symbol: .archive) }
         } label: {
-            Label(Words.sort, systemImage: "arrow.up.arrow.down")
+            Label(DesignWords.display, symbol: .display)
         }
-        .help(Words.sort)
+        .menuIndicator(.hidden)
+        .help(Text(DesignWords.display))
+    }
+
+    private var opening: Binding<ItemOpening> {
+        Binding(
+            get: { model.services.preferences.itemOpening == .besideList ? .besideList : .fullPane },
+            set: { model.services.preferences.itemOpening = $0 })
     }
 
     private var sort: Binding<SortChoice> {
@@ -80,16 +277,6 @@ struct ListOptionsMenu: View {
             })
     }
 
-    private var ascending: Binding<Bool> {
-        Binding(
-            get: { model.narrowing.ascending },
-            set: {
-                var changed = model.narrowing
-                changed.ascending = $0
-                model.setNarrowing(changed)
-            })
-    }
-
     private var archived: Binding<Bool> {
         Binding(
             get: { model.narrowing.showArchived },
@@ -97,6 +284,22 @@ struct ListOptionsMenu: View {
                 var changed = model.narrowing
                 changed.showArchived = $0
                 model.setNarrowing(changed)
+            })
+    }
+
+    private func shows(_ column: ListColumn) -> Binding<Bool> {
+        Binding(
+            get: { model.layout.shows(column) },
+            set: { if $0 != model.layout.shows(column) { model.setLayout(model.layout.toggling(column)) } })
+    }
+
+    private func layout(_ key: WritableKeyPath<ListLayout, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { model.layout[keyPath: key] },
+            set: {
+                var changed = model.layout
+                changed[keyPath: key] = $0
+                model.setLayout(changed)
             })
     }
 }
@@ -111,10 +314,11 @@ struct NewItemMenu: View {
                 Button(type.label) { Task { await model.newItem(type: type.id) } }
             }
         } label: {
-            Label(Words.newItem, systemImage: "plus")
+            Label(DesignWords.new, symbol: .plus)
         } primaryAction: {
             Task { await model.newItem() }
         }
+        .labelStyle(.titleAndIcon)
         .help(Words.newItem)
     }
 }
@@ -125,7 +329,7 @@ struct ItemShareButtons: View {
 
     var body: some View {
         if let id = model.navigation.openItemID, let link = model.shareLink(of: id) {
-            ShareLink(item: link) { Label(Words.share, systemImage: "square.and.arrow.up") }
+            ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
                 .help(Words.share)
         }
     }

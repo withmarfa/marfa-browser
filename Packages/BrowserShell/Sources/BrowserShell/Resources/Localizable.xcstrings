@@ -12,17 +12,6 @@
         }
       }
     },
-    "%lld items are deleted for good. This cannot be undone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items are deleted for good. This cannot be undone."
-          }
-        }
-      }
-    },
     "%lld items deleted for good." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,17 +19,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld items deleted for good."
-          }
-        }
-      }
-    },
-    "%lld items kept in the Library." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items kept in the Library."
           }
         }
       }
@@ -63,17 +41,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld items moved to the Feed."
-          }
-        }
-      }
-    },
-    "%lld items put back." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items put back."
           }
         }
       }
@@ -408,28 +375,6 @@
         }
       }
     },
-    "Delete for Good" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete for Good"
-          }
-        }
-      }
-    },
-    "Delete for good?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete for good?"
-          }
-        }
-      }
-    },
     "Delete %lld items?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -657,28 +602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Items"
-          }
-        }
-      }
-    },
-    "Keep in Library" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep in Library"
-          }
-        }
-      }
-    },
-    "Kept in the Library." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kept in the Library."
           }
         }
       }
@@ -914,28 +837,6 @@
         }
       }
     },
-    "Put Back" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put Back"
-          }
-        }
-      }
-    },
-    "Put back." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put back."
-          }
-        }
-      }
-    },
     "Quick Look" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1020,17 +921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search"
-          }
-        }
-      }
-    },
-    "Search Marfa" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search Marfa"
           }
         }
       }
@@ -1277,17 +1167,6 @@
         }
       }
     },
-    "The item is deleted for good. This cannot be undone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item is deleted for good. This cannot be undone."
-          }
-        }
-      }
-    },
     "%@ also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1372,17 +1251,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 other item also goes to the Bin."
-          }
-        }
-      }
-    },
-    "Put Back brings back all of it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put Back brings back all of it."
           }
         }
       }
@@ -1856,6 +1724,237 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%lld items moved to the Library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items moved to the Library."
+          }
+        }
+      }
+    },
+    "%lld items restored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items restored."
+          }
+        }
+      }
+    },
+    "Moved to the Library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to the Library."
+          }
+        }
+      }
+    },
+    "Restored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored."
+          }
+        }
+      }
+    },
+    "The item's properties will appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item's properties will appear here."
+          }
+        }
+      }
+    },
+    "%@ items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ items"
+          }
+        }
+      }
+    },
+    "%lld items are deleted for good." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items are deleted for good."
+          }
+        }
+      }
+    },
+    "All Collections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Collections"
+          }
+        }
+      }
+    },
+    "Collections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collections"
+          }
+        }
+      }
+    },
+    "Delete %lld items permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld items permanently?"
+          }
+        }
+      }
+    },
+    "Delete this item permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this item permanently?"
+          }
+        }
+      }
+    },
+    "Earlier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier"
+          }
+        }
+      }
+    },
+    "Move to Library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Library"
+          }
+        }
+      }
+    },
+    "Not Syncing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Syncing"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        }
+      }
+    },
+    "Restore brings back all of it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore brings back all of it."
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In Again"
+          }
+        }
+      }
+    },
+    "The item is deleted for good." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item is deleted for good."
+          }
+        }
+      }
+    },
+    "This cannot be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cannot be undone."
+          }
+        }
+      }
+    },
+    "Value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
           }
         }
       }

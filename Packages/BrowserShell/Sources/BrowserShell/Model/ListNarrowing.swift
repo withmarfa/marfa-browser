@@ -35,6 +35,10 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     public var sort: SortChoice
     public var ascending: Bool
     public var showArchived: Bool
+    /// The filters beyond the types, the tier and the tags, from the filter editor.
+    public var conditions: [FilterCondition] = []
+    /// Whether an item needs to meet only one of ``conditions``, as opposed to all of them.
+    public var matchesAny = false
 
     public init(
         types: [String] = [], tier: TierChoice? = nil, tags: [String] = [], sort: SortChoice = .created,
@@ -68,7 +72,10 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     }
 
     /// Whether anything but the order narrows the list.
-    public var isNarrowed: Bool { !types.isEmpty || tier != nil || !tags.isEmpty }
+    public var isNarrowed: Bool { !types.isEmpty || hasFilters }
+
+    /// Whether the list is filtered by its tier, its tags or other conditions.
+    public var hasFilters: Bool { tier != nil || !tags.isEmpty || !conditions.isEmpty }
 
     /// The same order and archive choice with nothing narrowing, which is what a place starts with.
     public var cleared: ListNarrowing {
@@ -125,6 +132,9 @@ public enum PlaceQuery {
             guard let member = FilterText.condition("edge[in-collection]", "eq", id) else { return nil }
             filters.filter = member
         default: break
+        }
+        if let conditions = FilterCondition.joined(narrowing.conditions, any: narrowing.matchesAny) {
+            filters.filter = filters.filter.map { "\($0) AND \(conditions)" } ?? conditions
         }
         if !types.isEmpty { filters.types = Set(types) }
         filters.tier = tier

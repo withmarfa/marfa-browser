@@ -1,0 +1,181 @@
+import BrowserCore
+import Foundation
+import Testing
+
+import struct Marfa.ListFilters
+
+@testable import BrowserShell
+
+struct FilterConditionTests {
+    @Test func eachFieldIsWrittenInMarfasFilterLanguage() {
+        #expect(FilterCondition(field: .tier, value: "feed").filterText == #"tier eq "feed""#)
+        #expect(FilterCondition(field: .tier, isNegated: true, value: "feed").filterText == #"tier neq "feed""#)
+        #expect(FilterCondition(field: .type, isNegated: true, value: "core.note").filterText == #"type neq "core.note""#)
+        #expect(FilterCondition(field: .source, value: "rss").filterText == #"source eq "rss""#)
+        #expect(FilterCondition(field: .tag, value: "lisbon").filterText == #"tags contains "lisbon""#)
+    }
+
+    @Test func aTagCannotBeNegatedBecauseContainsCannotBeTurnedRound() {
+        #expect(!FilterCondition(field: .tag, isNegated: true, value: "a").isNegated)
+    }
+
+    @Test func anEmptyOrUnquotableValueFiltersNothing() {
+        #expect(FilterCondition(field: .source, value: "").filterText == nil)
+        #expect(FilterCondition(field: .source, value: "a\"b").filterText == nil)
+    }
+
+    @Test func anyOneOfSeveralIsGroupedSoItCanStandBesideAnotherCondition() {
+        let conditions = [
+            FilterCondition(field: .source, value: "rss"), FilterCondition(field: .tag, value: "a"),
+        ]
+        #expect(FilterCondition.joined(conditions, any: true) == #"(source eq "rss" OR tags contains "a")"#)
+        #expect(FilterCondition.joined(conditions, any: false) == #"source eq "rss" AND tags contains "a""#)
+        #expect(FilterCondition.joined(Array(conditions.prefix(1)), any: true) == #"source eq "rss""#)
+        #expect(FilterCondition.joined([], any: true) == nil)
+    }
+
+    @Test func aCollectionsConditionsAreAddedToItsEdgeWithAnd() {
+        var narrowing = ListNarrowing()
+        narrowing.conditions = [FilterCondition(field: .source, value: "a"), FilterCondition(field: .source, value: "b")]
+        narrowing.matchesAny = true
+        let filter = PlaceQuery.query(for: .collection("c1"), narrowing: narrowing)?.filters.filter
+        #expect(filter?.hasSuffix(#" AND (source eq "a" OR source eq "b")"#) == true)
+    }
+}
+
+struct FilterDraftTests {
+    @Test func theTierAndTagsAreReadAsConditions() {
+        let draft = FilterDraft(ListNarrowing(tier: .feed, tags: ["a", "b"]))
+        #expect(draft.conditions.map(\.field) == [.tier, .tag, .tag])
+        #expect(draft.conditions.map(\.value) == ["feed", "a", "b"])
+    }
+
+    @Test func whenEveryConditionMustHoldTheTierAndTagsGoBackToTheirOwnFields() {
+        var draft = FilterDraft(ListNarrowing(types: ["core.note"]))
+        draft.conditions = [
+            FilterCondition(field: .tier, value: "library"), FilterCondition(field: .tag, value: "a"),
+            FilterCondition(field: .source, value: "rss"), FilterCondition(field: .tag, value: ""),
+        ]
+        let applied = draft.applied(to: ListNarrowing(types: ["core.note"]))
+        #expect(applied.tier == .library)
+        #expect(applied.tags == ["a"])
+        #expect(applied.conditions.map(\.field) == [.source])
+        #expect(applied.types == ["core.note"])
+        #expect(!applied.matchesAny)
+    }
+
+    @Test func whenAnyOneMayHoldEveryConditionStaysAConditionAndTheTierAndTagsAreCleared() {
+        var draft = FilterDraft(ListNarrowing(tier: .feed, tags: ["a"]))
+        draft.matchesAny = true
+        let applied = draft.applied(to: ListNarrowing(tier: .feed, tags: ["a"]))
+        #expect(applied.tier == nil)
+        #expect(applied.tags.isEmpty)
+        #expect(applied.conditions.count == 2)
+        #expect(applied.matchesAny)
+    }
+
+    @Test func anyOfOneIsAll() {
+        var draft = FilterDraft(ListNarrowing(tags: ["a"]))
+        draft.matchesAny = true
+        #expect(!draft.applied(to: ListNarrowing()).matchesAny)
+    }
+
+    @Test func tenConditionsIsTheMost() {
+        var draft = FilterDraft(ListNarrowing())
+        for _ in 0..<12 { draft.add() }
+        #expect(draft.conditions.count == FilterDraft.mostConditions)
+        #expect(!draft.canAdd)
+        draft.remove(draft.conditions[0].id)
+        #expect(draft.canAdd)
+    }
+}
+
+struct ListLayoutTests {
+    @Test func aColumnTurnsOnAndOffAndKeepsItsPlace() {
+        let layout = ListLayout()
+        let hidden = layout.toggling(.source)
+        #expect(hidden.columns == [.type, .tier])
+        #expect(hidden.toggling(.source).columns == [.type, .source, .tier])
+    }
+
+    @Test func eachMarfaKeepsItsOwnLayout() throws {
+        let defaults = try #require(UserDefaults(suiteName: "layout-\(UUID().uuidString)"))
+        var layout = ListLayout()
+        layout.groupsByDay = false
+        layout.write("one", to: defaults)
+        #expect(ListLayout.read("one", from: defaults) == layout)
+        #expect(ListLayout.read("two", from: defaults) == ListLayout())
+    }
+}
+
+struct DayGroupTests {
+    let calendar = Calendar(identifier: .gregorian)
+    let now = Date(timeIntervalSince1970: 1_780_000_000)
+
+    func daysAgo(_ days: Int) -> Date { now.addingTimeInterval(TimeInterval(-days * 86_400)) }
+
+    @Test func todayYesterdayEachDayOfTheWeekThenEarlier() {
+        #expect(DayGroup(now, now: now, calendar: calendar) == .today)
+        #expect(DayGroup(daysAgo(1), now: now, calendar: calendar) == .yesterday)
+        #expect(DayGroup(daysAgo(2), now: now, calendar: calendar) == .day(calendar.startOfDay(for: daysAgo(2))))
+        #expect(DayGroup(daysAgo(6), now: now, calendar: calendar) == .day(calendar.startOfDay(for: daysAgo(6))))
+        #expect(DayGroup(daysAgo(7), now: now, calendar: calendar) == .earlier)
+    }
+
+    @Test func aDateAheadOfNowIsToday() {
+        #expect(DayGroup(now.addingTimeInterval(86_400), now: now, calendar: calendar) == .today)
+    }
+
+    @MainActor @Test func onlyTheFirstRowOfEachDayHasAHeading() async throws {
+        let now = Date()
+        let rows = [
+            ItemRow.make("a", updated: now), ItemRow.make("b", updated: now),
+            ItemRow.make("c", updated: now.addingTimeInterval(-86_400 * 30)),
+        ]
+        let rig = Rig(world: rows)
+        rig.model.now = { now }
+        rig.model.sync()
+        let listing = try #require(rig.model.listing)
+        listing.prefetch(0..<3)
+        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == .today)
+        #expect(rig.model.dayGroup(startingAt: 1, in: listing) == nil)
+        #expect(rig.model.dayGroup(startingAt: 2, in: listing) == .earlier)
+        var layout = rig.model.layout
+        layout.groupsByDay = false
+        rig.model.setLayout(layout)
+        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == nil)
+    }
+}
+
+@MainActor
+struct BarPlaceTests {
+    @Test func everyListThatIsNotAViewOrACollectionIsUnderItems() {
+        for place: Place in [.allItems, .library, .feed, .type("core.note"), .tag("a"), .bin] {
+            #expect(BarPlace(place) == .items)
+        }
+        #expect(BarPlace(.home) == .home)
+        #expect(BarPlace(.view("v")) == .views)
+        #expect(BarPlace(.collection("c")) == .collections)
+        #expect(BarPlace(.type(BarPlace.collectionType)) == .collections)
+        #expect(BarPlace(.search("x")) == nil)
+    }
+
+    @Test func viewsHasNowhereToGoUntilThereIsAView() {
+        let rig = Rig()
+        #expect(BarPlace.views.destination(in: rig.model) == nil)
+        #expect(BarPlace.items.destination(in: rig.model) == .allItems)
+        #expect(BarPlace.collections.destination(in: rig.model) == .type(BarPlace.collectionType))
+    }
+}
+
+@MainActor
+struct RowColumnsTests {
+    @Test func theColumnsFollowThePlaceAndTheLayout() {
+        #expect(RowColumns(model: Rig(place: .allItems).model).shown == [.type, .source, .tier, .time])
+        #expect(RowColumns(model: Rig(place: .bin).model).shown == [.type, .deleted])
+        #expect(RowColumns(model: Rig(place: .type(BarPlace.collectionType)).model).shown == [.count, .time])
+        let rig = Rig(place: .library)
+        rig.model.setLayout(rig.model.layout.toggling(.tier).toggling(.type))
+        #expect(RowColumns(model: rig.model).shown == [.source, .time])
+    }
+}

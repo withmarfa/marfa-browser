@@ -1,78 +1,127 @@
 import BrowserCore
-import MarfaIcons
+import BrowserDesign
 import SwiftUI
 
-/// The start page, made only from the Marfa: favourites, what was opened lately and the places to go.
+/// The start page, made only from the Marfa: what needs the owner, the favourites, the newest of the Library, the Feed
+/// and all items, and a line of facts at the foot.
 struct HomeView: View {
     let model: ShellModel
     let attention: @MainActor () -> AnyView
-
-    /// The most items each list on Home shows.
-    private static let shown = 12
 
     var body: some View {
         if model.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else {
-            List {
-                attention()
-                Section(Words.places) {
-                    placeButton(Words.allItems, "tray.full", .allItems, count: model.overview.count)
-                    placeButton(Words.library, "books.vertical", .library)
-                    placeButton(Words.feed, "dot.radiowaves.left.and.right", .feed)
-                }
-                if let favourites = model.favourites, favourites.count > 0 {
-                    Section(Words.favourites) {
-                        ForEach(0..<min(favourites.count, Self.shown), id: \.self) { index in
-                            if let row = favourites.row(at: index) { HomeRow(model: model, row: row) }
+            ScrollView {
+                PageColumn {
+                    VStack(alignment: .leading, spacing: Spacing.pageSection) {
+                        PageTitle(Text(DesignWords.home))
+                        attention()
+                        HomeFavourites(model: model)
+                        HomeLibrary(model: model)
+                        HStack(alignment: .top, spacing: Spacing.pageSection) {
+                            HomeList(
+                                model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
+                            HomeList(
+                                model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
+                        }
+                        StatusLine {
+                            Text(verbatim: Words.itemCount(model.overview.count))
                         }
                     }
-                    .onAppear { favourites.prefetch(0..<Self.shown) }
                 }
-                let recent = model.recentRows
-                if !recent.isEmpty {
-                    Section(Words.recentlyOpened) {
-                        ForEach(recent.prefix(Self.shown)) { row in HomeRow(model: model, row: row) }
-                    }
-                }
+                .padding(.bottom, Spacing.step24)
             }
-            .onAppear { model.pruneRecents() }
-            .onChange(of: model.recentRows.map(\.id)) { model.pruneRecents() }
         }
-    }
-
-    private func placeButton(_ title: String, _ symbol: String, _ place: Place, count: Int? = nil) -> some View {
-        Button {
-            model.go(to: place)
-        } label: {
-            HStack {
-                Label(title, systemImage: symbol)
-                Spacer(minLength: 0)
-                if let count { Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit() }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
-/// One item on Home.
-private struct HomeRow: View {
+/// The favourites as tiles, which open the item.
+private struct HomeFavourites: View {
     let model: ShellModel
-    let row: ItemRow
 
     var body: some View {
-        Button {
-            model.open(row.id)
-        } label: {
-            HStack {
-                TypeIcon(id: model.types.first { $0.id == row.type }?.icon).frame(width: 22)
-                Text(verbatim: RowText.name(row)).lineLimit(1)
-                Spacer(minLength: 0)
-                Text(verbatim: model.typeNames.label(row.type)).foregroundStyle(.secondary)
+        if let favourites = model.favourites, favourites.count > 0 {
+            VStack(alignment: .leading, spacing: Spacing.step12) {
+                SectionHeading(Text(DesignWords.favourites))
+                FavouriteTiles {
+                    ForEach(0..<favourites.count, id: \.self) { index in
+                        if let row = favourites.row(at: index) {
+                            FavouriteTile(Text(verbatim: RowText.name(row)), open: { model.open(row.id) }) {
+                                ItemTypeIcon(type: row.type, names: model.typeNames)
+                            }
+                            .contextMenu { RowMenu(model: model, row: row, index: index) }
+                        }
+                    }
+                }
             }
-            .contentShape(Rectangle())
+            .onAppear { favourites.prefetch(0..<favourites.count) }
         }
-        .buttonStyle(.plain)
+    }
+}
+
+/// The newest of the Library as one line of cards.
+private struct HomeLibrary: View {
+    let model: ShellModel
+
+    var body: some View {
+        if let listing = model.homeLibrary, listing.count > 0 {
+            VStack(alignment: .leading, spacing: Spacing.step12) {
+                SectionHeading(
+                    Text(DesignWords.library), count: Text(listing.count, format: .number),
+                    actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
+                HStack(alignment: .top, spacing: Spacing.step16) {
+                    ForEach(0..<PartSize.homeCards, id: \.self) { index in
+                        if let row = listing.row(at: index) {
+                            ShellCard(model: model, row: row, index: nil, selectable: false)
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .padding(.horizontal, Spacing.textEdge)
+            }
+            .onAppear { listing.prefetch(0..<PartSize.homeCards) }
+        }
+    }
+}
+
+/// The newest few of a list, as compact rows, with Show All.
+private struct HomeList: View {
+    let model: ShellModel
+    let listing: (any ItemListing)?
+    let title: Text
+    let place: Place
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step8) {
+            SectionHeading(
+                title, count: listing.map { Text($0.count, format: .number) },
+                actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: place) })
+            if let listing {
+                VStack(spacing: 0) {
+                    ForEach(0..<min(listing.count, PartSize.homeRows), id: \.self) { index in
+                        if let row = listing.row(at: index) {
+                            ListRow {
+                                ItemTypeIcon(type: row.type, names: model.typeNames)
+                            } name: {
+                                RowName(Text(verbatim: RowText.name(row)))
+                            } columns: {
+                                ListCell(
+                                    Text(verbatim: ShellDates.when(row.created)), width: ColumnWidth.date,
+                                    alignment: .trailing)
+                            }
+                            .contentShape(.rect)
+                            .onTapGesture { model.open(row.id) }
+                            .contextMenu { RowMenu(model: model, row: row, index: index) }
+                        } else {
+                            Color.clear.frame(height: RowHeight.list)
+                        }
+                    }
+                }
+                .onAppear { listing.prefetch(0..<PartSize.homeRows) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
