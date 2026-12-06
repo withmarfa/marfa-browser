@@ -3,7 +3,7 @@ import Testing
 
 @testable import BrowserDesign
 
-@Suite struct PartLogicTests {
+@MainActor @Suite struct PartLogicTests {
     @Test func anUnavailableMainButtonTurnsGrayWithTertiaryWords() {
         let look = CommandLook.of(.main, isEnabled: false)
         #expect(look.fill == .gray)
