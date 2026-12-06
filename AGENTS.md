@@ -81,7 +81,9 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
 These protect a person's text. Every change is held to them.
 
 - **Never drop or silently overwrite text.** A write that cannot be kept where it was meant goes where the person can get
-  it back, and the person is told. A save that fails returns the text to its caller; it never discards it.
+  it back, and the person is told. A save that fails returns the text to its caller; it never discards it. The one
+  exception is a connector secret or a password: the app clears it when it sends it, even if the save fails, and never
+  keeps it. The person types it again.
 - **An item's Markdown is held byte for byte** and is never rewritten unless the person edits it. Do not normalize line
   endings, trim whitespace, change the Unicode form or re-serialize the text on read, display, copy or save.
 - **Every text field that writes Marfa data registers with `UnsavedText`** when it appears and unregisters when it goes.
@@ -120,7 +122,7 @@ Writing section of Apple's Human Interface Guidelines.
 `BrowserDesign` holds the design system, and a screen takes these from it:
 
 - **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
-  `ControlWidth`, `PartSize`, `PageWidth`, `Radius` and `ShadowToken`. Write no color and no number on a screen that a
+  `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius` and `ShadowToken`. Write no color and no number on a screen that a
   token covers. The accent is the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
@@ -130,8 +132,11 @@ Writing section of Apple's Human Interface Guidelines.
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
 - **Parts with no system equivalent:** `Desk`, `PageSheet` and `PageColumn` (the page on its desk), `BottomBar`,
-  `SelectionBar`, `OpeningRow` and `Panel`. Build such a part once in `BrowserDesign`, with previews in light and dark,
-  and never style one on a screen. Use the system's control wherever the system has one.
+  `SelectionBar`, `OpeningRow`, `Panel` (with `PanelPlace`, `PanelLinks`, `Outline` and `Tags`), `Notice`, `ItemBar`,
+  `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle` and `CollectionHeading`. Build such a part once in
+  `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the system's control wherever
+  the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
+  `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`.
 - **What Settings sets:** the `windowTint`, `interfaceStyle` and `typeIconStyle` environment values.
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run

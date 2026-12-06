@@ -25,7 +25,9 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     /// Empty when the page opens for every sign-in.
     public var permissions: [InstancePermission] {
         switch self {
-        case .housekeeping, .limits, .fileStorage: [.instanceRead, .configManage]
+        case .housekeeping: [.instanceRead]
+        case .limits: [.instanceRead, .configManage]
+        case .fileStorage: [.instanceRead]
         case .passkeys, .browsers: [.signInsManage]
         case .backups: [.backupsManage]
         case .network, .monitoring: [.configManage]
