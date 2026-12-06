@@ -30,8 +30,9 @@ struct ItemContent: View {
     let putBack: () -> Void
 
     var body: some View {
+        let status = watcher.status
         Group {
-            switch watcher.status {
+            switch status {
             case .loading:
                 ProgressView(Words.reading).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .missing:
@@ -42,25 +43,28 @@ struct ItemContent: View {
                 } actions: {
                     Button(Words.closeItem, action: close)
                 }
-            case .present:
-                panes.editor(watcher.itemID).id(watcher.itemID)
-            case .inBin:
+            case .present, .inBin:
+                // One editor for both states, so moving the item to the Bin or back keeps the editor that is open.
                 VStack(spacing: 0) {
-                    HStack {
-                        Text(Words.itemInBin)
-                        Spacer(minLength: 0)
-                        Button(Words.putBack, action: putBack)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.quinary)
+                    if case .inBin = status { binNote }
                     panes.editor(watcher.itemID).id(watcher.itemID)
                 }
             }
         }
         .overlay(alignment: .topTrailing) {
-            if infoShown, case .present = watcher.status { InfoPanel() }
+            if infoShown, case .present = status { InfoPanel() }
         }
+    }
+
+    private var binNote: some View {
+        HStack {
+            Text(Words.itemInBin)
+            Spacer(minLength: 0)
+            Button(Words.putBack, action: putBack)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.quinary)
     }
 }
 

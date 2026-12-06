@@ -28,15 +28,23 @@ final class ItemWatcher {
         listing = PlaceQuery.item(withID: itemID).map { source.listing(for: $0) }
     }
 
+    /// Where the item stands, which stays as it was last read while the listing reads again.
+    ///
+    /// A listing drops its rows when it reads again, and for a moment holds none. The page keeps its editor through
+    /// that, because an editor that is taken away and made again loses the person's place in the text.
     var status: Status {
         guard let listing else { return .missing }
         if listing.count > 0, let row = listing.row(at: 0), row.id == itemID {
             seen = row
-            return row.state == .trashed ? .inBin(row) : .present(row)
+            return Self.status(of: row)
         }
-        if listing.count == 0, listing.completeness == .complete, !listing.isLoading { return .missing }
-        if listing.count == 0, seen != nil, !listing.isLoading { return .missing }
+        if listing.count > 0 || listing.isLoading { return seen.map(Self.status(of:)) ?? .loading }
+        if listing.completeness == .complete || seen != nil { return .missing }
         return .loading
+    }
+
+    private static func status(of row: ItemRow) -> Status {
+        row.state == .trashed ? .inBin(row) : .present(row)
     }
 
     /// The row of the item as last read, which the page keeps showing while it reads again.

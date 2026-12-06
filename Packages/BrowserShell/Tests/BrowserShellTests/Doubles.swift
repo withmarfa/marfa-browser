@@ -38,8 +38,13 @@ final class FakeListing: ItemListing {
         return rows.indices.contains(index) ? rows[index].id : nil
     }
 
+    /// Whether the rows are read.
+    ///
+    /// While `false` the listing knows its IDs and holds no row, as while it reads again.
+    var rowsAreRead = true
+
     func row(at index: Int) -> ItemRow? {
-        guard rows.indices.contains(index) else { return nil }
+        guard rowsAreRead, rows.indices.contains(index) else { return nil }
         rowReads.insert(index)
         return rows[index]
     }

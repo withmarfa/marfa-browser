@@ -151,6 +151,57 @@ struct OpenItemTests {
         #expect(watcher.status == .inBin(row))
     }
 
+    @Test func theOpenItemStaysShownWhileItsRowIsReadAgain() throws {
+        let row = ItemRow.make("a")
+        let rig = Rig(world: [row])
+        rig.model.sync()
+        rig.model.open("a")
+        let watcher = try #require(rig.model.watcher)
+        let listing = try #require(rig.source.itemListing("a"))
+        #expect(watcher.status == .present(row))
+
+        listing.rowsAreRead = false
+        #expect(watcher.status == .present(row))
+
+        listing.rows = []
+        listing.isLoading = true
+        #expect(watcher.status == .present(row))
+
+        var renamed = row
+        renamed.title = "Renamed"
+        listing.rows = [renamed]
+        listing.rowsAreRead = true
+        listing.isLoading = false
+        #expect(watcher.status == .present(renamed))
+        #expect(rig.model.watcher === watcher)
+    }
+
+    @Test func anItemInTheBinStaysShownAsInTheBinWhileItsRowIsReadAgain() throws {
+        let row = ItemRow.make("a", state: .trashed)
+        let rig = Rig(world: [row])
+        rig.model.sync()
+        rig.model.open("a")
+        let watcher = try #require(rig.model.watcher)
+        #expect(watcher.status == .inBin(row))
+        try #require(rig.source.itemListing("a")).rowsAreRead = false
+        #expect(watcher.status == .inBin(row))
+    }
+
+    @Test func anItemThatIsGoneAfterTheReadIsSaidToBeGone() throws {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        rig.model.open("a")
+        let watcher = try #require(rig.model.watcher)
+        let listing = try #require(rig.source.itemListing("a"))
+        _ = watcher.status
+        listing.rows = []
+        listing.isLoading = true
+        listing.completeness = .partial
+        #expect(watcher.status != .missing)
+        listing.isLoading = false
+        #expect(watcher.status == .missing)
+    }
+
     @Test func anItemThatHasNotArrivedYetIsLoadingNotMissing() throws {
         let rig = Rig(world: [])
         rig.model.sync()
