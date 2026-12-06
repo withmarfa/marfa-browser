@@ -65,9 +65,12 @@ final class ScriptedServer: ServerItems {
 
     func trash(_ plan: DeletePlan) async throws {
         let all = plan.named + plan.takes.map(\.id)
-        if all.contains(where: waiting.contains) {
+        let held = all.filter(waiting.contains)
+        if !held.isEmpty {
+            let writes = held.map { JSONValue.object(["id": .string("write-\($0)"), "item": .string($0)]) }
             throw MarfaError.validation(
-                code: "writes_waiting", message: "A write waits.", details: nil, server: nil)
+                code: "writes_waiting", message: "A write waits.", details: .object(["writes": .array(writes)]),
+                server: nil)
         }
         guard try self.plan(for: plan.named) == plan else {
             throw MarfaError.trashPlanChanged(message: "The plan changed.", server: nil)
@@ -316,6 +319,42 @@ struct GroupedDeleteTests {
         let result = try await deleted(rig) { rig.server.gone = ["i3"] }
         #expect(result.failures.map(\.id) == ["i3"])
         #expect(rig.server.inBin == Set(ids).subtracting(["i3"]))
+    }
+}
+
+/// A delete the package refuses while a write to one of its items still waits to be sent.
+struct WaitingWriteDeleteTests {
+    private func deleted(_ rig: Rig, _ ids: [String]) async throws -> BatchResult {
+        await rig.backend.delete(try await rig.backend.deletePreview(of: ids))
+    }
+
+    @Test func theWaitingWritesAreSentAndTheDeleteGoesAsShown() async throws {
+        let rig = try Rig()
+        rig.server.children = ["a": ["c"]]
+        rig.server.waiting = ["c"]
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(result.failures == [])
+        #expect(rig.server.sends == 1)
+        #expect(rig.server.inBin == ["a", "b", "c"])
+    }
+
+    @Test func anItemThatTakesMoreOnceTheWritesAreSentStaysAndTheOthersGo() async throws {
+        let rig = try Rig()
+        rig.server.waiting = ["a"]
+        rig.server.onSend = { rig.server.children = ["a": ["late"]] }
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(result.failures.map(\.id) == ["a"])
+        #expect(rig.server.inBin == ["b"])
+    }
+
+    @Test func anItemWhoseWriteStillWaitsStaysAndTheOthersGo() async throws {
+        let rig = try Rig()
+        rig.server.waiting = ["a"]
+        rig.server.sendClears = false
+        let result = try await deleted(rig, ["a", "b"])
+        #expect(result.failures.map(\.id) == ["a"])
+        #expect(rig.server.inBin == ["b"])
+        #expect(rig.server.sends == 1)
     }
 }
 

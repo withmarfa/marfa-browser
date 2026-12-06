@@ -14,11 +14,14 @@ protocol ServerItems {
     func purge(_ id: String, version: Int64?) async throws
     func previewTrash(ids: [String]) async throws -> DeletePlan
     func trash(_ plan: DeletePlan) async throws
+    /// Sends the writes the queue holds once.
+    func sendWaitingWrites() async throws
 }
 
 /// The server-only calls of a working copy.
 struct CopyServerItems: ServerItems {
     let items: Items
+    let queue: Queue
 
     func bin(after cursor: String?, limit: Int) async throws -> BinPage {
         try await items.bin(after: cursor, limit: limit)
@@ -37,6 +40,10 @@ struct CopyServerItems: ServerItems {
             throw MarfaError.invalid(message: "A trash names a preview the server gave.")
         }
         _ = try await items.trash(preview)
+    }
+
+    func sendWaitingWrites() async throws {
+        _ = try await queue.drain()
     }
 }
 
@@ -63,7 +70,7 @@ final class MarfaShellBackend: ShellBackend {
         self.instanceID = instanceID
         self.address = address
         self.copy = copy
-        self.server = server ?? CopyServerItems(items: copy.items)
+        self.server = server ?? CopyServerItems(items: copy.items, queue: copy.queue)
     }
 
     // MARK: ItemCatalog
@@ -168,7 +175,9 @@ final class MarfaShellBackend: ShellBackend {
     ///
     /// A group goes as the server previewed it while nothing has changed. When an earlier group took some of its items,
     /// or the server says it changed, the group is previewed again, and an item goes only while what it takes stays
-    /// within what the person was shown. An item that fails never holds back the others.
+    /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
+    /// such as an edit made a moment ago, so those writes are sent first and the group is previewed again. An item that
+    /// fails never holds back the others.
     func delete(_ preview: DeletePreview) async -> BatchResult {
         var run = DeleteRun(shown: preview)
         for group in preview.plans { await trash(group, in: &run) }
@@ -202,29 +211,45 @@ final class MarfaShellBackend: ShellBackend {
         var names = group.named.filter { !run.binned.contains($0) }
         let untouched = names.count == group.entries.count && !group.takes.contains { run.binned.contains($0.id) }
         var plan = untouched ? group : nil
+        var sent = false
         for _ in 0..<Self.attempts {
             guard !names.isEmpty else { return }
+            var current = plan
             do {
-                let current: DeletePlan
-                if let plan {
-                    current = plan
-                } else {
-                    current = try await server.previewTrash(ids: names)
-                    let changed = current.entries.filter { !Self.isShown($0, in: run, group: group) }.map(\.id)
+                if current == nil {
+                    let fresh = try await server.previewTrash(ids: names)
+                    current = fresh
+                    let changed = fresh.entries.filter { !Self.isShown($0, in: run, group: group) }.map(\.id)
                     if !changed.isEmpty {
                         run.fail(changed, Self.changedReason)
                         names.removeAll { changed.contains($0) }
                         continue
                     }
                 }
+                guard let current else { continue }
                 try await server.trash(current)
                 run.binned.formUnion(current.named + current.takes.map(\.id))
                 return
             } catch MarfaError.trashPlanChanged {
                 plan = nil
-            } catch MarfaError.validation(code: "writes_waiting", _, _, _) {
-                run.failures += await apply(.moveToBin, to: names).failures
-                return
+            } catch MarfaError.validation(code: "writes_waiting", _, _, _) where !sent {
+                sent = true
+                plan = nil
+                do {
+                    try await server.sendWaitingWrites()
+                } catch {
+                    run.fail(names, Self.reason(error))
+                    return
+                }
+            } catch MarfaError.validation(code: "writes_waiting", _, let details, _) {
+                let held = current.map { Self.waitedOn($0, details: details) } ?? []
+                guard !held.isEmpty else {
+                    run.fail(names, Self.waitingReason)
+                    return
+                }
+                run.fail(held, Self.waitingReason)
+                names.removeAll { held.contains($0) }
+                plan = nil
             } catch let error where Self.refusesSomeItems(error) {
                 plan = nil
                 names = await stillHere(names, in: &run)
@@ -280,6 +305,26 @@ final class MarfaShellBackend: ShellBackend {
         case .validation(let code, _, _, _): code != "writes_waiting"
         default: false
         }
+    }
+
+    /// The named items of `plan` a waiting write holds back: those it names or takes, as the refusal's details list
+    /// them, or none where it cannot tell.
+    private static func waitedOn(_ plan: DeletePlan, details: JSONValue?) -> [String] {
+        guard !plan.isCut, case .object(let object)? = details, case .array(let writes)? = object["writes"] else {
+            return []
+        }
+        let items = Set(
+            writes.compactMap { write -> String? in
+                guard case .object(let fields) = write, case .string(let item)? = fields["item"] else { return nil }
+                return item
+            })
+        return plan.entries.filter { entry in
+            items.contains(entry.id) || entry.takes.contains { items.contains($0.id) }
+        }.map(\.id)
+    }
+
+    private static var waitingReason: String {
+        String(localized: "A change to this item is still waiting to be sent. Delete it again once it has been sent.")
     }
 
     private static var changedReason: String {
