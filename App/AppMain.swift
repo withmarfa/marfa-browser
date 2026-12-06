@@ -19,7 +19,9 @@ struct AppMain: App {
                 .onAppear { delegate.unsavedText = root.unsavedText }
                 .onOpenURL { root.open(url: $0) }
                 .linkAlerts(of: root)
+                .takesLinks(of: root)
         }
+        .handlesExternalEvents(matching: ["*"])
         .commands {
             // A build with no feed and no key has no updater, so the menu item does not exist.
             if let updater = root.updater {

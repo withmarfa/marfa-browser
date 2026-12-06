@@ -22,6 +22,8 @@ public final class AppsModel {
     public private(set) var vendorsStillInUse: [VendorStillInUse] = []
 
     private let context: OwnerContext
+    private var dataGeneration = 0
+    private var loadingMoreData = false
 
     public init(context: OwnerContext) {
         self.context = context
@@ -98,9 +100,13 @@ public final class AppsModel {
     public func showData(of vendor: String) async {
         guard canManage else { return }
         problem = nil
+        dataGeneration += 1
+        loadingMoreData = false
+        let mine = dataGeneration
         switch await context.call({ server throws(MarfaError) in try await server.appData(vendor: vendor, limit: 50) })
         {
         case .success(let page):
+            guard mine == dataGeneration else { return }
             dataVendor = vendor
             dataTypes = page.types
             dataItems = page.items
@@ -110,11 +116,15 @@ public final class AppsModel {
     }
 
     public func loadMoreData(of vendor: String) async {
-        guard canManage, dataVendor == vendor, let cursor = dataNext else { return }
+        guard canManage, !loadingMoreData, dataVendor == vendor, let cursor = dataNext else { return }
+        loadingMoreData = true
+        let mine = dataGeneration
+        defer { if mine == dataGeneration { loadingMoreData = false } }
         switch await context.call({ server throws(MarfaError) in
             try await server.appData(vendor: vendor, after: cursor, limit: 50)
         }) {
         case .success(let page):
+            guard mine == dataGeneration, dataVendor == vendor else { return }
             dataItems += page.items
             dataNext = page.next
         case .failure(let failure): problem = failure
@@ -134,6 +144,8 @@ public final class AppsModel {
         case .success(let result):
             removal = result
             if result.isComplete {
+                dataGeneration += 1
+                loadingMoreData = false
                 dataItems = []
                 dataTypes = []
                 dataNext = nil

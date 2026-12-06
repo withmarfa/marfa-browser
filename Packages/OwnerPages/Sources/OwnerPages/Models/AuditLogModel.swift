@@ -17,6 +17,7 @@ public final class AuditLogModel {
 
     private let context: OwnerContext
     private var generation = 0
+    private var loadingMore = false
 
     /// How many entries one page holds.
     public static let pageSize = 50
@@ -33,6 +34,7 @@ public final class AuditLogModel {
     public func reload() async {
         guard canRead else { return }
         generation += 1
+        loadingMore = false
         let mine = generation
         let filter = filter
         if entries.isEmpty { load = .loading }
@@ -52,10 +54,12 @@ public final class AuditLogModel {
 
     /// Reads the page after the last one shown.
     ///
-    /// Nothing is read twice.
+    /// Nothing is read twice: a call made while another is running does nothing.
     public func loadMore() async {
-        guard canRead, let cursor = next else { return }
+        guard canRead, !loadingMore, let cursor = next else { return }
+        loadingMore = true
         let mine = generation
+        defer { if mine == generation { loadingMore = false } }
         let filter = filter
         switch await context.call({ server throws(MarfaError) in
             try await server.auditLog(filter, after: cursor, limit: Self.pageSize)
