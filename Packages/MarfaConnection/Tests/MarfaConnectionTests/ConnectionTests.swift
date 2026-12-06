@@ -206,6 +206,23 @@ struct OpeningOfflineTests {
         await connection.close()
     }
 
+    @Test func aNewFileCacheLimitIsSetOnTheOpenCopyAtOnceAndKeptForTheNextOpen() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services(),
+            fileCacheLimit: .gigabytes(5))
+        await connection.open()
+        await connection.setFileCacheLimit(.gigabytes(1))
+        #expect(calls.budgetsSet == [.bytes(bytes: 5_000_000_000), .bytes(bytes: 1_000_000_000)])
+
+        await connection.close()
+        await connection.setFileCacheLimit(.unlimited)
+        #expect(calls.budgetsSet.count == 2)
+        await connection.open()
+        #expect(calls.budgetsSet.last == .keepAll)
+        await connection.close()
+    }
+
     @Test func noFileCacheLimitKeepsEveryFile() async throws {
         let calls = Calls()
         let connection = Connection(

@@ -43,6 +43,7 @@ final class AppRoot {
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
     @ObservationIgnored private var signingOut = false
+    @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -81,6 +82,17 @@ final class AppRoot {
             try? connect(to: last)
         }
         #endif
+        watchFileCacheLimit()
+    }
+
+    /// Gives the connection each file cache limit the person chooses in Settings, so it applies to the open Marfa at once.
+    private func watchFileCacheLimit() {
+        let preferences = preferences
+        fileCacheWatch = Task { [weak self] in
+            for await limit in Observations({ @MainActor in preferences.fileCacheLimit }) {
+                await self?.connection?.setFileCacheLimit(limit)
+            }
+        }
     }
 
     /// Acts on a URL the system asked the app to open, such as a `marfa://` link.

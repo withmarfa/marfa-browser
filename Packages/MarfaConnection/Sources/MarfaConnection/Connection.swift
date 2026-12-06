@@ -80,7 +80,7 @@ public final class Connection {
     private let stores: StoreLocation
     private let services: Services
     /// How much the copy's cache of fetched files may hold, set each time the copy opens; `nil` leaves the copy's own.
-    private let fileCacheLimit: FileCacheLimit?
+    private var fileCacheLimit: FileCacheLimit?
     private var kept: Authorization?
     private var verifying: Task<Void, Never>?
 
@@ -264,6 +264,14 @@ public final class Connection {
         } catch MarfaError.notFound(code: "queued_write_not_found", _, _) {
             return nil
         }
+    }
+
+    /// Sets how much the copy's cache of fetched files may hold: on the open copy now, which trims it at once, and each
+    /// time the copy opens. `nil` leaves the budget the copy has.
+    public func setFileCacheLimit(_ limit: FileCacheLimit?) async {
+        fileCacheLimit = limit
+        guard case .open(_, let copy) = state else { return }
+        await applyFileCacheLimit(to: copy)
     }
 
     /// Closes the copy and leaves the sign-in as it is.
