@@ -11,13 +11,16 @@ private let instance = "0b8a1c2e-5d3f-4a6b-9c7d-1e2f3a4b5c6d"
 
 @MainActor
 struct SignOutTests {
-    private func open(_ fake: FakeCopy, keeper: RecordingKeeper = RecordingKeeper()) async -> Connection {
+    private func open(
+        _ fake: FakeCopy, keeper: RecordingKeeper = RecordingKeeper(), batches: [[String]] = []
+    ) async -> Connection {
         let services = Connection.Services(
             describe: { _ in
                 InstanceDescription(
                     name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
             },
-            openCopy: { _, _ in fake.copy }, keeper: { _ in keeper })
+            openCopy: { _, _ in fake.copy }, keeper: { _ in keeper },
+            queue: { BatchQueue(inner: $0.queue, batches: batches) })
         let stores = StoreLocation(
             root: FileManager.default.temporaryDirectory.appending(path: "signout-tests-\(UUID().uuidString)"))
         let connection = Connection(address: address, method: .key("a-key"), stores: stores, services: services)
@@ -355,6 +358,31 @@ struct SignOutTests {
             question.message.contains("Discard Changes removes 2 changes that will not be sent and keeps the other one"))
     }
 
+    /// A copy with two writes to rows of items `a` and `b`, which the Marfa answered as `verdict` says, and which the
+    /// queue treats as one batch, as it does a row write's.
+    private func batchedFake(_ verdict: Verdict) async throws -> (fake: FakeCopy, batch: [String]) {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
+        fake.verdict = { _ in verdict }
+        let first = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        let second = try await fake.copy.items.update("b", Edit(properties: ["title": .string("y")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        return (fake, [first.id, second.id])
+    }
+
+    @Test func discardingARefusedBatchTakesItOnceAndSignsOut() async throws {
+        let (fake, batch) = try await batchedFake(.refused(Refusal(reason: "validation_error")))
+        let connection = await open(fake, batches: [batch])
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .discard }
+        #expect(result == .signedOut(kept: 0, discarded: 2))
+    }
+
+    @Test func withdrawingABatchSetAsideTakesItOnceAndSignsOut() async throws {
+        let (fake, batch) = try await batchedFake(.blocked(reason: .keySpent))
+        let connection = await open(fake, batches: [batch])
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .discard }
+        #expect(result == .signedOut(kept: 0, discarded: 2))
+    }
+
     @Test func aWriteRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
         let refusal = Refusal(
@@ -506,5 +534,30 @@ struct PermissionsTests {
         #expect(connection.permissions.isShort)
         #expect(connection.permissions.grants(.keysManage) == false)
         await connection.close()
+    }
+}
+
+/// The stand-in's queue, with the writes of each batch withdrawn and discarded together, as the copy does a row write's
+/// batch; a later call for a member already gone throws `queued_write_not_found`, as the copy does.
+private struct BatchQueue: QueueEditing {
+    let inner: Queue
+    let batches: [[String]]
+
+    func all() async throws -> [QueuedWrite] {
+        try await inner.all()
+    }
+
+    func withdraw(_ id: String) async throws -> [String] {
+        guard let batch = batches.first(where: { $0.contains(id) }) else { return try await inner.withdraw(id) }
+        var withdrawn: [String] = []
+        for member in batch { withdrawn += try await inner.withdraw(member) }
+        return withdrawn
+    }
+
+    func discard(_ id: String) async throws -> Bool {
+        guard let batch = batches.first(where: { $0.contains(id) }) else { return try await inner.discard(id) }
+        var discarded = false
+        for member in batch where try await inner.discard(member) { discarded = true }
+        return discarded
     }
 }

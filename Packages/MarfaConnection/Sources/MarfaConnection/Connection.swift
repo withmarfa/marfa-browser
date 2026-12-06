@@ -42,6 +42,8 @@ public final class Connection {
         public var keeper: @Sendable (WorkingCopy) -> any CopyKeeping
         /// Sets the budget of the copy's cache of fetched files.
         public var setBudget: @Sendable (WorkingCopy, FileBudget) async throws -> Void
+        /// The copy's queue, as a sign-out reads and empties it.
+        public var queue: @Sendable (WorkingCopy) -> any QueueEditing
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
@@ -49,12 +51,14 @@ public final class Connection {
             keeper: @escaping @Sendable (WorkingCopy) -> any CopyKeeping = { PackageCopyKeeper(copy: $0) },
             setBudget: @escaping @Sendable (WorkingCopy, FileBudget) async throws -> Void = { copy, budget in
                 _ = try await copy.blobs.setBudget(budget)
-            }
+            },
+            queue: @escaping @Sendable (WorkingCopy) -> any QueueEditing = { $0.queue }
         ) {
             self.describe = describe
             self.openCopy = openCopy
             self.keeper = keeper
             self.setBudget = setBudget
+            self.queue = queue
         }
 
         public static let live = Services(
@@ -177,8 +181,9 @@ public final class Connection {
             let report = await text.flushAll()
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
             guard case .open(_, let copy) = state else { break }
+            let queue = services.queue(copy)
             do {
-                let unsent = try await Self.unsent(in: copy)
+                let unsent = HeldWrite.unsent(in: try await queue.all())
                 leftInCopy = unsent.count
                 guard unsent.contains(where: { agreed[$0.id] != $0.standing }) else { break }
                 let question = SignOutQuestion(writes: unsent, retry: retry)
@@ -192,7 +197,7 @@ public final class Connection {
                     agreed = Dictionary(unsent.map { ($0.id, $0.standing) }, uniquingKeysWith: { first, _ in first })
                 case .discard:
                     let taking = question.discards
-                    let taken = try await Self.discard(taking, in: copy)
+                    let taken = try await Self.discard(taking, in: queue)
                     discarded += taken
                     let kept = Set(unsent.map(\.id)).subtracting(taking.map(\.id))
                     agreed = Dictionary(
@@ -217,35 +222,48 @@ public final class Connection {
         }
     }
 
-    /// The writes the copy holds that the Marfa has not taken.
-    static func unsent(in copy: WorkingCopy) async throws -> [HeldWrite] {
-        HeldWrite.unsent(in: try await copy.queue.all())
-    }
-
     /// Takes out `writes`, and answers how many writes left the queue.
     ///
     /// Each write the copy set aside is withdrawn, which refuses the writes waiting on it; then every refused one is
     /// discarded. A withdraw that takes nothing is tried once more, since the copy answers nothing when it changed while
-    /// it read. A withdrawn create whose earlier send reached the Marfa leaves the queue as accepted, and the writes that
-    /// waited on it go on, so the caller reads the queue again rather than trusting `writes`.
-    private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> Int {
+    /// it read. A row write leaves with its whole batch, so a write already gone counts as taken. A withdrawn create whose
+    /// earlier send reached the Marfa leaves the queue as accepted, and the writes that waited on it go on, so the caller
+    /// reads the queue again rather than trusting `writes`.
+    private static func discard(_ writes: [HeldWrite], in queue: any QueueEditing) async throws -> Int {
         let targets = Set(writes.map(\.id))
         var gone = Set<String>()
-        for write in writes where write.own == .held {
-            var withdrawn = try await copy.queue.withdraw(write.id)
-            if withdrawn.isEmpty { withdrawn = try await copy.queue.withdraw(write.id) }
+        for write in writes where write.own == .held && !gone.contains(write.id) {
+            guard var withdrawn = try await absentAsGone(write.id, { try await queue.withdraw(write.id) }) else {
+                gone.insert(write.id)
+                continue
+            }
+            if withdrawn.isEmpty {
+                withdrawn = try await absentAsGone(write.id, { try await queue.withdraw(write.id) }) ?? [write.id]
+            }
             gone.formUnion(withdrawn)
         }
         var progressed = true
         while progressed {
             progressed = false
-            for write in try await copy.queue.all() where targets.contains(write.id) && !gone.contains(write.id) {
-                guard case .refused? = write.verdict, try await copy.queue.discard(write.id) else { continue }
+            for write in try await queue.all() where targets.contains(write.id) && !gone.contains(write.id) {
+                guard case .refused? = write.verdict else { continue }
+                guard try await absentAsGone(write.id, { try await queue.discard(write.id) }) ?? true else { continue }
                 gone.insert(write.id)
                 progressed = true
             }
         }
         return gone.count
+    }
+
+    /// The result of `call` on the write `id`, or `nil` when the queue no longer holds that write.
+    private static func absentAsGone<Result>(
+        _ id: String, _ call: () async throws -> Result
+    ) async throws -> Result? {
+        do {
+            return try await call()
+        } catch MarfaError.notFound(code: "queued_write_not_found", _, _) {
+            return nil
+        }
     }
 
     /// Closes the copy and leaves the sign-in as it is.
