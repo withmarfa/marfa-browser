@@ -32,7 +32,10 @@ private final class Calls: Sendable {
         answer.withLock { $0 = result }
     }
 
-    func services(openCopy failure: (any Error)? = nil) -> Connection.Services {
+    func services(
+        openCopy failure: (any Error)? = nil,
+        setBudget: (@Sendable (WorkingCopy, FileBudget) async throws -> Void)? = nil
+    ) -> Connection.Services {
         Connection.Services(
             describe: { [self] _ in
                 describes.withLock { $0 += 1 }
@@ -43,7 +46,55 @@ private final class Calls: Sendable {
                 stores.withLock { $0.append(store) }
                 return WorkingCopy.fake().copy
             },
-            setBudget: { [self] _, budget in budgets.withLock { $0.append(budget) } })
+            setBudget: setBudget ?? { [self] _, budget in budgets.withLock { $0.append(budget) } })
+    }
+}
+
+/// Budget calls that the test holds until it releases them by their place in the order they started.
+private final class HeldBudgets: Sendable {
+    private struct State {
+        var started: [FileBudget] = []
+        var finished: [FileBudget] = []
+        var released: Set<Int> = []
+        var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
+    }
+
+    private let holding: Set<Int>
+    private let state = Mutex(State())
+
+    init(holding: Set<Int>) {
+        self.holding = holding
+    }
+
+    var started: [FileBudget] { state.withLock { $0.started } }
+    var finished: [FileBudget] { state.withLock { $0.finished } }
+
+    func set(_ copy: WorkingCopy, _ budget: FileBudget) async {
+        let index = state.withLock { state in
+            state.started.append(budget)
+            return state.started.count - 1
+        }
+        if holding.contains(index) {
+            await withCheckedContinuation { continuation in
+                let go = state.withLock { state in
+                    guard state.released.contains(index) else {
+                        state.waiting[index] = continuation
+                        return false
+                    }
+                    return true
+                }
+                if go { continuation.resume() }
+            }
+        }
+        state.withLock { $0.finished.append(budget) }
+    }
+
+    func release(_ index: Int) {
+        let waiting = state.withLock { state in
+            state.released.insert(index)
+            return state.waiting.removeValue(forKey: index)
+        }
+        waiting?.resume()
     }
 }
 
@@ -220,6 +271,35 @@ struct OpeningOfflineTests {
         #expect(calls.budgetsSet.count == 2)
         await connection.open()
         #expect(calls.budgetsSet.last == .keepAll)
+        await connection.close()
+    }
+
+    @Test func aFileCacheLimitSetWhileTheCopyOpensIsSetOnceItOpens() async throws {
+        let budgets = HeldBudgets(holding: [0])
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(),
+            services: Calls().services(setBudget: budgets.set), fileCacheLimit: .gigabytes(5))
+        let opening = Task { await connection.open() }
+        #expect(await eventually { budgets.started.count == 1 })
+        await connection.setFileCacheLimit(.gigabytes(1))
+        budgets.release(0)
+        await opening.value
+        #expect(budgets.finished.last == .bytes(bytes: 1_000_000_000))
+        await connection.close()
+    }
+
+    @Test func twoQuickFileCacheLimitsLeaveTheLaterOneSetWhicheverFinishesFirst() async throws {
+        let budgets = HeldBudgets(holding: [1])
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(),
+            services: Calls().services(setBudget: budgets.set), fileCacheLimit: .gigabytes(5))
+        await connection.open()
+        let first = Task { await connection.setFileCacheLimit(.gigabytes(1)) }
+        #expect(await eventually { budgets.started.count == 2 })
+        await connection.setFileCacheLimit(.gigabytes(20))
+        budgets.release(1)
+        await first.value
+        #expect(budgets.finished.last == .bytes(bytes: 20_000_000_000))
         await connection.close()
     }
 

@@ -285,6 +285,8 @@ public final class Connection {
 
     /// Sets how much the copy's cache of fetched files may hold: on the open copy now, which trims it at once, and each
     /// time the copy opens. `nil` leaves the budget the copy has.
+    ///
+    /// A limit set while the copy opens is set once it opens.
     public func setFileCacheLimit(_ limit: FileCacheLimit?) async {
         fileCacheLimit = limit
         guard case .open(_, let copy) = state else { return }
@@ -367,13 +369,17 @@ public final class Connection {
         state = .open(Instance(id: description.instanceId, name: description.name, address: address), copy)
     }
 
-    /// Sets the cache budget the person chose.
+    /// Sets the cache budget the person chose, and sets it again while the choice changes before the copy answers, so
+    /// a limit chosen while the copy opens, or while an earlier limit is set, is the one the copy is left with.
     ///
     /// A copy that cannot take it keeps the budget it has, and opens anyway.
     private func applyFileCacheLimit(to copy: WorkingCopy) async {
-        guard let fileCacheLimit else { return }
-        let budget = fileCacheLimit.bytes.map { FileBudget.bytes(bytes: UInt64(clamping: $0)) } ?? .keepAll
-        try? await services.setBudget(copy, budget)
+        var applied: FileCacheLimit?
+        while let limit = fileCacheLimit, limit != applied {
+            let budget = limit.bytes.map { FileBudget.bytes(bytes: UInt64(clamping: $0)) } ?? .keepAll
+            try? await services.setBudget(copy, budget)
+            applied = limit
+        }
     }
 
     /// Asks the Marfa who it is, and closes the copy if it is not the one the app remembers at this address.
