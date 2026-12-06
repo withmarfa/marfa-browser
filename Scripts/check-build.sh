@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Holds a built app to what a build from a clone promises: no keychain access group, no update feed and no key unless
-# the build was given them. Reads the app's signature and Info.plist, and changes nothing.
+# the build was given them, and the two URL schemes the app claims. Reads the app's signature and Info.plist, and changes nothing.
 #
 #   Scripts/check-build.sh <app> [expected keychain access group]
 #
@@ -31,6 +31,16 @@ if [[ -z "${group}" ]]; then
     [[ -z "${value}" ]] || problems+=("${key} is set, and a build from a clone sets none")
   done
 fi
+
+# The sign-in returns to the bundle identifier as a scheme, and `marfa` links open the app, both with the Editor role.
+bundle_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${plist}" 2>/dev/null || true)"
+for entry in "0:${bundle_id}" "1:marfa"; do
+  index="${entry%%:*}" scheme="${entry#*:}"
+  [[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:${index}:CFBundleURLSchemes:0" "${plist}" 2>/dev/null || true)" == "${scheme}" ]] \
+    || problems+=("the app does not declare the URL scheme ${scheme}")
+  [[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:${index}:CFBundleTypeRole" "${plist}" 2>/dev/null || true)" == "Editor" ]] \
+    || problems+=("the URL scheme ${scheme} does not have the Editor role")
+done
 
 if ((${#problems[@]} > 0)); then
   printf 'check-build.sh: %s\n' "${problems[@]}" >&2

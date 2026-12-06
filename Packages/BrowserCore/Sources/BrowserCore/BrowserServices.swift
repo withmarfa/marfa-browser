@@ -1,0 +1,114 @@
+import Observation
+import SwiftUI
+
+/// Where the browser is and where it has been.
+///
+/// Anything that moves the browser, such as a link, a list or a command, goes through this, so the shell is the only
+/// place that decides how a place looks.
+@MainActor
+@Observable
+public final class NavigationHub {
+    /// One request to open an item.
+    ///
+    /// The shell consumes it.
+    public struct OpenRequest: Hashable, Sendable {
+        public var itemID: String
+        /// How to open it, or `nil` for the person's setting.
+        public var opening: ItemOpening?
+
+        public init(itemID: String, opening: ItemOpening? = nil) {
+            self.itemID = itemID
+            self.opening = opening
+        }
+    }
+
+    public private(set) var place: Place
+    /// The latest request to open an item, until the shell takes it with ``takeOpenRequest()``.
+    public private(set) var openRequest: OpenRequest?
+
+    private var past: [Place] = []
+    private var future: [Place] = []
+
+    public init(place: Place = .home) {
+        self.place = place
+    }
+
+    public var canGoBack: Bool { !past.isEmpty }
+    public var canGoForward: Bool { !future.isEmpty }
+
+    /// Moves to `place`, and clears what was forward.
+    public func go(to place: Place) {
+        guard place != self.place else { return }
+        past.append(self.place)
+        future.removeAll()
+        self.place = place
+    }
+
+    public func back() {
+        guard let previous = past.popLast() else { return }
+        future.append(place)
+        place = previous
+    }
+
+    public func forward() {
+        guard let next = future.popLast() else { return }
+        past.append(place)
+        place = next
+    }
+
+    /// Asks the shell to open an item.
+    public func open(_ itemID: String, as opening: ItemOpening? = nil) {
+        openRequest = OpenRequest(itemID: itemID, opening: opening)
+    }
+
+    /// The pending request, which is then cleared.
+    public func takeOpenRequest() -> OpenRequest? {
+        defer { openRequest = nil }
+        return openRequest
+    }
+}
+
+/// Builds the views a package supplies to the shell, so the shell depends on none of them.
+///
+/// The app fills each in when it composes the browser.
+public struct PaneProviders {
+    /// The editor for the item with this ID.
+    public var editor: @MainActor (_ itemID: String) -> AnyView
+    /// The content of one of Your Marfa's sections.
+    public var yourMarfa: @MainActor (_ section: YourMarfaSection) -> AnyView
+
+    public init(
+        editor: @escaping @MainActor (_ itemID: String) -> AnyView = { _ in AnyView(EmptyView()) },
+        yourMarfa: @escaping @MainActor (_ section: YourMarfaSection) -> AnyView = { _ in AnyView(EmptyView()) }
+    ) {
+        self.editor = editor
+        self.yourMarfa = yourMarfa
+    }
+}
+
+/// Everything the shell and the packages share, made once by the app for one open Marfa.
+///
+/// It is the only way a package gets what another package makes. A package never reaches another's types: it asks this.
+@MainActor
+public struct BrowserServices {
+    public var listings: any ItemListingSource
+    public var documents: any ItemDocumentSource
+    public var unsavedText: UnsavedText
+    public var navigation: NavigationHub
+    public var preferences: AppPreferences
+    public var commands: CommandCatalog
+    public var panes: PaneProviders
+
+    public init(
+        listings: any ItemListingSource, documents: any ItemDocumentSource, unsavedText: UnsavedText,
+        navigation: NavigationHub, preferences: AppPreferences, commands: CommandCatalog, panes: PaneProviders
+    ) {
+        self.listings = listings
+        self.documents = documents
+        self.unsavedText = unsavedText
+        self.navigation = navigation
+        self.preferences = preferences
+        self.commands = commands
+        self.panes = panes
+    }
+}

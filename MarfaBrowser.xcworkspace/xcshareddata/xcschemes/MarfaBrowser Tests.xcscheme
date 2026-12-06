@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "2700"
+   version = "1.7">
+   <BuildAction
+      parallelizeBuildables = "YES"
+      buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
+               BuildableName = "MarfaBrowser.app"
+               BlueprintName = "MarfaBrowser"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "MarfaConnectionTests"
+               BuildableName = "MarfaConnectionTests"
+               BlueprintName = "MarfaConnectionTests"
+               ReferencedContainer = "container:Packages/MarfaConnection">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "UpdatesTests"
+               BuildableName = "UpdatesTests"
+               BlueprintName = "UpdatesTests"
+               ReferencedContainer = "container:Packages/Updates">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BrowserCoreTests"
+               BuildableName = "BrowserCoreTests"
+               BlueprintName = "BrowserCoreTests"
+               ReferencedContainer = "container:Packages/BrowserCore">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BrowserShellTests"
+               BuildableName = "BrowserShellTests"
+               BlueprintName = "BrowserShellTests"
+               ReferencedContainer = "container:Packages/BrowserShell">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ItemEditorTests"
+               BuildableName = "ItemEditorTests"
+               BlueprintName = "ItemEditorTests"
+               ReferencedContainer = "container:Packages/ItemEditor">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ItemLinksTests"
+               BuildableName = "ItemLinksTests"
+               BlueprintName = "ItemLinksTests"
+               ReferencedContainer = "container:Packages/ItemLinks">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AppSettingsTests"
+               BuildableName = "AppSettingsTests"
+               BlueprintName = "AppSettingsTests"
+               ReferencedContainer = "container:Packages/AppSettings">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "OwnerPagesTests"
+               BuildableName = "OwnerPagesTests"
+               BlueprintName = "OwnerPagesTests"
+               ReferencedContainer = "container:Packages/OwnerPages">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "MarfaConnectionTests"
+               BuildableName = "MarfaConnectionTests"
+               BlueprintName = "MarfaConnectionTests"
+               ReferencedContainer = "container:Packages/MarfaConnection">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "UpdatesTests"
+               BuildableName = "UpdatesTests"
+               BlueprintName = "UpdatesTests"
+               ReferencedContainer = "container:Packages/Updates">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BrowserCoreTests"
+               BuildableName = "BrowserCoreTests"
+               BlueprintName = "BrowserCoreTests"
+               ReferencedContainer = "container:Packages/BrowserCore">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BrowserShellTests"
+               BuildableName = "BrowserShellTests"
+               BlueprintName = "BrowserShellTests"
+               ReferencedContainer = "container:Packages/BrowserShell">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ItemEditorTests"
+               BuildableName = "ItemEditorTests"
+               BlueprintName = "ItemEditorTests"
+               ReferencedContainer = "container:Packages/ItemEditor">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ItemLinksTests"
+               BuildableName = "ItemLinksTests"
+               BlueprintName = "ItemLinksTests"
+               ReferencedContainer = "container:Packages/ItemLinks">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AppSettingsTests"
+               BuildableName = "AppSettingsTests"
+               BlueprintName = "AppSettingsTests"
+               ReferencedContainer = "container:Packages/AppSettings">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "OwnerPagesTests"
+               BuildableName = "OwnerPagesTests"
+               BlueprintName = "OwnerPagesTests"
+               ReferencedContainer = "container:Packages/OwnerPages">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
+   </TestAction>
+   <LaunchAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      launchStyle = "0"
+      useCustomWorkingDirectory = "NO"
+      ignoresPersistentStateOnLaunch = "NO"
+      debugDocumentVersioning = "YES"
+      debugServiceExtension = "internal"
+      allowLocationSimulation = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
+               BuildableName = "MarfaBrowser.app"
+               BlueprintName = "MarfaBrowser"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5DEC1C4A716852F64B7B71A1"
+               BuildableName = "MarfaBrowser.app"
+               BlueprintName = "MarfaBrowser"
+               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>

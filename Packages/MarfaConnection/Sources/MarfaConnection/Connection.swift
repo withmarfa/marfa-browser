@@ -53,6 +53,9 @@ public final class Connection {
 
     public let address: URL
     public private(set) var state: State = .idle
+    /// The server the open copy talks to, for the calls that need the Marfa itself, such as an owner's pages. `nil`
+    /// while no copy is open.
+    public private(set) var server: Server?
 
     private let method: SignInMethod
     private let stores: StoreLocation
@@ -183,10 +186,12 @@ public final class Connection {
     private func closeCopy() async {
         verifying?.cancel()
         verifying = nil
+        server = nil
         if case .open(_, let copy) = state { await copy.close() }
     }
 
     private func openCopy(with server: Server) async throws {
+        defer { if case .open = state { self.server = server } }
         if let remembered = stores.knownInstance(at: address) {
             let copy = try await services.openCopy(try stores.store(forInstance: remembered.id), server)
             state = .open(Instance(id: remembered.id, name: remembered.name, address: address), copy)
@@ -221,6 +226,7 @@ public final class Connection {
         guard case .open(let instance, let current) = state, current === copy else { return }
         if description.instanceId != remembered.id {
             try? stores.forget(address: address)
+            server = nil
             let host = address.host() ?? address.absoluteString
             state = .failed(
                 "\(host) is now a different Marfa from the one the app opened before, so its copy was closed. "

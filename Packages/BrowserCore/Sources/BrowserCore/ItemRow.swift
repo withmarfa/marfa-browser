@@ -1,0 +1,43 @@
+import Foundation
+import Marfa
+
+/// What a list row needs to know about one item.
+///
+/// A row holds no text and no properties, so a list of any size can hold the rows it draws.
+public struct ItemRow: Hashable, Sendable, Identifiable {
+    public var id: String
+    /// The item's name, or `nil` when it has none, which the list shows as untitled.
+    public var title: String?
+    /// The identifier of the item's type, such as `core.note`.
+    public var type: String
+    /// The tier, or `nil` for an item that has none.
+    public var tier: Tier?
+    public var state: ItemState
+    /// The name of the source that wrote the item, or `nil` when it has none.
+    public var sourceName: String?
+    public var created: Date
+    public var updated: Date
+    /// When the item happened, which is its creation time when it has no time of its own.
+    public var occurred: Date
+    /// Whether the item holds a small picture to show.
+    public var hasThumbnail: Bool
+    /// How many children the item has, or `nil` when the data layer has not counted them.
+    public var childCount: Int?
+
+    public init(
+        id: String, title: String?, type: String, tier: Tier?, state: ItemState, sourceName: String?, created: Date,
+        updated: Date, occurred: Date, hasThumbnail: Bool = false, childCount: Int? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.type = type
+        self.tier = tier
+        self.state = state
+        self.sourceName = sourceName
+        self.created = created
+        self.updated = updated
+        self.occurred = occurred
+        self.hasThumbnail = hasThumbnail
+        self.childCount = childCount
+    }
+}
