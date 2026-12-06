@@ -17,7 +17,23 @@ public final class SignOutPrompt {
     @ObservationIgnored private var answering: CheckedContinuation<UnsentChoice, Never>?
     @ObservationIgnored private var windows = 0
 
-    public init() {}
+    public struct Standalone: Sendable {
+        public var ask: @MainActor (SignOutQuestion) async -> UnsentChoice
+        public var tell: @MainActor (String) -> Void
+        public init(
+            ask: @escaping @MainActor (SignOutQuestion) async -> UnsentChoice,
+            tell: @escaping @MainActor (String) -> Void
+        ) {
+            self.ask = ask
+            self.tell = tell
+        }
+    }
+    public private(set) var holder: UUID?
+    public private(set) var notice: String?
+
+    public init(standalone: Standalone = Standalone(ask: { _ in .stay }, tell: { _ in })) {}
+    public func windowActivated(_ id: UUID) {}
+    public func dismissNotice() {}
 
     /// Shows `question` and waits for the person's answer.
     ///
@@ -41,18 +57,18 @@ public final class SignOutPrompt {
     }
 
     /// Answers Stay Signed In, when the question of `round` is the one still open; the person dismissed it.
-    public func dismiss(round: Int) {
+    public func dismiss(round: Int, window: UUID) {
         guard round == self.round, question != nil else { return }
         answer(.stay)
     }
 
     /// A window that shows the question appeared.
-    public func windowAppeared() {
+    public func windowAppeared(_ id: UUID) {
         windows += 1
     }
 
     /// A window that shows the question closed, which answers an open question as Cancel does.
-    public func windowClosed() {
+    public func windowClosed(_ id: UUID) {
         windows = max(0, windows - 1)
         if question != nil { answer(.stay) }
     }
