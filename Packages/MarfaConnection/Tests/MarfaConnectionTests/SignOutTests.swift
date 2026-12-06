@@ -32,6 +32,15 @@ struct SignOutTests {
         return fake
     }
 
+    /// A copy with one write the Marfa refused, which will never be sent.
+    private func refusedFake() async throws -> FakeCopy {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
+        fake.verdict = { _ in .refused(Refusal(reason: "validation_error")) }
+        _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        return fake
+    }
+
     private func isOpen(_ connection: Connection) -> Bool {
         if case .open = connection.state { true } else { false }
     }
@@ -76,25 +85,59 @@ struct SignOutTests {
             return .kept
         }
         var seen = 0
-        let result = await connection.signOut(flushing: text) { unsent in
-            seen = unsent.count
+        let result = await connection.signOut(flushing: text) { question in
+            seen = question.writes.count
             return .stay
         }
         #expect(seen == 1)
         #expect(result == .stayedSignedIn(.chose))
     }
 
+    @Test func textTypedWhileTheChoiceIsMadeIsSavedAgainBeforeTheCopyCloses() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        let text = UnsavedText()
+        var flushes = 0
+        _ = text.register("Note") { @MainActor in
+            flushes += 1
+            return .kept
+        }
+        let result = await connection.signOut(flushing: text) { _ in .keepCopy }
+        #expect(result == .signedOut(kept: 1, discarded: 0))
+        #expect(flushes == 2)
+    }
+
+    @Test func aFieldThatCannotKeepTextTypedDuringTheChoiceKeepsThePersonSignedIn() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        let text = UnsavedText()
+        var flushes = 0
+        _ = text.register("Note") { @MainActor in
+            flushes += 1
+            return flushes == 1 ? .kept : .failed(reason: "The disk is full.")
+        }
+        let result = await connection.signOut(flushing: text) { _ in .keepCopy }
+        guard case .stayedSignedIn(.textNotKept) = result else {
+            Issue.record("The result was \(result).")
+            return
+        }
+        #expect(isOpen(connection))
+    }
+
     @Test func unsentWritesAreListedAndTheCallerDecides() async throws {
         let connection = await open(try await unsentFake())
-        var listed: [HeldWrite] = []
-        let result = await connection.signOut(flushing: UnsavedText()) { unsent in
-            listed = unsent
+        var asked: SignOutQuestion?
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
             return .stay
         }
         #expect(result == .stayedSignedIn(.chose))
-        #expect(listed.count == 1)
-        #expect(listed.first?.itemID == "a")
-        #expect(listed.first?.standing == .waiting)
+        let question = try #require(asked)
+        #expect(question.writes.count == 1)
+        #expect(question.writes.first?.itemID == "a")
+        #expect(question.writes.first?.standing == .waiting)
+        #expect(question.choices == [.sendFirst, .keepCopy, .stay])
+        #expect(question.message.contains("not reached your Marfa yet"))
         #expect(isOpen(connection))
     }
 
@@ -112,8 +155,8 @@ struct SignOutTests {
         let keeper = RecordingKeeper()
         let connection = await open(fake, keeper: keeper)
         var rounds: [Int] = []
-        let result = await connection.signOut(flushing: UnsavedText()) { unsent in
-            rounds.append(unsent.count)
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            rounds.append(question.writes.count)
             return rounds.count == 1 ? .sendFirst : .stay
         }
         #expect(keeper.sends == 1)
@@ -138,7 +181,51 @@ struct SignOutTests {
         #expect(result == .signedOut(kept: 0, discarded: 0))
     }
 
-    @Test func discardingTakesOutARefusedWriteAndKeepsWhatCannotBeTakenOut() async throws {
+    @Test func aWriteThatWillNeverBeSentIsOfferedForDiscardNotSendingOrWaiting() async throws {
+        let connection = await open(try await refusedFake())
+        var asked: SignOutQuestion?
+        _ = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return .stay
+        }
+        let question = try #require(asked)
+        #expect(question.writes.first?.standing == .refused)
+        #expect(question.neverSends.count == 1)
+        #expect(question.willSend.isEmpty)
+        #expect(question.choices == [.keepCopy, .discard, .stay])
+        #expect(!question.message.contains("not reached your Marfa yet"))
+        #expect(question.message.contains("will not be sent"))
+    }
+
+    @Test func aRefusedWriteNoLongerBlocksTheSignOutOnceThePersonDiscardsIt() async throws {
+        let fake = try await refusedFake()
+        let connection = await open(fake)
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            question.choices.contains(.discard) ? .discard : .stay
+        }
+        #expect(result == .signedOut(kept: 0, discarded: 1))
+        #expect(!isOpen(connection))
+    }
+
+    @Test func aWriteWaitingForASignInWillStillBeSentAndIsNotOfferedForDiscard() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
+        fake.verdict = { _ in .blocked(reason: .credentialRefused, refusal: nil) }
+        _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        let connection = await open(fake)
+        var asked: SignOutQuestion?
+        _ = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return .stay
+        }
+        let question = try #require(asked)
+        #expect(question.writes.first?.standing == .waitingForSignIn)
+        #expect(question.willSend.count == 1)
+        #expect(question.neverSends.isEmpty)
+        #expect(question.choices == [.keepCopy, .stay])
+    }
+
+    @Test func discardingTakesOutOnlyWhatWillNeverBeSentAndKeepsTheRest() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
         fake.verdict = { write in write.itemId == "a" ? .refused(Refusal(reason: "validation_error")) : nil }
         _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
@@ -146,8 +233,13 @@ struct SignOutTests {
         _ = try await fake.copy.queue.drain()
         let connection = await open(fake)
 
-        let result = await connection.signOut(flushing: UnsavedText()) { _ in .discard }
+        var asked: SignOutQuestion?
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return .discard
+        }
 
+        #expect(asked?.choices == [.sendFirst, .keepCopy, .discard, .stay])
         #expect(result == .signedOut(kept: 1, discarded: 1))
     }
 
@@ -160,6 +252,15 @@ struct SignOutTests {
             Issue.record("The result was \(result).")
             return
         }
+    }
+
+    @Test func eachChoiceHasATitleAndEachReasonToStayHasWords() {
+        #expect(UnsentChoice.sendFirst.title == "Send Now")
+        #expect(UnsentChoice.keepCopy.title == "Keep on This Mac")
+        #expect(UnsentChoice.discard.title == "Discard Changes")
+        #expect(UnsentChoice.stay.title == "Stay Signed In")
+        #expect(StayReason.chose.words == nil)
+        #expect(StayReason.failed("The queue could not be read.").words == "The queue could not be read.")
     }
 }
 

@@ -27,6 +27,8 @@ final class AppRoot {
     private(set) var problem: String?
     /// Why the app did not sign out or disconnect: a text field that could not keep its text. `nil` when it did.
     private(set) var unsavedProblem: String?
+    /// The question about unsent changes a sign-out is waiting on, for the window to show; `nil` when none is.
+    private(set) var signOutQuestion: SignOutQuestion?
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
     /// window or signs out.
@@ -40,6 +42,8 @@ final class AppRoot {
 
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
+    @ObservationIgnored private var signingOut = false
+    @ObservationIgnored private var answering: CheckedContinuation<UnsentChoice, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -113,33 +117,31 @@ final class AppRoot {
         defaults.removeObject(forKey: Self.lastAddressKey)
     }
 
-    /// Signs out of the Marfa, after every text field has saved and every write has reached it.
+    /// Signs out of the Marfa without dropping text or a change.
     ///
-    /// Writes the Marfa has not taken are sent once. If any are left, the app stays signed in and ``unsavedProblem``
-    /// says how many, until the window offers the choice to keep them in the copy or discard them.
+    /// The connection decides what to ask about changes the Marfa has not taken; ``signOutQuestion`` shows it, and
+    /// ``answer(_:)`` gives the person's choice. When the app stays signed in, ``unsavedProblem`` says why.
     func signOut() async {
-        guard let connection else { return }
-        var sent = false
-        var left = 0
-        let result = await connection.signOut(flushing: unsavedText) { unsent in
-            if !sent {
-                sent = true
-                return .sendFirst
+        guard let connection, !signingOut else { return }
+        signingOut = true
+        defer { signingOut = false }
+        let result = await connection.signOut(flushing: unsavedText) { question in
+            await withCheckedContinuation { continuation in
+                answering = continuation
+                signOutQuestion = question
             }
-            left = unsent.count
-            return .stay
         }
         switch result {
-        case .signedOut:
-            unsavedProblem = nil
-        case .stayedSignedIn(.textNotKept(let report)):
-            unsavedProblem = Self.words(for: report)
-        case .stayedSignedIn(.chose):
-            unsavedProblem =
-                "\(left) \(left == 1 ? "change has" : "changes have") not reached your Marfa yet, so you are still signed in."
-        case .stayedSignedIn(.failed(let reason)):
-            unsavedProblem = reason
+        case .signedOut: unsavedProblem = nil
+        case .stayedSignedIn(let reason): unsavedProblem = reason.words
         }
+    }
+
+    /// Gives the person's choice to the sign-out waiting on ``signOutQuestion``.
+    func answer(_ choice: UnsentChoice) {
+        signOutQuestion = nil
+        answering?.resume(returning: choice)
+        answering = nil
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
@@ -156,7 +158,7 @@ final class AppRoot {
 
     /// The words that say which text fields could not keep their text.
     static func words(for report: FlushReport) -> String {
-        report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+        StayReason.textNotKept(report).words ?? ""
     }
 
     private var stores: StoreLocation {

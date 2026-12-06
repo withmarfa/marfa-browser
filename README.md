@@ -37,7 +37,9 @@ the app can look after your whole Marfa. The browser returns to the app through 
 The app also opens `marfa://` links.
 
 Signing out never drops a change. The app saves every text field first, then looks for changes your Marfa has not taken.
-Until the window offers a choice, it sends them once and stays signed in if any are left, so nothing you typed is lost.
+If there are any, it asks what to do with them. You can send the ones still waiting, keep them all on this Mac for the
+next time you sign in, or discard only the ones your Marfa refused or set aside, which will never be sent. It saves every
+text field again just before it signs out, so text you type while you choose is kept.
 
 ## Releases
 

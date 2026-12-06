@@ -48,6 +48,20 @@ private struct ConnectionView: View {
             } message: { problem in
                 Text(problem)
             }
+            .confirmationDialog(
+                root.signOutQuestion?.title ?? "",
+                isPresented: Binding(
+                    get: { root.signOutQuestion != nil }, set: { if !$0 { root.answer(.stay) } }),
+                presenting: root.signOutQuestion
+            ) { question in
+                ForEach(question.choices, id: \.self) { choice in
+                    Button(choice.title, role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil) {
+                        root.answer(choice)
+                    }
+                }
+            } message: { question in
+                Text(question.message)
+            }
     }
 
     @ViewBuilder private var content: some View {

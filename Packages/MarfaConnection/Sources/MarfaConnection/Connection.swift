@@ -139,39 +139,39 @@ public final class Connection {
 
     /// Ends the sign-in, so the person has to sign in again, and never drops text or a write on the way.
     ///
-    /// It first asks every text field to save. A field that cannot keep its text stops the sign-out. It then reads the
-    /// writes the Marfa has not taken and, if there are any, asks `decide` what to do about them: send them first, keep
-    /// them in the copy, take out those that can be taken out, or stay signed in. It signs out only on an answer.
+    /// It asks every text field to save, then reads the writes the Marfa has not taken and, if there are any it has not
+    /// asked about, asks `decide` what to do: send them, keep them in the copy, discard those that will never be sent,
+    /// or stay signed in. It asks again after a send, and saves the text fields once more just before it closes the
+    /// copy, so text typed while the person chose is kept. A field that cannot keep its text stops the sign-out.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
-    ///   - decide: Called with the unsent writes, and again with those left after a send.
+    ///   - decide: Called with the writes the Marfa has not taken, and again with those left after a send.
     public func signOut(
-        flushing text: UnsavedText, deciding decide: @MainActor (_ unsent: [HeldWrite]) async -> UnsentChoice
+        flushing text: UnsavedText, deciding decide: @MainActor (_ question: SignOutQuestion) async -> UnsentChoice
     ) async -> SignOutResult {
-        let report = await text.flushAll()
-        guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
         var leftInCopy = 0
         var discarded = 0
-        if case .open(_, let copy) = state {
-            let keeper = services.keeper(copy)
+        var decided = Set<String>()
+        while true {
+            let report = await text.flushAll()
+            guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
+            guard case .open(_, let copy) = state else { break }
             do {
-                var unsent = try await Self.unsent(in: copy)
-                resolving: while !unsent.isEmpty {
-                    switch await decide(unsent) {
-                    case .stay:
-                        return .stayedSignedIn(.chose)
-                    case .sendFirst:
-                        await keeper.sendWrites()
-                        unsent = try await Self.unsent(in: copy)
-                    case .keepCopy:
-                        leftInCopy = unsent.count
-                        break resolving
-                    case .discard:
-                        discarded = try await Self.discard(unsent, in: copy)
-                        leftInCopy = try await Self.unsent(in: copy).count
-                        break resolving
-                    }
+                let unsent = try await Self.unsent(in: copy)
+                leftInCopy = unsent.count
+                guard unsent.contains(where: { !decided.contains($0.id) }) else { break }
+                let question = SignOutQuestion(writes: unsent)
+                switch await decide(question) {
+                case .stay:
+                    return .stayedSignedIn(.chose)
+                case .sendFirst:
+                    await services.keeper(copy).sendWrites()
+                case .keepCopy:
+                    decided.formUnion(unsent.map(\.id))
+                case .discard:
+                    discarded += try await Self.discard(question.neverSends, in: copy)
+                    decided.formUnion(unsent.map(\.id))
                 }
             } catch {
                 return .stayedSignedIn(.failed(Self.reason(for: error)))
@@ -195,7 +195,9 @@ public final class Connection {
         try await copy.queue.all().filter(HeldWrite.isUnsent).map(HeldWrite.init)
     }
 
-    /// Takes out the writes the package lets go of, and answers how many went.
+    /// Takes out the writes that will never be sent, and answers how many went.
+    ///
+    /// One the package will not let go of stays in the copy.
     private static func discard(_ writes: [HeldWrite], in copy: WorkingCopy) async throws -> Int {
         var gone = 0
         for write in writes {
@@ -204,7 +206,7 @@ public final class Connection {
                 if try await copy.queue.discard(write.id) { gone += 1 }
             case .held:
                 gone += try await copy.queue.withdraw(write.id).count
-            case .waiting:
+            case .waiting, .waitingForSignIn:
                 break
             }
         }
