@@ -1,0 +1,65 @@
+import Foundation
+
+/// Why a link opens nothing, in the person's words.
+public enum ItemLinkRefusal: Hashable, Sendable, CaseIterable {
+    /// The person has not signed in.
+    case notSignedIn
+    /// The copy could not be opened.
+    case couldNotOpen
+    /// The link names an item in another Marfa. The app shows one Marfa at a time.
+    case otherMarfa
+    /// The copy does not hold the item.
+    case notFound
+    /// The item is in the bin. The person chooses to look there; a link never takes them.
+    case inBin
+    /// The copy was still opening when the wait ran out.
+    case stillOpening
+
+    public var title: String { Words.cannotOpen }
+
+    public var message: String {
+        switch self {
+        case .notSignedIn: Words.notSignedIn
+        case .couldNotOpen: Words.couldNotOpen
+        case .otherMarfa: Words.otherMarfa
+        case .notFound: Words.notFound
+        case .inBin: Words.inBin
+        case .stillOpening: Words.stillOpening
+        }
+    }
+}
+
+/// What a link does, once the app's standing and the copy's answer are known.
+enum ItemLinkRoute: Equatable, Sendable {
+    /// Opens the item.
+    case open
+    /// Waits for the copy to finish opening or filling.
+    case wait
+    /// Tells the person why nothing opens.
+    case refuse(ItemLinkRefusal)
+
+    /// What the standing alone decides, or `nil` when the copy must be asked what it holds.
+    static func decide(_ link: ItemLink, standing: LinkStanding?) -> ItemLinkRoute? {
+        switch standing {
+        case nil, .notSignedIn?: return .refuse(.notSignedIn)
+        case .failed?: return .refuse(.couldNotOpen)
+        case .opening?: return .wait
+        case .open(let instanceID, let address)?:
+            return link.names(instanceID: instanceID, address: address) ? nil : .refuse(.otherMarfa)
+        }
+    }
+
+    /// What the copy's answer decides.
+    static func decide(held: LinkedItem) -> ItemLinkRoute {
+        switch held {
+        case .notHeld: .refuse(.notFound)
+        case .stillFilling: .wait
+        case .held(let state):
+            switch state {
+            case .active, .archived: .open
+            case .trashed: .refuse(.inBin)
+            case .revoked: .refuse(.notFound)
+            }
+        }
+    }
+}
