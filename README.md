@@ -9,18 +9,28 @@ built. There is no release to download yet.
 
 ## What the browser window does
 
-The window has a bar and an optional sidebar. You move between Home, All Items, the Library, the Feed, the Bin, types,
-tags and saved views, and **Back** and **Forward** walk through the places and items you opened.
+The window has a bar and an optional sidebar. The bar holds **Back** and **Forward**, the four places (Home, Items,
+Views and Collections), the window's search field, the Marfa's status when it is offline or catching up, **Display**,
+**New** and **Your Marfa**. Items holds every other list: All Items, the Library, the Feed, a type, a tag and the Bin.
+When the window is narrow, the places fold into the bar's overflow menu. The sidebar lists the same places, the types,
+tags, saved views and collections. **Back** and **Forward** walk through the places and items you opened.
+
+- **Home:** your favourites, the newest items in the Library, the Feed and All Items, each with **Show All**, and how many
+  items the Marfa holds. A Marfa with no items yet shows the ways to bring items in instead.
 
 - **Lists:** each place is a List or a Gallery. A list draws only the rows on screen, so a Marfa of tens of thousands of
-  items scrolls without reading them all. Narrow a list by type, tier and tags, sort it by created, edited or date, and
-  show or hide archived items. A saved view lists archived items when the view asks for them.
-- **Selection and actions:** select several items with the keyboard or the pointer. The actions bar keeps an item in the
-  Library, moves it to the Feed, archives it, tags it or deletes it. A selection follows the items, not their rows, so it
+  items scrolls without reading them all. The tabs over a list narrow it to one type. **Filter** adds conditions on the
+  tier, type, source and tags, all of which must match or any one of them, and shows each as a token you can remove.
+  **Display** sorts a list by created, edited or date, shows or hides archived items, and chooses its columns (type,
+  source and tier), their labels and whether rows are grouped by day; each Marfa keeps its own choice. A saved view
+  lists archived items when the view asks for them.
+- **Selection and actions:** select several items with the keyboard or the pointer. The bar under the list moves the
+  items to the Library or the Feed, tags them, archives them or moves them to the Bin; in the Bin it restores them or
+  deletes them for good. The context menu of a row or a card offers the same, with favourites and the item's link. A selection follows the items, not their rows, so it
   holds when the list changes under it.
 - **Deleting:** a delete moves an item to the Bin with what belongs to it, such as its children and attached files. When
   other items go with it, or when you delete more than 20 items at once, the app shows what goes and asks first. Any
-  other delete goes ahead, and **Undo** or **Put Back** brings back everything that went. A long delete shows its
+  other delete goes ahead, and **Undo** or **Restore** brings back everything that went. A long delete shows its
   progress with **Cancel**, and what it already moved stays in the Bin. Nothing goes that you were not shown: an item
   that changed since, so that more would go with it, stays where it is, and the app names it. An item that can't be
   deleted, such as one deleted elsewhere, is named with the reason, and the others still go. Deleting for good, and
@@ -33,7 +43,7 @@ tags and saved views, and **Back** and **Forward** walk through the places and i
   source.
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
   a place; **Search** (Shift-Command-F) finds items by the words they hold and shows the matching words in bold. The
-  shortcuts that delete and put back work only while the list has the keyboard focus, so Command-Delete still deletes to
+  shortcuts that delete and restore work only while the list has the keyboard focus, so Command-Delete still deletes to
   the start of the line while you type. A key held down deletes once. You can change any shortcut, or give a command
   none, in Settings under Shortcuts.
 - **App icon:** Settings under Appearance can give Marfa Browser another icon colour in the Dock. It changes the Dock
