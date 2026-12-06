@@ -262,7 +262,7 @@ public final class WebhooksModel: OwnerDraftHolding {
         }) {
         case .success(let saved):
             replace(saved)
-            moveBase(to: saved)
+            moveBase(to: saved, sent: webhook.version)
         case .failure(let failure):
             problem = failure
             if failure.isConflict { await readCurrent(webhook.id) }
@@ -272,8 +272,11 @@ public final class WebhooksModel: OwnerDraftHolding {
 
     /// Takes the webhook the Marfa answered a change of the app's own as the edit's base, so the owner's next save sends
     /// its version and keeps what they typed.
-    private func moveBase(to saved: Webhook) {
-        guard editing == saved.id else { return }
+    ///
+    /// Only when the change was sent at the edit's base version: otherwise another writer's change sits between them,
+    /// and the next save must conflict rather than overwrite it.
+    private func moveBase(to saved: Webhook, sent: Int) {
+        guard editing == saved.id, baseVersion == sent else { return }
         let current = WebhookDraft(saved)
         draft = draft.rebased(from: base, onto: current)
         base = current
@@ -346,7 +349,7 @@ public final class WebhooksModel: OwnerDraftHolding {
         }) {
         case .success(let created):
             replace(created.webhook)
-            moveBase(to: created.webhook)
+            moveBase(to: created.webhook, sent: webhook.version)
             return ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
         case .failure(let failure):
             problem = failure
@@ -387,12 +390,15 @@ public final class WebhooksModel: OwnerDraftHolding {
         loadingMoreDeliveries = true
         let mine = deliveriesGeneration
         defer { if mine == deliveriesGeneration { loadingMoreDeliveries = false } }
-        if case .success(let page) = await context.call({ server throws(MarfaError) in
+        switch await context.call({ server throws(MarfaError) in
             try await server.webhookDeliveries(id: webhook.id, after: cursor, limit: 25)
         }) {
+        case .success(let page):
             guard mine == deliveriesGeneration else { return }
             deliveries += page.deliveries
             deliveriesNext = page.next
+        case .failure(let failure):
+            if mine == deliveriesGeneration { problem = failure }
         }
     }
 

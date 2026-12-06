@@ -27,7 +27,7 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .housekeeping: [.instanceRead]
         case .limits: [.instanceRead, .configManage]
-        case .fileStorage: [.blobsManage, .instanceRead]
+        case .fileStorage: [.instanceRead]
         case .passkeys, .browsers: [.signInsManage]
         case .backups: [.backupsManage]
         case .network, .monitoring: [.configManage]

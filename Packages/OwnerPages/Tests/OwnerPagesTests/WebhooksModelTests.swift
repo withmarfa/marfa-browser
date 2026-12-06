@@ -366,6 +366,39 @@ struct WebhooksModelTests {
         #expect(sent.json?["active"] as? Bool == false)
     }
 
+    @Test func turningSendingOffAfterAnotherAppChangedTheWebhookStillMakesTheNextSaveConflict() async throws {
+        let held = Mutex(3)
+        let scripted = try await ScriptedMarfa.start { request in
+            let version = held.withLock { $0 }
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): return .ok("{\"data\":[\(webhookJSON(version: version))]}")
+            case ("GET", "/webhooks/wh-1"): return .ok(webhookJSON(version: version))
+            case ("PATCH", "/webhooks/wh-1"):
+                guard request.json?["version"] as? Int == version else {
+                    return .refusal(409, "version_conflict", "changed", details: "{\"version\":\(version)}")
+                }
+                held.withLock { $0 = version + 1 }
+                return .ok(webhookJSON(version: version + 1))
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        webhooks.draft.url = "https://example.com/mine"
+        held.withLock { $0 = 5 }
+        await webhooks.reload()
+
+        await webhooks.setActive(try #require(webhooks.webhooks.first), to: false)
+        let failure = await webhooks.saveEdit()
+
+        #expect(failure?.isConflict == true)
+        let sent = try #require(scripted.writes.last)
+        #expect(sent.json?["version"] as? Int == 3)
+        #expect(webhooks.draft.url == "https://example.com/mine")
+    }
+
     @Test func replacingTheSecretWhileEditingLetsTheNextSaveThrough() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {

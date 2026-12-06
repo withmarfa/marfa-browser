@@ -145,6 +145,7 @@ public final class AppsModel {
             removal = result
             if result.isComplete {
                 dataGeneration += 1
+                loadingMoreData = false
                 dataItems = []
                 dataTypes = []
                 dataNext = nil

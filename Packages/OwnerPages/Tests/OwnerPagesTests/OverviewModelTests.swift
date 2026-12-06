@@ -124,9 +124,9 @@ struct OwnerPageGateTests {
 
     @Test func anyOneOfSeveralPermissionsOpensAPage() {
         #expect(
-            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: FixedGrants([.blobsManage])) == .open)
+            OwnerPageAccess.of(.limits, connection: .connected, grants: FixedGrants([.configManage])) == .open)
         #expect(
-            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: FixedGrants([.instanceRead])) == .open)
+            OwnerPageAccess.of(.limits, connection: .connected, grants: FixedGrants([.instanceRead])) == .open)
     }
 
     @Test func housekeepingAndFileStorageStayShutWithConfigManageAlone() {
@@ -134,7 +134,7 @@ struct OwnerPageGateTests {
         #expect(
             OwnerPageAccess.of(.housekeeping, connection: .connected, grants: held) == .needsPermission(.instanceRead))
         #expect(
-            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: held) == .needsPermission(.blobsManage))
+            OwnerPageAccess.of(.fileStorage, connection: .connected, grants: held) == .needsPermission(.instanceRead))
         #expect(
             OwnerPageAccess.of(.housekeeping, connection: .connected, grants: FixedGrants([.instanceRead])) == .open)
     }
