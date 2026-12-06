@@ -119,7 +119,7 @@ struct NewItemMenu: View {
     }
 }
 
-/// Shares the open item's link, and its file when it holds one.
+/// Shares the open item's link.
 struct ItemShareButtons: View {
     let model: ShellModel
 
