@@ -19,6 +19,8 @@ public enum LinkedItem: Sendable, Equatable {
     case notHeld
     /// The copy is still filling, so it may yet hold the item.
     case stillFilling
+    /// The copy could not be read, for this reason in the person's words.
+    case unreadable(reason: String)
     /// The copy holds the item in this state.
     case held(ItemState)
 }

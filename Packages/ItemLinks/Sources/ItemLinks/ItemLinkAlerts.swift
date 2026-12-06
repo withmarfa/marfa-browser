@@ -9,51 +9,31 @@ extension View {
     }
 }
 
+/// Two alerts, one for each notice, so that each clears only its own when the system takes it away. The offer waits for
+/// a refusal to be read.
 private struct ItemLinkAlerts: ViewModifier {
     let router: ItemLinkRouter
 
-    private enum Notice: Identifiable {
-        case refusal(ItemLinkRefusal)
-        case offer(DefaultLinkOffer.Pending)
-
-        var id: String {
-            switch self {
-            case .refusal(let reason): "refusal.\(reason)"
-            case .offer: "offer"
-            }
-        }
-    }
-
-    private var notice: Notice? {
-        if let refusal = router.refusal { return .refusal(refusal) }
-        return router.defaultOffer.pending.map(Notice.offer)
-    }
-
     func body(content: Content) -> some View {
-        // Every button clears what it showed, so the alert needs no other way to dismiss itself.
-        content.alert(
-            title, isPresented: Binding(get: { notice != nil }, set: { _ in }), presenting: notice
-        ) { notice in
-            switch notice {
-            case .refusal:
+        content
+            .alert(
+                router.refusal?.title ?? "",
+                isPresented: Binding(get: { router.showsRefusal }, set: { router.showsRefusal = $0 }),
+                presenting: router.refusal
+            ) { _ in
                 Button(Words.ok) { router.dismissRefusal() }
-            case .offer:
+            } message: { reason in
+                Text(verbatim: reason.message)
+            }
+            .alert(
+                Words.makeDefaultTitle,
+                isPresented: Binding(get: { router.showsOffer }, set: { router.showsOffer = $0 }),
+                presenting: router.defaultOffer.pending
+            ) { _ in
                 Button(Words.makeDefault) { Task { await router.defaultOffer.accept() } }
                 Button(Words.notNow, role: .cancel) { router.defaultOffer.decline() }
+            } message: { pending in
+                Text(verbatim: Words.makeDefaultMessage(otherApp: pending.otherApp))
             }
-        } message: { notice in
-            switch notice {
-            case .refusal(let reason): Text(verbatim: reason.message)
-            case .offer(let pending): Text(verbatim: Words.makeDefaultMessage(otherApp: pending.otherApp))
-            }
-        }
-    }
-
-    private var title: String {
-        switch notice {
-        case .refusal(let reason)?: reason.title
-        case .offer?: Words.makeDefaultTitle
-        case nil: ""
-        }
     }
 }

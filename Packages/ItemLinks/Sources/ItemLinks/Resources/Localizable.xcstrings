@@ -111,6 +111,17 @@
         }
       }
     },
+    "This item couldn’t be read from this Mac’s copy of your Marfa: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item couldn’t be read from this Mac’s copy of your Marfa: %@"
+          }
+        }
+      }
+    },
     "This item is in the bin." : {
       "extractionState" : "manual",
       "localizations" : {

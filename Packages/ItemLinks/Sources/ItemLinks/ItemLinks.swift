@@ -59,6 +59,23 @@ public final class ItemLinkRouter {
         return true
     }
 
+    /// Whether the refusal alert is up, which it is until the person has read it.
+    ///
+    /// The system sets it to `false` when the alert goes, by a button or by any other way, and that counts as read.
+    var showsRefusal: Bool {
+        get { refusal != nil }
+        set { if !newValue { dismissRefusal() } }
+    }
+
+    /// Whether the first-launch offer is up: after any refusal has been read, and until the person has answered.
+    ///
+    /// The system sets it to `false` when the alert goes. An answer has cleared the offer by then; an alert that went
+    /// without one counts as Not Now.
+    var showsOffer: Bool {
+        get { refusal == nil && defaultOffer.pending != nil }
+        set { if !newValue && refusal == nil { defaultOffer.decline() } }
+    }
+
     /// Clears the refusal once the person has read it.
     public func dismissRefusal() {
         refusal = nil

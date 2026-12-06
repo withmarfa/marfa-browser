@@ -30,8 +30,8 @@ final class AppLinkContext: ItemLinkContext {
             if let item = found.rows.first { return .held(item.state) }
             return found.completeness == .partial ? .stillFilling : .notHeld
         } catch {
-            // A copy that is still hydrating refuses a read it cannot answer yet, so the link waits and asks again.
-            return .stillFilling
+            // `get` answers while the copy fills and says so, so an error is a read that failed.
+            return .unreadable(reason: error.localizedDescription)
         }
     }
 }

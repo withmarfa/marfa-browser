@@ -23,6 +23,9 @@ enum Words {
             bundle: .module)
     }
     static var inBin: String { String(localized: "This item is in the bin.", bundle: .module) }
+    static func couldNotRead(reason: String) -> String {
+        String(localized: "This item couldn’t be read from this Mac’s copy of your Marfa: \(reason)", bundle: .module)
+    }
     static var stillOpening: String {
         String(localized: "Your Marfa was still opening. Try the link again in a moment.", bundle: .module)
     }

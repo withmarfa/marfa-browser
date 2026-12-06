@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why a link opens nothing, in the person's words.
-public enum ItemLinkRefusal: Hashable, Sendable, CaseIterable {
+public enum ItemLinkRefusal: Hashable, Sendable {
     /// The person has not signed in.
     case notSignedIn
     /// The copy could not be opened.
@@ -12,6 +12,8 @@ public enum ItemLinkRefusal: Hashable, Sendable, CaseIterable {
     case notFound
     /// The item is in the bin. The person chooses to look there; a link never takes them.
     case inBin
+    /// The copy answered with an error, for this reason in the person's words.
+    case couldNotRead(reason: String)
     /// The copy was still opening when the wait ran out.
     case stillOpening
 
@@ -24,6 +26,7 @@ public enum ItemLinkRefusal: Hashable, Sendable, CaseIterable {
         case .otherMarfa: Words.otherMarfa
         case .notFound: Words.notFound
         case .inBin: Words.inBin
+        case .couldNotRead(let reason): Words.couldNotRead(reason: reason)
         case .stillOpening: Words.stillOpening
         }
     }
@@ -54,6 +57,7 @@ enum ItemLinkRoute: Equatable, Sendable {
         switch held {
         case .notHeld: .refuse(.notFound)
         case .stillFilling: .wait
+        case .unreadable(let reason): .refuse(.couldNotRead(reason: reason))
         case .held(let state):
             switch state {
             case .active, .archived: .open
