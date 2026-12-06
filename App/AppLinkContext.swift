@@ -41,4 +41,9 @@ extension View {
     func linkAlerts(of root: AppRoot) -> some View {
         itemLinkAlerts(root.linkRouter)
     }
+
+    /// Makes this browser window one that takes `marfa://` links, so a link opens in the window used last.
+    func takesLinks(of root: AppRoot) -> some View {
+        takesItemLinks(root.linkRouter.windows)
+    }
 }

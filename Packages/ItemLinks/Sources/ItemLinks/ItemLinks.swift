@@ -25,6 +25,9 @@ public final class ItemLinkRouter {
     /// The first-launch offer to make this app the one that opens Marfa links.
     public let defaultOffer: DefaultLinkOffer
 
+    /// The browser windows a link can open in.
+    public let windows = LinkWindows()
+
     @ObservationIgnored private let navigation: NavigationHub
     @ObservationIgnored private let patience: Duration
     @ObservationIgnored private let interval: Duration
