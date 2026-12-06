@@ -1,13 +1,20 @@
+import AppSettings
+import BrowserCore
+import BrowserShell
 import Foundation
+import ItemEditor
+import ItemLinks
 import Marfa
 import MarfaConnection
 import Observation
+import OwnerPages
 import Updates
 
-/// What the app is made of: the connection to a Marfa and the updater.
+/// What the app is made of: the connection to a Marfa, the services every package shares, and the updater.
 ///
-/// This is the one place that decides how the app signs in and whether it updates itself. Everything below it gets a
-/// `Connection` and never looks at the build.
+/// This is the one place that composes the app. It makes the connection, builds `BrowserServices` from it and hands
+/// each package what it needs through `BrowserCore`'s types. No package depends on the app, and none reaches another
+/// package's types except through what this gives it.
 @MainActor @Observable
 final class AppRoot {
     /// The connection to the Marfa the app shows, once there is one.
@@ -18,7 +25,21 @@ final class AppRoot {
     let updater: AppUpdater?
     /// Why the app could not make its connection, for the person to read.
     private(set) var problem: String?
+    /// Why the app did not sign out or disconnect: a text field that could not keep its text. `nil` when it did.
+    private(set) var unsavedProblem: String?
 
+    /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
+    /// window or signs out.
+    let unsavedText = UnsavedText()
+    let navigation = NavigationHub()
+    let preferences: AppPreferences
+    /// Every command of the app: the foundation's and each package's.
+    let commands = CommandCatalog(
+        BrowserCommand.foundation, BrowserShell.commands, ItemEditor.commands, ItemLinks.commands, AppSettings.commands,
+        OwnerPages.commands)
+
+    @ObservationIgnored private let links: ItemLinkRouter
+    @ObservationIgnored private var composed: (copy: WorkingCopy, services: BrowserServices)?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -32,6 +53,8 @@ final class AppRoot {
         self.defaults = defaults
         bundleIdentifier = bundle.bundleIdentifier ?? "app"
         keychainAccessGroup = bundle.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
+        preferences = AppPreferences(defaults: defaults)
+        links = ItemLinkRouter(navigation: navigation)
 
         #if DEVELOPER_ID && !DEBUG
         updater = AppUpdater.standard(info: bundle.infoDictionary, defaults: defaults)
@@ -56,11 +79,61 @@ final class AppRoot {
         #endif
     }
 
-    /// Closes the Marfa and forgets its address, so a Release build asks for one again.
+    /// Acts on a URL the system asked the app to open, such as a `marfa://` link.
+    ///
+    /// This is the one call every incoming URL goes through.
+    func open(url: URL) {
+        links.handle(url)
+    }
+
+    /// The services the browser window shows an open Marfa through, made once for each open copy.
+    func services(for connection: Connection, copy: WorkingCopy) -> BrowserServices {
+        if let composed, composed.copy === copy { return composed.services }
+        let data = MarfaData(copy: copy)
+        let documents = data.documents
+        let unsavedText = unsavedText
+        let services = BrowserServices(
+            listings: data, documents: documents, unsavedText: unsavedText, navigation: navigation,
+            preferences: preferences, commands: commands,
+            panes: PaneProviders(
+                editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
+                yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }))
+        composed = (copy, services)
+        return services
+    }
+
+    /// Saves every text field, then closes the Marfa and forgets its address, so a Release build asks for one again.
+    ///
+    /// A field that cannot keep its text stops this, and ``unsavedProblem`` says which.
     func disconnect() async {
+        guard await flushText() else { return }
         await connection?.close()
         connection = nil
+        composed = nil
         defaults.removeObject(forKey: Self.lastAddressKey)
+    }
+
+    /// Signs out of the Marfa, after every text field has saved.
+    func signOut() async {
+        guard await flushText() else { return }
+        await connection?.signOut()
+    }
+
+    /// Clears the note about text that could not be kept, once the person has read it.
+    func dismissUnsavedProblem() {
+        unsavedProblem = nil
+    }
+
+    /// Asks every text field to save, and says whether all kept their text.
+    func flushText() async -> Bool {
+        let report = await unsavedText.flushAll()
+        unsavedProblem = report.canProceed ? nil : Self.words(for: report)
+        return report.canProceed
+    }
+
+    /// The words that say which text fields could not keep their text.
+    static func words(for report: FlushReport) -> String {
+        report.failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
     }
 
     private var stores: StoreLocation {
@@ -68,12 +141,10 @@ final class AppRoot {
     }
 
     #if !DEBUG
-    /// What the app asks the Marfa for at sign-in: read access to content, which is enough to show it.
-    ///
-    /// To look after the owner's whole Marfa, as an owner's app does, change this line to
-    /// `.owner(name: bundleDisplayName, redirect: redirect)`, which asks for `OwnerAccess`.
+    /// What the app asks the Marfa for at sign-in: everything an owner can do, which the pages for looking after the
+    /// Marfa need.
     private func client(redirect: URL?) -> Authorization.Client {
-        Authorization.Client(name: bundleDisplayName, redirect: redirect, scopes: ["content:read"])
+        .owner(name: bundleDisplayName, redirect: redirect)
     }
 
     private var bundleDisplayName: String {

@@ -14,6 +14,16 @@
 				<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).links</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>marfa</string>
+			</array>
+		</dict>
 	</array>
 	<key>KeychainAccessGroup</key>
 	<string>$(KEYCHAIN_ACCESS_GROUP)</string>

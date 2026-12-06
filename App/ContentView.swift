@@ -1,4 +1,5 @@
 import AuthenticationServices
+import BrowserShell
 import Marfa
 import MarfaConnection
 import SwiftUI
@@ -37,6 +38,16 @@ private struct ConnectionView: View {
                     Button("Close Marfa") { Task { await root.disconnect() } }
                 }
             }
+            .alert(
+                "Some text could not be saved",
+                isPresented: Binding(
+                    get: { root.unsavedProblem != nil }, set: { if !$0 { root.dismissUnsavedProblem() } }),
+                presenting: root.unsavedProblem
+            ) { _ in
+                Button("OK") {}
+            } message: { problem in
+                Text(problem)
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -53,11 +64,8 @@ private struct ConnectionView: View {
                 Button("Sign In") { Task { await connection.signIn(using: webAuthenticationSession) } }
                     .keyboardShortcut(.defaultAction)
             }
-        case .open(let instance, _):
-            // Replace this view with the app. It receives the open connection and the instance it opened.
-            ContentUnavailableView(
-                instance.name, systemImage: "checkmark.circle",
-                description: Text("Connected to \(instance.address.absoluteString)."))
+        case .open(_, let copy):
+            BrowserShellView(services: root.services(for: connection, copy: copy))
         case .failed(let message):
             ContentUnavailableView {
                 Label("Could not open the Marfa", systemImage: "exclamationmark.triangle")
