@@ -18,8 +18,12 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     case changed(version: Int?, revision: String?)
     /// Another Marfa answers at the address. Nothing was sent to it.
     case instanceChanged
-    /// The owner closed, or did not pass, the sign-in the Marfa asked for.
+    /// The owner closed, declined or did not pass the sign-in that confirms it is them.
     case notConfirmed
+    /// The Marfa wants the owner to confirm it is them before it does this: they signed in longer ago than it allows.
+    ///
+    /// The page has the owner confirm with ``OwnerContext/confirmItsYou(maxAgeSeconds:)`` and then does it again.
+    case confirmationNeeded
     /// The call can only be made from an app the owner signed in to, not from a key.
     case appSignInRequired
     /// The Marfa refused for a reason the page can word.
@@ -45,6 +49,8 @@ public enum OwnerFailure: Error, Hashable, Sendable {
             self = .signedOut
         } else {
             switch error {
+            case .forbidden("access_denied", _, _):
+                self = .notConfirmed
             case .forbidden(_, _, let server):
                 self = .notPermitted(server?.details?.object?["required_scope"]?.string)
             case .notFound:
@@ -53,7 +59,9 @@ public enum OwnerFailure: Error, Hashable, Sendable {
                 self = .changed(version: error.currentVersion, revision: error.currentRevision)
             case .instanceChanged:
                 self = .instanceChanged
-            case .confirmationRequired, .canceled:
+            case .confirmationRequired:
+                self = .confirmationNeeded
+            case .canceled:
                 self = .notConfirmed
             case .appSignInRequired:
                 self = .appSignInRequired
@@ -84,6 +92,14 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     public var offersSignIn: Bool {
         switch self {
         case .notPermitted, .signedOut, .appSignInRequired: true
+        default: false
+        }
+    }
+
+    /// Whether the owner can confirm it is them to do this, and then try again.
+    public var offersConfirmation: Bool {
+        switch self {
+        case .confirmationNeeded, .notConfirmed: true
         default: false
         }
     }
@@ -138,6 +154,8 @@ public enum OwnerFailure: Error, Hashable, Sendable {
             String(localized: "A different Marfa answers at this address. Nothing was changed.", bundle: .module)
         case .notConfirmed:
             String(localized: "Nothing was changed: the sign-in wasn’t confirmed.", bundle: .module)
+        case .confirmationNeeded:
+            String(localized: "Confirm it’s you to do this. Nothing was changed.", bundle: .module)
         case .appSignInRequired:
             String(
                 localized: "This needs the app you signed in with, not a key. Sign in again to do it.", bundle: .module)

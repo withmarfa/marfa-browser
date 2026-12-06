@@ -250,6 +250,39 @@ struct TypesModelTests {
         #expect(model.conflicts["user.note"] == nil)
     }
 
+    @Test func aGuidanceChangeShowsNoSheetUpFrontAndAFlushNeverAsksToSignIn() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("POST", "/types/normalize"): echo(request)
+            case ("PUT", "/types/user.note"):
+                .refusal(403, "forbidden", "needs more", details: #"{"required_scope":"schema.write"}"#)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let confirmed = Mutex(0)
+        let asked = Mutex(0)
+        let types = Types([note(revision: "rev-1")])
+        let model = TypesModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: UnknownGrants(), instanceID: instance,
+                allowMore: { _ in asked.withLock { $0 += 1 } },
+                confirm: { _ throws(MarfaError) in confirmed.withLock { $0 += 1 } }),
+            source: types, definitions: types)
+        await model.reload()
+
+        _ = await model.change("user.note", [.guidance("Write it short.")])
+        #expect(confirmed.withLock { $0 } == 0)
+        #expect(scripted.writes.contains { $0.method == "PUT" })
+        #expect(asked.withLock { $0 } == 1)
+
+        var draft = try #require(model.draft(for: "user.note"))
+        draft.label = "Mine"
+        model.drafts["user.note"] = draft
+        #expect(await model.saveDraft() != nil)
+        #expect(asked.withLock { $0 } == 1)
+    }
+
     @Test func aRefusedCheckSavesNothingAndKeepsTheDraft() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.path == "/types/normalize"

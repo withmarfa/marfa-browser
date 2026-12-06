@@ -352,7 +352,7 @@ public final class TypesModel: OwnerDraftHolding {
     public func saveDraft() async -> OwnerFailure? {
         var first: OwnerFailure?
         for id in drafts.keys.sorted() where drafts[id]?.hasChanges == true {
-            if let failure = await saveWords(of: id), first == nil { first = failure }
+            if let failure = await saveWords(of: id, asking: false), first == nil { first = failure }
         }
         return first
     }
@@ -361,13 +361,15 @@ public final class TypesModel: OwnerDraftHolding {
     ///
     /// A word the owner left alone is not sent, so a change another sign-in made to it stays.
     @discardableResult
-    public func saveWords(of id: String) async -> OwnerFailure? {
+    public func saveWords(of id: String) async -> OwnerFailure? { await saveWords(of: id, asking: true) }
+
+    private func saveWords(of id: String, asking: Bool) async -> OwnerFailure? {
         guard let draft = drafts[id], draft.hasChanges else { return nil }
         var edits: [TypeEdit] = []
         if draft.label != draft.base.label { edits.append(.label(draft.label)) }
         if draft.plural != draft.base.plural { edits.append(.plural(draft.plural)) }
         if draft.description != draft.base.description { edits.append(.description(draft.description)) }
-        return await change(id, edits, revision: draft.revision)
+        return await change(id, edits, revision: draft.revision, asking: asking)
     }
 
     /// Takes the Marfa's current type in place of the owner's draft, after a conflict.
@@ -399,13 +401,20 @@ public final class TypesModel: OwnerDraftHolding {
     /// Makes `edits` to the type `id`.
     ///
     /// The whole definition is read first, the edits are made on it, the Marfa checks it, and only then is it sent with
-    /// `revision`, or the revision the page read when none is given. Changing the guidance has the owner confirm it is them
-    /// first. It answers why it was not saved, or `nil`.
+    /// `revision`, or the revision the page read when none is given. It answers why it was not saved, or `nil`.
+    ///
+    /// Changing the guidance needs a recent sign-in. A server built with `Server.confirming(...)` asks the owner for it and
+    /// sends the change again with the same revision, so nothing changed meanwhile is overwritten; otherwise the failure
+    /// ``OwnerFailure/offersConfirmation``.
     ///
     /// Only the words the edits name move in a draft the owner holds for the type, so an unrelated success never drops what
     /// they typed.
     @discardableResult
     public func change(_ id: String, _ edits: [TypeEdit], revision: String? = nil) async -> OwnerFailure? {
+        await change(id, edits, revision: revision, asking: true)
+    }
+
+    private func change(_ id: String, _ edits: [TypeEdit], revision: String?, asking: Bool) async -> OwnerFailure? {
         guard let held = row(id) else { return .notFound }
         guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard let definitions else {
@@ -418,11 +427,6 @@ public final class TypesModel: OwnerDraftHolding {
         isWorking = true
         defer { isWorking = false }
         problems[id] = nil
-        if edits.contains(where: { if case .guidance = $0 { true } else { false } }),
-            let failure = await context.confirmItsYou()
-        {
-            return fail(id, failure)
-        }
         let sentRevision = revision ?? held.type.revision
         let sent: Components.Schemas.TypeDefinitionUpdate
         let input: Components.Schemas.TypeDefinitionInput
@@ -454,7 +458,7 @@ public final class TypesModel: OwnerDraftHolding {
             return nil
         case .failure(let failure):
             if failure.isConflict { await readConflict(id) }
-            await context.askForMore(failure)
+            if asking { await context.askForMore(failure) }
             return fail(id, failure)
         }
     }
