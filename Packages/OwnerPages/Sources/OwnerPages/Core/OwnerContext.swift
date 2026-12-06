@@ -16,7 +16,7 @@ public struct OwnerContext {
     public let instanceID: String?
     /// The OAuth client ID of the app's own sign-in, or `nil` when the Marfa is reached with a key.
     ///
-    /// It tells the webhooks and keys this app made from the ones other apps made.
+    /// It tells the webhooks this app made from the ones other apps and keys made.
     public let clientID: String?
     /// Asks the owner to sign in again and allow `permissions`.
     ///
