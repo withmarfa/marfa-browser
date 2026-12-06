@@ -37,7 +37,9 @@ public enum OwnerFailure: Error, Hashable, Sendable {
             }
             return
         }
-        if error.isOffline {
+        if case .mappingStale(let version)? = error.connectorRefusal {
+            self = .changed(version: version, revision: nil)
+        } else if error.isOffline {
             self = .offline
         } else if error.isKeyRefusal {
             self = .signedOut
