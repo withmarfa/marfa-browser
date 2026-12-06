@@ -21,6 +21,7 @@ final class EditorModel {
     private let unsavedText: UnsavedText
     @ObservationIgnored private var windowGuard: EditorWindowGuard?
     @ObservationIgnored private var stopped = false
+    @ObservationIgnored private var stopping: Task<Void, Never>?
 
     init(
         folder: URL, document: any ItemDocument, unsavedText: UnsavedText, links: any ItemLinkSource,
@@ -80,18 +81,24 @@ final class EditorModel {
     /// Locks the editor, saves what is unsaved and lets the page go.
     ///
     /// The editor stays on screen while it saves, so it takes no typing from the start: the session saves only what was
-    /// typed before.
+    /// typed before. A second call waits for the first.
     func stop() async {
-        leaving = true
-        controller.lock()
-        stopped = true
-        windowGuard?.remove(session)
-        windowGuard = nil
-        // An unstructured task, so the save runs to its end even when the view that asked has been cancelled.
-        let session = session
-        await Task { await session.stop() }.value
-        session.detach(controller)
-        controller.teardown()
+        if stopping == nil {
+            leaving = true
+            controller.lock()
+            stopped = true
+            windowGuard?.remove(session)
+            windowGuard = nil
+            let session = session
+            let controller = controller
+            // An unstructured task, so the save runs to its end even when the view that asked has been cancelled.
+            stopping = Task {
+                await session.stop()
+                session.detach(controller)
+                controller.teardown()
+            }
+        }
+        await stopping?.value
     }
 
     /// The editor is now in `window`, whose closing saves its text first.

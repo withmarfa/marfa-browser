@@ -11,31 +11,25 @@ struct EditorPane: View {
     let links: any ItemLinkSource
     let rescue: TextRescue
 
-    @State private var model: EditorModel?
+    @State private var slot = EditorSlot<EditorModel>()
 
     var body: some View {
         Group {
-            if let model {
+            if let model = slot.editor {
                 EditorContent(model: model, preferences: preferences)
             } else {
                 ProgressView().controlSize(.small)
             }
         }
         .task(id: itemID) {
-            if let previous = model { await previous.stop() }
-            guard let folder = ItemEditor.pageFolder else { return }
-            let document = documents.document(for: itemID)
-            let next = EditorModel(
-                folder: folder, document: document, unsavedText: unsavedText, links: links, navigation: navigation,
-                rescue: rescue)
-            model = next
-            await next.start()
+            await slot.show {
+                guard let folder = ItemEditor.pageFolder else { return nil }
+                return EditorModel(
+                    folder: folder, document: documents.document(for: itemID), unsavedText: unsavedText, links: links,
+                    navigation: navigation, rescue: rescue)
+            }
         }
-        .onDisappear {
-            guard let model else { return }
-            self.model = nil
-            Task { await model.stop() }
-        }
+        .onDisappear { slot.clear() }
     }
 }
 

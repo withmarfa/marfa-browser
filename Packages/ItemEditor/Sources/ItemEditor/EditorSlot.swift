@@ -1,0 +1,39 @@
+import Observation
+
+/// An editor of one item, which saves its text before it goes.
+@MainActor
+protocol ItemEditing: AnyObject {
+    func start() async
+    /// Saves the editor's text and lets it go. A second call waits for the first.
+    func stop() async
+}
+
+/// The editor a pane shows, and the move from one item to the next.
+@MainActor
+@Observable
+final class EditorSlot<Editor: ItemEditing> {
+    private(set) var editor: Editor?
+
+    /// Stops the editor shown, then makes and starts the next, unless the task that asked was cancelled meanwhile.
+    ///
+    /// Another move can run while this one waits for a stop, so it stops whatever editor is shown once the wait ends,
+    /// until none is.
+    func show(_ make: () -> Editor?) async {
+        while let previous = editor {
+            await previous.stop()
+            if editor === previous { editor = nil }
+        }
+        guard !Task.isCancelled, let next = make() else { return }
+        editor = next
+        await next.start()
+    }
+
+    /// Stops the editor shown, and shows none.
+    func clear() {
+        guard let editor else { return }
+        self.editor = nil
+        Task { await editor.stop() }
+    }
+}
+
+extension EditorModel: ItemEditing {}
