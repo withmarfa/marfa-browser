@@ -229,6 +229,47 @@ struct ConnectorModelTests {
         #expect(!connector.hasUnsavedMapping)
     }
 
+    @Test func keepingMyMappingSendsBackNoKindTheOwnerLeftAlone() async throws {
+        let reads = Mutex(0)
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/plugins/github/connector"): return .ok(control)
+            case ("GET", "/plugins/github/connector/mapping"):
+                let first = reads.withLock { read in
+                    read += 1
+                    return read == 1
+                }
+                return first
+                    ? .ok(
+                        #"{"version":3,"rewrites":[],"kinds":{"issue":{"target_type":"user.issue"},"pr":{"target_type":"user.pr"}}}"#
+                    )
+                    : .ok(
+                        #"{"version":4,"rewrites":[],"kinds":{"issue":{"target_type":"user.issue"},"pr":{"target_type":"user.change"},"wiki":{"target_type":"user.page"}}}"#
+                    )
+            case ("PUT", "/plugins/github/connector/mapping"):
+                return request.json?["version"] as? Int == 4
+                    ? .ok(#"{"version":5,"rewrites":[],"kinds":{}}"#)
+                    : .refusal(409, "connector_mapping_stale", "changed", details: "{\"version\":4}")
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let connector = try model(scripted)
+        await connector.reload()
+        var draft = try #require(connector.mappingDraft)
+        draft.kinds["issue"]?.targetType = "user.mine"
+        connector.mappingDraft = draft
+        #expect(await connector.saveMapping() == false)
+
+        connector.keepMyMapping()
+        #expect(await connector.saveMapping())
+
+        let kinds = try #require(scripted.writes.last?.json?["kinds"] as? [String: [String: Any]])
+        #expect(kinds["issue"]?["target_type"] as? String == "user.mine")
+        #expect(kinds["pr"]?["target_type"] as? String == "user.change")
+        #expect(kinds["wiki"]?["target_type"] as? String == "user.page")
+    }
+
     @Test func everyConnectorPageIsRegisteredOnceAndItsDraftIsSavedBeforeAQuit() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {

@@ -299,10 +299,17 @@ public final class ConnectorModel: OwnerDraftHolding {
         }
     }
 
-    /// Keeps the owner's mapping over what the Marfa holds now, after a conflict, so the next save sends the current
+    /// Keeps the owner's changes over what the Marfa holds now, after a conflict, so the next save sends the current
     /// version and goes through.
+    ///
+    /// Each kind the owner did not change takes what the Marfa holds now, so a change made elsewhere to it stays.
     public func keepMyMapping() {
         guard let mappingConflict, var draft = mappingDraft else { return }
+        let base = mappingBase?.kinds ?? [:]
+        for name in Set(draft.kinds.keys).union(base.keys).union(mappingConflict.kinds.keys)
+        where draft.kinds[name] == base[name] {
+            draft.kinds[name] = mappingConflict.kinds[name]
+        }
         draft.version = mappingConflict.version
         mapping = mappingConflict
         mappingBase = mappingConflict
