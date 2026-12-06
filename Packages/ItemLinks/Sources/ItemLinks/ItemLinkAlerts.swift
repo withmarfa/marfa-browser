@@ -9,8 +9,9 @@ extension View {
     }
 }
 
-/// Two alerts, one for each notice, so that each clears only its own when the system takes it away. The offer waits for
-/// a refusal to be read.
+/// Two alerts, one for each notice, so that each clears only its own when the system takes it away.
+///
+/// The offer waits for a refusal to be read.
 private struct ItemLinkAlerts: ViewModifier {
     let router: ItemLinkRouter
 
