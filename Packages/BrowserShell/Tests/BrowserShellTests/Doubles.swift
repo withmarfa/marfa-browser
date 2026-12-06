@@ -112,6 +112,8 @@ final class FakeBackend: ShellBackend {
     var applied: [(ItemAction, [String])] = []
     var failing: Set<String> = []
     var fileURL: URL?
+    /// Copies served for particular items, in place of `fileURL`.
+    var fileURLs: [String: URL] = [:]
     var added: [URL] = []
     var searched: [String] = []
     var created: [String] = []
@@ -221,7 +223,7 @@ final class FakeBackend: ShellBackend {
         return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
     }
 
-    func fileCopy(of itemID: String) async throws -> URL? { fileURL }
+    func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
 
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? {
         detailAsked.append((itemID, properties))

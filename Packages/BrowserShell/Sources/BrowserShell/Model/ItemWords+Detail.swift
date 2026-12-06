@@ -38,10 +38,20 @@ extension ItemWords {
     static var urgent: String { String(localized: "Urgent", table: "ItemPage", bundle: .module) }
     static var showMoreMessages: String { String(localized: "Show More Messages", table: "ItemPage", bundle: .module) }
     static var noMessages: String { String(localized: "No messages yet", table: "ItemPage", bundle: .module) }
-    static var noMessagesHint: String { String(localized: "This conversation has no messages on this Mac yet.", table: "ItemPage", bundle: .module) }
-    static var cantReadMessages: String { String(localized: "Can’t read the messages", table: "ItemPage", bundle: .module) }
-    static var cantReadMessagesHint: String { String(localized: "Marfa Browser can’t read this conversation’s messages right now.", table: "ItemPage", bundle: .module) }
-    static var readingMessages: String { String(localized: "Reading the messages…", table: "ItemPage", bundle: .module) }
+    static var noMessagesHint: String {
+        String(localized: "This conversation has no messages on this Mac yet.", table: "ItemPage", bundle: .module)
+    }
+    static var cantReadMessages: String {
+        String(localized: "Can’t read the messages", table: "ItemPage", bundle: .module)
+    }
+    static var cantReadMessagesHint: String {
+        String(
+            localized: "Marfa Browser can’t read this conversation’s messages right now.", table: "ItemPage",
+            bundle: .module)
+    }
+    static var readingMessages: String {
+        String(localized: "Reading the messages…", table: "ItemPage", bundle: .module)
+    }
 
     /// A picture's size in pixels, such as `4032 × 3024`.
     static func dimensions(width: Int, height: Int) -> String {

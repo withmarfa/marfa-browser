@@ -128,7 +128,10 @@ struct ItemDetailTests {
             [
                 LinkGroup(
                     kind: .references,
-                    items: [LinkedItem(id: "a", title: "Alpha", type: "core.note"), LinkedItem(id: "b", title: nil, type: "core.note")],
+                    items: [
+                        RelatedItem(id: "a", title: "Alpha", type: "core.note"),
+                        RelatedItem(id: "b", title: nil, type: "core.note"),
+                    ],
                     more: 4)
             ], types: types)
         #expect(groups.count == 1)

@@ -62,7 +62,9 @@ enum WebVTT {
         guard parts.count == 2 || parts.count == 3 else { return nil }
         let seconds = parts[parts.count - 1].replacing(",", with: ".")
         guard let value = Double(seconds), value >= 0, value.isFinite,
-            parts[..<(parts.count - 1)].allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
+            parts[..<(parts.count - 1)].allSatisfy({ part in
+                !part.isEmpty && part.allSatisfy(\.isASCII) && part.allSatisfy(\.isNumber)
+            }),
             let minutes = Double(parts[parts.count - 2]), minutes.isFinite
         else { return nil }
         let hours = parts.count == 3 ? Double(parts[0]) ?? 0 : 0

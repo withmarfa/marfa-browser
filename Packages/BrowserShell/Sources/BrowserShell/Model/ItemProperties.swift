@@ -102,7 +102,9 @@ enum ItemProperties {
                         .compactMap { nonEmpty(entry[$0]?.string) }
                     if !lines.isEmpty {
                         facts.append(
-                            ItemFact(label: label, value: lines.joined(separator: ", "), note: nonEmpty(entry["label"]?.string)))
+                            ItemFact(
+                                label: label, value: lines.joined(separator: ", "),
+                                note: nonEmpty(entry["label"]?.string)))
                     }
                 }
             default:

@@ -1,6 +1,7 @@
 import AppKit
 import BrowserCore
 import BrowserDesign
+import Marfa
 import PDFKit
 import SwiftUI
 import Testing
@@ -24,6 +25,14 @@ import enum Marfa.ItemState
         var panel = false
         var inBin = false
         var notHere = false
+        var detail: ItemDetail?
+        var transcript: String?
+        var messages: [ConversationMessage]?
+    }
+
+    private static let sample = Date(timeIntervalSince1970: 1_780_000_000)
+    private static func linked(_ title: String, _ type: String = "core.note") -> RelatedItem {
+        RelatedItem(id: title, title: title, type: type)
     }
 
     private let cases = [
@@ -33,6 +42,75 @@ import enum Marfa.ItemState
         Case(name: "A02-pdf", type: "core.file", file: "pdf", panel: true),
         Case(name: "A03-audio", type: "core.file.audio", file: "wav", panel: true),
         Case(name: "A12-web", type: "core.file.webpage", file: "html"),
+        Case(
+            name: "A05-task", type: "core.task", panel: true,
+            detail: ItemDetail(
+                tags: ["favorite", "travel", "planning"],
+                properties: [
+                    "status": .string("in_progress"), "due_at": .string("2026-06-14"), "priority": .string("high"),
+                    "place": .string("Lisbon"),
+                ],
+                links: [
+                    LinkGroup(kind: .inCollection, items: [linked("Portugal trip", "core.collection")]),
+                    LinkGroup(kind: .references, items: [linked("Train times"), linked("Packing list")], more: 3),
+                ], headings: ["Plan", "Tickets", "Packing"])),
+        Case(
+            name: "A04-person", type: "core.entity.person", panel: true,
+            detail: ItemDetail(
+                tags: ["friends"],
+                properties: [
+                    "given_name": .string("Ana"), "family_name": .string("Silva"), "job_title": .string("Architect"),
+                    "organization": .string("Atelier Sol"), "birthday": .string("1988-04-02"),
+                    "emails": .array([.object(["value": .string("ana@example.com"), "label": .string("work")])]),
+                    "phones": .array([.object(["value": .string("+351 912 345 678"), "label": .string("mobile")])]),
+                ], links: [LinkGroup(kind: .subjectOf, items: [linked("Dinner in Sintra")])])),
+        Case(
+            name: "A04c-company", type: "core.entity", panel: true,
+            detail: ItemDetail(
+                properties: [
+                    "url": .string("https://atelier-sol.example/"), "legal_name": .string("Atelier Sol Lda"),
+                    "founded": .string("2011-09-01"),
+                    "addresses": .array([
+                        .object([
+                            "street_address": .string("Rua das Flores 12"), "locality": .string("Porto"),
+                            "postal_code": .string("4050-262"), "country": .string("Portugal"),
+                        ])
+                    ]),
+                ])),
+        Case(
+            name: "K05-bookmark", type: "core.bookmark", panel: true,
+            detail: ItemDetail(
+                tags: ["reading"],
+                properties: [
+                    "url": .string("https://example.com/sintra-by-train"), "author": .string("M. Costa"),
+                    "published_at": .string("2025-10-03"), "language": .string("pt"),
+                    "description": .string("A slow guide to the line from Lisbon."),
+                ])),
+        Case(
+            name: "A03b-transcript", type: "core.file.audio", file: "wav", panel: true,
+            transcript: """
+                WEBVTT
+
+                00:00:00.000 --> 00:00:00.400
+                We arrived at the station early.
+
+                00:00:00.400 --> 00:00:00.900
+                The train to Sintra leaves from platform four.
+
+                00:00:00.900 --> 00:00:02.000
+                It takes about forty minutes.
+                """),
+        Case(
+            name: "K08-conversation", type: "core.conversation", panel: true,
+            messages: [
+                ConversationMessage(id: "1", author: "Ana", text: "Are we still on for Saturday?", sentAt: sample),
+                ConversationMessage(
+                    id: "2", author: "You", text: "Yes. I will bring the tickets.",
+                    sentAt: sample.addingTimeInterval(240)),
+                ConversationMessage(
+                    id: "3", author: "Ana", text: nil, sentAt: sample.addingTimeInterval(86_400 * 2),
+                    attachment: linked("Tickets.pdf", "core.file")),
+            ]),
         Case(name: "N2-not-here", type: "core.note", notHere: true),
         Case(name: "bin-note", type: "core.note", inBin: true),
     ]
@@ -50,6 +128,14 @@ import enum Marfa.ItemState
     private func draw(_ item: Case, in colorScheme: ColorScheme, to folder: URL) async throws {
         let backend = FakeBackend()
         if let file = item.file { backend.fileURL = try Self.makeFile(file) }
+        backend.detail = item.detail
+        if let transcript = item.transcript {
+            let url = FileManager.default.temporaryDirectory.appending(path: "t-\(UUID().uuidString).vtt")
+            try transcript.write(to: url, atomically: true, encoding: .utf8)
+            backend.transcriptID = "transcript"
+            backend.fileURLs["transcript"] = url
+        }
+        if let messages = item.messages { backend.messagePages = [nil: MessagePage(messages: messages)] }
         let source = FakeSource()
         if !item.notHere {
             source.world = [
@@ -69,6 +155,14 @@ import enum Marfa.ItemState
             TypeEntry(
                 id: "core.file.audio", label: "Audio", plural: "Audio", parent: "core.file", icon: "lucide:mic",
                 isFile: true),
+            TypeEntry(id: "core.task", label: "Task", plural: "Tasks", icon: "lucide:square-check"),
+            TypeEntry(id: "core.bookmark", label: "Bookmark", plural: "Bookmarks", icon: "lucide:bookmark"),
+            TypeEntry(id: "core.entity", label: "Company", plural: "Companies", icon: "lucide:building-2"),
+            TypeEntry(
+                id: "core.entity.person", label: "Person", plural: "People", parent: "core.entity", icon: "lucide:user"),
+            TypeEntry(
+                id: "core.conversation", label: "Conversation", plural: "Conversations", icon: "lucide:message-square"),
+            TypeEntry(id: "core.collection", label: "Collection", plural: "Collections", icon: "lucide:folder"),
             TypeEntry(
                 id: "core.file.webpage", label: "Web Page", plural: "Web Pages", parent: "core.file",
                 icon: "lucide:globe", isFile: true),
@@ -82,7 +176,8 @@ import enum Marfa.ItemState
                 })
         })
         let actions = ItemPageActions(
-            close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in }, openItem: { _ in },
+            close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in },
+            openItem: { _ in },
             copyLink: {}, openInWindow: {}, moveToBin: {})
         let view = ItemPageHarness(
             watcher: watcher,

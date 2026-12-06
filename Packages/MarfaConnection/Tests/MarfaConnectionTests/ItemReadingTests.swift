@@ -93,7 +93,8 @@ struct ItemDetailTests {
             BodyName(text: "[[Host]]", name: "Host", target: .item(id: "a")),
         ])
         let detail = try #require(await rig.backend.detail(of: "a", properties: []))
-        #expect(detail.links == [LinkGroup(kind: .references, items: [LinkedItem(id: "m", title: "Mentioned", type: "core.note")])])
+        let mentioned = RelatedItem(id: "m", title: "Mentioned", type: "core.note")
+        #expect(detail.links == [LinkGroup(kind: .references, items: [mentioned])])
     }
 
     @Test func aGroupShowsAFewItemsAndCountsTheRest() async throws {
@@ -124,7 +125,8 @@ struct TranscriptReadTests {
                 ReadFixtures.file("vtt", title: "Call.vtt", mime: "text/vtt"),
             ],
             edges: [
-                ReadFixtures.edge("e1", "notes", "rec", "derived-from"), ReadFixtures.edge("e2", "vtt", "rec", "derived-from"),
+                ReadFixtures.edge("e1", "notes", "rec", "derived-from"),
+                ReadFixtures.edge("e2", "vtt", "rec", "derived-from"),
             ])
         #expect(try await rig.backend.transcriptItem(of: "rec") == "vtt")
     }
@@ -160,7 +162,7 @@ struct MessageReadTests {
         #expect(first.messages[0].text == "Hello")
         #expect(first.messages[0].sentAt == ItemDate.parse("2026-03-01T10:00:00Z")?.date)
         #expect(first.messages[1].text == nil)
-        #expect(first.messages[1].attachment == LinkedItem(id: "pic", title: "Photo", type: "core.file"))
+        #expect(first.messages[1].attachment == RelatedItem(id: "pic", title: "Photo", type: "core.file"))
         #expect(first.messages[2].sentAt == nil)
         #expect(first.next == "1")
 

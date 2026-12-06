@@ -4,7 +4,9 @@ import ImageIO
 import Observation
 import PDFKit
 
-/// What reading a file itself says about it. A field is `nil` where the file does not say.
+/// What reading a file itself says about it.
+///
+/// A field is `nil` where the file does not say.
 struct FileMeasure: Equatable, Sendable {
     var bytes: Int64?
     var pages: Int?
@@ -67,7 +69,8 @@ enum ItemFileFacts {
             facts.append(ItemFact(label: ItemWords.pages, value: pages.formatted()))
         }
         if let width = measure.width, let height = measure.height, width > 0, height > 0 {
-            facts.append(ItemFact(label: ItemWords.dimensions, value: ItemWords.dimensions(width: width, height: height)))
+            let value = ItemWords.dimensions(width: width, height: height)
+            facts.append(ItemFact(label: ItemWords.dimensions, value: value))
         }
         if let seconds = measure.seconds, seconds > 0 {
             facts.append(ItemFact(label: ItemWords.length, value: Playback.clock(seconds)))

@@ -11,7 +11,9 @@ final class ItemDetailModel {
     private(set) var detail: ItemDetail?
     @ObservationIgnored private var request: (itemID: String, properties: [String])?
 
-    /// Reads the detail of `itemID`. A different item first drops what the last one showed.
+    /// Reads the detail of one item.
+    ///
+    /// A different item first drops what the last one showed.
     func load(_ itemID: String, properties: [String], from reader: any ItemReading) async {
         if request?.itemID != itemID { detail = nil }
         request = (itemID, properties)
@@ -71,7 +73,9 @@ final class ConversationModel {
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var itemID: String?
 
-    /// Reads the first page of `itemID`'s messages. The messages already shown stay until the new page replaces them.
+    /// Reads the first page of a conversation's messages.
+    ///
+    /// The messages already shown stay until the new page replaces them.
     func load(_ itemID: String, from reader: any ItemReading) async {
         if self.itemID != itemID {
             self.itemID = itemID

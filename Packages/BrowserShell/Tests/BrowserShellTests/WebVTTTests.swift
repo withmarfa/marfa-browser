@@ -29,7 +29,8 @@ struct WebVTTTests {
     @Test func everyKindOfLineEndingIsRead() {
         for ending in ["\n", "\r\n", "\r"] {
             let text = sample.replacing("\n", with: ending)
-            #expect(WebVTT.cues(in: text).map(\.text) == ["So the wall comes out.", "Yes."], "\(ending.debugDescription)")
+            let said = WebVTT.cues(in: text).map(\.text)
+            #expect(said == ["So the wall comes out.", "Yes."], "\(ending.debugDescription)")
         }
     }
 

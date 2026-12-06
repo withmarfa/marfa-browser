@@ -143,11 +143,11 @@ extension MarfaShellBackend {
         }
     }
 
-    private func linkedItems(_ ids: [String]) async throws -> [String: LinkedItem] {
+    private func linkedItems(_ ids: [String]) async throws -> [String: RelatedItem] {
         guard !ids.isEmpty else { return [:] }
         let items = try await copy.items.get(ids).rows
         return Dictionary(
-            items.map { ($0.id, LinkedItem(id: $0.id, title: $0.title, type: $0.type)) },
+            items.map { ($0.id, RelatedItem(id: $0.id, title: $0.title, type: $0.type)) },
             uniquingKeysWith: { first, _ in first })
     }
 
@@ -158,12 +158,12 @@ extension MarfaShellBackend {
     }
 }
 
-private extension Edge {
-    static let inCollection = "in-collection"
-    static let inFolder = "in-folder"
-    static let attachedTo = "attached-to"
-    static let references = "references"
-    static let about = "about"
-    static let excerptOf = "excerpt-of"
-    static let derivedFrom = "derived-from"
+extension Edge {
+    fileprivate static let inCollection = "in-collection"
+    fileprivate static let inFolder = "in-folder"
+    fileprivate static let attachedTo = "attached-to"
+    fileprivate static let references = "references"
+    fileprivate static let about = "about"
+    fileprivate static let excerptOf = "excerpt-of"
+    fileprivate static let derivedFrom = "derived-from"
 }

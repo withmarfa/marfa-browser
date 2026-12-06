@@ -2,7 +2,7 @@ import Foundation
 import Marfa
 
 /// An item that another item links to, as a row in the panel names it.
-public struct LinkedItem: Hashable, Sendable, Identifiable {
+public struct RelatedItem: Hashable, Sendable, Identifiable {
     public var id: String
     /// The item's name, or `nil` when it has none.
     public var title: String?
@@ -42,12 +42,12 @@ public enum LinkKind: Hashable, Sendable, CaseIterable {
 public struct LinkGroup: Hashable, Sendable, Identifiable {
     public var kind: LinkKind
     /// The first items, in the order the copy holds the links.
-    public var items: [LinkedItem]
+    public var items: [RelatedItem]
     /// How many more items the link reaches than `items` holds.
     public var more: Int
     public var id: LinkKind { kind }
 
-    public init(kind: LinkKind, items: [LinkedItem], more: Int = 0) {
+    public init(kind: LinkKind, items: [RelatedItem], more: Int = 0) {
         self.kind = kind
         self.items = items
         self.more = more
@@ -92,9 +92,9 @@ public struct ConversationMessage: Hashable, Sendable, Identifiable {
     /// When it was sent, or `nil` where the row holds no time that can be read.
     public var sentAt: Date?
     /// The file the message carries.
-    public var attachment: LinkedItem?
+    public var attachment: RelatedItem?
 
-    public init(id: String, author: String, text: String?, sentAt: Date?, attachment: LinkedItem? = nil) {
+    public init(id: String, author: String, text: String?, sentAt: Date?, attachment: RelatedItem? = nil) {
         self.id = id
         self.author = author
         self.text = text
@@ -115,7 +115,9 @@ public struct MessagePage: Hashable, Sendable {
     }
 }
 
-/// Reads what the item pages show beyond an item's row. It changes nothing.
+/// Reads what the item pages show beyond an item's row.
+///
+/// It changes nothing.
 @MainActor
 public protocol ItemReading: AnyObject, Sendable {
     /// The item's tags, links and headings, and the properties named in `properties`; `nil` where the copy holds no
@@ -157,7 +159,9 @@ public struct HeldChange: Hashable, Sendable, Identifiable {
     }
 }
 
-/// Reads the changes the Marfa has not taken. It changes nothing and sends nothing.
+/// Reads the changes the Marfa has not taken.
+///
+/// It changes nothing and sends nothing.
 @MainActor
 public protocol ChangeReading: AnyObject, Sendable {
     /// Every change the copy holds that the Marfa has not taken, waiting ones and refused ones, in the order queued.
