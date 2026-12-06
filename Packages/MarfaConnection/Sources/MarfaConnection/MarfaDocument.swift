@@ -3,26 +3,74 @@ import Foundation
 import Marfa
 import Synchronization
 
-/// The saves that were queued and have no answer yet, so a later answer can be told to the editor with the text it
-/// belongs to.
+/// The saves that have no answer yet, so each answer is told to the editor once, with the text it belongs to.
+///
+/// A save records its write before it reads the queue. An answer the settlements see before the save has told the
+/// editor it is queued is kept for the save, which reports it itself; an answer seen after is the settlements' to
+/// report.
 final class SettlementLedger: Sendable {
     struct Entry: Sendable {
         var itemID: String
         var edit: DocumentEdit
+        /// The version the editor read, which the edit was based on.
+        var readAt: Int64
+        /// Whether the editor was told the save is queued, so its answer is reported through the settlements.
+        var told = false
+        /// The answered write, when the settlements saw it before the save was told as queued.
+        var seen: QueuedWrite?
+    }
+
+    /// What the save tells the editor once it found no answer of its own.
+    enum Told: Equatable {
+        /// The save is queued, and its answer comes through the settlements.
+        case told
+        /// The settlements saw this answer first.
+        case answered(QueuedWrite)
     }
 
     private let entries = Mutex<[String: Entry]>([:])
 
-    func record(write: String, item: String, edit: DocumentEdit) {
-        entries.withLock { $0[write] = Entry(itemID: item, edit: edit) }
+    func record(write: String, item: String, edit: DocumentEdit, readAt: Int64) {
+        entries.withLock { $0[write] = Entry(itemID: item, edit: edit, readAt: readAt) }
     }
 
-    func waiting(for item: String) -> [String: Entry] {
+    /// Marks the save of `write` as told to the editor as queued, unless its answer was already seen.
+    func tellQueued(_ write: String) -> Told {
+        entries.withLock { entries in
+            guard var entry = entries[write] else { return .told }
+            if let seen = entry.seen {
+                entries[write] = nil
+                return .answered(seen)
+            }
+            entry.told = true
+            entries[write] = entry
+            return .told
+        }
+    }
+
+    /// Takes the answer to `write`: the entry when the editor was told the save is queued, for the settlements to
+    /// report, or `nil` after keeping the answer for the save, which has not told the editor yet.
+    @discardableResult
+    func noteAnswered(_ write: QueuedWrite) -> Entry? {
+        entries.withLock { entries in
+            guard var entry = entries[write.id] else { return nil }
+            if entry.told {
+                entries[write.id] = nil
+                return entry
+            }
+            entry.seen = write
+            entries[write.id] = entry
+            return nil
+        }
+    }
+
+    /// Removes the entry for `write`, and answers it when it was still there.
+    func claim(_ write: String) -> Entry? {
+        entries.withLock { $0.removeValue(forKey: write) }
+    }
+
+    func entries(for item: String) -> [String: Entry] {
         entries.withLock { $0.filter { $0.value.itemID == item } }
-    }
-
-    func settle(_ write: String) {
-        entries.withLock { $0[write] = nil }
     }
 }
 
@@ -76,10 +124,11 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             write = try await copy.items.updateAsRead(
                 id, Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version))
         } catch let error as MarfaError {
-            return .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error)))
+            return Self.refusedAtQueue(error, edit: edit)
         }
+        ledger.record(write: write.id, item: id, edit: edit, readAt: version)
         await send()
-        return await outcome(of: write.id, edit: edit)
+        return await outcome(of: write.id, edit: edit, readAt: version)
     }
 
     public func updates() -> AsyncStream<ItemText> {
@@ -88,7 +137,9 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         let id = id
         let updates = copy.updates()
         let task = Task {
-            var last = try? await copy.items.get(id).map(Self.text(of:))
+            // No first read to compare with: a change that lands before it would be taken as the starting text and
+            // never reach the editor.
+            var last: ItemText?
             for await update in updates {
                 guard Self.touches(update, id) else { continue }
                 guard let item = try? await copy.items.get(id) else { continue }
@@ -212,22 +263,45 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         timer.cancel()
     }
 
-    private func outcome(of write: String, edit: DocumentEdit) async -> SaveOutcome {
-        guard let queued = try? await copy.queue.all().first(where: { $0.id == write }) else {
-            // The write is no longer in the queue, which only an answered and forgotten one is.
-            return await accepted(edit)
+    /// What became of the save of `write`, from the queue as it is now.
+    ///
+    /// A write that is answered is reported at once. A queue that cannot be read leaves the save queued, since the
+    /// write is already kept. A write that left the queue without an answer was withdrawn or discarded, and is not
+    /// reported as saved.
+    private func outcome(of write: String, edit: DocumentEdit, readAt: Int64) async -> SaveOutcome {
+        let queue: [QueuedWrite]
+        do {
+            queue = try await copy.queue.all()
+        } catch {
+            return await told(write, edit: edit, readAt: readAt)
         }
-        guard let verdict = queued.verdict else {
-            ledger.record(write: write, item: id, edit: edit)
-            return .queued
+        guard let queued = queue.first(where: { $0.id == write }) else {
+            _ = ledger.claim(write)
+            return .refused(UnsentEdit(edit: edit, reason: SaveWords.noAnswer))
         }
-        let result = await Self.outcome(for: verdict, edit: edit, item: id, copy: copy)
-        if Self.isFinished(verdict) { _ = try? await copy.queue.forgetAnswered(ids: [write]) }
-        return result
+        guard let outcome = Self.outcome(of: queued, edit: edit, item: id, readAt: readAt) else {
+            return await told(write, edit: edit, readAt: readAt)
+        }
+        _ = ledger.claim(write)
+        await forget([queued])
+        return outcome
     }
 
-    private func accepted(_ edit: DocumentEdit) async -> SaveOutcome {
-        .saved(version: (try? await copy.items.get(id))?.version ?? 0)
+    /// Tells the editor the save is queued, or reports the answer the settlements saw first.
+    private func told(_ write: String, edit: DocumentEdit, readAt: Int64) async -> SaveOutcome {
+        switch ledger.tellQueued(write) {
+        case .told:
+            return .queued
+        case .answered(let answered):
+            await forget([answered])
+            return Self.outcome(of: answered, edit: edit, item: id, readAt: readAt) ?? .queued
+        }
+    }
+
+    private func forget(_ writes: [QueuedWrite]) async {
+        let finished = writes.filter { $0.verdict.map(Self.isFinished) ?? false }.map(\.id)
+        guard !finished.isEmpty else { return }
+        _ = try? await copy.queue.forgetAnswered(ids: finished)
     }
 
     static func isFinished(_ verdict: Verdict) -> Bool {
@@ -237,15 +311,28 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
     }
 
-    /// What became of a save, from the Marfa's verdict on it.
-    static func outcome(
-        for verdict: Verdict, edit: DocumentEdit, item: String, copy: WorkingCopy
-    ) async -> SaveOutcome {
+    /// What became of a save, from its queued write's verdict and answer, or `nil` while it has no verdict.
+    ///
+    /// The version is the one the write's own answer gives. An answer without one falls back to `readAt`, the version
+    /// the edit was based on, so the editor never claims a version it did not see. An edit the package moved to a
+    /// conflicted copy names that copy as its item, and is reported as kept there.
+    static func outcome(of write: QueuedWrite, edit: DocumentEdit, item: String, readAt: Int64) -> SaveOutcome? {
+        guard let verdict = write.verdict else { return nil }
+        let version = write.answer?.object?["item"]?.object?["version"]?.integer ?? readAt
+        if let target = write.itemId, target != item {
+            switch verdict {
+            case .accepted, .merged:
+                let fields = write.body["properties"]?.object.map { Array($0.keys).sorted() } ?? []
+                return .keptAsCopy(copyID: target, fields: fields)
+            case .conflicted, .refused, .blocked, .dead:
+                break
+            }
+        }
         switch verdict {
         case .accepted:
-            return .saved(version: (try? await copy.items.get(item))?.version ?? 0)
+            return .saved(version: version)
         case .merged(let fields):
-            return .merged(version: (try? await copy.items.get(item))?.version ?? 0, fields: fields)
+            return .merged(version: version, fields: fields)
         case .conflicted(let sibling, let fields, _):
             guard let sibling else {
                 return .refused(UnsentEdit(edit: edit, reason: SaveWords.keptItsOwn))
@@ -253,12 +340,15 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             return .keptAsCopy(copyID: sibling, fields: fields)
         case .refused(let refusal):
             if let limit = refusal.requestLimit {
-                return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge(limit)))
+                return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge(size: limit.size, limit: limit.limit)))
+            }
+            if refusal.code == SaveWords.overRequestLimit {
+                return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge))
             }
             return .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(refusal)))
         case .blocked(let reason, let refusal):
             if let limit = refusal?.requestLimit {
-                return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge(limit)))
+                return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge(size: limit.size, limit: limit.limit)))
             }
             return .held(UnsentEdit(edit: edit, reason: SaveWords.blocked(reason)))
         case .dead:
@@ -266,28 +356,46 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
     }
 
+    /// What became of a save the copy would not queue.
+    ///
+    /// A save over the server's request limit is held with its size in words; the copy says the sizes only in its
+    /// message.
+    static func refusedAtQueue(_ error: MarfaError, edit: DocumentEdit) -> SaveOutcome {
+        if case .validation(SaveWords.overRequestLimit, let message, _, _) = error {
+            let numbers = message.matches(of: /\d[\d,]*/).compactMap { UInt64($0.output.filter(\.isNumber)) }
+            let reason =
+                numbers.count >= 2 ? SaveWords.tooLarge(size: numbers[0], limit: numbers[1]) : SaveWords.tooLarge
+            return .held(UnsentEdit(edit: edit, reason: reason))
+        }
+        return .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error)))
+    }
+
     /// The saves of `item` the queue has answered since they were told as queued, each with its edit.
+    ///
+    /// An answer to a save not yet told as queued is kept for that save. A save told as queued whose write left the
+    /// queue without an answer is reported as not saved.
     static func answered(copy: WorkingCopy, item: String, ledger: SettlementLedger) async -> [SaveSettlement] {
-        let waiting = ledger.waiting(for: item)
+        let waiting = ledger.entries(for: item)
         guard !waiting.isEmpty, let queue = try? await copy.queue.all() else { return [] }
         var settlements: [SaveSettlement] = []
-        var finished: [String] = []
+        var answered: [QueuedWrite] = []
         for (id, entry) in waiting.sorted(by: { $0.key < $1.key }) {
             guard let write = queue.first(where: { $0.id == id }) else {
-                ledger.settle(id)
-                settlements.append(
-                    SaveSettlement(
-                        edit: entry.edit,
-                        outcome: .saved(version: (try? await copy.items.get(item))?.version ?? 0)))
+                if entry.told, let claimed = ledger.claim(id) {
+                    settlements.append(
+                        SaveSettlement(
+                            edit: claimed.edit,
+                            outcome: .refused(UnsentEdit(edit: claimed.edit, reason: SaveWords.noAnswer))))
+                }
                 continue
             }
-            guard let verdict = write.verdict else { continue }
-            ledger.settle(id)
-            if isFinished(verdict) { finished.append(id) }
-            settlements.append(
-                SaveSettlement(
-                    edit: entry.edit, outcome: await outcome(for: verdict, edit: entry.edit, item: item, copy: copy)))
+            guard write.verdict != nil, let claimed = ledger.noteAnswered(write),
+                let outcome = outcome(of: write, edit: claimed.edit, item: item, readAt: claimed.readAt)
+            else { continue }
+            answered.append(write)
+            settlements.append(SaveSettlement(edit: claimed.edit, outcome: outcome))
         }
+        let finished = answered.filter { $0.verdict.map(isFinished) ?? false }.map(\.id)
         if !finished.isEmpty { _ = try? await copy.queue.forgetAnswered(ids: finished) }
         return settlements
     }
@@ -323,11 +431,19 @@ enum SaveWords {
     static let dead =
         "Your Marfa kept refusing this change, so it is no longer being sent. \(kept)"
 
-    static func tooLarge(_ limit: RequestLimit) -> String {
+    /// The code the copy and the Marfa give a write larger than the Marfa takes in one request.
+    static let overRequestLimit = "over_request_limit"
+
+    static let noAnswer =
+        "This change is no longer waiting to be sent, and there is no answer to say your Marfa took it. \(kept)"
+
+    static let tooLarge = "This change is larger than your Marfa takes at once, so it was not saved. \(kept)"
+
+    static func tooLarge(size: UInt64, limit: UInt64) -> String {
         let format = ByteCountFormatter()
         format.countStyle = .file
-        let size = format.string(fromByteCount: Int64(clamping: limit.size))
-        let most = format.string(fromByteCount: Int64(clamping: limit.limit))
+        let size = format.string(fromByteCount: Int64(clamping: size))
+        let most = format.string(fromByteCount: Int64(clamping: limit))
         return "This change is \(size), and your Marfa takes at most \(most) at once, so it was not saved. \(kept)"
     }
 
@@ -344,7 +460,9 @@ enum SaveWords {
     }
 
     static func refused(_ error: MarfaError) -> String {
-        "The change could not be kept: \(error.fixedText.sentence). \(kept)"
+        let why = Connection.reason(for: error).trimmingCharacters(in: .whitespacesAndNewlines)
+        let sentence = why.isEmpty ? "\(error.fixedText.sentence)." : why.last == "." ? why : "\(why)."
+        return "The change was not saved: \(sentence) \(kept)"
     }
 
     static func blocked(_ reason: BlockedReason) -> String {

@@ -188,6 +188,126 @@ struct MarfaDocumentTests {
         #expect(text?.id == "a")
     }
 
+    // MARK: Where the text went, from the queued write's own answer
+
+    @Test func anEditThePackageMovedToAConflictedCopyIsReportedAsKeptInThatCopy() throws {
+        let write = Self.answered(
+            item: "copy-1", verdict: .accepted, version: 1, properties: ["body": .string("typed")])
+        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "typed"), item: "a", readAt: 3)
+        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+    }
+
+    @Test func aSavedVersionIsTheOneTheWriteItselfMade() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body", version: 1)])
+        let keeper = ThenChangedElsewhere(copy: fake.copy, item: "a")
+        let outcome = try await documents(fake, keeper: keeper).document(for: "a").save(
+            DocumentEdit(body: "Mine"), readAt: 1)
+        #expect(try #require(try await fake.copy.items.get("a")).version == 3)
+        #expect(outcome == .saved(version: 2))
+    }
+
+    @Test func aMergedVersionIsTheOneTheWriteItselfMade() throws {
+        let write = Self.answered(item: "a", verdict: .merged(fields: ["body"]), version: 7)
+        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 5)
+        #expect(outcome == .merged(version: 7, fields: ["body"]))
+    }
+
+    @Test func anAnswerWithoutAVersionNeverClaimsMoreThanTheVersionRead() throws {
+        var write = Self.answered(item: "a", verdict: .accepted, version: 9)
+        write.answer = nil
+        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 4)
+        #expect(outcome == .saved(version: 4))
+    }
+
+    @Test func aQueueThatCannotBeReadAfterTheSendLeavesTheSaveQueued() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let keeper = ClosingKeeper(copy: fake.copy)
+        let outcome = try await documents(fake, keeper: keeper).document(for: "a").save(
+            DocumentEdit(body: "typed"), readAt: 1)
+        #expect(outcome == .queued)
+    }
+
+    @Test func aWriteThatLeftTheQueueWithoutAnAnswerIsNeverReportedAsSaved() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in nil }
+        let ledger = SettlementLedger()
+        let edit = DocumentEdit(body: "typed")
+        let write = try await fake.copy.items.updateAsRead(
+            "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
+        ledger.record(write: write.id, item: "a", edit: edit, readAt: 1)
+        #expect(ledger.tellQueued(write.id) == .told)
+
+        fake.verdict = { _ in .dead }
+        _ = try await fake.copy.queue.drain()
+        #expect(try await fake.copy.queue.withdraw(write.id) == [write.id])
+
+        let settled = await MarfaDocument.answered(copy: fake.copy, item: "a", ledger: ledger)
+        #expect(settled.count == 1)
+        guard case .refused(let unsent)? = settled.first?.outcome else {
+            Issue.record("The settlement was \(String(describing: settled.first)).")
+            return
+        }
+        #expect(unsent.edit == edit)
+    }
+
+    @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
+        let ledger = SettlementLedger()
+        let edit = DocumentEdit(body: "typed")
+        ledger.record(write: "w1", item: "a", edit: edit, readAt: 1)
+        let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
+        ledger.noteAnswered(write)
+        #expect(ledger.tellQueued("w1") == .answered(write))
+        #expect(ledger.claim("w1") == nil)
+    }
+
+    @Test func aSaveTheQueueRefusesForItsSizeIsHeldWithTheSizeInWords() throws {
+        let error = MarfaError.validation(
+            code: "over_request_limit",
+            message: "This write is 3,000,000 bytes as a request, and this server takes 1,048,576. "
+                + "Make it smaller to send it.",
+            details: nil, server: nil)
+        let edit = DocumentEdit(body: String(repeating: "word ", count: 600_000))
+        guard case .held(let unsent) = MarfaDocument.refusedAtQueue(error, edit: edit) else {
+            Issue.record("A save over the request limit was not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("3 MB"))
+        #expect(unsent.reason.contains("at most 1 MB"))
+    }
+
+    @Test func aSaveTheQueueRefusesForItsSizeWithoutNumbersIsStillHeld() throws {
+        let error = MarfaError.validation(
+            code: "over_request_limit", message: "Too large.", details: nil, server: nil)
+        guard case .held(let unsent) = MarfaDocument.refusedAtQueue(error, edit: DocumentEdit(body: "x")) else {
+            Issue.record("A save over the request limit was not held.")
+            return
+        }
+        #expect(unsent.reason.contains("larger than your Marfa takes"))
+    }
+
+    @Test func anotherRefusalAtQueueTimeIsRefusedWithItsWords() throws {
+        let error = MarfaError.validation(
+            code: "invalid_properties", message: "body: Required", details: nil, server: nil)
+        guard case .refused(let unsent) = MarfaDocument.refusedAtQueue(error, edit: DocumentEdit(body: "x")) else {
+            Issue.record("The refusal was not passed on.")
+            return
+        }
+        #expect(unsent.reason.contains("body: Required"))
+    }
+
+    /// A write as the queue holds it once answered, with the answer's item at `version`.
+    static func answered(
+        id: String = "w1", item: String, verdict: Verdict, version: Int64,
+        properties: JSONObject = ["body": .string("x")]
+    ) -> QueuedWrite {
+        let answer: JSONObject = ["item": .object(["id": .string(item), "version": .integer(version)])]
+        return QueuedWrite(
+            id: id, kind: .updateItem, itemId: item, baseVersion: 1, idempotencyKey: "key-\(id)", verdict: verdict,
+            body: ["properties": .object(properties), "version": .integer(1)], answer: .object(answer),
+            queuedAt: "2026-12-06T00:00:00Z")
+    }
+
     @Test func aSlowMarfaLeavesTheSaveQueuedAfterThePatience() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         let keeper = SlowKeeper()
@@ -208,6 +328,47 @@ private final class SlowKeeper: CopyKeeping {
 
     func sendWrites() async -> QueueCounts {
         for await _ in gate.stream {}
+        return .none
+    }
+
+    func counts() async -> QueueCounts { .none }
+    func catchUpNow() async -> Date? { nil }
+}
+
+/// A keeper that sends the queue, then lets another change of the item land, as a change made elsewhere would.
+private final class ThenChangedElsewhere: CopyKeeping {
+    private let copy: WorkingCopy
+    private let item: String
+
+    init(copy: WorkingCopy, item: String) {
+        self.copy = copy
+        self.item = item
+    }
+
+    func hydrateIfNeeded(_ connection: CopyConnection) async {}
+
+    func sendWrites() async -> QueueCounts {
+        _ = try? await copy.queue.drain()
+        let version = (try? await copy.items.get(item))?.version ?? 0
+        _ = try? await copy.items.update(item, Edit(properties: ["title": .string("Elsewhere")], baseVersion: version))
+        _ = try? await copy.queue.drain()
+        return .none
+    }
+
+    func counts() async -> QueueCounts { .none }
+    func catchUpNow() async -> Date? { nil }
+}
+
+/// A keeper whose send closes the copy, so the queue cannot be read afterwards.
+private final class ClosingKeeper: CopyKeeping {
+    private let copy: WorkingCopy
+
+    init(copy: WorkingCopy) { self.copy = copy }
+
+    func hydrateIfNeeded(_ connection: CopyConnection) async {}
+
+    func sendWrites() async -> QueueCounts {
+        await copy.close()
         return .none
     }
 
