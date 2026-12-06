@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "MarfaConnection",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "MarfaConnection", targets: ["MarfaConnection"])
@@ -17,6 +18,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
