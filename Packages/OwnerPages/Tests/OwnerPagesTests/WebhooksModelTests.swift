@@ -1,6 +1,8 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
+import Synchronization
 import Testing
 
 @testable import OwnerPages
@@ -90,12 +92,11 @@ struct WebhooksModelTests {
         webhooks.newDraft.events = [.itemCreated]
         let made = await webhooks.make()
 
-        #expect(!made)
+        #expect(made == nil)
         #expect(webhooks.newDraft.url == "http://192.168.0.5/hook")
         #expect(webhooks.newDraft.events == [.itemCreated])
         #expect(webhooks.problem != nil)
         #expect(webhooks.problem?.message.isEmpty == false)
-        #expect(webhooks.shown == nil)
     }
 
     @Test func aMissingPermissionHidesTheActionWithoutACall() async throws {
@@ -107,7 +108,7 @@ struct WebhooksModelTests {
         await webhooks.reload()
         webhooks.newDraft.url = "https://example.com/hook"
         webhooks.newDraft.events = [.itemCreated]
-        #expect(await webhooks.make() == false)
+        #expect(await webhooks.make() == nil)
         #expect(scripted.requests.isEmpty)
     }
 
@@ -132,18 +133,159 @@ struct WebhooksModelTests {
         let webhooks = try model(scripted)
         webhooks.newDraft.url = "https://example.com/hook"
         webhooks.newDraft.events = [.itemCreated]
-        #expect(await webhooks.make())
-        #expect(webhooks.shown?.value == secret)
+        let shown = try #require(await webhooks.make())
+        #expect(shown.value == secret)
         var dumped = ""
-        dump(webhooks.shown as Any, to: &dumped)
+        dump(shown, to: &dumped)
         #expect(!dumped.contains(secret))
-        #expect(!"\(String(describing: webhooks.shown))".contains(secret))
+        #expect(!"\(shown)".contains(secret))
 
-        webhooks.finishShowing()
-        #expect(webhooks.shown == nil)
+        var held = ""
+        dump(webhooks, to: &held)
+        #expect(!held.contains(secret))
         await webhooks.reload()
-        #expect(webhooks.shown == nil)
         #expect(!"\(webhooks.webhooks)".contains(secret))
+    }
+
+    @Test func aNewSecretIsHandedOverAndNotKept() async throws {
+        let secret = "whsec-REPLACED-1234567890abcdef1234567890"
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok("{\"data\":[\(webhookJSON(version: 3))]}")
+            case ("POST", "/webhooks/wh-1/secret"):
+                .ok(String(webhookJSON(version: 4).dropLast()) + ",\"secret\":\"\(secret)\"}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        let webhook = try #require(webhooks.webhooks.first)
+        let shown = try #require(await webhooks.replaceSecret(of: webhook))
+        #expect(shown.value == secret)
+        var held = ""
+        dump(webhooks, to: &held)
+        #expect(!held.contains(secret))
+    }
+
+    @Test func aDraftReadBeforeAReloadSendsTheVersionItWasReadAt() async throws {
+        let held = Mutex(3)
+        let scripted = try await ScriptedMarfa.start { request in
+            let version = held.withLock { $0 }
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): return .ok("{\"data\":[\(webhookJSON(version: version))]}")
+            case ("GET", "/webhooks/wh-1"): return .ok(webhookJSON(version: version))
+            case ("PATCH", "/webhooks/wh-1"):
+                return request.json?["version"] as? Int == version
+                    ? .ok(webhookJSON(version: version + 1))
+                    : .refusal(409, "version_conflict", "changed", details: "{\"version\":\(version)}")
+            default: return .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        webhooks.draft.url = "https://example.com/mine"
+        held.withLock { $0 = 4 }
+        await webhooks.reload()
+
+        let failure = await webhooks.saveEdit()
+
+        let sent = try #require(scripted.writes.first)
+        #expect(sent.json?["version"] as? Int == 3)
+        #expect(failure?.isConflict == true)
+        #expect(webhooks.draft.url == "https://example.com/mine")
+    }
+
+    @Test func aDraftTheOwnerLeftAloneIsNotSavedAndFollowsTheMarfa() async throws {
+        let held = Mutex(("https://example.com/hook", 3))
+        let scripted = try await ScriptedMarfa.start { request in
+            let (url, version) = held.withLock { $0 }
+            return request.path == "/webhooks"
+                ? .ok("{\"data\":[\(webhookJSON(version: version, url: url))]}") : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        held.withLock { $0 = ("https://example.com/elsewhere", 4) }
+        await webhooks.reload()
+
+        #expect(!webhooks.hasUnsavedDraft)
+        #expect(await webhooks.saveDraft() == nil)
+        #expect(scripted.writes.isEmpty)
+        #expect(webhooks.draft.url == "https://example.com/elsewhere")
+    }
+
+    @Test func theDraftKeptAfterAConflictSavesOverTheCurrentVersion() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("GET", "/webhooks"): .ok("{\"data\":[\(webhookJSON(version: 3))]}")
+            case ("GET", "/webhooks/wh-1"): .ok(webhookJSON(version: 4, url: "https://example.com/elsewhere"))
+            case ("PATCH", "/webhooks/wh-1"):
+                request.json?["version"] as? Int == 4
+                    ? .ok(webhookJSON(version: 5, url: "https://example.com/mine"))
+                    : .refusal(409, "version_conflict", "changed", details: "{\"version\":4}")
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let webhooks = try model(scripted)
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        webhooks.draft.url = "https://example.com/mine"
+        #expect(await webhooks.saveEdit()?.isConflict == true)
+
+        webhooks.keepMine()
+        let failure = await webhooks.saveEdit()
+
+        #expect(failure == nil)
+        #expect(scripted.writes.last?.json?["version"] as? Int == 4)
+        #expect(scripted.writes.last?.json?["url"] as? String == "https://example.com/mine")
+        #expect(webhooks.editing == nil)
+        #expect(webhooks.webhooks.first?.version == 5)
+    }
+
+    @Test func aFlushThatSavesNothingSaysSo() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            request.path == "/webhooks" ? .ok("{\"data\":[\(webhookJSON())]}") : .refusal(404, "not_found")
+        }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let webhooks = WebhooksModel(
+            context: OwnerContext(
+                server: try scripted.server(), grants: FixedGrants.everything, clientID: "client-1", unsaved: unsaved))
+        webhooks.registerDrafts()
+        await webhooks.reload()
+        webhooks.beginEditing(try #require(webhooks.webhooks.first))
+        webhooks.draft.events = []
+
+        let report = await unsaved.flushAll()
+
+        #expect(!report.canProceed)
+        #expect(scripted.writes.isEmpty)
+        #expect(webhooks.draft.events.isEmpty)
+    }
+
+    @Test func aNewWebhookTheOwnerIsTypingStopsAQuitAndIsNotMadeBehindTheirBack() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[]}") }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let webhooks = WebhooksModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, unsaved: unsaved))
+        webhooks.registerDrafts()
+        webhooks.registerDrafts()
+        #expect(unsaved.count == 1)
+        webhooks.newDraft.url = "https://example.com/new"
+
+        let report = await unsaved.flushAll()
+
+        #expect(!report.canProceed)
+        #expect(scripted.writes.isEmpty)
+        #expect(webhooks.newDraft.url == "https://example.com/new")
+        webhooks.unregisterDrafts()
+        #expect(unsaved.count == 0)
     }
 
     @Test func theAppsOwnWebhooksAreRecognisedByClientIDNotByName() async throws {

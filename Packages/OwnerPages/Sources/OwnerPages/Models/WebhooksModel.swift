@@ -5,7 +5,7 @@ import Observation
 
 /// A webhook's signing secret, shown to the owner once.
 ///
-/// Nothing keeps it, and the Marfa does not show it again.
+/// The model hands it to the caller and keeps no copy, and the Marfa does not show it again.
 public struct ShownWebhookSecret: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let webhookID: String
     public let value: String
@@ -30,18 +30,31 @@ public struct WebhookDraft: Hashable, Sendable {
         typeFilter = webhook.typeFilter ?? ""
         isActive = webhook.isActive
     }
+
+    /// Whether the owner typed anything for a new webhook.
+    public var isEmpty: Bool { self == WebhookDraft() }
+
+    /// Takes `current` for each part the owner left as `base`, and keeps each part they changed.
+    func rebased(from base: WebhookDraft, onto current: WebhookDraft) -> WebhookDraft {
+        var rebased = self
+        if url == base.url { rebased.url = current.url }
+        if events == base.events { rebased.events = current.events }
+        if typeFilter == base.typeFilter { rebased.typeFilter = current.typeFilter }
+        if isActive == base.isActive { rebased.isActive = current.isActive }
+        return rebased
+    }
 }
 
 /// The webhooks that send Marfa's events out.
 ///
-/// The app changes and re-sends only the ones it made itself.
+/// The app changes and re-sends only the ones it made itself. A change sends the version the owner's draft was read at,
+/// never one read later, so a change another app made meanwhile is refused and never reverted. A secret the Marfa answers
+/// is handed to the caller to show and is never kept here.
 @MainActor @Observable
 public final class WebhooksModel: OwnerDraftHolding {
     public private(set) var load: OwnerLoad = .notLoaded
     public private(set) var webhooks: [Webhook] = []
     public private(set) var problem: OwnerFailure?
-    /// A new secret, until the owner has copied it.
-    public private(set) var shown: ShownWebhookSecret?
     /// The webhook as the Marfa holds it now, after a change was refused because it changed meanwhile.
     public private(set) var conflict: Webhook?
     public private(set) var deliveries: [WebhookDelivery] = []
@@ -54,9 +67,12 @@ public final class WebhooksModel: OwnerDraftHolding {
     public var draft = WebhookDraft()
     /// A new webhook the owner is making.
     public var newDraft = WebhookDraft()
+    /// The webhook as it was when the draft started, and its version then.
+    private var base = WebhookDraft()
+    private var baseVersion: Int?
 
     private let context: OwnerContext
-    private var registration: Any?
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext) {
         self.context = context
@@ -75,31 +91,42 @@ public final class WebhooksModel: OwnerDraftHolding {
     /// Whether the owner may change, remove or re-send this webhook's deliveries from here.
     public func canChange(_ webhook: Webhook) -> Bool { canManage && isOwn(webhook) }
 
+    /// Reads the webhooks again.
+    ///
+    /// A draft the owner has not changed starts again from what the Marfa holds now. One they changed keeps the version it
+    /// was read at.
     public func reload() async {
         guard canManage else { return }
         if webhooks.isEmpty { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.webhooks() }) {
         case .success(let read):
             webhooks = read
+            if let editing, !hasEditChanges, let current = read.first(where: { $0.id == editing }) {
+                start(from: current)
+            }
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
         }
     }
 
     // MARK: Making one
 
-    /// Makes a webhook from ``newDraft``.
+    /// Makes a webhook from ``newDraft``, and answers its secret for the caller to show once.
     ///
-    /// Its secret is in ``shown`` until the owner has copied it. A refusal keeps the draft.
+    /// The secret is not kept here. A refusal keeps the draft and answers `nil`.
     @discardableResult
-    public func make() async -> Bool {
-        guard canManage, let url = URL(string: newDraft.url.trimmingCharacters(in: .whitespaces)),
-            !newDraft.events.isEmpty
-        else { return false }
+    public func make() async -> ShownWebhookSecret? {
+        guard canManage else { return nil }
         problem = nil
-        let events = newDraft.events.sorted { $0.rawValue < $1.rawValue }
+        let parts: (URL, [WebhookEvent])
+        switch Self.parts(of: newDraft) {
+        case .success(let read): parts = read
+        case .failure(let failure):
+            problem = failure
+            return nil
+        }
+        let (url, events) = parts
         let filter = newDraft.typeFilter.isEmpty ? nil : newDraft.typeFilter
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
@@ -107,60 +134,95 @@ public final class WebhooksModel: OwnerDraftHolding {
         }) {
         case .success(let created):
             webhooks.append(created.webhook)
-            shown = ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
             newDraft = WebhookDraft()
-            return true
+            return ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
         case .failure(let failure):
             problem = failure
-            return false
+            await context.askForMore(failure)
+            return nil
         }
     }
 
-    public func finishShowing() { shown = nil }
+    /// The address and events of a draft, or why they cannot be sent.
+    private static func parts(of draft: WebhookDraft) -> Result<(URL, [WebhookEvent]), OwnerFailure> {
+        guard let url = URL(string: draft.url.trimmingCharacters(in: .whitespaces)), url.scheme != nil,
+            url.host() != nil
+        else {
+            return .failure(
+                .rejected(String(localized: "Enter the whole address the webhook sends to.", bundle: .module)))
+        }
+        guard !draft.events.isEmpty else {
+            return .failure(.rejected(String(localized: "Choose at least one event to send.", bundle: .module)))
+        }
+        return .success((url, draft.events.sorted { $0.rawValue < $1.rawValue }))
+    }
 
     // MARK: Changing one
 
     public func beginEditing(_ webhook: Webhook) {
         guard canChange(webhook) else { return }
         editing = webhook.id
-        draft = WebhookDraft(webhook)
+        start(from: webhook)
         conflict = nil
         problem = nil
+    }
+
+    private func start(from webhook: Webhook) {
+        draft = WebhookDraft(webhook)
+        base = draft
+        baseVersion = webhook.version
     }
 
     public func cancelEditing() {
         editing = nil
         conflict = nil
+        problem = nil
     }
 
-    public var hasUnsavedDraft: Bool {
-        guard let editing, let webhook = webhooks.first(where: { $0.id == editing }) else { return false }
-        return draft != WebhookDraft(webhook)
-    }
+    private var hasEditChanges: Bool { editing != nil && draft != base }
 
-    public func registerDrafts() {
-        registration = context.register("Webhook", holder: self)
-    }
+    /// Whether the owner typed a change to a webhook, or anything for a new one, that is not saved.
+    public var hasUnsavedDraft: Bool { hasEditChanges || !newDraft.isEmpty }
 
-    public func saveDraft() async -> OwnerFailure? {
-        await saveEdit()
-        return problem
-    }
+    public func registerDrafts() { slot.register("Webhook", holder: self, in: context) }
 
-    /// Sends the change with the version of the webhook the owner read.
+    public func unregisterDrafts() { slot.unregister(from: context) }
+
+    /// Saves a changed webhook, before the app quits, closes a window or signs out.
     ///
-    /// If another app or window changed it meanwhile, the Marfa refuses: the draft stays as typed, and ``conflict`` holds
-    /// what the Marfa now holds.
-    public func saveEdit() async {
-        guard let id = editing, let webhook = webhooks.first(where: { $0.id == id }), canChange(webhook),
-            let url = URL(string: draft.url.trimmingCharacters(in: .whitespaces)), !draft.events.isEmpty
-        else { return }
+    /// A new webhook is never made here, since its secret would show to no one: it answers that it is not made, so the
+    /// owner makes it or lets it go.
+    public func saveDraft() async -> OwnerFailure? {
+        if hasEditChanges, let failure = await save(asking: false) { return failure }
+        guard newDraft.isEmpty else {
+            return .rejected(
+                String(localized: "The new webhook isn’t made yet. Make it or discard it first.", bundle: .module))
+        }
+        return nil
+    }
+
+    /// Sends the change with the version the draft was read at.
+    ///
+    /// If another app or window changed the webhook since, the Marfa refuses: the draft stays as typed, and ``conflict``
+    /// holds what the Marfa now holds. It answers why it was not saved, or `nil`.
+    @discardableResult
+    public func saveEdit() async -> OwnerFailure? { await save(asking: true) }
+
+    private func save(asking: Bool) async -> OwnerFailure? {
+        guard let id = editing else { return nil }
+        guard let webhook = webhooks.first(where: { $0.id == id }) else { return fail(.notFound) }
+        guard canChange(webhook) else { return fail(.notPermitted(InstancePermission.webhooksManage.rawValue)) }
+        let url: URL
+        let events: [WebhookEvent]
+        switch Self.parts(of: draft) {
+        case .success(let parts): (url, events) = parts
+        case .failure(let failure): return fail(failure)
+        }
         problem = nil
         conflict = nil
         let draft = draft
         let instance = context.instanceID
-        let version = webhook.version
-        let events = draft.events.sorted { $0.rawValue < $1.rawValue }
+        let version = baseVersion ?? webhook.version
         let filter: Replacement<String> = draft.typeFilter.isEmpty ? .clear : .set(draft.typeFilter)
         switch await context.call({ server throws(MarfaError) in
             try await server.updateWebhook(
@@ -170,13 +232,20 @@ public final class WebhooksModel: OwnerDraftHolding {
         case .success(let saved):
             replace(saved)
             editing = nil
+            return nil
         case .failure(let failure):
-            problem = failure
             if failure.isConflict { await readCurrent(id) }
+            if asking { await context.askForMore(failure) }
+            return fail(failure)
         }
     }
 
-    /// Turns sending on or off, with the version read.
+    private func fail(_ failure: OwnerFailure) -> OwnerFailure {
+        problem = failure
+        return failure
+    }
+
+    /// Turns sending on or off, with the version the page shows.
     public func setActive(_ webhook: Webhook, to isActive: Bool) async {
         guard canChange(webhook) else { return }
         problem = nil
@@ -189,6 +258,7 @@ public final class WebhooksModel: OwnerDraftHolding {
         case .failure(let failure):
             problem = failure
             if failure.isConflict { await readCurrent(webhook.id) }
+            await context.askForMore(failure)
         }
     }
 
@@ -196,7 +266,22 @@ public final class WebhooksModel: OwnerDraftHolding {
     public func useCurrent() {
         guard let conflict else { return }
         replace(conflict)
-        draft = WebhookDraft(conflict)
+        if editing == conflict.id { start(from: conflict) }
+        self.conflict = nil
+        problem = nil
+    }
+
+    /// The owner chose to keep their changes over what the Marfa holds now, after a conflict.
+    ///
+    /// Each part they did not change takes the current value, and the next save sends the current version, so it goes
+    /// through unless the webhook changes again.
+    public func keepMine() {
+        guard let conflict, editing == conflict.id else { return }
+        replace(conflict)
+        let current = WebhookDraft(conflict)
+        draft = draft.rebased(from: base, onto: current)
+        base = current
+        baseVersion = conflict.version
         self.conflict = nil
         problem = nil
     }
@@ -220,18 +305,22 @@ public final class WebhooksModel: OwnerDraftHolding {
         switch await context.call({ server throws(MarfaError) in
             try await server.deleteWebhook(id: webhook.id, expecting: instance)
         }) {
-        case .success: webhooks.removeAll { $0.id == webhook.id }
+        case .success:
+            webhooks.removeAll { $0.id == webhook.id }
+            if editing == webhook.id { cancelEditing() }
         case .failure(let failure):
             if failure.isGone { webhooks.removeAll { $0.id == webhook.id } }
             problem = failure
+            await context.askForMore(failure)
         }
     }
 
-    /// Makes a new secret, sent with the version read.
+    /// Makes a new secret, sent with the version the page shows, and answers it for the caller to show once.
     ///
-    /// It is in ``shown`` until the owner has copied it.
-    public func replaceSecret(of webhook: Webhook) async {
-        guard canChange(webhook) else { return }
+    /// The secret is not kept here.
+    @discardableResult
+    public func replaceSecret(of webhook: Webhook) async -> ShownWebhookSecret? {
+        guard canChange(webhook) else { return nil }
         problem = nil
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in
@@ -239,10 +328,12 @@ public final class WebhooksModel: OwnerDraftHolding {
         }) {
         case .success(let created):
             replace(created.webhook)
-            shown = ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
+            return ShownWebhookSecret(webhookID: created.webhook.id, value: created.secret)
         case .failure(let failure):
             problem = failure
             if failure.isConflict { await readCurrent(webhook.id) }
+            await context.askForMore(failure)
+            return nil
         }
     }
 
