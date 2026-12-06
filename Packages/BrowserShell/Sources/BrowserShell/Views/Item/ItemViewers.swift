@@ -87,7 +87,7 @@ struct ZoomBar: View {
         if let next { zoom = next }
     }
 
-    static func percent(_ value: Double) -> String { "\(Int((value * 100).rounded()))%" }
+    static func percent(_ value: Double) -> String { value.formatted(.percent.precision(.fractionLength(0))) }
 }
 
 /// What a viewer says when it cannot show the file.
@@ -232,23 +232,62 @@ struct PDFViewer: View {
 
 // MARK: Web page
 
-/// A saved web page, read without running its scripts.
-struct WebPageViewer: View {
-    let url: URL
-    @State private var page: WebPage
+/// Lets a saved page show itself and nothing else: a link goes to the default browser.
+struct SavedPageNavigation: WebPage.NavigationDeciding {
+    let file: URL
 
-    init(url: URL) {
-        self.url = url
-        var configuration = WebPage.Configuration()
-        configuration.defaultNavigationPreferences.allowsContentJavaScript = false
-        _page = State(initialValue: WebPage(configuration: configuration))
+    func decidePolicy(
+        for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
+    ) async -> WKNavigationActionPolicy {
+        guard let target = action.request.url else { return .cancel }
+        if Self.isSame(target, file) { return .allow }
+        if action.navigationType == .linkActivated, ["http", "https", "mailto"].contains(target.scheme?.lowercased()) {
+            NSWorkspace.shared.open(target)
+        }
+        return .cancel
     }
 
+    /// Whether `target` is the saved file itself, ignoring a fragment.
+    static func isSame(_ target: URL, _ file: URL) -> Bool {
+        target.isFileURL && target.standardizedFileURL.path == file.standardizedFileURL.path
+    }
+}
+
+/// A saved web page, read without running its scripts, loading nothing from the network and keeping nothing.
+struct WebPageViewer: View {
+    let url: URL
+    @State private var page: WebPage?
+
+    /// Blocks every load, then lets `file:` through.
+    private static let rules = """
+        [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},
+         {"trigger":{"url-filter":"^file:"},"action":{"type":"ignore-previous-rules"}}]
+        """
+
     var body: some View {
-        WebView(page)
-            .task(id: url) {
-                _ = page.load(URLRequest(url: url))
+        Group {
+            if let page {
+                WebView(page)
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+        .task(id: url) {
+            page = nil
+            var configuration = WebPage.Configuration()
+            configuration.defaultNavigationPreferences.allowsContentJavaScript = false
+            configuration.websiteDataStore = .nonPersistent()
+            if let list = try? await WKContentRuleListStore.default().compileContentRuleList(
+                forIdentifier: "saved-page", encodedContentRuleList: Self.rules)
+            {
+                configuration.userContentController.add(list)
+            } else {
+                configuration.loadsSubresources = false
+            }
+            let made = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: url))
+            _ = made.load(URLRequest(url: url))
+            page = made
+        }
     }
 }
 
@@ -329,6 +368,9 @@ final class Playback {
         if isPlaying { player.rate = value }
     }
 
+    /// `1.5×`.
+    static func speedLabel(_ speed: Float) -> String { speed.formatted() + "×" }
+
     /// `1:54` or `1:02:07`.
     static func clock(_ seconds: Double) -> String {
         let total = Int(max(seconds, 0))
@@ -355,10 +397,10 @@ struct PlayBar: View {
             BarReading(Text(verbatim: Playback.clock(playback.duration)))
             Menu {
                 ForEach(Self.speeds, id: \.self) { value in
-                    Button("\(value.formatted())×") { playback.setSpeed(value) }
+                    Button(Playback.speedLabel(value)) { playback.setSpeed(value) }
                 }
             } label: {
-                Text(verbatim: "\(playback.speed.formatted())×")
+                Text(verbatim: Playback.speedLabel(playback.speed))
             }
             .menuStyle(.button)
             .buttonStyle(BarValueButtonStyle())
@@ -379,54 +421,52 @@ struct AudioViewer: View {
     let url: URL
     let title: String
     let recorded: String
-    @State private var playback: Playback
-
-    init(url: URL, title: String, recorded: String) {
-        self.url = url
-        self.title = title
-        self.recorded = recorded
-        _playback = State(initialValue: Playback(url: url))
-    }
+    @State private var playback: Playback?
 
     var body: some View {
         Group {
-            if playback.failed {
-                ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
-            } else {
-                PageColumn(.reading) {
-                    Text(verbatim: title)
-                        .textStyle(.largeTitle)
-                        .padding(.top, Spacing.step32)
-                    Text(verbatim: recorded)
-                        .textStyle(.callout)
-                        .foregroundStyle(DesignColor.textSecondary)
-                        .padding(.top, Spacing.step6)
-                    Spacer(minLength: 0)
+            if let playback {
+                if playback.failed {
+                    ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
+                } else {
+                    PageColumn(.reading) {
+                        Text(verbatim: title)
+                            .textStyle(.largeTitle)
+                            .padding(.top, Spacing.step32)
+                        Text(verbatim: recorded)
+                            .textStyle(.callout)
+                            .foregroundStyle(DesignColor.textSecondary)
+                            .padding(.top, Spacing.step6)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .bottomBar { PlayBar(playback: playback) }
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
-                .bottomBar { PlayBar(playback: playback) }
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onChange(of: url) { playback = Playback(url: url) }
+        .task(id: url) { playback = Playback(url: url) }
     }
 }
 
 /// A video, in the system's player with its own controls.
 struct VideoViewer: View {
     let url: URL
-    @State private var playback: Playback
-
-    init(url: URL) {
-        self.url = url
-        _playback = State(initialValue: Playback(url: url))
-    }
+    @State private var playback: Playback?
 
     var body: some View {
-        if playback.failed {
-            ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
-        } else {
-            VideoPlayer(player: playback.player)
-                .onChange(of: url) { playback = Playback(url: url) }
+        Group {
+            if let playback {
+                if playback.failed {
+                    ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
+                } else {
+                    VideoPlayer(player: playback.player)
+                }
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
+        .task(id: url) { playback = Playback(url: url) }
     }
 }

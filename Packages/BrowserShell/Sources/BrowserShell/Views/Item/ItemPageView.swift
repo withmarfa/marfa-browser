@@ -41,17 +41,20 @@ struct ItemPageView: View {
 
     private func bar(for row: ItemRow) -> some View {
         let look = ItemTypeLook(type: row.type, in: context.types)
-        let kind = ItemPageKind.of(type: row.type, in: context.types)
+        let holdsFile = ItemPageKind.holdsFile(type: row.type, in: context.types)
         let actions = context.actions
         let togglePanel: @MainActor () -> Void = { panelShown.toggle() }
         return ItemBar(
-            name: Text(verbatim: kind.isViewer ? RowText.name(row) : look.name), isFavourite: false,
+            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), isFavourite: false,
             panelIsShown: panelShown, onFavourite: nil, onPanel: togglePanel,
             onClose: besideList ? actions.close : nil
         ) {
             TypeIcon(look.icon, family: look.family)
         } menu: {
             Button(DesignWords.copyLink.string, action: actions.copyLink)
+            if let link = actions.shareLink {
+                ShareLink(item: link) { Text(Words.share) }
+            }
             if let openInWindow = actions.openInWindow {
                 Button(DesignWords.openInNewWindow.string, action: openInWindow)
             }
@@ -109,12 +112,14 @@ struct ItemPageView: View {
                 Button(Words.closeItem, action: context.actions.close)
             }
         case .present(let row), .inBin(let row):
+            let inBin: Bool = if case .inBin = status { true } else { false }
             VStack(spacing: 0) {
                 if case .inBin = status { binNote }
                 // One editor for both states, so moving the item to the Bin or back keeps the editor that is open.
                 ItemFileHost(
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
-                    holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types), files: context.files
+                    holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
+                    inBin: inBin, files: context.files
                 ) {
                     context.panes.editor(watcher.itemID).id(watcher.itemID)
                 }
@@ -202,42 +207,73 @@ struct NotHereYet: View {
 }
 
 /// Reads the file an item holds and shows the viewer for it, or the editor for an item that holds none.
+///
+/// The editor is drawn in one place whatever the file state, so it is not made again when the item's type arrives late
+/// or the file finishes reading.
 struct ItemFileHost<Editor: View>: View {
     let itemID: String
     let kind: ItemPageKind
     let row: ItemRow
     let holdsFile: Bool
+    let inBin: Bool
     let files: any ItemFileAccess
     @ViewBuilder let editor: Editor
     @State private var load = ItemFileLoad()
 
-    var body: some View {
-        if kind == .standard && !holdsFile {
-            editor
-        } else {
-            Group {
-                switch load.state {
-                case .loading:
-                    ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
-                case .none:
-                    if kind == .standard { editor } else { ViewerProblem() }
-                case .failed:
-                    ViewerProblem()
-                case .ready(let url):
-                    viewer(url, kind.refined(by: UTType(filenameExtension: url.pathExtension)))
-                }
-            }
-            .task(id: itemID) {
-                load.discard()
-                await load.load(itemID, from: files)
-            }
-            .onDisappear { load.discard() }
+    /// What the page shows now.
+    private enum Content {
+        case editor
+        case reading
+        case problem
+        case viewer(URL, ItemPageKind)
+    }
+
+    private struct LoadKey: Hashable {
+        let itemID: String
+        let wantsFile: Bool
+    }
+
+    private var wantsFile: Bool { kind != .standard || holdsFile }
+
+    private var content: Content {
+        guard wantsFile else { return .editor }
+        switch load.state {
+        case .loading: return .reading
+        case .none: return kind == .standard ? .editor : .problem
+        case .failed: return .problem
+        case .ready(let url):
+            let refined = kind.refined(by: UTType(filenameExtension: url.pathExtension))
+            return refined == .standard ? .editor : .viewer(url, refined)
         }
+    }
+
+    var body: some View {
+        Group {
+            switch content {
+            case .editor:
+                editor
+            case .reading:
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .problem:
+                if inBin {
+                    ViewerProblem(hint: ItemWords.fileShowsWhenPutBack)
+                } else {
+                    ViewerProblem()
+                }
+            case .viewer(let url, let kind):
+                viewer(url, kind)
+            }
+        }
+        .task(id: LoadKey(itemID: itemID, wantsFile: wantsFile)) {
+            load.discard()
+            if wantsFile { await load.load(itemID, from: files) }
+        }
+        .onDisappear { load.discard() }
     }
 
     @ViewBuilder private func viewer(_ url: URL, _ kind: ItemPageKind) -> some View {
         switch kind {
-        case .standard: editor
+        case .standard: EmptyView()
         case .picture: PictureViewer(url: url)
         case .pdf: PDFViewer(url: url)
         case .webPage: WebPageViewer(url: url)

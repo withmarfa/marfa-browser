@@ -11,10 +11,22 @@ struct ItemPageActions {
     var setTier: (Tier) -> Void
     var setArchived: (Bool) -> Void
     var copyLink: () -> Void
+    /// What the Share menu hands to another app, or `nil` while the item has no link.
+    var shareLink: URL?
     /// `nil` where the page is already a window of its own.
     var openInWindow: (() -> Void)?
     /// `nil` where the page cannot ask the question that deleting asks.
     var moveToBin: (() -> Void)?
+}
+
+extension ItemPageActions {
+    /// Puts the link that opens the item in this app on the pasteboard, for both windows. `false` when no link can
+    /// name the item.
+    static func copyAppLink(instanceID: String, itemID: String) -> Bool {
+        guard let url = ItemAppLink(instanceID: instanceID, itemID: itemID)?.url else { return false }
+        Pasteboard.copy(url.absoluteString)
+        return true
+    }
 }
 
 extension ShellModel {
@@ -26,13 +38,13 @@ extension ShellModel {
             setTier: { [self] tier in Task { await apply(.setTier(tier), to: [id]) } },
             setArchived: { [self] archived in Task { await apply(archived ? .archive : .unarchive, to: [id]) } },
             copyLink: { [self] in
-                guard let url = appLink(of: id) else {
+                if ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) {
+                    showNotice(Words.linkCopied)
+                } else {
                     showProblem(Words.noLink)
-                    return
                 }
-                Pasteboard.copy(url.absoluteString)
-                showNotice(Words.linkCopied)
             },
+            shareLink: shareLink(of: id),
             openInWindow: { [self] in open(id, as: .ownWindow) },
             moveToBin: { [self] in requestDelete([id]) }
         )

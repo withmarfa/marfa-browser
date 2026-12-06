@@ -16,7 +16,15 @@ enum ItemWords {
     static var today: String { String(localized: "Today", bundle: .module) }
     static var yesterday: String { String(localized: "Yesterday", bundle: .module) }
     static var unarchive: String { String(localized: "Unarchive", bundle: .module) }
+    static var fileShowsWhenPutBack: String {
+        String(localized: "The file shows once the item is put back.", bundle: .module)
+    }
     static var playbackProblem: String { String(localized: "This file can’t be played.", bundle: .module) }
+
+    /// A day and a time, in the order the language puts them, such as `Today, 09:14`.
+    static func dayAndTime(_ day: String, _ time: String) -> String {
+        String(localized: "\(day), \(time)", bundle: .module)
+    }
 
     static func recordedOn(_ when: String) -> String {
         String(localized: "Recorded \(when)", bundle: .module)

@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Marfa
 import SwiftUI
 
@@ -29,7 +30,8 @@ public struct ItemWindowView: View {
     private let backend: any ShellBackend
     @State private var watcher: ItemWatcher
     @State private var panelShown = false
-    @State private var types = TypeNames()
+    @State private var types: TypeNames?
+    @State private var notice: String?
     @Environment(\.dismiss) private var dismiss
 
     public init(value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend) {
@@ -48,27 +50,57 @@ public struct ItemWindowView: View {
     }
 
     private var content: some View {
-        ItemPageView(
-            watcher: watcher,
-            context: ItemPageContext(
-                panes: services.panes, files: backend, types: types, actions: actions),
-            besideList: false, panelShown: $panelShown
-        )
+        Group {
+            // The page waits for the types, so a file item is never drawn first as a note.
+            if let types {
+                ItemPageView(
+                    watcher: watcher,
+                    context: ItemPageContext(panes: services.panes, files: backend, types: types, actions: actions),
+                    besideList: false, panelShown: $panelShown
+                )
+                .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
         .task { types = TypeNames(await backend.types()) }
         .navigationTitle(watcher.row.map(RowText.name) ?? Words.item)
         .frame(minWidth: 480, minHeight: 360)
     }
 
+    @ViewBuilder private var noticeBar: some View {
+        if let notice {
+            HStack(spacing: Spacing.step12) {
+                Text(verbatim: notice).lineLimit(2)
+                Spacer(minLength: 0)
+                Button(Words.dismiss, systemImage: "xmark") { self.notice = nil }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+            }
+            .padding(.horizontal, Spacing.step16)
+            .padding(.vertical, Spacing.step8)
+            .background(.bar)
+            .task(id: notice) {
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { self.notice = nil }
+            }
+        }
+    }
+
     private var actions: ItemPageActions {
         let id = value.itemID
+        let instanceID = value.instanceID
         let backend = backend
-        let link = ShellLinks.share(instanceID: value.instanceID, itemID: id, web: backend.webURL(of: id))
         return ItemPageActions(
             close: { dismiss() },
             putBack: { Task { _ = await backend.apply(.restore, to: [id]) } },
             setTier: { tier in Task { _ = await backend.apply(.setTier(tier), to: [id]) } },
             setArchived: { archived in Task { _ = await backend.apply(archived ? .archive : .unarchive, to: [id]) } },
-            copyLink: { if let link { Pasteboard.copy(link.absoluteString) } },
+            copyLink: {
+                notice =
+                    ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) ? Words.linkCopied : Words.noLink
+            },
+            shareLink: ShellLinks.share(instanceID: instanceID, itemID: id, web: backend.webURL(of: id)),
             openInWindow: nil, moveToBin: nil)
     }
 }

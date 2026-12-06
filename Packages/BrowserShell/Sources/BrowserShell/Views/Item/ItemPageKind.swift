@@ -96,7 +96,7 @@ enum ItemFacts {
     /// What a row says of its item: when it was made and last changed, the date it is about when that differs, and the
     /// source that wrote it.
     static func of(
-        _ row: ItemRow, now: Date = .now, calendar: Calendar = .current, locale: Locale = Locale(identifier: "en_GB")
+        _ row: ItemRow, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
     ) -> [ItemFact] {
         var facts = [
             ItemFact(label: ItemWords.created, value: when(row.created, now, calendar, locale)),
@@ -111,28 +111,26 @@ enum ItemFacts {
         return facts
     }
 
-    /// The same, as of now, here and in British English.
-    static func when(_ date: Date) -> String { when(date, .now, .current, Locale(identifier: "en_GB")) }
+    /// The same, as of now and here.
+    static func when(_ date: Date) -> String { when(date, .now, .current, .current) }
 
-    /// `Today, 09:14`, `Yesterday, 18:38`, `2 Dec, 15:02`, and the year after that from an earlier year.
+    /// The day and the time in the order and form of `locale`.
+    ///
+    /// The year follows for a date from an earlier year.
     static func when(_ date: Date, _ now: Date, _ calendar: Calendar, _ locale: Locale) -> String {
-        let time = format(date, "HH:mm", calendar, locale)
-        if calendar.isDate(date, inSameDayAs: now) { return "\(ItemWords.today), \(time)" }
+        func style() -> Date.FormatStyle {
+            Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        }
+        let time = date.formatted(style().hour().minute())
+        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.dayAndTime(ItemWords.today, time) }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(date, inSameDayAs: yesterday)
         {
-            return "\(ItemWords.yesterday), \(time)"
+            return ItemWords.dayAndTime(ItemWords.yesterday, time)
         }
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        return "\(format(date, sameYear ? "d MMM" : "d MMM y", calendar, locale)), \(time)"
-    }
-
-    private static func format(_ date: Date, _ pattern: String, _ calendar: Calendar, _ locale: Locale) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = locale
-        formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        let short = style().day().month(.abbreviated)
+        let day = date.formatted(sameYear ? short : short.year())
+        return ItemWords.dayAndTime(day, time)
     }
 }
