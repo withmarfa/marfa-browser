@@ -26,6 +26,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
 | `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
+| `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
 | `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
@@ -144,6 +145,10 @@ To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a fold
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
 `BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The bar and the
 search field are the system's, so they are not drawn.
+
+To draw the same screens and the item pages with the real items of a test Marfa, set `MARFA_API_URL`, `MARFA_API_KEY`
+and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy between runs) and run
+`swift test --disable-keychain --package-path Packages/LiveScreens`. It only reads from the instance and opens no window.
 
 ## Sign-in
 
