@@ -135,7 +135,7 @@ public enum Symbol: String, CaseIterable, Sendable {
 
     case gear = "gearshape"
     case gearFilled = "gearshape.fill"
-    case key = "key"
+    case key = "key.horizontal"
     case lock = "lock"
     case shield = "lock.shield"
     case bell = "bell"
@@ -147,8 +147,8 @@ public enum Symbol: String, CaseIterable, Sendable {
     case types = "cube"
     case jobs = "gearshape.2"
     case bolt = "bolt"
-    case paintbrush = "paintbrush"
-    case paintbrushPointed = "paintbrush.pointed.fill"
+    case paintbrush = "paintbrush.pointed"
+    case paintbrushFilled = "paintbrush.pointed.fill"
     case keyboard = "keyboard"
 
     /// The symbol's name, for controls that take one.
