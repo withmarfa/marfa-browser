@@ -1288,17 +1288,6 @@
         }
       }
     },
-    "The item's properties will appear here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item's properties will appear here."
-          }
-        }
-      }
-    },
     "%@ also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {

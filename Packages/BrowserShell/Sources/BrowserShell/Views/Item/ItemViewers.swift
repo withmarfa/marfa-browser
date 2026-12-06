@@ -59,7 +59,7 @@ struct ZoomBar: View {
 
     var body: some View {
         BottomBar(isFolded: $isFolded) {
-            BarButton(.minus, .zoomOut, iconSize: 12) { step(-1) }
+            BarButton(.minus, .zoomOut, iconSize: IconSize.smallButton) { step(-1) }
             Menu {
                 Button(DesignWords.fit.string) { zoom = nil }
                 ForEach(Self.steps, id: \.self) { value in
@@ -73,7 +73,7 @@ struct ZoomBar: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel(Text(DesignWords.zoom))
-            BarButton(.plus, .zoomIn, iconSize: 12) { step(1) }
+            BarButton(.plus, .zoomIn, iconSize: IconSize.smallButton) { step(1) }
         } folded: {
             Text(zoom.map(Self.percent) ?? DesignWords.fit.string).textStyle(.body)
         }
@@ -202,13 +202,13 @@ struct PDFViewer: View {
         PDFPageView(url: url, control: control)
             .bottomBar {
                 BottomBar(isFolded: $isFolded) {
-                    BarButton(.chevronUp, .previousPage, iconSize: 12) { control.previous() }
+                    BarButton(.chevronUp, .previousPage, iconSize: IconSize.smallButton) { control.previous() }
                         .disabled(control.page <= 1)
                     BarValue(Text(DesignWords.page(control.page, of: max(control.pageCount, 1))), .page) {}
-                    BarButton(.chevronDown, .nextPage, iconSize: 12) { control.next() }
+                    BarButton(.chevronDown, .nextPage, iconSize: IconSize.smallButton) { control.next() }
                         .disabled(control.page >= control.pageCount)
                     BarGap()
-                    BarButton(.minus, .zoomOut, iconSize: 12) { control.zoomOut() }
+                    BarButton(.minus, .zoomOut, iconSize: IconSize.smallButton) { control.zoomOut() }
                     Menu {
                         Button(DesignWords.fit.string) { control.fit() }
                         ForEach([0.5, 0.75, 1, 1.5, 2], id: \.self) { value in
@@ -222,7 +222,7 @@ struct PDFViewer: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .accessibilityLabel(Text(DesignWords.zoom))
-                    BarButton(.plus, .zoomIn, iconSize: 12) { control.zoomIn() }
+                    BarButton(.plus, .zoomIn, iconSize: IconSize.smallButton) { control.zoomIn() }
                 } folded: {
                     BarValue(Text(DesignWords.page(control.page, of: max(control.pageCount, 1))), .page) {}
                 }

@@ -40,7 +40,7 @@ struct ItemPageTests {
         #expect(!ItemPageKind.holdsFile(type: "core.note", in: types))
     }
 
-    @Test func aNoteIsNotChangedByAFile() {
+    @Test func onlyAStandardPageIsRefinedByItsFile() {
         #expect(ItemPageKind.standard.refined(by: .pdf) == .pdf)
         #expect(ItemPageKind.audio.refined(by: .pdf) == .audio)
     }
