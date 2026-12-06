@@ -74,7 +74,7 @@ struct EditorSessionTests {
         #expect(document.current?.body == "Typed and not yet reported")
     }
 
-    @Test func aPageThatCannotHandItsTextOverKeepsItInAFileAndSaysSo() async throws {
+    @Test func aPageThatCannotHandItsTextOverSavesTheTextHeldAndSaysSo() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item())
@@ -90,7 +90,29 @@ struct EditorSessionTests {
 
         #expect(!report.canProceed)
         #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
+        #expect(document.current?.body == "Typed text")
+        #expect(scratch.files.isEmpty)
+    }
+
+    @Test func aPageThatCannotHandItsTextOverKeepsTheTextHeldInAFileWhenItsSaveFails() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        document.answer = .failure
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        editor.bodyEdited("Typed text")
+        page.held = .failed("The page did not answer.")
+
+        let report = await unsaved.flushAll()
+
+        let reason = try #require(report.failures.first?.reason)
+        #expect(reason.contains("The page did not answer."))
         #expect(scratch.texts == ["Typed text"])
+        #expect(reason.contains(try #require(scratch.files.first).path))
     }
 
     // MARK: Saves that are not kept

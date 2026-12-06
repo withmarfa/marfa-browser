@@ -220,7 +220,13 @@ final class FakePage: EditorPageDriving {
         return generation
     }
 
-    func handOver() async -> PageHandOver { held }
+    /// How many times the session asked for the page's text.
+    private(set) var handOvers = 0
+
+    func handOver() async -> PageHandOver {
+        handOvers += 1
+        return held
+    }
 }
 
 /// A folder for rescued text that the test removes afterwards.

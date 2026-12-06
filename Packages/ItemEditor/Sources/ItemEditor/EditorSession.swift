@@ -256,7 +256,8 @@ public final class EditorSession {
         var outcomes: [EditorPart: FlushOutcome] = [:]
         for _ in 0..<Self.leavingPasses {
             for part in EditorPart.allCases { outcomes[part] = await flush(part, shown: false) }
-            guard EditorPart.allCases.contains(where: hasUnsentText) else { break }
+            // A page that could not hand its text over once is not asked again: each ask waits for it.
+            guard untold[.body] == nil, EditorPart.allCases.contains(where: hasUnsentText) else { break }
         }
         debounce?.cancel()
         for watcher in watchers { watcher.cancel() }
@@ -266,7 +267,7 @@ public final class EditorSession {
         for part in EditorPart.allCases {
             let failed = if case .failed = outcomes[part] { true } else { false }
             guard failed || hasUnsentText(part) else { continue }
-            _ = secured(part)
+            if isUnsaved(part) { _ = secured(part) }
             linger(part)
         }
     }
@@ -456,19 +457,28 @@ public final class EditorSession {
 
     /// Saves `part` now.
     ///
-    /// A failure counts as told only when `shown`, because only then does the person see it.
+    /// A failure counts as told only when `shown`, because only then does the person see it. When the page cannot hand
+    /// its text over, the body the session holds is still saved, and the flush fails, since the page may hold more.
     private func flush(_ part: EditorPart, shown: Bool) async -> FlushOutcome {
         guard opened else { return .nothingToSave }
+        var pageFailure: String?
         if part == .body, let page {
             switch await page.handOver() {
             case .nothing: break
             case .text(let text): if !same(text, body) { bodyEdited(text) }
-            case .failed(let reason):
-                let place = secured(.body) ? states[.body]?.file?.url : nil
-                if !shown { untold[.body] = reason }
-                return .failed(reason: reason + Self.whereKept(place))
+            case .failed(let reason): pageFailure = reason
             }
         }
+        let outcome = await keep(part, shown: shown)
+        guard let pageFailure else { return outcome }
+        if !shown { untold[.body] = pageFailure }
+        if case .failed(let reason) = outcome { return .failed(reason: pageFailure + " " + reason) }
+        let place = isUnsaved(.body) && secured(.body) ? states[.body]?.file?.url : nil
+        return .failed(reason: pageFailure + Self.whereKept(place))
+    }
+
+    /// Saves `part` now, and says whether its text is kept.
+    private func keep(_ part: EditorPart, shown: Bool) async -> FlushOutcome {
         let before = states[part, default: State()]
         let pending = part == .body && (!late.isEmpty || !unfiled.isEmpty)
         guard

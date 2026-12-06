@@ -165,7 +165,7 @@ struct EditorSessionLeavingTests {
         #expect(scratch.texts == ["Typed body"])
     }
 
-    @Test func aPageThatCannotHandItsTextOverWhileLeavingIsReportedOnTheNextQuit() async throws {
+    @Test func aPageThatCannotHandItsTextOverWhileLeavingSavesTheTextHeldAndIsReportedOnTheNextQuit() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item())
@@ -180,7 +180,9 @@ struct EditorSessionLeavingTests {
         await editor.stop()
         editor.detach(page)
 
-        #expect(scratch.texts == ["Typed text"])
+        #expect(document.current?.body == "Typed text", "The text the session already holds is saved.")
+        #expect(page.handOvers == 1, "Leaving asks a page that failed only once.")
+        #expect(scratch.files.isEmpty, "Saved text needs no file.")
         let report = await unsaved.flushAll()
         #expect(report.failures.map(\.name) == ["Text"])
         #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
