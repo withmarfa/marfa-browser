@@ -43,7 +43,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Spacing.step4) {
             HStack(spacing: Spacing.step8) {
                 lead.frame(width: PartSize.icon, height: PartSize.icon)
                 name

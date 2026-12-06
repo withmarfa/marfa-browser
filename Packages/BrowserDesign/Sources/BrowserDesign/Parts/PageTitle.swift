@@ -55,7 +55,7 @@ public struct PageTitle<Icon: View, Controls: View>: View {
                 }
             }
             Spacer(minLength: Spacing.step8)
-            HStack(spacing: 4) { controls }
+            HStack(spacing: Spacing.step4) { controls }
         }
         .foregroundStyle(DesignColor.text)
         .padding(.top, Spacing.step24)
