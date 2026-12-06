@@ -1,0 +1,260 @@
+import BrowserCore
+import Foundation
+import Marfa
+import Testing
+
+@testable import BrowserShell
+
+struct PlaceQueryTests {
+    @Test func aTypePlaceSelectsThatTypeAndIgnoresTheRowOfTypes() {
+        var narrowing = ListNarrowing()
+        narrowing.choose(type: "core.task")
+        let query = PlaceQuery.query(for: .type("core.note"), narrowing: narrowing)
+        #expect(query?.filters.types == ["core.note"])
+    }
+
+    @Test func theLibraryAndTheFeedFixTheirTierWhateverWasChosen() {
+        let narrowing = ListNarrowing(tier: .feed)
+        #expect(PlaceQuery.query(for: .library, narrowing: narrowing)?.filters.tier == .library)
+        #expect(PlaceQuery.query(for: .feed, narrowing: narrowing)?.filters.tier == .feed)
+        #expect(PlaceQuery.query(for: .allItems, narrowing: narrowing)?.filters.tier == .feed)
+    }
+
+    @Test func aTagPlaceListsItsTagFirstAndKeepsEachTagOnce() {
+        let narrowing = ListNarrowing(tags: ["b", "a"])
+        let query = PlaceQuery.query(for: .tag("a"), narrowing: narrowing)
+        #expect(query?.filters.tags == ["a", "b"])
+    }
+
+    @Test func aCollectionSelectsItsMembersByTheEdge() {
+        let query = PlaceQuery.query(for: .collection("c1"), narrowing: ListNarrowing())
+        #expect(query?.filters.filter == "edge[in-collection] eq \"c1\"")
+    }
+
+    @Test func aCollectionWithAnIDThatCannotBeQuotedListsNothingInsteadOfEverything() {
+        #expect(PlaceQuery.query(for: .collection("a\"b"), narrowing: ListNarrowing()) == nil)
+    }
+
+    @Test func archivedItemsAreAddedOnlyWhenAsked() {
+        #expect(PlaceQuery.query(for: .allItems, narrowing: ListNarrowing())?.filters.states == nil)
+        let shown = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing(showArchived: true))
+        #expect(shown?.filters.states == [.active, .archived])
+    }
+
+    @Test func theBinListsOnlyTrashedItems() {
+        #expect(PlaceQuery.query(for: .bin, narrowing: ListNarrowing())?.filters.states == [.trashed])
+    }
+
+    @Test func homeSearchAndYourMarfaAreNotLists() {
+        let narrowing = ListNarrowing()
+        #expect(PlaceQuery.query(for: .home, narrowing: narrowing) == nil)
+        #expect(PlaceQuery.query(for: .search("x"), narrowing: narrowing) == nil)
+        #expect(PlaceQuery.query(for: .yourMarfa(.overview), narrowing: narrowing) == nil)
+    }
+
+    @Test func aViewListsWhatItSelectsAndNeedsItsQuery() {
+        #expect(PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing()) == nil)
+        let selected = ItemQuery(filters: ListFilters(types: ["core.task"]))
+        #expect(PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: selected)?.filters.types == ["core.task"])
+    }
+
+    @Test func theSortFollowsTheChoice() {
+        let narrowing = ListNarrowing(sort: .edited, ascending: true)
+        let sort = PlaceQuery.query(for: .allItems, narrowing: narrowing)?.sort
+        #expect(sort == Sort(field: .updatedAt, direction: .ascending))
+    }
+
+    @Test func atMostTenTypesNarrowAList() {
+        var narrowing = ListNarrowing()
+        for index in 0..<ListNarrowing.mostTypes {
+            let added = narrowing.toggle(type: "t\(index)")
+            #expect(added)
+        }
+        let refused = narrowing.toggle(type: "extra")
+        #expect(!refused)
+        #expect(narrowing.types.count == ListNarrowing.mostTypes)
+        let removed = narrowing.toggle(type: "t0")
+        let added = narrowing.toggle(type: "extra")
+        #expect(removed && added)
+    }
+
+    @Test func itemsByIDAreCappedAtFiftyAndNeverEmpty() {
+        let ids = (0..<80).map { "i\($0)" }
+        let query = PlaceQuery.items(withIDs: ids)
+        #expect(query?.filters.filter?.components(separatedBy: ",").count == 50)
+        #expect(PlaceQuery.items(withIDs: []) == nil)
+        #expect(PlaceQuery.items(withIDs: ["a\"b"]) == nil)
+        #expect(PlaceQuery.item(withID: "x")?.filters.allStates == true)
+    }
+}
+
+struct ListSelectionTests {
+    private let rows = (0..<100).map { "i\($0)" }
+
+    @Test func selectionHoldsIDsSoRowsInsertedAboveDoNotMoveIt() {
+        var selection = ListSelection()
+        selection.select(only: "i10", at: 10)
+        var changed = ["new1", "new2", "new3"] + rows
+        #expect(selection.contains("i10"))
+        let index = selection.anchorIndex(count: changed.count) { changed.indices.contains($0) ? changed[$0] : nil }
+        #expect(index == 13)
+        changed.removeAll { $0 == "i10" }
+        #expect(selection.contains("i10"))
+        #expect(selection.anchorIndex(count: changed.count) { changed.indices.contains($0) ? changed[$0] : nil } == nil)
+    }
+
+    @Test func aRangeStartsFromTheItemClickedEvenAfterTheListShifted() {
+        var selection = ListSelection()
+        selection.select(only: "i10", at: 10)
+        let shifted = ["x", "y"] + rows
+        selection.extend(to: 15, count: shifted.count) { shifted.indices.contains($0) ? shifted[$0] : nil }
+        #expect(selection.ids == Set(shifted[12...15]))
+    }
+
+    @Test func aRangeWithNothingClickedSelectsOneRow() {
+        var selection = ListSelection()
+        selection.extend(to: 4, count: rows.count) { rows[$0] }
+        #expect(selection.ids == ["i4"])
+    }
+
+    @Test func toggleAddsAndRemoves() {
+        var selection = ListSelection()
+        selection.toggle("i1", at: 1)
+        selection.toggle("i2", at: 2)
+        selection.toggle("i1", at: 1)
+        #expect(selection.ids == ["i2"])
+    }
+
+    @Test func arrowsMoveByOneAndStopAtTheEnds() {
+        var selection = ListSelection()
+        let first = selection.move(by: 1, extending: false, count: 3, idAt: { rows[$0] })
+        let second = selection.move(by: 1, extending: false, count: 3, idAt: { rows[$0] })
+        let last = selection.move(by: 5, extending: false, count: 3, idAt: { rows[$0] })
+        #expect([first, second, last] == [0, 1, 2])
+        #expect(selection.ids == ["i2"])
+        let none = selection.move(by: 1, extending: true, count: 0, idAt: { _ in nil })
+        #expect(none == nil)
+    }
+
+    @Test func arrowUpWithNothingSelectedStartsAtTheLastRow() {
+        var selection = ListSelection()
+        let moved = selection.move(by: -1, extending: false, count: 3, idAt: { rows[$0] })
+        #expect(moved == 2)
+    }
+
+    @Test func extendingWithTheArrowKeepsTheAnchor() {
+        var selection = ListSelection()
+        selection.select(only: "i1", at: 1)
+        selection.move(by: 1, extending: true, count: 10, idAt: { rows[$0] })
+        selection.move(by: 1, extending: true, count: 10, idAt: { rows[$0] })
+        #expect(selection.ids == ["i1", "i2", "i3"])
+    }
+
+    @Test func selectAllNamesEveryRowOfAShortList() {
+        var selection = ListSelection()
+        selection.selectAll(count: 5, idAt: { rows[$0] })
+        #expect(selection.count == 5)
+    }
+
+    @Test func removingGoneItemsLeavesTheRest() {
+        var selection = ListSelection()
+        selection.select(only: "i1", at: 1)
+        selection.toggle("i2", at: 2)
+        selection.remove(["i2", "unknown"])
+        #expect(selection.ids == ["i1"])
+    }
+
+    @Test func locatingAnItemInAHugeListLooksOnlyNearWhereItWas() {
+        var asked = 0
+        let found = ListSelection.locate("i", near: 0, count: 50_000) { _ in
+            asked += 1
+            return nil
+        }
+        #expect(found == nil)
+        #expect(asked <= 2_100)
+    }
+}
+
+struct ListViewportTests {
+    @Test func theWindowIsTheVisibleRowsPlusAMarginBothWays() {
+        var viewport = ListViewport()
+        for index in 100...110 { viewport.appeared(index) }
+        #expect(viewport.window(count: 50_000) == (100 - ListViewport.margin)..<(111 + ListViewport.margin))
+    }
+
+    @Test func theWindowStaysInsideTheList() {
+        var viewport = ListViewport()
+        viewport.appeared(0)
+        viewport.appeared(1)
+        #expect(viewport.window(count: 2) == 0..<2)
+    }
+
+    @Test func rowsThatLeaveTheScreenLeaveTheWindow() {
+        var viewport = ListViewport()
+        viewport.appeared(500)
+        viewport.appeared(10)
+        viewport.disappeared(10)
+        #expect(viewport.window(count: 1_000)?.lowerBound == 500 - ListViewport.margin)
+    }
+
+    @Test func nothingVisibleAsksForNothing() {
+        #expect(ListViewport().window(count: 100) == nil)
+        var viewport = ListViewport()
+        viewport.appeared(3)
+        #expect(viewport.window(count: 0) == nil)
+    }
+}
+
+struct RowTextTests {
+    @Test func aRowWithNoNameIsUntitled() {
+        #expect(RowText.name(.make("1", title: "Plan")) == "Plan")
+        var row = ItemRow.make("2")
+        row.title = "  \n"
+        #expect(RowText.name(row) == "Untitled")
+        row.title = nil
+        #expect(RowText.name(row) == "Untitled")
+    }
+
+    @Test func aTypeNotReadYetIsNamedFromItsIdentifier() {
+        let names = TypeNames([TypeEntry(id: "core.note", label: "Note", plural: "Notes")])
+        #expect(names.label("core.note") == "Note")
+        #expect(names.label("core.web_page") == "Web page")
+        #expect(names.plural("acme.invoice") == "Invoice")
+    }
+
+    @Test func theDateFollowsTheSort() {
+        var row = ItemRow.make("1")
+        row.created = Date(timeIntervalSince1970: 1)
+        row.updated = Date(timeIntervalSince1970: 2)
+        row.occurred = Date(timeIntervalSince1970: 3)
+        #expect(RowText.date(of: row, sort: .created) == row.created)
+        #expect(RowText.date(of: row, sort: .edited) == row.updated)
+        #expect(RowText.date(of: row, sort: .date) == row.occurred)
+    }
+}
+
+struct ShellDatesTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        return calendar
+    }
+
+    private func date(_ text: String) -> Date {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: text)!
+    }
+
+    @Test func todayShowsTheTimeOn24Hours() {
+        let now = date("2026-12-06T18:00:00Z")
+        #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar) == "14:05")
+    }
+
+    @Test func yesterdayThisYearAndEarlierEachReadDifferently() {
+        let now = date("2026-12-06T18:00:00Z")
+        #expect(ShellDates.when(date("2026-12-05T09:00:00Z"), now: now, calendar: calendar) == "Yesterday")
+        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar) == "2 Mar")
+        #expect(ShellDates.when(date("2025-03-02T09:00:00Z"), now: now, calendar: calendar) == "2 Mar 2025")
+    }
+}

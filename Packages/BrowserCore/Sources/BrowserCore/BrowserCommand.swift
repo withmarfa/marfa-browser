@@ -69,7 +69,7 @@ extension BrowserCommand {
     public static let find = BrowserCommand(
         id: "find", title: "Find", defaultShortcut: CommandShortcut("f"), menu: .edit)
     public static let search = BrowserCommand(
-        id: "search", title: "Search Marfa", defaultShortcut: CommandShortcut("k"), menu: .go)
+        id: "search", title: "Search Marfa", defaultShortcut: CommandShortcut("f", [.command, .shift]), menu: .go)
     public static let openInNewWindow = BrowserCommand(
         id: "item.open-in-new-window", title: "Open in New Window",
         defaultShortcut: CommandShortcut("o", [.command, .option]), menu: .file)

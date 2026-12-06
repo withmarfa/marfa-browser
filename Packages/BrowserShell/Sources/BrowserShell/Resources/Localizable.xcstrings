@@ -1,0 +1,10 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "Library" : { "extractionState" : "manual", "localizations" : { "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "Library" } } } },
+    "Feed" : { "extractionState" : "manual", "localizations" : { "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "Feed" } } } },
+    "Untitled" : { "extractionState" : "manual", "localizations" : { "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "Untitled" } } } },
+    "Yesterday" : { "extractionState" : "manual", "localizations" : { "en-GB" : { "stringUnit" : { "state" : "translated", "value" : "Yesterday" } } } }
+  },
+  "version" : "1.0"
+}

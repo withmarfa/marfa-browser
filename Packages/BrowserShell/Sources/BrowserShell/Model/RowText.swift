@@ -1,0 +1,68 @@
+import BrowserCore
+import Foundation
+import Marfa
+
+/// The types the shell knows by name, so a row can say `Note` for `core.note`.
+struct TypeNames: Sendable {
+    private let entries: [String: TypeEntry]
+
+    init(_ types: [TypeEntry] = []) {
+        entries = Dictionary(types.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func entry(_ id: String) -> TypeEntry? { entries[id] }
+
+    /// The type's name in the singular.
+    ///
+    /// A type the shell has not read yet is named from its identifier, so a row never shows a blank.
+    func label(_ id: String) -> String {
+        entries[id]?.label ?? Self.name(fromIdentifier: id)
+    }
+
+    func plural(_ id: String) -> String {
+        entries[id]?.plural ?? Self.name(fromIdentifier: id)
+    }
+
+    func isFile(_ id: String) -> Bool { entries[id]?.isFile ?? false }
+
+    /// `core.web_page` as `Web page`.
+    static func name(fromIdentifier id: String) -> String {
+        let last = id.split(separator: ".").last.map(String.init) ?? id
+        let words = last.replacing("_", with: " ").replacing("-", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+}
+
+/// The words a row shows for an item.
+enum RowText {
+    /// The item's name, or `Untitled` when it has none.
+    static func name(_ row: ItemRow) -> String {
+        guard let title = row.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return String(localized: "Untitled", bundle: .module)
+        }
+        return title
+    }
+
+    static func tier(_ tier: Tier?) -> String? {
+        switch tier {
+        case .library: String(localized: "Library", bundle: .module)
+        case .feed: String(localized: "Feed", bundle: .module)
+        case nil: nil
+        }
+    }
+
+    /// The name of the source that wrote the item, or `nil` for an item that has none.
+    static func source(_ row: ItemRow) -> String? {
+        guard let name = row.sourceName, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// The date a list shows beside a name, which follows the order the list is in.
+    static func date(of row: ItemRow, sort: SortChoice) -> Date {
+        switch sort {
+        case .created: row.created
+        case .edited: row.updated
+        case .date: row.occurred
+        }
+    }
+}
