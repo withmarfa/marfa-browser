@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Marfa
 import MarfaAPI
@@ -7,10 +8,12 @@ import Testing
 
 private let instance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
 
-private func keyJSON(id: String = "k-1", label: String = "Reader", source: String = "reader") -> String {
+private func keyJSON(
+    id: String = "k-1", label: String = "Reader", source: String = "reader", types: String = "{}"
+) -> String {
     """
     {"id":"\(id)","label":"\(label)","source":"\(source)","sources":["\(source)"],"permissions":["instance.read"],
-     "oauth_client_id":null,"default_tier":"library","type_permissions":{},"extension_permissions":{},
+     "oauth_client_id":null,"default_tier":"library","type_permissions":\(types),"extension_permissions":{},
      "edge_permissions":{},"metadata_permissions":{},"profile_permissions":{},"enforcement_override":null,
      "created_at":"2026-12-01T10:00:00.000Z","expires_at":null,"last_used_at":null}
     """
@@ -35,19 +38,16 @@ struct KeysModelTests {
         keys.draft.label = "Reader"
         keys.draft.source = "reader"
         keys.draft.permissions = [.instanceRead]
-        #expect(await keys.make())
+        let shown = try #require(await keys.make())
 
-        #expect(keys.shown?.value == value)
+        #expect(shown.value == value)
         #expect(keys.draft.isEmpty)
         var dumped = ""
-        dump(keys.shown as Any, to: &dumped)
+        dump(shown, to: &dumped)
         #expect(!dumped.contains(value))
-        #expect(!"\(String(describing: keys.shown))\(String(reflecting: keys.shown as Any))".contains(value))
+        #expect(!"\(String(describing: shown))\(String(reflecting: shown))".contains(value))
 
-        keys.finishShowing()
-        #expect(keys.shown == nil)
         await keys.reload()
-        #expect(keys.shown == nil)
         var model = ""
         dump(keys, to: &model)
         #expect(!model.contains(value))
@@ -63,12 +63,11 @@ struct KeysModelTests {
         keys.draft.label = "Reader"
         keys.draft.source = "reader"
         keys.draft.permissions = [.instanceRead]
-        #expect(await keys.make() == false)
+        #expect(await keys.make() == nil)
 
         #expect(keys.draft.label == "Reader" && keys.draft.source == "reader")
         #expect(keys.draft.permissions == [.instanceRead])
         #expect(keys.hasUnsavedDraft)
-        #expect(keys.shown == nil)
         #expect(keys.problem?.message.isEmpty == false)
     }
 
@@ -93,8 +92,81 @@ struct KeysModelTests {
         keys.draft.label = "Reader"
         keys.draft.source = "reader"
         await keys.reload()
-        #expect(await keys.make() == false)
+        #expect(await keys.make() == nil)
         #expect(scripted.requests.isEmpty)
+    }
+
+    @Test func aNewKeyReachesWhatTheOwnerChose() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            request.method == "POST"
+                ? .ok(String(keyJSON(types: #"{"user.note":"write"}"#).dropLast()) + ",\"key\":\"mk_x\"}")
+                : .ok("{\"data\":[]}")
+        }
+        defer { scripted.stop() }
+        let keys = try model(scripted)
+        keys.draft.label = "Notes"
+        keys.draft.source = "notes"
+        keys.draft.reach.types = ["user.note": .write]
+        keys.draft.reach.edges = ["*": .read]
+        #expect(keys.canSubmitDraft)
+
+        #expect(await keys.make() != nil)
+
+        let sent = try #require(scripted.writes.first?.json)
+        #expect(sent["type_permissions"] as? [String: String] == ["user.note": "write"])
+        #expect(sent["edge_permissions"] as? [String: String] == ["*": "read"])
+        #expect(sent["metadata_permissions"] as? [String: String] == [:])
+        #expect(sent["permissions"] as? [String] == [])
+    }
+
+    @Test func aKeyThatWouldReachAndHoldNothingIsNotOffered() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[]}") }
+        defer { scripted.stop() }
+        let keys = try model(scripted)
+        keys.draft.label = "Nothing"
+        keys.draft.source = "nothing"
+        #expect(!keys.canSubmitDraft)
+        #expect(await keys.make() == nil)
+        #expect(scripted.writes.isEmpty)
+    }
+
+    @Test func aKeyIsNarrowedByWhatItReaches() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch request.method {
+            case "PATCH": .ok(keyJSON(types: #"{"user.note":"read"}"#))
+            default: .ok("{\"data\":[\(keyJSON(types: #"{"*":"write"}"#))]}")
+            }
+        }
+        defer { scripted.stop() }
+        let keys = try model(scripted)
+        await keys.reload()
+        let key = try #require(keys.keys.first)
+        var reach = KeyReach(key)
+        #expect(reach.types == ["*": .write])
+        reach.types = ["user.note": .read]
+
+        await keys.narrow(key, reach: reach)
+
+        let sent = try #require(scripted.writes.first?.json)
+        #expect(sent["narrow_only"] as? Bool == true)
+        #expect(sent["type_permissions"] as? [String: String] == ["user.note": "read"])
+        #expect(keys.keys.first?.typePermissions == ["user.note": .read])
+    }
+
+    @Test func aKeyTheOwnerIsChoosingStopsAQuitAndIsNotMadeBehindTheirBack() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[]}") }
+        defer { scripted.stop() }
+        let unsaved = UnsavedText()
+        let keys = KeysModel(
+            context: OwnerContext(server: try scripted.server(), grants: FixedGrants.everything, unsaved: unsaved))
+        keys.registerDrafts()
+        keys.draft.label = "Half made"
+
+        let report = await unsaved.flushAll()
+
+        #expect(!report.canProceed)
+        #expect(scripted.writes.isEmpty)
+        #expect(keys.draft.label == "Half made")
     }
 
     @Test func aNewKeyCanHoldOnlyWhatTheSignInHolds() async throws {

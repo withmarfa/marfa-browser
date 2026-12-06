@@ -5,8 +5,8 @@ import Observation
 
 /// A key's value, shown to the owner once.
 ///
-/// The value is held only until the owner has copied it and closed the sheet. It is never written to disk, never logged
-/// and never read back from the Marfa, which does not show it again.
+/// The model hands it to the caller and keeps no copy. It is never written to disk, never logged and never read back from
+/// the Marfa, which does not show it again.
 public struct ShownKeyValue: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let keyID: String
     public let label: String
@@ -15,6 +15,27 @@ public struct ShownKeyValue: Sendable, CustomStringConvertible, CustomDebugStrin
     public var description: String { "ShownKeyValue(keyID: \(keyID))" }
     public var debugDescription: String { description }
     public var customMirror: Mirror { Mirror(self, children: ["keyID": keyID]) }
+}
+
+/// What a key reaches: its access by item type, extension namespace, edge type, metadata and profile field.
+public struct KeyReach: Hashable, Sendable {
+    public var types: [String: AccessLevel] = [:]
+    public var extensions: [String: AccessLevel] = [:]
+    public var edges: [String: AccessLevel] = [:]
+    public var metadata: [String: AccessLevel] = [:]
+    public var profile: [String: AccessLevel] = [:]
+
+    public init() {}
+
+    public init(_ key: APIKey) {
+        types = key.typePermissions
+        extensions = key.extensionPermissions
+        edges = key.edgePermissions
+        metadata = key.metadataPermissions
+        profile = key.profilePermissions
+    }
+
+    public var isEmpty: Bool { self == KeyReach() }
 }
 
 /// What the owner has chosen for a new key and not yet made.
@@ -27,26 +48,30 @@ public struct NewKeyDraft: Hashable, Sendable {
     ///
     /// Empty means the key holds none of them.
     public var permissions: Set<KeyPermission> = []
+    /// What the key reaches. A family left empty reaches nothing in it.
+    public var reach = KeyReach()
     public var tier: KeyTier = .library
     public var expiresAt: Date?
 
     public init() {}
 
-    public var isEmpty: Bool { label.isEmpty && source.isEmpty && permissions.isEmpty && expiresAt == nil }
+    public var isEmpty: Bool { self == NewKeyDraft() }
 }
 
 /// The owner's keys: what they hold, what they reach, when they expire, and the one moment a new key's value is shown.
+///
+/// A new key holds exactly the permissions and reach the owner chose, and a key is narrowed by both. A key's value is
+/// handed to the caller to show once and never kept here.
 @MainActor @Observable
-public final class KeysModel {
+public final class KeysModel: OwnerDraftHolding {
     public private(set) var load: OwnerLoad = .notLoaded
     public private(set) var keys: [APIKey] = []
     /// Why the last change was not made.
     public private(set) var problem: OwnerFailure?
-    /// A key just made, until the owner has copied its value.
-    public private(set) var shown: ShownKeyValue?
     public var draft = NewKeyDraft()
 
     private let context: OwnerContext
+    private var slot = DraftSlot()
 
     public init(context: OwnerContext) {
         self.context = context
@@ -84,7 +109,6 @@ public final class KeysModel {
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
-            await context.askForMore(failure)
         }
     }
 
@@ -93,51 +117,72 @@ public final class KeysModel {
     /// Whether the owner has chosen anything for a key that is not made yet.
     public var hasUnsavedDraft: Bool { !draft.isEmpty }
 
+    public func registerDrafts() { slot.register("New key", holder: self, in: context) }
+
+    public func unregisterDrafts() { slot.unregister(from: context) }
+
+    /// A key is never made behind the owner's back, since its value would show to no one: before the app quits this
+    /// answers that the key is not made, so the owner makes it or lets it go.
+    public func saveDraft() async -> OwnerFailure? {
+        guard hasUnsavedDraft else { return nil }
+        return .rejected(String(localized: "The new key isn’t made yet. Make it or discard it first.", bundle: .module))
+    }
+
+    public func discardDraft() { draft = NewKeyDraft() }
+
+    /// Whether the draft names a key that can be made: a label and a source, and some permission or reach, since a key
+    /// that holds and reaches nothing does nothing.
     public var canSubmitDraft: Bool {
         canMake && !draft.label.trimmingCharacters(in: .whitespaces).isEmpty
             && !draft.source.trimmingCharacters(in: .whitespaces).isEmpty
+            && !(draft.permissions.isEmpty && draft.reach.isEmpty)
     }
 
-    /// Makes the key.
+    /// Makes the key with exactly the permissions and reach the owner chose, and answers its value for the caller to show
+    /// once.
     ///
-    /// On success its value is in ``shown`` until ``finishShowing()``; on a refusal the draft stays as typed.
+    /// The value is not kept here. On a refusal the draft stays as typed and it answers `nil`.
     @discardableResult
-    public func make() async -> Bool {
-        guard canSubmitDraft else { return false }
+    public func make() async -> ShownKeyValue? {
+        guard canSubmitDraft else { return nil }
         problem = nil
         let draft = draft
         let instance = context.instanceID
+        // Every family is named, so the key holds what the owner chose and nothing the maker holds besides.
         let new = NewAPIKey(
             label: draft.label.trimmingCharacters(in: .whitespaces),
             source: draft.source.trimmingCharacters(in: .whitespaces),
             permissions: draft.permissions.sorted { $0.rawValue < $1.rawValue }, defaultTier: draft.tier,
-            expiresAt: draft.expiresAt)
+            typePermissions: draft.reach.types, extensionPermissions: draft.reach.extensions,
+            edgePermissions: draft.reach.edges, metadataPermissions: draft.reach.metadata,
+            profilePermissions: draft.reach.profile, expiresAt: draft.expiresAt)
         switch await context.call({ server throws(MarfaError) in try await server.createKey(new, expecting: instance) })
         {
         case .success(let created):
             keys.insert(created.key, at: 0)
-            shown = ShownKeyValue(keyID: created.key.id, label: created.key.label, value: created.secret)
             self.draft = NewKeyDraft()
-            return true
+            return ShownKeyValue(keyID: created.key.id, label: created.key.label, value: created.secret)
         case .failure(let failure):
             problem = failure
             await context.askForMore(failure)
-            return false
+            return nil
         }
-    }
-
-    /// The owner has copied the value and closed the sheet.
-    ///
-    /// Nothing keeps it.
-    public func finishShowing() {
-        shown = nil
     }
 
     // MARK: Changing a key
 
-    /// Takes permissions away from a key, never adds any.
-    public func narrow(_ key: APIKey, to permissions: [KeyPermission]) async {
-        await change(key, APIKeyChanges(permissions: permissions, narrowOnly: true))
+    /// Takes permissions or reach away from a key, never adds any.
+    ///
+    /// `permissions` and `reach` are what the key keeps; a family left `nil` stays as it is. Start `reach` from
+    /// ``KeyReach/init(_:)`` so each entry the key denies is carried forward, which the Marfa needs to count the change as
+    /// a narrowing. A change that would widen the key is refused and leaves it as it was.
+    public func narrow(_ key: APIKey, permissions: [KeyPermission]? = nil, reach: KeyReach? = nil) async {
+        await change(
+            key,
+            APIKeyChanges(
+                permissions: permissions, typePermissions: reach?.types, extensionPermissions: reach?.extensions,
+                edgePermissions: reach?.edges, metadataPermissions: reach?.metadata, profilePermissions: reach?.profile,
+                narrowOnly: true))
     }
 
     public func rename(_ key: APIKey, to label: String) async {
@@ -159,7 +204,9 @@ public final class KeysModel {
         case .success(let updated):
             if let index = keys.firstIndex(where: { $0.id == key.id }) { keys[index] = updated }
         case .failure(let failure):
+            if failure.isGone { keys.removeAll { $0.id == key.id } }
             problem = failure
+            await context.askForMore(failure)
         }
     }
 
@@ -174,6 +221,7 @@ public final class KeysModel {
         case .failure(let failure):
             if failure.isGone { keys.removeAll { $0.id == key.id } }
             problem = failure
+            await context.askForMore(failure)
         }
     }
 }
