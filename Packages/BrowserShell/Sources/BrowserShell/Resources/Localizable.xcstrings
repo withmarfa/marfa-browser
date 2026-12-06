@@ -430,13 +430,24 @@
         }
       }
     },
-    "Delete?" : {
+    "Delete %lld items?" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete?"
+            "value" : "Delete %lld items?"
+          }
+        }
+      }
+    },
+    "Delete this item?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this item?"
           }
         }
       }
@@ -1299,13 +1310,134 @@
         }
       }
     },
-    "The items go to the Bin." : {
+    "%@ also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The items go to the Bin."
+            "value" : "%@ also go to the Bin."
+          }
+        }
+      }
+    },
+    "%@ also goes to the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ also goes to the Bin."
+          }
+        }
+      }
+    },
+    "%lld items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items"
+          }
+        }
+      }
+    },
+    "%lld other items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld other items"
+          }
+        }
+      }
+    },
+    "%lld other items also go to the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld other items also go to the Bin."
+          }
+        }
+      }
+    },
+    "1 item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 item"
+          }
+        }
+      }
+    },
+    "1 other item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 other item"
+          }
+        }
+      }
+    },
+    "1 other item also goes to the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 other item also goes to the Bin."
+          }
+        }
+      }
+    },
+    "Put Back brings back all of it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put Back brings back all of it."
+          }
+        }
+      }
+    },
+    "Up to %lld other items also go to the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %lld other items also go to the Bin."
+          }
+        }
+      }
+    },
+    "Your Marfa can’t be reached, so what goes to the Bin with these items can’t be shown." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa can’t be reached, so what goes to the Bin with these items can’t be shown."
+          }
+        }
+      }
+    },
+    "Your Marfa can’t be reached, so what goes to the Bin with this item can’t be shown." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa can’t be reached, so what goes to the Bin with this item can’t be shown."
           }
         }
       }
