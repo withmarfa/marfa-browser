@@ -35,6 +35,10 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     public var sort: SortChoice
     public var ascending: Bool
     public var showArchived: Bool
+    /// The filters beyond the types, the tier and the tags, from the filter editor.
+    public var conditions: [FilterCondition] = []
+    /// Whether an item needs to meet only one of ``conditions``, as opposed to all of them.
+    public var matchesAny = false
 
     public init(
         types: [String] = [], tier: TierChoice? = nil, tags: [String] = [], sort: SortChoice = .created,
@@ -68,7 +72,10 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     }
 
     /// Whether anything but the order narrows the list.
-    public var isNarrowed: Bool { !types.isEmpty || tier != nil || !tags.isEmpty }
+    public var isNarrowed: Bool { !types.isEmpty || hasFilters }
+
+    /// Whether the list is filtered by its tier, its tags or other conditions.
+    public var hasFilters: Bool { tier != nil || !tags.isEmpty || !conditions.isEmpty }
 
     /// The same order and archive choice with nothing narrowing, which is what a place starts with.
     public var cleared: ListNarrowing {
@@ -126,6 +133,9 @@ public enum PlaceQuery {
             filters.filter = member
         default: break
         }
+        if let conditions = FilterCondition.joined(narrowing.conditions, any: narrowing.matchesAny) {
+            filters.filter = filters.filter.map { "\($0) AND \(conditions)" } ?? conditions
+        }
         if !types.isEmpty { filters.types = Set(types) }
         filters.tier = tier
         filters.tags = tags.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
@@ -138,15 +148,11 @@ public enum PlaceQuery {
         return Sort(field: narrowing.sort.field, direction: narrowing.ascending ? .ascending : .descending)
     }
 
-    /// The query that selects the items with these IDs, or `nil` when none can be named.
-    ///
-    /// Marfa takes at most 50 IDs in one condition, and an ID with a character a condition cannot hold is left out.
-    public static func items(withIDs ids: [String], states: Set<ItemState>? = nil) -> ItemQuery? {
-        let usable = Array(ids.filter { FilterText.quoted($0) != nil }.prefix(50))
-        guard let list = FilterText.list(usable) else { return nil }
-        var filters = ListFilters(states: states, allStates: states == nil)
-        filters.filter = "id in \(list)"
-        return ItemQuery(filters: filters)
+    /// The query that selects one item only when it carries `tag`, in any state, or `nil` where the ID cannot be named.
+    public static func favourite(id: String, tag: String) -> ItemQuery? {
+        guard var query = item(withID: id) else { return nil }
+        query.filters.tags = [tag]
+        return query
     }
 
     /// The query that selects one item in any state, or `nil` where the ID cannot be named.

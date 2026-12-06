@@ -1,25 +1,33 @@
 import AppKit
 import BrowserCore
-import MarfaIcons
+import BrowserDesign
 import SwiftUI
 
 /// The same list as cards in a grid, drawn only for the cards on screen.
-struct GalleryView: View {
+struct GalleryView<Header: View>: View {
     let model: ShellModel
     let listing: any ItemListing
+    @ViewBuilder let header: Header
     @FocusState private var focused: Bool
 
-    private let columns = [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 12)]
+    private var columns: [GridItem] {
+        let column = GridItem(.flexible(), spacing: Spacing.pageMargin, alignment: .top)
+        return Array(repeating: column, count: PartSize.galleryColumns)
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(0..<listing.count, id: \.self) { index in
-                        CardSlot(model: model, listing: listing, index: index).id(index)
+                PageColumn {
+                    header
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.pageMargin) {
+                        ForEach(0..<listing.count, id: \.self) { index in
+                            CardSlot(model: model, listing: listing, index: index).id(index)
+                        }
                     }
+                    .padding(.horizontal, Spacing.textEdge)
                 }
-                .padding(14)
+                .padding(.bottom, Spacing.step48)
             }
             .focusable()
             .focused($focused)
@@ -38,6 +46,7 @@ struct GalleryView: View {
     }
 }
 
+/// One card's place in the grid: the card once it is read, and a blank preview until then.
 private struct CardSlot: View {
     let model: ShellModel
     let listing: any ItemListing
@@ -46,9 +55,9 @@ private struct CardSlot: View {
     var body: some View {
         Group {
             if let row = listing.row(at: index) {
-                ItemCard(model: model, row: row, index: index)
+                ShellCard(model: model, row: row, index: index, selectable: true)
             } else {
-                Color.clear.frame(height: ItemCard.height)
+                Color.clear.aspectRatio(PartSize.cardRatio, contentMode: .fit)
             }
         }
         .onAppear { model.rowAppeared(index) }
@@ -56,47 +65,43 @@ private struct CardSlot: View {
     }
 }
 
-/// An item as a card: its type's icon, its name, and its type and when it changed.
-private struct ItemCard: View {
-    static let height: CGFloat = 124
-
+/// An item as a card: its type's badge, its name, and where it came from and when.
+///
+/// A card in a list selects on a click and opens on a double click; a card on Home opens on a click.
+struct ShellCard: View {
     let model: ShellModel
     let row: ItemRow
-    let index: Int
+    let index: Int?
+    let selectable: Bool
 
     var body: some View {
-        let selected = model.selection.contains(row.id)
-        VStack(alignment: .leading, spacing: 6) {
-            TypeIcon(id: model.types.first { $0.id == row.type }?.icon)
-                .font(.title)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-            Text(verbatim: RowText.name(row)).lineLimit(2).font(.body)
-            Text(
-                verbatim:
-                    "\(model.typeNames.label(row.type)), \(ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+        let selected = selectable && model.selection.contains(row.id)
+        ItemCard(
+            Text(verbatim: RowText.name(row)), fill: model.typeNames.family(row.type).fill, isSelected: selected
+        ) {
+            EmptyView()
+        } icon: {
+            ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)
+        } meta: {
+            if let source = RowText.source(row) { Text(verbatim: source) }
+            Text(verbatim: ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 10).fill(
-                selected ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08))
-        )
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            model.click(index, command: false, shift: false)
-            model.openRow(at: index)
-        }
+        .contentShape(.rect)
+        .onTapGesture(count: 2) { open() }
         .onTapGesture {
+            guard selectable, let index else { return open() }
             let flags = NSApp.currentEvent?.modifierFlags ?? []
             model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
         }
-        .contextMenu { RowMenu(model: model, row: row, index: index) }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .contextMenu { RowMenu(model: model, row: row, index: index ?? 0) }
+    }
+
+    private func open() {
+        if selectable, let index {
+            model.click(index, command: false, shift: false)
+            model.openRow(at: index)
+        } else {
+            model.open(row.id)
+        }
     }
 }

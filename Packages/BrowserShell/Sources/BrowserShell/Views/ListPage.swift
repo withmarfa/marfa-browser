@@ -1,252 +1,461 @@
 import BrowserCore
+import BrowserDesign
 import Marfa
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// The page of a place that is a list: the narrowing row, the rows or cards, and the bar of actions.
+/// The page of a place that is a list: its title or tabs, its filters, the rows or cards, and the selection bar.
 struct ListPage: View {
     let model: ShellModel
+    @State private var filtersShown = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            if model.listing != nil {
-                NarrowingBar(model: model)
-                Divider()
+        Group {
+            if let listing = model.listing {
+                ListContent(model: model, listing: listing, filtersShown: $filtersShown)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            content
         }
-        .overlay(alignment: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             if !model.selection.isEmpty, model.listing != nil {
-                ActionsBar(model: model).padding(.bottom, 14)
+                ListSelectionBar(model: model)
+                    .padding(.bottom, Spacing.step16)
+                    .frame(maxWidth: .infinity)
             }
         }
-    }
-
-    @ViewBuilder private var content: some View {
-        if let listing = model.listing {
-            ListContent(model: model, listing: listing)
-        } else {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        .onChange(of: model.place) { filtersShown = false }
     }
 }
 
-/// The list, or what stands in its place while it is empty, filling, loading or failed.
+/// The list, or what stands in its place while it is empty, loading or failed.
 private struct ListContent: View {
     let model: ShellModel
     let listing: any ItemListing
+    @Binding var filtersShown: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            if listing.completeness != .complete { FillingBanner(listing: listing) }
-            if let error = listing.error, listing.count == 0 {
-                ContentUnavailableView {
-                    Label(Words.couldNotReadList, systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: Words.reason(error))
-                } actions: {
-                    Button(Words.tryAgain) { Task { await listing.refresh() } }
-                }
-            } else if listing.count == 0 {
+        if listing.count > 0 {
+            switch model.display {
+            case .list: ItemListView(model: model, listing: listing) { header }
+            case .gallery: GalleryView(model: model, listing: listing) { header }
+            }
+        } else {
+            VStack(spacing: 0) {
+                PageColumn { header }
                 emptyState
-            } else {
-                switch model.display {
-                case .list: ItemListView(model: model, listing: listing)
-                case .gallery: GalleryView(model: model, listing: listing)
-                }
             }
         }
+    }
+
+    private var header: some View {
+        ListHeader(model: model, listing: listing, filtersShown: $filtersShown)
     }
 
     @ViewBuilder private var emptyState: some View {
-        if listing.isLoading || listing.completeness == .partial {
-            ProgressView(Words.reading).frame(maxWidth: .infinity, maxHeight: .infinity)
+        if let error = listing.error {
+            EmptyState(
+                Text(Words.couldNotReadList), detail: Text(verbatim: Words.reason(error)),
+                actionTitle: Text(DesignWords.tryAgain), onAction: { Task { await listing.refresh() } })
+        } else if listing.isLoading || listing.completeness == .partial {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.narrowing.isNarrowed {
-            ContentUnavailableView {
-                Label(Words.nothingMatches, systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text(Words.nothingMatchesHint)
-            } actions: {
-                Button(Words.clearNarrowing) { model.setNarrowing(model.narrowing.cleared) }
-            }
+            EmptyState(
+                Text(Words.nothingMatches), detail: Text(Words.nothingMatchesHint),
+                actionTitle: Text(Words.clearNarrowing), onAction: { model.setNarrowing(model.narrowing.cleared) })
+        } else if model.place == .bin {
+            EmptyState(Text(Words.emptyPlace(.bin)))
         } else {
-            ContentUnavailableView {
-                Label(Words.emptyPlace(model.place), systemImage: "tray")
-            } description: {
-                Text(Words.emptyPlaceHint)
-            }
+            EmptyState(
+                Text(DesignWords.emptyListTitle), detail: Text(DesignWords.emptyListDetail),
+                actionTitle: Text(DesignWords.newItem), onAction: { Task { await model.newItem() } })
         }
     }
 }
 
-/// Says that the list is still being filled, or that the copy is out of date.
-private struct FillingBanner: View {
+/// What tops a list: its title or its tabs, then its filters while they show.
+struct ListHeader: View {
+    let model: ShellModel
     let listing: any ItemListing
+    @Binding var filtersShown: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            if listing.completeness == .partial { ProgressView().controlSize(.small) }
-            Text(listing.completeness == .partial ? Words.stillFilling : Words.outOfDate)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(.quinary)
-    }
-}
-
-/// What an empty Marfa shows: where things come from, and a way to start.
-struct EmptyMarfaView: View {
-    let model: ShellModel
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(Words.emptyMarfa, systemImage: "tray")
-        } description: {
-            Text(Words.emptyMarfaHint)
-        } actions: {
-            Button(Words.newItem) { Task { await model.newItem() } }
+        VStack(alignment: .leading, spacing: 0) {
+            top
+            if showsFilters { ListFilterRow(model: model) }
         }
     }
-}
 
-/// The type row, the tier and the tags the list can be narrowed by.
-struct NarrowingBar: View {
-    let model: ShellModel
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    if showsTypes {
-                        TypeChip(title: Words.all, selected: model.narrowing.types.isEmpty) {
-                            var changed = model.narrowing
-                            changed.choose(type: nil)
-                            model.setNarrowing(changed)
-                        }
-                        ForEach(model.types) { type in
-                            TypeChip(title: type.plural, selected: model.narrowing.types.contains(type.id)) {
-                                var changed = model.narrowing
-                                if !changed.toggle(type: type.id) { model.showNotice(Words.mostTypes) }
-                                model.setNarrowing(changed)
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            if showsTier {
-                Picker(Words.tier, selection: tier) {
-                    Text(Words.bothTiers).tag(TierChoice?.none)
-                    Text(Words.library).tag(TierChoice?.some(.library))
-                    Text(Words.feed).tag(TierChoice?.some(.feed))
-                }
-                .labelsHidden()
-                .fixedSize()
-            }
-            if !model.tags.isEmpty { tagMenu }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+    private var canFilter: Bool {
+        if case .view = model.place { return false }
+        return model.place != .bin
     }
 
-    private var showsTypes: Bool {
-        if case .type = model.place { return false }
-        return true
-    }
+    private var showsFilters: Bool { canFilter && (filtersShown || model.narrowing.hasFilters) }
 
-    private var showsTier: Bool {
+    private var count: Text { Text(listing.count, format: .number) }
+
+    private func toggleFilters() { filtersShown = !showsFilters }
+
+    @ViewBuilder private var top: some View {
         switch model.place {
-        case .allItems, .type, .tag, .collection, .bin: true
-        default: false
+        case .allItems:
+            TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
+        case .library, .feed, .tag:
+            PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count)
+            TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
+        case .view:
+            ViewRow(model: model, listing: listing)
+        case .bin:
+            PageTitle(Text(DesignWords.bin), count: count) {
+                if listing.count > 0 {
+                    CommandButton(.emptyBin, .plain, isSmall: true, minimumWidth: 0) { model.requestEmptyBin() }
+                }
+            }
+        case .collection(let id):
+            CollectionHeading(
+                Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""), count: count,
+                isFavourite: model.isFavourite(id), filterIsOn: showsFilters,
+                onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
+                onFavourite: {
+                    let isFavourite = model.isFavourite(id)
+                    Task {
+                        await model.apply(
+                            isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag),
+                            to: [id])
+                    }
+                },
+                onFilter: toggleFilters,
+                icon: {
+                    ItemTypeIcon(type: BarPlace.collectionType, names: model.typeNames, size: PartSize.titleIcon)
+                },
+                menu: {
+                    Button(DesignWords.copyLink.text) {
+                        if let link = model.shareLink(of: id) { Pasteboard.copy(link.absoluteString) }
+                    }
+                    Button(DesignWords.moveToBin.text, role: .destructive) { model.requestDelete([id]) }
+                })
+        default:
+            PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count) {
+                if canFilter { IconButton(.filter, .filter, isOn: showsFilters, action: toggleFilters) }
+            }
+        }
+    }
+}
+
+/// The type tabs above a list: All, then each type, with the types that do not fit behind More.
+private struct TypeRow: View {
+    static let shownTypes = 6
+    static let all = "all"
+
+    let model: ShellModel
+    let listing: any ItemListing
+    let filterIsOn: Bool
+    let onFilter: @MainActor () -> Void
+
+    var body: some View {
+        let types = model.types.filter { $0.id != BarPlace.collectionType }
+        let shown = Array(types.prefix(Self.shownTypes))
+        let more = Array(types.dropFirst(Self.shownTypes))
+        let tabs =
+            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: isAll ? listing.count : nil)]
+            + shown.map {
+                TypeTab(id: $0.id, name: $0.plural, count: selection.wrappedValue == $0.id ? listing.count : nil)
+            }
+        if more.isEmpty {
+            TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
+        } else {
+            TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter) {
+                ForEach(more) { type in
+                    Button(type.plural) { selection.wrappedValue = type.id }
+                }
+            }
         }
     }
 
-    private var tier: Binding<TierChoice?> {
+    private var isAll: Bool { model.narrowing.types.isEmpty }
+
+    private var selection: Binding<String> {
         Binding(
-            get: { model.narrowing.tier },
-            set: {
+            get: { model.narrowing.types.first ?? Self.all },
+            set: { chosen in
                 var changed = model.narrowing
-                changed.tier = $0
+                changed.choose(type: chosen == Self.all ? nil : chosen)
                 model.setNarrowing(changed)
             })
     }
-
-    private var tagMenu: some View {
-        Menu {
-            ForEach(model.tags) { tag in
-                Toggle(
-                    tag.name,
-                    isOn: Binding(
-                        get: { model.narrowing.tags.contains(tag.name) },
-                        set: { on in
-                            var changed = model.narrowing
-                            changed.tags.removeAll { $0 == tag.name }
-                            if on { changed.tags.append(tag.name) }
-                            model.setNarrowing(changed)
-                        }))
-            }
-        } label: {
-            Label(Words.tags, systemImage: "tag")
-        }
-        .menuStyle(.button)
-        .fixedSize()
-    }
 }
 
-/// One type in the type row.
-struct TypeChip: View {
-    let title: String
-    let selected: Bool
-    let action: () -> Void
+/// The saved views as tabs, the one shown first among them.
+private struct ViewRow: View {
+    static let shownViews = 6
+
+    let model: ShellModel
+    let listing: any ItemListing
 
     var body: some View {
-        Button(action: action) { Text(verbatim: title) }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .tint(selected ? .accentColor : nil)
-            .accessibilityAddTraits(selected ? .isSelected : [])
+        let views = model.savedViews
+        let shown = Array(views.prefix(Self.shownViews))
+        let more = Array(views.dropFirst(Self.shownViews))
+        let tabs = shown.map {
+            TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing.count : nil)
+        }
+        if more.isEmpty {
+            TypeTabs(tabs, selection: selection)
+        } else {
+            TypeTabs(tabs, selection: selection, moreName: .moreViews) {
+                ForEach(more) { view in
+                    Button(view.title) { selection.wrappedValue = view.id }
+                }
+            }
+        }
+    }
+
+    private var selection: Binding<String> {
+        Binding(
+            get: {
+                if case .view(let id) = model.place { return id }
+                return ""
+            },
+            set: { model.go(to: .view($0)) })
     }
 }
 
-/// The bar of actions on the selected items.
-struct ActionsBar: View {
+/// The list's filters as tokens, with + to open the filter editor.
+private struct ListFilterRow: View {
+    let model: ShellModel
+    @State private var draft: FilterDraft?
+
+    var body: some View {
+        let narrowing = model.narrowing
+        FilterRow(onAdd: { draft = FilterDraft(model.narrowing) }) {
+            if let tier = narrowing.tier {
+                FilterToken(value: Text(verbatim: RowText.tier(tier.tier) ?? "")) {
+                    var changed = model.narrowing
+                    changed.tier = nil
+                    model.setNarrowing(changed)
+                }
+            }
+            ForEach(narrowing.tags, id: \.self) { tag in
+                FilterToken(label: Text(DesignWords.filterTagged), value: Text(verbatim: tag)) {
+                    var changed = model.narrowing
+                    changed.tags.removeAll { $0 == tag }
+                    model.setNarrowing(changed)
+                }
+            }
+            ForEach(narrowing.conditions) { condition in
+                FilterToken(
+                    label: Text(verbatim: Words.filterField(condition.field)),
+                    value: Text(verbatim: FilterValues.name(condition, model: model))
+                ) {
+                    var changed = model.narrowing
+                    changed.conditions.removeAll { $0.id == condition.id }
+                    if changed.conditions.count < 2 { changed.matchesAny = false }
+                    model.setNarrowing(changed)
+                }
+            }
+        }
+        .popover(item: $draft.asIdentified, arrowEdge: .bottom) { _ in
+            ListFilterEditor(model: model, draft: Binding($draft) ?? .constant(FilterDraft(model.narrowing)))
+        }
+    }
+}
+
+extension Optional where Wrapped == FilterDraft {
+    /// The draft as a value a popover can be shown for.
+    fileprivate var asIdentified: IdentifiedDraft? {
+        get { map(IdentifiedDraft.init) }
+        set { self = newValue?.draft }
+    }
+}
+
+/// A draft with an identity, for the popover that edits it.
+private struct IdentifiedDraft: Identifiable {
+    var draft: FilterDraft
+    var id: Int { 0 }
+}
+
+/// The values a filter's field can take, and their names.
+@MainActor
+enum FilterValues {
+    static func choices(_ field: FilterCondition.Field, model: ShellModel) -> [(value: String, name: String)] {
+        switch field {
+        case .tier: TierChoice.allCases.map { ($0.rawValue, RowText.tier($0.tier) ?? $0.rawValue) }
+        case .tag: model.tags.map { ($0.name, $0.name) }
+        case .type: model.types.map { ($0.id, $0.plural) }
+        }
+    }
+
+    static func name(_ condition: FilterCondition, model: ShellModel) -> String {
+        let named = choices(condition.field, model: model).first { $0.value == condition.value }?.name
+        return named ?? condition.value
+    }
+}
+
+/// The filter editor behind a list's +: all or any of up to ten conditions, applied as they change.
+extension FilterDraft {
+    /// Whether a changed value is typed into a field, not picked from a menu, so it waits for a pause before it applies.
+    @MainActor
+    func typesFreely(since previous: FilterDraft, model: ShellModel) -> Bool {
+        conditions.contains { condition in
+            previous.conditions.first { $0.id == condition.id }?.value != condition.value
+                && FilterValues.choices(condition.field, model: model).isEmpty
+        }
+    }
+}
+
+private struct ListFilterEditor: View {
+    let model: ShellModel
+    @Binding var draft: FilterDraft
+    @State private var typing: Task<Void, Never>?
+
+    var body: some View {
+        FilterEditor(
+            match: match, conditions: draft.conditions,
+            onAdd: { draft.add() }, onRemove: { draft.remove($0) }
+        ) { condition in
+            FilterConditionRow(
+                field: field(condition.id), how: operation(condition.id),
+                operators: condition.field.canBeNegated ? [.is, .isNot] : [.is]
+            ) {
+                ForEach(FilterCondition.Field.allCases, id: \.self) { field in
+                    Text(verbatim: Words.filterField(field)).tag(field)
+                }
+            } value: {
+                value(condition)
+            }
+        }
+        .onChange(of: draft) { previous, draft in
+            typing?.cancel()
+            if draft.isTyping(since: previous), draft.typesFreely(since: previous, model: model) {
+                typing = Task {
+                    try? await Task.sleep(for: Self.typingPause)
+                    guard !Task.isCancelled else { return }
+                    apply(draft)
+                }
+            } else {
+                apply(draft)
+            }
+        }
+        .onSubmit {
+            typing?.cancel()
+            apply(draft)
+        }
+        .onDisappear {
+            typing?.cancel()
+            apply(draft)
+        }
+    }
+
+    /// How long a typed value rests before the list asks Marfa for it.
+    private static let typingPause = Duration.milliseconds(500)
+
+    private func apply(_ draft: FilterDraft) {
+        let applied = draft.applied(to: model.narrowing)
+        if applied != model.narrowing { model.setNarrowing(applied) }
+    }
+
+    @ViewBuilder private func value(_ condition: FilterCondition) -> some View {
+        let choices = FilterValues.choices(condition.field, model: model)
+        if choices.isEmpty {
+            BoxedTextField(Text(Words.filterValue), text: text(condition.id))
+        } else {
+            PopUp(Text(Words.filterValue), selection: text(condition.id), width: .full) {
+                if condition.value.isEmpty { Text(DesignWords.choose).tag("") }
+                ForEach(choices, id: \.value) { choice in
+                    Text(verbatim: choice.name).tag(choice.value)
+                }
+            }
+        }
+    }
+
+    private var match: Binding<FilterMatch> {
+        Binding(get: { draft.matchesAny ? .any : .all }, set: { draft.matchesAny = $0 == .any })
+    }
+
+    private func index(_ id: FilterCondition.ID) -> Int? { draft.conditions.firstIndex { $0.id == id } }
+
+    private func field(_ id: FilterCondition.ID) -> Binding<FilterCondition.Field> {
+        Binding(
+            get: { index(id).map { draft.conditions[$0].field } ?? .tag },
+            set: { field in
+                guard let index = index(id) else { return }
+                draft.conditions[index] = FilterCondition(id: id, field: field, value: "")
+            })
+    }
+
+    private func operation(_ id: FilterCondition.ID) -> Binding<BrowserDesign.FilterOperator> {
+        Binding(
+            get: { index(id).map { draft.conditions[$0].isNegated ? .isNot : .is } ?? .is },
+            set: { operation in
+                guard let index = index(id) else { return }
+                let condition = draft.conditions[index]
+                draft.conditions[index] = FilterCondition(
+                    id: id, field: condition.field, isNegated: operation == .isNot, value: condition.value)
+            })
+    }
+
+    private func text(_ id: FilterCondition.ID) -> Binding<String> {
+        Binding(
+            get: { index(id).map { draft.conditions[$0].value } ?? "" },
+            set: { value in
+                guard let index = index(id) else { return }
+                draft.conditions[index].value = value
+            })
+    }
+}
+
+/// The bar of actions on the selected items, floating low on the list.
+struct ListSelectionBar: View {
     let model: ShellModel
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(Words.selected(model.selection.count)).font(.callout).monospacedDigit()
-            Divider().frame(height: 16)
-            if model.place == .bin {
-                bar(.putBack, "arrow.uturn.backward")
-                bar(.moveToBin, "trash", title: Words.deleteForGood)
-            } else {
-                bar(.keepInLibrary, "books.vertical")
-                bar(.moveToFeed, "dot.radiowaves.left.and.right")
-                bar(.archive, "archivebox")
-                bar(.addTag, "tag")
-                bar(.moveToBin, "trash")
-            }
-            Divider().frame(height: 16)
-            Button(Words.clearSelection, systemImage: "xmark") { model.selection.clear() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(radius: 6, y: 2)
+        SelectionBar(count: model.selection.count, actions: actions) { model.selection.clear() }
     }
 
-    private func bar(_ command: BrowserCommand, _ symbol: String, title: String? = nil) -> some View {
-        Button(title ?? command.title, systemImage: symbol) { model.perform(command) }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .disabled(!model.isEnabled(command))
-            .help(title ?? command.title)
+    private var actions: [SelectionAction] {
+        if model.place == .bin {
+            return [
+                SelectionAction(.restore, symbol: .undo, showsWord: true) { model.perform(.putBack) },
+                SelectionAction(.delete, symbol: .bin, isDestructive: true) { model.perform(.moveToBin) },
+            ]
+        }
+        return [
+            SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) { model.perform(.keepInLibrary) },
+            SelectionAction(.addTagCommand, symbol: .tag) { model.perform(.addTag) },
+            SelectionAction(.moveToFeed, symbol: .feed) { model.perform(.moveToFeed) },
+            SelectionAction(.archive, symbol: .archive) { model.perform(.archive) },
+            SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) { model.perform(.moveToBin) },
+        ]
+    }
+}
+
+/// What an empty Marfa shows: the ways things arrive.
+struct EmptyMarfaView: View {
+    let model: ShellModel
+    @State private var choosingFiles = false
+
+    var body: some View {
+        EmptyMarfa(
+            Text(DesignWords.emptyMarfaTitle), detail: Text(DesignWords.emptyMarfaDetail),
+            ways: [
+                ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
+                    choosingFiles = true
+                },
+                ArrivalWay(.emptyMarfaPlugin, symbol: .plugin, detail: Text(verbatim: Words.wayPlugin)) {
+                    model.go(to: .yourMarfa(.plugins))
+                },
+                ArrivalWay(.emptyMarfaAgent, symbol: .gallery, detail: Text(verbatim: Words.wayAgent)) {
+                    model.go(to: .yourMarfa(.appsAndKeys))
+                },
+            ]
+        )
+        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {
+            result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            Task { await model.addFiles(urls) }
+        }
     }
 }

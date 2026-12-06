@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import QuickLook
 import SwiftUI
 
@@ -13,14 +14,14 @@ struct ShellWindow: View {
     var body: some View {
         NavigationSplitView(columnVisibility: columns) {
             SidebarView(model: model)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
+                .navigationSplitViewColumnWidth(PartSize.sidebar)
         } detail: {
             PageView(model: model, homeAttention: homeAttention)
                 .navigationTitle(WindowTitle.text(for: model))
                 .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
                 .toolbar { ShellToolbar(model: model) }
         }
-        .searchable(text: $searchText, placement: .toolbar, prompt: Words.searchPrompt)
+        .searchable(text: $searchText, placement: .toolbar, prompt: Text(DesignWords.search))
         .searchFocused($searchFocused)
         .onSubmit(of: .search) { model.go(to: .search(searchText)) }
         .onChange(of: searchText) { _, text in
@@ -43,9 +44,10 @@ struct ShellWindow: View {
         .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
             DeleteProgressSheet(model: model)
         }
-        .confirmationDialog(
+        .alert(
             Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
         ) { confirmation in
+            Button(Words.cancel, role: .cancel) {}
             Button(Words.confirmButton(confirmation.kind), role: .destructive) {
                 Task { await model.confirm(confirmation) }
             }
@@ -96,7 +98,7 @@ struct DeleteProgressSheet: View {
 
     var body: some View {
         let progress = model.deleteProgress ?? .init(stage: .reading, done: 0, total: 1)
-        VStack(alignment: .trailing, spacing: 16) {
+        VStack(alignment: .trailing, spacing: Spacing.step16) {
             ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
                 Text(Words.deleteProgressTitle(progress.stage))
             } currentValueLabel: {
@@ -105,8 +107,8 @@ struct DeleteProgressSheet: View {
             Button(Words.cancel, role: .cancel) { model.cancelDelete() }
                 .keyboardShortcut(.cancelAction)
         }
-        .padding(20)
-        .frame(width: 360)
+        .padding(Spacing.step24)
+        .frame(width: PartSize.emptyDetail)
         .interactiveDismissDisabled()
         .onAppear { model.progressSheetAppeared() }
     }

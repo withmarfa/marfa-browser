@@ -140,7 +140,10 @@ Writing section of Apple's Human Interface Guidelines.
 - **What Settings sets:** the `windowTint`, `interfaceStyle` and `typeIconStyle` environment values.
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
-`swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`.
+`swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the browser
+window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
+`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The bar and the
+search field are the system's, so they are not drawn.
 
 ## Sign-in
 

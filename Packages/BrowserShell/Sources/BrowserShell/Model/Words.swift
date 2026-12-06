@@ -41,7 +41,7 @@ enum Words {
     static var commandList: String { String(localized: "Command List", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
     static var properties: String { String(localized: "Properties", bundle: .module) }
-    static var searchPrompt: String { String(localized: "Search Marfa", bundle: .module) }
+    static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
     static var dismiss: String { String(localized: "Dismiss", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }
 
@@ -58,8 +58,6 @@ enum Words {
 
     // MARK: Selection and actions
     static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
-    static var deleteForGood: String { String(localized: "Delete for Good", bundle: .module) }
-    static var putBack: String { String(localized: "Put Back", bundle: .module) }
     static var addTag: String { String(localized: "Add Tag", bundle: .module) }
     static var tagName: String { String(localized: "Tag name", bundle: .module) }
     static var undoArchive: String { String(localized: "Undo", bundle: .module) }
@@ -68,6 +66,12 @@ enum Words {
 
     static func selected(_ count: Int) -> String {
         String(localized: "\(count) selected", bundle: .module)
+    }
+
+    static func itemCount(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "1 item", bundle: .module)
+            : String(localized: "\(count.formatted()) items", bundle: .module)
     }
 
     static func addTagTitle(count: Int) -> String {
@@ -81,8 +85,8 @@ enum Words {
         switch action {
         case .setTier(.library):
             return one
-                ? String(localized: "Kept in the Library.", bundle: .module)
-                : String(localized: "\(count) items kept in the Library.", bundle: .module)
+                ? String(localized: "Moved to the Library.", bundle: .module)
+                : String(localized: "\(count) items moved to the Library.", bundle: .module)
         case .setTier(.feed):
             return one
                 ? String(localized: "Moved to the Feed.", bundle: .module)
@@ -101,8 +105,8 @@ enum Words {
                 : String(localized: "\(count) items moved to the Bin.", bundle: .module)
         case .restore:
             return one
-                ? String(localized: "Put back.", bundle: .module)
-                : String(localized: "\(count) items put back.", bundle: .module)
+                ? String(localized: "Restored.", bundle: .module)
+                : String(localized: "\(count) items restored.", bundle: .module)
         case .addTag(let name):
             return one
                 ? String(localized: "Tagged \(name).", bundle: .module)
@@ -116,8 +120,8 @@ enum Words {
 
     static func purged(count: Int) -> String {
         count == 1
-            ? String(localized: "Deleted for good.", bundle: .module)
-            : String(localized: "\(count) items deleted for good.", bundle: .module)
+            ? String(localized: "Deleted permanently.", bundle: .module)
+            : String(localized: "\(count) items deleted permanently.", bundle: .module)
     }
 
     static func failure(_ reason: String, count: Int, of total: Int?) -> String {
@@ -146,7 +150,10 @@ enum Words {
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
         switch confirmation?.kind {
         case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
-        case .purge: String(localized: "Delete for good?", bundle: .module)
+        case .purge:
+            (confirmation?.ids.count ?? 1) == 1
+                ? String(localized: "Delete this item permanently?", bundle: .module)
+                : String(localized: "Delete \(confirmation?.ids.count ?? 0) items permanently?", bundle: .module)
         case .moveToBin, nil:
             (confirmation?.ids.count ?? 1) == 1
                 ? String(localized: "Delete this item?", bundle: .module)
@@ -157,7 +164,7 @@ enum Words {
     static func confirmButton(_ kind: ShellModel.Confirmation.Kind) -> String {
         switch kind {
         case .emptyBin: String(localized: "Empty Bin", bundle: .module)
-        case .purge: String(localized: "Delete for Good", bundle: .module)
+        case .purge: String(localized: "Delete", bundle: .module)
         case .moveToBin: String(localized: "Delete", bundle: .module)
         }
     }
@@ -165,19 +172,19 @@ enum Words {
     static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
         case .emptyBin:
-            String(localized: "Everything in the Bin is deleted for good. This cannot be undone.", bundle: .module)
+            String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
         case .purge:
             [
                 confirmation.ids.count == 1
-                    ? String(localized: "The item is deleted for good.", bundle: .module)
-                    : String(localized: "\(confirmation.ids.count) items are deleted for good.", bundle: .module),
+                    ? String(localized: "The item is deleted permanently.", bundle: .module)
+                    : String(localized: "\(confirmation.ids.count) items are deleted permanently.", bundle: .module),
                 refusedNote(confirmation.purge?.refused ?? []),
-                String(localized: "This cannot be undone.", bundle: .module),
+                String(localized: "You can’t undo this.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .moveToBin:
             [
                 deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Put Back brings back all of it.", bundle: .module),
+                String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
     }
@@ -241,6 +248,57 @@ enum Words {
         return parts.formatted(.list(type: .and))
     }
 
+    // MARK: Lists
+    static var today: String { String(localized: "Today", bundle: .module) }
+    static var yesterday: String { String(localized: "Yesterday", bundle: .module) }
+    static var earlier: String { String(localized: "Earlier", bundle: .module) }
+    static var source: String { String(localized: "Source", bundle: .module) }
+    static var collections: String { String(localized: "Collections", bundle: .module) }
+    static var allCollections: String { String(localized: "All Collections", bundle: .module) }
+    static var filterValue: String { String(localized: "Value", bundle: .module) }
+
+    /// The heading over the rows of one day in a list grouped by day: `Tuesday 1 December` for a day of the week before.
+    static func dayHeading(_ group: DayGroup) -> String {
+        switch group {
+        case .today: today
+        case .yesterday: yesterday
+        case .earlier: earlier
+        case .day(let date): date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        }
+    }
+
+    /// The label over a column, and its name in the Columns menu.
+    static func columnName(_ column: ListColumn) -> String {
+        switch column {
+        case .type: typeGroup
+        case .source: source
+        case .tier: tier
+        }
+    }
+
+    /// The label over the column of dates, which follows the order the list is in.
+    static func dateColumn(_ sort: SortChoice) -> String {
+        switch sort {
+        case .created: created
+        case .edited: edited
+        case .date: date
+        }
+    }
+
+    /// The name of a field in the filter editor.
+    static func filterField(_ field: FilterCondition.Field) -> String {
+        switch field {
+        case .tier: tier
+        case .tag: String(localized: "Tag", bundle: .module)
+        case .type: typeGroup
+        }
+    }
+
+    // MARK: Sync status
+    static var offline: String { String(localized: "Offline", bundle: .module) }
+    static var notSyncing: String { String(localized: "Not Syncing", bundle: .module) }
+    static var signInAgain: String { String(localized: "Sign In Again", bundle: .module) }
+
     // MARK: States
     static var reading: String { String(localized: "Reading…", bundle: .module) }
     static var tryAgain: String { String(localized: "Try Again", bundle: .module) }
@@ -250,6 +308,13 @@ enum Words {
     }
     static var outOfDate: String {
         String(localized: "This list may be out of date. It updates when your Marfa is reached.", bundle: .module)
+    }
+    static var wayAddFiles: String {
+        String(localized: "Pictures, PDFs, recordings, anything on this Mac.", bundle: .module)
+    }
+    static var wayPlugin: String { String(localized: "Readwise, Raindrop.io, RSS, Todoist and more.", bundle: .module) }
+    static var wayAgent: String {
+        String(localized: "Claude, ChatGPT and others, with what you approve.", bundle: .module)
     }
     static var emptyMarfa: String { String(localized: "Nothing in this Marfa yet", bundle: .module) }
     static var emptyMarfaHint: String {
@@ -296,6 +361,7 @@ enum Words {
         String(localized: "It was deleted somewhere else, so there is nothing to show here.", bundle: .module)
     }
     static var itemInBin: String { String(localized: "This item is in the Bin.", bundle: .module) }
+    static var putBack: String { String(localized: "Restore", bundle: .module) }
     static var closeItem: String { String(localized: "Close", bundle: .module) }
     static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }
 

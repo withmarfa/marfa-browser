@@ -43,7 +43,7 @@ extension BrowserCommand {
         id: "item.copy-link", title: String(localized: "Copy Link to Item", bundle: .module),
         defaultShortcut: CommandShortcut("c", [.command, .option]), menu: .file)
     public static let keepInLibrary = BrowserCommand(
-        id: "item.keep", title: String(localized: "Keep in Library", bundle: .module),
+        id: "item.keep", title: String(localized: "Move to Library", bundle: .module),
         defaultShortcut: CommandShortcut("l", [.command, .option]), menu: .file)
     public static let moveToFeed = BrowserCommand(
         id: "item.move-to-feed", title: String(localized: "Move to Feed", bundle: .module),
@@ -61,7 +61,7 @@ extension BrowserCommand {
         id: "item.delete", title: String(localized: "Delete", bundle: .module),
         defaultShortcut: CommandShortcut("\u{7F}"), menu: .file)
     public static let putBack = BrowserCommand(
-        id: "item.put-back", title: String(localized: "Put Back", bundle: .module),
+        id: "item.put-back", title: String(localized: "Restore", bundle: .module),
         defaultShortcut: CommandShortcut("\u{7F}", [.command, .option]), menu: .file)
     public static let selectAllItems = BrowserCommand(
         id: "list.select-all", title: String(localized: "Select All Items", bundle: .module), menu: .none)

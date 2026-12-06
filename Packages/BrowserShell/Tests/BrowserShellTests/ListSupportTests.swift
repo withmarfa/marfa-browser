@@ -103,13 +103,9 @@ struct PlaceQueryTests {
         #expect(removed && added)
     }
 
-    @Test func itemsByIDAreCappedAtFiftyAndNeverEmpty() {
-        let ids = (0..<80).map { "i\($0)" }
-        let query = PlaceQuery.items(withIDs: ids)
-        #expect(query?.filters.filter?.components(separatedBy: ",").count == 50)
-        #expect(PlaceQuery.items(withIDs: []) == nil)
-        #expect(PlaceQuery.items(withIDs: ["a\"b"]) == nil)
+    @Test func oneItemIsSelectedInAnyState() {
         #expect(PlaceQuery.item(withID: "x")?.filters.allStates == true)
+        #expect(PlaceQuery.item(withID: "a\"b") == nil)
     }
 }
 

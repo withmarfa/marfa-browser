@@ -1,0 +1,210 @@
+import AppKit
+import BrowserCore
+import SwiftUI
+import Testing
+
+import enum Marfa.ItemState
+import enum Marfa.Tier
+
+@testable import BrowserShell
+
+/// Draws each page of the shell with made-up items to a picture, with no window on the screen, so a page can be put
+/// beside its design from the command line.
+///
+/// It runs only when `BROWSER_SHELL_RENDER_DIR` names a folder to write to:
+///
+///     BROWSER_SHELL_RENDER_DIR=/tmp/shell swift test --disable-keychain --filter ShellRenderTests
+///
+/// Each page is drawn at the size of a 1440 by 900 window under its bar. The bar itself, the window's search field and
+/// the glass are the system's, and are checked in the app.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"] != nil))
+@MainActor struct ShellRenderTests {
+    static let size = NSSize(width: 1440, height: 848)
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsEveryPage(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+
+        try await draw("K01-Home", at: .home, folder: folder, name: name, colorScheme: colorScheme)
+        try await draw("K02-Items", at: .allItems, folder: folder, name: name, colorScheme: colorScheme)
+        try await draw("K02c-Items-Columns", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
+            $0.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
+        }
+        try await draw("K02-Items-Filtered", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
+            var narrowing = $0.narrowing
+            narrowing.tags = ["lisbon"]
+            narrowing.tier = .feed
+            $0.setNarrowing(narrowing)
+        }
+        try await draw("K03-Gallery", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
+            $0.display = .gallery
+            $0.selection.select(only: "a2", at: 2)
+        }
+        try await draw("K13-View", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme)
+        try await draw(
+            "K14-Collections", at: .type(BarPlace.collectionType), folder: folder, name: name,
+            colorScheme: colorScheme)
+        try await draw("K15-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme) {
+            $0.selection.select(only: "t1", at: 1)
+        }
+        try await draw(
+            "A09-Empty-Home", at: .home, world: [], folder: folder, name: name, colorScheme: colorScheme)
+        try await draw("N7-Empty-List", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    private func draw(
+        _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
+        colorScheme: ColorScheme, change: (ShellModel) -> Void = { _ in }
+    ) async throws {
+        let rig = RenderRig(world: world, place: place)
+        await rig.model.loadCatalog()
+        rig.model.sync()
+        change(rig.model)
+        if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+        try write(
+            PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }),
+            to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme)
+    }
+
+    private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
+        let host = NSHostingView(
+            rootView: view.frame(width: Self.size.width, height: Self.size.height)
+                .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
+                .environment(\.locale, Locale(identifier: "en_GB")))
+        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        host.frame = NSRect(origin: .zero, size: Self.size)
+        // A window that is never ordered onto the screen, so that the system's own controls draw.
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+    }
+}
+
+/// The made-up Marfa the pages are drawn from.
+@MainActor
+enum RenderWorld {
+    static let now = Date()
+
+    static func at(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3_600) }
+
+    static let types = [
+        TypeEntry(id: "core.note", label: "Note", plural: "Notes", icon: "lucide:file"),
+        TypeEntry(id: "core.file", label: "File", plural: "Files", icon: "lucide:file-image", isFile: true),
+        TypeEntry(id: "core.bookmark", label: "Bookmark", plural: "Bookmarks", icon: "lucide:bookmark"),
+        TypeEntry(id: "core.highlight", label: "Highlight", plural: "Highlights", icon: "lucide:highlighter"),
+        TypeEntry(id: "core.task", label: "Task", plural: "Tasks", icon: "lucide:square-check"),
+        TypeEntry(id: "core.collection", label: "Collection", plural: "Collections", icon: "lucide:layers"),
+    ]
+
+    static let rows: [ItemRow] = [
+        row("a0", "Packing list for Lisbon", "core.note", .library, "Marfa Browser", 0.5),
+        row("a1", "beach.png", "core.file", .library, "Lisbon folder", 0.7),
+        row(
+            "a2", "Chinati Foundation: 100 untitled works in mill aluminum", "core.bookmark", .feed, "Raindrop.io",
+            1.2),
+        row("a3", "Excerpt from The Death and Life of Great American Cities", "core.highlight", .feed, "Readwise", 2),
+        row("a4", "Book flights to Lisbon", "core.task", .feed, "Todoist", 2.5),
+        row("a5", "Rows lose their selection after a sync", "core.note", .library, "Claude Code", 30),
+        row("a6", "Miso aubergine with sesame rice", "core.note", .library, "ChatGPT", 32),
+        row("a7", "Household budget 2026", "core.note", .library, "Marfa Browser", 34),
+        row("a8", "azulejos.jpg", "core.file", .library, "Lisbon folder", 36),
+        row("a9", "Why small tools last", "core.bookmark", .feed, "RSS", 80),
+        row("c1", "Reading list", "core.collection", .library, nil, 90, children: 14),
+        row("c2", "Lisbon trip", "core.collection", .library, nil, 100, children: 9),
+        row("t0", "Old meeting notes", "core.note", .library, nil, 200, state: .trashed),
+        row("t1", "screenshot 2026-11-02.png", "core.file", .feed, nil, 300, state: .trashed),
+    ]
+
+    static func row(
+        _ id: String, _ title: String, _ type: String, _ tier: Tier, _ source: String?, _ hours: Double,
+        state: ItemState = .active, children: Int? = nil
+    ) -> ItemRow {
+        ItemRow(
+            id: id, title: title, type: type, tier: tier, state: state, sourceName: source, created: at(hours),
+            updated: at(hours), occurred: at(hours), childCount: children)
+    }
+
+    /// The rows a query selects, from what the made-up items carry.
+    static func select(_ query: ItemQuery, from world: [ItemRow]) -> [ItemRow] {
+        let filters = query.filters
+        let states = filters.states ?? [.active]
+        return world.filter { row in
+            guard states.contains(row.state) else { return false }
+            if let tier = filters.tier, row.tier != tier { return false }
+            if let types = filters.types, !types.contains(row.type) { return false }
+            let tags = filters.tags
+            if !tags.isEmpty {
+                return tags.allSatisfy { $0 == ShellModel.favouriteTag || $0 == "lisbon" }
+                    && (tags.contains(ShellModel.favouriteTag) ? ["a0", "c1", "a6", "a7"].contains(row.id) : true)
+                    && (tags.contains("lisbon") ? row.title?.contains("Lisbon") == true : true)
+            }
+            if let filter = filters.filter, filter.hasPrefix("id ") { return filter.contains("\"\(row.id)\"") }
+            return true
+        }
+    }
+
+    static var notices: some View {
+        EmptyView()
+    }
+}
+
+/// A source over the made-up items.
+@MainActor
+final class RenderSource: ItemListingSource {
+    let world: [ItemRow]
+
+    init(world: [ItemRow]) { self.world = world }
+
+    func listing(for query: ItemQuery) -> any ItemListing {
+        FakeListing(query: query, rows: RenderWorld.select(query, from: world))
+    }
+}
+
+/// A backend with the made-up types and one saved view.
+@MainActor
+final class RenderBackend: ShellBackend {
+    let base = FakeBackend()
+    var instanceID: String { "render" }
+
+    func types() async -> [TypeEntry] { RenderWorld.types }
+    func views() async -> [NamedItem] {
+        [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
+    }
+    func query(forView id: String) async -> ItemQuery? { ItemQuery() }
+    func tags() async -> [TagUse] { [TagUse(name: "lisbon", count: 4)] }
+    func webURL(of itemID: String) -> URL? { nil }
+    func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult { BatchResult() }
+    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
+        try await base.deletePreview(of: ids, progress: progress)
+    }
+    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
+    func purgePlan(of ids: [String]) async -> PurgePlan { await base.purgePlan(of: ids) }
+    func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
+    func emptyBin() async -> BatchResult { BatchResult() }
+    func createItem(type: String, tier: Tier) async throws -> String { "" }
+    func addFile(_ file: URL) async throws -> String { "" }
+    func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
+    func fileCopy(of itemID: String) async throws -> URL? { nil }
+}
+
+/// The model over the made-up Marfa.
+@MainActor
+struct RenderRig {
+    let model: ShellModel
+
+    init(world: [ItemRow], place: Place) {
+        let defaults = UserDefaults(suiteName: "shell-render-\(UUID().uuidString)") ?? .standard
+        let services = BrowserServices(
+            listings: RenderSource(world: world), documents: NoDocuments(), unsavedText: UnsavedText(),
+            navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
+            commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
+            shortcut: { $0.defaultShortcut })
+        model = ShellModel(services: services, backend: RenderBackend(), defaults: defaults)
+    }
+}

@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Testing
 
@@ -304,50 +305,42 @@ struct HistoryTests {
 }
 
 @MainActor
-struct RecentItemsTests {
-    @Test func recentItemsAreKeptPerInstanceAndSurviveARelaunch() {
-        let defaults = UserDefaults(suiteName: "recent-\(UUID().uuidString)") ?? .standard
-        var first = RecentItems(instanceID: "one", defaults: defaults)
-        first.opened("a")
-        first.opened("b")
-        first.opened("a")
-        #expect(first.ids == ["a", "b"])
-
-        #expect(RecentItems(instanceID: "one", defaults: defaults).ids == ["a", "b"])
-        #expect(RecentItems(instanceID: "two", defaults: defaults).ids.isEmpty)
-    }
-
-    @Test func theListIsCappedAndForgetsWhatIsGone() {
-        let defaults = UserDefaults(suiteName: "recent-\(UUID().uuidString)") ?? .standard
-        var recents = RecentItems(instanceID: "one", defaults: defaults)
-        for index in 0..<(RecentItems.limit + 5) { recents.opened("i\(index)") }
-        #expect(recents.ids.count == RecentItems.limit)
-        #expect(recents.ids.first == "i\(RecentItems.limit + 4)")
-        recents.forget(["i10"])
-        #expect(!recents.ids.contains("i10"))
-        #expect(RecentItems(instanceID: "one", defaults: defaults).ids == recents.ids)
-    }
-
-    @Test func anItemThatNoLongerExistsIsSkippedAndThenForgotten() {
-        let defaults = UserDefaults(suiteName: "recent-\(UUID().uuidString)") ?? .standard
-        var seed = RecentItems(instanceID: "instance-a", defaults: defaults)
-        seed.opened("gone")
-        seed.opened("kept")
-
-        let rig = Rig(world: [.make("kept")], place: .home, defaults: defaults)
+struct HomeAndFavouritesTests {
+    @Test func homeReadsOnlyTheFirstFavourites() throws {
+        let rig = Rig(place: .home)
+        rig.source.longList = nil
         rig.model.sync()
-        #expect(rig.model.recentRows.map(\.id) == ["kept"])
-        rig.model.pruneRecents()
-        #expect(rig.model.recents.ids == ["kept"])
-        #expect(RecentItems(instanceID: "instance-a", defaults: defaults).ids == ["kept"])
+        let favourites = try #require(rig.model.favourites as? FakeListing)
+        favourites.fixedCount = 5_000
+        #expect(rig.model.homeFavouriteCount == PartSize.homeFavourites)
+        favourites.fixedCount = 3
+        #expect(rig.model.homeFavouriteCount == 3)
     }
 
-    @Test func opeingAnItemPutsItFirstOnHome() {
-        let rig = Rig(world: [.make("a"), .make("b")])
+    @Test func aMenuAsksWhetherOneItemIsAFavouriteWithoutReadingTheFavourites() throws {
+        let world = [ItemRow.make("a"), ItemRow.make("b")]
+        let rig = Rig(world: world)
+        rig.source.tagged = [ShellModel.favouriteTag: ["a"]]
         rig.model.sync()
-        rig.model.open("a")
-        rig.model.open("b")
-        #expect(rig.model.recents.ids == ["b", "a"])
+        let favourites = try #require(rig.model.favourites as? FakeListing)
+        favourites.completeness = .partial
+        favourites.rows = []
+
+        #expect(rig.model.isFavourite("a"))
+        #expect(!rig.model.isFavourite("b"))
+        #expect(favourites.rowReads.isEmpty)
+        let asked = rig.source.made.filter { $0.query.filters.filter == "id eq \"a\"" }
+        #expect(asked.count == 1)
+        #expect(asked.first?.query.filters.tags == [ShellModel.favouriteTag])
+    }
+
+    @Test func theAnswerFollowsATagChange() throws {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        #expect(!rig.model.isFavourite("a"))
+        let probe = try #require(rig.source.made.last { $0.query.filters.filter == "id eq \"a\"" })
+        probe.rows = [.make("a")]
+        #expect(rig.model.isFavourite("a"))
     }
 
     @Test func theDisplayChoiceIsKeptPerInstance() {

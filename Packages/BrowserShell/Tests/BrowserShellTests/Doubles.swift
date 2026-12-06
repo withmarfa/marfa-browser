@@ -71,6 +71,8 @@ final class FakeSource: ItemListingSource {
     var world: [ItemRow] = []
     /// A count to give the listing of the list shown, for a test of a long list.
     var longList: Int?
+    /// The IDs each tag is on, which a query that names tags selects from.
+    var tagged: [String: Set<String>] = [:]
 
     func listing(for query: ItemQuery) -> any ItemListing {
         let listing = FakeListing(query: query, rows: rows(for: query))
@@ -87,7 +89,10 @@ final class FakeSource: ItemListingSource {
             let states = query.filters.states ?? [.active]
             return world.filter { states.contains($0.state) }
         }
-        return world.filter { filter.contains("\"\($0.id)\"") }
+        let tags = query.filters.tags
+        return world.filter { row in
+            filter.contains("\"\(row.id)\"") && tags.allSatisfy { tagged[$0]?.contains(row.id) == true }
+        }
     }
 
     /// The listing the shell made for the item with this ID.

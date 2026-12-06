@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 import Observation
@@ -48,6 +49,8 @@ public final class ShellModel {
         didSet { defaults.set(display.rawValue, forKey: Self.displayKey(instanceID)) }
     }
     var selection = ListSelection()
+    /// How the lists lay out their rows.
+    private(set) var layout: ListLayout
     @ObservationIgnored private var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
 
@@ -58,8 +61,15 @@ public final class ShellModel {
 
     // Home.
     private(set) var favourites: (any ItemListing)?
-    private(set) var recents: RecentItems
-    private var recentListing: (any ItemListing)?
+    /// The newest items of the Library, for Home's cards.
+    private(set) var homeLibrary: (any ItemListing)?
+    /// The newest items of the Feed, for Home's list.
+    private(set) var homeFeed: (any ItemListing)?
+    /// The collection the page shows, read for its name.
+    private(set) var placeItem: (any ItemListing)?
+    /// One listing per item a menu asked about, each selecting that item only when it is a favourite.
+    @ObservationIgnored private var favouriteProbes: [String: any ItemListing] = [:]
+    @ObservationIgnored private var probeOrder: [String] = []
 
     // Search.
     private(set) var searchHits: [FoundItem] = []
@@ -68,7 +78,10 @@ public final class ShellModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
     // Panels and prompts.
-    var sidebarVisible = true
+    /// Whether the sidebar shows.
+    ///
+    /// The bar's places do its work, so it starts hidden.
+    var sidebarVisible = false
     var infoPanelShown = false
     var commandListShown = false
     var tagPromptShown = false
@@ -99,7 +112,7 @@ public final class ShellModel {
     @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
     @ObservationIgnored private var viewQueries: [String: ItemQuery] = [:]
     @ObservationIgnored private var syncedPlace: Place?
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     let instanceID: String
 
     /// How far a delete that takes more than one request to the server has got.
@@ -143,8 +156,14 @@ public final class ShellModel {
             for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
         display =
             defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
-        recents = RecentItems(instanceID: backend.instanceID, defaults: defaults)
+        layout = ListLayout.read(backend.instanceID, from: defaults)
+        favourites = PlaceQuery.query(for: .tag(Self.favouriteTag), narrowing: ListNarrowing()).map {
+            services.listings.listing(for: $0)
+        }
     }
+
+    /// The tag that makes an item a favourite.
+    static let favouriteTag = "favorite"
 
     static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
 
@@ -188,7 +207,7 @@ public final class ShellModel {
 
     // MARK: Keeping the page in step with navigation
 
-    /// Brings the listings, the open item and the recents in step with where the navigation is.
+    /// Brings the listings and the open item in step with where the navigation is.
     ///
     /// The window calls it when the place, the open item or an open request changes. It does the same work however
     /// often it is called.
@@ -206,6 +225,11 @@ public final class ShellModel {
             infoPanelShown = false
             if case .search(let text) = place { search(text) } else { cancelSearch() }
             syncHome(place == .home)
+            if case .collection(let id) = place {
+                placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
+            } else {
+                placeItem = nil
+            }
         }
         updateListing()
 
@@ -213,10 +237,6 @@ public final class ShellModel {
         if watcher?.itemID != openID {
             watcher = openID.map { ItemWatcher(itemID: $0, source: services.listings) }
             infoPanelShown = false
-            if let openID {
-                recents.opened(openID)
-                syncHome(place == .home)
-            }
         }
     }
 
@@ -252,36 +272,47 @@ public final class ShellModel {
     /// Reads the lists Home shows, which only Home needs.
     private func syncHome(_ atHome: Bool) {
         guard atHome else {
-            favourites = nil
-            recentListing = nil
+            homeLibrary = nil
+            homeFeed = nil
             return
         }
-        if favourites == nil,
-            let query = PlaceQuery.query(for: .tag("favorite"), narrowing: ListNarrowing())
-        {
-            favourites = services.listings.listing(for: query)
+        if homeLibrary == nil, let query = PlaceQuery.query(for: .library, narrowing: ListNarrowing()) {
+            homeLibrary = services.listings.listing(for: query)
         }
-        recentListing = PlaceQuery.items(withIDs: recents.ids, states: [.active, .archived]).map {
-            services.listings.listing(for: $0)
+        if homeFeed == nil, let query = PlaceQuery.query(for: .feed, narrowing: ListNarrowing()) {
+            homeFeed = services.listings.listing(for: query)
         }
     }
 
-    /// The recent items that still exist, newest first, read against the Marfa.
+    /// How many favourites Home shows, which is as many as it has up to ``PartSize/homeFavourites``.
+    var homeFavouriteCount: Int { min(favourites?.count ?? 0, PartSize.homeFavourites) }
+
+    /// Whether the item is a favourite, which a menu reads to offer Add to Favourites or Remove from Favourites.
     ///
-    /// An item that no longer exists is skipped, and forgotten once the copy is whole and still does not hold it.
-    var recentRows: [ItemRow] {
-        guard let recentListing else { return [] }
-        let found = (0..<recentListing.count).compactMap { recentListing.row(at: $0) }
-        return recents.ordered(found)
+    /// Favourites are the items tagged `favorite`. This asks about the one item, so it reads no part of the list of
+    /// favourites and stays right while that list is still filling.
+    func isFavourite(_ id: String) -> Bool {
+        if let probe = favouriteProbes[id] { return probe.count > 0 }
+        guard let query = PlaceQuery.favourite(id: id, tag: Self.favouriteTag) else { return false }
+        let probe = services.listings.listing(for: query)
+        favouriteProbes[id] = probe
+        probeOrder.append(id)
+        if probeOrder.count > Self.mostProbes {
+            favouriteProbes[probeOrder.removeFirst()] = nil
+        }
+        return probe.count > 0
     }
 
-    /// Forgets the recent items the copy no longer holds.
-    ///
-    /// Does nothing until the copy is whole.
-    func pruneRecents() {
-        guard let recentListing, recentListing.completeness == .complete, !recentListing.isLoading else { return }
-        let found = Set((0..<recentListing.count).compactMap { recentListing.id(at: $0) })
-        recents.forget(recents.ids.filter { !found.contains($0) })
+    /// The most items a menu has asked about that are kept current at once.
+    private static let mostProbes = 20
+
+    // MARK: Layout
+
+    /// Keeps how the Marfa's lists are laid out.
+    func setLayout(_ layout: ListLayout) {
+        guard layout != self.layout else { return }
+        self.layout = layout
+        layout.write(instanceID, to: defaults)
     }
 
     // MARK: Narrowing
@@ -351,7 +382,6 @@ public final class ShellModel {
         switch opening ?? services.preferences.itemOpening {
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
-            recents.opened(id)
         case .fullPane, .besideList:
             navigation.show(item: id)
             sync()
