@@ -30,12 +30,11 @@ public struct FlushReport: Hashable, Sendable {
         self.failures = failures
     }
 
-    /// Whether every field kept its text, so the app may quit, close a window or sign out.
+    /// Whether every field kept its text, so the app may quit or sign out.
     public var canProceed: Bool { failures.isEmpty }
 }
 
-/// The app-wide list of text fields that write Marfa data, so the app can save them all before it quits, closes a
-/// window or signs out.
+/// The app-wide list of text fields that write Marfa data, so the app can save them all before it quits or signs out.
 ///
 /// Every text field that writes to Marfa registers when it appears and unregisters when it goes. A field that is
 /// missing from this list loses its text on quit, so a field never writes without registering.
@@ -92,7 +91,7 @@ public final class UnsavedText {
 
     /// Asks the fields of `registrations` that are still registered to save, all at once, as ``flushAll()`` does.
     ///
-    /// A window flushes only the fields in it before it closes.
+    /// An editor that has closed flushes only the fields it left registered, to tell the person at once.
     public func flush(_ registrations: [Registration]) async -> FlushReport {
         let asked = Set(registrations.map(\.id))
         return await flush(entries.filter { asked.contains($0.key) })

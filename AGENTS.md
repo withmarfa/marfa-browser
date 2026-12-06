@@ -91,8 +91,8 @@ a dependency between two feature packages. When a package needs something from a
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
   that editor's earlier file for the field, and that file is removed once the field's text is saved. A notice names the
   file that holds its text now, never one that was removed. A flush answers "kept" only when a file holds exactly the
-  text as it is now and the person has been told, which only a flush whose report the person sees (a quit, a window
-  closing, a sign-out) does.
+  text as it is now and the person has been told, which only a flush whose report the person sees (a quit, a sign-out,
+  or the report after an editor closes) does.
 - Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent. Flushing one field
   never cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
   already holds is still saved. Text that could not be saved goes to a file, and its field stays registered with
@@ -101,13 +101,19 @@ a dependency between two feature packages. When a package needs something from a
   that names the file closes with the editor. A stopped session sends nothing: it no longer hears of newer versions, so
   a save from it could write over text saved since. A move to another item that is cancelled while the editor leaves
   makes no editor, and stops none that a newer move made.
-- A window that holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it
-  cannot be kept. The guard stands in front of SwiftUI's own window delegate, steps in front of a delegate SwiftUI sets
-  again, and asks that delegate whether the window may close only once the text is kept. SwiftUI's
-  `dismissalConfirmationDialog` decides at the moment of the close, and only its cancel action keeps the window open, so
-  waiting for a save with it would put a dialog in front of every close made within the save pause, which the guard
-  answers by saving. A window closed in code without asking its delegate still stops its editors, which keep their text
-  as leaving an item does.
+- Every window close goes ahead, and never waits for a save: SwiftUI cannot make a close wait for async work. When the
+  editor's pane goes, such as when its window closes, the editor saves as it does when leaving an item
+  (`EditorModel.close()`), and the save finishes after the window has gone. Text that cannot be saved goes to a file,
+  and the person is told at once: `EditorSession.reportAfterClosing()` flushes the fields it left registered as a report
+  the person sees, and `UnkeptTextReports` shows the report in the browser window active last, or in an alert of its own
+  when no window is open. The alert names the item, the field and the file, and offers Show in Finder. A report moves
+  to another window, or to an alert of its own, when the window that shows it closes, so it is never lost. The text then
+  counts as told, so the next quit does not ask again; text that could not go to a file never counts as told.
+- A window whose editor holds text known not to be in the Marfa asks before it closes, with SwiftUI's
+  `dismissalConfirmationDialog` (`EditorSession.hasTextNotKept`): text refused or held, text a save could not send, text
+  typed since a save became a copy, text typed into a deleted item, and text only in a file whose notice is still
+  showing. The dialog says where the text is. Cancel keeps the window open; Close closes it, and text a file holds as it
+  is now counts as told, so closing does not report it again.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
@@ -157,8 +163,9 @@ These protect a person's text. Every change is held to them.
 - **An item's Markdown is held byte for byte** and is never rewritten unless the person edits it. Do not normalize line
   endings, trim whitespace, change the Unicode form or re-serialize the text on read, display, copy or save.
 - **Every text field that writes Marfa data registers with `UnsavedText`** when it appears and unregisters when it goes.
-  The app flushes the list before it quits, before a window closes and before it signs out, and stops if a field cannot
-  keep its text. A text field that does not register loses its text on quit.
+  The app flushes the list before it quits and before it signs out, and stops if a field cannot keep its text. A window
+  close goes ahead: its fields save as they go, and the person is told at once of text that could not be saved. A text
+  field that does not register loses its text on quit.
 - **Lists read pages through `ItemListing`.** A list holds the IDs and reads the rows on screen and a margin around them.
   Nothing reads a whole list to count it, filter it or find an item.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
@@ -299,7 +306,8 @@ Developer ID profile). The workflow fetches that profile with the notary key. Ne
 Hold every change to these. A violation is a defect, not a preference.
 
 - A change loses a person's text: a text field that does not register with `UnsavedText`, a save that discards its text on
-  failure, or a quit, close or sign-out that does not flush first.
+  failure, a quit or sign-out that does not flush first, or a close that does not save its fields as they go and tell
+  the person at once of text that could not be saved.
 - A change rewrites an item's Markdown bytes it was not asked to edit, such as by normalizing, trimming or re-encoding.
 - A change reads a whole list, or counts or filters in memory what the package can ask for a page at a time.
 - A change adds a singleton, a global store, a sync driver of its own or a second path to the server.

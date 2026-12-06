@@ -521,7 +521,8 @@ public final class EditorSession {
     ///
     /// The text counts as kept once the Marfa has it or has it queued, or, after a save did not keep it and the person
     /// was told, once a file holds exactly the text as it is now. A later flush of text that was not kept says so first.
-    /// `UnsavedText` calls this when the app quits, a window closes or the person signs out, and each shows its report.
+    /// `UnsavedText` calls this when the app quits or the person signs out, and after an editor closes
+    /// (``reportAfterClosing()``), and each shows its report.
     public func flush(_ part: EditorPart) async -> FlushOutcome {
         let outcome = stopped ? keepAfterStopping(part) : await flush(part, shown: true)
         guard let earlier = untold.removeValue(forKey: part) else { return outcome }

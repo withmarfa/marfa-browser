@@ -157,7 +157,7 @@ struct EditorSessionLeavingTests {
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
         editor.bodyEdited("Typed body")
-        #expect(!(await unsaved.flushAll().canProceed), "A window close reports the refusal.")
+        #expect(!(await unsaved.flushAll().canProceed), "A quit reports the refusal.")
 
         await editor.stop()
 
