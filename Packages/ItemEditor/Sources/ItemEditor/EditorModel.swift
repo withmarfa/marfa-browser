@@ -97,11 +97,13 @@ final class EditorModel {
     }
 
     /// What each of the page's `pageLinks` names, where it stands in `body`.
-    static func answers(
+    ///
+    /// It runs away from the main actor, since reading a long body takes long enough to stall the window.
+    @concurrent
+    nonisolated static func answers(
         for pageLinks: [PageLink], in body: String, item: String, links: any ItemLinkSource
     ) async -> [LinkAnswer] {
-        let asked = await AuthoredLink.placing(pageLinks, in: body)
-        return await links.answers(for: asked, in: item)
+        await links.answers(for: AuthoredLink.contexts(of: pageLinks, in: body), in: item)
     }
 
     /// Follows a link in the text to the item it names.

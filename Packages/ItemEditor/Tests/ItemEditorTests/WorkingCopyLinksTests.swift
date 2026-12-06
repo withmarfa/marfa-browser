@@ -175,34 +175,36 @@ struct WorkingCopyLinksTests {
         return (body, asked, items)
     }
 
+    /// A source that says when the editor's question reaches it.
+    final class Reached: ItemLinkSource, @unchecked Sendable {
+        private let lock = NSLock()
+        private var reached = false
+        var hasBeenReached: Bool { lock.withLock { reached } }
+        func titles(matching query: String, in itemID: String) async -> [String] { [] }
+        func answers(for links: [AuthoredLink], in itemID: String) async -> [LinkAnswer] {
+            lock.withLock { reached = true }
+            return links.map { _ in .missing }
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     @MainActor
-    func theMainActorStaysFreeWhileTheLinksOfAMillionCharacterBodyAreChecked() async throws {
+    func theLinksOfAMillionCharacterBodyAreCheckedWhileTheMainActorIsBusy() async {
         let (body, asked, _) = Self.millionCharacterBody()
-        let clock = ContinuousClock()
-        let started = clock.now
-        _ = AuthoredLink.contexts(of: asked, in: body)
-        let placing = started.duration(to: clock.now)
+        let source = Reached()
 
-        let ticker = Task { @MainActor in
-            var last = clock.now
-            var longest = Duration.zero
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(1))
-                let now = clock.now
-                longest = max(longest, last.duration(to: now))
-                last = now
-            }
-            return longest
+        let checking = Task.detached {
+            await EditorModel.answers(for: asked, in: body, item: "self", links: source)
         }
-        await Task.yield()
-        let answers = await EditorModel.answers(for: asked, in: body, item: "self", links: NoLinks())
-        ticker.cancel()
-        let longest = await ticker.value
-        print("Placing the links took \(placing); the main actor’s longest wait while they were checked was \(longest).")
+        // The main actor stays busy here until the question reaches the source, as a window busy drawing would.
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(5)
+        while !source.hasBeenReached, clock.now < deadline { usleep(1_000) }
+        let reachedWhileBusy = source.hasBeenReached
+        let answers = await checking.value
 
+        #expect(reachedWhileBusy, "Placing the links in the body never waits for the main actor.")
         #expect(answers.count == asked.count)
-        #expect(longest < placing / 2, "Placing the links in the body never holds the main actor.")
     }
 
     @Test(.timeLimit(.minutes(1)))
