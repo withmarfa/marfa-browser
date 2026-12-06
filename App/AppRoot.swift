@@ -41,7 +41,13 @@ final class AppRoot {
         BrowserCommand.foundation, BrowserShell.commands, ItemEditor.commands, ItemLinkRouter.commands,
         AppSettings.commands, OwnerPages.commands)
 
-    @ObservationIgnored private let links: ItemLinkRouter
+    /// Routes a `marfa://` link to its item, and holds the first-launch offer to open such links.
+    let links: ItemLinkRouter
+    /// The settings window's models.
+    let shortcuts: ShortcutStore
+    let appIcon: AppIconStore
+    let openLinks = OpenLinksModel()
+    @ObservationIgnored lazy var fileCache = FileCacheModel(control: AppFileCache(root: self))
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
@@ -59,7 +65,9 @@ final class AppRoot {
         bundleIdentifier = bundle.bundleIdentifier ?? "app"
         keychainAccessGroup = bundle.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
         preferences = AppPreferences(defaults: defaults)
-        links = ItemLinkRouter(navigation: navigation)
+        links = ItemLinkRouter(navigation: navigation, defaults: defaults)
+        shortcuts = ShortcutStore(catalog: commands, defaults: defaults)
+        appIcon = AppIconStore(defaults: defaults)
 
         #if DEVELOPER_ID && !DEBUG
         updater = AppUpdater.standard(info: bundle.infoDictionary, defaults: defaults)
@@ -84,6 +92,13 @@ final class AppRoot {
         }
         #endif
         watchFileCacheLimit()
+
+        links.context = AppLinkContext(root: self)
+        appIcon.applyChoice()
+        #if !DEBUG
+        // A Debug build never offers to take `marfa://` links from the installed app.
+        links.defaultOffer.offerOnFirstLaunch()
+        #endif
     }
 
     /// Gives the connection each file cache limit the person chooses in Settings, so it applies to the open Marfa at once.

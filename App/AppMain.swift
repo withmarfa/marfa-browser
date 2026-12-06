@@ -2,6 +2,7 @@ import AppKit
 import AppSettings
 import BrowserCore
 import BrowserShell
+import ItemLinks
 import MarfaConnection
 import SwiftUI
 import Updates
@@ -17,6 +18,7 @@ struct AppMain: App {
                 .preferredColorScheme(root.preferences.theme.colorScheme)
                 .onAppear { delegate.unsavedText = root.unsavedText }
                 .onOpenURL { root.open(url: $0) }
+                .itemLinkAlerts(root.links)
         }
         .commands {
             // A build with no feed and no key has no updater, so the menu item does not exist.
@@ -37,7 +39,11 @@ struct AppMain: App {
             }
         }
         Settings {
-            AppSettingsView(preferences: root.preferences)
+            AppSettingsView(
+                preferences: root.preferences, shortcuts: root.shortcuts, icon: root.appIcon, links: root.openLinks,
+                updates: root.updater, files: root.fileCache
+            )
+            .preferredColorScheme(root.preferences.theme.colorScheme)
         }
     }
 }

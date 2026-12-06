@@ -1,0 +1,36 @@
+import ItemLinks
+import Marfa
+import MarfaConnection
+
+/// Answers the link router from the app's connection, so `ItemLinks` depends on neither the data layer nor the app.
+@MainActor
+final class AppLinkContext: ItemLinkContext {
+    private unowned let root: AppRoot
+
+    init(root: AppRoot) {
+        self.root = root
+    }
+
+    var standing: LinkStanding {
+        guard let connection = root.connection else { return .notSignedIn }
+        switch connection.state {
+        case .needsSignIn: return .notSignedIn
+        // An idle connection is about to open: the window opens it as it appears.
+        case .idle, .connecting: return .opening
+        case .failed: return .failed
+        case .open(let instance, _): return .open(instanceID: instance.id, address: instance.address)
+        }
+    }
+
+    func holding(_ itemID: String) async -> LinkedItem {
+        guard case .open(_, let copy) = root.connection?.state else { return .notHeld }
+        do {
+            let found = try await copy.items.get([itemID], includingBin: true)
+            if let item = found.rows.first { return .held(item.state) }
+            return found.completeness == .partial ? .stillFilling : .notHeld
+        } catch {
+            // A copy that is still hydrating refuses a read it cannot answer yet, so the link waits and asks again.
+            return .stillFilling
+        }
+    }
+}
