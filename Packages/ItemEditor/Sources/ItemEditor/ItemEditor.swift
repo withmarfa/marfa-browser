@@ -18,17 +18,19 @@ public enum ItemEditor {
     ///
     /// It reads and saves through `documents` and registers each text field it shows with `unsavedText`. A link in the
     /// text opens through `navigation`, and `links` says what a link names and which titles to offer after `[[`.
-    /// `rescue` is where text a save did not keep is written. A document that reports where its item stands
+    /// `rescue` is where text a save did not keep is written, and `reports` tells the person at once of text an editor
+    /// could not save as its pane went, such as when its window closed. A document that reports where its item stands
     /// (`DocumentPresenceReporting`) lets the editor show an item that has not reached this Mac yet, or was deleted
     /// elsewhere while it is open.
     @MainActor
     public static func pane(
         for itemID: String, documents: any ItemDocumentSource, unsavedText: UnsavedText, preferences: AppPreferences,
-        navigation: NavigationHub, links: any ItemLinkSource = NoLinks(), rescue: TextRescue = .standard()
+        navigation: NavigationHub, links: any ItemLinkSource = NoLinks(), rescue: TextRescue = .standard(),
+        reports: UnkeptTextReports? = nil
     ) -> AnyView {
         AnyView(
             EditorPane(
                 itemID: itemID, documents: documents, unsavedText: unsavedText, preferences: preferences,
-                navigation: navigation, links: links, rescue: rescue))
+                navigation: navigation, links: links, rescue: rescue, reports: reports))
     }
 }

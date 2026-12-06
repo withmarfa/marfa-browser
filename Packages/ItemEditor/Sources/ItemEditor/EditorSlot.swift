@@ -6,6 +6,9 @@ protocol ItemEditing: AnyObject {
     func start() async
     /// Saves the editor's text and lets it go. A second call waits for the first.
     func stop() async
+    /// Stops the editor as its pane goes, such as when its window closes, and tells the person at once of text it could
+    /// not save, since the notices that would say so go with the pane.
+    func close() async
 }
 
 /// The editor a pane shows, and the move from one item to the next.
@@ -30,11 +33,11 @@ final class EditorSlot<Editor: ItemEditing> {
         await next.start()
     }
 
-    /// Stops the editor shown, and shows none.
+    /// Closes the editor shown, and shows none.
     func clear() {
         guard let editor else { return }
         self.editor = nil
-        Task { await editor.stop() }
+        Task { await editor.close() }
     }
 }
 

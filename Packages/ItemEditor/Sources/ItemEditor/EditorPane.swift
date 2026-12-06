@@ -10,6 +10,7 @@ struct EditorPane: View {
     let navigation: NavigationHub
     let links: any ItemLinkSource
     let rescue: TextRescue
+    let reports: UnkeptTextReports?
 
     @State private var slot = EditorSlot<EditorModel>()
 
@@ -26,7 +27,7 @@ struct EditorPane: View {
                 guard let folder = ItemEditor.pageFolder else { return nil }
                 return EditorModel(
                     folder: folder, document: documents.document(for: itemID), unsavedText: unsavedText, links: links,
-                    navigation: navigation, rescue: rescue)
+                    navigation: navigation, rescue: rescue, reports: reports)
             }
         }
         .onDisappear { slot.clear() }
@@ -64,6 +65,15 @@ private struct EditorContent: View {
             }
         }
         .task { await watchForeground() }
+        .dismissalConfirmationDialog(
+            Text("Close Without Saving to This Item?", bundle: .module),
+            shouldPresent: session.hasTextNotKept
+        ) {
+            Button(String(localized: "Close", bundle: .module), role: .destructive) { session.closeConfirmed() }
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
+        } message: {
+            Text(Self.notKeptMessage(files: session.filesOfTextNotKept))
+        }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
             isPresented: Binding(get: { !model.linkChoices.isEmpty }, set: { if !$0 { model.linkChoices = [] } })
@@ -166,6 +176,18 @@ private struct EditorContent: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(.quaternary)
+    }
+
+    /// What the dialog before a close says about text that is not saved to the item, and where it is.
+    static func notKeptMessage(files: [URL]) -> String {
+        let start = String(localized: "Some of your text isn’t saved to this item.", bundle: .module)
+        guard !files.isEmpty else {
+            return start + " "
+                + String(
+                    localized: "If you close the window, it goes to a file, and you’re told where.", bundle: .module)
+        }
+        let paths = files.map(\.path).joined(separator: "\n")
+        return start + " " + String(localized: "It’s in:", bundle: .module) + "\n" + paths
     }
 
     /// Draws the links again when the app comes forward, since what they name may have changed meanwhile.

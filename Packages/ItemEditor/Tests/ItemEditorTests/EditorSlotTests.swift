@@ -18,6 +18,7 @@ struct EditorSlotTests {
         let name: String
         let waiting: Waiting
         private(set) var stops = 0
+        private(set) var closes = 0
         private(set) var started = false
         private(set) var stopped = false
         var holdsStop = false
@@ -49,6 +50,11 @@ struct EditorSlotTests {
                 if holdsStop { await withCheckedContinuation { callers.append($0) } }
                 stopped = true
             }
+        }
+
+        func close() async {
+            closes += 1
+            await stop()
         }
 
         func release() {
@@ -117,7 +123,7 @@ struct EditorSlotTests {
         #expect(slot.editor === third)
     }
 
-    @Test func clearingStopsTheEditorShown() async throws {
+    @Test func clearingClosesTheEditorShown() async throws {
         let slot = EditorSlot<FakeEditor>()
         let first = FakeEditor("A")
         await slot.show { first }
@@ -126,5 +132,6 @@ struct EditorSlotTests {
 
         #expect(slot.editor == nil)
         #expect(await eventually { first.stopped })
+        #expect(first.closes == 1, "A pane that goes closes its editor, which tells the person at once.")
     }
 }

@@ -2,6 +2,7 @@ import AppKit
 import AuthenticationServices
 import BrowserCore
 import BrowserShell
+import ItemEditor
 import Marfa
 import MarfaConnection
 import SwiftUI
@@ -28,6 +29,7 @@ struct ContentView: View {
         .background(BrowserWindowMarker(windows: root.browserWindows))
         .onAppear { root.browserWindows.open = { openWindow(id: BrowserWindows.sceneID) } }
         .modifier(SignOutDialog(prompt: root.signOutPrompt))
+        .unkeptTextReports(root.editorReports)
     }
 }
 

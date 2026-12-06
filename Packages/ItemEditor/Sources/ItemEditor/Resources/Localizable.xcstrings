@@ -89,6 +89,17 @@
         }
       }
     },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
     "Can’t Open This Item": {
       "extractionState": "manual",
       "localizations": {
@@ -107,6 +118,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checklist"
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Close Without Saving to This Item?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Without Saving to This Item?"
           }
         }
       }
@@ -188,6 +221,17 @@
         }
       }
     },
+    "If you close the window, it goes to a file, and you’re told where.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you close the window, it goes to a file, and you’re told where."
+          }
+        }
+      }
+    },
     "Italic": {
       "extractionState": "manual",
       "localizations": {
@@ -206,6 +250,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Item Not Found"
+          }
+        }
+      }
+    },
+    "It’s in:": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It’s in:"
           }
         }
       }
@@ -265,6 +320,17 @@
         }
       }
     },
+    "OK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "Open Which Item?": {
       "extractionState": "manual",
       "localizations": {
@@ -309,6 +375,28 @@
         }
       }
     },
+    "Show in Finder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        }
+      }
+    },
+    "Some Text in “%@” Isn’t Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Text in “%@” Isn’t Saved"
+          }
+        }
+      }
+    },
     "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.": {
       "extractionState": "manual",
       "localizations": {
@@ -316,6 +404,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text."
+          }
+        }
+      }
+    },
+    "Some of your text isn’t saved to this item.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of your text isn’t saved to this item."
           }
         }
       }

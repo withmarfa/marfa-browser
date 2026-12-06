@@ -17,14 +17,17 @@ final class EditorModel {
 
     private let links: any ItemLinkSource
     private let navigation: NavigationHub
+    private let reports: UnkeptTextReports?
     @ObservationIgnored private var stopping: Task<Void, Never>?
+    @ObservationIgnored private var closing: Task<Void, Never>?
 
     init(
         folder: URL, document: any ItemDocument, unsavedText: UnsavedText, links: any ItemLinkSource,
-        navigation: NavigationHub, rescue: TextRescue
+        navigation: NavigationHub, rescue: TextRescue, reports: UnkeptTextReports? = nil
     ) {
         self.links = links
         self.navigation = navigation
+        self.reports = reports
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
         controller = EditorPageController(folder: folder, itemID: document.id)
         wire()
@@ -91,6 +94,25 @@ final class EditorModel {
             }
         }
         await stopping?.value
+    }
+
+    /// Stops the editor as its pane goes, such as when its window closes, and tells the person at once, in `reports`, of
+    /// text that could not be saved.
+    ///
+    /// A window close never waits: the save goes on after the window has gone, as it does when leaving an item. The
+    /// notices that would name a file close with the pane, so the report does. With no `reports`, the text stays
+    /// registered until a quit or a sign-out reports it. A second call waits for the first.
+    func close() async {
+        if closing == nil {
+            let session = session
+            let reports = reports
+            closing = Task {
+                await self.stop()
+                guard let reports, let report = await session.reportAfterClosing() else { return }
+                reports.tell(report)
+            }
+        }
+        await closing?.value
     }
 
     /// What each of the page's `pageLinks` names, where it stands in `body`.

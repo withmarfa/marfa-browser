@@ -32,6 +32,9 @@ final class AppRoot {
     let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
     /// Runs the sign-out, and stops one that is asking before a quit or a disconnect saves the text fields.
     @ObservationIgnored private(set) lazy var signOuts = SignOutRunner(prompt: signOutPrompt)
+    /// Text an editor could not save as its window closed, which the browser window active last shows at once, or an
+    /// alert of its own when no window is open.
+    let editorReports = UnkeptTextReports()
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
     /// window or signs out.
@@ -162,7 +165,7 @@ final class AppRoot {
         let documents = data.documents
         let unsavedText = unsavedText
         let shortcuts = shortcuts
-        let (preferences, navigation) = (preferences, navigation)
+        let (preferences, navigation, editorReports) = (preferences, navigation, editorReports)
         let editorLinks = WorkingCopyLinks(copy: copy)
         let services = BrowserServices(
             listings: data, documents: documents, unsavedText: unsavedText, navigation: navigation,
@@ -171,7 +174,7 @@ final class AppRoot {
                 editor: {
                     ItemEditor.pane(
                         for: $0, documents: documents, unsavedText: unsavedText, preferences: preferences,
-                        navigation: navigation, links: editorLinks)
+                        navigation: navigation, links: editorLinks, reports: editorReports)
                 },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
             changes: data.changes, instanceHost: instance.address.host(),
