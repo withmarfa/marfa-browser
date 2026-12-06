@@ -46,7 +46,7 @@ a dependency between two feature packages. When a package needs something from a
 - `ItemListing`: the protocol the shell draws a list from and the data layer implements over `LiveList`.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
-  item actions, deletes, search and files. `MarfaShellBackend` implements it.
+  item actions, deletes, search, files and the reads an item's page and panel make. `MarfaShellBackend` implements it.
 - `UnsavedText`: the app-wide list of text fields that write Marfa data.
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.

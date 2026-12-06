@@ -78,9 +78,6 @@ enum ItemProperties {
         return names
     }
 
-    /// Whether the type has properties of its own to show.
-    static func hasFields(for lineage: [String]) -> Bool { !fields(for: lineage).isEmpty }
-
     /// The facts for the values in `properties`, in the order the type lists its fields.
     static func facts(
         for lineage: [String], properties: JSONObject, now: Date = .now, calendar: Calendar = .current,

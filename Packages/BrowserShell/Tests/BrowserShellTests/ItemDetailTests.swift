@@ -32,7 +32,6 @@ struct ItemDetailTests {
     }
 
     @Test func aNoteHasNoPropertiesOfItsOwn() {
-        #expect(!ItemProperties.hasFields(for: ["core.note"]))
         #expect(ItemProperties.names(for: ["core.note"]).isEmpty)
         #expect(facts(["core.note"], ["status": .string("completed")]).isEmpty)
     }

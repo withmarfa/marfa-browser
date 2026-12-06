@@ -504,7 +504,7 @@ struct TranscriptList: View {
 
 /// One line of the transcript.
 ///
-/// It is the only view that reads which cue is current, so a new cue draws two rows.
+/// It is the only view that reads which cue is current, so a new cue draws the rows again and not the list around them.
 struct TranscriptRow: View {
     let cue: TranscriptCue
     let transcript: TranscriptModel
