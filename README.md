@@ -88,3 +88,10 @@ as `v1.2.3-rc1` is a candidate that goes to the beta channel only.
 The workflow reads its credentials from the `release` environment's secrets. The keychain access group and the identifier
 of the provisioning profile that allows it are not secret, so they are repository variables named `KEYCHAIN_ACCESS_GROUP`
 and `PROVISIONING_PROFILE_ID`. [AGENTS.md](AGENTS.md) lists every name.
+
+## Third-party notices
+
+The app draws item types with icons from [Lucide](https://lucide.dev), which is under the ISC License, with some icons
+from Feather under the MIT License. The notice is in
+[Lucide-LICENSE.txt](Packages/BrowserDesign/Sources/BrowserDesign/Resources/Lucide-LICENSE.txt), and it ships inside the
+app.

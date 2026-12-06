@@ -20,6 +20,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
 | `AppTests/` | The tests of what the app target itself holds, such as the shell's backend adapter until it moves into `MarfaConnection`. The `MarfaBrowserTests` target compiles the files it tests itself, so the tests run without the app. To test another file of `App/`, add it to that target's membership exceptions for the `App` folder in the project. `LiveServerTests` runs only when its environment names a test Marfa, because the package's fake copy cannot preview a delete, trash or purge. |
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `UnsavedText`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
+| `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the app's words as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing` and `ItemDocument` over the package's `LiveList` and `WorkingCopy`. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
 | `Packages/ItemEditor/` | The editor for an item's title and text, and the web page resource folder the editor loads. |
@@ -28,12 +29,13 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
-| `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, the CI scripts and `release/`. |
+| `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
 | `MarfaBrowser.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs the app's and every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
 Dependencies between packages are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`,
-`ItemLinks` and `OwnerPages` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and `ItemLinks`. Do not add
+`ItemLinks` and `OwnerPages` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and `ItemLinks`. Any
+package that draws a screen may also depend on `BrowserDesign`, which depends on no other package. Do not add
 a dependency between two feature packages. When a package needs something from another, put the type or protocol in
 `BrowserCore` and let `AppRoot` connect them.
 
@@ -107,6 +109,24 @@ Never lift:
 Take structure from the agreed designs. For anything not yet designed, use plain system controls: standard lists,
 toolbars, forms and menus. Do not invent a look, a color, an icon or a layout. Words people read in the app follow the
 Writing section of Apple's Human Interface Guidelines.
+
+`BrowserDesign` holds the design system, and a screen takes these from it:
+
+- **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
+  `ControlWidth`, `PartSize`, `PageWidth`, `Radius` and `ShadowToken`. Write no color and no number on a screen that a
+  token covers. The accent is the system's tint, and `appAccent(_:)` sets the app's own.
+- **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`. Type no words into a view. Add a word to the
+  catalog and to `Words` together: a test fails when they differ.
+- **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
+  Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
+  release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
+- **Parts with no system equivalent:** `Desk`, `PageSheet` and `PageColumn` (the page on its desk), `BottomBar`,
+  `SelectionBar`, `OpeningRow` and `Panel`. Build such a part once in `BrowserDesign`, with previews in light and dark,
+  and never style one on a screen. Use the system's control wherever the system has one.
+- **What Settings sets:** the `windowTint`, `interfaceStyle` and `typeIconStyle` environment values.
+
+To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
+`swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`.
 
 ## Sign-in
 
@@ -196,6 +216,8 @@ Hold every change to these. A violation is a defect, not a preference.
 - Code lifted from Marfa for Mac without a note in the pull request saying what it lifted, or lifted without being
   rewritten, or one of the parts that must never be lifted.
 - A new view invents a look instead of using plain system controls or the agreed design.
+- A view writes a color, a number that a token covers or words into itself instead of taking them from `BrowserDesign`,
+  or draws by hand a control the system has.
 - A release script prints names, never values, and the upload puts the appcast last.
 - Every action is pinned by commit SHA, and no workflow other than `pr-description.yml` runs on an edited description.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
