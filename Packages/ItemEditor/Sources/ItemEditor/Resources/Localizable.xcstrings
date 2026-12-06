@@ -386,6 +386,17 @@
         }
       }
     },
+    "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item."
+          }
+        }
+      }
+    },
     "The editor couldn’t make that change, so your text is as it was.": {
       "extractionState": "manual",
       "localizations": {

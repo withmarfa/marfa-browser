@@ -165,6 +165,73 @@ struct EditorSessionLeavingTests {
         #expect(scratch.texts == ["Typed body"])
     }
 
+    @Test func textHeldForACopyThatLeavingPutsInANewFileIsNamedOnTheNextQuit() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        document.change(body: "Written elsewhere", tell: false)
+        document.pause = .milliseconds(300)
+        editor.bodyEdited("Mine")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 1 })
+        editor.bodyEdited("Mine and more")
+        await saving.value
+        await editor.save()
+        let shownFile = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }?.file)
+        #expect(await unsaved.flushAll().canProceed, "The person was told of the file the copy’s notice names.")
+
+        // Typed and left within the pause, so the notice that names the newer file closes with the editor.
+        editor.bodyEdited("Mine and more, then gone")
+        await editor.stop()
+
+        #expect(document.saves.count == 1)
+        #expect(scratch.texts == ["Mine and more, then gone"])
+        let file = try #require(scratch.files.first)
+        #expect(file != shownFile)
+        #expect(unsaved.count == 1, "No one has told the person where the newer file is yet.")
+        let report = await unsaved.flushAll()
+        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.first?.reason.contains(file.path) == true)
+        #expect(report.failures.first?.reason.contains("saved your earlier text as a copy") == true)
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(unsaved.count == 0)
+        #expect(scratch.texts == ["Mine and more, then gone"])
+    }
+
+    @Test func aLateReportTheMarfaRefusesWhileLeavingIsNamedOnTheNextQuit() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        let typedOn = page.generation
+        document.change(body: "Theirs")
+        #expect(await eventually { page.shown.last == "Theirs" })
+        document.answer = .refused("Your Marfa won’t take this change.")
+
+        // The page reported text typed before it showed the change, and the person left at once.
+        editor.bodyEdited("Old and mine", generation: typedOn)
+        await editor.stop()
+        editor.detach(page)
+
+        #expect(scratch.texts == ["Old and mine"])
+        #expect(unsaved.count == 1, "No one has told the person where the late text is yet.")
+        let report = await unsaved.flushAll()
+        let file = try #require(scratch.files.first)
+        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
+        #expect(report.failures.first?.reason.contains(file.path) == true)
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(unsaved.count == 0)
+        #expect(document.current?.body == "Theirs")
+    }
+
     @Test func aPageThatCannotHandItsTextOverWhileLeavingSavesTheTextHeldAndIsReportedOnTheNextQuit() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

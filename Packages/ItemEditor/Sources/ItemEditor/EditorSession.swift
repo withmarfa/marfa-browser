@@ -187,6 +187,12 @@ public final class EditorSession {
     private var stopped = false
     /// The text of each part the person was told is in a file, after the session stopped.
     private var toldAfterStopping: [EditorPart: String] = [:]
+    /// Whether the session is saving before it stops, so a notice it shows now closes with its editor.
+    private var leaving = false
+    /// The parts whose text leaving wrote to a new file.
+    private var refiledWhileLeaving: Set<EditorPart> = []
+    /// What the person would be told of text that is not the item's, put in a file while leaving.
+    private var filedWhileLeaving: [String] = []
 
     /// How many times leaving an item saves again for text typed while it saved.
     private static let leavingPasses = 8
@@ -249,10 +255,12 @@ public final class EditorSession {
     ///
     /// It saves again while text typed during a save is unsent, so the caller locks the editor first. Text that could
     /// not be saved goes to a file. A part whose text is not saved stays registered with `UnsavedText`, holding the
-    /// session, until a flush whose report the person sees says where the text is, so a quit still asks about it.
+    /// session, until a flush whose report the person sees says where the text is, so a quit still asks about it. So
+    /// does a part whose text leaving put in a new file, since the notice that names it closes with the editor.
     /// Showing another item, closing the window and signing out call this.
     public func stop() async {
         guard !stopped else { return }
+        leaving = true
         var outcomes: [EditorPart: FlushOutcome] = [:]
         for _ in 0..<Self.leavingPasses {
             for part in EditorPart.allCases { outcomes[part] = await flush(part, shown: false) }
@@ -264,9 +272,11 @@ public final class EditorSession {
         watchers = []
         unregister()
         stopped = true
+        leaving = false
         for part in EditorPart.allCases {
             let failed = if case .failed = outcomes[part] { true } else { false }
-            guard failed || hasUnsentText(part) else { continue }
+            let filed = refiledWhileLeaving.contains(part) || (part == .body && !filedWhileLeaving.isEmpty)
+            guard failed || filed || hasUnsentText(part) else { continue }
             if isUnsaved(part) { _ = secured(part) }
             linger(part)
         }
@@ -518,7 +528,7 @@ public final class EditorSession {
     /// over text saved since, such as by an editor opened on the item again.
     private func keepAfterStopping(_ part: EditorPart) -> FlushOutcome {
         guard opened else { return .nothingToSave }
-        var filed: [String] = []
+        var filed: [String] = part == .body ? filedWhileLeaving : []
         if part == .body {
             for text in late {
                 let place = rescue.keep(text.text, title: fileTitle, label: EditorPart.body.fieldName)
@@ -530,6 +540,7 @@ public final class EditorSession {
                 return .failed(
                     reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
             }
+            filedWhileLeaving = []
         }
         let state = states[part, default: State()]
         let text = draft(part)
@@ -541,13 +552,24 @@ public final class EditorSession {
             return filed.isEmpty ? .kept : .failed(reason: filed.joined(separator: " "))
         }
         toldAfterStopping[part] = text
-        var reason = same(state.failed, text) ? reasonText(for: part) : Self.closedBeforeSaving
+        var reason = Self.closedBeforeSaving
+        if same(state.failed, text) {
+            reason = reasonText(for: part)
+        } else if state.copy != nil {
+            reason = Self.heldForCopy
+        }
         if !reason.contains(place.path) { reason += Self.whereKept(place) }
         return .failed(reason: (filed + [reason]).joined(separator: " "))
     }
 
     private static var closedBeforeSaving: String {
         String(localized: "The editor closed before this text was saved.", bundle: .module)
+    }
+
+    private static var heldForCopy: String {
+        String(
+            localized: "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item.",
+            bundle: .module)
     }
 
     private func reasonText(for part: EditorPart) -> String {
@@ -573,6 +595,7 @@ public final class EditorSession {
             return file.url
         }
         guard let url = rescue.keep(text, title: fileTitle, label: part.fieldName) else { return nil }
+        if leaving { refiledWhileLeaving.insert(part) }
         let earlier = states[part]?.file?.url
         states[part, default: State()].file = Rescued(url: url, text: text)
         if let earlier {
@@ -610,10 +633,11 @@ public final class EditorSession {
     private func keepInFile(_ text: String, reason: String, kind: Notice.Kind = .keptInFile) {
         let place = rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName)
         if place == nil { unfiled.append(text) }
+        let message = reason + Self.whereKept(place)
+        if leaving, place != nil { filedWhileLeaving.append(message) }
         notices.append(
             Notice(
-                id: UUID(), kind: kind, message: reason + Self.whereKept(place), part: nil,
-                unsent: DocumentEdit(body: text), file: place))
+                id: UUID(), kind: kind, message: message, part: nil, unsent: DocumentEdit(body: text), file: place))
     }
 
     /// Writes text that has no file yet, and says whether every such text now has one.
