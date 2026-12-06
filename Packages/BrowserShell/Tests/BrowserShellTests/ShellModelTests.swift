@@ -1,0 +1,401 @@
+import BrowserCore
+import Foundation
+import enum Marfa.Tier
+import enum Marfa.ItemState
+import struct Marfa.ListFilters
+import struct Marfa.Sort
+import Testing
+
+@testable import BrowserShell
+
+@MainActor
+struct LongListTests {
+    @Test func aListOfFiftyThousandAsksOnlyForTheVisibleRowsAndAMargin() {
+        let rig = Rig()
+        rig.source.longList = 50_000
+        rig.model.sync()
+        let listing = rig.source.made.last { $0.fixedCount == 50_000 }
+        #expect(listing != nil)
+
+        for index in 0..<30 { rig.model.rowAppeared(index) }
+        let asked = listing?.prefetched ?? []
+        #expect(!asked.isEmpty)
+        #expect(asked.allSatisfy { $0.count <= 30 + ListViewport.margin })
+        #expect(asked.last == 0..<(30 + ListViewport.margin))
+        #expect(listing?.rowReads.isEmpty == true)
+    }
+
+    @Test func scrollingFarDownMovesTheWindowAndStillAsksForAFewRows() {
+        let rig = Rig()
+        rig.source.longList = 50_000
+        rig.model.sync()
+        let listing = rig.source.made.last { $0.fixedCount == 50_000 }
+        for index in 0..<30 { rig.model.rowAppeared(index) }
+        for index in 0..<30 { rig.model.rowDisappeared(index) }
+        for index in 40_000..<40_030 { rig.model.rowAppeared(index) }
+        let last = listing?.prefetched.last
+        #expect(last == (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin))
+        #expect(listing?.prefetched.allSatisfy { $0.count < 200 } == true)
+    }
+
+    @Test func theSameWindowIsNotAskedForTwice() {
+        let rig = Rig()
+        rig.source.longList = 1_000
+        rig.model.sync()
+        let listing = rig.source.made.last { $0.fixedCount == 1_000 }
+        rig.model.rowAppeared(5)
+        rig.model.rowAppeared(5)
+        #expect(listing?.prefetched.count == 1)
+    }
+}
+
+@MainActor
+struct SelectionUnderChangeTests {
+    @Test func theSelectionFollowsItemIDsWhenRowsAreInsertedAndRemoved() throws {
+        let rows = (0..<20).map { ItemRow.make("r\($0)") }
+        let rig = Rig(world: rows)
+        rig.model.sync()
+        let listing = try #require(rig.source.made.last { $0.query.filters.filter == nil && $0.query.sort != nil })
+        rig.model.click(5, command: false, shift: false)
+        rig.model.click(7, command: true, shift: false)
+        #expect(rig.model.selection.ids == ["r5", "r7"])
+
+        listing.rows.insert(contentsOf: [.make("new1"), .make("new2")], at: 0)
+        listing.rows.removeAll { $0.id == "r2" }
+        #expect(rig.model.selection.ids == ["r5", "r7"])
+        #expect(rig.model.targets == ["r5", "r7"])
+
+        rig.model.click(10, command: false, shift: true)
+        let expected = Set(listing.rows[listing.rows.firstIndex { $0.id == "r7" }!...10].map(\.id))
+        #expect(rig.model.selection.ids == expected)
+    }
+
+    @Test func anActionNamesTheSelectedIDsNotTheirPositions() async throws {
+        let rows = (0..<5).map { ItemRow.make("r\($0)") }
+        let rig = Rig(world: rows)
+        rig.model.sync()
+        let listing = try #require(rig.source.made.last { $0.query.sort != nil })
+        rig.model.click(3, command: false, shift: false)
+        listing.rows.insert(.make("top"), at: 0)
+        rig.model.perform(.archive)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(rig.backend.applied.count == 1)
+        #expect(rig.backend.applied.first?.0 == .archive)
+        #expect(rig.backend.applied.first?.1 == ["r3"])
+    }
+
+    @Test func changingThePlaceClearsTheSelection() {
+        let rig = Rig(world: (0..<3).map { .make("r\($0)") })
+        rig.model.sync()
+        rig.model.click(1, command: false, shift: false)
+        rig.model.go(to: .library)
+        #expect(rig.model.selection.isEmpty)
+    }
+
+    @Test func aFailureOnOneItemKeepsTheOthersDoneAndSaysSo() async {
+        let rig = Rig(world: (0..<3).map { .make("r\($0)") })
+        rig.backend.failing = ["r1"]
+        rig.model.sync()
+        rig.model.selectAll()
+        await rig.model.apply(.archive, to: ["r0", "r1", "r2"])
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text.contains("1 of 3") == true)
+        #expect(rig.model.selection.ids == ["r1"])
+    }
+
+    @Test func aSuccessfulArchiveOffersToUndoIt() async {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        await rig.model.apply(.archive, to: ["a"])
+        #expect(rig.model.notice?.undo?.action == .unarchive)
+        if let undo = rig.model.notice?.undo { await rig.model.undo(undo) }
+        #expect(rig.backend.applied.last?.0 == .unarchive)
+    }
+}
+
+@MainActor
+struct OpenItemTests {
+    @Test func anItemDeletedElsewhereIsSaidSoAndTheListMovesOn() throws {
+        let rows = [ItemRow.make("a"), .make("b")]
+        let rig = Rig(world: rows)
+        rig.preferences.itemOpening = .besideList
+        rig.model.sync()
+        rig.model.open("a")
+        #expect(rig.model.isItemBesideList)
+        let watcher = try #require(rig.model.watcher)
+        #expect(watcher.status == .present(rows[0]))
+
+        let itemListing = try #require(rig.source.itemListing("a"))
+        itemListing.rows = []
+        #expect(watcher.status == .missing)
+
+        let listing = try #require(rig.source.made.last { $0.query.sort != nil })
+        listing.rows.removeAll { $0.id == "a" }
+        #expect(listing.count == 1)
+        #expect(rig.model.navigation.openItemID == "a")
+
+        rig.model.closeItem()
+        #expect(rig.model.watcher == nil)
+        #expect(rig.model.navigation.openItemID == nil)
+    }
+
+    @Test func anItemMovedToTheBinIsShownAsInTheBin() throws {
+        var row = ItemRow.make("a")
+        let rig = Rig(world: [row])
+        rig.model.sync()
+        rig.model.open("a")
+        let watcher = try #require(rig.model.watcher)
+        row.state = .trashed
+        try #require(rig.source.itemListing("a")).rows = [row]
+        #expect(watcher.status == .inBin(row))
+    }
+
+    @Test func anItemThatHasNotArrivedYetIsLoadingNotMissing() throws {
+        let rig = Rig(world: [])
+        rig.model.sync()
+        rig.model.open("late")
+        let listing = try #require(rig.source.itemListing("late"))
+        listing.completeness = .partial
+        #expect(try #require(rig.model.watcher).status == .loading)
+        listing.completeness = .complete
+        #expect(try #require(rig.model.watcher).status == .missing)
+    }
+
+    @Test func theSettingDecidesWhereAnItemOpens() {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        rig.model.open("a")
+        #expect(rig.model.itemFillsPage)
+        rig.model.closeItem()
+        rig.preferences.itemOpening = .besideList
+        rig.model.open("a")
+        #expect(rig.model.isItemBesideList)
+        #expect(!rig.model.itemFillsPage)
+    }
+
+    @Test func anOpenRequestFromAnotherPackageOpensTheItem() {
+        let rig = Rig(world: [.make("a")], place: .home)
+        rig.model.sync()
+        rig.hub.open("a")
+        rig.model.sync()
+        #expect(rig.hub.openItemID == "a")
+        #expect(rig.model.watcher?.itemID == "a")
+        #expect(rig.hub.openRequest == nil)
+    }
+
+    @Test func aRequestToOpenInItsOwnWindowAsksForAWindowAndLeavesTheHistoryAlone() {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        rig.hub.open("a", as: .ownWindow)
+        rig.model.sync()
+        #expect(rig.model.pendingWindow == ItemWindowValue(instanceID: "instance-a", itemID: "a"))
+        #expect(rig.hub.openItemID == nil)
+        #expect(!rig.hub.canGoBack)
+    }
+}
+
+@MainActor
+struct HistoryTests {
+    @Test func backAndForwardWalkPlacesItemsAndStopAtWindows() {
+        let rig = Rig(world: [.make("a")], place: .home)
+        rig.model.sync()
+        rig.model.go(to: .library)
+        rig.model.open("a")
+        rig.model.open("a", as: .ownWindow)
+        rig.model.go(to: .feed)
+        #expect(rig.model.place == .feed)
+
+        rig.model.back()
+        #expect(rig.model.place == .library)
+        #expect(rig.model.navigation.openItemID == "a")
+        #expect(rig.model.watcher?.itemID == "a")
+
+        rig.model.back()
+        #expect(rig.model.place == .library)
+        #expect(rig.model.navigation.openItemID == nil)
+        #expect(rig.model.watcher == nil)
+
+        rig.model.back()
+        #expect(rig.model.place == .home)
+        #expect(!rig.model.navigation.canGoBack)
+
+        rig.model.forward()
+        rig.model.forward()
+        #expect(rig.model.navigation.openItemID == "a")
+        rig.model.forward()
+        #expect(rig.model.place == .feed)
+        #expect(!rig.model.navigation.canGoForward)
+    }
+
+    @Test func goingBackToAListKeepsItsNarrowing() {
+        let rig = Rig(place: .library)
+        rig.model.sync()
+        var narrowing = rig.model.narrowing
+        narrowing.choose(type: "core.note")
+        rig.model.setNarrowing(narrowing)
+        rig.model.go(to: .feed)
+        #expect(rig.model.narrowing.types.isEmpty)
+        rig.model.back()
+        #expect(rig.model.narrowing.types == ["core.note"])
+    }
+
+    @Test func theListIsOneListingWhoseQueryChangesWithThePlace() {
+        let rig = Rig(place: .library)
+        rig.model.sync()
+        let first = rig.model.listing
+        rig.model.go(to: .feed)
+        #expect(rig.model.listing === first)
+        #expect(rig.model.listing?.query.filters.tier == .feed)
+        rig.model.go(to: .home)
+        #expect(rig.model.listing == nil)
+    }
+}
+
+@MainActor
+struct RecentItemsTests {
+    @Test func recentItemsAreKeptPerInstanceAndSurviveARelaunch() {
+        let defaults = UserDefaults(suiteName: "recent-\(UUID().uuidString)") ?? .standard
+        var first = RecentItems(instanceID: "one", defaults: defaults)
+        first.opened("a")
+        first.opened("b")
+        first.opened("a")
+        #expect(first.ids == ["a", "b"])
+
+        #expect(RecentItems(instanceID: "one", defaults: defaults).ids == ["a", "b"])
+        #expect(RecentItems(instanceID: "two", defaults: defaults).ids.isEmpty)
+    }
+
+    @Test func theListIsCappedAndForgetsWhatIsGone() {
+        let defaults = UserDefaults(suiteName: "recent-\(UUID().uuidString)") ?? .standard
+        var recents = RecentItems(instanceID: "one", defaults: defaults)
+        for index in 0..<(RecentItems.limit + 5) { recents.opened("i\(index)") }
+        #expect(recents.ids.count == RecentItems.limit)
+        #expect(recents.ids.first == "i\(RecentItems.limit + 4)")
+        recents.forget(["i10"])
+        #expect(!recents.ids.contains("i10"))
+        #expect(RecentItems(instanceID: "one", defaults: defaults).ids == recents.ids)
+    }
+
+    @Test func anItemThatNoLongerExistsIsSkippedAndThenForgotten() {
+        let defaults = UserDefaults(suiteName: "recent-\(UUID().uuidString)") ?? .standard
+        var seed = RecentItems(instanceID: "instance-a", defaults: defaults)
+        seed.opened("gone")
+        seed.opened("kept")
+
+        let rig = Rig(world: [.make("kept")], place: .home, defaults: defaults)
+        rig.model.sync()
+        #expect(rig.model.recentRows.map(\.id) == ["kept"])
+        rig.model.pruneRecents()
+        #expect(rig.model.recents.ids == ["kept"])
+        #expect(RecentItems(instanceID: "instance-a", defaults: defaults).ids == ["kept"])
+    }
+
+    @Test func opeingAnItemPutsItFirstOnHome() {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.model.sync()
+        rig.model.open("a")
+        rig.model.open("b")
+        #expect(rig.model.recents.ids == ["b", "a"])
+    }
+
+    @Test func theDisplayChoiceIsKeptPerInstance() {
+        let defaults = UserDefaults(suiteName: "display-\(UUID().uuidString)") ?? .standard
+        let first = Rig(instance: "one", defaults: defaults)
+        first.model.display = .gallery
+        #expect(Rig(instance: "one", defaults: defaults).model.display == .gallery)
+        #expect(Rig(instance: "two", defaults: defaults).model.display == .list)
+    }
+}
+
+@MainActor
+struct StatesTests {
+    @Test func anEmptyCompleteMarfaIsEmptyButAFillingOneIsNot() {
+        let rig = Rig()
+        #expect(rig.model.isEmptyMarfa)
+        rig.source.made.first?.completeness = .partial
+        #expect(!rig.model.isEmptyMarfa)
+    }
+
+    @Test func theLinkStateFollowsTheCopy() {
+        let rig = Rig(world: [.make("a")])
+        rig.source.made.first?.connection = .connecting
+        #expect(rig.model.link == .connecting)
+        #expect(!rig.model.link.canAskServer)
+        #expect(LinkState(.following).canAskServer)
+        #expect(LinkState(.local).canAskServer)
+        #expect(LinkState(.stopped(.canceled(message: "test"))) == .stopped)
+    }
+
+    @Test func deletingForGoodNeedsTheServerAndAsksFirst() {
+        let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
+        rig.model.sync()
+        rig.model.click(0, command: false, shift: false)
+        #expect(rig.model.isEnabled(.moveToBin))
+        rig.model.perform(.moveToBin)
+        #expect(rig.model.confirmation?.kind == .purge)
+        #expect(rig.backend.applied.isEmpty)
+
+        rig.source.made.first?.connection = .offline(.canceled(message: "test"))
+        #expect(!rig.model.isEnabled(.moveToBin))
+        #expect(!rig.model.isEnabled(.emptyBin))
+    }
+
+    @Test func deletingAnItemMovesItToTheBinWithoutAsking() async throws {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        rig.model.click(0, command: false, shift: false)
+        rig.model.perform(.moveToBin)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(rig.model.confirmation == nil)
+        #expect(rig.backend.applied.first?.0 == .moveToBin)
+        #expect(rig.model.notice?.undo?.action == .restore)
+    }
+
+    @Test func droppingFilesAddsThemAndSaysHowManyWereAdded() async {
+        let rig = Rig()
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        #expect(rig.backend.added.count == 2)
+        #expect(rig.model.notice?.text == "Added 2 files.")
+    }
+
+    @Test func aNewItemIsMadeAsTheTypeOfThePlaceAndOpened() async {
+        let rig = Rig(place: .type("core.file"))
+        await rig.model.loadCatalog()
+        rig.model.sync()
+        await rig.model.newItem()
+        #expect(rig.backend.created == ["core.file"])
+        #expect(rig.model.navigation.openItemID == "made-1")
+    }
+
+    @Test func quickLookNeedsOneItemWithAFile() async throws {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        rig.model.click(0, command: false, shift: false)
+        await rig.model.quickLook()
+        #expect(rig.model.previewURL == nil)
+        #expect(rig.model.notice?.kind == .info)
+
+        rig.backend.fileURL = URL(filePath: "/tmp/a.txt")
+        await rig.model.quickLook()
+        #expect(rig.model.previewURL == URL(filePath: "/tmp/a.txt"))
+    }
+
+    @Test func searchRunsAfterTheWordsAndClearsOnNone() async throws {
+        let rig = Rig()
+        rig.model.search("  plan ")
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(rig.backend.searched == ["plan"])
+        #expect(rig.model.searchHits.count == 1)
+        rig.model.search("   ")
+        #expect(rig.model.searchHits.isEmpty)
+    }
+
+    @Test func aTagIsAddedToTheTargetsOnly() async {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.model.sync()
+        rig.model.click(1, command: false, shift: false)
+        await rig.model.addTag("  later ")
+        #expect(rig.backend.applied.last?.0 == .addTag("later"))
+        #expect(rig.backend.applied.last?.1 == ["b"])
+    }
+}

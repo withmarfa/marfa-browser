@@ -1,6 +1,9 @@
 import BrowserCore
 import Foundation
-import Marfa
+import enum Marfa.Tier
+import enum Marfa.ItemState
+import enum Marfa.Completeness
+import enum Marfa.CopyConnection
 import Observation
 
 @testable import BrowserShell
@@ -11,6 +14,8 @@ import Observation
 final class FakeListing: ItemListing {
     var query: ItemQuery
     var rows: [ItemRow]
+    /// A count to report in place of the rows', for a list too long to build.
+    var fixedCount: Int?
     var completeness: Completeness = .complete
     var isLoading = false
     var error: (any Error)?
@@ -25,9 +30,12 @@ final class FakeListing: ItemListing {
         self.rows = rows
     }
 
-    var count: Int { rows.count }
+    var count: Int { fixedCount ?? rows.count }
 
-    func id(at index: Int) -> String? { rows.indices.contains(index) ? rows[index].id : nil }
+    func id(at index: Int) -> String? {
+        if fixedCount != nil { return (0..<count).contains(index) ? "id-\(index)" : nil }
+        return rows.indices.contains(index) ? rows[index].id : nil
+    }
 
     func row(at index: Int) -> ItemRow? {
         guard rows.indices.contains(index) else { return nil }
@@ -48,14 +56,110 @@ final class FakeListing: ItemListing {
 /// A source that makes a ``FakeListing`` for each query and keeps it, so a test reaches the listing the shell made.
 @MainActor
 final class FakeSource: ItemListingSource {
-    var made: [FakeListing] = []
-    /// Every row the Marfa holds, which a listing picks its own from.
+    private(set) var made: [FakeListing] = []
+    /// Every row the Marfa holds. A listing for one item holds that item's row when it is here.
     var world: [ItemRow] = []
+    /// A count to give the listing of the list shown, for a test of a long list.
+    var longList: Int?
 
     func listing(for query: ItemQuery) -> any ItemListing {
-        let listing = FakeListing(query: query, rows: world)
+        let listing = FakeListing(query: query, rows: rows(for: query))
+        if let longList, query.filters.filter == nil, query.filters.tier == nil, query.filters.types == nil {
+            listing.fixedCount = longList
+        }
         made.append(listing)
         return listing
+    }
+
+    /// The rows an item query selects: the world's rows named in its filter, or all of them.
+    private func rows(for query: ItemQuery) -> [ItemRow] {
+        guard let filter = query.filters.filter else {
+            let states = query.filters.states ?? [.active]
+            return world.filter { states.contains($0.state) }
+        }
+        return world.filter { filter.contains("\"\($0.id)\"") }
+    }
+
+    /// The listing the shell made for the item with this ID.
+    func itemListing(_ id: String) -> FakeListing? {
+        made.last { $0.query.filters.filter == "id eq \"\(id)\"" }
+    }
+}
+
+/// A backend that records what the shell asks of it.
+@MainActor
+final class FakeBackend: ShellBackend {
+    var instanceID = "instance-a"
+    var typeList: [TypeEntry] = [
+        TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        TypeEntry(id: "core.file", label: "File", plural: "Files", isFile: true),
+    ]
+    var applied: [(ItemAction, [String])] = []
+    var failing: Set<String> = []
+    var fileURL: URL?
+    var added: [URL] = []
+    var searched: [String] = []
+    var created: [String] = []
+
+    func types() async -> [TypeEntry] { typeList }
+    func views() async -> [NamedItem] { [] }
+    func query(forView id: String) async -> ItemQuery? { nil }
+    func tags() async -> [TagCount] { [] }
+    func webURL(of itemID: String) -> URL? { nil }
+
+    func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
+        applied.append((action, ids))
+        return BatchResult(failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") })
+    }
+
+    func emptyBin() async -> BatchResult { BatchResult() }
+
+    func createItem(type: String, tier: Tier) async throws -> String {
+        created.append(type)
+        return "made-\(created.count)"
+    }
+
+    func addFile(_ file: URL) async throws -> String {
+        added.append(file)
+        return "file-\(added.count)"
+    }
+
+    func search(_ text: String, limit: Int) async throws -> [SearchHit] {
+        searched.append(text)
+        return [SearchHit(row: .make("hit"), snippet: "…")]
+    }
+
+    func fileCopy(of itemID: String) async throws -> URL? { fileURL }
+}
+
+struct NoDocuments: ItemDocumentSource {
+    func document(for id: String) -> any ItemDocument { fatalError("The shell reads no document.") }
+}
+
+/// What a test of the model needs: the model and the doubles under it.
+@MainActor
+struct Rig {
+    let model: ShellModel
+    let source: FakeSource
+    let backend: FakeBackend
+    let hub: NavigationHub
+    let preferences: AppPreferences
+    let defaults: UserDefaults
+
+    init(world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil) {
+        let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
+        self.defaults = defaults
+        source = FakeSource()
+        source.world = world
+        backend = FakeBackend()
+        backend.instanceID = instance
+        hub = NavigationHub(place: place)
+        preferences = AppPreferences(defaults: defaults)
+        let services = BrowserServices(
+            listings: source, documents: NoDocuments(), unsavedText: UnsavedText(), navigation: hub,
+            preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
+            panes: PaneProviders())
+        model = ShellModel(services: services, backend: backend, defaults: defaults)
     }
 }
 
