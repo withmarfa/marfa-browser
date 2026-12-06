@@ -103,8 +103,9 @@ final class CountingKeeper: CopyKeeping {
 @Suite(.enabled(if: Live.isConfigured), .serialized)
 @MainActor
 struct LiveServerTests {
-    /// Each write reaches the server with no editor open, no sign-out and no Sync Now. The items it makes are deleted
-    /// for good, even when a step fails, so the Marfa is left as it was.
+    /// Each write reaches the server with no editor open, no sign-out and no Sync Now.
+    ///
+    /// The items it makes are deleted for good, even when a step fails, so the Marfa is left as it was.
     @Test func eachWriteTheBrowserMakesReachesTheMarfaWithNothingElseSendingIt() async throws {
         let live = try #require(Live())
         let folder = try Live.folder()

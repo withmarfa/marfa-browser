@@ -539,7 +539,8 @@ struct BinTests {
 struct SearchTests {
     @Test func aHitCarriesItsRowAndItsExcerptWithATypedTagAsText() async throws {
         let rig = try Rig(items: [
-            ShellFixtures.item("a", title: "Weekly", body: "The plan for <next> week"), ShellFixtures.item("b", title: "Other"),
+            ShellFixtures.item("a", title: "Weekly", body: "The plan for <next> week"),
+            ShellFixtures.item("b", title: "Other"),
         ])
         let hits = try await rig.backend.search("plan", limit: 10)
         let hit = try #require(hits.first)
@@ -554,7 +555,8 @@ struct SearchTests {
     }
 }
 
-/// Each write the browser window makes is sent through the keeper, with no editor open, no sign-out and no Sync Now.
+/// Each write the browser window makes is sent through the keeper, with no editor open, no sign-out and no Sync
+/// Now.
 @MainActor
 struct ShellWriteSendingTests {
     /// Each action, and an item it can apply to.
@@ -597,8 +599,9 @@ struct ShellWriteSendingTests {
         #expect(await eventually { rig.keeper.sends == 1 })
     }
 
-    /// The fake copy cannot add a file, so this shows only that a write the copy refused asks for no send. A file that
-    /// is added is sent as a new item is, which the live tests show.
+    /// A write the copy refused asks for no send.
+    ///
+    /// The fake copy cannot add a file, so the send of a file that is added is shown by the live tests.
     @Test func aFileTheCopyRefusedSendsNothing() async throws {
         let rig = try Rig()
         let file = FileManager.default.temporaryDirectory.appending(path: "shell-\(UUID().uuidString).txt")
