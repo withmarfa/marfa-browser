@@ -82,12 +82,30 @@ public final class MarfaShellBackend: ShellBackend {
         self.server = server ?? CopyServerItems(items: data.copy.items)
     }
 
+    /// The send ``sendWrites()`` started, while it runs.
+    private var sending: Task<Void, Never>?
+    /// Whether a write came in while ``sending`` ran, so it sends once more when it ends.
+    private var sendAgain = false
+
     /// Asks the keeper to send what was just written to the copy, without holding up the caller.
     ///
-    /// The write is already kept in the copy's queue, so a send that cannot reach the Marfa loses nothing.
+    /// At most one such send runs, and writes made meanwhile start one more when it ends. The core sends one queue at a
+    /// time, and each send that waits for it holds a thread of the package's own, which reading the copy also needs.
+    /// The write is already kept in the copy's queue, so a send that cannot reach the Marfa, or that does not happen
+    /// because the adapter has gone, loses nothing.
     private func sendWrites() {
+        guard sending == nil else {
+            sendAgain = true
+            return
+        }
         let keeper = keeper
-        Task { await keeper.sendWrites() }
+        sending = Task { [weak self] in
+            repeat {
+                self?.sendAgain = false
+                await keeper.sendWrites()
+            } while self?.sendAgain == true
+            self?.sending = nil
+        }
     }
 
     // MARK: ItemCatalog

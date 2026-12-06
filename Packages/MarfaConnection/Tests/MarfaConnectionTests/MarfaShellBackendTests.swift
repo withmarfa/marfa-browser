@@ -599,6 +599,63 @@ struct ShellWriteSendingTests {
         #expect(await eventually { rig.keeper.sends == 1 })
     }
 
+    /// Writes made while a send runs start one more send once it ends, not one each, and that send carries the last
+    /// of them.
+    @Test func writesWhileASendRunsAreSentOnceMore() async throws {
+        let rig = try Rig()
+        let gate = Gate()
+        rig.keeper.hold(until: gate)
+        let seen = SeenWrites()
+        rig.keeper.whenSending { [fake = rig.fake] in seen.counts.append(fake.writes.count) }
+
+        for _ in 0..<5 { _ = try await rig.backend.createItem(type: "core.note", tier: .feed) }
+        #expect(await eventually { rig.keeper.sends == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.keeper.sends == 1)
+
+        gate.open()
+        #expect(await eventually { rig.keeper.sends == 2 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.keeper.sends == 2)
+        #expect(rig.keeper.mostRunning == 1)
+        #expect(seen.counts.last == 5)
+    }
+
+    /// A send still running holds neither the adapter nor anything that would fail once the adapter is gone.
+    @Test func aRunningSendDoesNotKeepTheAdapter() async throws {
+        var rig: Rig? = try Rig()
+        let keeper = try #require(rig?.keeper)
+        let gate = Gate()
+        keeper.hold(until: gate)
+        _ = try await rig?.backend.createItem(type: "core.note", tier: .feed)
+        #expect(await eventually { keeper.sends == 1 })
+        _ = try await rig?.backend.createItem(type: "core.note", tier: .feed)
+
+        weak let backend = rig?.backend
+        rig = nil
+        #expect(backend == nil)
+
+        gate.open()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(keeper.sends == 1)
+    }
+
+    /// A delete that the package refuses for a waiting write sends at once, even while another send runs.
+    @Test func aDeleteSendsWhileAnotherSendRuns() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a")])
+        let gate = Gate()
+        rig.keeper.hold(until: gate)
+        _ = try await rig.backend.createItem(type: "core.note", tier: .feed)
+        #expect(await eventually { rig.keeper.sends == 1 })
+        rig.server.waiting = ["a"]
+
+        let preview = try await rig.backend.deletePreview(of: ["a"]) { _ in }
+        let deleting = Task { await rig.backend.delete(preview) { _ in } }
+        #expect(await eventually { rig.keeper.sends == 2 })
+        gate.open()
+        #expect(await deleting.value.isComplete)
+    }
+
     /// A write the copy refused asks for no send.
     ///
     /// The fake copy cannot add a file, so the send of a file that is added is shown by the live tests.
@@ -618,4 +675,10 @@ struct ShellWriteSendingTests {
         #expect(await rig.backend.delete(preview) { _ in }.isComplete)
         #expect(rig.keeper.sends == 0)
     }
+}
+
+/// The number of writes the copy held each time a send began.
+@MainActor
+final class SeenWrites {
+    var counts: [Int] = []
 }
