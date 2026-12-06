@@ -68,11 +68,21 @@ final class ScriptedMarfa: Sendable {
     }
 
     /// The address of a Marfa that was there and has gone, so a call fails as offline.
+    ///
+    /// It returns only once the listener has closed its port: `cancel()` closes it later, and a call that came first
+    /// would connect, get no answer and fail as an unreadable answer instead.
     static func gone() async throws -> URL {
         let scripted = try await start { _ in .ok("{}") }
-        let url = scripted.url
-        scripted.stop()
-        return url
+        let listener = scripted.listener
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            listener.stateUpdateHandler = { state in
+                guard case .cancelled = state else { return }
+                listener.stateUpdateHandler = nil
+                continuation.resume()
+            }
+            scripted.stop()
+        }
+        return scripted.url
     }
 
     static func start(handler: @escaping Handler) async throws -> ScriptedMarfa {
