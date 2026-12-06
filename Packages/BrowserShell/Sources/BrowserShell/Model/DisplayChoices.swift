@@ -1,0 +1,25 @@
+import BrowserCore
+
+/// What the Display menu offers where the person is, which is only what changes something there.
+@MainActor
+struct DisplayChoices: Equatable {
+    /// Whether the page is a list that can show as a list or a gallery.
+    let showsLayout: Bool
+    let showsOrder: Bool
+    /// Whether the columns can be chosen, which they cannot where the page fixes its own or draws cards.
+    let showsColumns: Bool
+    let showsGrouping: Bool
+    /// Whether archived items can be added, which the Bin and Home have none of.
+    let showsArchived: Bool
+
+    init(model: ShellModel) {
+        let isList = model.place != .home
+        showsLayout = isList
+        showsOrder = isList
+        showsGrouping = isList
+        showsArchived = isList && model.place != .bin
+        showsColumns =
+            isList && model.display == .list && model.place != .bin && BarPlace(model.place) != .collections
+            && !model.isItemBesideList
+    }
+}

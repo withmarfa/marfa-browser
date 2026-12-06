@@ -1958,6 +1958,39 @@
           }
         }
       }
+    },
+    "Pictures, PDFs, recordings, anything on this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures, PDFs, recordings, anything on this Mac."
+          }
+        }
+      }
+    },
+    "Readwise, Raindrop.io, RSS, Todoist and more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readwise, Raindrop.io, RSS, Todoist and more."
+          }
+        }
+      }
+    },
+    "Claude, ChatGPT and others, with what you approve." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude, ChatGPT and others, with what you approve."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

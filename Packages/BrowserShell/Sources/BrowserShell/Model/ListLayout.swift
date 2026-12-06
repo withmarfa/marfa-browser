@@ -74,10 +74,17 @@ extension ShellModel {
     /// row above is read, the row has no heading.
     func dayGroup(startingAt index: Int, in listing: any ItemListing) -> DayGroup? {
         guard layout.groupsByDay, let row = listing.row(at: index) else { return nil }
-        let date = RowText.date(of: row, sort: narrowing.sort)
+        let date = groupDate(of: row)
         let group = DayGroup(date, now: now())
         guard index > 0 else { return group }
         guard let above = listing.row(at: index - 1) else { return nil }
-        return DayGroup(RowText.date(of: above, sort: narrowing.sort), now: now()) == group ? nil : group
+        return DayGroup(groupDate(of: above), now: now()) == group ? nil : group
+    }
+}
+
+extension ShellModel {
+    /// The date a row is grouped by: the date the list shows, and in the Bin when the item was deleted.
+    private func groupDate(of row: ItemRow) -> Date {
+        place == .bin ? row.updated : RowText.date(of: row, sort: narrowing.sort)
     }
 }

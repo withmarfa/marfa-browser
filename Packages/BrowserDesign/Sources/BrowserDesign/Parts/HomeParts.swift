@@ -130,6 +130,7 @@ public struct FavouriteTiles<Content: View>: View {
 public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
     private let title: Text
     private let excerpt: Text?
+    private let fill: Color?
     private let isSelected: Bool
     private let preview: Preview
     private let icon: Icon
@@ -140,16 +141,19 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
     /// - Parameters:
     ///   - title: The item's name.
     ///   - excerpt: The item's first words, for a text item with no picture.
+    ///   - fill: The fill of the preview when there is no excerpt, such as the type family's ``TypeFamily/fill``.
     ///   - isSelected: Whether the card is selected.
     ///   - preview: The item's picture, filling the preview; leave it empty for none.
     ///   - icon: The type's icon, 14 square.
     ///   - meta: Quiet facts, such as where it came from and when, 8 apart.
     public init(
-        _ title: Text, excerpt: Text? = nil, isSelected: Bool = false, @ViewBuilder preview: () -> Preview,
+        _ title: Text, excerpt: Text? = nil, fill: Color? = nil, isSelected: Bool = false,
+        @ViewBuilder preview: () -> Preview,
         @ViewBuilder icon: () -> Icon, @ViewBuilder meta: () -> Meta
     ) {
         self.title = title
         self.excerpt = excerpt
+        self.fill = fill
         self.isSelected = isSelected
         self.preview = preview()
         self.icon = icon()
@@ -178,7 +182,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
     private var face: some View {
         Color.clear
             .aspectRatio(PartSize.cardRatio, contentMode: .fit)
-            .background(excerpt == nil ? DesignColor.controlFill : DesignColor.raised)
+            .background(excerpt == nil ? fill ?? DesignColor.controlFill : DesignColor.raised)
             .overlay { preview }
             .overlay(alignment: .topLeading) {
                 if let excerpt {

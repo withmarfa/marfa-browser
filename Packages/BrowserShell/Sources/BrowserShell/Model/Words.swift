@@ -292,7 +292,6 @@ enum Words {
         case .tier: tier
         case .tag: String(localized: "Tag", bundle: .module)
         case .type: typeGroup
-        case .source: source
         }
     }
 
@@ -310,6 +309,13 @@ enum Words {
     }
     static var outOfDate: String {
         String(localized: "This list may be out of date. It updates when your Marfa is reached.", bundle: .module)
+    }
+    static var wayAddFiles: String {
+        String(localized: "Pictures, PDFs, recordings, anything on this Mac.", bundle: .module)
+    }
+    static var wayPlugin: String { String(localized: "Readwise, Raindrop.io, RSS, Todoist and more.", bundle: .module) }
+    static var wayAgent: String {
+        String(localized: "Claude, ChatGPT and others, with what you approve.", bundle: .module)
     }
     static var emptyMarfa: String { String(localized: "Nothing in this Marfa yet", bundle: .module) }
     static var emptyMarfaHint: String {

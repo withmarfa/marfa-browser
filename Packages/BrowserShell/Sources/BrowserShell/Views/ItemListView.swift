@@ -115,11 +115,16 @@ struct RowColumns {
     let sort: SortChoice
 
     let showsLabels: Bool
+    /// Whether rows sit under the heading of their day, so the date column need say only the time.
+    private let isGrouped: Bool
+    private let now: Date
 
     var isCompact: Bool { shown == [.time] }
 
     init(model: ShellModel) {
         sort = model.narrowing.sort
+        isGrouped = model.layout.groupsByDay
+        now = model.now()
         if model.isItemBesideList {
             shown = [.time]
         } else if model.place == .bin {
@@ -174,6 +179,12 @@ struct RowColumns {
         }
     }
 
+    /// The date column: only the time of day under the heading of a day, and the date under Earlier.
+    private func time(_ date: Date) -> String {
+        guard isGrouped, DayGroup(date, now: now) != .earlier else { return ShellDates.when(date, now: now) }
+        return ShellDates.timeOfDay(date)
+    }
+
     /// The row's columns.
     @ViewBuilder func cells(_ row: ItemRow, names: TypeNames) -> some View {
         ForEach(shown, id: \.self) { column in
@@ -187,8 +198,8 @@ struct RowColumns {
                     }
                 case .count:
                     if let count = row.childCount { Text(count, format: .number) }
-                case .deleted: Text(verbatim: ShellDates.when(row.updated))
-                case .time: Text(verbatim: ShellDates.when(RowText.date(of: row, sort: sort)))
+                case .deleted: Text(verbatim: time(row.updated))
+                case .time: Text(verbatim: time(RowText.date(of: row, sort: sort)))
                 }
             }
         }
@@ -329,7 +340,7 @@ struct RowMenu: View {
         }
     }
 
-    private var isFavourite: Bool { model.favouriteIDs.contains(row.id) }
+    private var isFavourite: Bool { model.isFavourite(row.id) }
 
     /// The items the menu acts on: the selection when the row is part of it, else the row alone.
     private var targets: [String] {

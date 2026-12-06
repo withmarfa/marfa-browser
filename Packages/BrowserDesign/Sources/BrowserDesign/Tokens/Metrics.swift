@@ -200,6 +200,8 @@ public enum PartSize {
     public static let galleryColumns = 5
     /// The cards in a section of Home, on one line.
     public static let homeCards = 6
+    /// The favourites Home shows as tiles.
+    public static let homeFavourites = 12
     /// The rows in a list on Home, such as the Feed's.
     public static let homeRows = 4
 }

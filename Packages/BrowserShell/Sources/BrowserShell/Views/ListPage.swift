@@ -117,10 +117,10 @@ struct ListHeader: View {
         case .collection(let id):
             CollectionHeading(
                 Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""), count: count,
-                isFavourite: model.favouriteIDs.contains(id), filterIsOn: showsFilters,
+                isFavourite: model.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
                 onFavourite: {
-                    let isFavourite = model.favouriteIDs.contains(id)
+                    let isFavourite = model.isFavourite(id)
                     Task {
                         await model.apply(
                             isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag),
@@ -285,7 +285,6 @@ enum FilterValues {
         case .tier: TierChoice.allCases.map { ($0.rawValue, RowText.tier($0.tier) ?? $0.rawValue) }
         case .tag: model.tags.map { ($0.name, $0.name) }
         case .type: model.types.map { ($0.id, $0.plural) }
-        case .source: []
         }
     }
 
@@ -299,6 +298,7 @@ enum FilterValues {
 private struct ListFilterEditor: View {
     let model: ShellModel
     @Binding var draft: FilterDraft
+    @State private var typing: Task<Void, Never>?
 
     var body: some View {
         FilterEditor(
@@ -316,7 +316,34 @@ private struct ListFilterEditor: View {
                 value(condition)
             }
         }
-        .onChange(of: draft) { _, draft in model.setNarrowing(draft.applied(to: model.narrowing)) }
+        .onChange(of: draft) { previous, draft in
+            typing?.cancel()
+            if draft.isTyping(since: previous) {
+                typing = Task {
+                    try? await Task.sleep(for: Self.typingPause)
+                    guard !Task.isCancelled else { return }
+                    apply(draft)
+                }
+            } else {
+                apply(draft)
+            }
+        }
+        .onSubmit {
+            typing?.cancel()
+            apply(draft)
+        }
+        .onDisappear {
+            typing?.cancel()
+            apply(draft)
+        }
+    }
+
+    /// How long a typed value rests before the list asks Marfa for it.
+    private static let typingPause = Duration.milliseconds(500)
+
+    private func apply(_ draft: FilterDraft) {
+        let applied = draft.applied(to: model.narrowing)
+        if applied != model.narrowing { model.setNarrowing(applied) }
     }
 
     @ViewBuilder private func value(_ condition: FilterCondition) -> some View {
@@ -403,9 +430,15 @@ struct EmptyMarfaView: View {
         EmptyMarfa(
             Text(DesignWords.emptyMarfaTitle), detail: Text(DesignWords.emptyMarfaDetail),
             ways: [
-                ArrivalWay(.addFiles, symbol: .upload) { choosingFiles = true },
-                ArrivalWay(.emptyMarfaPlugin, symbol: .plugin) { model.go(to: .yourMarfa(.plugins)) },
-                ArrivalWay(.emptyMarfaAgent, symbol: .bolt) { model.go(to: .yourMarfa(.appsAndKeys)) },
+                ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
+                    choosingFiles = true
+                },
+                ArrivalWay(.emptyMarfaPlugin, symbol: .plugin, detail: Text(verbatim: Words.wayPlugin)) {
+                    model.go(to: .yourMarfa(.plugins))
+                },
+                ArrivalWay(.emptyMarfaAgent, symbol: .gallery, detail: Text(verbatim: Words.wayAgent)) {
+                    model.go(to: .yourMarfa(.appsAndKeys))
+                },
             ]
         )
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {

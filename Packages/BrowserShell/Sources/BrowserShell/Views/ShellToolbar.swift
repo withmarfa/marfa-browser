@@ -209,18 +209,21 @@ struct DisplayMenu: View {
     let model: ShellModel
 
     var body: some View {
+        let choices = DisplayChoices(model: model)
         Menu {
-            Section {
-                Picker(selection: Bindable(model).display) {
-                    Label(DesignWords.list, symbol: .list).tag(ListDisplay.list)
-                    Label(DesignWords.gallery, symbol: .gallery).tag(ListDisplay.gallery)
-                } label: {
+            if choices.showsLayout {
+                Section {
+                    Picker(selection: Bindable(model).display) {
+                        Label(DesignWords.list, symbol: .list).tag(ListDisplay.list)
+                        Label(DesignWords.gallery, symbol: .gallery).tag(ListDisplay.gallery)
+                    } label: {
+                        Text(DesignWords.showAs)
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
                     Text(DesignWords.showAs)
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } header: {
-                Text(DesignWords.showAs)
             }
             Section {
                 Picker(selection: opening) {
@@ -234,26 +237,34 @@ struct DisplayMenu: View {
             } header: {
                 Text(DesignWords.openItems)
             }
-            Divider()
-            Picker(selection: sort) {
-                Text(DesignWords.sortCreated).tag(SortChoice.created)
-                Text(DesignWords.sortEdited).tag(SortChoice.edited)
-                Text(DesignWords.sortDate).tag(SortChoice.date)
-            } label: {
-                Label(DesignWords.sortBy, symbol: .sort)
-            }
-            Menu {
-                ForEach(ListColumn.allCases, id: \.self) { column in
-                    Toggle(Words.columnName(column), isOn: shows(column))
-                }
+            if choices.showsOrder {
                 Divider()
-                Toggle(isOn: layout(\.showsColumnLabels)) { Text(DesignWords.showColumnLabels) }
-            } label: {
-                Label(DesignWords.columns, symbol: .columns)
+                Picker(selection: sort) {
+                    Text(DesignWords.sortCreated).tag(SortChoice.created)
+                    Text(DesignWords.sortEdited).tag(SortChoice.edited)
+                    Text(DesignWords.sortDate).tag(SortChoice.date)
+                } label: {
+                    Label(DesignWords.sortBy, symbol: .sort)
+                }
             }
-            Divider()
-            Toggle(isOn: layout(\.groupsByDay)) { Label(DesignWords.groupByDay, symbol: .recent) }
-            Toggle(isOn: archived) { Label(DesignWords.showArchived, symbol: .archive) }
+            if choices.showsColumns {
+                Menu {
+                    ForEach(ListColumn.allCases, id: \.self) { column in
+                        Toggle(Words.columnName(column), isOn: shows(column))
+                    }
+                    Divider()
+                    Toggle(isOn: layout(\.showsColumnLabels)) { Text(DesignWords.showColumnLabels) }
+                } label: {
+                    Label(DesignWords.columns, symbol: .columns)
+                }
+            }
+            if choices.showsGrouping || choices.showsArchived { Divider() }
+            if choices.showsGrouping {
+                Toggle(isOn: layout(\.groupsByDay)) { Label(DesignWords.groupByDay, symbol: .recent) }
+            }
+            if choices.showsArchived {
+                Toggle(isOn: archived) { Label(DesignWords.showArchived, symbol: .archive) }
+            }
         } label: {
             Label(DesignWords.display, symbol: .display)
         }

@@ -12,7 +12,6 @@ struct FilterConditionTests {
         #expect(FilterCondition(field: .tier, isNegated: true, value: "feed").filterText == #"tier neq "feed""#)
         let notNote = FilterCondition(field: .type, isNegated: true, value: "core.note")
         #expect(notNote.filterText == #"type neq "core.note""#)
-        #expect(FilterCondition(field: .source, value: "rss").filterText == #"source eq "rss""#)
         #expect(FilterCondition(field: .tag, value: "lisbon").filterText == #"tags contains "lisbon""#)
     }
 
@@ -21,28 +20,28 @@ struct FilterConditionTests {
     }
 
     @Test func anEmptyOrUnquotableValueFiltersNothing() {
-        #expect(FilterCondition(field: .source, value: "").filterText == nil)
-        #expect(FilterCondition(field: .source, value: "a\"b").filterText == nil)
+        #expect(FilterCondition(field: .type, value: "").filterText == nil)
+        #expect(FilterCondition(field: .type, value: "a\"b").filterText == nil)
     }
 
     @Test func anyOneOfSeveralIsGroupedSoItCanStandBesideAnotherCondition() {
         let conditions = [
-            FilterCondition(field: .source, value: "rss"), FilterCondition(field: .tag, value: "a"),
+            FilterCondition(field: .type, value: "core.note"), FilterCondition(field: .tag, value: "a"),
         ]
-        #expect(FilterCondition.joined(conditions, any: true) == #"(source eq "rss" OR tags contains "a")"#)
-        #expect(FilterCondition.joined(conditions, any: false) == #"source eq "rss" AND tags contains "a""#)
-        #expect(FilterCondition.joined(Array(conditions.prefix(1)), any: true) == #"source eq "rss""#)
+        #expect(FilterCondition.joined(conditions, any: true) == #"(type eq "core.note" OR tags contains "a")"#)
+        #expect(FilterCondition.joined(conditions, any: false) == #"type eq "core.note" AND tags contains "a""#)
+        #expect(FilterCondition.joined(Array(conditions.prefix(1)), any: true) == #"type eq "core.note""#)
         #expect(FilterCondition.joined([], any: true) == nil)
     }
 
     @Test func aCollectionsConditionsAreAddedToItsEdgeWithAnd() {
         var narrowing = ListNarrowing()
         narrowing.conditions = [
-            FilterCondition(field: .source, value: "a"), FilterCondition(field: .source, value: "b"),
+            FilterCondition(field: .type, value: "a"), FilterCondition(field: .type, value: "b"),
         ]
         narrowing.matchesAny = true
         let filter = PlaceQuery.query(for: .collection("c1"), narrowing: narrowing)?.filters.filter
-        #expect(filter?.hasSuffix(#" AND (source eq "a" OR source eq "b")"#) == true)
+        #expect(filter?.hasSuffix(#" AND (type eq "a" OR type eq "b")"#) == true)
     }
 }
 
@@ -57,12 +56,12 @@ struct FilterDraftTests {
         var draft = FilterDraft(ListNarrowing(types: ["core.note"]))
         draft.conditions = [
             FilterCondition(field: .tier, value: "library"), FilterCondition(field: .tag, value: "a"),
-            FilterCondition(field: .source, value: "rss"), FilterCondition(field: .tag, value: ""),
+            FilterCondition(field: .type, value: "core.file"), FilterCondition(field: .tag, value: ""),
         ]
         let applied = draft.applied(to: ListNarrowing(types: ["core.note"]))
         #expect(applied.tier == .library)
         #expect(applied.tags == ["a"])
-        #expect(applied.conditions.map(\.field) == [.source])
+        #expect(applied.conditions.map(\.field) == [.type])
         #expect(applied.types == ["core.note"])
         #expect(!applied.matchesAny)
     }
@@ -147,6 +146,80 @@ struct DayGroupTests {
         layout.groupsByDay = false
         rig.model.setLayout(layout)
         #expect(rig.model.dayGroup(startingAt: 0, in: listing) == nil)
+    }
+}
+
+@MainActor
+struct BinGroupingTests {
+    @Test func theBinGroupsByTheDateItShowsWhichIsWhenItWasDeleted() async throws {
+        let now = Date()
+        let day: TimeInterval = 86_400
+        var old = ItemRow.make("old", state: .trashed, updated: now)
+        old.created = now.addingTimeInterval(-day * 30)
+        var recent = ItemRow.make("recent", state: .trashed, updated: now)
+        recent.created = now.addingTimeInterval(-day * 40)
+        let rig = Rig(world: [old, recent], place: .bin)
+        rig.model.now = { now }
+        rig.model.sync()
+        let listing = try #require(rig.model.listing as? FakeListing)
+        listing.rows = [old, recent]
+        listing.prefetch(0..<2)
+        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == .today)
+        #expect(rig.model.dayGroup(startingAt: 1, in: listing) == nil)
+    }
+}
+
+struct FilterTypingTests {
+    @Test func aChangeOnlyInATypedValueIsTyping() {
+        let before = FilterDraft(ListNarrowing(tags: ["a"]))
+        var after = before
+        after.conditions[0].value = "ab"
+        #expect(after.isTyping(since: before))
+    }
+
+    @Test func aChangeOfFieldOperatorOrNumberOfConditionsIsNotTyping() {
+        let before = FilterDraft(ListNarrowing(tags: ["a"]))
+        var added = before
+        added.add()
+        #expect(!added.isTyping(since: before))
+        var other = before
+        other.conditions[0] = FilterCondition(id: other.conditions[0].id, field: .type, value: "a")
+        #expect(!other.isTyping(since: before))
+        var any = before
+        any.matchesAny.toggle()
+        #expect(!any.isTyping(since: before))
+        #expect(!before.isTyping(since: before))
+    }
+}
+
+@MainActor
+struct DisplayChoicesTests {
+    @Test func homeOffersOnlyWhereItemsOpen() {
+        let choices = DisplayChoices(model: Rig(place: .home).model)
+        #expect(!choices.showsLayout && !choices.showsOrder && !choices.showsColumns)
+        #expect(!choices.showsGrouping && !choices.showsArchived)
+    }
+
+    @Test func theBinHasNoColumnChoiceAndNoArchivedItems() {
+        let choices = DisplayChoices(model: Rig(place: .bin).model)
+        #expect(!choices.showsColumns && !choices.showsArchived)
+        #expect(choices.showsOrder && choices.showsGrouping && choices.showsLayout)
+    }
+
+    @Test func collectionsAndAGalleryHaveNoColumnChoice() {
+        #expect(!DisplayChoices(model: Rig(place: .type(BarPlace.collectionType)).model).showsColumns)
+        let rig = Rig(place: .library)
+        #expect(DisplayChoices(model: rig.model).showsColumns)
+        rig.model.display = .gallery
+        #expect(!DisplayChoices(model: rig.model).showsColumns)
+    }
+}
+
+struct TimeOfDayTests {
+    @Test func theTimeOfDayIsTwentyFourHour() {
+        let calendar = Calendar(identifier: .gregorian)
+        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 15, minute: 7)) ?? .now
+        #expect(ShellDates.timeOfDay(date, calendar: calendar) == "15:07")
     }
 }
 

@@ -10,7 +10,17 @@ struct HomeView: View {
 
     var body: some View {
         if model.isEmptyMarfa {
-            EmptyMarfaView(model: model)
+            PageColumn {
+                VStack(alignment: .leading, spacing: Spacing.pageSection) {
+                    PageTitle(Text(DesignWords.home))
+                    EmptyMarfaView(model: model)
+                    StatusLine {
+                        Text(verbatim: Words.itemCount(model.overview.count))
+                    }
+                }
+                .padding(.bottom, Spacing.step24)
+            }
+            .frame(maxHeight: .infinity)
         } else {
             ScrollView {
                 PageColumn {
@@ -45,7 +55,7 @@ private struct HomeFavourites: View {
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 SectionHeading(Text(DesignWords.favourites))
                 FavouriteTiles {
-                    ForEach(0..<favourites.count, id: \.self) { index in
+                    ForEach(0..<model.homeFavouriteCount, id: \.self) { index in
                         if let row = favourites.row(at: index) {
                             FavouriteTile(Text(verbatim: RowText.name(row)), open: { model.open(row.id) }) {
                                 ItemTypeIcon(type: row.type, names: model.typeNames)
@@ -55,7 +65,7 @@ private struct HomeFavourites: View {
                     }
                 }
             }
-            .onAppear { favourites.prefetch(0..<favourites.count) }
+            .onAppear { favourites.prefetch(0..<model.homeFavouriteCount) }
         }
     }
 }

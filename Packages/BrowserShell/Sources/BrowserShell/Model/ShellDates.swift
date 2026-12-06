@@ -22,6 +22,13 @@ enum ShellDates {
         return format(date, "d MMM y", calendar, locale)
     }
 
+    /// The time of day, for a row under the heading of its day.
+    static func timeOfDay(
+        _ date: Date, calendar: Calendar = .current, locale: Locale = Locale(identifier: "en_GB")
+    ) -> String {
+        format(date, "HH:mm", calendar, locale)
+    }
+
     private static func format(_ date: Date, _ pattern: String, _ calendar: Calendar, _ locale: Locale) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar

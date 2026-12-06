@@ -76,7 +76,9 @@ struct ShellCard: View {
 
     var body: some View {
         let selected = selectable && model.selection.contains(row.id)
-        ItemCard(Text(verbatim: RowText.name(row)), isSelected: selected) {
+        ItemCard(
+            Text(verbatim: RowText.name(row)), fill: model.typeNames.family(row.type).fill, isSelected: selected
+        ) {
             EmptyView()
         } icon: {
             ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)

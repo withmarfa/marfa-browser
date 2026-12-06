@@ -18,7 +18,7 @@ struct ShellWindow: View {
         } detail: {
             PageView(model: model, homeAttention: homeAttention)
                 .navigationTitle(WindowTitle.text(for: model))
-                .overlay(alignment: .bottom) { NoticeBar(model: model) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
                 .toolbar { ShellToolbar(model: model) }
         }
         .searchable(text: $searchText, placement: .toolbar, prompt: Text(DesignWords.search))

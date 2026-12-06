@@ -8,7 +8,6 @@ public struct FilterCondition: Hashable, Sendable, Codable, Identifiable {
         case tier
         case tag
         case type
-        case source
 
         /// Whether the field can be tested for a value it is not.
         ///
@@ -36,7 +35,6 @@ public struct FilterCondition: Hashable, Sendable, Codable, Identifiable {
         case .tier: return FilterText.condition("tier", isNegated ? "neq" : "eq", value)
         case .tag: return FilterText.condition("tags", "contains", value)
         case .type: return FilterText.condition("type", isNegated ? "neq" : "eq", value)
-        case .source: return FilterText.condition("source", isNegated ? "neq" : "eq", value)
         }
     }
 
@@ -80,6 +78,16 @@ struct FilterDraft: Equatable {
 
     mutating func remove(_ id: FilterCondition.ID) {
         conditions.removeAll { $0.id == id }
+    }
+
+    /// Whether this draft differs from `previous` only in the text of values, so each keystroke need not start a query.
+    func isTyping(since previous: FilterDraft) -> Bool {
+        guard self != previous, matchesAny == previous.matchesAny, conditions.count == previous.conditions.count else {
+            return false
+        }
+        return zip(conditions, previous.conditions).allSatisfy {
+            $0.id == $1.id && $0.field == $1.field && $0.isNegated == $1.isNegated
+        }
     }
 
     /// `narrowing` with this draft's filters in place of its own; its types, order and archived items stay.

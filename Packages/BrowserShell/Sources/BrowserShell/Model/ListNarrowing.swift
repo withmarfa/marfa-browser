@@ -148,15 +148,11 @@ public enum PlaceQuery {
         return Sort(field: narrowing.sort.field, direction: narrowing.ascending ? .ascending : .descending)
     }
 
-    /// The query that selects the items with these IDs, or `nil` when none can be named.
-    ///
-    /// Marfa takes at most 50 IDs in one condition, and an ID with a character a condition cannot hold is left out.
-    public static func items(withIDs ids: [String], states: Set<ItemState>? = nil) -> ItemQuery? {
-        let usable = Array(ids.filter { FilterText.quoted($0) != nil }.prefix(50))
-        guard let list = FilterText.list(usable) else { return nil }
-        var filters = ListFilters(states: states, allStates: states == nil)
-        filters.filter = "id in \(list)"
-        return ItemQuery(filters: filters)
+    /// The query that selects one item only when it carries `tag`, in any state, or `nil` where the ID cannot be named.
+    public static func favourite(id: String, tag: String) -> ItemQuery? {
+        guard var query = item(withID: id) else { return nil }
+        query.filters.tags = [tag]
+        return query
     }
 
     /// The query that selects one item in any state, or `nil` where the ID cannot be named.
