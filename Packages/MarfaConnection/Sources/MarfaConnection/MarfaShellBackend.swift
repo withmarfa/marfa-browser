@@ -67,10 +67,11 @@ public final class MarfaShellBackend: ShellBackend {
 
     public let instanceID: String
     private let address: URL
-    private let copy: WorkingCopy
+    let copy: WorkingCopy
     private let keeper: any CopyKeeping
     private let details: RowDetails
     private let server: any ServerItems
+    let reads: any CopyReads
 
     /// - Parameters:
     ///   - address: The Marfa's address, which an item's web address is made from.
@@ -79,14 +80,19 @@ public final class MarfaShellBackend: ShellBackend {
         self.init(instanceID: instanceID, address: address, data: data, server: nil)
     }
 
-    /// - Parameter server: The server-only calls. The copy's own by default.
-    init(instanceID: String, address: URL, data: MarfaData, server: (any ServerItems)?) {
+    /// - Parameters:
+    ///   - server: The server-only calls. The copy's own by default.
+    ///   - reads: The reads the package's fake copy cannot make. The copy's own by default.
+    init(
+        instanceID: String, address: URL, data: MarfaData, server: (any ServerItems)?, reads: (any CopyReads)? = nil
+    ) {
         self.instanceID = instanceID
         self.address = address
         copy = data.copy
         keeper = data.keeper
         details = data.details
         self.server = server ?? CopyServerItems(items: data.copy.items)
+        self.reads = reads ?? CopyReadCalls(copy: data.copy)
     }
 
     /// The send ``sendWrites()`` started, while it runs.

@@ -160,3 +160,37 @@ struct PlaceTests {
         }
     }
 }
+
+struct MarkdownHeadingsTests {
+    @Test func headingsComeInOrderWithoutTheirMarks() {
+        #expect(MarkdownHeadings.of("# One\ntext\n## Two ##\n###### Six") == ["One", "Two", "Six"])
+    }
+
+    @Test func aLineThatIsNotAHeadingIsLeftOut() {
+        #expect(MarkdownHeadings.of("#tag\n####### seven\n    # indented code\n# \n#\ntext # not") == [])
+    }
+
+    @Test func headingsInFencedCodeAreLeftOut() {
+        #expect(MarkdownHeadings.of("```sh\n# comment\n```\n# Real\n~~~\n# no\n~~~\n") == ["Real"])
+    }
+
+    @Test func lineEndingsOfEitherKindEndALine() {
+        #expect(MarkdownHeadings.of("# One\r\ntext\r\n## Two\r\n") == ["One", "Two"])
+    }
+
+    @Test func anEmptyTextHasNoHeadings() {
+        #expect(MarkdownHeadings.of("").isEmpty)
+    }
+
+    @Test func aTextWithManyHeadingsStopsAtTheLimit() {
+        let text = (0..<(MarkdownHeadings.most + 50)).map { "# H\($0)" }.joined(separator: "\n")
+        #expect(MarkdownHeadings.of(text).count == MarkdownHeadings.most)
+    }
+
+    @Test func theFavouriteTagIsTheStarsAndNotALabel() {
+        let detail = ItemDetail(tags: ["favorite", "later"])
+        #expect(detail.isFavourite)
+        #expect(detail.shownTags == ["later"])
+        #expect(!ItemDetail(tags: ["later"]).isFavourite)
+    }
+}

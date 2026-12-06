@@ -1,0 +1,214 @@
+import Foundation
+import Marfa
+
+/// An item that another item links to, as a row in the panel names it.
+public struct LinkedItem: Hashable, Sendable, Identifiable {
+    public var id: String
+    /// The item's name, or `nil` when it has none.
+    public var title: String?
+    /// The identifier of the item's type, such as `core.note`.
+    public var type: String
+
+    public init(id: String, title: String?, type: String) {
+        self.id = id
+        self.title = title
+        self.type = type
+    }
+}
+
+/// How an item links to the items in a group, seen from the item whose panel shows them.
+public enum LinkKind: Hashable, Sendable, CaseIterable {
+    /// The item is a member of these (`in-collection`, outgoing).
+    case inCollection
+    /// The item's file sits in these folders (`in-folder`, outgoing).
+    case inFolder
+    /// The item is an attachment of these (`attached-to`, outgoing).
+    case attachedTo
+    /// These are attachments of the item (`attached-to`, incoming).
+    case attachments
+    /// The item mentions these, in its text or by an edge (`references`, outgoing).
+    case references
+    /// These mention the item (`references`, incoming).
+    case referencedBy
+    /// The item is about these (`about`, outgoing).
+    case about
+    /// These are about the item (`about`, incoming).
+    case subjectOf
+    /// These are excerpts taken from the item (`excerpt-of`, incoming).
+    case excerpts
+}
+
+/// The items one kind of link reaches, as many as the panel shows.
+public struct LinkGroup: Hashable, Sendable, Identifiable {
+    public var kind: LinkKind
+    /// The first items, in the order the copy holds the links.
+    public var items: [LinkedItem]
+    /// How many more items the link reaches than `items` holds.
+    public var more: Int
+    public var id: LinkKind { kind }
+
+    public init(kind: LinkKind, items: [LinkedItem], more: Int = 0) {
+        self.kind = kind
+        self.items = items
+        self.more = more
+    }
+}
+
+/// What the panel and the page read about one item beyond its row: its tags, the properties the page asked for, what it
+/// links to and is linked from, and the headings of its text.
+public struct ItemDetail: Hashable, Sendable {
+    /// The tag that marks an item as a favourite.
+    public static let favouriteTag = "favorite"
+
+    /// Every tag on the item, the favourite tag included.
+    public var tags: [String]
+    /// The properties the read asked for that the item holds, and no others.
+    public var properties: JSONObject
+    public var links: [LinkGroup]
+    /// The headings of the item's text, in order, without their `#` marks.
+    public var headings: [String]
+
+    public init(
+        tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [String] = []
+    ) {
+        self.tags = tags
+        self.properties = properties
+        self.links = links
+        self.headings = headings
+    }
+
+    public var isFavourite: Bool { tags.contains(Self.favouriteTag) }
+
+    /// The tags the person sees as tags: the favourite tag is the star's, not a label.
+    public var shownTags: [String] { tags.filter { $0 != Self.favouriteTag } }
+}
+
+/// One message of a conversation: a row of its messages table.
+public struct ConversationMessage: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var author: String
+    /// What the message says, or `nil` for a message that is only an attachment.
+    public var text: String?
+    /// When it was sent, or `nil` where the row holds no time that can be read.
+    public var sentAt: Date?
+    /// The file the message carries.
+    public var attachment: LinkedItem?
+
+    public init(id: String, author: String, text: String?, sentAt: Date?, attachment: LinkedItem? = nil) {
+        self.id = id
+        self.author = author
+        self.text = text
+        self.sentAt = sentAt
+        self.attachment = attachment
+    }
+}
+
+/// A page of a conversation's messages, oldest first.
+public struct MessagePage: Hashable, Sendable {
+    public var messages: [ConversationMessage]
+    /// What to pass as `after` for the next page, or `nil` when there are no more.
+    public var next: String?
+
+    public init(messages: [ConversationMessage], next: String? = nil) {
+        self.messages = messages
+        self.next = next
+    }
+}
+
+/// Reads what the item pages show beyond an item's row. It changes nothing.
+@MainActor
+public protocol ItemReading: AnyObject, Sendable {
+    /// The item's tags, links and headings, and the properties named in `properties`; `nil` where the copy holds no
+    /// such item.
+    func detail(of itemID: String, properties: [String]) async throws -> ItemDetail?
+    /// The ID of the item that holds a recording's transcript (a `text/vtt` file with a `derived-from` edge to the
+    /// recording), or `nil` where it has none. The caller reads the file through ``ItemFileAccess``.
+    func transcriptItem(of recordingID: String) async throws -> String?
+    /// A page of the messages of a conversation, at most `limit`, after the `next` of the page before.
+    func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage
+}
+
+/// A change the Marfa has not taken, as the shell shows it.
+public struct HeldChange: Hashable, Sendable, Identifiable {
+    /// Where the change stands.
+    public enum Standing: Hashable, Sendable {
+        /// It will go with the next send, with nothing for the person to do.
+        case waiting
+        /// It will not go as it is: the Marfa refused it, the sign-in does not allow it, or it cannot go without a
+        /// change that will not go.
+        case refused
+    }
+
+    public var id: String
+    /// The item the change is to, or `nil` where it is to none, such as an upload.
+    public var itemID: String?
+    /// The item's name, or `nil` where it has none or the copy does not hold it.
+    public var itemTitle: String?
+    public var standing: Standing
+    /// Why the change is not going, in words to show the person, or `nil` for a change that is only waiting.
+    public var reason: String?
+
+    public init(id: String, itemID: String?, itemTitle: String?, standing: Standing, reason: String?) {
+        self.id = id
+        self.itemID = itemID
+        self.itemTitle = itemTitle
+        self.standing = standing
+        self.reason = reason
+    }
+}
+
+/// Reads the changes the Marfa has not taken. It changes nothing and sends nothing.
+@MainActor
+public protocol ChangeReading: AnyObject, Sendable {
+    /// Every change the copy holds that the Marfa has not taken, waiting ones and refused ones, in the order queued.
+    func heldChanges() async throws -> [HeldChange]
+}
+
+/// The headings of a Markdown text.
+public enum MarkdownHeadings {
+    /// The most headings read from one text.
+    public static let most = 200
+
+    /// The headings of `markdown` in order: the lines that start with one to six `#` and a space, outside fenced code.
+    ///
+    /// It reads the text and never changes it. A closing run of `#` is not part of the heading, and an empty heading is
+    /// left out.
+    public static func of(_ markdown: String) -> [String] {
+        var headings: [String] = []
+        var fence: Substring?
+        for line in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let trimmed = line.drop { $0 == " " }
+            if let opened = fence {
+                if trimmed.hasPrefix(opened) { fence = nil }
+                continue
+            }
+            if let marker = Self.fenceMarker(of: trimmed) {
+                fence = marker
+                continue
+            }
+            guard line.count - trimmed.count <= 3, let heading = heading(in: trimmed) else { continue }
+            headings.append(heading)
+            if headings.count == most { break }
+        }
+        return headings
+    }
+
+    private static func fenceMarker(of line: Substring) -> Substring? {
+        for mark in ["```", "~~~"] where line.hasPrefix(mark) {
+            let fence = line.prefix { $0 == mark.first }
+            return fence
+        }
+        return nil
+    }
+
+    private static func heading(in line: Substring) -> String? {
+        let hashes = line.prefix { $0 == "#" }
+        guard (1...6).contains(hashes.count) else { return nil }
+        let rest = line.dropFirst(hashes.count)
+        guard rest.isEmpty || rest.first == " " || rest.first == "\t" else { return nil }
+        var text = rest.trimmingCharacters(in: .whitespaces)
+        while text.hasSuffix("#") { text.removeLast() }
+        text = text.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? nil : text
+    }
+}

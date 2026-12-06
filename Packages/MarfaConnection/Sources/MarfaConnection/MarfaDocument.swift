@@ -449,15 +449,19 @@ enum SaveWords {
 
     static func refused(_ refusal: Refusal) -> String {
         if refusal.trashed { return withKept(.saveInBin) }
+        return "\(why(refusal)) \(kept)"
+    }
+
+    /// Why the Marfa refused a write, without saying where the text is kept.
+    static func why(_ refusal: Refusal) -> String {
+        if refusal.trashed { return Words.saveInBin.string }
         if let grant = refusal.grant {
-            let missing = SignOutQuestion.words(for: grant)
-            return "\(Words.saveRefusedGrant(missing)) \(kept)"
+            return Words.saveRefusedGrant(SignOutQuestion.words(for: grant))
         }
         if let field = refusal.fields.first {
-            return "\(Words.saveRefusedField(field.field, message: field.message)) \(kept)"
+            return Words.saveRefusedField(field.field, message: field.message)
         }
-        let why = refusal.message ?? refusal.reason
-        return "\(Words.saveRefusedWhy(why)) \(kept)"
+        return Words.saveRefusedWhy(refusal.message ?? refusal.reason)
     }
 
     static func refused(_ error: MarfaError) -> String {
@@ -471,8 +475,13 @@ enum SaveWords {
     /// A write the Marfa refused for a permission the sign-in lacks says which permission; signing in again does not
     /// give it.
     static func blocked(_ reason: BlockedReason, refusal: Refusal? = nil) -> String {
+        "\(why(blocked: reason, refusal: refusal)) \(kept)"
+    }
+
+    /// Why a write is held back, without saying where the text is kept.
+    static func why(blocked reason: BlockedReason, refusal: Refusal? = nil) -> String {
         if let grant = refusal?.grant {
-            return "\(Words.saveBlockedGrant(SignOutQuestion.words(for: grant))) \(kept)"
+            return Words.saveBlockedGrant(SignOutQuestion.words(for: grant))
         }
         let what =
             switch reason {
@@ -485,6 +494,6 @@ enum SaveWords {
             case .recordUnread: Words.saveBlockedRecordUnread
             case .serverRestored: Words.saveBlockedServerRestored
             }
-        return withKept(what)
+        return what.string
     }
 }

@@ -581,6 +581,17 @@
         }
       }
     },
+    "held.waitingOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It depends on a change that will not be sent, so this Mac will not send it either."
+          }
+        }
+      }
+    },
     "held.waiting": {
       "extractionState": "manual",
       "localizations": {

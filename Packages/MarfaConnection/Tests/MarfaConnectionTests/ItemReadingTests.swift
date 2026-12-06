@@ -1,0 +1,210 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaTesting
+import Testing
+
+@testable import MarfaConnection
+
+/// The reads the fake copy cannot make, scripted.
+@MainActor
+final class ScriptedReads: CopyReads {
+    var links: [String: BodyLinks] = [:]
+    var linksFail = false
+    var rows: [String: [TableRowPage]] = [:]
+    private(set) var rowsAsked: [String?] = []
+
+    func bodyLinks(of id: String) async throws -> BodyLinks {
+        if linksFail { throw MarfaError.noConnection(message: "The copy cannot answer.") }
+        return links[id] ?? BodyLinks()
+    }
+
+    func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
+        rowsAsked.append(cursor)
+        let pages = rows[id] ?? []
+        let index = cursor.flatMap(Int.init) ?? 0
+        return pages.indices.contains(index) ? pages[index] : TableRowPage()
+    }
+}
+
+enum ReadFixtures {
+    static func edge(_ id: String, _ from: String, _ to: String, _ type: String) -> Edge {
+        Edge(
+            id: id, fromId: from, toId: to, edgeType: type, properties: [:], version: 1,
+            createdAt: "2026-01-02T03:04:05Z", updatedAt: "2026-01-02T03:04:05Z")
+    }
+
+    static func file(_ id: String, title: String, mime: String) -> Item {
+        var item = ShellFixtures.item(id, title: title, type: "core.file")
+        item.properties["mime_type"] = .string(mime)
+        return item
+    }
+}
+
+@MainActor
+struct ItemDetailTests {
+    @Test func theDetailHoldsTagsTheAskedPropertiesAndTheHeadings() async throws {
+        var note = ShellFixtures.item("a", title: "Plan", body: "# One\ntext\n## Two\n", tags: ["favorite", "later"])
+        note.properties["status"] = .string("open")
+        note.properties["secret"] = .string("no")
+        let rig = try Rig(items: [note])
+        let detail = try #require(await rig.backend.detail(of: "a", properties: ["status", "missing"]))
+        #expect(detail.tags == ["favorite", "later"])
+        #expect(detail.isFavourite)
+        #expect(detail.shownTags == ["later"])
+        #expect(detail.properties.keys == ["status"])
+        #expect(detail.headings == ["One", "Two"])
+    }
+
+    @Test func anItemTheCopyDoesNotHoldHasNoDetail() async throws {
+        #expect(try await Rig().backend.detail(of: "nope", properties: []) == nil)
+    }
+
+    @Test func linksAreGroupedByTheirKindAndDirection() async throws {
+        let rig = try Rig(
+            items: [
+                ShellFixtures.item("a", title: "Host"), ShellFixtures.item("c", title: "Box"),
+                ShellFixtures.item("m", title: "Mentioned"), ShellFixtures.item("r", title: "Mentions"),
+                ShellFixtures.item("f", title: "Attached", type: "core.image"),
+            ],
+            edges: [
+                ReadFixtures.edge("e1", "a", "c", "in-collection"), ReadFixtures.edge("e2", "a", "m", "references"),
+                ReadFixtures.edge("e3", "r", "a", "references"), ReadFixtures.edge("e4", "f", "a", "attached-to"),
+            ])
+        let detail = try #require(await rig.backend.detail(of: "a", properties: []))
+        func titles(_ kind: LinkKind) -> [String?] {
+            detail.links.first { $0.kind == kind }?.items.map(\.title) ?? []
+        }
+        #expect(titles(.inCollection) == ["Box"])
+        #expect(titles(.references) == ["Mentioned"])
+        #expect(titles(.referencedBy) == ["Mentions"])
+        #expect(titles(.attachments) == ["Attached"])
+        #expect(titles(.attachedTo).isEmpty)
+        #expect(detail.links.map(\.kind) == [.inCollection, .attachments, .references, .referencedBy])
+    }
+
+    @Test func aLinkInTheTextCountsOnceWithTheEdgeThatNamesTheSameItem() async throws {
+        let rig = try Rig(
+            items: [ShellFixtures.item("a", title: "Host"), ShellFixtures.item("m", title: "Mentioned")],
+            edges: [ReadFixtures.edge("e1", "a", "m", "references")])
+        rig.reads.links["a"] = BodyLinks(links: [
+            BodyName(text: "[[Mentioned]]", name: "Mentioned", target: .item(id: "m")),
+            BodyName(text: "[[Gone]]", name: "Gone", target: .missing),
+            BodyName(text: "[[Host]]", name: "Host", target: .item(id: "a")),
+        ])
+        let detail = try #require(await rig.backend.detail(of: "a", properties: []))
+        #expect(detail.links == [LinkGroup(kind: .references, items: [LinkedItem(id: "m", title: "Mentioned", type: "core.note")])])
+    }
+
+    @Test func aGroupShowsAFewItemsAndCountsTheRest() async throws {
+        let members = (0..<8).map { ShellFixtures.item("m\($0)", title: "Member \($0)") }
+        let rig = try Rig(
+            items: [ShellFixtures.item("a", title: "Host")] + members,
+            edges: members.indices.map { ReadFixtures.edge("e\($0)", "m\($0)", "a", "references") })
+        let group = try #require(try await rig.backend.detail(of: "a", properties: [])?.links.first)
+        #expect(group.kind == .referencedBy)
+        #expect(group.items.count == MarfaShellBackend.mostLinked)
+        #expect(group.more == 8 - MarfaShellBackend.mostLinked)
+    }
+
+    @Test func textLinksThatCannotBeReadLeaveTheRestOfTheDetail() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Host", tags: ["x"])])
+        rig.reads.linksFail = true
+        #expect(try await rig.backend.detail(of: "a", properties: [])?.tags == ["x"])
+    }
+}
+
+@MainActor
+struct TranscriptReadTests {
+    @Test func theTranscriptIsTheVTTFileDerivedFromTheRecording() async throws {
+        let rig = try Rig(
+            items: [
+                ReadFixtures.file("rec", title: "Call", mime: "audio/mpeg"),
+                ReadFixtures.file("notes", title: "Notes", mime: "application/pdf"),
+                ReadFixtures.file("vtt", title: "Call.vtt", mime: "text/vtt"),
+            ],
+            edges: [
+                ReadFixtures.edge("e1", "notes", "rec", "derived-from"), ReadFixtures.edge("e2", "vtt", "rec", "derived-from"),
+            ])
+        #expect(try await rig.backend.transcriptItem(of: "rec") == "vtt")
+    }
+
+    @Test func aRecordingWithNoTranscriptHasNone() async throws {
+        let rig = try Rig(items: [ReadFixtures.file("rec", title: "Call", mime: "audio/mpeg")])
+        #expect(try await rig.backend.transcriptItem(of: "rec") == nil)
+    }
+}
+
+@MainActor
+struct MessageReadTests {
+    private func row(_ id: String, author: String, text: String?, at: String, attachment: String? = nil) -> TableRow {
+        var values: JSONObject = ["author": .string(author), "sent_at": .string(at)]
+        if let text { values["text"] = .string(text) }
+        if let attachment { values["attachment"] = .string(attachment) }
+        return TableRow(id: id, values: values, updatedAt: at)
+    }
+
+    @Test func aPageOfMessagesCarriesTheirAuthorTextTimeAndAttachment() async throws {
+        let rig = try Rig(items: [ReadFixtures.file("pic", title: "Photo", mime: "image/png")])
+        rig.reads.rows["c"] = [
+            TableRowPage(
+                rows: [
+                    row("r1", author: "Ana", text: "Hello", at: "2026-03-01T10:00:00Z"),
+                    row("r2", author: "assistant", text: nil, at: "2026-03-01T10:01:00Z", attachment: "pic"),
+                    row("r3", author: "Ana", text: "Odd", at: "not a time"),
+                ], nextCursor: "1"),
+            TableRowPage(rows: [row("r4", author: "Ana", text: "Later", at: "2026-03-01T10:02:00Z")]),
+        ]
+        let first = try await rig.backend.messages(of: "c", after: nil, limit: 3)
+        #expect(first.messages.map(\.author) == ["Ana", "assistant", "Ana"])
+        #expect(first.messages[0].text == "Hello")
+        #expect(first.messages[0].sentAt == ItemDate.parse("2026-03-01T10:00:00Z")?.date)
+        #expect(first.messages[1].text == nil)
+        #expect(first.messages[1].attachment == LinkedItem(id: "pic", title: "Photo", type: "core.file"))
+        #expect(first.messages[2].sentAt == nil)
+        #expect(first.next == "1")
+
+        let second = try await rig.backend.messages(of: "c", after: first.next, limit: 3)
+        #expect(second.messages.map(\.id) == ["r4"])
+        #expect(second.next == nil)
+        #expect(rig.reads.rowsAsked == [nil, "1"])
+    }
+}
+
+@MainActor
+struct HeldChangeTests {
+    @Test func aWriteWaitingToSendIsWaitingWithNoReason() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Plan")])
+        _ = try await rig.fake.copy.items.update("a", Edit(properties: ["title": .string("New")], baseVersion: 1))
+        let changes = try await rig.backend.heldChanges()
+        #expect(changes.count == 1)
+        #expect(changes[0].itemID == "a")
+        #expect(changes[0].itemTitle == "New")
+        #expect(changes[0].standing == .waiting)
+        #expect(changes[0].reason == nil)
+    }
+
+    @Test func nothingHeldIsAnEmptyList() async throws {
+        #expect(try await Rig().backend.heldChanges().isEmpty)
+    }
+
+    @Test func eachStandingGetsItsOwnReason() {
+        func write(_ standing: HeldWrite.Standing) -> HeldWrite {
+            HeldWrite(id: "w", itemID: "a", kind: .updateItem, standing: standing)
+        }
+        let refusal = Refusal(reason: "invalid", message: "The title is too long.")
+        #expect(MarfaShellBackend.reason(of: write(.waiting), verdict: nil) == nil)
+        #expect(
+            MarfaShellBackend.reason(of: write(.refused), verdict: .refused(refusal))
+                == SaveWords.why(refusal))
+        #expect(MarfaShellBackend.reason(of: write(.refused), verdict: nil) == nil)
+        #expect(
+            MarfaShellBackend.reason(of: write(.held), verdict: .blocked(reason: .keySpent))
+                == Words.saveBlockedKeySpent.string)
+        #expect(MarfaShellBackend.reason(of: write(.held), verdict: .dead) == Words.saveDead.string)
+        #expect(MarfaShellBackend.reason(of: write(.waitingOn("x")), verdict: nil) == Words.heldWaitingOn.string)
+        #expect(
+            MarfaShellBackend.reason(of: write(.waitingForSignIn), verdict: nil)
+                == Words.saveBlockedCredentialRefused.string)
+    }
+}

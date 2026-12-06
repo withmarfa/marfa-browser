@@ -151,15 +151,17 @@ enum ShellFixtures {
 struct Rig {
     let fake: FakeCopy
     let server = ScriptedServer()
+    let reads = ScriptedReads()
     let keeper = RecordingKeeper()
     let backend: MarfaShellBackend
 
-    init(items: [Item] = [], views: [SavedView] = []) throws {
-        fake = WorkingCopy.fake(items: items, itemTypes: [ShellFixtures.note, ShellFixtures.image], views: views)
+    init(items: [Item] = [], edges: [Edge] = [], views: [SavedView] = []) throws {
+        fake = WorkingCopy.fake(
+            items: items, edges: edges, itemTypes: [ShellFixtures.note, ShellFixtures.image], views: views)
         let data = MarfaData(copy: fake.copy, keeper: keeper)
         backend = MarfaShellBackend(
             instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), data: data,
-            server: server)
+            server: server, reads: reads)
         keeper.whenSending { [server] in server.keeperSent() }
     }
 }
