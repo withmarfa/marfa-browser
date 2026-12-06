@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 
 /// A short message the shell shows at the foot of the window until the person dismisses it.

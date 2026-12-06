@@ -174,6 +174,63 @@ struct SignOutTests {
         #expect(!isOpen(connection))
     }
 
+    /// A kept write that a send carried while the question was on screen is told before the sign-out finishes.
+    ///
+    /// The send can be one the browser window started, which ends while the person reads the question.
+    @Test func aKeptWriteSentWhileThePersonChoseIsToldBeforeTheSignOut() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            guard questions.count == 1 else { return .signOut }
+            fake.verdict = { _ in .accepted }
+            _ = try? await fake.copy.queue.drain()
+            return .keepCopy
+        }
+        #expect(questions.count == 2)
+        let again = try #require(questions.last)
+        #expect(again.writes.isEmpty)
+        #expect(again.sentWhileKept == 1)
+        #expect(again.title == "Some changes reached your Marfa")
+        #expect(
+            again.message
+                == "One change you chose to keep on this Mac reached your Marfa while this Mac was signing out.")
+        #expect(again.choices == [.signOut, .stay])
+        #expect(result == .signedOut(kept: 0, discarded: 0))
+        #expect(!isOpen(connection))
+    }
+
+    /// Discard Changes keeps the writes it does not take out, and one of those sent while the person chose is told too.
+    @Test func aWriteADiscardKeptThatWasSentWhileThePersonChoseIsTold() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
+        fake.verdict = { _ in .refused(Refusal(reason: "validation_error")) }
+        _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        fake.verdict = { _ in nil }
+        _ = try await fake.copy.items.update("b", Edit(properties: ["title": .string("y")], baseVersion: 1))
+        let connection = await open(fake)
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            guard questions.count == 1 else { return .signOut }
+            fake.verdict = { _ in .accepted }
+            _ = try? await fake.copy.queue.drain()
+            return .discard
+        }
+        #expect(questions.first?.discards.map(\.itemID) == ["a"])
+        #expect(questions.count == 2)
+        let again = try #require(questions.last)
+        #expect(again.writes.isEmpty)
+        #expect(again.sentInstead == 0)
+        #expect(again.sentWhileKept == 1)
+        #expect(
+            again.message
+                == "Discarding changed what is left on this Mac. One change you chose to keep on this Mac reached your "
+                + "Marfa while this Mac was signing out.")
+        #expect(result == .signedOut(kept: 0, discarded: 1))
+    }
+
     @Test func sendingFirstAsksAgainAboutWhatIsLeft() async throws {
         let fake = try await unsentFake()
         let keeper = RecordingKeeper()

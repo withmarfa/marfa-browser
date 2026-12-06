@@ -45,8 +45,14 @@ public protocol CopyKeeping: Sendable {
 /// The bare package calls behind ``CopyKeeping``: one `hydrate` when the copy needs one, one `drain()` after the app's
 /// own writes, and the queue's counts.
 ///
+/// ``sendWrites()`` is the app's only path that sends the queue. It is called after an editor save (`MarfaDocument`),
+/// after each write the browser window makes (`MarfaShellBackend`: tier, archive, unarchive, Bin, put back, tags, new
+/// item and added file), once inside a delete the package refused for a waiting write (`MarfaShellBackend.delete`),
+/// before a sign-out (`Connection`) and by Sync Now (`SyncStatus`).
+///
 /// Replace the stopgap hydrate and drain with the shared sync driver: withmarfa/marfa-browser#6, linked to
-/// withmarfa/marfa-swift#683.
+/// withmarfa/marfa-swift#683. The driver drains only writes made through it, so each caller above moves to the driver's
+/// writes or `sendNow()` in the same change.
 public struct PackageCopyKeeper: CopyKeeping {
     private let copy: WorkingCopy
 

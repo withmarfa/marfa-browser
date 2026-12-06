@@ -573,17 +573,6 @@
         }
       }
     },
-    "File" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "File"
-          }
-        }
-      }
-    },
     "Forward" : {
       "extractionState" : "manual",
       "localizations" : {
