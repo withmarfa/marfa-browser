@@ -15,6 +15,7 @@ public struct Desk<Content: View>: View {
     }
 
     public var body: some View {
+        let barColorScheme = windowTint.barColorScheme(in: colorScheme)
         HStack(spacing: Spacing.sheetInset) {
             content
         }
@@ -22,7 +23,10 @@ public struct Desk<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(windowTint.deskColor)
         .containerBackground(windowTint.deskColor, for: .window)
-        .toolbarColorScheme(windowTint.barColorScheme(in: colorScheme), for: .windowToolbar)
+        .toolbarBackground(windowTint.deskColor, for: .windowToolbar)
+        // A bar takes a color scheme of its own only while its background shows.
+        .toolbarBackgroundVisibility(barColorScheme == nil ? .automatic : .visible, for: .windowToolbar)
+        .toolbarColorScheme(barColorScheme, for: .windowToolbar)
     }
 }
 
