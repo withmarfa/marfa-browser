@@ -161,7 +161,7 @@ public final class KeysModel {
         switch await context.call({ server throws(MarfaError) in try await server.revoke(key: key.id, expecting: instance) }) {
         case .success: keys.removeAll { $0.id == key.id }
         case .failure(let failure):
-            if case .notFound = failure { keys.removeAll { $0.id == key.id } }
+            if failure.isGone { keys.removeAll { $0.id == key.id } }
             problem = failure
         }
     }

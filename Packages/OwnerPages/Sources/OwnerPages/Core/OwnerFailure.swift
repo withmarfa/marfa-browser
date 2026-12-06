@@ -86,6 +86,21 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         }
     }
 
+    /// Whether what the call named no longer exists, so a page that lists it takes it off the list.
+    public var isGone: Bool {
+        switch self {
+        case .notFound: true
+        case .refused(let refusal):
+            switch refusal {
+            case .signInNotFound, .passkeyNotFound, .keyNotFound, .grantNotFound, .webhookNotFound, .deliveryNotFound,
+                .backupNotFound, .endpointNotFound, .edgeTypeNotFound:
+                true
+            default: false
+            }
+        default: false
+        }
+    }
+
     /// Whether asking again with nothing changed may work.
     public var offersTryAgain: Bool {
         switch self {

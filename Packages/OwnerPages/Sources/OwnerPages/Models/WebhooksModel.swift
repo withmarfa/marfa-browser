@@ -205,7 +205,9 @@ public final class WebhooksModel: OwnerDraftHolding {
         let instance = context.instanceID
         switch await context.call({ server throws(MarfaError) in try await server.deleteWebhook(id: webhook.id, expecting: instance) }) {
         case .success: webhooks.removeAll { $0.id == webhook.id }
-        case .failure(let failure): problem = failure
+        case .failure(let failure):
+            if failure.isGone { webhooks.removeAll { $0.id == webhook.id } }
+            problem = failure
         }
     }
 

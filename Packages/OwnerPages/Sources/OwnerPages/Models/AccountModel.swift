@@ -47,8 +47,9 @@ public final class AccountModel: OwnerDraftHolding {
         if profile == nil { load = .loading }
         switch await context.call({ server throws(MarfaError) in try await server.ownerProfile() }) {
         case .success(let read):
+            let keepDrafts = hasUnsavedDraft
             profile = read
-            adoptDrafts(from: read)
+            if !keepDrafts { discardDraft() }
             load = .loaded
         case .failure(let failure):
             load = .failed(failure)
@@ -70,13 +71,6 @@ public final class AccountModel: OwnerDraftHolding {
         case .success(let read): signIns = read
         case .failure(let failure): signInsFailure = failure
         }
-    }
-
-    private func adoptDrafts(from profile: OwnerProfile) {
-        guard !hasUnsavedDraft else { return }
-        nameDraft = profile.name ?? ""
-        usernameDraft = profile.username ?? ""
-        emailDraft = profile.email ?? ""
     }
 
     // MARK: Profile
@@ -210,7 +204,9 @@ public final class AccountModel: OwnerDraftHolding {
             try await server.deleteOwnerPasskey(id: id, expecting: instance)
         }) {
         case .success: passkeys.removeAll { $0.id == id }
-        case .failure(let failure): problem = failure
+        case .failure(let failure):
+            if failure.isGone { passkeys.removeAll { $0.id == id } }
+            problem = failure
         }
     }
 
@@ -252,7 +248,9 @@ public final class AccountModel: OwnerDraftHolding {
         case .success(let ending):
             signIns.removeAll { $0.id == id }
             vendorsStillInUse = ending.vendorsStillInUse
-        case .failure(let failure): problem = failure
+        case .failure(let failure):
+            if failure.isGone { signIns.removeAll { $0.id == id } }
+            problem = failure
         }
     }
 
