@@ -10,7 +10,8 @@ struct FilterConditionTests {
     @Test func eachFieldIsWrittenInMarfasFilterLanguage() {
         #expect(FilterCondition(field: .tier, value: "feed").filterText == #"tier eq "feed""#)
         #expect(FilterCondition(field: .tier, isNegated: true, value: "feed").filterText == #"tier neq "feed""#)
-        #expect(FilterCondition(field: .type, isNegated: true, value: "core.note").filterText == #"type neq "core.note""#)
+        let notNote = FilterCondition(field: .type, isNegated: true, value: "core.note")
+        #expect(notNote.filterText == #"type neq "core.note""#)
         #expect(FilterCondition(field: .source, value: "rss").filterText == #"source eq "rss""#)
         #expect(FilterCondition(field: .tag, value: "lisbon").filterText == #"tags contains "lisbon""#)
     }
@@ -36,7 +37,9 @@ struct FilterConditionTests {
 
     @Test func aCollectionsConditionsAreAddedToItsEdgeWithAnd() {
         var narrowing = ListNarrowing()
-        narrowing.conditions = [FilterCondition(field: .source, value: "a"), FilterCondition(field: .source, value: "b")]
+        narrowing.conditions = [
+            FilterCondition(field: .source, value: "a"), FilterCondition(field: .source, value: "b"),
+        ]
         narrowing.matchesAny = true
         let filter = PlaceQuery.query(for: .collection("c1"), narrowing: narrowing)?.filters.filter
         #expect(filter?.hasSuffix(#" AND (source eq "a" OR source eq "b")"#) == true)

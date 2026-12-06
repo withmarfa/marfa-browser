@@ -21,7 +21,7 @@ struct ItemListView<Header: View>: View {
             ScrollView {
                 PageColumn {
                     header
-                    if model.layout.showsColumnLabels, !columns.isCompact {
+                    if columns.showsLabels {
                         ColumnLabels(Text(DesignWords.columnName)) { columns.labels }
                     }
                     LazyVStack(spacing: 0) {
@@ -114,6 +114,8 @@ struct RowColumns {
     let shown: [Column]
     let sort: SortChoice
 
+    let showsLabels: Bool
+
     var isCompact: Bool { shown == [.time] }
 
     init(model: ShellModel) {
@@ -134,6 +136,8 @@ struct RowColumns {
             }
             shown = chosen + [.time]
         }
+        // The Bin always names its columns, because its two dates look alike.
+        showsLabels = shown != [.time] && (model.layout.showsColumnLabels || model.place == .bin)
     }
 
     static func width(_ column: Column) -> CGFloat {

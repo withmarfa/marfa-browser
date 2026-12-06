@@ -385,8 +385,8 @@ struct ListSelectionBar: View {
             ]
         }
         return [
+            SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) { model.perform(.keepInLibrary) },
             SelectionAction(.addTagCommand, symbol: .tag) { model.perform(.addTag) },
-            SelectionAction(.moveToLibrary, symbol: .library) { model.perform(.keepInLibrary) },
             SelectionAction(.moveToFeed, symbol: .feed) { model.perform(.moveToFeed) },
             SelectionAction(.archive, symbol: .archive) { model.perform(.archive) },
             SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) { model.perform(.moveToBin) },
