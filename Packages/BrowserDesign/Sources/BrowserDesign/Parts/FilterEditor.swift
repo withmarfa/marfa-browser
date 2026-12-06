@@ -27,31 +27,42 @@ public enum FilterOperator: Sendable, CaseIterable {
 
 /// One condition's controls in the filter editor: what to filter on, how, and the value.
 ///
-/// The first pop-up is 120 wide and the second 108. The value's control takes the room that is left, so give it
-/// `maxWidth: .infinity`. Choose it by the field's kind: a pop-up for a choice, a status, a tier, a source or a
-/// type; a ``BoxedTextField`` for words or a number; a date picker for a date.
-public struct FilterConditionRow<FieldMenu: View, HowMenu: View, Value: View>: View {
-    private let field: Text
-    private let how: Text
-    private let fieldMenu: FieldMenu
-    private let howMenu: HowMenu
+/// The first pop-up is 120 wide and the second 108, so the columns line up from one row to the next. The value's
+/// control takes the room that is left, so give it `maxWidth: .infinity`. Choose it by the field's kind: a pop-up for
+/// a choice, a status, a tier, a source or a type; a ``BoxedTextField`` for words or a number; a date picker for a
+/// date.
+public struct FilterConditionRow<Field: Hashable, FieldOptions: View, Value: View>: View {
+    private let field: Binding<Field>
+    private let how: Binding<FilterOperator>
+    private let operators: [FilterOperator]
+    private let fieldOptions: FieldOptions
     private let value: Value
 
+    /// Creates a condition.
+    ///
+    /// - Parameters:
+    ///   - field: What the condition filters on.
+    ///   - how: How the condition compares it.
+    ///   - operators: The comparisons the field takes, which is all of them by default.
+    ///   - fieldOptions: One tagged view for each field.
+    ///   - value: The value's control.
     public init(
-        field: Text, how: Text, @ViewBuilder fieldMenu: () -> FieldMenu, @ViewBuilder howMenu: () -> HowMenu,
-        @ViewBuilder value: () -> Value
+        field: Binding<Field>, how: Binding<FilterOperator>, operators: [FilterOperator] = FilterOperator.allCases,
+        @ViewBuilder fieldOptions: () -> FieldOptions, @ViewBuilder value: () -> Value
     ) {
         self.field = field
         self.how = how
-        self.fieldMenu = fieldMenu()
-        self.howMenu = howMenu()
+        self.operators = operators
+        self.fieldOptions = fieldOptions()
         self.value = value()
     }
 
     public var body: some View {
         HStack(spacing: Spacing.step6) {
-            PopUp(field, width: .fixed(PartSize.filterField)) { fieldMenu }
-            PopUp(how, width: .fixed(PartSize.filterOperator)) { howMenu }
+            PopUp(Text(Words.filterField), selection: field, width: .fixed(PartSize.filterField)) { fieldOptions }
+            PopUp(Text(Words.filterCondition), selection: how, width: .fixed(PartSize.filterOperator)) {
+                ForEach(operators, id: \.self) { Text($0.name).tag($0) }
+            }
             value
                 .frame(maxWidth: .infinity)
         }
@@ -105,20 +116,15 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
             if FilterEditor.showsMatch(count: conditions.count) {
                 HStack(spacing: Spacing.step8) {
                     Text(Words.filterMatch).foregroundStyle(DesignColor.textSecondary)
-                    PopUp(Text(match.wrappedValue.name)) {
-                        Picker(selection: match) {
-                            ForEach(FilterMatch.allCases, id: \.self) { choice in
-                                Text(choice.name).tag(choice)
-                            }
-                        } label: {
-                            Text(Words.filterMatch)
+                    PopUp(Text(Words.filterMatch), selection: match) {
+                        ForEach(FilterMatch.allCases, id: \.self) { choice in
+                            Text(choice.name).tag(choice)
                         }
-                        .pickerStyle(.inline)
                     }
                     Text(Words.filterOfThese).foregroundStyle(DesignColor.textSecondary)
                 }
                 .frame(minHeight: PartSize.value)
-                .padding(.leading, 2)
+                .padding(.leading, Spacing.tight)
             }
             ForEach(conditions) { condition in
                 HStack(spacing: Spacing.step6) {
@@ -128,10 +134,9 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
                 }
             }
             HStack(spacing: Spacing.step8) {
-                Button(action: onAdd) {
+                CommandButton(.plain, isSmall: true, minimumWidth: 0, action: onAdd) {
                     Label(.addCondition, symbol: .plus)
                 }
-                .buttonStyle(CommandButtonStyle(.plain, isSmall: true, minimumWidth: 0))
                 .disabled(!FilterEditor.canAdd(count: conditions.count))
             }
             .padding(.top, Spacing.step4)
@@ -148,9 +153,11 @@ struct FilterEditorGallery: View {
     struct Sample: Identifiable {
         var id: Int
         var field: Words
-        var how: Words
+        var how: FilterOperator
         var value: String
         var isChoice: Bool
+
+        static let fields: [Words] = [.groupTag, .groupSource, .groupStatus, .groupType]
     }
 
     @State private var match = FilterMatch.all
@@ -158,15 +165,15 @@ struct FilterEditorGallery: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.step24) {
-            editor(samples: [Sample(id: 1, field: .groupTag, how: .filterIs, value: "", isChoice: false)])
+            editor(samples: [Sample(id: 1, field: .groupTag, how: .is, value: "", isChoice: false)])
             editor(samples: [
-                Sample(id: 1, field: .groupTag, how: .filterIs, value: "", isChoice: false),
-                Sample(id: 2, field: .groupSource, how: .filterIsNot, value: "Marfa Browser", isChoice: true),
-                Sample(id: 3, field: .groupStatus, how: .filterIs, value: "In Progress", isChoice: true),
+                Sample(id: 1, field: .groupTag, how: .is, value: "", isChoice: false),
+                Sample(id: 2, field: .groupSource, how: .isNot, value: "Marfa Browser", isChoice: true),
+                Sample(id: 3, field: .groupStatus, how: .is, value: "In Progress", isChoice: true),
             ])
             editor(
                 samples: (1...10).map {
-                    Sample(id: $0, field: .groupType, how: .filterContains, value: "Notes", isChoice: true)
+                    Sample(id: $0, field: .groupType, how: .contains, value: "Notes", isChoice: true)
                 })
         }
         .padding(Spacing.step24)
@@ -175,14 +182,12 @@ struct FilterEditorGallery: View {
 
     private func editor(samples: [Sample]) -> some View {
         FilterEditor(match: $match, conditions: samples, onAdd: nothing, onRemove: { _ in }) { sample in
-            FilterConditionRow(field: Text(sample.field), how: Text(sample.how)) {
-                Button(sample.field.string, action: nothing)
-            } howMenu: {
-                ForEach(FilterOperator.allCases, id: \.self) { Button($0.name.string, action: nothing) }
+            FilterConditionRow(field: .constant(sample.field), how: .constant(sample.how)) {
+                ForEach(Sample.fields, id: \.self) { Text($0).tag($0) }
             } value: {
                 if sample.isChoice {
-                    PopUp(Text(verbatim: sample.value), width: .full) {
-                        Button(sample.value, action: nothing)
+                    PopUp(Text(Words.filterField), selection: .constant(sample.value), width: .full) {
+                        Text(sample.value).tag(sample.value)
                     }
                 } else {
                     BoxedTextField(Text(Words.search), text: $typed)

@@ -22,7 +22,7 @@ public enum RowSize: Sendable, CaseIterable {
     public var edge: CGFloat { self == .list ? Spacing.step12 : Spacing.step8 }
 
     /// The space between the row's leading mark, its name and what follows.
-    public var spacing: CGFloat { self == .list ? 10 : Spacing.step8 }
+    public var spacing: CGFloat { self == .list ? Spacing.related : Spacing.step8 }
 
     /// The side of the row's leading mark.
     public var iconSize: CGFloat { self == .sidebar ? PartSize.smallIcon : PartSize.icon }
@@ -50,8 +50,10 @@ public enum RowHighlight: Sendable {
 /// clicking the name opens the row's place. A row that holds nothing changes only its fill under the pointer.
 /// Draw what is inside as rows one `level` deeper.
 ///
-/// A row takes the keyboard: Tab (with the Mac's full keyboard access) focuses it, Return or Space opens its place,
-/// and, for a row that holds others, the right arrow shows what is inside and the left arrow hides it.
+/// A row on its own takes the keyboard: Tab (with the Mac's full keyboard access) focuses it, Return or Space opens
+/// its place, and, for a row that holds others, the right arrow shows what is inside and the left arrow hides it. A
+/// row in a `List` (`inList`) adds no focus and no keys, so the list's own navigation, ring and Space stay the
+/// system's.
 public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
     @State private var isHovered = false
     private let size: RowSize
@@ -59,6 +61,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
     private let highlight: RowHighlight
     private let isExpanded: Binding<Bool>?
     private let showsChevron: Bool?
+    private let inList: Bool
     private let open: @MainActor () -> Void
     private let lead: Lead
     private let label: Label
@@ -71,23 +74,26 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
     ///   - level: How many rows the row is inside.
     ///   - highlight: Whether the row is current or selected.
     ///   - isExpanded: Whether what is inside the row shows, or `nil` for a row that holds nothing.
+    ///   - inList: Whether the row is in a `List`, which then handles focus and the keyboard.
     ///   - open: Opens the row's place.
     ///   - lead: The row's own icon, at the row's `iconSize`.
     ///   - label: The row's name.
     ///   - trailing: What ends the row, such as a ``RowCount``.
     public init(
         size: RowSize = .list, level: Int = 0, highlight: RowHighlight = .none, isExpanded: Binding<Bool>? = nil,
-        open: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead, @ViewBuilder label: () -> Label,
-        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+        inList: Bool = false, open: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead,
+        @ViewBuilder label: () -> Label, @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.init(
-            size: size, level: level, highlight: highlight, isExpanded: isExpanded, showsChevron: nil, open: open,
+            size: size, level: level, highlight: highlight, isExpanded: isExpanded, showsChevron: nil, inList: inList,
+            open: open,
             lead: lead, label: label, trailing: trailing)
     }
 
     init(
         size: RowSize, level: Int, highlight: RowHighlight, isExpanded: Binding<Bool>?, showsChevron: Bool?,
-        open: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead, @ViewBuilder label: () -> Label,
+        inList: Bool, open: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead,
+        @ViewBuilder label: () -> Label,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.size = size
@@ -95,6 +101,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
         self.highlight = highlight
         self.isExpanded = isExpanded
         self.showsChevron = showsChevron
+        self.inList = inList
         self.open = open
         self.lead = lead()
         self.label = label()
@@ -119,16 +126,10 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
         .contentShape(.rect(cornerRadius: size.radius))
         .onTapGesture(perform: open)
         .onHover { isHovered = $0 }
-        .focusable()
-        .onKeyPress(keys: [.return, .space, .rightArrow, .leftArrow]) { press in
-            switch OpeningRow.keyAction(press.key, isExpanded: isExpanded?.wrappedValue) {
-            case .open: open()
-            case .expand: isExpanded?.wrappedValue = true
-            case .collapse: isExpanded?.wrappedValue = false
-            case nil: return .ignored
-            }
-            return .handled
-        }
+        .modifier(RowKeyboard(isOff: inList, isExpanded: isExpanded, open: open))
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
         .accessibilityRepresentation {
             if let isExpanded {
                 DisclosureGroup(isExpanded: isExpanded) {
@@ -143,7 +144,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
     }
 
     /// What a key does to a row.
-    enum KeyAction {
+    enum KeyAction: Sendable {
         case open, expand, collapse
     }
 
@@ -183,6 +184,31 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
     }
 }
 
+/// Makes a row take the keyboard, unless a list is there to do it.
+private struct RowKeyboard: ViewModifier {
+    let isOff: Bool
+    let isExpanded: Binding<Bool>?
+    let open: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .focusable(!isOff)
+            .focusEffectDisabled(isOff)
+            .onKeyPress(keys: [.return, .space, .rightArrow, .leftArrow]) { press in
+                guard !isOff else { return .ignored }
+                switch OpeningRow<EmptyView, EmptyView, EmptyView>.keyAction(
+                    press.key, isExpanded: isExpanded?.wrappedValue)
+                {
+                case .open: open()
+                case .expand: isExpanded?.wrappedValue = true
+                case .collapse: isExpanded?.wrappedValue = false
+                case nil: return .ignored
+                }
+                return .handled
+            }
+    }
+}
+
 /// How many a row holds, at the row's end: quiet, in tabular figures.
 public struct RowCount: View {
     private let count: Int
@@ -211,13 +237,29 @@ struct OpeningRowGallery: View {
             column(size: .sidebar, filesOpen: true, pointerOnFiles: false)
             column(size: .sidebar, filesOpen: true, pointerOnFiles: true)
             column(size: .list, filesOpen: true, pointerOnFiles: true)
+            listColumn
         }
         .padding(Spacing.step24)
         .background(DesignColor.sheet)
     }
 
+    /// Rows inside a `List`, which keeps the focus ring and the keys for itself.
+    private var listColumn: some View {
+        List {
+            row(
+                "Highlights", icon: "lucide:highlighter", type: "core.highlight", count: 731, size: .sidebar,
+                inList: true)
+            row(
+                "Bookmarks", icon: "lucide:bookmark", type: "core.bookmark", count: 540, size: .sidebar,
+                highlight: .current, inList: true)
+            row("Files", icon: "lucide:file", type: "core.file", count: 468, size: .sidebar, inList: true)
+        }
+        .listStyle(.sidebar)
+        .frame(width: 216, height: 120)
+    }
+
     private func column(size: RowSize, filesOpen: Bool, pointerOnFiles: Bool) -> some View {
-        VStack(spacing: 1) {
+        VStack(spacing: Spacing.hairline) {
             row("Highlights", icon: "lucide:highlighter", type: "core.highlight", count: 731, size: size)
             row(
                 "Bookmarks", icon: "lucide:bookmark", type: "core.bookmark", count: 540, size: size,
@@ -239,11 +281,12 @@ struct OpeningRowGallery: View {
 
     private func row(
         _ name: String, icon: String, type: String, count: Int, size: RowSize, level: Int = 0,
-        highlight: RowHighlight = .none, isExpanded: Binding<Bool>? = nil, showsChevron: Bool = false
+        highlight: RowHighlight = .none, isExpanded: Binding<Bool>? = nil, showsChevron: Bool = false,
+        inList: Bool = false
     ) -> some View {
         OpeningRow(
             size: size, level: level, highlight: highlight, isExpanded: isExpanded, showsChevron: showsChevron,
-            open: nothing
+            inList: inList, open: nothing
         ) {
             TypeIcon(icon, family: .of(type: type), size: size.iconSize)
         } label: {

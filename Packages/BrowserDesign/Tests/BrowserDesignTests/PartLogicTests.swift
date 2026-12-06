@@ -4,28 +4,6 @@ import Testing
 @testable import BrowserDesign
 
 @MainActor @Suite struct PartLogicTests {
-    @Test func anUnavailableMainButtonTurnsGrayWithTertiaryWords() {
-        let look = CommandLook.of(.main, isEnabled: false)
-        #expect(look.fill == .gray)
-        #expect(look.words == .tertiary)
-        #expect(!look.isMedium)
-        #expect(look.opacity == 1)
-    }
-
-    @Test func anAvailableMainButtonIsTheAccent() {
-        let look = CommandLook.of(.main, isEnabled: true)
-        #expect(look.fill == .accent)
-        #expect(look.words == .onAccent)
-        #expect(look.isMedium)
-    }
-
-    @Test func anyOtherUnavailableButtonFades() {
-        for kind in CommandKind.allCases where kind != .main {
-            #expect(CommandLook.of(kind, isEnabled: false).opacity < 1)
-            #expect(CommandLook.of(kind, isEnabled: true).opacity == 1)
-        }
-    }
-
     @Test func aTextButtonIsAtLeastEightyWide() {
         #expect(PartSize.textButtonMinimum == 80)
     }

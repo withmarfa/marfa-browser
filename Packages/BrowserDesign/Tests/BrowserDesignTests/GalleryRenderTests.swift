@@ -37,7 +37,8 @@ import Testing
 
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
         let host = NSHostingView(
-            rootView: view.environment(\.colorScheme, colorScheme).environment(\.locale, Locale(identifier: "en_GB")))
+            rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key).environment(
+                \.locale, Locale(identifier: "en_GB")))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         // A window that is never ordered onto the screen, so that the system's own controls draw.

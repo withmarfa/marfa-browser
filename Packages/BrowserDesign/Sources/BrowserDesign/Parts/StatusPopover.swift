@@ -143,8 +143,8 @@ public struct StatusPopover: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Spacing.related) {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
                 title.textStyle(.headline)
                 if let detail {
                     detail.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
@@ -194,8 +194,7 @@ public struct StatusPopover: View {
             if !actions.isEmpty || note != nil {
                 HStack(spacing: Spacing.step6) {
                     ForEach(actions) { action in
-                        Button(action: action.perform) { action.title }
-                            .buttonStyle(CommandButtonStyle(isSmall: true, minimumWidth: 0))
+                        CommandButton(isSmall: true, minimumWidth: 0, action: action.perform) { action.title }
                     }
                     Spacer(minLength: 0)
                     if let note {
@@ -206,27 +205,19 @@ public struct StatusPopover: View {
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
-        .padding(.vertical, 14)
+        .padding(.vertical, Spacing.statusInset)
         .padding(.horizontal, Spacing.step16)
         .frame(width: PartSize.statusPopover, alignment: .leading)
     }
 
     private var rule: some View {
-        Rectangle().fill(DesignColor.line).frame(height: 1)
+        Divider()
     }
 
     private func progressBar(_ progress: CatchUpProgress) -> some View {
         VStack(alignment: .leading, spacing: Spacing.step6) {
-            Capsule()
-                .fill(DesignColor.controlFill)
-                .frame(height: PartSize.progressBar)
-                .overlay(alignment: .leading) {
-                    GeometryReader { proxy in
-                        Capsule()
-                            .fill(.tint)
-                            .frame(width: proxy.size.width * min(max(progress.share, 0), 1))
-                    }
-                }
+            ProgressView(value: min(max(progress.share, 0), 1))
+                .progressViewStyle(.linear)
             Text(progress.say)
                 .textStyle(.callout)
                 .monospacedDigit()
@@ -237,15 +228,15 @@ public struct StatusPopover: View {
     private func refusedRow(_ change: RefusedChange) -> some View {
         HStack(alignment: .top, spacing: Spacing.step8) {
             TypeIcon(change.icon, family: change.family)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 1) {
+                .padding(.top, Spacing.tight)
+            VStack(alignment: .leading, spacing: Spacing.hairline) {
                 Text(verbatim: change.name).lineLimit(1).truncationMode(.tail)
                 Text(verbatim: change.reason)
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.needsYou)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            IconMenu(.more, .more, size: .small, iconSize: 14) {
+            IconMenu(.more, .more, size: .small, iconSize: PartSize.smallIcon) {
                 ForEach(RefusedAction.allCases, id: \.self) { action in
                     Button(action.name.string) { onRefused(change.id, action) }
                 }
@@ -291,15 +282,16 @@ struct StatusPopoverGallery: View {
             popover {
                 StatusPopover(
                     title: Text(Words.changesNotTaken(2)),
-                    detail: Text(verbatim: "They are kept on this Mac. Nothing else is waiting."),
+                    detail: Text(Words.keptOnThisMac),
                     refusedHeading: Text(Words.changesNotAccepted(2)),
                     refused: [
                         RefusedChange(
-                            id: "1", name: "Monstera on the landing", reason: "Not accepted: Species is required",
+                            id: "1", name: "Monstera on the landing",
+                            reason: String(localized: Words.notAcceptedRequired("Species")),
                             icon: "lucide:sticky-note", family: .gold),
                         RefusedChange(
                             id: "2", name: "Lisbon in May: what we decided",
-                            reason: "Changed somewhere else too. Marfa kept a copy.", icon: "lucide:sticky-note",
+                            reason: Words.changedElsewhere.string, icon: "lucide:sticky-note",
                             family: .gold),
                     ],
                     actions: [StatusAction(id: "again", title: Text(Words.sendAgain), perform: nothing)],

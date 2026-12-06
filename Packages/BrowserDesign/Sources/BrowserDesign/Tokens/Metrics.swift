@@ -28,6 +28,38 @@ public enum Spacing {
     public static let pageMargin: CGFloat = step24
     /// Between the sections of a page in Your Marfa.
     public static let pageSection: CGFloat = step32
+
+    /// Between a title and the line under it, a quiet label and its value, and a link group's label and its rows.
+    public static let tight: CGFloat = 2
+    /// Between a title's icon, its words and its count, between a notice's words and its detail, between two lines of
+    /// facts, and between a list row's leading mark and its name.
+    public static let related: CGFloat = 10
+    /// In from the edge of a tag's words.
+    public static let tagInset: CGFloat = 7
+    /// In from the edge of a bottom bar value's words.
+    public static let valueInset: CGFloat = 9
+    /// Above and below the status popover's parts.
+    public static let statusInset: CGFloat = 14
+    /// Between a refused change's name and its reason, and the width of a vertical rule.
+    public static let hairline: CGFloat = 1
+}
+
+/// The sizes the design draws an icon at, as the height of the box a symbol sits in.
+public enum IconSize {
+    /// An icon in a regular icon button.
+    public static let button: CGFloat = 15
+    /// An icon in a small icon button.
+    public static let smallButton: CGFloat = 12
+    /// An icon beside a pop-up's words and in a bottom bar button.
+    public static let glyph: CGFloat = 13
+    /// The close cross in a notice and the play mark in a bottom bar.
+    public static let mark: CGFloat = 10
+    /// The close cross in the selection bar.
+    public static let selectionClose: CGFloat = 11
+    /// The cross that removes a filter token.
+    public static let tokenRemove: CGFloat = 8
+    /// The chevron between a page crumb's parts, and the one that unfolds the bottom bar.
+    public static let crumbChevron: CGFloat = 9
 }
 
 /// The heights of rows.
@@ -102,8 +134,6 @@ public enum PartSize {
     public static let filterRow: CGFloat = 40
     /// The status popover.
     public static let statusPopover: CGFloat = 340
-    /// The bar that shows how far the first catch-up has come.
-    public static let progressBar: CGFloat = 4
     /// The filter editor.
     public static let filterEditor: CGFloat = 440
     /// The pop-up that says what a condition filters on.
@@ -114,6 +144,14 @@ public enum PartSize {
     public static let filterConditionLimit = 10
     /// A page's title row, at least.
     public static let titleRow: CGFloat = 28
+    /// The least room a notice's detail takes before it is left out: an ellipsis and a few letters.
+    public static let noticeDetailMinimum: CGFloat = 48
+    /// The icon in a collection's title row.
+    public static let titleIcon: CGFloat = 20
+    /// The clear space under a collection's heading, before what it holds.
+    public static let headingFoot: CGFloat = 20
+    /// The height of a page crumb.
+    public static let crumb: CGFloat = 16
     /// The most a collection's description is wide.
     public static let description: CGFloat = 640
     /// The most rows of waiting changes a popover lists before it says how many more.

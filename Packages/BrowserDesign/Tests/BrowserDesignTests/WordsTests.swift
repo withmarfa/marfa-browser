@@ -26,7 +26,7 @@ import Testing
         #expect(string(Words.changesWaiting(3)) == "3 changes waiting to send")
         #expect(string(Words.deleteAlertTitle(3)) == "Delete 3 items permanently?")
         #expect(string(Words.goWithIt(12)) == "12 items go with it.")
-        #expect(string(Words.restoreFor(days: 60)) == "You can restore them for 60 days.")
+        #expect(string(Words.restoreFor(days: 60, items: 2)) == "You can restore them for 60 days.")
         #expect(string(Words.restoreFor(days: 60, items: 1)) == "You can restore it for 60 days.")
         #expect(string(Words.restoreFor(days: 1, items: 1)) == "You can restore it for 1 day.")
         #expect(string(Words.changesNotTaken(1)) == "Marfa didn’t take 1 change")
@@ -55,12 +55,18 @@ import Testing
         #expect(string(Words.page(1, of: 3)) == "1 of 3")
         #expect(string(Words.catchUp(1240, of: 4812)) == "1,240 of 4,812 items")
         #expect(string(Words.startedAt("09:14")) == "Started at 09:14")
+        #expect(string(Words.notAcceptedRequired("Species")) == "Not accepted: Species is required")
     }
 
     @Test func theWordsFollowTheDesignsCopy() {
         #expect(Words.emptyMarfaDetail.string == "Add files, install a plugin or connect an agent to begin.")
         #expect(Words.in90Days.string == "In 90 Days")
         #expect(Words.search.string == "Search")
+        #expect(Words.allTab.string == "All")
+        #expect(Words.filterTagged.string == "Tagged")
+        #expect(Words.filterSource.string == "Source")
+        #expect(Words.keptOnThisMac.string == "They are kept on this Mac. Nothing else is waiting.")
+        #expect(Words.changedElsewhere.string == "Changed somewhere else too. Marfa kept a copy.")
     }
 
     @Test func aCommandThatAsksForMoreEndsInAnEllipsis() {

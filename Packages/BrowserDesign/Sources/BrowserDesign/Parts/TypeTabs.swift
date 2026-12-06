@@ -51,7 +51,7 @@ public struct TypeTabs<Overflow: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Spacing.tight) {
             ForEach(tabs) { tab in
                 Button {
                     selection.wrappedValue = tab.id
@@ -136,11 +136,11 @@ public struct FilterToken: View {
             words
                 .lineLimit(1)
             Button(action: onRemove) {
-                SymbolIcon(.close, size: 8, box: PartSize.icon)
+                SymbolIcon(.close, size: IconSize.tokenRemove, box: PartSize.icon)
                     .foregroundStyle(DesignColor.textSecondary)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
             .help(Text(Words.remove))
             .accessibilityLabel(Text(Words.remove))
         }
@@ -192,8 +192,7 @@ public struct FilterRow<Tokens: View>: View {
             IconButton(.plus, .addFilter, size: .small, action: onAdd)
             Spacer(minLength: 0)
             if let onSave {
-                Button(action: onSave) { Text(Words.saveAsView) }
-                    .buttonStyle(CommandButtonStyle(.plain, isSmall: true, minimumWidth: 0))
+                CommandButton(.saveAsView, .plain, isSmall: true, minimumWidth: 0, action: onSave)
             }
         }
         .textStyle(.body)
@@ -207,7 +206,7 @@ struct TypeTabsGallery: View {
     @State private var shown = "all"
     @State private var other = "bookmarks"
     private let tabs = [
-        TypeTab(id: "all", name: "All", count: 4812), TypeTab(id: "notes", name: "Notes", count: 1204),
+        TypeTab(id: "all", name: Words.allTab.string, count: 4812), TypeTab(id: "notes", name: "Notes", count: 1204),
         TypeTab(id: "bookmarks", name: "Bookmarks", count: 540), TypeTab(id: "files", name: "Files", count: 468),
     ]
 
@@ -218,10 +217,10 @@ struct TypeTabsGallery: View {
                     Button(Words.showAll.string, action: nothing)
                 }
                 FilterRow(onAdd: nothing, onSave: nothing) {
-                    FilterToken(label: Text(verbatim: "Tagged"), value: Text(verbatim: "travel"), onRemove: nothing)
+                    FilterToken(label: Text(Words.filterTagged), value: Text(verbatim: "travel"), onRemove: nothing)
                     FilterToken(label: Text(Words.library), onRemove: nothing)
                     FilterToken(
-                        label: Text(verbatim: "Source"), value: Text(verbatim: "Marfa Browser"), onRemove: nothing)
+                        label: Text(Words.filterSource), value: Text(verbatim: "Marfa Browser"), onRemove: nothing)
                 }
             }
             .frame(width: 640)

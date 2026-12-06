@@ -46,12 +46,11 @@ struct PanelBody<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             if let onCustomise {
-                Rectangle().fill(DesignColor.line).frame(height: 1)
+                Divider()
                 HStack {
-                    Button(action: onCustomise) {
+                    CommandButton(.plain, isSmall: true, minimumWidth: 0, action: onCustomise) {
                         Label(.customisePanel, symbol: .checklist)
                     }
-                    .buttonStyle(CommandButtonStyle(.plain, isSmall: true, minimumWidth: 0))
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.step12)
@@ -126,17 +125,10 @@ public struct PanelPlace: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
-            PopUp(Text(place.name), symbol: place.symbol, width: .full) {
-                Picker(
-                    selection: Binding(get: { place }, set: { onChoose($0) })
-                ) {
-                    ForEach(PanelPlaceChoice.allCases, id: \.self) { choice in
-                        Label(choice.name, symbol: choice.symbol).tag(choice)
-                    }
-                } label: {
-                    Text(Words.items)
+            PopUp(Text(Words.items), selection: Binding(get: { place }, set: { onChoose($0) }), width: .full) {
+                ForEach(PanelPlaceChoice.allCases, id: \.self) { choice in
+                    Label(choice.name, symbol: choice.symbol).tag(choice)
                 }
-                .pickerStyle(.inline)
             }
             if let note {
                 note
@@ -180,7 +172,7 @@ public struct PanelSection<Content: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step16) {
             if showsRule {
-                Rectangle().fill(DesignColor.line).frame(height: 1)
+                Divider()
             }
             VStack(alignment: .leading, spacing: Spacing.step6) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.step6) {
@@ -225,10 +217,10 @@ public struct PanelFacts: View {
                 GridItem(.flexible(), spacing: Spacing.step12, alignment: .topLeading),
                 GridItem(.flexible(), alignment: .topLeading),
             ],
-            alignment: .leading, spacing: 10
+            alignment: .leading, spacing: Spacing.related
         ) {
             ForEach(facts) { fact in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.tight) {
                     fact.label
                         .textStyle(.callout)
                         .foregroundStyle(DesignColor.textSecondary)
@@ -295,7 +287,7 @@ public struct PanelLinks: View {
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.textSecondary)
                     .padding(.top, Spacing.step6)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, Spacing.tight)
                 ForEach(group.links) { link in
                     if let onOpen {
                         Button {
@@ -354,10 +346,10 @@ public struct Outline: View {
                     .accessibilityAddTraits(index == current ? .isSelected : [])
             }
         }
-        .padding(.top, 2)
-        .padding(.leading, 10)
+        .padding(.top, Spacing.tight)
+        .padding(.leading, Spacing.related)
         .overlay(alignment: .leading) {
-            Rectangle().fill(DesignColor.line).frame(width: 1)
+            Rectangle().fill(DesignColor.line).frame(width: Spacing.hairline)
         }
     }
 }
@@ -375,7 +367,7 @@ public struct TagLabel: View {
             .textStyle(.callout)
             .foregroundStyle(DesignColor.text)
             .lineLimit(1)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, Spacing.tagInset)
             .frame(height: PartSize.label)
             .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.label))
     }

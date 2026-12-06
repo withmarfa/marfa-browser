@@ -31,10 +31,10 @@ public struct PageTitle<Icon: View, Controls: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 10) {
-            icon.padding(.trailing, -2)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(spacing: Spacing.related) {
+            icon.padding(.trailing, -Spacing.tight)
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.related) {
                     title
                         .textStyle(.title1)
                         .fixedSize(horizontal: false, vertical: true)
@@ -104,7 +104,7 @@ public struct PageCrumb: View {
             } else {
                 parent
             }
-            SymbolIcon(.forward, size: 9)
+            SymbolIcon(.forward, size: IconSize.crumbChevron)
                 .foregroundStyle(DesignColor.textTertiary)
             name
                 .foregroundStyle(DesignColor.text)
@@ -114,7 +114,7 @@ public struct PageCrumb: View {
         .textStyle(.body)
         .foregroundStyle(DesignColor.textSecondary)
         .lineLimit(1)
-        .frame(height: 16)
+        .frame(height: PartSize.crumb)
         .padding(.top, Spacing.step24)
         .padding(.leading, Spacing.textEdge)
         .accessibilityElement(children: .combine)
@@ -178,7 +178,7 @@ public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             PageCrumb(parent: parent, name: title, onOpenParent: onOpenParent)
             PageTitle(title, count: count) {
-                icon.frame(width: 20, height: 20)
+                icon.frame(width: PartSize.titleIcon, height: PartSize.titleIcon)
             } controls: {
                 IconButton(
                     isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavourites : .addToFavourites,
@@ -190,11 +190,12 @@ public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
                 description
                     .textStyle(.reading)
                     .foregroundStyle(DesignColor.text)
-                    .frame(maxWidth: PartSize.description, alignment: .leading)
+                    .frame(idealWidth: PartSize.description, maxWidth: PartSize.description, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.textEdge)
                     .padding(.top, Spacing.step6)
             }
-            Color.clear.frame(height: 20)
+            Color.clear.frame(height: PartSize.headingFoot)
         }
     }
 }
@@ -204,7 +205,7 @@ struct PageTitleGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step24) {
             PageTitle(Text(Words.bin), detail: Text(Words.binKeeps(days: 60))) {
-                Button(Words.emptyBin.string, action: nothing).buttonStyle(CommandButtonStyle())
+                CommandButton(.emptyBin, action: nothing)
             }
             PageTitle(Text(Words.collections), count: Text(verbatim: "4,812")) {
                 IconButton(.filter, .filter, action: nothing)
@@ -223,7 +224,7 @@ struct PageTitleGallery: View {
                         "Everything for the trip: the flights, the flat in Alfama, the day to Sintra and the places we want to eat."
                 ), isFavourite: true, onFavourite: nothing, onFilter: nothing
             ) {
-                TypeIcon("lucide:layers", family: .of(type: "core.collection"), size: 20)
+                TypeIcon("lucide:layers", family: .of(type: "core.collection"), size: PartSize.titleIcon)
             } menu: {
                 Button(Words.renameCommand.string, action: nothing)
             }
@@ -231,7 +232,7 @@ struct PageTitleGallery: View {
                 Text(verbatim: "Reading list"), count: Text(Words.itemCount(1)), filterIsOn: true,
                 onFavourite: nothing, onFilter: nothing
             ) {
-                TypeIcon("lucide:layers", family: .of(type: "core.collection"), size: 20)
+                TypeIcon("lucide:layers", family: .of(type: "core.collection"), size: PartSize.titleIcon)
             } menu: {
                 Button(Words.renameCommand.string, action: nothing)
             }

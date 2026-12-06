@@ -40,7 +40,9 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
             if let isFolded, isFolded.wrappedValue {
                 HStack(spacing: 0) {
                     folded
-                    BarButton(.chevronUp, .showControls, iconSize: 9) { isFolded.wrappedValue = false }
+                    BarButton(.chevronUp, .showControls, iconSize: IconSize.crumbChevron) {
+                        isFolded.wrappedValue = false
+                    }
                 }
                 .padding(.horizontal, Spacing.step4)
                 .frame(height: PartSize.bottomBarFolded)
@@ -58,11 +60,11 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
     }
 
     private func controls(_ controls: some View) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Spacing.tight) {
             controls
             if let isFolded {
                 BarRule()
-                BarButton(.chevronDown, .hideControls, iconSize: 10) { isFolded.wrappedValue = true }
+                BarButton(.chevronDown, .hideControls, iconSize: IconSize.mark) { isFolded.wrappedValue = true }
             }
         }
         .padding(.horizontal, Spacing.step6)
@@ -117,7 +119,7 @@ public struct BarForm<Content: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 2) { content }
+        HStack(spacing: Spacing.tight) { content }
     }
 }
 
@@ -136,12 +138,15 @@ public struct BarMore<Content: View>: View {
         Menu {
             content
         } label: {
-            SymbolIcon(.more, size: 15)
+            SymbolIcon(.more, size: IconSize.button)
                 .frame(width: PartSize.bottomBarButton, height: PartSize.bottomBarButton)
                 .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .buttonBorderShape(.circle)
         .menuIndicator(.hidden)
+        .foregroundStyle(DesignColor.text)
         .fixedSize()
         .help(Text(Words.more))
         .accessibilityLabel(Text(Words.more))
@@ -237,7 +242,7 @@ public struct BarWordButton: View {
         Button(action: action) {
             HStack(spacing: Spacing.step6) {
                 if let symbol {
-                    SymbolIcon(symbol, size: 14)
+                    SymbolIcon(symbol, size: PartSize.smallIcon)
                 }
                 Text(name)
             }
@@ -284,7 +289,7 @@ public struct BarGap: View {
     public init() {}
 
     public var body: some View {
-        Color.clear.frame(width: 10, height: 1)
+        Color.clear.frame(width: Spacing.related, height: Spacing.hairline)
     }
 }
 
@@ -295,7 +300,7 @@ public struct BarRule: View {
     public var body: some View {
         Rectangle()
             .fill(DesignColor.line)
-            .frame(width: 1)
+            .frame(width: Spacing.hairline)
             .padding(.vertical, Spacing.step12)
             .padding(.horizontal, Spacing.step8)
     }
@@ -336,7 +341,7 @@ public struct BarIconButtonStyle: ButtonStyle {
             .foregroundStyle(role == .destructive ? DesignColor.destructive : DesignColor.text)
             .frame(width: side, height: side)
             .background(fill(isPressed: configuration.isPressed), in: Circle())
-            .padding(.horizontal, role == .main && !isFolded ? 2 : 0)
+            .padding(.horizontal, role == .main && !isFolded ? Spacing.tight : 0)
             .contentShape(Circle())
             .opacity(isEnabled ? 1 : 0.3)
     }
@@ -361,7 +366,7 @@ public struct BarWordButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(isDestructive ? DesignColor.destructive : DesignColor.text)
-            .padding(.leading, 10)
+            .padding(.leading, Spacing.related)
             .padding(.trailing, Spacing.step12)
             .frame(height: PartSize.bottomBarButton)
             .background(isOn || configuration.isPressed ? DesignColor.current : DesignColor.controlFill, in: Capsule())
@@ -383,7 +388,7 @@ public struct BarValueButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .monospacedDigit()
-            .padding(.horizontal, 9)
+            .padding(.horizontal, Spacing.valueInset)
             .frame(minWidth: isFolded ? 0 : 40)
             .frame(height: isFolded ? PartSize.smallControl : PartSize.control)
             .background(isOn || configuration.isPressed ? DesignColor.current : .clear, in: Capsule())
@@ -402,8 +407,8 @@ struct BottomBarGallery: View {
             BottomBar(isFolded: $isFolded) {
                 BarValue(Text(Words.styleBody), .paragraphStyle) {}
                 BarGap()
-                BarButton(.bold, .bold, isOn: true, iconSize: 13) {}
-                BarButton(.italic, .italic, iconSize: 13) {}
+                BarButton(.bold, .bold, isOn: true, iconSize: IconSize.glyph) {}
+                BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
                 BarButton(.strikethrough, .strikethrough) {}
                 BarButton(.link, .link) {}
                 BarGap()
@@ -415,14 +420,14 @@ struct BottomBarGallery: View {
             }
             BottomBar(isFolded: $isFolded) {
                 BarButton(.skipBack, .skipBack) {}
-                BarButton(.play, .play, role: .main, iconSize: 13) {}
+                BarButton(.play, .play, role: .main, iconSize: IconSize.glyph) {}
                 BarButton(.skipForward, .skipForward) {}
                 BarReading(Text(verbatim: "1:54"))
                 BarReading(Text(verbatim: "3:18"))
                 BarValue(Text(verbatim: "1×"), .speed) {}
-                BarButton(.fullScreen, .enterFullScreen, iconSize: 13) {}.disabled(true)
+                BarButton(.fullScreen, .enterFullScreen, iconSize: IconSize.glyph) {}.disabled(true)
             } folded: {
-                BarButton(.play, .play, role: .main, iconSize: 10) {}
+                BarButton(.play, .play, role: .main, iconSize: IconSize.mark) {}
             }
             BottomBar(isFolded: $isFolded) {
                 BarButton(.chevronUp, .previousPage, iconSize: 12) {}.disabled(true)
@@ -444,7 +449,7 @@ struct BottomBarGallery: View {
                 BottomBar(isFolded: $foldedIsFolded) {
                     EmptyView()
                 } folded: {
-                    BarButton(.play, .play, role: .main, iconSize: 10) {}
+                    BarButton(.play, .play, role: .main, iconSize: IconSize.mark) {}
                     BarReading(Text(verbatim: "1:54"))
                 }
                 BottomBar(isFolded: $foldedIsFolded) {
@@ -478,8 +483,8 @@ struct NarrowFormattingBar: View {
         BottomBar(isFolded: $isFolded) {
             BarValue(Text(Words.styleBody), .paragraphStyle) {}
             BarGap()
-            BarButton(.bold, .bold, iconSize: 13) {}
-            BarButton(.italic, .italic, iconSize: 13) {}
+            BarButton(.bold, .bold, iconSize: IconSize.glyph) {}
+            BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
             BarButton(.strikethrough, .strikethrough) {}
             BarButton(.link, .link) {}
             BarGap()
@@ -490,8 +495,8 @@ struct NarrowFormattingBar: View {
             BarForm {
                 BarValue(Text(Words.styleBody), .paragraphStyle) {}
                 BarGap()
-                BarButton(.bold, .bold, iconSize: 13) {}
-                BarButton(.italic, .italic, iconSize: 13) {}
+                BarButton(.bold, .bold, iconSize: IconSize.glyph) {}
+                BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
                 BarButton(.strikethrough, .strikethrough) {}
                 BarButton(.link, .link) {}
                 BarGap()
@@ -504,8 +509,8 @@ struct NarrowFormattingBar: View {
             BarForm {
                 BarValue(Text(Words.styleBody), .paragraphStyle) {}
                 BarGap()
-                BarButton(.bold, .bold, iconSize: 13) {}
-                BarButton(.italic, .italic, iconSize: 13) {}
+                BarButton(.bold, .bold, iconSize: IconSize.glyph) {}
+                BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
                 BarButton(.link, .link) {}
                 BarGap()
                 BarMore {

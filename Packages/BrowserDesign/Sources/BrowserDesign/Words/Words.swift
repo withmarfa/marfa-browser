@@ -132,6 +132,10 @@ public enum Words: String, CaseIterable, Sendable {
     // MARK: The filter editor
 
     case filterMatch = "filter.match"
+    case filterField = "filter.field"
+    case filterCondition = "filter.condition"
+    case filterTagged = "filter.tagged"
+    case filterSource = "filter.source"
     case filterOfThese = "filter.ofThese"
     case filterAll = "filter.all"
     case filterAny = "filter.any"
@@ -179,6 +183,8 @@ public enum Words: String, CaseIterable, Sendable {
     case emptyMarfaTitle = "message.emptyMarfaTitle"
     case gettingYourMarfa = "message.gettingYourMarfa"
     case gettingYourMarfaDetail = "message.gettingYourMarfaDetail"
+    case keptOnThisMac = "message.keptOnThisMac"
+    case changedElsewhere = "message.changedElsewhere"
     case keptInLibrary = "message.keptInLibrary"
 
     // MARK: Statuses
@@ -250,6 +256,7 @@ public enum Words: String, CaseIterable, Sendable {
 
     case accentColour = "settings.accentColour"
     case allTypes = "settings.allTypes"
+    case allTab = "tab.all"
     case always = "settings.always"
     case anywhereOnThisMac = "settings.anywhereOnThisMac"
     case appearance = "settings.appearance"
@@ -417,7 +424,7 @@ extension Words {
     }
 
     /// "You can restore them for 60 days.", after ``goWithIt(_:)``, or "You can restore it for 60 days." for one item.
-    public static func restoreFor(days: Int, items: Int = 2) -> LocalizedStringResource {
+    public static func restoreFor(days: Int, items: Int) -> LocalizedStringResource {
         items == 1
             ? LocalizedStringResource(
                 "message.restoreForOne", defaultValue: "You can restore it for \(days) days.", bundle: bundle)
@@ -429,6 +436,12 @@ extension Words {
     public static func binKeeps(days: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "message.binKeeps", defaultValue: "Items are deleted permanently after \(days) days.", bundle: bundle)
+    }
+
+    /// "Not accepted: Species is required", under a change the server refused for a missing property.
+    public static func notAcceptedRequired(_ property: String) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "message.notAcceptedRequired", defaultValue: "Not accepted: \(property) is required", bundle: bundle)
     }
 
     /// "In 60 days", in the bin's Expires column, where one day is ``binExpiresTomorrow``.
@@ -464,7 +477,7 @@ extension Words {
         "message.edited", "message.saved", "message.recorded", "message.movesToBin", "message.goWithIt",
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
-        "message.binExpiresInDays", "message.deleteAlertTitle",
+        "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
         "message.binAlertTitle", "message.willOverwrite", "bar.pageOf",
     ]
 }

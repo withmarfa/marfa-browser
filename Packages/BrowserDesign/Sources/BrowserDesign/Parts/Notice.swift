@@ -15,7 +15,7 @@ public struct Notices<Content: View>: View {
             VStack(spacing: 0) {
                 ForEach(notices.indices, id: \.self) { index in
                     if index > 0 {
-                        Rectangle().fill(DesignColor.line).frame(height: 1)
+                        Divider()
                     }
                     notices[index]
                 }
@@ -60,31 +60,11 @@ public struct Notice: View {
     }
 
     public var body: some View {
-        HStack(spacing: 10) {
-            text
-                .lineLimit(1)
-                .layoutPriority(1)
-            if let detail {
-                detail
-                    .foregroundStyle(DesignColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            Spacer(minLength: 0)
-            if let actionTitle, let onAction {
-                Button(action: onAction) {
-                    actionTitle
-                        .padding(.horizontal, Spacing.step8)
-                        .frame(height: PartSize.smallControl)
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(NoticeActionStyle())
-                .layoutPriority(2)
-            }
-            if let onDismiss {
-                IconButton(.close, .dismiss, size: .small, iconSize: 10, action: onDismiss)
-                    .layoutPriority(2)
-            }
+        // The detail's ideal width is its least: an ellipsis and a few letters. When even that does not fit beside
+        // the rest, the first form is passed over and the notice has no detail at all, so a stray letter never draws.
+        ViewThatFits(in: .horizontal) {
+            line(showsDetail: true)
+            line(showsDetail: false)
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
@@ -92,14 +72,34 @@ public struct Notice: View {
         .padding(.trailing, Spacing.step6)
         .frame(maxWidth: .infinity, minHeight: PartSize.notice, alignment: .leading)
     }
-}
 
-/// A notice's action: the accent as words with no fill, so that a notice never outweighs the page.
-struct NoticeActionStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.accentText)
-            .opacity(configuration.isPressed ? 0.6 : 1)
+    private func line(showsDetail: Bool) -> some View {
+        HStack(spacing: Spacing.related) {
+            text
+                .lineLimit(1)
+                .layoutPriority(1)
+            if showsDetail, let detail {
+                detail
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(
+                        minWidth: 0, idealWidth: PartSize.noticeDetailMinimum, maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 0)
+            if let actionTitle, let onAction {
+                Button(action: onAction) { actionTitle.padding(.horizontal, Spacing.step6) }
+                    .buttonStyle(.borderless)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .foregroundStyle(.accentText)
+                    .layoutPriority(2)
+            }
+            if let onDismiss {
+                IconButton(.close, .dismiss, size: .small, iconSize: IconSize.mark, action: onDismiss)
+                    .layoutPriority(2)
+            }
+        }
     }
 }
 
