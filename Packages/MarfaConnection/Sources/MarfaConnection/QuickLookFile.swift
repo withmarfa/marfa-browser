@@ -6,15 +6,15 @@ import UniformTypeIdentifiers
 ///
 /// These choose a previewer from the file's name, and a Marfa copy keeps a file's bytes under their hash with no
 /// extension, so the app hands them a copy named after the item. Rewritten from Marfa for Mac's `QuickLookFile`.
-public struct QuickLookFile: Sendable {
-    public let folder: URL
-    public let url: URL
+struct QuickLookFile: Sendable {
+    let folder: URL
+    let url: URL
 
     /// The longest a file name can be, in UTF-8 bytes.
     static let longestName = 255
 
     /// The folder every copy is made in, inside this app's temporary folder.
-    public static var temporaryRoot: URL {
+    static var temporaryRoot: URL {
         FileManager.default.temporaryDirectory
             .appending(path: Bundle.main.bundleIdentifier ?? "MarfaBrowser", directoryHint: .isDirectory)
             .appending(path: "Quick Look", directoryHint: .isDirectory)
@@ -26,7 +26,7 @@ public struct QuickLookFile: Sendable {
         let unsafe = CharacterSet(charactersIn: "/:").union(.controlCharacters)
         var name = title.components(separatedBy: unsafe).joined(separator: "-").trimmingCharacters(in: .whitespaces)
         while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = String(localized: "File", bundle: .module) }
+        if name.isEmpty { name = String(localized: "File") }
         var ending = ""
         if type != .data, let preferred = type.preferredFilenameExtension {
             let held = (name as NSString).pathExtension
@@ -59,7 +59,7 @@ public struct QuickLookFile: Sendable {
     /// On APFS the copy is a clone, so it costs no space, and an app that changes it cannot change the kept bytes.
     /// With `key`, the folder is named by it and an earlier copy under that key is replaced, so asking again for the
     /// same item leaves one copy.
-    public static func copy(
+    static func copy(
         of file: URL, titled title: String, as type: UTType, key: String? = nil,
         in root: URL = temporaryRoot, process: Int32 = ProcessInfo.processInfo.processIdentifier
     ) -> QuickLookFile? {
@@ -81,7 +81,7 @@ public struct QuickLookFile: Sendable {
     ///
     /// Copies may be read by the receiving app for as long as it likes, so nothing else can say when they are done
     /// with. Only the folders of processes that are no longer running go.
-    public static func removeLeftovers(in root: URL = temporaryRoot, isRunning: (Int32) -> Bool = isRunningCopy) {
+    static func removeLeftovers(in root: URL = temporaryRoot, isRunning: (Int32) -> Bool = isRunningCopy) {
         let entries = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         for entry in entries {
             if let process = Int32(entry.lastPathComponent), isRunning(process) { continue }
@@ -90,12 +90,12 @@ public struct QuickLookFile: Sendable {
     }
 
     /// Whether `process` is a running copy of this app: the same bundle identifier, and still running.
-    public static func isRunningCopy(_ process: Int32) -> Bool {
+    static func isRunningCopy(_ process: Int32) -> Bool {
         guard let running = NSRunningApplication(processIdentifier: process) else { return false }
         return !running.isTerminated && running.bundleIdentifier == Bundle.main.bundleIdentifier
     }
 
-    public func remove() {
+    func remove() {
         try? FileManager.default.removeItem(at: folder)
     }
 }

@@ -174,13 +174,20 @@ public final class Connection {
     /// fields once more just before it closes the copy, so text typed while the person chose is kept. A field that
     /// cannot keep its text stops the sign-out.
     ///
-    /// The copy can send a write that a discard freed, such as one that waited on a create whose earlier send reached
-    /// the Marfa, before that read. The person is told about it only while the queue still holds its answer: a document
-    /// that saved the write clears the answer once it sees it, and the write then counts as discarded.
+    /// After Keep on This Mac or a discard it also reads the queue again, and asks again when the Marfa took a write
+    /// the person chose to keep while they chose, such as one a send the browser window started carried.
+    ///
+    /// What the person is told is what the queue holds at that read. The copy can send a write that a discard freed,
+    /// such as one that waited on a create whose earlier send reached the Marfa, before that read. A write the Marfa
+    /// took is told about only while the queue still holds its answer: a document that saved the write clears the
+    /// answer once it sees it, and the write then counts as discarded, or is not mentioned if the person chose to keep
+    /// it. A write that a send already under way carries after the last read, up to the moment the copy closes, is
+    /// still counted in ``SignOutResult/signedOut(kept:discarded:)``'s `kept`, although the Marfa has it.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
-    ///   - decide: Called with the writes the Marfa has not taken, and again with those left after a send or a discard.
+    ///   - decide: Called with the writes the Marfa has not taken, and again with those left after a send, a discard, or
+    ///     a keep the Marfa took a write of.
     public func signOut(
         flushing text: UnsavedText, deciding decide: @MainActor (_ question: SignOutQuestion) async -> UnsentChoice
     ) async -> SignOutResult {
@@ -207,7 +214,10 @@ public final class Connection {
                         continue reading
                     case .keepCopy, .signOut:
                         agreed = Self.standings(of: question.writes)
-                        continue reading
+                        let after = try await queue.all()
+                        let sentWhileKept = Self.taken(of: question.writes, in: after)
+                        guard sentWhileKept > 0 else { continue reading }
+                        question = SignOutQuestion(writes: HeldWrite.unsent(in: after), sentWhileKept: sentWhileKept)
                     case .discard:
                         let taking = question.discards
                         let taken = try await Self.discard(taking, in: queue)
@@ -215,12 +225,17 @@ public final class Connection {
                         let after = try await queue.all()
                         let left = HeldWrite.unsent(in: after)
                         let takingIDs = Set(taking.map(\.id))
-                        agreed = Self.standings(of: question.writes.filter { !takingIDs.contains($0.id) })
-                        let sentInstead = after.count { takingIDs.contains($0.id) && !HeldWrite.isUnsent($0) }
-                        guard taken == 0 || sentInstead > 0 || left.contains(where: { agreed[$0.id] != $0.standing })
+                        let kept = question.writes.filter { !takingIDs.contains($0.id) }
+                        agreed = Self.standings(of: kept)
+                        let sentInstead = Self.taken(of: taking, in: after)
+                        let sentWhileKept = Self.taken(of: kept, in: after)
+                        guard
+                            taken == 0 || sentInstead > 0 || sentWhileKept > 0
+                                || left.contains(where: { agreed[$0.id] != $0.standing })
                         else { continue reading }
                         question = SignOutQuestion(
-                            writes: left, retry: taken == 0 ? .nothingDiscarded : .changed, sentInstead: sentInstead)
+                            writes: left, retry: taken == 0 ? .nothingDiscarded : .changed, sentInstead: sentInstead,
+                            sentWhileKept: sentWhileKept)
                     }
                 }
             } catch {
@@ -243,6 +258,12 @@ public final class Connection {
     /// Each of `writes` as it stands now, by ID.
     private static func standings(of writes: [HeldWrite]) -> [String: HeldWrite.Standing] {
         Dictionary(writes.map { ($0.id, $0.standing) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// How many of `writes` the Marfa took, as far as `queue` still holds its answer.
+    private static func taken(of writes: [HeldWrite], in queue: [QueuedWrite]) -> Int {
+        let ids = Set(writes.map(\.id))
+        return queue.count { ids.contains($0.id) && !HeldWrite.isUnsent($0) }
     }
 
     /// Takes out `writes`, and answers how many writes left the queue.

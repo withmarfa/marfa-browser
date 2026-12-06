@@ -1,4 +1,3 @@
-import BrowserCore
 import Foundation
 import Marfa
 
@@ -277,7 +276,7 @@ public protocol ItemCatalog: AnyObject, Sendable {
 
 /// Changes items.
 ///
-/// Every call goes through the data layer, which queues the write.
+/// Every call goes through the data layer, which queues the write and sends it as it sends the editor's.
 @MainActor
 public protocol ItemActions: AnyObject, Sendable {
     /// Applies `action` to each item. A failure on one item never stops the others.
@@ -324,5 +323,5 @@ public protocol ItemFileAccess: AnyObject, Sendable {
 
 /// Everything the shell asks of the data layer beyond listings and documents.
 ///
-/// `BrowserCore` holds no such protocol, so the shell defines it and the app provides it when it composes the window.
+/// The shell draws from it, the data layer implements it, and the app connects the two when it composes the window.
 public typealias ShellBackend = ItemCatalog & ItemActions & ItemSearch & ItemFileAccess

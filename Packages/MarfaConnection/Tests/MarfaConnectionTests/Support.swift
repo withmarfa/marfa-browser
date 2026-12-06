@@ -14,6 +14,10 @@ final class RecordingKeeper: CopyKeeping {
         var catchUps = 0
         var counts = QueueCounts.none
         var caughtUpAt: Date?
+        var whenSending: (@MainActor @Sendable () -> Void)?
+        var gate: Gate?
+        var running = 0
+        var mostRunning = 0
     }
 
     private let state = Mutex(State())
@@ -21,6 +25,18 @@ final class RecordingKeeper: CopyKeeping {
     var hydrations: Int { state.withLock { $0.hydrations } }
     var sends: Int { state.withLock { $0.sends } }
     var catchUps: Int { state.withLock { $0.catchUps } }
+    /// The most sends that ran at once.
+    var mostRunning: Int { state.withLock { $0.mostRunning } }
+
+    /// What a send does besides being counted, such as a scripted server clearing its waiting writes.
+    func whenSending(_ action: @escaping @MainActor @Sendable () -> Void) {
+        state.withLock { $0.whenSending = action }
+    }
+
+    /// Holds each send until `gate` opens.
+    func hold(until gate: Gate) {
+        state.withLock { $0.gate = gate }
+    }
 
     func script(counts: QueueCounts, caughtUpAt: Date? = nil) {
         state.withLock {
@@ -34,10 +50,16 @@ final class RecordingKeeper: CopyKeeping {
     }
 
     func sendWrites() async -> QueueCounts {
-        state.withLock {
+        let (counts, action, gate) = state.withLock {
             $0.sends += 1
-            return $0.counts
+            $0.running += 1
+            $0.mostRunning = max($0.mostRunning, $0.running)
+            return ($0.counts, $0.whenSending, $0.gate)
         }
+        await action?()
+        await gate?.wait()
+        state.withLock { $0.running -= 1 }
+        return counts
     }
 
     func counts() async -> QueueCounts { state.withLock { $0.counts } }
@@ -47,6 +69,35 @@ final class RecordingKeeper: CopyKeeping {
             $0.catchUps += 1
             return $0.caughtUpAt
         }
+    }
+}
+
+/// A gate that holds whoever waits on it until a test opens it.
+final class Gate: Sendable {
+    private struct State {
+        var isOpen = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let isOpen = state.withLock { state in
+                if !state.isOpen { state.waiting.append(continuation) }
+                return state.isOpen
+            }
+            if isOpen { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let waiting = state.withLock { state in
+            state.isOpen = true
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for continuation in waiting { continuation.resume() }
     }
 }
 

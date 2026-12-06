@@ -17,15 +17,10 @@
 		93A4376C309DAC6AA5E889BF /* ItemLinks in Frameworks */ = {isa = PBXBuildFile; productRef = 50692DCC91D7A007E9F2A8D7 /* ItemLinks */; };
 		65FFE1043B0AE6CC93E4BFF2 /* AppSettings in Frameworks */ = {isa = PBXBuildFile; productRef = DA6D30EE99BD0D4869BED86F /* AppSettings */; };
 		589294F96A027B2F041B144A /* OwnerPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B7CFD1EC6272E23EF0985C2 /* OwnerPages */; };
-		E53AD012DA2CA950BCA7B900 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0E08E9046AB9A190F07DE687 /* BrowserCore */; };
-		ABE5E9CB7D12B3FCEBB81ADB /* BrowserShell in Frameworks */ = {isa = PBXBuildFile; productRef = 79705C8419A4851A400609BC /* BrowserShell */; };
-		EDA646B7CCB9A0F4CD0A65BD /* Marfa in Frameworks */ = {isa = PBXBuildFile; productRef = 83F3A7965B55FECE70C815DD /* Marfa */; };
-		35416B05D9886EBDB6AFA269 /* MarfaTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 82729B73C898ED40F74F2E8D /* MarfaTesting */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		4568FC05D5F1B1D2A7519224 /* MarfaBrowser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarfaBrowser.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		12714F56FD0D356DDA37682C /* MarfaBrowserTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarfaBrowserTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		582BF9E5C9B367EF39659D27 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		6365E2C3327A7F492BC0664B /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
@@ -44,13 +39,6 @@
 			);
 			target = 5DEC1C4A716852F64B7B71A1 /* MarfaBrowser */;
 		};
-		7574EA450894D356A50ABBE9 /* Exceptions for "App" folder in "MarfaBrowserTests" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				ShellBackendAdapter.swift,
-			);
-			target = 8E791898A0649EDC1D57B3AB /* MarfaBrowserTests */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -58,14 +46,8 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				032A5FDEF5A7D26E88E3B435 /* Exceptions for "App" folder in "MarfaBrowser" target */,
-				7574EA450894D356A50ABBE9 /* Exceptions for "App" folder in "MarfaBrowserTests" target */,
 			);
 			path = App;
-			sourceTree = "<group>";
-		};
-		D3EC9C73FFB726314FE65BBF /* AppTests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = AppTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -88,17 +70,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7A85422F62DD3F47EA84774D /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				E53AD012DA2CA950BCA7B900 /* BrowserCore in Frameworks */,
-				ABE5E9CB7D12B3FCEBB81ADB /* BrowserShell in Frameworks */,
-				EDA646B7CCB9A0F4CD0A65BD /* Marfa in Frameworks */,
-				35416B05D9886EBDB6AFA269 /* MarfaTesting in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -106,7 +77,6 @@
 			isa = PBXGroup;
 			children = (
 				65C1B2DEC99B45A9EA7362A1 /* App */,
-				D3EC9C73FFB726314FE65BBF /* AppTests */,
 				6DB1761DAFF3EAF0DA225C5D /* Config */,
 				F2574728F58B26CC7B00496C /* Products */,
 			);
@@ -116,7 +86,6 @@
 			isa = PBXGroup;
 			children = (
 				4568FC05D5F1B1D2A7519224 /* MarfaBrowser.app */,
-				12714F56FD0D356DDA37682C /* MarfaBrowserTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -176,31 +145,6 @@
 			productReference = 4568FC05D5F1B1D2A7519224 /* MarfaBrowser.app */;
 			productType = "com.apple.product-type.application";
 		};
-		8E791898A0649EDC1D57B3AB /* MarfaBrowserTests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 8660F1201DC505E16D209E10 /* Build configuration list for PBXNativeTarget "MarfaBrowserTests" */;
-			buildPhases = (
-				9D74D0B942C497738CEE8B08 /* Sources */,
-				7A85422F62DD3F47EA84774D /* Frameworks */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				D3EC9C73FFB726314FE65BBF /* AppTests */,
-			);
-			name = MarfaBrowserTests;
-			packageProductDependencies = (
-				0E08E9046AB9A190F07DE687 /* BrowserCore */,
-				79705C8419A4851A400609BC /* BrowserShell */,
-				83F3A7965B55FECE70C815DD /* Marfa */,
-				82729B73C898ED40F74F2E8D /* MarfaTesting */,
-			);
-			productName = MarfaBrowserTests;
-			productReference = 12714F56FD0D356DDA37682C /* MarfaBrowserTests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -212,9 +156,6 @@
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					5DEC1C4A716852F64B7B71A1 = {
-						CreatedOnToolsVersion = 27.0;
-					};
-					8E791898A0649EDC1D57B3AB = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -246,7 +187,6 @@
 			projectRoot = "";
 			targets = (
 				5DEC1C4A716852F64B7B71A1 /* MarfaBrowser */,
-				8E791898A0649EDC1D57B3AB /* MarfaBrowserTests */,
 			);
 		};
 /* End PBXProject section */
@@ -263,13 +203,6 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		9EA92BB92F42E279657E087F /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		9D74D0B942C497738CEE8B08 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -407,40 +340,6 @@
 			};
 			name = Release;
 		};
-		68336AF43699FA6C10973D1C /* Debug configuration for PBXNativeTarget "MarfaBrowserTests" */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
-				CODE_SIGN_ENTITLEMENTS = "";
-				INFOPLIST_FILE = "";
-				INFOPLIST_KEY_CFBundleDisplayName = "";
-				INFOPLIST_KEY_LSApplicationCategoryType = "";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@loader_path/../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-			};
-			name = Debug;
-		};
-		1E48685143535BB7B2268B72 /* Release configuration for PBXNativeTarget "MarfaBrowserTests" */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
-				CODE_SIGN_ENTITLEMENTS = "";
-				INFOPLIST_FILE = "";
-				INFOPLIST_KEY_CFBundleDisplayName = "";
-				INFOPLIST_KEY_LSApplicationCategoryType = "";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@loader_path/../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -458,15 +357,6 @@
 			buildConfigurations = (
 				C2B58EA2D8A0647CF8D624F1 /* Debug configuration for PBXNativeTarget "MarfaBrowser" */,
 				086D3CAFF407B6AC51B73004 /* Release configuration for PBXNativeTarget "MarfaBrowser" */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		8660F1201DC505E16D209E10 /* Build configuration list for PBXNativeTarget "MarfaBrowserTests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				68336AF43699FA6C10973D1C /* Debug configuration for PBXNativeTarget "MarfaBrowserTests" */,
-				1E48685143535BB7B2268B72 /* Release configuration for PBXNativeTarget "MarfaBrowserTests" */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -573,26 +463,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = DD957C8FBA3D064EE19FB2E5 /* XCLocalSwiftPackageReference "Packages/OwnerPages" */;
 			productName = OwnerPages;
-		};
-		0E08E9046AB9A190F07DE687 /* BrowserCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8F9E86BEAAF88328A1FD36EF /* XCLocalSwiftPackageReference "Packages/BrowserCore" */;
-			productName = BrowserCore;
-		};
-		79705C8419A4851A400609BC /* BrowserShell */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 7941A9079B5ED22718CBCF37 /* XCLocalSwiftPackageReference "Packages/BrowserShell" */;
-			productName = BrowserShell;
-		};
-		83F3A7965B55FECE70C815DD /* Marfa */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 22A0A93BC2A0D662C36146B2 /* XCRemoteSwiftPackageReference "marfa-swift" */;
-			productName = Marfa;
-		};
-		82729B73C898ED40F74F2E8D /* MarfaTesting */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 22A0A93BC2A0D662C36146B2 /* XCRemoteSwiftPackageReference "marfa-swift" */;
-			productName = MarfaTesting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

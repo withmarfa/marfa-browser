@@ -17,7 +17,9 @@ public final class MarfaData: ItemListingSource {
     /// The names of the sources that write items.
     public let sources: SourceNames
 
-    private let details: RowDetails
+    /// What sends the writes of ``copy``: every write the app makes, from the editor and from the browser window.
+    let keeper: any CopyKeeping
+    let details: RowDetails
 
     /// - Parameters:
     ///   - server: The Marfa the copy talks to, for what the copy cannot answer, such as source names. `nil` shows a
@@ -29,6 +31,7 @@ public final class MarfaData: ItemListingSource {
     ) {
         let keeper = keeper ?? PackageCopyKeeper(copy: copy)
         self.copy = copy
+        self.keeper = keeper
         documents = MarfaDocuments(copy: copy, keeper: keeper, patience: patience)
         sync = SyncStatus(copy: copy, keeper: keeper)
         let load: SourceNames.Load? = server.map { server in
