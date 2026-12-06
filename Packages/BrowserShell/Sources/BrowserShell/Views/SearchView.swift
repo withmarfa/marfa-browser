@@ -28,7 +28,10 @@ struct SearchView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: RowText.name(hit.row)).lineLimit(1)
                                 if let snippet = hit.snippet {
-                                    Text(verbatim: snippet).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                                    Text(SnippetText.attributed(snippet))
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
                                 }
                             }
                             Spacer(minLength: 0)
