@@ -55,6 +55,12 @@ enum ShortcutRules {
     /// The Settings command opens the settings window, which the system binds to Command-comma.
     static let fixedCommandIDs: Set<String> = [BrowserCommand.settings.id]
 
+    /// The commands nothing in the app backs yet, so a shortcut given to one would never fire.
+    ///
+    /// Find has no menu item and no handler, and Select All Items has no menu item (Select All answers to the system's
+    /// own Command-A). The pane offers each again when something backs it.
+    static let unbackedCommandIDs: Set<String> = [BrowserCommand.find.id, "list.select-all"]
+
     /// The shortcut a key press makes, or `nil` when it is not one a command may have.
     ///
     /// A shortcut needs Command, Control or Option, so a letter typed on its own never becomes one. A function key

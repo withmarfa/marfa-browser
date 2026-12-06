@@ -203,6 +203,15 @@ struct ShortcutStoreTests {
         #expect(store.sections.first?.commands == [newItem, open, bare])
         #expect(store.sections.allSatisfy { !$0.title.isEmpty })
     }
+
+    @Test func thePaneOffersNoCommandNothingBacks() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let selectAll = BrowserCommand(id: "list.select-all", title: "Select All Items", menu: .none)
+        let store = ShortcutStore(
+            catalog: CommandCatalog([newItem, BrowserCommand.find, selectAll]), defaults: scratch.defaults)
+        #expect(store.commands.map(\.id) == ["a.new"])
+    }
 }
 
 @MainActor
@@ -291,43 +300,6 @@ struct ShortcutRecordingTests {
         recording.stop()
         #expect(!recording.isRecording(newItem))
         #expect(recording.store.shortcut(for: newItem) == CommandShortcut("n"))
-    }
-}
-
-@MainActor
-struct ShortcutMenuTests {
-    @Test func aMenuItemAnswersToTheDefaultUntilTheShortcutIsChanged() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let store = makeStore(scratch)
-        #expect(store.keyboardShortcut(for: newItem) == KeyboardShortcut("n", modifiers: .command))
-        #expect(store.keyboardShortcut(for: search) == KeyboardShortcut("f", modifiers: [.command, .shift]))
-        #expect(store.keyboardShortcut(for: bare) == nil)
-    }
-
-    @Test func aMenuItemAnswersToTheShortcutThePersonSet() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let store = makeStore(scratch)
-        store.set(CommandShortcut("j", [.command, .option]), for: newItem)
-        store.set(CommandShortcut("g", .control), for: bare)
-        #expect(store.keyboardShortcut(for: newItem) == KeyboardShortcut("j", modifiers: [.command, .option]))
-        #expect(store.keyboardShortcut(for: bare) == KeyboardShortcut("g", modifiers: .control))
-    }
-
-    @Test func aMenuItemThePersonGaveNoShortcutHasNone() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let store = makeStore(scratch)
-        store.set(nil, for: open)
-        #expect(store.keyboardShortcut(for: open) == nil)
-    }
-
-    @Test func aShortcutThePersonSetIsSeenByAMenuMadeLater() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        makeStore(scratch).set(CommandShortcut("j"), for: open)
-        #expect(makeStore(scratch).keyboardShortcut(for: open) == KeyboardShortcut("j", modifiers: .command))
     }
 }
 

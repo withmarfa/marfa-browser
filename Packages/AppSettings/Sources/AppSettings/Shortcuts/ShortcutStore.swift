@@ -36,9 +36,12 @@ public final class ShortcutStore {
         overrides = Self.load(from: defaults)
     }
 
-    /// The commands the Shortcuts pane offers, which are the catalog's less the ones the system binds itself.
+    /// The commands the Shortcuts pane offers, which are the catalog's less the ones the system binds itself and the
+    /// ones nothing backs yet.
     public var commands: [BrowserCommand] {
-        catalog.commands.filter { !ShortcutRules.fixedCommandIDs.contains($0.id) }
+        catalog.commands.filter {
+            !ShortcutRules.fixedCommandIDs.contains($0.id) && !ShortcutRules.unbackedCommandIDs.contains($0.id)
+        }
     }
 
     /// The offered commands under the menu each belongs in, in the order the menu bar has them.

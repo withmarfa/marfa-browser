@@ -28,7 +28,7 @@ struct AppMain: App {
                         .disabled(!updater.canCheckForUpdates)
                 }
             }
-            ShellCommands(catalog: root.commands)
+            ShellCommands(catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides))
         }
         WindowGroup(for: ItemWindowValue.self) { $value in
             if let value, let shell = root.shell {
