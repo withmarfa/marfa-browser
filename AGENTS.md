@@ -102,10 +102,10 @@ a dependency between two feature packages. When a package needs something from a
 - A window that holds an editor saves its text before it closes (`EditorWindowGuard`), and stays open when some of it
   cannot be kept. The guard stands in front of SwiftUI's own window delegate, steps in front of a delegate SwiftUI sets
   again, and asks that delegate whether the window may close only once the text is kept. SwiftUI's
-  `dismissalConfirmationDialog` cannot do this: it decides at the moment of the close, and any action but cancel lets the
-  window close as soon as the action returns, so it cannot wait for a save or keep the window open when the save fails.
-  A window closed in code without asking its delegate still stops its editors, which keep their text as leaving an item
-  does.
+  `dismissalConfirmationDialog` decides at the moment of the close, and only its cancel action keeps the window open, so
+  waiting for a save with it would put a dialog in front of every close made within the save pause, which the guard
+  answers by saving. A window closed in code without asking its delegate still stops its editors, which keep their text
+  as leaving an item does.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
