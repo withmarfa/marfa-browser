@@ -135,8 +135,12 @@ Scripts/check-build.sh path/to/derived/Build/Products/Debug/MarfaBrowser.app
 ```
 
 That one command builds the app and every package's tests, runs the tests and leaves the Debug app in the derived data,
-which is what CI does. `swift test --package-path Packages/BrowserCore` (and any other package) still works on its own, for
-a quick run of one package, but it builds the package's dependencies again, so CI does not use it.
+which is what CI does. `swift test --disable-keychain --package-path Packages/BrowserCore` (and any other package) still
+works on its own, for a quick run of one package, but it builds the package's dependencies again, so CI does not use it.
+
+Every `swift build`, `swift test` and `swift package` call takes `--disable-keychain`. Without it, SwiftPM reads
+github.com credentials from the login keychain, which raises a keychain dialog on the Mac's screen. `xcodebuild` never
+uses the login keychain: it builds unsigned, with the settings above.
 
 Do not launch the app from an agent session: it opens a window.
 
