@@ -41,13 +41,13 @@ public struct DocumentNotBuilt: Error, Hashable, Sendable, CustomStringConvertib
 struct UnbuiltDocument: ItemDocument {
     let id: String
 
-    func read() async throws -> ItemSnapshot? { nil }
+    func read() async throws -> ItemText? { nil }
 
     func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
         throw DocumentNotBuilt()
     }
 
-    func updates() -> AsyncStream<ItemSnapshot> { AsyncStream { $0.finish() } }
+    func updates() -> AsyncStream<ItemText> { AsyncStream { $0.finish() } }
 
     func settlements() -> AsyncStream<SaveSettlement> { AsyncStream { $0.finish() } }
 }
