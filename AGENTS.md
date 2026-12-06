@@ -1,59 +1,127 @@
 # AGENTS.md
 
-A Mac app that connects to a [Marfa](https://marfa.so), made from `withmarfa/marfa-swift-app-template`. It is a thin app
-target over two local packages, built for macOS 27 on Apple silicon, signed with a Developer ID and updated by Sparkle.
+Marfa Browser is a Mac app for browsing, reading, editing and looking after one person's [Marfa](https://marfa.so). It is
+built only on the [marfa-swift](https://github.com/withmarfa/marfa-swift) package, and adds no layer of its own beyond
+what the app's capabilities need: the package owns the connection, the local copy, sync and the queue of writes, and the
+app shows them and lets a person act on them. It is built for macOS 27 on Apple silicon, signed with a Developer ID and
+updated by Sparkle. The repository was made from `withmarfa/marfa-swift-app-template`.
 
-<!-- template-only:start -->
-## This is the template
+The app is in early development. Treat the existing code as a foundation that parallel work builds on, and read this file
+before you change anything.
 
-Run `Scripts/setup --name "My App" --bundle-id com.example.my-app` once, in a copy of the template. It renames the app
-(the placeholders are `MarfaApp`, `Marfa App` and `com.example.marfa-app`), picks the distribution, replaces
-`README.md` and deletes its own test. Everything below then describes your app. Changes to the template itself keep the
-placeholders, keep `Scripts/test_setup.py` passing, and name nothing that belongs to one app.
+## Layout and ownership
 
-<!-- template-only:end -->
-## Layout
+The app target is the composition root. Each area of the app is one local Swift package, so work on two areas never
+changes the same file. **A package never depends on the app**, and it reaches another package only through the types in
+`BrowserCore`.
 
 | Path | What it holds |
 | --- | --- |
-| `App/` | The app target: `AppMain`, `AppRoot` (the one place that decides how the app signs in and whether it updates), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
-| `Packages/MarfaConnection/` | The connection: opens a Marfa, signs in, signs out and closes it. Imports `Marfa` from `withmarfa/marfa-swift`. |
+| `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
+| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `UnsavedText`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
+| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing` and `ItemDocument` over the package's `LiveList` and `WorkingCopy`. |
+| `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
+| `Packages/ItemEditor/` | The editor for an item's title and text, and the web page resource folder the editor loads. |
+| `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
+| `Packages/AppSettings/` | The settings window. |
+| `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
 | `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, the CI scripts and `release/`. |
-| `MarfaApp.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
-| `MarfaApp.xcworkspace` | The project and both packages. Its shared scheme, `MarfaApp Tests`, builds the app and runs every package's tests in one build (the project's `MarfaApp` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions (`Scripts/test_setup.py` checks that each one is). |
+| `MarfaBrowser.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
+| `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
+
+Dependencies between packages are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`,
+`ItemLinks` and `OwnerPages` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and `ItemLinks`. Do not add
+a dependency between two feature packages. When a package needs something from another, put the type or protocol in
+`BrowserCore` and let `AppRoot` connect them.
+
+### The shared types
+
+- `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin, a search or a
+  section of Your Marfa.
+- `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
+- `ItemListing`: the protocol the shell draws a list from and the data layer implements over `LiveList`.
+- `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
+- `UnsavedText`: the app-wide list of text fields that write Marfa data.
+- `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
+  package adds its own commands in an extension and lists them in its own `commands` array.
+- `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
+
+Add a field or a type to `BrowserCore` only in a pull request that says why more than one package needs it.
 
 ## Rules for the code
 
 - **macOS 27 only, Apple silicon only.** Write no `#available` or `@available` for an older release.
 - **Swift 6 with complete strict concurrency, and warnings are errors** in the app and in every package. The app's
-  default isolation is the main actor.
+  default isolation is the main actor; a package has none, so mark what needs the main actor or `Sendable`.
 - **A Debug build never touches the login keychain and never updates itself.** It signs in with the key in
   `MARFA_API_URL` and `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key
   stays out of Git). `Config/Debug.xcconfig` empties the keychain access group and the update settings after
   `Local.xcconfig`, so a value there cannot reach a Debug build.
 - **The version is a git tag.** `MARKETING_VERSION` stays `0.0.0`, and a release build gets its version and build number
   from the tag (`Scripts/release/version.py`).
-- **Dependencies are pinned exactly:** `marfa-swift` in `Packages/MarfaConnection/Package.swift` and the project, and
-  Sparkle in `Packages/Updates/Package.swift`. `Scripts/check-pins.sh` fails when they and either `Package.resolved`
-  (the project's and the workspace's) disagree.
+- **Dependencies are pinned exactly:** `marfa-swift` in every package that uses it and in the project, and Sparkle in
+  `Packages/Updates/Package.swift`. `Scripts/check-pins.sh` fails when they and either `Package.resolved` (the project's
+  and the workspace's) disagree.
 - Code comments say only what the code cannot. Public documentation follows the Google developer documentation style
   guide.
 
+## Data rules
+
+These protect a person's text. Every change is held to them.
+
+- **Never drop or silently overwrite text.** A write that cannot be kept where it was meant goes where the person can get
+  it back, and the person is told. A save that fails returns the text to its caller; it never discards it.
+- **An item's Markdown is held byte for byte** and is never rewritten unless the person edits it. Do not normalize line
+  endings, trim whitespace, change the Unicode form or re-serialize the text on read, display, copy or save.
+- **Every text field that writes Marfa data registers with `UnsavedText`** when it appears and unregisters when it goes.
+  The app flushes the list before it quits, before a window closes and before it signs out, and stops if a field cannot
+  keep its text. A text field that does not register loses its text on quit.
+- **Lists read pages through `ItemListing`.** A list holds the IDs and reads the rows on screen and a margin around them.
+  Nothing reads a whole list to count it, filter it or find an item.
+- **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
+  nothing with another, so the app can show more than one Marfa.
+- **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
+  reports, and never write a second path to the server.
+- **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
+  Marfa. It asks for no more than that.
+
+## Lifting from Marfa for Mac
+
+`withmarfa/marfa-mac` is an archived Mac app for Marfa. You may read it. You may lift code from it only by rewriting the
+code to this standard: strict concurrency, `ItemListing` and `ItemDocument` for data, `UnsavedText` for text fields and
+no singletons. **Each pull request that lifts code says what it lifted and why the result meets this file.**
+
+Never lift:
+
+- its whole-library engine, which reads and holds a full library;
+- its own settings sync;
+- its sign-in to two Marfas;
+- its extra layouts;
+- the meaning of "library" as a connected Marfa. In this app, the Library is a tier of items.
+
+## Design
+
+Take structure from the agreed designs. For anything not yet designed, use plain system controls: standard lists,
+toolbars, forms and menus. Do not invent a look, a color, an icon or a layout. Words people read in the app follow the
+Writing section of Apple's Human Interface Guidelines.
+
 ## Sign-in
 
-`AppRoot.client(redirect:)` asks for plain content-read access (`content:read`). To ask for the owner's access, change that
-one line to `.owner(name:redirect:)`, as the comment beside it says. The browser returns to the app's bundle identifier as
-a URL scheme, which `App/Info.plist` claims.
+`AppRoot.client(redirect:)` asks for the owner's access with `.owner(name:redirect:)`. The browser returns to the app's
+bundle identifier as a URL scheme, which `App/Info.plist` claims. `App/Info.plist` also claims the `marfa` scheme with
+the Editor role, in Debug and Release, so the system opens `marfa://` links in the app. `AppRoot.open(url:)` is the one
+call every incoming URL goes through, and `ItemLinks` decides what a link does.
 
-## Keychain access group (optional)
+## Keychain access group
 
-`KEYCHAIN_ACCESS_GROUP` is empty by default, and the app then keeps its sign-in in the user's default keychain. When it
-is set in `Config/Local.xcconfig` (use `Scripts/configure`), a Release build gets the `keychain-access-groups` entitlement
-and the connection package uses `Keychain(accessGroup:)`. The entitlement needs a provisioning profile that allows the
-group, so a build with a group cannot be ad hoc signed. Two entitlements files exist, `Plain` and `KeychainAccessGroup`,
-because an xcconfig cannot make one entitlement conditional; `ENTITLEMENTS_NAME` picks the file.
+`KEYCHAIN_ACCESS_GROUP` is empty by default, and the app then keeps its sign-in in the user's default keychain. A Release
+build made by the release workflow gets the group from the repository variable of the same name, which gives it the
+`keychain-access-groups` entitlement, and the connection package uses `Keychain(accessGroup:)`. The entitlement needs a
+provisioning profile that allows the group, so a build with a group cannot be ad hoc signed. Two entitlements files exist,
+`Plain` and `KeychainAccessGroup`, because an xcconfig cannot make one entitlement conditional; `ENTITLEMENTS_NAME` picks
+the file.
 
 ## Build and test
 
@@ -61,14 +129,14 @@ Run builds with no signing and no `Local.xcconfig`, which is what CI and a stran
 
 ```sh
 Scripts/lint.sh
-xcodebuild test -workspace MarfaApp.xcworkspace -scheme 'MarfaApp Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
+xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath path/to/derived -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
-Scripts/check-build.sh path/to/derived/Build/Products/Debug/MarfaApp.app
+Scripts/check-build.sh path/to/derived/Build/Products/Debug/MarfaBrowser.app
 ```
 
-That one command builds the app and both packages' tests, runs the tests and leaves the Debug app in the derived data, which
-is what CI does. `swift test --package-path Packages/MarfaConnection` (and `Packages/Updates`) still works on its own, for a
-quick run of one package, but it builds the package's dependencies again, so CI does not use it.
+That one command builds the app and every package's tests, runs the tests and leaves the Debug app in the derived data,
+which is what CI does. `swift test --package-path Packages/BrowserCore` (and any other package) still works on its own, for
+a quick run of one package, but it builds the package's dependencies again, so CI does not use it.
 
 Do not launch the app from an agent session: it opens a window.
 
@@ -90,26 +158,40 @@ and a throwaway key, and publishes nothing. A pull request that changes the work
 `App/Info.plist` runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
 `Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides. A change that leaves `release` false is built
 in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
-`verify-app.sh` instead, because it carries a feed address and a key on purpose.
+`verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
+schemes.
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
-`gh api` commands for both are in the README and in the output of `Scripts/setup`. The environment holds these secrets: `APPLE_DEVELOPER_ID_P12`,
-`APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`,
-`SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
-`R2_S3_ENDPOINT` and `R2_BUCKET`. For a keychain access group it also needs `KEYCHAIN_ACCESS_GROUP` and
-`PROVISIONING_PROFILE_ID`; the workflow fetches that profile with the notary key. Never print a value.
+`gh api` commands for both are in the output of `Scripts/setup`. The environment holds these secrets:
+`APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`,
+`APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`, `SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`,
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. The keychain access group and the profile
+that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
+identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
+Developer ID profile). The workflow fetches that profile with the notary key. Never print a secret's value.
 
 ## Code Review Rules
 
 Hold every change to these. A violation is a defect, not a preference.
 
-- A Debug build reaches no login keychain, no updater and no provisioning profile.
+- A change loses a person's text: a text field that does not register with `UnsavedText`, a save that discards its text on
+  failure, or a quit, close or sign-out that does not flush first.
+- A change rewrites an item's Markdown bytes it was not asked to edit, such as by normalizing, trimming or re-encoding.
+- A change reads a whole list, or counts or filters in memory what the package can ask for a page at a time.
+- A change adds a singleton, a global store, a sync driver of its own or a second path to the server.
+- A package depends on the app or on another feature package, or an area edits a file another area owns.
+- A Debug build reaches the login keychain, an updater or a provisioning profile.
 - The app target stays thin: logic that a test could run belongs in a package, with a test.
 - No `#available`, no force unwrap, no `try!`, no warning, and no Swift 5 mode or relaxed concurrency setting.
 - Every dependency is pinned exactly, in every place that names it, and `Scripts/check-pins.sh` passes.
-- The sign-in asks for no more access than the app uses.
+- The sign-in asks for more access than the owner's, or the app claims a URL scheme other than its bundle identifier and
+  `marfa`.
 - No secret, key, team identifier or keychain access group is committed. `Config/Local.xcconfig` stays ignored.
+- Code lifted from Marfa for Mac without a note in the pull request saying what it lifted, or lifted without being
+  rewritten, or one of the parts that must never be lifted.
+- A new view invents a look instead of using plain system controls or the agreed design.
 - A release script prints names, never values, and the upload puts the appcast last.
 - Every action is pinned by commit SHA, and no workflow other than `pr-description.yml` runs on an edited description.
-- A change to behavior a reader would notice updates the README in the same pull request.
+- An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
+  that does not update the README in the same pull request.
