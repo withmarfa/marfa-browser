@@ -112,7 +112,12 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     }
 
     /// What the owner reads: what did not happen and why, with the way forward.
-    public var message: String {
+    public var message: String { message(keepingDraft: false) }
+
+    /// As ``message``, saying that the owner's changes are kept where the page holds them.
+    ///
+    /// A page that holds nothing the owner typed uses ``message``, which promises no more than that nothing was overwritten.
+    public func message(keepingDraft: Bool) -> String {
         switch self {
         case .offline:
             String(localized: "This needs a connection to your Marfa. Nothing was changed.", bundle: .module)
@@ -122,9 +127,13 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         case .notFound:
             String(localized: "It was removed somewhere else.", bundle: .module)
         case .changed:
-            String(
-                localized: "It changed somewhere else. Your changes are kept here, and nothing was overwritten.",
-                bundle: .module)
+            keepingDraft
+                ? String(
+                    localized: "It changed somewhere else. Your changes are kept here, and nothing was overwritten.",
+                    bundle: .module)
+                : String(
+                    localized: "It changed somewhere else, so this was not done. Nothing was overwritten.",
+                    bundle: .module)
         case .instanceChanged:
             String(localized: "A different Marfa answers at this address. Nothing was changed.", bundle: .module)
         case .notConfirmed:

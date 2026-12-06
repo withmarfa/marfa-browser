@@ -37,8 +37,25 @@ extension OwnerContext {
     func register(_ name: String, holder: some OwnerDraftHolding) -> UnsavedText.Registration? {
         unsaved?.register(name) { [weak holder] in
             guard let holder, holder.hasUnsavedDraft else { return .nothingToSave }
-            if let failure = await holder.saveDraft() { return .failed(reason: failure.message) }
+            if let failure = await holder.saveDraft() { return .failed(reason: failure.message(keepingDraft: true)) }
             return .kept
         }
+    }
+}
+
+/// A model's place in the app's list of text fields to save, which it takes once and gives back when its page goes.
+@MainActor
+struct DraftSlot {
+    private var registration: UnsavedText.Registration?
+
+    /// Registers `holder`. Registering again while registered does nothing, so the list never holds it twice.
+    mutating func register(_ name: String, holder: some OwnerDraftHolding, in context: OwnerContext) {
+        guard registration == nil else { return }
+        registration = context.register(name, holder: holder)
+    }
+
+    mutating func unregister(from context: OwnerContext) {
+        if let registration { context.unsaved?.unregister(registration) }
+        registration = nil
     }
 }

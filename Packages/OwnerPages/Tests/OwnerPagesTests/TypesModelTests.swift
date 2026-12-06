@@ -20,14 +20,17 @@ private final class Types: OwnerTypeSource, TypeDefinitionSource {
 
     func definition(of id: String) async throws -> Components.Schemas.TypeDefinitionUpdate {
         let type = try #require(held.withLock { $0.first { $0.id == id } })
-        let json =
-            "{\"id\":\"\(id)\",\"label\":\"\(type.label ?? "")\",\"fields\":{},\"revision\":\"stale-in-definition\"}"
-        return try JSONDecoder().decode(Components.Schemas.TypeDefinitionUpdate.self, from: Data(json.utf8))
+        let object: [String: Any] = [
+            "id": id, "label": type.label ?? "", "plural": type.plural, "description": type.description ?? "",
+            "fields": [String: Any](), "revision": "stale-in-definition",
+        ]
+        return try JSONDecoder().decode(
+            Components.Schemas.TypeDefinitionUpdate.self, from: JSONSerialization.data(withJSONObject: object))
     }
 }
 
-private func note(revision: String = "rev-1", label: String = "Note") -> ItemType {
-    ItemType(id: "user.note", label: label, plural: "Notes", revision: revision, origin: .registered)
+private func note(revision: String = "rev-1", label: String = "Note", plural: String = "Notes") -> ItemType {
+    ItemType(id: "user.note", label: label, plural: plural, revision: revision, origin: .registered)
 }
 
 private let plugin = ItemType(
@@ -140,6 +143,79 @@ struct TypesModelTests {
         model.useCurrent("user.note")
         #expect(model.drafts["user.note"]?.label == "Theirs")
         #expect(model.conflicts["user.note"] == nil)
+    }
+
+    @Test func aDraftKeepsTheRevisionItStartedWithAfterAReload() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("POST", "/types/normalize"): echo(request)
+            case ("PUT", "/types/user.note"):
+                request.json?["revision"] as? String == "rev-1"
+                    ? .refusal(409, "version_conflict", "changed", details: "{\"revision\":\"rev-2\"}")
+                    : registered(request)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let types = Types([note(revision: "rev-1")])
+        let model = try model(scripted, types: types)
+        await model.reload()
+        var draft = try #require(model.draft(for: "user.note"))
+        draft.label = "Mine"
+        model.drafts["user.note"] = draft
+        types.replace([note(revision: "rev-2", label: "Theirs")])
+        await model.reload()
+
+        let failure = await model.saveWords(of: "user.note")
+
+        let sent = try #require(scripted.writes.first { $0.method == "PUT" })
+        #expect(sent.json?["revision"] as? String == "rev-1")
+        #expect(failure?.isConflict == true)
+        #expect(model.drafts["user.note"]?.label == "Mine")
+    }
+
+    @Test func onlyTheWordsTheOwnerChangedAreSentSoAnotherSignInsChangeIsNotReverted() async throws {
+        let scripted = try await ScriptedMarfa.start { request in
+            switch (request.method, request.path) {
+            case ("POST", "/types/normalize"): echo(request)
+            case ("PUT", "/types/user.note"): registered(request)
+            default: .refusal(404, "not_found")
+            }
+        }
+        defer { scripted.stop() }
+        let types = Types([note(revision: "rev-1")])
+        let model = try model(scripted, types: types)
+        await model.reload()
+        var draft = try #require(model.draft(for: "user.note"))
+        draft.label = "Mine"
+        model.drafts["user.note"] = draft
+        types.replace([note(revision: "rev-1", plural: "Jottings")])
+        await model.reload()
+
+        _ = await model.saveWords(of: "user.note")
+
+        let sent = try #require(scripted.writes.first { $0.method == "PUT" })
+        #expect(sent.json?["label"] as? String == "Mine")
+        #expect(sent.json?["plural"] as? String == "Jottings")
+    }
+
+    @Test func aDraftTheOwnerNeverTouchedIsNeverSavedAndFollowsTheMarfa() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .refusal(404, "not_found") }
+        defer { scripted.stop() }
+        let types = Types([note(revision: "rev-1")])
+        let model = try model(scripted, types: types)
+        await model.reload()
+        _ = model.draft(for: "user.note")
+        types.replace([note(revision: "rev-2", label: "Theirs")])
+        await model.reload()
+        let before = scripted.requests.count
+
+        let failure = await model.saveDraft()
+
+        #expect(failure == nil)
+        #expect(!model.hasUnsavedDraft)
+        #expect(scripted.requests.count == before)
+        #expect(model.draft(for: "user.note")?.label == "Theirs")
     }
 
     @Test func aRefusedCheckSavesNothingAndKeepsTheDraft() async throws {
