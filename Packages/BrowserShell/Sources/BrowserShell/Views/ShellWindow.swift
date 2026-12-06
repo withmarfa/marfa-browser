@@ -40,7 +40,9 @@ struct ShellWindow: View {
         .focusedSceneValue(\.shell, model)
         .sheet(isPresented: Bindable(model).commandListShown) { CommandListView(model: model) }
         .sheet(isPresented: Bindable(model).tagPromptShown) { TagPrompt(model: model) }
-        .sheet(isPresented: deleting) { DeleteProgressSheet(model: model) }
+        .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
+            DeleteProgressSheet(model: model)
+        }
         .confirmationDialog(
             Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
         ) { confirmation in
@@ -106,6 +108,7 @@ struct DeleteProgressSheet: View {
         .padding(20)
         .frame(width: 360)
         .interactiveDismissDisabled()
+        .onAppear { model.progressSheetAppeared() }
     }
 }
 

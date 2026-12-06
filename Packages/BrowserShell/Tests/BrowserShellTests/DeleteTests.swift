@@ -203,6 +203,58 @@ struct DeleteTests {
         #expect(rig.model.notice?.undo?.ids.count == 50)
     }
 
+    @Test func theQuestionAfterALongDeleteWaitsForTheProgressSheetToGo() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+
+        rig.model.requestDelete(ids)
+        try await until { rig.model.deleteProgress != nil }
+        rig.model.progressSheetAppeared()
+        open.yield()
+        try await until { rig.model.deleteProgress == nil }
+        try await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.model.confirmation == nil)
+        rig.model.progressSheetDismissed()
+        let asked = try #require(rig.model.confirmation)
+        #expect(asked.kind == .moveToBin)
+        #expect(asked.preview?.othersCount == 0)
+        rig.model.progressSheetDismissed()
+        #expect(rig.model.confirmation?.id == asked.id)
+    }
+
+    @Test func aQuestionThatNeverReachedTheScreenDoesNotStopTheNextDelete() async throws {
+        let rig = selected()
+        rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
+        var clock = Date(timeIntervalSince1970: 1_000)
+        rig.model.now = { clock }
+
+        rig.model.requestDelete(["a"])
+        try await until { rig.model.confirmation != nil }
+        let stale = try #require(rig.model.confirmation)
+
+        rig.model.requestDelete(["a"])
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(rig.model.confirmation?.id == stale.id)
+        #expect(rig.backend.previewed.count == 1)
+
+        clock.addTimeInterval(ShellModel.questionGrace + 1)
+        rig.model.requestDelete(["a"])
+        try await until { rig.backend.previewed.count == 2 }
+        try await until { rig.model.confirmation?.id != stale.id }
+        #expect(rig.model.confirmation?.kind == .moveToBin)
+    }
+
+    @Test func aQuestionHeldBackForASheetThatNeverShowedStillComesUp() async throws {
+        let ids = (0..<50).map { "i\($0)" }
+        let rig = selected(ids.map { ItemRow.make($0) })
+        await rig.model.prepareDelete(ids)
+        #expect(rig.model.confirmation != nil)
+        #expect(rig.model.deleteProgress == nil)
+    }
+
     @Test func stoppingWhileWhatGoesIsReadDeletesNothingAndAsksNothing() async throws {
         let ids = (0..<50).map { "i\($0)" }
         let rig = selected(ids.map { ItemRow.make($0) })

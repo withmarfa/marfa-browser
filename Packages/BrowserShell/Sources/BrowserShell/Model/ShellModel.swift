@@ -73,6 +73,17 @@ public final class ShellModel {
     var commandListShown = false
     var tagPromptShown = false
     var confirmation: Confirmation?
+    /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
+    /// is dismissing can be dropped.
+    @ObservationIgnored private var heldConfirmation: Confirmation?
+    /// Whether the progress sheet is on screen, as the sheet reports it.
+    @ObservationIgnored private var progressSheetShown = false
+    /// What the model reads the time from, which a test replaces.
+    @ObservationIgnored var now: () -> Date = Date.init
+    /// How long a question stands in the way of another delete request before the model takes it for one that never
+    /// reached the screen. A question on screen takes the window's keys, so a request that comes later was not made
+    /// while the question was showing; one that comes at once is a key held down.
+    static let questionGrace: TimeInterval = 1
     /// Whether a delete is being read, asked about or made, so a second request does nothing.
     @ObservationIgnored private var isDeleting = false
     /// How far a long delete has got, while one shows its progress.
@@ -111,6 +122,8 @@ public final class ShellModel {
         }
 
         let id = UUID()
+        /// When the question was put to the person.
+        var askedAt = Date()
         var kind: Kind
         var ids: [String]
         /// What a delete takes to the Bin, or `nil` where the server could not be asked.
@@ -471,13 +484,50 @@ public final class ShellModel {
     ///
     /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
     func requestDelete(_ ids: [String]) {
-        guard !ids.isEmpty, confirmation == nil, !isDeleting else { return }
+        guard !ids.isEmpty, !isDeleting, !isAsking else { return }
+        heldConfirmation = nil
+        confirmation = nil
         isDeleting = true
         if place == .bin {
             Task { await preparePurge(ids) }
         } else {
             deleteTask = Task { await prepareDelete(ids) }
         }
+    }
+
+    /// Whether a question is up that this request must not replace: one asked less than ``questionGrace`` ago.
+    ///
+    /// An older one never reached the screen or was lost on the way, and must not stop every delete after it.
+    private var isAsking: Bool {
+        guard let confirmation else { return false }
+        return now().timeIntervalSince(confirmation.askedAt) < Self.questionGrace
+    }
+
+    /// Puts `question` to the person, once the progress sheet is gone when one is on screen.
+    private func ask(_ question: Confirmation) {
+        var question = question
+        question.askedAt = now()
+        if progressSheetShown {
+            heldConfirmation = question
+            deleteProgress = nil
+        } else {
+            deleteProgress = nil
+            confirmation = question
+        }
+    }
+
+    /// The progress sheet came on screen.
+    func progressSheetAppeared() {
+        progressSheetShown = true
+    }
+
+    /// The progress sheet has gone: the question it held back goes up now.
+    func progressSheetDismissed() {
+        progressSheetShown = false
+        guard var question = heldConfirmation else { return }
+        heldConfirmation = nil
+        question.askedAt = now()
+        confirmation = question
     }
 
     /// Stops the delete being read or made, leaving in the Bin what it already moved there.
@@ -498,7 +548,7 @@ public final class ShellModel {
             deleteProgress = nil
         }
         guard link.canAskServer else {
-            confirmation = Confirmation(kind: .moveToBin, ids: ids)
+            ask(Confirmation(kind: .moveToBin, ids: ids))
             return
         }
         let preview: DeletePreview
@@ -508,16 +558,16 @@ public final class ShellModel {
         } catch is CancellationError {
             return
         } catch let error where Self.isUnreachable(error) {
-            confirmation = Confirmation(kind: .moveToBin, ids: ids)
+            ask(Confirmation(kind: .moveToBin, ids: ids))
             return
         } catch {
             showProblem(Words.couldNotReadDelete(Words.reason(error)))
             return
         }
-        deleteProgress = nil
         if preview.othersCount > 0 || preview.plans.count > 1 {
-            confirmation = Confirmation(kind: .moveToBin, ids: ids, preview: preview)
+            ask(Confirmation(kind: .moveToBin, ids: ids, preview: preview))
         } else {
+            deleteProgress = nil
             await delete(preview)
         }
     }
@@ -539,7 +589,7 @@ public final class ShellModel {
             reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
             return
         }
-        confirmation = Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan)
+        ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan))
     }
 
     private func reportPurge(_ result: BatchResult, on ids: [String]) {
@@ -571,7 +621,7 @@ public final class ShellModel {
     }
 
     func requestEmptyBin() {
-        confirmation = Confirmation(kind: .emptyBin, ids: [])
+        ask(Confirmation(kind: .emptyBin, ids: []))
     }
 
     func confirm(_ confirmation: Confirmation) async {
