@@ -5,8 +5,10 @@ import Testing
 
 @testable import ItemEditor
 
-/// Every window close goes ahead. The editor saves as it does when leaving an item, and the person is told at once of
-/// text it could not save, in a report that outlives the window that raised it.
+/// Every window close goes ahead, and nothing typed before it is lost.
+///
+/// The editor saves as it does when leaving an item, and the person is told at once of text it could not save, in a
+/// report that outlives the window that raised it.
 ///
 /// The web views here are never shown.
 @MainActor

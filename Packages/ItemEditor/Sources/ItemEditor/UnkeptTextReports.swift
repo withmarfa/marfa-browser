@@ -66,7 +66,9 @@ public final class UnkeptTextReports {
         waiting.append(report)
     }
 
-    /// Clears the report showing, once the person has read it. A dismissal meant for another report does nothing.
+    /// Clears the report showing, once the person has read it.
+    ///
+    /// A dismissal meant for another report does nothing.
     public func dismiss(_ id: UUID) {
         guard current?.id == id else { return }
         waiting.removeFirst()
@@ -83,7 +85,9 @@ public final class UnkeptTextReports {
         windows.append(id)
     }
 
-    /// A browser window closed. The reports it showed move to the window active last, or to alerts of their own.
+    /// A browser window closed.
+    ///
+    /// The reports it showed move to the window active last, or to alerts of their own.
     public func windowClosed(_ id: UUID) {
         windows.removeAll { $0 == id }
         guard id == pinned else { return }
