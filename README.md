@@ -24,7 +24,8 @@ tags and saved views, and **Back** and **Forward** walk through the places and i
   progress with **Cancel**, and what it already moved stays in the Bin. Nothing goes that you were not shown: an item
   that changed since, so that more would go with it, stays where it is, and the app names it. An item that can't be
   deleted, such as one deleted elsewhere, is named with the reason, and the others still go. Deleting for good, and
-  emptying the Bin, always ask first, and an item that changed after you were asked is kept.
+  emptying the Bin, always ask first. When you delete chosen items for good, an item that changed after you were asked
+  is kept.
 - **Opening an item:** an item opens in the full pane, beside the list or in its own window, as the setting says. The
   context menu always offers its own window. An open item keeps its editor while the list reads again.
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to

@@ -291,7 +291,7 @@ public protocol ItemActions: AnyObject, Sendable {
     /// Moves to the Bin what `preview` showed: the named items and what goes with them.
     ///
     /// It tells `progress` how many of the named items it has dealt with after each request. When its task is
-    /// cancelled it stops before the next request, and the items it did not reach are failures.
+    /// cancelled it stops before the next group of at most 20 named items, and the items it did not reach are failures.
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult
     /// Reads the version of each item in the Bin as the person sees it now, to ask them about deleting it for good.
     func purgePlan(of ids: [String]) async -> PurgePlan
