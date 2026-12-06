@@ -1,4 +1,3 @@
-import AppKit
 import BrowserCore
 import Foundation
 import Observation
@@ -18,9 +17,6 @@ final class EditorModel {
 
     private let links: any ItemLinkSource
     private let navigation: NavigationHub
-    private let unsavedText: UnsavedText
-    @ObservationIgnored private var windowGuard: EditorWindowGuard?
-    @ObservationIgnored private var stopped = false
     @ObservationIgnored private var stopping: Task<Void, Never>?
 
     init(
@@ -29,7 +25,6 @@ final class EditorModel {
     ) {
         self.links = links
         self.navigation = navigation
-        self.unsavedText = unsavedText
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
         controller = EditorPageController(folder: folder, itemID: document.id)
         wire()
@@ -86,9 +81,6 @@ final class EditorModel {
         if stopping == nil {
             leaving = true
             controller.lock()
-            stopped = true
-            windowGuard?.remove(session)
-            windowGuard = nil
             let session = session
             let controller = controller
             // An unstructured task, so the save runs to its end even when the view that asked has been cancelled.
@@ -99,15 +91,6 @@ final class EditorModel {
             }
         }
         await stopping?.value
-    }
-
-    /// The editor is now in `window`, whose closing saves its text first.
-    func windowChanged(_ window: NSWindow?) {
-        guard !stopped else { return }
-        if let window, windowGuard?.window === window { return }
-        windowGuard?.remove(session)
-        windowGuard = window.map { EditorWindowGuard.guarding($0, unsavedText: unsavedText) }
-        windowGuard?.add(session)
     }
 
     /// What each of the page's `pageLinks` names, where it stands in `body`.

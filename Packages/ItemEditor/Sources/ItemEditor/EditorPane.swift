@@ -63,7 +63,6 @@ private struct EditorContent: View {
                 editor
             }
         }
-        .background { WindowReader { model.windowChanged($0) } }
         .task { await watchForeground() }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
