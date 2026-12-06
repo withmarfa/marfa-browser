@@ -57,17 +57,15 @@ struct QuickLookFile: Sendable {
     /// A copy of `file` in a folder of its own, or `nil` where it cannot be made.
     ///
     /// On APFS the copy is a clone, so it costs no space, and an app that changes it cannot change the kept bytes.
-    /// With `key`, the folder is named by it and an earlier copy under that key is replaced, so asking again for the
-    /// same item leaves one copy.
+    /// Every call makes a folder of its own, so whoever asked can remove its copy without touching another's.
     static func copy(
-        of file: URL, titled title: String, as type: UTType, key: String? = nil,
+        of file: URL, titled title: String, as type: UTType,
         in root: URL = temporaryRoot, process: Int32 = ProcessInfo.processInfo.processIdentifier
     ) -> QuickLookFile? {
         let folder = processFolder(in: root, process: process)
-            .appending(path: key.map { name(for: $0, type: .data) } ?? UUID().uuidString, directoryHint: .isDirectory)
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let url = folder.appending(path: name(for: title, type: type), directoryHint: .notDirectory)
         do {
-            if key != nil { try? FileManager.default.removeItem(at: folder) }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: file, to: url)
             return QuickLookFile(folder: folder, url: url)

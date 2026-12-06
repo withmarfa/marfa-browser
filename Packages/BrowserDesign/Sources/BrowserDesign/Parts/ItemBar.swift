@@ -10,7 +10,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     private let name: Text
     private let isFavourite: Bool
     private let panelIsShown: Bool
-    private let onFavourite: @MainActor () -> Void
+    private let onFavourite: (@MainActor () -> Void)?
     private let onPanel: @MainActor () -> Void
     private let onClose: (@MainActor () -> Void)?
     private let lead: Lead
@@ -22,13 +22,14 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     ///   - name: The type's name, or a file's name. An item with no type's name takes ``Words/file``.
     ///   - isFavourite: Whether the item is a favourite.
     ///   - panelIsShown: Whether the panel is shown.
-    ///   - onFavourite: Adds the item to the favourites, or removes it.
+    ///   - onFavourite: Adds the item to the favourites, or removes it. With `nil`, there is no star, for a page
+    ///     that cannot tell whether the item is a favourite.
     ///   - onPanel: Shows or hides the panel.
     ///   - onClose: Closes the item, which only an item open beside the list has. With `nil`, there is no Close.
     ///   - lead: The type's icon, 16 square.
     ///   - menu: The items of the More menu.
     public init(
-        name: Text, isFavourite: Bool, panelIsShown: Bool, onFavourite: @escaping @MainActor () -> Void,
+        name: Text, isFavourite: Bool, panelIsShown: Bool, onFavourite: (@MainActor () -> Void)?,
         onPanel: @escaping @MainActor () -> Void, onClose: (@MainActor () -> Void)? = nil,
         @ViewBuilder lead: () -> Lead, @ViewBuilder menu: () -> MoreMenu
     ) {
@@ -52,9 +53,11 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
                     .foregroundStyle(DesignColor.textSecondary)
             }
             Spacer(minLength: Spacing.step8)
-            IconButton(
-                isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavourites : .addToFavourites,
-                tint: isFavourite ? .star : .quiet, action: onFavourite)
+            if let onFavourite {
+                IconButton(
+                    isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavourites : .addToFavourites,
+                    tint: isFavourite ? .star : .quiet, action: onFavourite)
+            }
             IconMenu(.more, .more) { menu }
             IconButton(.info, panelIsShown ? .hidePanel : .showPanel, isOn: panelIsShown, action: onPanel)
             if let onClose {

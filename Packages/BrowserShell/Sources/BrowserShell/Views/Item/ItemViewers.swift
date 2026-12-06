@@ -1,0 +1,484 @@
+import AVFoundation
+import AVKit
+import AppKit
+import BrowserDesign
+import Observation
+import PDFKit
+import SwiftUI
+import WebKit
+
+typealias DesignWords = BrowserDesign.Words
+
+/// A picture, fitted to the page or at a zoom, with the bottom bar's zoom.
+struct PictureViewer: View {
+    let url: URL
+    @State private var zoom: Double?
+    @State private var image: NSImage?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image {
+                ScrollView([.horizontal, .vertical]) {
+                    if let zoom {
+                        Image(nsImage: image)
+                            .resizable()
+                            .frame(width: image.size.width * zoom, height: image.size.height * zoom)
+                    } else {
+                        Image(nsImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .defaultScrollAnchor(.center)
+                .bottomBar { ZoomBar(zoom: $zoom) }
+            } else if failed {
+                ViewerProblem()
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: url) {
+            image = nil
+            failed = false
+            let loaded = await Self.read(url)
+            image = loaded
+            failed = loaded == nil
+        }
+    }
+
+    @concurrent private static func read(_ url: URL) async -> NSImage? { NSImage(contentsOf: url) }
+}
+
+/// The zoom of a picture: the bottom bar's minus, value and plus.
+struct ZoomBar: View {
+    @Binding var zoom: Double?
+    @State private var isFolded = false
+    private static let steps: [Double] = [0.25, 0.5, 0.75, 1, 1.5, 2, 4]
+
+    var body: some View {
+        BottomBar(isFolded: $isFolded) {
+            BarButton(.minus, .zoomOut, iconSize: IconSize.smallButton) { step(-1) }
+            Menu {
+                Button(DesignWords.fit.string) { zoom = nil }
+                ForEach(Self.steps, id: \.self) { value in
+                    Button(Self.percent(value)) { zoom = value }
+                }
+            } label: {
+                Text(zoom.map(Self.percent) ?? DesignWords.fit.string)
+            }
+            .menuStyle(.button)
+            .buttonStyle(BarValueButtonStyle())
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(Text(DesignWords.zoom))
+            BarButton(.plus, .zoomIn, iconSize: IconSize.smallButton) { step(1) }
+        } folded: {
+            Text(zoom.map(Self.percent) ?? DesignWords.fit.string).textStyle(.body)
+        }
+    }
+
+    private func step(_ direction: Int) {
+        let current = zoom ?? 1
+        let next =
+            direction > 0
+            ? Self.steps.first(where: { $0 > current + 0.001 }) : Self.steps.last(where: { $0 < current - 0.001 })
+        if let next { zoom = next }
+    }
+
+    static func percent(_ value: Double) -> String { value.formatted(.percent.precision(.fractionLength(0))) }
+}
+
+/// What a viewer says when it cannot show the file.
+struct ViewerProblem: View {
+    var title = ItemWords.cantShowFile
+    var hint: String? = ItemWords.cantShowFileHint
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(verbatim: title)
+            } icon: {
+                Image(symbol: .warning)
+            }
+        } description: {
+            if let hint { Text(verbatim: hint) }
+        }
+    }
+}
+
+// MARK: PDF
+
+/// What a PDF page shows and asks of the system's PDF view.
+@MainActor
+@Observable
+final class PDFControl {
+    private(set) var page = 1
+    private(set) var pageCount = 0
+    private(set) var zoom: Double = 1
+    private(set) var isFitted = true
+    @ObservationIgnored weak var view: PDFView?
+
+    func attach(_ view: PDFView) {
+        self.view = view
+        refresh()
+    }
+
+    func refresh() {
+        guard let view, let document = view.document else { return }
+        pageCount = document.pageCount
+        if let current = view.currentPage { page = document.index(for: current) + 1 }
+        zoom = Double(view.scaleFactor)
+        isFitted = view.autoScales
+    }
+
+    func next() { view?.goToNextPage(nil) }
+    func previous() { view?.goToPreviousPage(nil) }
+    func zoomIn() { view?.zoomIn(nil) }
+    func zoomOut() { view?.zoomOut(nil) }
+    func fit() {
+        view?.autoScales = true
+        refresh()
+    }
+    func setZoom(_ value: Double) {
+        view?.autoScales = false
+        view?.scaleFactor = CGFloat(value)
+        refresh()
+    }
+}
+
+/// The system's PDF view, which SwiftUI has no view for.
+struct PDFPageView: NSViewRepresentable {
+    let url: URL
+    let control: PDFControl
+
+    func makeNSView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displaysPageBreaks = true
+        view.document = PDFDocument(url: url)
+        control.attach(view)
+        context.coordinator.observe(view, control)
+        return view
+    }
+
+    func updateNSView(_ view: PDFView, context: Context) {
+        if view.document?.documentURL != url {
+            view.document = PDFDocument(url: url)
+            control.attach(view)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        private var tokens: [any NSObjectProtocol] = []
+
+        func observe(_ view: PDFView, _ control: PDFControl) {
+            for name in [Notification.Name.PDFViewPageChanged, .PDFViewScaleChanged] {
+                tokens.append(
+                    NotificationCenter.default.addObserver(forName: name, object: view, queue: .main) { _ in
+                        MainActor.assumeIsolated { control.refresh() }
+                    })
+            }
+        }
+
+        isolated deinit {
+            tokens.forEach { NotificationCenter.default.removeObserver($0) }
+        }
+    }
+}
+
+/// A PDF, with the bottom bar's page and zoom.
+struct PDFViewer: View {
+    let url: URL
+    @State private var control = PDFControl()
+    @State private var isFolded = false
+
+    var body: some View {
+        PDFPageView(url: url, control: control)
+            .bottomBar {
+                BottomBar(isFolded: $isFolded) {
+                    BarButton(.chevronUp, .previousPage, iconSize: IconSize.smallButton) { control.previous() }
+                        .disabled(control.page <= 1)
+                    BarValue(Text(DesignWords.page(control.page, of: max(control.pageCount, 1))), .page) {}
+                    BarButton(.chevronDown, .nextPage, iconSize: IconSize.smallButton) { control.next() }
+                        .disabled(control.page >= control.pageCount)
+                    BarGap()
+                    BarButton(.minus, .zoomOut, iconSize: IconSize.smallButton) { control.zoomOut() }
+                    Menu {
+                        Button(DesignWords.fit.string) { control.fit() }
+                        ForEach([0.5, 0.75, 1, 1.5, 2], id: \.self) { value in
+                            Button(ZoomBar.percent(value)) { control.setZoom(value) }
+                        }
+                    } label: {
+                        Text(control.isFitted ? DesignWords.fit.string : ZoomBar.percent(control.zoom))
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(BarValueButtonStyle())
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel(Text(DesignWords.zoom))
+                    BarButton(.plus, .zoomIn, iconSize: IconSize.smallButton) { control.zoomIn() }
+                } folded: {
+                    BarValue(Text(DesignWords.page(control.page, of: max(control.pageCount, 1))), .page) {}
+                }
+            }
+    }
+}
+
+// MARK: Web page
+
+/// Lets a saved page show itself and nothing else: a link goes to the default browser.
+struct SavedPageNavigation: WebPage.NavigationDeciding {
+    let file: URL
+
+    func decidePolicy(
+        for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
+    ) async -> WKNavigationActionPolicy {
+        guard let target = action.request.url else { return .cancel }
+        if Self.isSame(target, file) { return .allow }
+        if action.navigationType == .linkActivated, ["http", "https", "mailto"].contains(target.scheme?.lowercased()) {
+            NSWorkspace.shared.open(target)
+        }
+        return .cancel
+    }
+
+    /// Whether `target` is the saved file itself, ignoring a fragment.
+    static func isSame(_ target: URL, _ file: URL) -> Bool {
+        target.isFileURL && target.standardizedFileURL.path == file.standardizedFileURL.path
+    }
+}
+
+/// A saved web page, read without running its scripts, loading nothing from the network and keeping no page data.
+struct WebPageViewer: View {
+    let url: URL
+    @State private var page: WebPage?
+
+    /// Blocks every load, then lets through only files in the folder that holds the saved page's own copy.
+    static func rules(for file: URL) -> String {
+        let folder = file.deletingLastPathComponent().absoluteString
+        let rules: [[String: Any]] = [
+            ["trigger": ["url-filter": ".*"], "action": ["type": "block"]],
+            [
+                "trigger": ["url-filter": "^" + NSRegularExpression.escapedPattern(for: folder)],
+                "action": ["type": "ignore-previous-rules"],
+            ],
+        ]
+        let data = (try? JSONSerialization.data(withJSONObject: rules)) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    var body: some View {
+        Group {
+            if let page {
+                WebView(page)
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: url) {
+            page = nil
+            var configuration = WebPage.Configuration()
+            configuration.defaultNavigationPreferences.allowsContentJavaScript = false
+            configuration.websiteDataStore = .nonPersistent()
+            // Compiled into the copy's own folder, which goes when the viewer removes its copy.
+            let store = WKContentRuleListStore(
+                url: url.deletingLastPathComponent().appending(path: "Rules", directoryHint: .isDirectory))
+            if let list = try? await store?.compileContentRuleList(
+                forIdentifier: "saved-page", encodedContentRuleList: Self.rules(for: url))
+            {
+                configuration.userContentController.add(list)
+            } else {
+                configuration.loadsSubresources = false
+            }
+            guard !Task.isCancelled else { return }
+            let made = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: url))
+            _ = made.load(URLRequest(url: url))
+            page = made
+        }
+    }
+}
+
+// MARK: Sound and video
+
+/// Plays one file and says how far it has got.
+@MainActor
+@Observable
+final class Playback {
+    private(set) var isPlaying = false
+    private(set) var time: Double = 0
+    private(set) var duration: Double = 0
+    private(set) var failed = false
+    let player: AVPlayer
+    @ObservationIgnored private var observer: Any?
+    @ObservationIgnored private var status: NSKeyValueObservation?
+    @ObservationIgnored private var ended: (any NSObjectProtocol)?
+
+    init(url: URL) {
+        let item = AVPlayerItem(url: url)
+        player = AVPlayer(playerItem: item)
+        observer = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+        ) {
+            [weak self] time in
+            MainActor.assumeIsolated { self?.tick(time) }
+        }
+        status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if item.status == .failed { self.failed = true }
+                let seconds = item.duration.seconds
+                if seconds.isFinite { self.duration = seconds }
+            }
+        }
+        ended = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.isPlaying = false
+                self?.player.seek(to: .zero)
+            }
+        }
+    }
+
+    isolated deinit {
+        if let observer { player.removeTimeObserver(observer) }
+        if let ended { NotificationCenter.default.removeObserver(ended) }
+        player.pause()
+    }
+
+    private func tick(_ cmTime: CMTime) {
+        time = cmTime.seconds.isFinite ? cmTime.seconds : 0
+        if let seconds = player.currentItem?.duration.seconds, seconds.isFinite { duration = seconds }
+    }
+
+    func toggle() {
+        if isPlaying {
+            player.pause()
+        } else {
+            player.play()
+        }
+        isPlaying.toggle()
+    }
+
+    func skip(_ seconds: Double) {
+        let target = min(max(time + seconds, 0), duration > 0 ? duration : .greatestFiniteMagnitude)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+
+    var speed: Float = 1 {
+        didSet { if isPlaying { player.rate = speed } }
+    }
+
+    func setSpeed(_ value: Float) {
+        speed = value
+        player.defaultRate = value
+        if isPlaying { player.rate = value }
+    }
+
+    /// `1.5×`.
+    static func speedLabel(_ speed: Float) -> String { speed.formatted() + "×" }
+
+    /// `1:54` or `1:02:07`.
+    static func clock(_ seconds: Double) -> String {
+        let total = Int(max(seconds, 0))
+        let (hours, minutes, rest) = (total / 3600, total % 3600 / 60, total % 60)
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+    }
+}
+
+/// The bottom bar of a recording: skip back, play, skip forward, the time, the length and the speed.
+struct PlayBar: View {
+    let playback: Playback
+    @State private var isFolded = false
+    private static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+    var body: some View {
+        BottomBar(isFolded: $isFolded) {
+            BarButton(.skipBack, .skipBack) { playback.skip(-15) }
+            BarButton(
+                playback.isPlaying ? .pause : .play, .play, role: .main, iconSize: IconSize.glyph
+            ) { playback.toggle() }
+            BarButton(.skipForward, .skipForward) { playback.skip(15) }
+            BarReading(Text(verbatim: Playback.clock(playback.time)))
+            BarReading(Text(verbatim: Playback.clock(playback.duration)))
+            Menu {
+                ForEach(Self.speeds, id: \.self) { value in
+                    Button(Playback.speedLabel(value)) { playback.setSpeed(value) }
+                }
+            } label: {
+                Text(verbatim: Playback.speedLabel(playback.speed))
+            }
+            .menuStyle(.button)
+            .buttonStyle(BarValueButtonStyle())
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(Text(DesignWords.speed))
+        } folded: {
+            BarButton(playback.isPlaying ? .pause : .play, .play, role: .main, iconSize: IconSize.mark) {
+                playback.toggle()
+            }
+            BarReading(Text(verbatim: Playback.clock(playback.time)))
+        }
+    }
+}
+
+/// A sound file: its name and when it was recorded, with the bottom bar's controls.
+struct AudioViewer: View {
+    let url: URL
+    let title: String
+    let recorded: String
+    @State private var playback: Playback?
+
+    var body: some View {
+        Group {
+            if let playback {
+                if playback.failed {
+                    ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
+                } else {
+                    PageColumn(.reading) {
+                        Text(verbatim: title)
+                            .textStyle(.largeTitle)
+                            .padding(.top, Spacing.step32)
+                        Text(verbatim: recorded)
+                            .textStyle(.callout)
+                            .foregroundStyle(DesignColor.textSecondary)
+                            .padding(.top, Spacing.step6)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .bottomBar { PlayBar(playback: playback) }
+                }
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: url) { playback = Playback(url: url) }
+    }
+}
+
+/// A video, in the system's player with its own controls.
+struct VideoViewer: View {
+    let url: URL
+    @State private var playback: Playback?
+
+    var body: some View {
+        Group {
+            if let playback {
+                if playback.failed {
+                    ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
+                } else {
+                    VideoPlayer(player: playback.player)
+                }
+            } else {
+                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: url) { playback = Playback(url: url) }
+    }
+}

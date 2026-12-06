@@ -41,7 +41,6 @@ enum Words {
     static var commandList: String { String(localized: "Command List", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
     static var properties: String { String(localized: "Properties", bundle: .module) }
-    static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
     static var searchPrompt: String { String(localized: "Search Marfa", bundle: .module) }
     static var dismiss: String { String(localized: "Dismiss", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }

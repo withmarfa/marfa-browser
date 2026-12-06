@@ -1,0 +1,69 @@
+import BrowserCore
+import Foundation
+import Testing
+import UniformTypeIdentifiers
+
+@testable import BrowserShell
+
+@MainActor
+struct ItemPageTests {
+    private let types = TypeNames([
+        TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        TypeEntry(id: "core.file", label: "File", plural: "Files", isFile: true),
+        TypeEntry(id: "core.file.image", label: "Image", plural: "Images", parent: "core.file", isFile: true),
+        TypeEntry(id: "core.file.audio", label: "Audio", plural: "Audio", parent: "core.file", isFile: true),
+        TypeEntry(id: "core.file.video", label: "Video", plural: "Videos", parent: "core.file", isFile: true),
+        TypeEntry(id: "core.file.webpage", label: "Web Page", plural: "Web Pages", parent: "core.file", isFile: true),
+        TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+    ])
+
+    @Test(arguments: [
+        ("core.note", ItemPageKind.standard), ("core.task", .standard), ("core.person", .standard),
+        ("core.file.image", .picture), ("core.file.audio", .audio), ("core.file.video", .video),
+        ("core.file.webpage", .webPage), ("core.file", .standard),
+    ])
+    func typeChoosesPage(type: String, expected: ItemPageKind) {
+        #expect(ItemPageKind.of(type: type, in: types) == expected)
+    }
+
+    @Test func aTypeBeneathAFileTypeGetsItsViewer() {
+        #expect(ItemPageKind.of(type: "core.file.image.screenshot", in: types) == .picture)
+    }
+
+    @Test func aPlainFileIsPlacedByWhatItHolds() {
+        let plain = ItemPageKind.of(type: "core.file", in: types)
+        #expect(ItemPageKind.holdsFile(type: "core.file", in: types))
+        #expect(plain.refined(by: .pdf) == .pdf)
+        #expect(plain.refined(by: .png) == .picture)
+        #expect(plain.refined(by: .mpeg4Movie) == .video)
+        #expect(plain.refined(by: .plainText) == .standard)
+        #expect(!ItemPageKind.holdsFile(type: "core.note", in: types))
+    }
+
+    @Test func onlyAStandardPageIsRefinedByItsFile() {
+        #expect(ItemPageKind.standard.refined(by: .pdf) == .pdf)
+        #expect(ItemPageKind.audio.refined(by: .pdf) == .audio)
+    }
+
+    @Test func factsComeFromTheRow() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let day: TimeInterval = 86_400
+        var row = ItemRow.make("a", updated: now)
+        row.created = now - 3 * day
+        row.occurred = now - 3 * day
+        row.sourceName = "Raindrop.io"
+        let facts = ItemFacts.of(
+            row, now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
+        #expect(facts.map(\.label) == ["Created", "Edited", "Source"])
+        #expect(facts[1].value.hasPrefix("Today, "))
+        #expect(facts[2].value == "Raindrop.io")
+    }
+
+    @Test func aDateThatDiffersGetsItsOwnFact() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var row = ItemRow.make("a", updated: now)
+        row.occurred = now - 40 * 86_400
+        #expect(ItemFacts.of(row, now: now).map(\.label).contains("Date"))
+    }
+}

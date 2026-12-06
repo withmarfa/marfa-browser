@@ -47,6 +47,12 @@ final class ItemWatcher {
         row.state == .trashed ? .inBin(row) : .present(row)
     }
 
+    /// Whether the item is not on this Mac yet: its copy is still arriving and has not yet held it.
+    var hasNotArrived: Bool {
+        guard let listing, seen == nil else { return false }
+        return listing.count == 0 && !listing.isLoading && listing.completeness != .complete
+    }
+
     /// The row of the item as last read, which the page keeps showing while it reads again.
     var row: ItemRow? {
         switch status {
