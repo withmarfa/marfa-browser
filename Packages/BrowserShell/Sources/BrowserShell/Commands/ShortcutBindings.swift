@@ -16,6 +16,16 @@ public struct ShortcutBindings: Sendable {
         return command.defaultShortcut
     }
 
+    /// The shortcut the menu bar gives the command now, which for a command that deletes depends on the focus.
+    ///
+    /// Command-Delete is also how a text field deletes to the start of a line. A menu item's shortcut is taken before
+    /// the text field sees the key, so a delete command has its shortcut only while the list has focus, and the key
+    /// reaches the text at any other time.
+    public func shortcut(for command: BrowserCommand, listHasFocus: Bool) -> CommandShortcut? {
+        if !listHasFocus, BrowserShell.needsListFocus(command) { return nil }
+        return shortcut(for: command)
+    }
+
     /// The commands of `catalog` that share a shortcut with another, which a menu cannot tell apart.
     public func clashes(in catalog: CommandCatalog) -> [[BrowserCommand]] {
         var byShortcut: [CommandShortcut: [BrowserCommand]] = [:]
@@ -55,9 +65,11 @@ extension CommandShortcut {
 }
 
 extension View {
-    /// Gives the view the command's shortcut, when it has one.
-    @ViewBuilder func keyboardShortcut(_ command: BrowserCommand, bindings: ShortcutBindings) -> some View {
-        if let shortcut = bindings.shortcut(for: command) {
+    /// Gives the view the command's shortcut, when it has one now.
+    @ViewBuilder func keyboardShortcut(
+        _ command: BrowserCommand, bindings: ShortcutBindings, listHasFocus: Bool
+    ) -> some View {
+        if let shortcut = bindings.shortcut(for: command, listHasFocus: listHasFocus) {
             keyboardShortcut(shortcut.keyEquivalent, modifiers: shortcut.eventModifiers)
         } else {
             self

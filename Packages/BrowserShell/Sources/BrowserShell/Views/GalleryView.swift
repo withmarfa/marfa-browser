@@ -23,7 +23,9 @@ struct GalleryView: View {
             }
             .focusable()
             .focused($focused)
+            .focusedValue(\.shellListHasFocus, true)
             .focusEffectDisabled()
+            .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
                 guard let moved = ListKeys.handle(press, model: model) else { return .ignored }
                 if let moved { proxy.scrollTo(moved) }

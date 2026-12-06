@@ -84,6 +84,13 @@ extension BrowserShell {
         .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem,
     ]
 
+    /// Whether the command's shortcut is live only while the list has focus.
+    ///
+    /// It holds for the commands that delete, whatever shortcut the person gave them.
+    static func needsListFocus(_ command: BrowserCommand) -> Bool {
+        command.id == BrowserCommand.moveToBin.id || command.id == BrowserCommand.putBack.id
+    }
+
     /// The commands that change items.
     static let itemChanges: [BrowserCommand] = [
         .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag, .moveToBin, .putBack, .emptyBin, .newItem,

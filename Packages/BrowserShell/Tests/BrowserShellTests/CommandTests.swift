@@ -34,6 +34,26 @@ struct CommandTests {
         #expect(bindings.shortcut(for: .goBin) == BrowserCommand.goBin.defaultShortcut)
     }
 
+    @Test func aDeleteShortcutIsLiveOnlyWhileTheListHasFocus() {
+        let bindings = ShortcutBindings()
+        #expect(bindings.shortcut(for: .moveToBin, listHasFocus: true) == BrowserCommand.moveToBin.defaultShortcut)
+        #expect(bindings.shortcut(for: .moveToBin, listHasFocus: false) == nil)
+        #expect(bindings.shortcut(for: .putBack, listHasFocus: false) == nil)
+        #expect(bindings.shortcut(for: .putBack, listHasFocus: true) == BrowserCommand.putBack.defaultShortcut)
+    }
+
+    @Test func aShortcutThatDeletesNothingIsLiveWhereverTheFocusIs() {
+        let bindings = ShortcutBindings()
+        #expect(bindings.shortcut(for: .archive, listHasFocus: false) == BrowserCommand.archive.defaultShortcut)
+        #expect(bindings.shortcut(for: .goHome, listHasFocus: false) == BrowserCommand.goHome.defaultShortcut)
+    }
+
+    @Test func aDeleteShortcutThePersonChoseStillNeedsTheList() {
+        let rebound = ShortcutBindings(overrides: [BrowserCommand.moveToBin.id: CommandShortcut("d")])
+        #expect(rebound.shortcut(for: .moveToBin, listHasFocus: false) == nil)
+        #expect(rebound.shortcut(for: .moveToBin, listHasFocus: true)?.key == "d")
+    }
+
     @Test func theCommandListOpensWithCommandKAndSearchHasItsOwnKey() {
         #expect(BrowserShell.commands.contains { $0.id == BrowserCommand.commandList.id })
         #expect(BrowserCommand.commandList.defaultShortcut?.key == "k")

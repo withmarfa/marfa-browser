@@ -6,10 +6,22 @@ private struct ShellModelKey: FocusedValueKey {
     typealias Value = ShellModel
 }
 
+/// Whether the list of items has the keyboard focus.
+///
+/// A list publishes `true` with `focusedValue`, so the value is there only while the focus is in the list.
+private struct ListFocusKey: FocusedValueKey {
+    typealias Value = Bool
+}
+
 extension FocusedValues {
     var shell: ShellModel? {
         get { self[ShellModelKey.self] }
         set { self[ShellModelKey.self] = newValue }
+    }
+
+    var shellListHasFocus: Bool? {
+        get { self[ListFocusKey.self] }
+        set { self[ListFocusKey.self] = newValue }
     }
 }
 
@@ -21,6 +33,7 @@ public struct ShellCommands: Commands {
     private let catalog: CommandCatalog
     private let bindings: ShortcutBindings
     @FocusedValue(\.shell) private var shell
+    @FocusedValue(\.shellListHasFocus) private var listHasFocus
 
     public init(catalog: CommandCatalog, bindings: ShortcutBindings = ShortcutBindings()) {
         self.catalog = catalog
@@ -78,7 +91,7 @@ public struct ShellCommands: Commands {
             if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
             shell?.perform(known)
         }
-        .keyboardShortcut(known, bindings: bindings)
+        .keyboardShortcut(known, bindings: bindings, listHasFocus: listHasFocus == true)
         .disabled(shell.map { !$0.isEnabled(known) } ?? true)
     }
 
