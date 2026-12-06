@@ -1,4 +1,5 @@
 import BrowserCore
+import Foundation
 
 extension BrowserCommand {
     /// Opens the command list.
