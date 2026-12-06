@@ -447,10 +447,7 @@ enum SaveWords {
         return "\(Words.saveTooLarge(size: size, most: most)) \(kept)"
     }
 
-    static func refused(_ refusal: Refusal) -> String {
-        if refusal.trashed { return withKept(.saveInBin) }
-        return "\(why(refusal)) \(kept)"
-    }
+    static func refused(_ refusal: Refusal) -> String { "\(why(refusal)) \(kept)" }
 
     /// Why the Marfa refused a write, without saying where the text is kept.
     static func why(_ refusal: Refusal) -> String {

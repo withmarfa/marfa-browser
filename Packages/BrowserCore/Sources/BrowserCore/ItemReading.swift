@@ -134,7 +134,7 @@ public protocol ItemReading: AnyObject, Sendable {
 public struct HeldChange: Hashable, Sendable, Identifiable {
     /// Where the change stands.
     public enum Standing: Hashable, Sendable {
-        /// It will go with the next send, with nothing for the person to do.
+        /// It will go with a later send: the next one, or the first after the person signs in again.
         case waiting
         /// It will not go as it is: the Marfa refused it, the sign-in does not allow it, or it cannot go without a
         /// change that will not go.

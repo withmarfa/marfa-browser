@@ -48,8 +48,11 @@ struct TypeNames: Sendable {
 /// The words a row shows for an item.
 enum RowText {
     /// The item's name, or `Untitled` when it has none.
-    static func name(_ row: ItemRow) -> String {
-        guard let title = row.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    static func name(_ row: ItemRow) -> String { name(title: row.title) }
+
+    /// A name, or `Untitled` for none.
+    static func name(title: String?) -> String {
+        guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return String(localized: "Untitled", bundle: .module)
         }
         return title

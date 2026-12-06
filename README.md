@@ -43,7 +43,7 @@ you opened.
   turned off. The item's panel shows whether it is in the Library or the Feed, when it was created and edited, its
   source, the size, pages, dimensions or length of a file, the properties of a task, person, company or bookmark, what it
   links to, its tags and the headings of its text. The star in the item bar adds or removes the favourite tag. A recording
-  with a transcript shows it beside the player, with the line being played marked. A conversation shows its messages,
+  with a transcript shows it under its title, with the line being played marked. A conversation shows its messages,
   read-only.
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
   a place; **Search** (Shift-Command-F) finds items by the words they hold and shows the matching words in bold. The

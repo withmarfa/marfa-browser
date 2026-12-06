@@ -96,13 +96,3 @@ struct ItemPanelContents: View {
         }
     }
 }
-
-extension RowText {
-    /// A linked item's name, or `Untitled` when it has none.
-    static func name(title: String?) -> String {
-        guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return String(localized: "Untitled", bundle: .module)
-        }
-        return title
-    }
-}
