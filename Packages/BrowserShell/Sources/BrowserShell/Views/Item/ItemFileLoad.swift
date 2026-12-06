@@ -4,8 +4,8 @@ import Observation
 
 /// Reads the file an item holds, for the viewers.
 ///
-/// The data layer gives a copy at a temporary location. The copy is this page's own, in a folder no other caller shares, so it is removed when the page
-/// is done with it.
+/// The data layer gives a copy at a temporary location, in a folder no other caller shares. The copy is this page's
+/// own, so it is removed when the page is done with it.
 @MainActor
 @Observable
 final class ItemFileLoad {
