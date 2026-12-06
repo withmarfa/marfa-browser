@@ -14,17 +14,23 @@ tags and saved views, and **Back** and **Forward** walk through the places and i
 
 - **Lists:** each place is a List or a Gallery. A list draws only the rows on screen, so a Marfa of tens of thousands of
   items scrolls without reading them all. Narrow a list by type, tier and tags, sort it by created, edited or date, and
-  show or hide archived items.
+  show or hide archived items. A saved view lists archived items when the view asks for them.
 - **Selection and actions:** select several items with the keyboard or the pointer. The actions bar keeps an item in the
   Library, moves it to the Feed, archives it, tags it or deletes it. A selection follows the items, not their rows, so it
   holds when the list changes under it.
+- **Deleting:** a delete moves an item to the Bin with what belongs to it, such as its children and attached files. When
+  other items go with it, the app shows what goes and asks first. A delete that takes nothing else goes ahead, and
+  **Undo** or **Put Back** brings back everything that went. Deleting for good, and emptying the Bin, always ask first.
 - **Opening an item:** an item opens in the full pane, beside the list or in its own window, as the setting says. The
-  context menu always offers its own window.
+  context menu always offers its own window. An open item keeps its editor while the list reads again.
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
-  a place; **Search** (Shift-Command-F) finds items by the words they hold.
+  a place; **Search** (Shift-Command-F) finds items by the words they hold and shows the matching words in bold. The
+  shortcuts that delete and put back work only while the list has the keyboard focus, so Command-Delete still deletes to
+  the start of the line while you type. A key held down deletes once.
 - **Files:** press Space for Quick Look, drag files in to add them, drag an item's file out, or use Share.
 - **Offline:** a list keeps working from the local copy and says so. What only the server can do, such as deleting for
-  good, waits until the Marfa can be reached.
+  good, waits until the Marfa can be reached. A delete made offline asks first, because the app can't show what goes with
+  the item.
 
 [AGENTS.md](AGENTS.md) says how the repository is laid out, the rules for the code and how to build, test and release the
 app.
