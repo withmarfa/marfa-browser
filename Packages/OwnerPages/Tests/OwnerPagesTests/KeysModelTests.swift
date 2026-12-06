@@ -95,6 +95,23 @@ struct KeysModelTests {
         #expect(keys.hasUnsavedDraft)
     }
 
+    @Test func aKeyThatReachesNothingIsNotOffered() async throws {
+        let scripted = try await ScriptedMarfa.start { _ in .ok("{\"data\":[]}") }
+        defer { scripted.stop() }
+        let keys = try model(scripted)
+        keys.draft.label = "Nothing"
+        keys.draft.source = "nothing"
+        keys.draft.reach.types = ["user.note": .none]
+        keys.draft.reach.edges = ["*": .none]
+
+        #expect(!keys.canSubmitDraft)
+        #expect(await keys.make() == nil)
+        #expect(scripted.writes.isEmpty)
+
+        keys.draft.reach.metadata = ["user.note": .read]
+        #expect(keys.canSubmitDraft)
+    }
+
     @Test func aRevokeTheMarfaDoesNotKnowRemovesTheKeyFromThePage() async throws {
         let scripted = try await ScriptedMarfa.start { request in
             request.method == "GET" ? .ok("{\"data\":[\(keyJSON())]}") : .refusal(404, "key_not_found")

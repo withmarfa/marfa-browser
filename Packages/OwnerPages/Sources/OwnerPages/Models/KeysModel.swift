@@ -37,6 +37,11 @@ public struct KeyReach: Hashable, Sendable {
 
     public var isEmpty: Bool { self == KeyReach() }
 
+    /// Whether the key reaches nothing: every family is empty or denies everything it names.
+    public var reachesNothing: Bool {
+        [types, extensions, edges, metadata, profile].allSatisfy { family in family.values.allSatisfy { $0 == .none } }
+    }
+
     /// Takes `current` for each family left as `base`, and keeps each family changed since.
     func rebased(from base: KeyReach, onto current: KeyReach) -> KeyReach {
         var rebased = self
@@ -160,7 +165,7 @@ public final class KeysModel: OwnerDraftHolding {
     public var canSubmitDraft: Bool {
         canMake && !draft.label.trimmingCharacters(in: .whitespaces).isEmpty
             && !draft.source.trimmingCharacters(in: .whitespaces).isEmpty
-            && !(draft.permissions.isEmpty && draft.reach.isEmpty)
+            && !(draft.permissions.isEmpty && draft.reach.reachesNothing)
     }
 
     /// Makes the key with exactly the permissions and reach the owner chose, and answers its value for the caller to show
