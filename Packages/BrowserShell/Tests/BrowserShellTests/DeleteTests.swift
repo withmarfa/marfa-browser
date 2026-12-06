@@ -15,6 +15,12 @@ struct DeleteTests {
         return rig
     }
 
+    /// Waits for a delete running in its own task to reach a state, for at most two seconds.
+    private func until(_ reached: () -> Bool) async throws {
+        for _ in 0..<200 where !reached() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(reached())
+    }
+
     @Test func aDeleteThatTakesNothingElseGoesAheadAndOffersToUndoIt() async {
         let rig = selected()
         await rig.model.prepareDelete(["a"])
@@ -159,11 +165,11 @@ struct DeleteTests {
         rig.backend.groupGate = gate
 
         rig.model.requestDelete(ids)
-        try await Task.sleep(for: .milliseconds(30))
+        try await until { rig.model.deleteProgress != nil }
         #expect(rig.model.deleteProgress == .init(stage: .reading, done: 20, total: 50))
         rig.model.requestDelete(ids)
         open.yield()
-        try await Task.sleep(for: .milliseconds(30))
+        try await until { rig.model.confirmation != nil }
 
         #expect(rig.backend.previewed.count == 1)
         #expect(rig.model.deleteProgress == nil)
@@ -175,7 +181,7 @@ struct DeleteTests {
         let (deleteGate, openDelete) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = deleteGate
         let confirming = Task { await rig.model.confirm(asked) }
-        try await Task.sleep(for: .milliseconds(30))
+        try await until { rig.model.deleteProgress != nil }
         #expect(rig.model.deleteProgress == .init(stage: .deleting, done: 20, total: 50))
         openDelete.yield()
         await confirming.value
@@ -190,10 +196,10 @@ struct DeleteTests {
         rig.backend.groupGate = gate
 
         rig.model.requestDelete(ids)
-        try await Task.sleep(for: .milliseconds(30))
+        try await until { rig.model.deleteProgress != nil }
         rig.model.cancelDelete()
         open.yield()
-        try await Task.sleep(for: .milliseconds(30))
+        try await until { rig.model.deleteProgress == nil }
 
         #expect(rig.model.deleteProgress == nil)
         #expect(rig.model.confirmation == nil)
@@ -211,7 +217,7 @@ struct DeleteTests {
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
         let confirming = Task { await rig.model.confirm(asked) }
-        try await Task.sleep(for: .milliseconds(30))
+        try await until { rig.model.deleteProgress != nil }
         rig.model.cancelDelete()
         open.yield()
         await confirming.value
