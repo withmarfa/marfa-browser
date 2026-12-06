@@ -27,6 +27,14 @@ import Testing
         #expect(string(Words.deleteAlertTitle(3)) == "Delete 3 items permanently?")
         #expect(string(Words.goWithIt(12)) == "12 items go with it.")
         #expect(string(Words.restoreFor(days: 60)) == "You can restore them for 60 days.")
+        #expect(string(Words.restoreFor(days: 60, items: 1)) == "You can restore it for 60 days.")
+        #expect(string(Words.restoreFor(days: 1, items: 1)) == "You can restore it for 1 day.")
+        #expect(string(Words.changesNotTaken(1)) == "Marfa didn’t take 1 change")
+        #expect(string(Words.changesNotTaken(2)) == "Marfa didn’t take 2 changes")
+        #expect(string(Words.changesNotAccepted(2)) == "2 changes not accepted")
+        #expect(string(Words.itemCount(1)) == "1 item")
+        #expect(string(Words.itemCount(23)) == "23 items")
+        #expect(string(Words.andMore(2)) == "2 more")
         #expect(string(Words.binKeeps(days: 60)) == "Items are deleted permanently after 60 days.")
         #expect(string(Words.binExpires(inDays: 60)) == "In 60 days")
         #expect(string(Words.movesToBin(inDays: 26)) == "Moves to the bin in 26 days")
@@ -45,6 +53,14 @@ import Testing
         #expect(string(Words.saved("yesterday at 18:52")) == "Saved yesterday at 18:52")
         #expect(string(Words.recorded("yesterday at 11:48")) == "Recorded yesterday at 11:48")
         #expect(string(Words.page(1, of: 3)) == "1 of 3")
+        #expect(string(Words.catchUp(1240, of: 4812)) == "1,240 of 4,812 items")
+        #expect(string(Words.startedAt("09:14")) == "Started at 09:14")
+    }
+
+    @Test func theWordsFollowTheDesignsCopy() {
+        #expect(Words.emptyMarfaDetail.string == "Add files, install a plugin or connect an agent to begin.")
+        #expect(Words.in90Days.string == "In 90 Days")
+        #expect(Words.search.string == "Search")
     }
 
     @Test func aCommandThatAsksForMoreEndsInAnEllipsis() {

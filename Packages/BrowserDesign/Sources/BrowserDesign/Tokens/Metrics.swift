@@ -76,7 +76,7 @@ public enum PartSize {
     public static let label: CGFloat = 20
     /// An icon in a row, a button or a menu.
     public static let icon: CGFloat = 16
-    /// An icon in the sidebar and in the panel's lists.
+    /// An icon in the sidebar and in a small icon button's label.
     public static let smallIcon: CGFloat = 14
     /// A chevron.
     public static let chevron: CGFloat = 10
@@ -92,6 +92,32 @@ public enum PartSize {
     public static let sectionList: CGFloat = 216
     /// How far the bottom bar sits above its page's foot.
     public static let bottomBarLift: CGFloat = 28
+    /// The least width of a text button at a row's end and in a dialog's foot.
+    public static let textButtonMinimum: CGFloat = 80
+    /// A notice on Home, at least.
+    public static let notice: CGFloat = 38
+    /// The row of type tabs above a list.
+    public static let tabRow: CGFloat = 52
+    /// The row of filter tokens under the tabs, with 12 clear below the tokens.
+    public static let filterRow: CGFloat = 40
+    /// The status popover.
+    public static let statusPopover: CGFloat = 340
+    /// The bar that shows how far the first catch-up has come.
+    public static let progressBar: CGFloat = 4
+    /// The filter editor.
+    public static let filterEditor: CGFloat = 440
+    /// The pop-up that says what a condition filters on.
+    public static let filterField: CGFloat = 120
+    /// The pop-up that says how a condition filters, in words.
+    public static let filterOperator: CGFloat = 108
+    /// The most conditions a view takes.
+    public static let filterConditionLimit = 10
+    /// A page's title row, at least.
+    public static let titleRow: CGFloat = 28
+    /// The most a collection's description is wide.
+    public static let description: CGFloat = 640
+    /// The most rows of waiting changes a popover lists before it says how many more.
+    public static let popoverRows = 5
 }
 
 /// The widths of a page's column, not counting its side margins.

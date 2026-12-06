@@ -101,7 +101,7 @@ public struct TypeIcon: View {
     /// - Parameters:
     ///   - icon: The type's icon ID as Marfa gives it, such as `lucide:sticky-note`.
     ///   - family: The type's family, from ``TypeFamily/of(type:ancestors:isFromPlugin:)``.
-    ///   - size: The side of the icon: 16 in rows and menus, 14 in the sidebar and the panel.
+    ///   - size: The side of the icon: 16 in rows, menus and the panel, 14 in the sidebar.
     public init(_ icon: String?, family: TypeFamily, size: CGFloat = PartSize.icon) {
         self.icon = icon
         self.family = family
