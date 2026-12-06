@@ -1,11 +1,10 @@
 import BrowserCore
-import BrowserShell
 import Foundation
 import Marfa
 import UniformTypeIdentifiers
 
 /// The calls on items that the package's fake copy cannot make: the server's bin, a purge, a delete with its preview,
-/// sending the queue, and reading an item in the Bin by its ID.
+/// and reading an item in the Bin by its ID.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
@@ -14,8 +13,6 @@ protocol ServerItems {
     func purge(_ id: String, version: Int64?) async throws
     func previewTrash(ids: [String]) async throws -> DeletePlan
     func trash(_ plan: DeletePlan) async throws
-    /// Sends the writes the queue holds once.
-    func sendWaitingWrites() async throws
     /// The version the copy holds an item in the Bin at, or `nil` where it holds none.
     func heldBinVersion(of id: String) async -> Int64?
 }
@@ -23,7 +20,6 @@ protocol ServerItems {
 /// The server-only calls of a working copy.
 struct CopyServerItems: ServerItems {
     let items: Items
-    let queue: Queue
 
     func bin(after cursor: String?, limit: Int) async throws -> BinPage {
         try await items.bin(after: cursor, limit: limit)
@@ -44,10 +40,6 @@ struct CopyServerItems: ServerItems {
         _ = try await items.trash(preview)
     }
 
-    func sendWaitingWrites() async throws {
-        _ = try await queue.drain()
-    }
-
     func heldBinVersion(of id: String) async -> Int64? {
         var filters = ListFilters(states: [.trashed])
         filters.filter = "id eq \"\(id)\""
@@ -57,33 +49,50 @@ struct CopyServerItems: ServerItems {
 
 /// What the browser window asks of one open Marfa beyond listings, answered by its working copy.
 ///
-/// The shell defines `ShellBackend` itself, because a package may not depend on another, and the app connects it to the
-/// package that owns the copy.
+/// Every write it makes to the copy is sent through the data layer's keeper, as the editor's are, so a change made in the
+/// browser reaches the Marfa without waiting for a save, a sign-out or Sync Now.
 @MainActor
-final class MarfaShellBackend: ShellBackend {
+public final class MarfaShellBackend: ShellBackend {
     /// The most items one preview names, which Marfa allows.
     static let mostPreviewed = 20
     /// The most items one page of the bin holds, which Marfa allows.
     private static let binPage = 100
 
-    let instanceID: String
+    public let instanceID: String
     private let address: URL
     private let copy: WorkingCopy
+    private let keeper: any CopyKeeping
+    private let details: RowDetails
     private let server: any ServerItems
 
     /// - Parameters:
     ///   - address: The Marfa's address, which an item's web address is made from.
-    ///   - server: The server-only calls. The copy's own by default.
-    init(instanceID: String, address: URL, copy: WorkingCopy, server: (any ServerItems)? = nil) {
+    ///   - data: The open Marfa's data layer, whose copy, keeper and rows this uses.
+    public convenience init(instanceID: String, address: URL, data: MarfaData) {
+        self.init(instanceID: instanceID, address: address, data: data, server: nil)
+    }
+
+    /// - Parameter server: The server-only calls. The copy's own by default.
+    init(instanceID: String, address: URL, data: MarfaData, server: (any ServerItems)?) {
         self.instanceID = instanceID
         self.address = address
-        self.copy = copy
-        self.server = server ?? CopyServerItems(items: copy.items, queue: copy.queue)
+        copy = data.copy
+        keeper = data.keeper
+        details = data.details
+        self.server = server ?? CopyServerItems(items: data.copy.items)
+    }
+
+    /// Asks the keeper to send what was just written to the copy, without holding up the caller.
+    ///
+    /// The write is already kept in the copy's queue, so a send that cannot reach the Marfa loses nothing.
+    private func sendWrites() {
+        let keeper = keeper
+        Task { await keeper.sendWrites() }
     }
 
     // MARK: ItemCatalog
 
-    func types() async -> [TypeEntry] {
+    public func types() async -> [TypeEntry] {
         guard let types = try? await copy.catalog.itemTypes() else { return [] }
         return types.map { type in
             TypeEntry(
@@ -92,12 +101,12 @@ final class MarfaShellBackend: ShellBackend {
         }
     }
 
-    func views() async -> [NamedItem] {
+    public func views() async -> [NamedItem] {
         guard let views = try? await copy.items.views() else { return [] }
         return views.rows.filter { $0.state == .active }.map { NamedItem(id: $0.id, title: $0.settings.title) }
     }
 
-    func query(forView id: String) async -> ItemQuery? {
+    public func query(forView id: String) async -> ItemQuery? {
         guard let view = try? await copy.items.view(id) else { return nil }
         let settings = view.settings
         // A view that names no states lists active and archived items. A list filter that names none lists only the
@@ -124,18 +133,18 @@ final class MarfaShellBackend: ShellBackend {
         return ItemQuery(filters: filters, sort: sort)
     }
 
-    func tags() async -> [TagUse] {
+    public func tags() async -> [TagUse] {
         guard let counted = try? await copy.tags.counts() else { return [] }
         return counted.rows.map { TagUse(name: $0.tag, count: $0.count) }
     }
 
-    func webURL(of itemID: String) -> URL? {
+    public func webURL(of itemID: String) -> URL? {
         ItemWebLink(origin: address.absoluteString, itemID: itemID)?.url
     }
 
     // MARK: ItemActions
 
-    func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
+    public func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
         var failures: [BatchResult.Failure] = []
         for id in ids {
             do {
@@ -144,6 +153,7 @@ final class MarfaShellBackend: ShellBackend {
                 failures.append(.init(id: id, reason: Self.reason(error)))
             }
         }
+        if failures.count < ids.count { sendWrites() }
         return BatchResult(failures: failures)
     }
 
@@ -166,7 +176,7 @@ final class MarfaShellBackend: ShellBackend {
     /// The server refuses a whole group for one item it cannot delete, such as one deleted elsewhere since the list was
     /// read. That group's items are then previewed one at a time, the ones that cannot be deleted are set apart with
     /// why, and the rest are previewed again together. A failure that is not about an item is thrown.
-    func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
+    public func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {
         var plans: [DeletePlan] = []
         var refused: [BatchResult.Failure] = []
         var read = 0
@@ -203,9 +213,9 @@ final class MarfaShellBackend: ShellBackend {
     /// A group goes as the server previewed it while nothing has changed. When an earlier group took some of its items,
     /// or the server says it changed, the group is previewed again, and an item goes only while what it takes stays
     /// within what the person was shown. The package refuses a trash while a write to one of its items waits to be sent,
-    /// such as an edit made a moment ago, so those writes are sent first and the group is previewed again. An item that
+    /// such as an edit made a moment ago, so the keeper is asked once to send them and the group is previewed again. An item that
     /// fails never holds back the others.
-    func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
+    public func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult {
         var run = DeleteRun(shown: preview)
         var done = 0
         for group in preview.plans {
@@ -271,12 +281,8 @@ final class MarfaShellBackend: ShellBackend {
             } catch MarfaError.validation(code: "writes_waiting", _, _, _) where !sent {
                 sent = true
                 plan = nil
-                do {
-                    try await server.sendWaitingWrites()
-                } catch {
-                    run.fail(names, Self.reason(error))
-                    return
-                }
+                // A write the keeper could not send stays waiting, and the next refusal names the items it holds.
+                await keeper.sendWrites()
             } catch MarfaError.validation(code: "writes_waiting", _, let details, _) {
                 let held = current.map { Self.waitedOn($0, details: details) } ?? []
                 guard !held.isEmpty else {
@@ -384,7 +390,7 @@ final class MarfaShellBackend: ShellBackend {
     ///
     /// The Bin is the server's, and can hold an item the copy does not. Those are looked for in the server's bin, a page
     /// at a time, and the reading stops when each is found.
-    func purgePlan(of ids: [String]) async -> PurgePlan {
+    public func purgePlan(of ids: [String]) async -> PurgePlan {
         var seen: Set<String> = []
         let asked = ids.filter { seen.insert($0).inserted }
         var versions: [String: Int64] = [:]
@@ -415,7 +421,7 @@ final class MarfaShellBackend: ShellBackend {
     }
 
     /// Deletes for good each item `plan` names, at the version the person was shown.
-    func purge(_ plan: PurgePlan) async -> BatchResult {
+    public func purge(_ plan: PurgePlan) async -> BatchResult {
         var failures: [BatchResult.Failure] = []
         for item in plan.items {
             do {
@@ -443,7 +449,7 @@ final class MarfaShellBackend: ShellBackend {
     ///
     /// The copy's own version would do only for the items the copy holds, and the Bin holds every item that was deleted,
     /// whatever part of the Marfa the copy keeps.
-    func emptyBin() async -> BatchResult {
+    public func emptyBin() async -> BatchResult {
         var failures: [BatchResult.Failure] = []
         var cursor: String?
         repeat {
@@ -466,36 +472,32 @@ final class MarfaShellBackend: ShellBackend {
         return BatchResult(failures: failures)
     }
 
-    func createItem(type: String, tier: Tier) async throws -> String {
+    public func createItem(type: String, tier: Tier) async throws -> String {
         let write = try await copy.items.create(Draft(type: type, tier: tier))
+        sendWrites()
         guard let id = write.itemId else { throw ItemMissing() }
         return id
     }
 
-    func addFile(_ file: URL) async throws -> String {
+    public func addFile(_ file: URL) async throws -> String {
         let added = try await copy.items.addFile(file)
+        sendWrites()
         guard let id = added.item.itemId else { throw ItemMissing() }
         return id
     }
 
     // MARK: ItemSearch
 
-    func search(_ text: String, limit: Int) async throws -> [FoundItem] {
+    public func search(_ text: String, limit: Int) async throws -> [FoundItem] {
         let hits = try await copy.search(text, limit: limit)
         return hits.rows.map { hit in
-            let item = hit.item
-            let created = item.createdDate ?? .distantPast
-            let row = ItemRow(
-                id: item.id, title: item.title, type: item.type, tier: item.tier, state: item.state,
-                sourceName: item.source, created: created, updated: item.updatedDate ?? created,
-                occurred: item.occurredDate ?? created)
-            return FoundItem(row: row, excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
+            FoundItem(row: details.row(for: hit.item), excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
         }
     }
 
     // MARK: ItemFileAccess
 
-    func fileCopy(of itemID: String) async throws -> URL? {
+    public func fileCopy(of itemID: String) async throws -> URL? {
         guard let item = try await copy.items.get(itemID), let hash = item.properties[Self.fileField]?.string else {
             return nil
         }

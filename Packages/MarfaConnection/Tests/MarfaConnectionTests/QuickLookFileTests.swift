@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 
-@testable import BrowserShell
+@testable import MarfaConnection
 
 struct QuickLookFileTests {
     private func scratch() throws -> URL {

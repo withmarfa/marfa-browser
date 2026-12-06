@@ -14,6 +14,7 @@ final class RecordingKeeper: CopyKeeping {
         var catchUps = 0
         var counts = QueueCounts.none
         var caughtUpAt: Date?
+        var whenSending: (@MainActor @Sendable () -> Void)?
     }
 
     private let state = Mutex(State())
@@ -21,6 +22,11 @@ final class RecordingKeeper: CopyKeeping {
     var hydrations: Int { state.withLock { $0.hydrations } }
     var sends: Int { state.withLock { $0.sends } }
     var catchUps: Int { state.withLock { $0.catchUps } }
+
+    /// What a send does besides being counted, such as a scripted server clearing its waiting writes.
+    func whenSending(_ action: @escaping @MainActor @Sendable () -> Void) {
+        state.withLock { $0.whenSending = action }
+    }
 
     func script(counts: QueueCounts, caughtUpAt: Date? = nil) {
         state.withLock {
@@ -34,10 +40,12 @@ final class RecordingKeeper: CopyKeeping {
     }
 
     func sendWrites() async -> QueueCounts {
-        state.withLock {
+        let (counts, action) = state.withLock {
             $0.sends += 1
-            return $0.counts
+            return ($0.counts, $0.whenSending)
         }
+        await action?()
+        return counts
     }
 
     func counts() async -> QueueCounts { state.withLock { $0.counts } }

@@ -29,4 +29,12 @@ case "${1:-}" in
     ;;
 esac
 
-swift format lint --strict --configuration "${configuration}" -r App AppTests Packages Scripts/release/*.swift
+swift format lint --strict --configuration "${configuration}" -r App Packages Scripts/release/*.swift
+
+# The keeper in MarfaConnection is the app's one path that sends the queue, until the package's sync driver replaces it.
+keeper="Packages/MarfaConnection/Sources/MarfaConnection/CopyKeeping.swift"
+if drains="$(grep -rn --include='*.swift' 'drain(' App Packages/*/Sources | grep -v "^${keeper}:")"; then
+  echo "lint.sh: only ${keeper} may send the queue; send through CopyKeeping instead:" >&2
+  echo "${drains}" >&2
+  exit 1
+fi

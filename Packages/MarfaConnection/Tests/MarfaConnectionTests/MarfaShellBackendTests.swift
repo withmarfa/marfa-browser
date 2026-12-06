@@ -1,11 +1,13 @@
 import BrowserCore
-import BrowserShell
 import Foundation
 import Marfa
 import MarfaTesting
 import Testing
 
+@testable import MarfaConnection
+
 /// The server-only calls, scripted, with a record of what the adapter asked.
+@MainActor
 final class ScriptedServer: ServerItems {
     /// The bin's pages, each under the cursor that asks for it. `nil` asks for the first.
     var pages: [String?: BinPage] = [:]
@@ -52,7 +54,7 @@ final class ScriptedServer: ServerItems {
     var children: [String: [String]] = [:]
     /// Items with a write still waiting to be sent, which the package refuses a trash of.
     var waiting: Set<String> = []
-    /// Whether sending the waiting writes clears them.
+    /// Whether the keeper sending the waiting writes clears them.
     var sendClears = true
     /// What else changes when the waiting writes are sent, such as a child added on another device.
     var onSend: (() -> Void)?
@@ -64,7 +66,8 @@ final class ScriptedServer: ServerItems {
 
     private(set) var inBin: Set<String> = []
     private(set) var trashed: [[String]] = []
-    private(set) var sends = 0
+    /// How many previews the server had answered each time the keeper sent the queue.
+    private(set) var sentAfterPreviews: [Int] = []
 
     func previewTrash(ids: [String]) async throws -> DeletePlan {
         previewed.append(ids)
@@ -91,8 +94,9 @@ final class ScriptedServer: ServerItems {
 
     func heldBinVersion(of id: String) async -> Int64? { heldInBin[id] }
 
-    func sendWaitingWrites() async throws {
-        sends += 1
+    /// What the keeper sending the queue does to the server.
+    func keeperSent() {
+        sentAfterPreviews.append(previewed.count)
         if sendClears { waiting = [] }
         onSend?()
     }
@@ -113,7 +117,7 @@ final class ScriptedServer: ServerItems {
     }
 }
 
-enum Fixtures {
+enum ShellFixtures {
     static let note = ItemType(
         id: "core.note", label: "Note",
         fields: [
@@ -142,20 +146,25 @@ enum Fixtures {
     }
 }
 
-/// The adapter over a fake copy and a scripted server.
+/// The adapter over a fake copy, a scripted server and a keeper that records each send.
+@MainActor
 struct Rig {
     let fake: FakeCopy
     let server = ScriptedServer()
+    let keeper = RecordingKeeper()
     let backend: MarfaShellBackend
 
     init(items: [Item] = [], views: [SavedView] = []) throws {
-        fake = WorkingCopy.fake(items: items, itemTypes: [Fixtures.note, Fixtures.image], views: views)
+        fake = WorkingCopy.fake(items: items, itemTypes: [ShellFixtures.note, ShellFixtures.image], views: views)
+        let data = MarfaData(copy: fake.copy, keeper: keeper)
         backend = MarfaShellBackend(
-            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), copy: fake.copy,
+            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), data: data,
             server: server)
+        keeper.whenSending { [server] in server.keeperSent() }
     }
 }
 
+@MainActor
 struct CatalogTests {
     @Test func aTypeIsNamedAndSaysWhetherItHoldsAFileAndCanBeMade() async throws {
         let types = try await Rig().backend.types()
@@ -188,12 +197,13 @@ struct CatalogTests {
 
     @Test func tagsAreCountedFromTheCopy() async throws {
         let rig = try Rig(items: [
-            Fixtures.item("a", tags: ["later", "plan"]), Fixtures.item("b", tags: ["later"]),
+            ShellFixtures.item("a", tags: ["later", "plan"]), ShellFixtures.item("b", tags: ["later"]),
         ])
         #expect(await rig.backend.tags() == [TagUse(name: "later", count: 2), TagUse(name: "plan", count: 1)])
     }
 }
 
+@MainActor
 struct SavedViewQueryTests {
     private func query(_ query: ViewQuery, sort: [ViewSort] = []) async throws -> ItemQuery {
         let view = SavedView(id: "v1", version: 1, settings: ViewSettings(title: "View", query: query, sort: sort))
@@ -230,9 +240,10 @@ struct SavedViewQueryTests {
     }
 }
 
+@MainActor
 struct ItemActionTests {
     @Test func anActionQueuesOneWriteForEachItemAndTheCopyShowsIt() async throws {
-        let rig = try Rig(items: [Fixtures.item("a", tier: .feed), Fixtures.item("b")])
+        let rig = try Rig(items: [ShellFixtures.item("a", tier: .feed), ShellFixtures.item("b")])
         #expect(await rig.backend.apply(.setTier(.library), to: ["a"]).isComplete)
         #expect(try await rig.fake.copy.items.get("a")?.tier == .library)
 
@@ -249,7 +260,7 @@ struct ItemActionTests {
     }
 
     @Test func aDeleteGoesToTheBinThroughTheQueueAndComesBack() async throws {
-        let rig = try Rig(items: [Fixtures.item("a")])
+        let rig = try Rig(items: [ShellFixtures.item("a")])
         #expect(await rig.backend.apply(.moveToBin, to: ["a"]).isComplete)
         let bin = try await rig.fake.copy.items.list(ListFilters(states: [.trashed]))
         #expect(bin.rows.map(\.id) == ["a"])
@@ -259,7 +270,7 @@ struct ItemActionTests {
     }
 
     @Test func aFailureOnOneItemIsNamedAndTheOthersStillChange() async throws {
-        let rig = try Rig(items: [Fixtures.item("a"), Fixtures.item("c")])
+        let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("c")])
         let result = await rig.backend.apply(.archive, to: ["a", "missing", "c"])
         #expect(result.failures.map(\.id) == ["missing"])
         #expect(result.failures.first?.reason.isEmpty == false)
@@ -275,6 +286,7 @@ struct ItemActionTests {
     }
 }
 
+@MainActor
 struct DeletePreviewTests {
     @Test func aPreviewNamesEachItemOnceAndAsksForTwentyAtATime() {
         let ids = (0..<45).map { "i\($0)" } + ["i0", "i44"]
@@ -284,7 +296,7 @@ struct DeletePreviewTests {
     }
 
     @Test func aPreviewTheServerCannotGiveIsAnErrorAndChangesNothing() async throws {
-        let rig = try Rig(items: [Fixtures.item("a")])
+        let rig = try Rig(items: [ShellFixtures.item("a")])
         rig.server.offline = true
         await #expect(throws: MarfaError.self) { try await rig.backend.deletePreview(of: ["a"]) { _ in } }
         #expect(rig.server.previewed == [["a"]])
@@ -294,6 +306,7 @@ struct DeletePreviewTests {
 }
 
 /// A delete of more items than one preview names, made of groups the server previews and trashes one at a time.
+@MainActor
 struct GroupedDeleteTests {
     private let ids = (0..<25).map { "i\($0)" }
 
@@ -355,6 +368,7 @@ struct GroupedDeleteTests {
 }
 
 /// A delete of many items, which says how far it has got and stops when asked.
+@MainActor
 struct LongDeleteTests {
     private let ids = (0..<45).map { "i\($0)" }
 
@@ -395,6 +409,7 @@ struct LongDeleteTests {
 }
 
 /// A delete the package refuses while a write to one of its items still waits to be sent.
+@MainActor
 struct WaitingWriteDeleteTests {
     private func deleted(_ rig: Rig, _ ids: [String]) async throws -> BatchResult {
         let preview = try await rig.backend.deletePreview(of: ids) { _ in }
@@ -407,8 +422,10 @@ struct WaitingWriteDeleteTests {
         rig.server.waiting = ["c"]
         let result = try await deleted(rig, ["a", "b"])
         #expect(result.failures == [])
-        #expect(rig.server.sends == 1)
+        #expect(rig.keeper.sends == 1)
         #expect(rig.server.inBin == ["a", "b", "c"])
+        let sentAfter = try #require(rig.server.sentAfterPreviews.first)
+        #expect(rig.server.previewed.count > sentAfter, "The group is previewed again after the send.")
     }
 
     @Test func anItemThatTakesMoreOnceTheWritesAreSentStaysAndTheOthersGo() async throws {
@@ -427,13 +444,14 @@ struct WaitingWriteDeleteTests {
         let result = try await deleted(rig, ["a", "b"])
         #expect(result.failures.map(\.id) == ["a"])
         #expect(rig.server.inBin == ["b"])
-        #expect(rig.server.sends == 1)
+        #expect(rig.keeper.sends == 1)
     }
 }
 
+@MainActor
 struct BinTests {
     private func page(_ ids: [String], version: Int64 = 7, next: String? = nil) -> BinPage {
-        BinPage(items: ids.map { Fixtures.item($0, state: .trashed, version: version) }, nextCursor: next)
+        BinPage(items: ids.map { ShellFixtures.item($0, state: .trashed, version: version) }, nextCursor: next)
     }
 
     @Test func emptyingTheBinPurgesEveryPageAtTheVersionTheServerGave() async throws {
@@ -517,10 +535,11 @@ struct BinTests {
     }
 }
 
+@MainActor
 struct SearchTests {
     @Test func aHitCarriesItsRowAndItsExcerptWithATypedTagAsText() async throws {
         let rig = try Rig(items: [
-            Fixtures.item("a", title: "Weekly", body: "The plan for <next> week"), Fixtures.item("b", title: "Other"),
+            ShellFixtures.item("a", title: "Weekly", body: "The plan for <next> week"), ShellFixtures.item("b", title: "Other"),
         ])
         let hits = try await rig.backend.search("plan", limit: 10)
         let hit = try #require(hits.first)
@@ -532,5 +551,68 @@ struct SearchTests {
         #expect(excerpt.runs.contains { $0.isMatch && $0.text.lowercased() == "plan" })
         #expect(excerpt.text.contains("<next>"))
         #expect(!excerpt.text.contains("<mark>"))
+    }
+}
+
+/// Each write the browser window makes is sent through the keeper, with no editor open, no sign-out and no Sync Now.
+@MainActor
+struct ShellWriteSendingTests {
+    /// Each action, and an item it can apply to.
+    nonisolated static let actions: [(ItemAction, Item)] = [
+        (.setTier(.feed), ShellFixtures.item("a")),
+        (.archive, ShellFixtures.item("a")),
+        (.unarchive, ShellFixtures.item("a", state: .archived)),
+        (.moveToBin, ShellFixtures.item("a")),
+        (.restore, ShellFixtures.item("a", state: .trashed)),
+        (.addTag("later"), ShellFixtures.item("a")),
+        (.removeTag("later"), ShellFixtures.item("a", tags: ["later"])),
+    ]
+
+    @Test(arguments: actions)
+    func eachActionIsSentThroughTheKeeper(action: ItemAction, item: Item) async throws {
+        let rig = try Rig(items: [item])
+        #expect(await rig.backend.apply(action, to: ["a"]).isComplete)
+        #expect(rig.fake.writes.count == 1)
+        #expect(await eventually { rig.keeper.sends == 1 })
+    }
+
+    @Test func anActionOnSeveralItemsIsSentOnce() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("b"), ShellFixtures.item("c")])
+        #expect(await rig.backend.apply(.archive, to: ["a", "b", "c"]).isComplete)
+        #expect(await eventually { rig.keeper.sends == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.keeper.sends == 1)
+    }
+
+    @Test func anActionThatChangedNothingSendsNothing() async throws {
+        let rig = try Rig()
+        #expect(await rig.backend.apply(.archive, to: ["missing"]).failures.map(\.id) == ["missing"])
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.keeper.sends == 0)
+    }
+
+    @Test func aNewItemIsSentThroughTheKeeper() async throws {
+        let rig = try Rig()
+        _ = try await rig.backend.createItem(type: "core.note", tier: .feed)
+        #expect(await eventually { rig.keeper.sends == 1 })
+    }
+
+    /// The fake copy cannot add a file, so this shows only that a write the copy refused asks for no send. A file that
+    /// is added is sent as a new item is, which the live tests show.
+    @Test func aFileTheCopyRefusedSendsNothing() async throws {
+        let rig = try Rig()
+        let file = FileManager.default.temporaryDirectory.appending(path: "shell-\(UUID().uuidString).txt")
+        try Data("hello".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        await #expect(throws: (any Error).self) { try await rig.backend.addFile(file) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.keeper.sends == 0)
+    }
+
+    @Test func aDeleteWithNoWaitingWriteSendsNothing() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        #expect(await rig.backend.delete(preview) { _ in }.isComplete)
+        #expect(rig.keeper.sends == 0)
     }
 }

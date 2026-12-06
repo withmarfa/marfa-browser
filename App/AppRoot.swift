@@ -151,7 +151,7 @@ final class AppRoot {
                 editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
             shortcut: { shortcuts.shortcut(for: $0) })
-        let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, copy: copy)
+        let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
         let shell = Shell(services: services, backend: backend)
         composed = (copy, shell)
         return shell

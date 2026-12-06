@@ -146,20 +146,6 @@
                ReferencedContainer = "container:Packages/OwnerPages">
             </BuildableReference>
          </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "NO"
-            buildForProfiling = "NO"
-            buildForArchiving = "NO"
-            buildForAnalyzing = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "8E791898A0649EDC1D57B3AB"
-               BuildableName = "MarfaBrowserTests.xctest"
-               BlueprintName = "MarfaBrowserTests"
-               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -256,16 +242,6 @@
                BuildableName = "OwnerPagesTests"
                BlueprintName = "OwnerPagesTests"
                ReferencedContainer = "container:Packages/OwnerPages">
-            </BuildableReference>
-         </TestableReference>
-         <TestableReference
-            skipped = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "8E791898A0649EDC1D57B3AB"
-               BuildableName = "MarfaBrowserTests.xctest"
-               BlueprintName = "MarfaBrowserTests"
-               ReferencedContainer = "container:MarfaBrowser.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
