@@ -133,7 +133,7 @@ struct AccountPane: View {
                 HStack(spacing: Spacing.step8) {
                     Size(bytes: model.sizes.opened, isMeasuring: model.isMeasuring)
                     Button(Words.clear) { Task { await model.clear() } }
-                        .disabled(model.isClearing || model.sizes.opened == nil)
+                        .disabled(model.isClearing || (model.sizes.opened ?? 0) == 0)
                 }
             }
         }
