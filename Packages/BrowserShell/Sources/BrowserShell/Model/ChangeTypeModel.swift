@@ -179,7 +179,7 @@ final class ChangeTypeModel {
         }
     }
 
-    /// Saves what is typed because the app is about to quit, close the window or sign out.
+    /// Saves what is typed because the app is about to quit or sign out, or the sheet went.
     ///
     /// A change under way is waited for, and its failure stops the quit.
     private func flush() async -> FlushOutcome {

@@ -170,7 +170,7 @@ final class NameSheetModel {
         finish()
     }
 
-    /// Saves what the field holds because the app is about to quit, close the window or sign out.
+    /// Saves what the field holds because the app is about to quit or sign out, or the sheet went.
     ///
     /// A save under way is waited for, and its failure stops the quit.
     private func flush() async -> FlushOutcome {

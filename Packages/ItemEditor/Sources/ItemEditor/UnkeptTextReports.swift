@@ -200,7 +200,8 @@ public final class UnkeptTextReports {
 }
 
 extension View {
-    /// Shows the reports of text that editors could not save as they closed, when this window holds them.
+    /// Shows the reports of text that editors and other text fields could not keep as they went, when this window holds
+    /// them.
     ///
     /// The app puts this on each window that can show an editor, so a report shows where the person is working.
     public func unkeptTextReports(_ reports: UnkeptTextReports) -> some View {

@@ -229,7 +229,7 @@ final class TagPickerModel {
         }
     }
 
-    /// Makes the tag typed on the picker's items, because the app is about to quit, close the window or sign out.
+    /// Makes the tag typed on the picker's items, because the app is about to quit or sign out, or the picker went.
     private func flush() async -> FlushOutcome {
         let name = typedName
         guard !name.isEmpty, !ordered.contains(where: { $0.name == name }) else { return .nothingToSave }
