@@ -37,6 +37,10 @@ public final class ShellModel {
     let cardPictures = CardPictures()
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
+    /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
+    let propertyEdits: PropertyEditModel
+    /// The Marfa's property changes that could not be saved after their control went, from every window.
+    let setAside: SetAsideChanges
 
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
@@ -90,6 +94,10 @@ public final class ShellModel {
     var commandListShown = false
     /// The small sheet that is open, if one is.
     var nameSheet: NameSheetKind?
+    /// The items the Add Tag sheet's tag picker changes, while it is open.
+    var tagSheet: TagSheetTarget?
+    /// Whether the open item's panel shows its tag picker.
+    var panelTagPickerShown = false
     /// The item the Change Type sheet is open for, if it is.
     var changeTypeTarget: ChangeTypeTarget?
     var confirmation: Confirmation?
@@ -158,10 +166,18 @@ public final class ShellModel {
         var name = ""
     }
 
-    public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
+    /// - Parameter setAside: The Marfa's changes set aside, which its other windows share; a new list where none is
+    ///   given.
+    public init(
+        services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges? = nil,
+        defaults: UserDefaults = .standard
+    ) {
         self.services = services
         self.backend = backend
         heldChanges = HeldChangeList(reading: services.changes)
+        let setAside = setAside ?? SetAsideChanges(editing: backend, unsaved: services.unsavedText)
+        self.setAside = setAside
+        propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside)
         self.defaults = defaults
         instanceID = backend.instanceID
         overview = services.listings.listing(
@@ -235,6 +251,7 @@ public final class ShellModel {
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
             infoPanelShown = false
+            panelTagPickerShown = false
             if case .search(let text) = place { search(text) } else { cancelSearch() }
             syncHome(place == .home)
             if case .collection(let id) = place {
@@ -249,6 +266,7 @@ public final class ShellModel {
         if watcher?.itemID != openID {
             watcher = openID.map { ItemWatcher(itemID: $0, source: services.listings) }
             infoPanelShown = false
+            panelTagPickerShown = false
         }
     }
 

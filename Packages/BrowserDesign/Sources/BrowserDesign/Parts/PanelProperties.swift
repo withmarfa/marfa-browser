@@ -1,0 +1,173 @@
+import SwiftUI
+
+/// The item's own properties in the panel: their name with their count, a switch for the ones with no value, then a
+/// ``PanelPropertyRow`` for each.
+///
+/// It sits above a hairline as ``PanelSection`` does.
+public struct PanelProperties<Content: View>: View {
+    private let count: Int
+    private let showsEmpty: Binding<Bool>?
+    private let content: Content
+
+    /// Creates the properties.
+    ///
+    /// - Parameters:
+    ///   - count: How many properties are shown.
+    ///   - showsEmpty: Whether the properties with no value are shown. With `nil`, the switch is not drawn.
+    ///   - content: The rows.
+    public init(count: Int, showsEmpty: Binding<Bool>? = nil, @ViewBuilder content: () -> Content) {
+        self.count = count
+        self.showsEmpty = showsEmpty
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step16) {
+            Divider()
+            VStack(alignment: .leading, spacing: Spacing.step6) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.step6) {
+                    Text(Words.properties).textStyle(.headline)
+                    Text(count, format: .number)
+                        .monospacedDigit()
+                        .foregroundStyle(DesignColor.textSecondary)
+                    Spacer(minLength: 0)
+                    if let showsEmpty {
+                        Toggle(isOn: showsEmpty) { Text(Words.showEmptyProperties) }
+                            .toggleStyle(.button)
+                            .buttonStyle(.borderless)
+                            .controlSize(.small)
+                            .textStyle(.callout)
+                            .foregroundStyle(DesignColor.textSecondary)
+                    }
+                }
+                .frame(height: PartSize.label)
+                VStack(alignment: .leading, spacing: Spacing.related) {
+                    content
+                }
+            }
+        }
+    }
+}
+
+/// One property in the panel: its name, then its value or the control that changes it, full width after the name.
+///
+/// While the value is being changed, pass `onClear` for the Clear button at the control's end, and `problem` for what
+/// Marfa or the copy said, which sits under the control.
+public struct PanelPropertyRow<Value: View>: View {
+    private let label: Text
+    private let problem: Text?
+    private let onClear: (@MainActor () -> Void)?
+    private let canClear: Bool
+    private let value: Value
+
+    /// Creates a row.
+    ///
+    /// - Parameters:
+    ///   - label: The property's name.
+    ///   - problem: Why the change was not kept, under the control.
+    ///   - onClear: Clears the value. With `nil`, the row has no Clear button.
+    ///   - canClear: Whether Clear is available. A property its type requires cannot be cleared.
+    ///   - value: The value, or the control.
+    public init(
+        _ label: Text, problem: Text? = nil, onClear: (@MainActor () -> Void)? = nil, canClear: Bool = true,
+        @ViewBuilder value: () -> Value
+    ) {
+        self.label = label
+        self.problem = problem
+        self.onClear = onClear
+        self.canClear = canClear
+        self.value = value()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
+                label
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .frame(width: PartSize.propertyLabel, alignment: .leading)
+                value
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let onClear {
+                    CommandButton(.clear, .plain, isSmall: true, minimumWidth: 0, action: onClear)
+                        .disabled(!canClear)
+                }
+            }
+            if let problem {
+                problem
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.destructive)
+                    .padding(.leading, PartSize.propertyLabel + Spacing.step8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// A property's value as the person reads it, which a click turns into its control.
+public struct PanelPropertyValue: View {
+    private let text: Text
+    private let onEdit: (@MainActor () -> Void)?
+
+    /// Creates a value.
+    ///
+    /// - Parameters:
+    ///   - text: What the property holds, or a quiet word where it holds nothing.
+    ///   - onEdit: Starts changing the value. With `nil`, the value is only read.
+    public init(_ text: Text, onEdit: (@MainActor () -> Void)? = nil) {
+        self.text = text
+        self.onEdit = onEdit
+    }
+
+    public var body: some View {
+        if let onEdit {
+            Button(action: onEdit) {
+                text.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            text
+        }
+    }
+}
+
+#if DEBUG
+struct PanelPropertiesGallery: View {
+    @State private var showsEmpty = false
+    @State private var text = "Monstera deliciosa"
+    @State private var light = "part"
+    @State private var on = true
+
+    var body: some View {
+        Panel {
+            PanelProperties(count: 6, showsEmpty: $showsEmpty) {
+                PanelPropertyRow(Text(verbatim: "Species"), onClear: {}, canClear: false) {
+                    BoxedTextField(Text(verbatim: "Species"), text: $text)
+                }
+                PanelPropertyRow(Text(verbatim: "Light"), onClear: {}) {
+                    PopUp(Text(verbatim: "Light"), selection: $light, width: .full) {
+                        Text(verbatim: "Part sun").tag("part")
+                        Text(verbatim: "Full sun").tag("full")
+                    }
+                }
+                PanelPropertyRow(Text(verbatim: "Pot size")) { PanelPropertyValue(Text(verbatim: "24 cm"), onEdit: {}) }
+                PanelPropertyRow(Text(verbatim: "Watered")) { PanelPropertyValue(Text(verbatim: "6 December")) }
+                PanelPropertyRow(
+                    Text(verbatim: "Species"), problem: Text(verbatim: "Not accepted: Species is required."),
+                    onClear: {}, canClear: false
+                ) {
+                    BoxedTextField(Text(verbatim: "Species"), text: .constant(""))
+                }
+                PanelPropertyRow(Text(verbatim: "Indoors"), onClear: {}) {
+                    Toggle(isOn: $on) { Text(verbatim: "Indoors") }.labelsHidden().toggleStyle(.switch)
+                }
+            }
+        }
+        .padding(Spacing.step32)
+        .background(DesignColor.sheet)
+    }
+}
+
+#Preview("Light") { PanelPropertiesGallery().preferredColorScheme(.light) }
+#Preview("Dark") { PanelPropertiesGallery().preferredColorScheme(.dark) }
+#endif

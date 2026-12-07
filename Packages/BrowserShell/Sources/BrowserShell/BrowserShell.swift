@@ -10,13 +10,14 @@ public struct BrowserShellView: View {
     private let homeAttention: @MainActor () -> AnyView
 
     /// - Parameters:
+    ///   - setAside: The open Marfa's property changes set aside, which its item windows share.
     ///   - homeAttention: What Home shows above its lists for what needs the owner's attention, which another package
     ///     makes. It shows nothing by default.
     public init(
-        services: BrowserServices, backend: any ShellBackend,
+        services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges,
         homeAttention: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }
     ) {
-        _model = State(initialValue: ShellModel(services: services, backend: backend))
+        _model = State(initialValue: ShellModel(services: services, backend: backend, setAside: setAside))
         self.homeAttention = homeAttention
     }
 

@@ -59,7 +59,6 @@ enum Words {
     // MARK: Selection and actions
     static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
     static var addTag: String { String(localized: "Add Tag", bundle: .module) }
-    static var tagName: String { String(localized: "Tag name", bundle: .module) }
     static var nothingSelected: String { String(localized: "No item is selected.", bundle: .module) }
 
     // MARK: Small sheets
@@ -498,5 +497,108 @@ enum Words {
     }
     static var waitingDetail: String {
         String(localized: "They are kept on this Mac and go when Marfa can take them.", bundle: .module)
+    }
+
+    // MARK: Changing a property and picking a tag
+    static var searchOrAddTag: String { String(localized: "Search or add a tag", bundle: .module) }
+    static var showAllTags: String { String(localized: "Show All Tags", bundle: .module) }
+    static var noValue: String { String(localized: "Add", bundle: .module) }
+
+    static func addAsNewTag(_ name: String) -> String {
+        String(localized: "Add “\(name)” as a New Tag", bundle: .module)
+    }
+
+    static func notAccepted(_ reason: String) -> String {
+        String(localized: "Not accepted: \(reason)", bundle: .module)
+    }
+
+    /// What a property's control says when the item changed under it: the value it holds now, or that it holds none,
+    /// and how the person replaces it.
+    static func changedElsewhere(_ now: String?, how: PropertyEditModel.Resend) -> String {
+        switch (how, now) {
+        case (.typed, let now?):
+            String(
+                localized: "Changed elsewhere to “\(now)”. Press Return to replace it, or Esc to leave it.",
+                bundle: .module)
+        case (.typed, nil):
+            String(
+                localized: "Changed elsewhere and now has no value. Press Return to replace it, or Esc to leave it.",
+                bundle: .module)
+        case (.chosen, let now?):
+            String(localized: "Changed elsewhere to “\(now)”. Click Send Again to replace it.", bundle: .module)
+        case (.chosen, nil):
+            String(
+                localized: "Changed elsewhere and now has no value. Click Send Again to replace it.", bundle: .module)
+        case (.setAside, let now?):
+            String(localized: "Changed elsewhere to “\(now)”. Click Try Again to replace it.", bundle: .module)
+        case (.setAside, nil):
+            String(localized: "Changed elsewhere and now has no value. Click Try Again to replace it.", bundle: .module)
+        }
+    }
+
+    /// What a property's control says when every rewrite met a newer version of the item, though the property itself
+    /// did not change, and how the person tries again.
+    static func keptChanging(how: PropertyEditModel.Resend) -> String {
+        switch how {
+        case .typed:
+            String(localized: "This item kept changing while it was saved. Press Return to try again.", bundle: .module)
+        case .chosen:
+            String(localized: "This item kept changing while it was saved. Click Send Again.", bundle: .module)
+        case .setAside:
+            String(localized: "This item kept changing while it was saved. Click Try Again.", bundle: .module)
+        }
+    }
+
+    /// Under the heading of changes not taken, when they are only values set aside.
+    static var setAsideDetail: String {
+        String(
+            localized: "These values weren’t saved. Try Again saves one, and Copy Value keeps it elsewhere.",
+            bundle: .module)
+    }
+
+    /// Under the Add Tag sheet's picker, when too many items are selected to read which tags they carry.
+    static func tagsNotMarked(_ most: Int) -> String {
+        String(
+            localized: "Tags aren’t marked for more than \(most) items, so choosing a tag adds it to all of them.",
+            bundle: .module)
+    }
+
+    /// A property of a named item, as a quit or a close names a value it could not save.
+    static func propertyOfItem(_ label: String, _ item: String) -> String {
+        String(localized: "\(label) in “\(item)”", bundle: .module)
+    }
+
+    /// The heading of a change that could not be saved after its control went.
+    static func propertyNotSaved(_ label: String, _ item: String) -> String {
+        String(localized: "\(label) in “\(item)” was not saved.", bundle: .module)
+    }
+
+    static var copyValue: String { String(localized: "Copy Value", bundle: .module) }
+    /// The tag picker's field holding a name no tag has, as a quit names it when the tag cannot be made.
+    static var newTag: String { String(localized: "New tag", bundle: .module) }
+    static var discard: String { String(localized: "Discard", bundle: .module) }
+    static var addTime: String { String(localized: "Add Time", bundle: .module) }
+    static var removeTime: String { String(localized: "Remove Time", bundle: .module) }
+
+    static func tagProblem(_ problem: TagName.Problem) -> String {
+        switch problem {
+        case .tooLong: String(localized: "A tag can be at most \(TagName.longest) characters.", bundle: .module)
+        case .dotSegment: String(localized: "A tag cannot be “.” or “..”.", bundle: .module)
+        case .favourite: String(localized: "The star adds and removes this tag.", bundle: .module)
+        }
+    }
+
+    static func requiredProperty(_ label: String) -> String {
+        String(localized: "\(label) is required, so it cannot be left empty.", bundle: .module)
+    }
+
+    static func entryProblem(_ problem: any Error) -> String {
+        switch problem as? PropertyEntryProblem {
+        case .notANumber: String(localized: "Enter a number.", bundle: .module)
+        case .notWhole: String(localized: "Enter a whole number.", bundle: .module)
+        case .notAnAddress: String(localized: "Enter a full web address, such as https://example.com.", bundle: .module)
+        case .notAnEmail: String(localized: "Enter an email address.", bundle: .module)
+        case nil: String(localized: "This value cannot be used.", bundle: .module)
+        }
     }
 }

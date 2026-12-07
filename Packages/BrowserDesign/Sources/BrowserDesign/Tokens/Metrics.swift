@@ -145,6 +145,12 @@ public enum PartSize {
     public static let wideDesk: CGFloat = 1600
     /// The panel's foot.
     public static let panelFoot: CGFloat = 40
+    /// The label of a property in the panel, before its value.
+    public static let propertyLabel: CGFloat = 80
+    /// The tag picker's width.
+    public static let tagPicker: CGFloat = 260
+    /// The most the tag picker's rows are tall before they scroll.
+    public static let tagPickerRows: CGFloat = 240
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
     /// Home's sidebar.

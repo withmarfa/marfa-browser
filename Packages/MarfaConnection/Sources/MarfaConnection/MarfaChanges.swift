@@ -69,7 +69,12 @@ public final class MarfaChanges: ChangeReading {
         return Self.changes(
             of: held, in: queue,
             items: items.mapValues { ItemFacts(title: $0.title, type: $0.type) },
-            fields: fields.mapValues { FieldNames(title: $0.titleField, body: $0.bodyField) })
+            fields: fields.mapValues { type in
+                FieldNames(
+                    title: type.titleField, body: type.bodyField,
+                    labels: Dictionary(type.fields.map { ($0.name, $0.label) }, uniquingKeysWith: { first, _ in first })
+                )
+            })
     }
 
     /// Lets the change go again, if the queue still holds it as one that can.
@@ -109,10 +114,11 @@ public final class MarfaChanges: ChangeReading {
         var type: String
     }
 
-    /// The names of the properties that hold an item type's title and text.
+    /// The names of the properties that hold an item type's title and text, and the labels of its fields.
     struct FieldNames: Equatable {
         var title: String?
         var body: String?
+        var labels: [String: String] = [:]
     }
 
     /// The changes for `held`, with the text a change that will not go carried, byte for byte.
@@ -128,10 +134,11 @@ public final class MarfaChanges: ChangeReading {
             let item = held.itemID.flatMap { items[$0] }
             let type = item?.type ?? typeID(of: write, item: nil)
             let goes = held.standing.willSend
-            let text = goes ? nil : keptText(of: write, names: type.flatMap { fields[$0] })
+            let names = type.flatMap { fields[$0] }
+            let text = goes ? nil : keptText(of: write, names: names)
             return HeldChange(
                 id: held.id, itemID: held.itemID, itemTitle: item?.title ?? text?.title, itemType: type,
-                what: what(of: write), standing: goes ? .waiting : .refused,
+                what: what(of: write, names: names), standing: goes ? .waiting : .refused,
                 reason: goes ? nil : HeldReasons.why(held, verdict: write.verdict),
                 canSendAgain: canSendAgain(write.verdict), canOpen: item != nil && stillStandsFor(write.verdict),
                 text: text, queuedAt: date(of: write.queuedAt))
@@ -175,33 +182,52 @@ public final class MarfaChanges: ChangeReading {
         return try? Date(queuedAt, strategy: style)
     }
 
-    /// A word for what the write changes.
-    static func what(of write: QueuedWrite) -> String {
+    /// A word for what the write changes: Text for a title or text, or the labels of the other properties it sets or
+    /// clears.
+    static func what(of write: QueuedWrite, names: FieldNames? = nil) -> String {
         switch write.kind {
-        case .createItem: Words.changeNew.string
+        case .createItem: return Words.changeNew.string
         case .updateItem:
-            write.body["properties"]?.object?.isEmpty == false ? Words.changeText.string : Words.changeDetails.string
-        case .replaceTags, .addTag, .removeTag: Words.changeTag.string
-        case .deleteItem, .trashNamedItem: Words.changeBin.string
-        case .restoreItem: Words.changeRestore.string
-        case .transitionItem: Words.changeType.string
-        case .createEdge, .updateEdge, .deleteEdge: Words.changeLink.string
-        case .uploadBlob: Words.changeFile.string
-        case .writeExtension, .deleteExtension, .writeRows, .undoRows: Words.changeOther.string
+            let set = write.body["properties"]?.object?.members.map(\.key) ?? []
+            let cleared = write.body["clear_properties"]?.array?.compactMap(\.string) ?? []
+            let text = textFields(names)
+            if set.contains(where: text.contains) { return Words.changeText.string }
+            let named = set + cleared
+            guard !named.isEmpty else { return Words.changeDetails.string }
+            return ListFormatter.localizedString(byJoining: named.map { names?.labels[$0] ?? $0 })
+        case .replaceTags, .addTag, .removeTag: return Words.changeTag.string
+        case .deleteItem, .trashNamedItem: return Words.changeBin.string
+        case .restoreItem: return Words.changeRestore.string
+        case .transitionItem: return Words.changeType.string
+        case .createEdge, .updateEdge, .deleteEdge: return Words.changeLink.string
+        case .uploadBlob: return Words.changeFile.string
+        case .writeExtension, .deleteExtension, .writeRows, .undoRows: return Words.changeOther.string
         }
     }
 
-    /// The title and text the write carried, or `nil` where it carried neither.
+    /// The names of the properties that hold the title and the text: the type's, or `title` and `body` without them.
+    private static func textFields(_ names: FieldNames?) -> Set<String> {
+        guard let names else { return ["title", "body"] }
+        return Set([names.title, names.body].compactMap(\.self))
+    }
+
+    /// The title, text and other property values the write carried, or `nil` where it carried none.
     ///
-    /// With the type's field names, only those fields are read; without them, `title` and `body`.
+    /// With the type's field names, only those fields are the title and text; without them, `title` and `body`. Every
+    /// other property is kept under its label, so a refused property change can be got back too.
     static func keptText(of write: QueuedWrite, names: FieldNames?) -> KeptText? {
         guard write.kind == .createItem || write.kind == .updateItem,
             let properties = write.body["properties"]?.object
         else { return nil }
         let title = (names == nil ? "title" : names?.title).flatMap { properties[$0]?.string }
         let body = (names == nil ? "body" : names?.body).flatMap { properties[$0]?.string }
-        guard title != nil || body != nil else { return nil }
-        return KeptText(title: title, body: body)
+        let text = textFields(names)
+        let others = properties.members.filter { !text.contains($0.key) }.map { member in
+            KeptText.Property(
+                name: names?.labels[member.key] ?? member.key, value: member.value.string ?? member.value.description)
+        }
+        guard title != nil || body != nil || !others.isEmpty else { return nil }
+        return KeptText(title: title, body: body, properties: others)
     }
 }
 

@@ -58,6 +58,32 @@ struct MarfaChangesTests {
         #expect(!MarfaChanges.canSendAgain(nil))
     }
 
+    /// A property change refused after its control closed carries its value, so Copy Text gives it back, and is named by
+    /// its property.
+    @Test func aRefusedExactUpdateOfAPropertyKeepsItsValueAndIsNamedByIt() async throws {
+        var item = Fixtures.item("a", title: "Trip")
+        item.properties["place"] = .string("Lisbon")
+        let fake = Fixtures.fake([item])
+        let refusal = Refusal(reason: "version_conflict", message: "The item has changed.")
+        fake.verdict = { _ in .refused(refusal) }
+        let version = try #require(try await fake.copy.items.get("a")).version
+        _ = try await fake.copy.items.updateAsRead(
+            "a", Edit(properties: ["place": .string("Porto")], baseVersion: version, exact: true))
+        _ = try await fake.copy.queue.drain()
+        let keeper = RecordingKeeper(copy: fake.copy)
+        let held = try await MarfaChanges(
+            copy: fake.copy, keeper: keeper, sync: SyncStatus(copy: fake.copy, keeper: keeper)
+        )
+        .heldChanges()
+        let change = try #require(held.first)
+        #expect(change.standing == .refused)
+        #expect(change.what != Words.changeText.string)
+        #expect(change.what.localizedCaseInsensitiveContains("place"))
+        let copied = try #require(change.text?.combined)
+        #expect(copied.contains("Porto"))
+        #expect(!copied.contains("Trip"))
+    }
+
     @Test func eachKindIsNamedByAWord() {
         #expect(MarfaChanges.what(of: write("w", .createItem)) == Words.changeNew.string)
         #expect(MarfaChanges.what(of: write("w", .addTag)) == Words.changeTag.string)
