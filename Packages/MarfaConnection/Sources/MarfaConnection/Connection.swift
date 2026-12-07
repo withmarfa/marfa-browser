@@ -475,10 +475,15 @@ public final class Connection {
             let host = address.host() ?? address.absoluteString
             state = .failed(Words.connectionDifferentMarfa(host))
             await driver.close()
-        } else if description.name != remembered.name {
+            return
+        }
+        if description.name != remembered.name {
             try? stores.remember(.init(id: remembered.id, name: description.name), at: address)
             state = .open(Instance(id: instance.id, name: description.name, address: address), driver)
         }
+        // The driver sends only after a write made through it, so a queue left by an earlier run waits until the next
+        // write. It goes now, and only now: the queue is this Marfa's, not one for whatever answered at the address.
+        await driver.sendNow()
     }
 }
 

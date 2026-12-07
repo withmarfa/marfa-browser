@@ -34,6 +34,7 @@ private final class Calls: Sendable {
 
     func services(
         openCopy failure: (any Error)? = nil,
+        opening fake: FakeCopy? = nil,
         setBudget: (@Sendable (WorkingCopy, FileBudget) async throws -> Void)? = nil
     ) -> Connection.Services {
         Connection.Services(
@@ -44,7 +45,7 @@ private final class Calls: Sendable {
             openCopy: { [self] store, _ in
                 if let failure { throw failure }
                 stores.withLock { $0.append(store) }
-                return WorkingCopy.fake().copy
+                return fake?.copy ?? WorkingCopy.fake().copy
             },
             setBudget: setBudget ?? { [self] _, budget in budgets.withLock { $0.append(budget) } })
     }
@@ -96,6 +97,13 @@ private final class HeldBudgets: Sendable {
         }
         waiting?.resume()
     }
+}
+
+/// The IDs of the writes a drain offered a copy.
+private final class Offered: Sendable {
+    private let ids = Mutex<[String]>([])
+    var all: [String] { ids.withLock { $0 } }
+    func add(_ id: String) { ids.withLock { $0.append(id) } }
 }
 
 /// How many times a stand-in was called.
@@ -378,6 +386,68 @@ struct OpeningOfflineTests {
         await connection.settled()
 
         #expect(calls.describeCount == 1)
+        await connection.close()
+    }
+
+    /// A copy holding one write that an earlier run queued and never sent, and the IDs of the writes a drain offers it.
+    private func copyWithQueuedWrite() async throws -> (FakeCopy, Offered) {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "Before", version: 1)])
+        let offered = Offered()
+        fake.verdict = { write in
+            offered.add(write.id)
+            return .accepted
+        }
+        _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("typed")], baseVersion: 1))
+        return (fake, offered)
+    }
+
+    @Test func aQueueLeftByAnEarlierRunIsSentOnceTheMarfaIsConfirmedAsTheRememberedOne() async throws {
+        let stores = temporaryRoot()
+        await openOnce(stores)
+        let (fake, offered) = try await copyWithQueuedWrite()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores, services: Calls().services(opening: fake))
+
+        await connection.open()
+        await connection.settled()
+
+        #expect(offered.all.count == 1)
+        let queue = try await fake.copy.queue.all()
+        #expect(queue.map(\.verdict) == [.accepted])
+        await connection.close()
+    }
+
+    @Test func aQueueLeftByAnEarlierRunGoesToNoMarfaThatIsNotTheRememberedOne() async throws {
+        let stores = temporaryRoot()
+        await openOnce(stores)
+        let (fake, offered) = try await copyWithQueuedWrite()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores,
+            services: Calls(instanceID: otherInstance).services(opening: fake))
+
+        await connection.open()
+        await connection.settled()
+
+        guard case .failed = connection.state else {
+            Issue.record("The connection is \(connection.state), not failed.")
+            return
+        }
+        #expect(offered.all.isEmpty)
+    }
+
+    @Test func aQueueLeftByAnEarlierRunWaitsWhileTheMarfaCannotConfirmWhoItIs() async throws {
+        let stores = temporaryRoot()
+        await openOnce(stores)
+        let (fake, offered) = try await copyWithQueuedWrite()
+        let calls = Calls()
+        calls.answers(.failure(offline))
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores, services: calls.services(opening: fake))
+
+        await connection.open()
+        await connection.settled()
+
+        #expect(offered.all.isEmpty)
         await connection.close()
     }
 
