@@ -261,7 +261,7 @@ public enum Radius {
     public static let field: CGFloat = 7
     /// A list row, a card's preview, advice and a tip.
     public static let row: CGFloat = 8
-    /// A sheet, a settings group and notices.
+    /// The least a sheet's corner takes (it follows the window's corners), a settings group and notices.
     public static let surface: CGFloat = 10
     /// The panel and popovers.
     public static let float: CGFloat = 12
