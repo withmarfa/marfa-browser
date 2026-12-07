@@ -50,7 +50,8 @@ a dependency between two feature packages. When a package needs something from a
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
   item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and
   panel make. `MarfaShellBackend` implements it.
-- `UnsavedText`: the app-wide list of text fields that write Marfa data.
+- `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is
+  quitting, which any field that asks before its window closes reads.
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
   Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.
 - `AccountControl`: what the Account settings read and do: the Marfa signed in to, its permissions and unsent
@@ -125,8 +126,22 @@ a dependency between two feature packages. When a package needs something from a
   offers Show in Finder. It never says the text is still in the editor, since the editor has gone. A report moves to
   another window, or to an alert of its own, when the window that shows it closes, so it is never lost. That window may
   be minimised, on another Space or hidden, so a report counts as read only when the person dismisses it with one of its
-  buttons: until then it is registered with `UnsavedText`, and a quit, a sign-out or closing the Marfa asks and lists
-  it. Once it is read, the next quit does not ask again; text that could not go to a file never counts as kept.
+  buttons, or chooses Quit Anyway in a quit's alert that listed it: until then it is registered with `UnsavedText`, and
+  a quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does not ask again; text
+  that could not go to a file never counts as kept.
+- **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
+  refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
+  `.dialogPreventsAppTermination(false)`, and the command list `.presentationPreventsAppTermination(false)`. A quit ends
+  such a dialog without running a button, as a dismissal does. A report's alert is only hidden
+  (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and shows again when the quit stops
+  (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete progress sheet still refuse a quit:
+  closing them unregisters their fields without saving, or leaves a delete under way. SwiftUI shows a window's
+  `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
+  so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
+  calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply
+  could not run. Quit Anyway calls `UnsavedText.wentAhead()`, so no window asks again on the way out; Don't Quit calls
+  `quitStopped()`. A quit from the Dock or a logout comes as an Apple Event, not the menu command, so a window's dialog
+  can still come first there.
 - A window whose editor holds text not acknowledged asks before it closes, with SwiftUI's `dismissalConfirmationDialog`
   (`EditorSession.closeQuestion`). The view takes the question once for each render and gives the same question to the
   message and to Close, so Close acknowledges only what the message named. The message names only files that hold the
@@ -135,7 +150,7 @@ a dependency between two feature packages. When a package needs something from a
   Cancel keeps the window open. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the
   close. That is safe: when it is stale, such as text refused after that render, the close goes ahead and the report
   after the close tells the person. On macOS the dialog also shows when code dismisses the window, not only when the
-  person closes it.
+  person closes it. It asks nothing while `UnsavedText.quitting` is set, since the quit's alert asks instead.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes

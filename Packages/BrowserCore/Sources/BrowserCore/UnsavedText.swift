@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// What one text field did when asked to save.
 public enum FlushOutcome: Hashable, Sendable {
@@ -38,7 +39,11 @@ public struct FlushReport: Hashable, Sendable {
 ///
 /// Every text field that writes to Marfa registers when it appears and unregisters when it goes. A field that is
 /// missing from this list loses its text on quit, so a field never writes without registering.
+///
+/// It also says whether the app is quitting, so a window does not ask its own question on closing while the quit's
+/// alert asks about every field instead.
 @MainActor
+@Observable
 public final class UnsavedText {
     /// Saves one field's text now, and says what became of it.
     public typealias Flush = @MainActor @Sendable () async -> FlushOutcome
@@ -52,10 +57,16 @@ public final class UnsavedText {
         var name: String
         var flush: Flush
         var wentAhead: (@MainActor () -> Void)?
+        var quitStopped: (@MainActor () -> Void)?
     }
 
-    private var entries: [UUID: Entry] = [:]
-    private let timeout: Duration
+    /// Whether the app's own Quit command is quitting, until the person chooses Don't Quit or the quit stops.
+    ///
+    /// A window that asks before it closes reads it, and asks nothing while it is set.
+    public private(set) var quitting = false
+
+    @ObservationIgnored private var entries: [UUID: Entry] = [:]
+    @ObservationIgnored private let timeout: Duration
 
     /// How long a quit or a disconnect waits for a field, or for a sign-out, before it goes on without the answer.
     public static let patience: Duration = .seconds(15)
@@ -70,12 +81,15 @@ public final class UnsavedText {
 
     /// Adds a field. `name` says which field it is, for the words shown if it cannot keep its text.
     ///
-    /// - Parameter wentAhead: Runs when the person reads a flush's failures and goes ahead anyway (``wentAhead()``).
+    /// - Parameters:
+    ///   - wentAhead: Runs when the person reads a flush's failures and goes ahead anyway (``wentAhead()``).
+    ///   - quitStopped: Runs when a quit does not happen (``quitStopped()``).
     public func register(
-        _ name: String, flush: @escaping Flush, wentAhead: (@MainActor () -> Void)? = nil
+        _ name: String, flush: @escaping Flush, wentAhead: (@MainActor () -> Void)? = nil,
+        quitStopped: (@MainActor () -> Void)? = nil
     ) -> Registration {
         let registration = Registration(id: UUID())
-        entries[registration.id] = Entry(name: name, flush: flush, wentAhead: wentAhead)
+        entries[registration.id] = Entry(name: name, flush: flush, wentAhead: wentAhead, quitStopped: quitStopped)
         return registration
     }
 
@@ -87,6 +101,19 @@ public final class UnsavedText {
     /// The person read the failures of the last flush and chose to go ahead anyway, such as with Quit Anyway.
     public func wentAhead() {
         for entry in entries.values { entry.wentAhead?() }
+    }
+
+    /// The app's own Quit command starts a quit.
+    public func quitStarted() {
+        quitting = true
+    }
+
+    /// A quit did not happen: the person chose Don't Quit, or something stopped it before it asked.
+    ///
+    /// Calling it when no quit is under way still tells each field, which does nothing a second time.
+    public func quitStopped() {
+        quitting = false
+        for entry in entries.values { entry.quitStopped?() }
     }
 
     /// Removes a field.

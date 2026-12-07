@@ -1,3 +1,4 @@
+import AppKit
 import AppSettings
 import BrowserCore
 import BrowserShell
@@ -211,6 +212,17 @@ final class AppRoot {
     func signOut() async {
         guard let connection else { return }
         if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) { composed = nil }
+    }
+
+    /// Quits, from the app's own Quit command, so the delegate flushes the text fields and asks before any window does.
+    ///
+    /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
+    /// Setting `quitting` first keeps that dialog away. `terminate(_:)` is called here, in the menu's action: from a
+    /// main-actor task, the delegate's reply could never run. It returns only when the app did not quit.
+    func quit() {
+        unsavedText.quitStarted()
+        NSApp.terminate(nil)
+        unsavedText.quitStopped()
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.

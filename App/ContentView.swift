@@ -66,6 +66,8 @@ struct SignOutDialog: ViewModifier {
             } message: { question in
                 Text(question.message)
             }
+            // A quit answers Stay Signed In here, as its flush would, rather than being refused without a word.
+            .dialogPreventsAppTermination(false)
             .alert(
                 prompt.notice?.title ?? "",
                 isPresented: Binding(

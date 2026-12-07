@@ -106,6 +106,32 @@ struct UnsavedTextTests {
 
         #expect(asked.names == ["title"])
     }
+
+    @Test func aQuitThatStopsClearsTheFlagAndTellsTheFieldsStillRegistered() {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        _ = unsaved.register(
+            "report", flush: { .failed(reason: "Unread.") }, quitStopped: { asked.names.append("report") })
+        let gone = unsaved.register("gone", flush: { .kept }, quitStopped: { asked.names.append("gone") })
+        unsaved.unregister(gone)
+        #expect(!unsaved.quitting)
+
+        unsaved.quitStarted()
+        #expect(unsaved.quitting)
+        unsaved.quitStopped()
+
+        #expect(!unsaved.quitting)
+        #expect(asked.names == ["report"])
+    }
+
+    @Test func goingAheadLeavesTheQuitUnderWay() {
+        let unsaved = UnsavedText()
+        unsaved.quitStarted()
+
+        unsaved.wentAhead()
+
+        #expect(unsaved.quitting, "The app is quitting: no window asks on its way out.")
+    }
 }
 
 struct CommandTests {

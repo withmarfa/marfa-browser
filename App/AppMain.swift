@@ -37,6 +37,10 @@ struct AppMain: App {
             ShellCommands(
                 catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides),
                 closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } })
+            CommandGroup(replacing: .appTermination) {
+                Button("Quit \(Self.appName)") { root.quit() }
+                    .keyboardShortcut("q")
+            }
         }
         WindowGroup(for: ItemWindowValue.self) { $value in
             Group {
@@ -62,6 +66,14 @@ struct AppMain: App {
     }
 }
 
+extension AppMain {
+    /// The name the menu bar shows for the app.
+    fileprivate static var appName: String {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        return name ?? ProcessInfo.processInfo.processName
+    }
+}
+
 /// Holds the app back from quitting until every text field has saved.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's text fields, set when the first window appears.
@@ -73,7 +85,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else { return .terminateNow }
         Task { @MainActor in
             let report = await signOuts.flush(unsavedText)
-            application.reply(toApplicationShouldTerminate: report.canProceed || Self.confirmQuit(report))
+            let quits = report.canProceed || Self.confirmQuit(report)
+            if !quits {
+                unsavedText.quitStopped()
+            } else if !report.canProceed {
+                unsavedText.wentAhead()
+            }
+            application.reply(toApplicationShouldTerminate: quits)
         }
         return .terminateLater
     }

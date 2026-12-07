@@ -17,7 +17,7 @@ struct EditorPane: View {
     var body: some View {
         Group {
             if let model = slot.editor {
-                EditorContent(model: model, preferences: preferences)
+                EditorContent(model: model, preferences: preferences, unsavedText: unsavedText)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -37,11 +37,15 @@ struct EditorPane: View {
 private struct EditorContent: View {
     @Bindable var model: EditorModel
     let preferences: AppPreferences
+    let unsavedText: UnsavedText
 
     var body: some View {
         let session = model.session
         // One question for the dialog's message and its Close, so Close acknowledges only what the message named.
         let question = session.closeQuestion
+        // SwiftUI asks this at the start of a quit, before the app's delegate, and a Close there would quit with no
+        // flush. The app's Quit command sets `quitting` first, so the quit's alert asks instead.
+        let asksOnClose = question != nil && !unsavedText.quitting
         VStack(spacing: 0) {
             notices
             switch session.phase {
@@ -67,17 +71,6 @@ private struct EditorContent: View {
             }
         }
         .task { await watchForeground() }
-        .dismissalConfirmationDialog(
-            Text("Close Without Saving to This Item?", bundle: .module),
-            shouldPresent: question != nil
-        ) {
-            Button(String(localized: "Close", bundle: .module), role: .destructive) {
-                if let question { session.closeConfirmed(question) }
-            }
-            Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
-        } message: {
-            Text(verbatim: question?.message ?? "")
-        }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
             isPresented: Binding(get: { !model.linkChoices.isEmpty }, set: { if !$0 { model.linkChoices = [] } })
@@ -89,6 +82,19 @@ private struct EditorContent: View {
             }
         } message: {
             Text("More than one item has that name.", bundle: .module)
+        }
+        // A quit ends the choice as a dismissal does, and opens nothing.
+        .dialogPreventsAppTermination(false)
+        .dismissalConfirmationDialog(
+            Text("Close Without Saving to This Item?", bundle: .module),
+            shouldPresent: asksOnClose
+        ) {
+            Button(String(localized: "Close", bundle: .module), role: .destructive) {
+                if let question { session.closeConfirmed(question) }
+            }
+            Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
+        } message: {
+            Text(verbatim: question?.message ?? "")
         }
     }
 

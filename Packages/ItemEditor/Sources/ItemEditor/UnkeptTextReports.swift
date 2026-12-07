@@ -37,15 +37,25 @@ public struct UnkeptTextReport: Identifiable, Hashable, Sendable {
 /// each to an alert of its own when no window is open, so a report is never lost with a window.
 ///
 /// The window may be minimised, on another Space or hidden, so a report counts as read only once the person dismisses
-/// it. Until then it is registered with `UnsavedText` and every flush fails with it, so a quit or a sign-out asks and
-/// lists it.
+/// it, or reads it in a quit's alert and chooses Quit Anyway. Until then it is registered with `UnsavedText` and every
+/// flush fails with it, so a quit or a sign-out asks and lists it.
+///
+/// A quit takes the report's alert away without reading it (``hideForQuit(_:)``), so the quit's alert can ask instead.
+/// When the quit does not happen, the report shows again.
 @MainActor
 @Observable
 public final class UnkeptTextReports {
     /// The reports not yet read, the one showing first.
     public private(set) var waiting: [UnkeptTextReport] = []
-    /// The report showing in the window that ``holder`` names.
+    /// The first report not yet read, which the window that ``holder`` names shows unless a quit took it away.
     public var current: UnkeptTextReport? { waiting.first }
+    /// The report a quit took away, until the quit stops.
+    public private(set) var hiddenByQuit: UUID?
+    /// The report the window that ``holder`` names shows now.
+    public var shown: UnkeptTextReport? {
+        guard let current, current.id != hiddenByQuit else { return nil }
+        return current
+    }
     /// The window that shows the reports: the one that held them when they came, otherwise the window active last.
     /// `nil` when no window is open.
     public var holder: UUID? { pinned ?? windows.last }
@@ -92,8 +102,12 @@ public final class UnkeptTextReports {
                 FlushReport.Failure(
                     name: String(localized: "\($0.name) in “\(report.item)”", bundle: .module), reason: $0.reason)
             }
-        registrations[report.id] = failures.map { failure in
-            unsavedText.register(failure.name) { .failed(reason: failure.reason) }
+        let id = report.id
+        registrations[id] = failures.map { failure in
+            unsavedText.register(
+                failure.name, flush: { .failed(reason: failure.reason) },
+                wentAhead: { [weak self] in self?.read(id) },
+                quitStopped: { [weak self] in self?.showAgain() })
         }
     }
 
@@ -106,9 +120,30 @@ public final class UnkeptTextReports {
     /// A dismissal meant for another report does nothing.
     public func dismiss(_ id: UUID) {
         guard current?.id == id else { return }
-        waiting.removeFirst()
+        read(id)
+    }
+
+    /// Clears the report `id` wherever it waits: the person read it, in its alert or in a quit's.
+    private func read(_ id: UUID) {
+        guard waiting.contains(where: { $0.id == id }) else { return }
+        waiting.removeAll { $0.id == id }
         release(id)
+        if hiddenByQuit == id { hiddenByQuit = nil }
         if waiting.isEmpty { pinned = nil }
+    }
+
+    /// A quit took away the alert of the report showing, without the person reading it.
+    ///
+    /// The report stays waiting and registered, so the quit's alert lists it. A call for a report no longer showing,
+    /// such as one a button has just dismissed, does nothing.
+    public func hideForQuit(_ id: UUID) {
+        guard shown?.id == id else { return }
+        hiddenByQuit = id
+    }
+
+    /// Shows again the report a quit took away, once the quit has stopped.
+    public func showAgain() {
+        hiddenByQuit = nil
     }
 
     /// A window appeared, which makes it the window active last.
@@ -123,11 +158,12 @@ public final class UnkeptTextReports {
 
     /// A window closed.
     ///
-    /// The reports it showed move to the window active last, or to alerts of their own.
+    /// The reports it showed move to the window active last, or to alerts of their own, and show there.
     public func windowClosed(_ id: UUID) {
         windows.removeAll { $0 == id }
         guard id == pinned else { return }
         pinned = nil
+        hiddenByQuit = nil
         let moving = waiting
         waiting = []
         for report in moving { tell(report) }
@@ -164,12 +200,15 @@ private struct UnkeptTextAlert: ViewModifier {
     @Environment(\.appearsActive) private var appearsActive
 
     func body(content: Content) -> some View {
-        let shown = reports.holder == window ? reports.current : nil
+        let shown = reports.holder == window ? reports.shown : nil
         content
             .alert(
                 shown?.title ?? "",
-                // Only a button reads the report: a window that goes away moves it instead (`windowClosed`).
-                isPresented: Binding(get: { shown != nil }, set: { _ in }),
+                // Only a button reads the report. A quit sets this false after taking the alert away; after a button
+                // the report has gone already, and hiding it does nothing.
+                isPresented: Binding(
+                    get: { shown != nil },
+                    set: { if !$0, let shown { reports.hideForQuit(shown.id) } }),
                 presenting: shown
             ) { report in
                 Button(String(localized: "OK", bundle: .module)) { reports.dismiss(report.id) }
@@ -182,6 +221,8 @@ private struct UnkeptTextAlert: ViewModifier {
             } message: { report in
                 Text(report.message)
             }
+            // With two buttons the alert would refuse a quit without a word. It lets the quit's alert ask instead.
+            .dialogPreventsAppTermination(false)
             .onAppear { reports.windowAppeared(window) }
             .onChange(of: appearsActive) { _, active in
                 if active { reports.windowActivated(window) }

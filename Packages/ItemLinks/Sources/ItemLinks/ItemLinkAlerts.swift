@@ -36,5 +36,7 @@ private struct ItemLinkAlerts: ViewModifier {
             } message: { pending in
                 Text(verbatim: Words.makeDefaultMessage(otherApp: pending.otherApp))
             }
+            // A quit ends the offer as Not Now does, rather than being refused without a word.
+            .dialogPreventsAppTermination(false)
     }
 }
