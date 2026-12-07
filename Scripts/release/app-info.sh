@@ -4,7 +4,8 @@
 #   source Scripts/release/app-info.sh
 #
 # Sets APP_PRODUCT (PRODUCT_NAME, which names the app bundle, the project and the scheme), APP_DISPLAY_NAME and
-# APP_BUNDLE_ID. Run on its own, it prints them as KEY=value lines.
+# APP_BUNDLE_ID, and APP_DOWNLOAD_NAME (the display name with hyphens for spaces, which names the disk image, so that a
+# download reads the same everywhere: GitHub turns a space in a file name into a dot). Run on its own, it prints them as KEY=value lines.
 
 _app_info_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -21,7 +22,9 @@ _app_info_read() {
 APP_PRODUCT=$(_app_info_read PRODUCT_NAME)
 APP_DISPLAY_NAME=$(_app_info_read APP_DISPLAY_NAME)
 APP_BUNDLE_ID=$(_app_info_read PRODUCT_BUNDLE_IDENTIFIER)
+APP_DOWNLOAD_NAME=${APP_DISPLAY_NAME//[[:space:]]/-}
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  printf 'APP_PRODUCT=%s\nAPP_DISPLAY_NAME=%s\nAPP_BUNDLE_ID=%s\n' "$APP_PRODUCT" "$APP_DISPLAY_NAME" "$APP_BUNDLE_ID"
+  printf 'APP_PRODUCT=%s\nAPP_DISPLAY_NAME=%s\nAPP_BUNDLE_ID=%s\nAPP_DOWNLOAD_NAME=%s\n' \
+    "$APP_PRODUCT" "$APP_DISPLAY_NAME" "$APP_BUNDLE_ID" "$APP_DOWNLOAD_NAME"
 fi
