@@ -5,6 +5,7 @@ import SwiftUI
 import Testing
 
 import enum Marfa.ItemState
+import enum Marfa.JSONValue
 import enum Marfa.Tier
 
 @testable import BrowserShell
@@ -259,6 +260,9 @@ final class RenderBackend: ShellBackend {
     func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? { nil }
+    func setProperty(_ name: String, to value: JSONValue?, of itemID: String, readAt version: Int64) async
+        -> PropertyWrite
+    { .saved }
     func transcriptItem(of recordingID: String) async throws -> String? { nil }
     func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage {
         MessagePage(messages: [])

@@ -1,0 +1,355 @@
+import BrowserCore
+import BrowserDesign
+import Foundation
+import Marfa
+import Testing
+
+@testable import BrowserShell
+
+@MainActor
+struct PropertyEditTests {
+    @MainActor private struct Rig {
+        let backend = FakeBackend()
+        let unsaved = UnsavedText()
+        let model: PropertyEditModel
+        let saved = Counter()
+
+        init() {
+            model = PropertyEditModel(
+                editing: backend, unsaved: unsaved, calendar: .init(identifier: .gregorian),
+                locale: Locale(identifier: "en_GB"))
+        }
+
+        func open(
+            _ name: String = "place", kind: PropertyKind = .text, required: Bool = false, value: JSONValue? = .string("Lisbon"),
+            version: Int64 = 3, item: String = "a"
+        ) async {
+            let saved = saved
+            await model.begin(
+                itemID: item, name: name, label: name.capitalized,
+                field: PropertyField(name: name, kind: kind, required: required), value: value, version: version,
+                words: { $0?.string }, saved: { saved.count += 1 })
+        }
+    }
+
+    @MainActor final class Counter {
+        var count = 0
+    }
+
+    @Test func aChangedValueIsWrittenAtTheVersionOpenedAndTheControlCloses() async {
+        let rig = Rig()
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.count == 1)
+        #expect(rig.backend.propertiesSet.first?.name == "place")
+        #expect(rig.backend.propertiesSet.first?.value == .string("Porto"))
+        #expect(rig.backend.propertiesSet.first?.version == 3)
+        #expect(rig.model.draft == nil)
+        #expect(rig.saved.count == 1)
+    }
+
+    @Test func aControlLeftAsItStartedWritesNothing() async {
+        let rig = Rig()
+        await rig.open()
+        #expect(await rig.model.commit() == .nothingToSave)
+        #expect(rig.backend.propertiesSet.isEmpty)
+        #expect(rig.model.draft == nil)
+    }
+
+    @Test func escapeKeepsNothingAndWritesNothing() async {
+        let rig = Rig()
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        rig.model.cancel()
+        #expect(rig.model.draft == nil)
+        #expect(await rig.unsaved.flushAll().canProceed)
+        #expect(rig.backend.propertiesSet.isEmpty)
+        #expect(rig.unsaved.count == 0)
+    }
+
+    @Test func aRequiredPropertyCannotBeCleared() async {
+        let rig = Rig()
+        await rig.open(required: true)
+        rig.model.set(.text("  "))
+        guard case .failed = await rig.model.commit() else {
+            Issue.record("A required property was cleared")
+            return
+        }
+        #expect(await rig.model.clear() != .kept)
+        #expect(rig.backend.propertiesSet.isEmpty)
+        #expect(rig.model.problem != nil)
+        #expect(rig.model.draft != nil)
+    }
+
+    @Test func aPropertyThatIsNotRequiredIsClearedByNothing() async {
+        let rig = Rig()
+        await rig.open()
+        #expect(await rig.model.clear() == .kept)
+        #expect(rig.backend.propertiesSet.count == 1)
+        #expect(rig.backend.propertiesSet.first?.value == nil)
+    }
+
+    @Test func aNewerVersionIsNotOverwrittenAndTheNewValueIsSaid() async {
+        let rig = Rig()
+        rig.backend.propertyAnswer = .newer(value: .string("Faro"), version: 6)
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        guard case .failed(let reason) = await rig.model.commit() else {
+            Issue.record("A newer version was written over")
+            return
+        }
+        #expect(reason.contains("Faro"))
+        #expect(rig.model.problem == reason)
+        #expect(rig.model.draft?.entry == .text("Porto"))
+        #expect(rig.model.draft?.version == 6)
+        // Choosing to replace it writes at the version now held.
+        rig.backend.propertyAnswer = .saved
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.last?.version == 6)
+    }
+
+    @Test func aFailedSaveKeepsWhatWasTypedAndSaysWhy() async {
+        let rig = Rig()
+        rig.backend.propertyAnswer = .refused(reason: "The Marfa cannot be reached.")
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        guard case .failed = await rig.model.commit() else {
+            Issue.record("A refused save was reported as kept")
+            return
+        }
+        #expect(rig.model.draft?.entry == .text("Porto"))
+        #expect(rig.model.problem?.contains("The Marfa cannot be reached.") == true)
+        #expect(rig.saved.count == 0)
+    }
+
+    @Test func aValueThatIsNotOfTheKindIsRefusedBeforeAnythingIsSent() async {
+        let rig = Rig()
+        await rig.open("pages", kind: .number(isWhole: true), value: .integer(10))
+        rig.model.set(.text("many"))
+        guard case .failed = await rig.model.commit() else {
+            Issue.record("Words were taken for a number")
+            return
+        }
+        #expect(rig.backend.propertiesSet.isEmpty)
+        #expect(rig.model.draft?.entry == .text("many"))
+    }
+
+    @Test func aQuitOrCloseSavesWhatIsOpen() async {
+        let rig = Rig()
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        #expect(rig.unsaved.count == 1)
+        let report = await rig.unsaved.flushAll()
+        #expect(report.canProceed)
+        #expect(rig.backend.propertiesSet.first?.value == .string("Porto"))
+        #expect(rig.unsaved.count == 0)
+    }
+
+    @Test func aQuitIsHeldBackWhenTheValueCannotBeSaved() async {
+        let rig = Rig()
+        rig.backend.propertyAnswer = .refused(reason: "No.")
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        let report = await rig.unsaved.flushAll()
+        #expect(!report.canProceed)
+        #expect(report.failures.first?.name == "Place")
+        #expect(rig.model.draft?.entry == .text("Porto"))
+    }
+
+    @Test func openingAnotherPropertySavesTheOpenOne() async {
+        let rig = Rig()
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        await rig.open("author", value: .string("Ana"))
+        #expect(rig.backend.propertiesSet.first?.name == "place")
+        #expect(rig.model.draft?.name == "author")
+        #expect(rig.unsaved.count == 1)
+    }
+
+    @Test func anotherPropertyDoesNotOpenWhileTheOpenOneCannotBeSaved() async {
+        let rig = Rig()
+        rig.backend.propertyAnswer = .refused(reason: "No.")
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        await rig.open("author", value: .string("Ana"))
+        #expect(rig.model.draft?.name == "place")
+    }
+
+    @Test func aSwitchWritesABoolean() async {
+        let rig = Rig()
+        await rig.open("indoors", kind: .boolean, value: .bool(false))
+        rig.model.set(.flag(true))
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.first?.value == .bool(true))
+    }
+
+    @Test func aChoiceWritesItsWord() async {
+        let rig = Rig()
+        let choices = [PropertyChoice(value: "low"), PropertyChoice(value: "high")]
+        await rig.open("priority", kind: .choice(choices), value: .string("low"))
+        rig.model.set(.text("high"))
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.first?.value == .string("high"))
+    }
+}
+
+@MainActor
+struct PropertyRowsTests {
+    private let locale = Locale(identifier: "en_GB")
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar
+    }
+
+    @Test func anEditableFieldShowsEvenWithNoValue() {
+        let fields = [PropertyField(name: "place", kind: .text), PropertyField(name: "priority", kind: .text)]
+        let rows = ItemProperties.rows(
+            for: ["core.task"], properties: ["place": .string("Lisbon")], fields: fields, calendar: calendar,
+            locale: locale)
+        let place = rows.first { $0.name == "place" }
+        let priority = rows.first { $0.name == "priority" }
+        #expect(place?.text == "Lisbon")
+        #expect(priority?.text == nil)
+        #expect(priority?.field != nil)
+    }
+
+    @Test func aFieldWithNeitherAValueNorAWayToChangeItIsLeftOut() {
+        let rows = ItemProperties.rows(
+            for: ["core.task"], properties: [:], fields: [PropertyField(name: "place", kind: .text)],
+            calendar: calendar, locale: locale)
+        #expect(rows.map(\.name) == ["place"])
+    }
+
+    @Test func aListOfEntriesIsShownAndNotChanged() {
+        let emails: JSONValue = .array([.object(["value": .string("a@b.co"), "label": .string("work")])])
+        let rows = ItemProperties.rows(
+            for: ["core.entity"], properties: ["emails": emails], fields: [], calendar: calendar, locale: locale)
+        #expect(rows.first?.text == "a@b.co")
+        #expect(rows.first?.note == "work")
+        #expect(rows.first?.field == nil)
+    }
+}
+
+@MainActor
+struct TagPickerTests {
+    private func model(
+        have: [String] = [], use: [TagUse] = [], answer: String? = nil, log: Log = Log()
+    ) -> TagPickerModel {
+        TagPickerModel(have: have, use: use, setTag: { tag, on in
+            log.calls.append("\(on ? "+" : "-")\(tag)")
+            return answer
+        })
+    }
+
+    @MainActor final class Log {
+        var calls: [String] = []
+    }
+
+    private let use = [
+        TagUse(name: "travel", count: 61), TagUse(name: "reading", count: 44), TagUse(name: "lisbon-2027", count: 23),
+        TagUse(name: ItemDetail.favouriteTag, count: 9),
+    ]
+
+    private func names(_ model: TagPickerModel) -> [String] {
+        model.rows.compactMap { row in
+            if case .tag(let name, _, _) = row.kind { name } else { nil }
+        }
+    }
+
+    @Test func theItemsTagsComeFirstThenTheMostUsed() {
+        let model = model(have: ["lisbon-2027"], use: use)
+        #expect(names(model) == ["lisbon-2027", "travel", "reading"])
+    }
+
+    @Test func theFavouriteTagIsNeverOffered() {
+        let model = model(have: [ItemDetail.favouriteTag], use: use)
+        #expect(!names(model).contains(ItemDetail.favouriteTag))
+        model.query = ItemDetail.favouriteTag
+        #expect(model.rows.isEmpty)
+    }
+
+    @Test func typingNarrowsTheTagsAndOffersANewOne() {
+        let model = model(use: use)
+        model.query = "rea"
+        #expect(names(model) == ["reading"])
+        #expect(model.rows.last?.kind == .new(name: "rea"))
+        model.query = "reading"
+        #expect(model.rows.allSatisfy { if case .new = $0.kind { false } else { true } })
+    }
+
+    @Test func aLongListIsCutWithShowAllTags() async throws {
+        let many = (0..<20).map { TagUse(name: "tag-\($0)", count: 20 - $0) }
+        let model = model(use: many)
+        #expect(names(model).count == TagPickerModel.shownAtFirst)
+        let last = try #require(model.rows.last)
+        #expect(last.kind == .showAll)
+        await model.choose(last)
+        #expect(names(model).count == 20)
+    }
+
+    @Test func choosingATagTheItemLacksAddsIt() async {
+        let log = Log()
+        let model = model(use: use, log: log)
+        let row = TagPickerRow(id: "travel", kind: .tag(name: "travel", count: 61, mark: .off))
+        await model.choose(row)
+        #expect(log.calls == ["+travel"])
+        #expect(model.have == ["travel"])
+        #expect(model.rows.first?.kind == .tag(name: "travel", count: 62, mark: .on))
+    }
+
+    @Test func choosingATagTheItemHasTakesItOff() async {
+        let log = Log()
+        let model = model(have: ["travel"], use: use, log: log)
+        let row = TagPickerRow(id: "travel", kind: .tag(name: "travel", count: 61, mark: .on))
+        await model.choose(row)
+        #expect(log.calls == ["-travel"])
+        #expect(model.have.isEmpty)
+    }
+
+    @Test func aNewTagIsMadeAndAdded() async throws {
+        let log = Log()
+        let model = model(use: use, log: log)
+        model.query = "  azulejos "
+        let row = try #require(model.rows.last)
+        #expect(row.kind == .new(name: "azulejos"))
+        await model.choose(row)
+        #expect(log.calls == ["+azulejos"])
+        #expect(model.query == "")
+        #expect(model.have == ["azulejos"])
+    }
+
+    @Test func returnChoosesTheFirstTagTheItemLacksElseTheNewTag() async {
+        let log = Log()
+        let model = model(have: ["lisbon-2027"], use: use, log: log)
+        await model.returnKey()
+        #expect(log.calls == ["+travel"])
+        model.query = "azu"
+        await model.returnKey()
+        #expect(log.calls == ["+travel", "+azu"])
+    }
+
+    @Test func theArrowsMoveTheHighlight() {
+        let model = model(use: use)
+        #expect(model.highlighted == "travel")
+        model.move(1)
+        #expect(model.highlighted == "reading")
+        model.move(-1)
+        model.move(-1)
+        #expect(model.highlighted == "travel")
+    }
+
+    @Test func aFailedChangeIsSaidAndNothingIsShownAsDone() async {
+        let model = model(use: use, answer: "The Marfa cannot be reached.")
+        await model.choose(TagPickerRow(id: "travel", kind: .tag(name: "travel", count: 61, mark: .off)))
+        #expect(model.have.isEmpty)
+        #expect(model.problem?.contains("The Marfa cannot be reached.") == true)
+    }
+
+    @Test func aTagTooLongForMarfaIsNotOffered() {
+        let model = model(use: use)
+        model.query = String(repeating: "a", count: TagPickerModel.longestName + 1)
+        #expect(model.rows.isEmpty)
+    }
+}
