@@ -189,7 +189,10 @@ The open item follows the Editor settings, live (`EditorTextSettings`, sent with
 size and the column's width are InkKit's styling tokens on the page's root, and change only how the text is drawn.
 Check Spelling, Smart Quotes and Dashes, and Continue Lists are InkKit's input preferences, which act only on what the
 person types as they type it, never on text loaded, pasted or already in the item. WebKit's own smart quotes and dashes
-follow the Mac's keyboard settings and know nothing of Markdown, so the page controller keeps them off.
+follow the Mac's keyboard settings and know nothing of Markdown, so the page controller keeps them off. WebKit has no
+public API for this: the controller uses two undeclared setters only when the web view answers to them, and
+`EditorSettingsTests` fails when WebKit stops offering them. The choice holds for every web view in the app and is saved
+in the app's defaults.
 
 Add a field or a type to `BrowserCore` only in a pull request that says why more than one package needs it.
 
