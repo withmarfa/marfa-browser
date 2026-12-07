@@ -3,13 +3,12 @@ import Foundation
 import Marfa
 import UniformTypeIdentifiers
 
-/// The calls on items that the package's fake copy cannot make: the server's bin, a purge, a delete with its preview,
-/// and asking the server which of some items are in the Bin.
+/// The calls on items that the package's fake copy cannot make: a purge, a delete with its preview, and asking the
+/// server which of some items are in the Bin.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
 protocol ServerItems {
-    func bin(after cursor: String?, limit: Int) async throws -> BinPage
     func purge(_ id: String, version: Int64?) async throws
     func previewTrash(ids: [String]) async throws -> DeletePlan
     func trash(_ plan: DeletePlan) async throws
@@ -28,10 +27,6 @@ struct CopyServerItems: ServerItems {
 
     /// The most values the server's filter takes in one `in` condition.
     static let mostNamed = 50
-
-    func bin(after cursor: String?, limit: Int) async throws -> BinPage {
-        try await items.bin(after: cursor, limit: limit)
-    }
 
     func purge(_ id: String, version: Int64?) async throws {
         try await items.purge(id, version: version)
@@ -83,8 +78,6 @@ struct CopyServerItems: ServerItems {
 public final class MarfaShellBackend: ShellBackend {
     /// The most items one preview names, which Marfa allows.
     static let mostPreviewed = 20
-    /// The most items one page of the bin holds, which Marfa allows.
-    private static let binPage = 100
 
     /// Removes the file copies that earlier runs of the app handed to Quick Look, drags and the Share menu.
     ///
@@ -449,25 +442,37 @@ public final class MarfaShellBackend: ShellBackend {
 
     private static var inBinReason: String { Words.deleteInBin.string }
 
-    /// Reads the version of each item as the server's Bin holds it now, asking the server for the chosen items.
+    /// Checks each item the person was shown against the version the server's Bin holds it at now, asking the server
+    /// for the chosen items.
     ///
-    /// The server answers for the items named, so the Bin is never paged through, whatever its size.
-    public func purgePlan(of ids: [String]) async -> PurgePlan {
+    /// The server answers for the items named, so the Bin is never paged through, whatever its size. An item keeps the
+    /// version it was shown at, and one the Bin holds at another version is refused, so nothing changed since is asked
+    /// about.
+    public func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan {
         var seen: Set<String> = []
-        let asked = ids.filter { seen.insert($0).inserted }
+        let asked = shown.filter { seen.insert($0.id).inserted }
         let versions: [String: Int64]
         do {
-            versions = try await server.binVersions(of: asked)
+            versions = try await server.binVersions(of: asked.map(\.id))
         } catch {
             let reason = Self.reason(error)
-            return PurgePlan(items: [], refused: asked.map { .init(id: $0, reason: reason) })
+            return PurgePlan(items: [], refused: asked.map { .init(id: $0.id, reason: reason) })
         }
-        return PurgePlan(
-            items: asked.compactMap { id in versions[id].map { .init(id: id, version: $0) } },
-            refused: asked.filter { versions[$0] == nil }.map { .init(id: $0, reason: Self.notInBinReason) })
+        var items: [PurgePlan.Item] = []
+        var refused: [BatchResult.Failure] = []
+        for item in asked {
+            switch versions[item.id] {
+            case item.version: items.append(item)
+            case nil: refused.append(.init(id: item.id, reason: Self.notInBinReason))
+            default: refused.append(.init(id: item.id, reason: Self.purgeChangedReason))
+            }
+        }
+        return PurgePlan(items: items, refused: refused)
     }
 
-    /// Deletes for good each item `plan` names, at the version the person was shown.
+    /// Deletes for good each item `plan` names, at the version the person was shown, and nothing else.
+    ///
+    /// The server refuses an item that changed since it was shown, which is set apart with why while the others go.
     public func purge(_ plan: PurgePlan) async -> BatchResult {
         var failures: [BatchResult.Failure] = []
         for item in plan.items {
@@ -488,33 +493,6 @@ public final class MarfaShellBackend: ShellBackend {
 
     private static var purgeChangedReason: String {
         Words.deletePurgeChanged.string
-    }
-
-    /// Deletes everything in the server's bin for good, at the version the server gives for each item.
-    ///
-    /// The copy's own version would do only for the items the copy holds, and the Bin holds every item that was deleted,
-    /// whatever part of the Marfa the copy keeps.
-    public func emptyBin() async -> BatchResult {
-        var failures: [BatchResult.Failure] = []
-        var cursor: String?
-        repeat {
-            let page: BinPage
-            do {
-                page = try await server.bin(after: cursor, limit: Self.binPage)
-            } catch {
-                failures.append(.init(id: "", reason: Self.reason(error)))
-                break
-            }
-            for item in page.items {
-                do {
-                    try await server.purge(item.id, version: item.version)
-                } catch {
-                    failures.append(.init(id: item.id, reason: Self.reason(error)))
-                }
-            }
-            cursor = page.nextCursor
-        } while cursor != nil
-        return BatchResult(failures: failures)
     }
 
     public func createItem(type: String, tier: Tier) async throws -> String {

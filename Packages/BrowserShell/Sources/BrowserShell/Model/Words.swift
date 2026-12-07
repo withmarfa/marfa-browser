@@ -181,6 +181,12 @@ enum Words {
     }
 
     static var binEmptied: String { String(localized: "The Bin is empty.", bundle: .module) }
+    /// Why an item the Bin's list no longer shows, such as one a read pushed past the pages read, is not deleted.
+    static var notShownInBin: String {
+        String(
+            localized: "The Bin’s list doesn’t show the item anymore. Find it in the Bin and try again.",
+            bundle: .module)
+    }
 
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
@@ -197,7 +203,15 @@ enum Words {
             } else {
                 String(localized: "Delete this collection?", bundle: .module)
             }
-        case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
+        case .emptyBin:
+            if confirmation?.binHasMore != true {
+                String(localized: "Empty the Bin?", bundle: .module)
+            } else if confirmation?.ids.count == 1 {
+                String(localized: "Delete the item shown permanently?", bundle: .module)
+            } else {
+                String(
+                    localized: "Delete the \(confirmation?.ids.count ?? 0) items shown permanently?", bundle: .module)
+            }
         case .purge:
             (confirmation?.ids.count ?? 1) == 1
                 ? String(localized: "Delete this item permanently?", bundle: .module)
@@ -207,6 +221,12 @@ enum Words {
                 ? String(localized: "Delete this item?", bundle: .module)
                 : String(localized: "Delete \(confirmation?.ids.count ?? 0) items?", bundle: .module)
         }
+    }
+
+    /// The question's button, which empties the Bin only where the list shows all of it.
+    static func confirmButton(_ confirmation: ShellModel.Confirmation) -> String {
+        confirmation.kind == .emptyBin && confirmation.binHasMore
+            ? String(localized: "Delete", bundle: .module) : confirmButton(confirmation.kind)
     }
 
     static func confirmButton(_ kind: ShellModel.Confirmation.Kind) -> String {
@@ -229,7 +249,10 @@ enum Words {
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
-            String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
+            [
+                binEmptyTakes(count: confirmation.ids.count, hasMore: confirmation.binHasMore),
+                String(localized: "You can’t undo this.", bundle: .module),
+            ].joined(separator: " ")
         case .purge:
             [
                 confirmation.ids.count == 1
@@ -243,6 +266,24 @@ enum Words {
                 deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
+    /// What an empty of the Bin deletes: the items the list shows, and where the Bin holds more, that those stay.
+    static func binEmptyTakes(count: Int, hasMore: Bool) -> String {
+        switch (hasMore, count == 1) {
+        case (false, true): String(localized: "The item in the Bin is deleted permanently.", bundle: .module)
+        case (false, false):
+            String(localized: "The \(count) items in the Bin are deleted permanently.", bundle: .module)
+        case (true, true):
+            String(
+                localized: "The item shown is deleted permanently. Items the list hasn’t shown yet stay in the Bin.",
+                bundle: .module)
+        case (true, false):
+            String(
+                localized:
+                    "The \(count) items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin.",
+                bundle: .module)
         }
     }
 

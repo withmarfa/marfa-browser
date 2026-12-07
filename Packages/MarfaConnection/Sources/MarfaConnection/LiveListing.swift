@@ -51,6 +51,13 @@ public final class LiveListing: ItemListing {
         list?.item(at: index).map(details.row(for:))
     }
 
+    /// Every ID is known, so nothing is left to read.
+    public var hasMore: Bool { false }
+
+    public func version(at index: Int) -> Int64? {
+        list?.item(at: index)?.version
+    }
+
     public func prefetch(_ visible: Range<Int>) {
         list?.prefetch(visible)
     }

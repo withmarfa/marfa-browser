@@ -55,6 +55,8 @@ public final class ShellModel {
     let overview: any ItemListing
     /// The listing of the place shown, or `nil` for a place that is not a list.
     private(set) var listing: (any ItemListing)?
+    /// Whether ``listing`` reads the Marfa's own Bin rather than the copy, so a move to or from the Bin makes a new one.
+    @ObservationIgnored private var listingReadsBin = false
     /// What narrows and orders the place shown.
     private(set) var narrowing = ListNarrowing()
     var display: ListDisplay {
@@ -168,6 +170,9 @@ public final class ShellModel {
         var preview: DeletePreview?
         /// What a delete for good names, at the versions the person is shown.
         var purge: PurgePlan?
+        /// Whether the Bin holds more than the list had read when the question was asked, which an empty of the Bin
+        /// leaves where it is.
+        var binHasMore = false
         /// The name of the view or collection a delete names.
         var name = ""
     }
@@ -275,7 +280,9 @@ public final class ShellModel {
 
         let openID = navigation.openItemID
         if watcher?.itemID != openID {
-            watcher = openID.map { ItemWatcher(itemID: $0, source: services.listings) }
+            watcher = openID.map { id in
+                ItemWatcher(itemID: id, source: services.listings) { [weak self] in self?.binRow(of: id) }
+            }
             infoPanelShown = false
             panelTagPickerShown = false
         }
@@ -292,10 +299,14 @@ public final class ShellModel {
             listing = nil
             return
         }
-        if let listing {
+        let readsBin = place == .bin
+        if let listing, listingReadsBin == readsBin {
             listing.change(to: query)
         } else {
-            listing = services.listings.listing(for: query)
+            listingReadsBin = readsBin
+            listing =
+                readsBin
+                ? services.listings.listing(for: .bin, narrowedBy: query) : services.listings.listing(for: query)
         }
     }
 
@@ -471,8 +482,14 @@ public final class ShellModel {
 
     // MARK: Opening
 
+    /// Opens the item as `opening` or the person's setting says.
+    ///
+    /// An item in the Bin opens in this window, which knows the Bin's row of an item the copy does not hold.
     func open(_ id: String, as opening: ItemOpening? = nil) {
         switch opening ?? services.preferences.itemOpening {
+        case .ownWindow where place == .bin:
+            navigation.show(item: id)
+            sync()
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case .fullPane, .besideList:
@@ -720,18 +737,54 @@ public final class ShellModel {
         deleteProgress = DeleteProgress(stage: stage, done: done, total: total)
     }
 
-    /// Reads the version of each item as the Bin shows it, and asks the person first.
+    /// Checks the items at the versions the Bin's list shows them against the server, and asks the person first.
     ///
-    /// The delete for good goes at those versions, so an item that changed after the question is refused.
+    /// The delete for good goes at those versions, so an item that changed after it was shown is refused. An item the
+    /// list does not show is not in the Bin as far as the person knows, and is refused before the server is asked.
     func preparePurge(_ ids: [String]) async {
         isDeleting = true
         defer { isDeleting = false }
-        let plan = await backend.purgePlan(of: ids)
+        let shown = shownInBin(ids)
+        let unshown = ids.filter { id in !shown.contains { $0.id == id } }
+        let checked = shown.isEmpty ? PurgePlan(items: []) : await backend.purgePlan(of: shown)
+        let plan = PurgePlan(
+            items: checked.items, refused: checked.refused + unshown.map { .init(id: $0, reason: Words.notShownInBin) })
         guard !plan.items.isEmpty else {
             reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
             return
         }
         ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan))
+    }
+
+    /// Each of `ids` that the Bin's list shows, at the version it shows, in the order of `ids`.
+    ///
+    /// It reads only the rows the list has read.
+    func shownInBin(_ ids: [String]) -> [PurgePlan.Item] {
+        let wanted = Set(ids)
+        let shown = Dictionary(
+            binShown().filter { wanted.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { shown[$0] }
+    }
+
+    /// Every item the Bin's list shows, each once, at the version it shows, in the list's order.
+    ///
+    /// An empty of the Bin names exactly these, so an item that reached the Bin after the list was read stays there.
+    func binShown() -> [PurgePlan.Item] {
+        guard place == .bin, listingReadsBin, let listing else { return [] }
+        var seen: Set<String> = []
+        return (0..<listing.count).compactMap { index in
+            guard let id = listing.id(at: index), let version = listing.version(at: index),
+                seen.insert(id).inserted
+            else { return nil }
+            return PurgePlan.Item(id: id, version: version)
+        }
+    }
+
+    /// The row the Bin's list shows for `id`, for an item the copy does not hold, or `nil` where it shows none.
+    func binRow(of id: String) -> ItemRow? {
+        guard place == .bin, listingReadsBin, let listing else { return nil }
+        guard let index = (0..<listing.count).first(where: { listing.id(at: $0) == id }) else { return nil }
+        return listing.row(at: index)
     }
 
     private func reportPurge(_ result: BatchResult, on ids: [String]) {
@@ -762,8 +815,19 @@ public final class ShellModel {
             on: preview.named + preview.refused.map(\.id))
     }
 
+    /// Asks about deleting for good every item the Bin's list shows, at the versions it shows.
+    ///
+    /// Only what the list has read is named, and the question counts it. Where the Bin holds more than the list has
+    /// read, the question says those stay.
     func requestEmptyBin() {
-        ask(Confirmation(kind: .emptyBin, ids: []))
+        guard !isDeleting, !isAsking else { return }
+        let shown = binShown()
+        guard !shown.isEmpty else { return }
+        heldConfirmation = nil
+        ask(
+            Confirmation(
+                kind: .emptyBin, ids: shown.map(\.id), purge: PurgePlan(items: shown),
+                binHasMore: listing?.hasMore ?? false))
     }
 
     func confirm(_ confirmation: Confirmation) async {
@@ -785,6 +849,7 @@ public final class ShellModel {
             reportPurge(
                 BatchResult(failures: plan.refused + result.failures),
                 on: plan.items.map(\.id) + plan.refused.map(\.id))
+            await refreshBin()
         case .deleteView:
             guard let id = confirmation.ids.first else { return }
             await deleteView(id)
@@ -792,14 +857,26 @@ public final class ShellModel {
             guard let id = confirmation.ids.first else { return }
             await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
-            let result = await backend.emptyBin()
-            if let first = result.failures.first {
-                showProblem(Words.failure(first.reason, count: result.failures.count, of: nil))
-            } else {
-                showNotice(Words.binEmptied)
-            }
+            guard let plan = confirmation.purge, !isDeleting else { return }
+            isDeleting = true
+            defer { isDeleting = false }
+            let result = await backend.purge(plan)
             selection.clear()
+            await refreshBin()
+            if let first = result.failures.first {
+                showProblem(Words.failure(first.reason, count: result.failures.count, of: plan.items.count))
+            } else if listing?.count == 0, listing?.hasMore == false {
+                showNotice(Words.binEmptied)
+            } else {
+                showNotice(Words.purged(count: plan.items.count))
+            }
         }
+    }
+
+    /// Reads the Bin again after a delete for good, which the copy may not hear of.
+    private func refreshBin() async {
+        guard place == .bin, listingReadsBin else { return }
+        await listing?.refresh()
     }
 
     func newItem(type: String? = nil) async {

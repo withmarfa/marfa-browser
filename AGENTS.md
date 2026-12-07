@@ -44,7 +44,8 @@ a dependency between two feature packages. When a package needs something from a
 - `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin, a search or a
   section of Your Marfa.
 - `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
-- `ItemListing`: the protocol the shell draws a list from and the data layer implements over `LiveList`.
+- `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
+  read one at a time for a saved view, a search and the Bin, which it reads from the server.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
   item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and

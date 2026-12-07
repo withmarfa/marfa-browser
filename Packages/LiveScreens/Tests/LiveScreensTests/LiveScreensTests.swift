@@ -169,6 +169,9 @@ final class OfflineSource: ItemListingSource {
     let inner: any ItemListingSource
     init(_ inner: any ItemListingSource) { self.inner = inner }
     func listing(for query: ItemQuery) -> any ItemListing { OfflineListing(inner.listing(for: query)) }
+    func listing(for place: Place, narrowedBy query: ItemQuery) -> any ItemListing {
+        OfflineListing(inner.listing(for: place, narrowedBy: query))
+    }
 }
 
 @MainActor @Observable
@@ -183,6 +186,8 @@ final class OfflineListing: ItemListing {
     var connection: CopyConnection { .offline(.network(message: "away")) }
     func id(at index: Int) -> String? { base.id(at: index) }
     func row(at index: Int) -> ItemRow? { base.row(at: index) }
+    func version(at index: Int) -> Int64? { base.version(at: index) }
+    var hasMore: Bool { base.hasMore }
     func prefetch(_ visible: Range<Int>) { base.prefetch(visible) }
     func change(to query: ItemQuery) { base.change(to: query) }
     func refresh() async { await base.refresh() }

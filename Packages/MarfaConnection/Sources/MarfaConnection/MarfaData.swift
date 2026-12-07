@@ -62,16 +62,16 @@ public final class MarfaData: ItemListingSource {
             case .items, .none:
                 return LiveListing(copy: copy, place: place, query: query, details: details)
             case .view(let id):
-                return paged(query, rereadsOnChange: true) { [copy] _, cursor in
+                return paged(query, following: .items) { [copy] _, cursor in
                     try await Self.page(ofView: id, from: cursor, in: copy)
                 }
             case .bin:
-                return paged(query, rereadsOnChange: false, showing: Self.binError) { [copy] query, cursor in
+                return paged(query, following: .bin, showing: Self.binError) { [copy] query, cursor in
                     let page = try await copy.items.bin(type: query.filters.types?.first, after: cursor)
                     return ItemPage(items: page.items, next: page.nextCursor)
                 }
             case .search(let text, let filters):
-                return paged(query, rereadsOnChange: false) { [copy] _, _ in
+                return paged(query, following: .nothing) { [copy] _, _ in
                     let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !words.isEmpty else { return ItemPage(items: []) }
                     let hits = try await copy.search(text, filters: filters, limit: Self.searchLimit)
@@ -91,12 +91,12 @@ public final class MarfaData: ItemListingSource {
     nonisolated static let pageSize = 100
 
     private func paged(
-        _ query: ItemQuery, rereadsOnChange: Bool,
+        _ query: ItemQuery, following: PagedListing.Following,
         showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) },
         reader: @escaping PagedListing.Reader
     ) -> PagedListing {
         PagedListing(
-            copy: copy, query: query, details: details, rereadsOnChange: rereadsOnChange, showing: showing,
+            copy: copy, query: query, details: details, following: following, showing: showing,
             reader: reader)
     }
 

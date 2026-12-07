@@ -38,6 +38,15 @@ public protocol ItemListing: AnyObject, Observable {
     /// arrive.
     func row(at index: Int) -> ItemRow?
 
+    /// The version of the item at `index` as the listing read it, or `nil` before its row is read or past the end.
+    ///
+    /// A delete for good names the version the person was shown, so the server refuses an item that changed since.
+    func version(at index: Int) -> Int64?
+
+    /// Whether the list has more items than it has read: a list read a page at a time that has not reached its last
+    /// page. ``count`` then counts only the items read so far.
+    var hasMore: Bool { get }
+
     /// Tells the listing which indices are on screen, so it reads their rows ahead of the view asking.
     func prefetch(_ visible: Range<Int>)
 
@@ -53,4 +62,10 @@ public protocol ItemListing: AnyObject, Observable {
 public protocol ItemListingSource: AnyObject {
     /// A listing of the items `query` selects, which stays current until it is released.
     func listing(for query: ItemQuery) -> any ItemListing
+
+    /// A listing of what `place` is about, narrowed by `query`.
+    ///
+    /// The shell asks this for ``Place/bin``, which lists the Marfa's own Bin, read a page at a time, and not the items
+    /// the copy holds in the Bin.
+    func listing(for place: Place, narrowedBy query: ItemQuery) -> any ItemListing
 }

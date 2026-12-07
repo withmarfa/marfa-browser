@@ -386,6 +386,28 @@
         }
       }
     },
+    "Delete the %lld items shown permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the %lld items shown permanently?"
+          }
+        }
+      }
+    },
+    "Delete the item shown permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the item shown permanently?"
+          }
+        }
+      }
+    },
     "Delete this item?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1163,6 +1185,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Bin is empty."
+          }
+        }
+      }
+    },
+    "The Bin’s list doesn’t show the item anymore. Find it in the Bin and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Bin’s list doesn’t show the item anymore. Find it in the Bin and try again."
           }
         }
       }
@@ -2080,17 +2113,6 @@
         }
       }
     },
-    "Everything in the Bin is deleted permanently. You can’t undo this." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything in the Bin is deleted permanently. You can’t undo this."
-          }
-        }
-      }
-    },
     "%lld items are deleted permanently." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2736,6 +2758,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New tag"
+          }
+        }
+      }
+    },
+    "The item in the Bin is deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item in the Bin is deleted permanently."
+          }
+        }
+      }
+    },
+    "The %lld items in the Bin are deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %lld items in the Bin are deleted permanently."
+          }
+        }
+      }
+    },
+    "The item shown is deleted permanently. Items the list hasn’t shown yet stay in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item shown is deleted permanently. Items the list hasn’t shown yet stay in the Bin."
+          }
+        }
+      }
+    },
+    "The %lld items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %lld items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin."
           }
         }
       }

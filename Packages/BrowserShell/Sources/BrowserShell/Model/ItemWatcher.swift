@@ -22,9 +22,14 @@ final class ItemWatcher {
     let itemID: String
     @ObservationIgnored private let listing: (any ItemListing)?
     @ObservationIgnored private var seen: ItemRow?
+    /// The item's row as the Marfa's own Bin lists it, for an item the copy does not hold.
+    @ObservationIgnored private let binRow: @MainActor () -> ItemRow?
 
-    init(itemID: String, source: any ItemListingSource) {
+    /// - Parameter binRow: The item's row in the Bin's list, where the item was opened from it. An item the copy does
+    ///   not hold is shown in the Bin from it, rather than as gone.
+    init(itemID: String, source: any ItemListingSource, binRow: @escaping @MainActor () -> ItemRow? = { nil }) {
         self.itemID = itemID
+        self.binRow = binRow
         listing = PlaceQuery.item(withID: itemID).map { source.listing(for: $0) }
     }
 
@@ -33,11 +38,12 @@ final class ItemWatcher {
     /// A listing drops its rows when it reads again, and for a moment holds none. The page keeps its editor through
     /// that, because an editor that is taken away and made again loses the person's place in the text.
     var status: Status {
-        guard let listing else { return .missing }
+        guard let listing else { return binRow().map(Status.inBin) ?? .missing }
         if listing.count > 0, let row = listing.row(at: 0), row.id == itemID {
             seen = row
             return Self.status(of: row)
         }
+        if listing.count == 0, !listing.isLoading, let row = binRow() { return .inBin(row) }
         if listing.count > 0 || listing.isLoading { return seen.map(Self.status(of:)) ?? .loading }
         if listing.completeness == .complete || seen != nil { return .missing }
         return .loading
@@ -50,7 +56,7 @@ final class ItemWatcher {
     /// Whether the item is not on this Mac yet: its copy is still arriving and has not yet held it.
     var hasNotArrived: Bool {
         guard let listing, seen == nil else { return false }
-        return listing.count == 0 && !listing.isLoading && listing.completeness != .complete
+        return listing.count == 0 && !listing.isLoading && listing.completeness != .complete && binRow() == nil
     }
 
     /// The row of the item as last read, which the page keeps showing while it reads again.

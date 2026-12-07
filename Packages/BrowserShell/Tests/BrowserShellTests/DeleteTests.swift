@@ -114,8 +114,10 @@ struct DeleteTests {
 
     @Test func deletingForGoodAnItemTheBinNoLongerHoldsSaysSoWithoutAsking() async throws {
         let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
+        rig.model.sync()
         rig.backend.refusedOnPurgePlan = ["a": "The item is no longer in the Bin."]
         await rig.model.preparePurge(["a"])
+        #expect(rig.backend.purgePlanned == [[.init(id: "a", version: 1)]])
         #expect(rig.model.confirmation == nil)
         #expect(rig.backend.purged.isEmpty)
         #expect(rig.model.notice?.kind == .problem)
@@ -124,6 +126,7 @@ struct DeleteTests {
 
     @Test func deletingForGoodNamesTheItemsTheBinNoLongerHoldsInTheQuestion() async throws {
         let rig = Rig(world: [ItemRow.make("a", state: .trashed), ItemRow.make("b", state: .trashed)], place: .bin)
+        rig.model.sync()
         rig.backend.refusedOnPurgePlan = ["b": "The item is no longer in the Bin."]
         await rig.model.preparePurge(["a", "b"])
 

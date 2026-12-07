@@ -60,7 +60,7 @@ struct ShellWindow: View {
             Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
         ) { confirmation in
             Button(Words.cancel, role: .cancel) {}
-            Button(Words.confirmButton(confirmation.kind), role: .destructive) {
+            Button(Words.confirmButton(confirmation), role: .destructive) {
                 Task { await model.confirm(confirmation) }
             }
         } message: { confirmation in

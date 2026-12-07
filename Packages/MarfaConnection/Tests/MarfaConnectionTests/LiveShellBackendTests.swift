@@ -14,6 +14,7 @@ import Testing
 /// children as well, name items made for the test: `MARFA_LIVE_PARENT`, and its children in `MARFA_LIVE_CHILDREN`,
 /// separated by commas. Naming 19 or more other items in `MARFA_LIVE_FILLERS` runs the delete of all of them at once
 /// instead, so the children fall in a later group than their parent. Those tests delete the named items for good.
+/// The Bin test deletes for good only the items it makes, and reads the Bin only until it has seen them.
 /// `xcodebuild` passes a variable to the tests when its name starts with `TEST_RUNNER_`.
 struct Live {
     let url: URL
@@ -60,6 +61,28 @@ struct Live {
         var filters = ListFilters(states: [.active, .archived, .trashed])
         filters.filter = "id eq \"\(id)\""
         return try await server.listItems(filters).items.first
+    }
+
+    /// Each item as the window would show it in the Bin: at the version the server holds it at now.
+    func shown(_ ids: [String]) async throws -> [PurgePlan.Item] {
+        var shown: [PurgePlan.Item] = []
+        for id in ids {
+            if let item = try await serverItem(id) { shown.append(PurgePlan.Item(id: id, version: item.version)) }
+        }
+        return shown
+    }
+
+    /// Makes a note on the server directly, so no copy holds it, and gives its id.
+    func serverNote(titled title: String) async throws -> String {
+        let body: JSONValue = .object(["type": .string("core.note"), "properties": .object(["title": .string(title)])])
+        let answer = try JSONSerialization.jsonObject(with: try await send("POST", "items", body: body))
+        let item = (answer as? [String: Any])?["item"] as? [String: Any]
+        return try #require(item?["id"] as? String)
+    }
+
+    /// Moves the item to the Bin on the server directly, as another device would.
+    func serverTrash(_ id: String) async throws {
+        _ = try await send("DELETE", "items/\(id)")
     }
 
     /// Waits until the server holds the item as `condition` wants, and says whether it did before `timeout`.
@@ -169,7 +192,11 @@ struct LiveServerTests {
         if !made.isEmpty, let preview = try? await backend.deletePreview(of: made, progress: { _ in }) {
             _ = await backend.delete(preview) { _ in }
         }
-        if !made.isEmpty { _ = await backend.purge(await backend.purgePlan(of: made)) }
+        if !made.isEmpty {
+            _ = await backend.purge(await backend.purgePlan(of: (try? await live.shown(made)) ?? []))
+        }
+        // A copy still filling refuses the trash and the purge, so what is left is deleted on the server directly.
+        for id in made where (try? await live.serverItem(id)) != nil { try? await live.serverPurge(id) }
         await counting.driver.close()
         if let failure { throw failure }
     }
@@ -219,7 +246,7 @@ struct LiveServerTests {
         #expect(try await live.serverHolds(id) { $0.state == .trashed && $0.tags.contains(tag) })
         #expect(try await live.serverHolds(fileID) { $0.state == .trashed })
 
-        let plan = await backend.purgePlan(of: made)
+        let plan = await backend.purgePlan(of: try await live.shown(made))
         #expect(plan.refused.map(\.reason) == [])
         #expect(await backend.purge(plan).failures.map(\.reason) == [])
         #expect(try await live.serverItem(id) == nil)
@@ -246,7 +273,7 @@ struct LiveServerTests {
         let deleted = await backend.delete(preview) { _ in }
         #expect(deleted.failures.map(\.reason) == [])
 
-        let plan = await backend.purgePlan(of: live.children + [parent])
+        let plan = await backend.purgePlan(of: try await live.shown(live.children + [parent]))
         #expect(plan.refused.map(\.reason) == [])
         let purged = await backend.purge(plan)
         #expect(purged.failures.map(\.reason) == [])
@@ -271,7 +298,7 @@ struct LiveServerTests {
         let deleted = await backend.delete(preview) { _ in }
         #expect(deleted.failures.map(\.reason) == [])
 
-        let plan = await backend.purgePlan(of: named)
+        let plan = await backend.purgePlan(of: try await live.shown(named))
         #expect(plan.refused.map(\.reason) == [])
         let purged = await backend.purge(plan)
         #expect(purged.failures.map(\.reason) == [])
@@ -321,7 +348,11 @@ struct LiveOrganisingTests {
         if !made.isEmpty, let preview = try? await backend.deletePreview(of: made, progress: { _ in }) {
             _ = await backend.delete(preview) { _ in }
         }
-        if !made.isEmpty { _ = await backend.purge(await backend.purgePlan(of: made)) }
+        if !made.isEmpty {
+            _ = await backend.purge(await backend.purgePlan(of: (try? await live.shown(made)) ?? []))
+        }
+        // A copy still filling refuses the trash and the purge, so what is left is deleted on the server directly.
+        for id in made where (try? await live.serverItem(id)) != nil { try? await live.serverPurge(id) }
         await keeper.driver.close()
         if let failure { throw failure }
     }
@@ -509,9 +540,80 @@ struct LivePropertyTests {
         if !made.isEmpty, let preview = try? await backend.deletePreview(of: made, progress: { _ in }) {
             _ = await backend.delete(preview) { _ in }
         }
-        if !made.isEmpty { _ = await backend.purge(await backend.purgePlan(of: made)) }
+        if !made.isEmpty {
+            _ = await backend.purge(await backend.purgePlan(of: (try? await live.shown(made)) ?? []))
+        }
         for id in made where (try? await live.serverItem(id)) != nil { try? await live.serverPurge(id) }
         await counting.driver.close()
+        if let failure { throw failure }
+    }
+}
+
+/// The Bin as the window lists and empties it, against a test Marfa.
+@Suite(.enabled(if: Live.isConfigured), .serialized)
+@MainActor
+struct LiveBinTests {
+    /// Deleting for good the Bin items the list showed, at the versions shown, leaves an item binned later.
+    ///
+    /// It names only the notes it made, never the rest of the Bin. Put Back restores an item the copy does not hold.
+    /// The notes it makes are deleted for good, even when a step fails.
+    @Test func emptyingTheBinDeletesWhatWasShownAndAnItemBinnedLaterStays() async throws {
+        let live = try #require(Live())
+        let folder = try Live.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // The copy is filled with collections only, so it holds none of the notes the test makes.
+        let (copy, backend, keeper) = try await live.backend(in: folder, filling: ["core.collection"])
+        let data = MarfaData(copy: copy, keeper: keeper, server: try Server(url: live.url, key: live.key))
+        let tag = "s321-bin-\(UUID().uuidString.prefix(8).lowercased())"
+        var made: [String] = []
+        var failure: (any Error)?
+        do {
+            for name in ["first", "second"] {
+                let id = try await live.serverNote(titled: "\(tag) \(name)")
+                made.append(id)
+                try await live.serverTrash(id)
+            }
+
+            let listing = data.listing(for: .bin)
+            // The Bin lists the newest first, so the test's own items are on the first pages; it reads no further.
+            let read = try await live.eventually(timeout: .seconds(60)) { () -> [PurgePlan.Item]? in
+                if listing.isLoading { return nil }
+                let loaded = (0..<listing.count).compactMap { index -> PurgePlan.Item? in
+                    guard let id = listing.id(at: index), let version = listing.version(at: index) else { return nil }
+                    return PurgePlan.Item(id: id, version: version)
+                }
+                let own = loaded.filter { made.contains($0.id) }
+                if own.count == made.count || !listing.hasMore { return own }
+                listing.prefetch(0..<listing.count)
+                return nil
+            }
+            #expect(listing.error == nil)
+            let shown = try #require(read)
+            #expect(Set(shown.map(\.id)) == Set(made))
+            #expect(try await copy.items.get(made[0]) == nil, "The copy holds no item in the Bin.")
+
+            let late = try await live.serverNote(titled: "\(tag) late")
+            made.append(late)
+            try await live.serverTrash(late)
+
+            let plan = await backend.purgePlan(of: shown)
+            #expect(plan.refused.map(\.reason) == [])
+            #expect(Set(plan.items.map(\.id)) == Set(shown.map(\.id)))
+            #expect(!plan.items.contains { $0.id == late })
+            #expect(await backend.purge(plan).failures.map(\.reason) == [])
+            for item in shown { #expect(try await live.serverItem(item.id) == nil) }
+            #expect(try await live.serverItem(late)?.state == .trashed, "An item binned after the list was read stays.")
+
+            // Put Back, from a copy that does not hold the item, queues a restore by id that reaches the Marfa.
+            #expect(try await copy.items.get(late) == nil)
+            #expect(await backend.apply(.restore, to: [late]).isComplete)
+            _ = await keeper.sendNow()
+            #expect(try await live.serverHolds(late) { $0.state == .active })
+        } catch {
+            failure = error
+        }
+        for id in made where (try? await live.serverItem(id)) != nil { try? await live.serverPurge(id) }
+        await keeper.driver.close()
         if let failure { throw failure }
     }
 }
