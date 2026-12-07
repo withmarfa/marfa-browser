@@ -76,6 +76,30 @@ struct CommandTests {
 
 @MainActor
 struct NavigationTests {
+    @Test func beginSetsThePlaceWithNothingToGoBackTo() {
+        let hub = NavigationHub()
+        hub.begin(at: .feed)
+        #expect(hub.place == .feed)
+        #expect(!hub.canGoBack)
+    }
+
+    @Test func beginDoesNothingOnceTheHubHasMoved() {
+        let moved = NavigationHub()
+        moved.go(to: .bin)
+        moved.begin(at: .feed)
+        #expect(moved.place == .bin)
+
+        let showing = NavigationHub()
+        showing.show(item: "a")
+        showing.begin(at: .feed)
+        #expect(showing.place == .home)
+
+        let opening = NavigationHub()
+        opening.open("a")
+        opening.begin(at: .feed)
+        #expect(opening.place == .home)
+    }
+
     @Test func backAndForwardWalkThePlaces() {
         let hub = NavigationHub()
         hub.go(to: .feed)

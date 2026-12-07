@@ -520,6 +520,7 @@ struct StartPlaceTests {
             rig.preferences.setLastPlace(lost, in: "instance-a")
             await rig.model.openStartPlace()
             #expect(rig.hub.place == .home)
+            #expect(rig.preferences.lastPlace(in: "instance-a") == lost)
         }
     }
 

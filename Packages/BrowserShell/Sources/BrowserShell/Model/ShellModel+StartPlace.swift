@@ -7,14 +7,15 @@ extension ShellModel {
     /// after the person has gone somewhere, or after a link has, shows that place. The start place is the window's
     /// first, with no step of history behind it.
     func openStartPlace() async {
-        if isUnmoved {
-            var start = services.preferences.startPlace(in: instanceID)
-            if needsCatalog(start) {
-                await loadCatalog()
-                if !offers(start) { start = .home }
-            }
-            if start != .home, isUnmoved { navigation.begin(at: start) }
+        guard isUnmoved else { return rememberPlace() }
+        let start = services.preferences.startPlace(in: instanceID)
+        if needsCatalog(start) {
+            await loadCatalog()
+            // An empty or cancelled catalogue read cannot tell a gone place from one not read yet, so the place is
+            // kept for the next window and this one stays on Home.
+            guard !Task.isCancelled, offers(start) else { return }
         }
+        if start != .home, isUnmoved { navigation.begin(at: start) }
         rememberPlace()
     }
 
