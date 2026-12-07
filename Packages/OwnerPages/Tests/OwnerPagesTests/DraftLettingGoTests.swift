@@ -24,7 +24,8 @@ struct DraftLettingGoTests {
 
     private func context(_ unsaved: UnsavedText) throws -> OwnerContext {
         let url = try #require(URL(string: "http://127.0.0.1:9"))
-        return OwnerContext(server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, unsaved: unsaved)
+        return OwnerContext(
+            server: try Server(url: url, key: "mk_test"), grants: FixedGrants.everything, unsaved: unsaved)
     }
 
     private func told(_ unsaved: UnsavedText) -> () -> [UnkeptTextReport] {

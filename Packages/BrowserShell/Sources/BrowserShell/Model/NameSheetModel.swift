@@ -150,9 +150,11 @@ final class NameSheetModel {
         isShown = false
         guard let registration else { return nil }
         self.registration = nil
-        return unsaved.letGo(registration, text: { [kind, text] in
-            NameSheetKind.cleaned(text).isEmpty || !kind.isChanged(text) ? nil : NameSheetKind.cleaned(text)
-        })
+        return unsaved.letGo(
+            registration,
+            text: { [kind, text] in
+                NameSheetKind.cleaned(text).isEmpty || !kind.isChanged(text) ? nil : NameSheetKind.cleaned(text)
+            })
     }
 
     /// Saves, and closes the sheet when it is saved.
