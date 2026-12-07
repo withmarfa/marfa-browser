@@ -74,7 +74,7 @@ struct ShellWindow: View {
             Task { await model.addFiles(files) }
             return true
         }
-        .task { model.openStartPlace() }
+        .task { await model.openStartPlace() }
         .task { await model.loadCatalog() }
         .task { model.sync() }
         .task { await model.keepSidebarCounts() }

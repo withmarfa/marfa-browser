@@ -12,11 +12,15 @@ struct ChoiceGroup<Tile: View>: View {
     let name: (Int) -> String
     /// Whether the arrows choose a stop as they reach it.
     ///
-    /// A stop that opens a panel waits for Space or Return, so the arrows only move the keyboard there.
+    /// A stop that is not chosen yet waits for Space or Return, so the arrows only move the keyboard there.
     var choosesOnMove: (Int) -> Bool = { _ in true }
     /// Whether a divider stands before a stop.
     var dividesBefore: (Int) -> Bool = { _ in false }
     let choose: (Int) -> Void
+    /// What a click, Space or Return does on a stop, when that is more than ``choose``.
+    ///
+    /// A stop that opens a panel does it here, so an arrow never does.
+    var activate: ((Int) -> Void)?
     @ViewBuilder let tile: (_ index: Int, _ isSelected: Bool, _ hasKeyboard: Bool) -> Tile
 
     @FocusState private var isFocused: Bool
@@ -34,7 +38,7 @@ struct ChoiceGroup<Tile: View>: View {
                 }
                 Button {
                     cursor = index
-                    choose(index)
+                    (activate ?? choose)(index)
                 } label: {
                     tile(index, selected == index, isFocused && cursor == index)
                 }
@@ -61,7 +65,7 @@ struct ChoiceGroup<Tile: View>: View {
             if choosesOnMove(next) { choose(next) }
         }
         .onKeyPress(keys: [.space, .return]) { _ in
-            choose(cursor)
+            (activate ?? choose)(cursor)
             return .handled
         }
         .onAppear { cursor = selected ?? 0 }

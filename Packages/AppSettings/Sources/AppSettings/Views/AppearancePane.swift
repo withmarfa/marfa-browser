@@ -31,6 +31,7 @@ struct AppearancePane: View {
                 SettingsRow(title: Words.appIcon, note: Words.inTheDock) { iconTiles }
             }
         }
+        .onDisappear { colourPanel.close() }
     }
 
     /// A binding whose changes fade, as every appearance change does.
@@ -86,6 +87,13 @@ struct AppearancePane: View {
             choose: { index in
                 if index < customIndex {
                     change { preferences.windowTint = tints[index] }
+                } else if let custom = customTint {
+                    change { preferences.windowTint = .custom(custom) }
+                }
+            },
+            activate: { index in
+                if index < customIndex {
+                    change { preferences.windowTint = tints[index] }
                     return
                 }
                 if let custom = customTint { change { preferences.windowTint = .custom(custom) } }
@@ -117,6 +125,13 @@ struct AppearancePane: View {
             choosesOnMove: { $0 < customIndex || customAccent != nil },
             dividesBefore: { $0 == 1 || $0 == customIndex },
             choose: { index in
+                if index < customIndex {
+                    change { preferences.accent = accents[index] }
+                } else if let custom = customAccent {
+                    change { preferences.accent = .custom(custom) }
+                }
+            },
+            activate: { index in
                 if index < customIndex {
                     change { preferences.accent = accents[index] }
                     return

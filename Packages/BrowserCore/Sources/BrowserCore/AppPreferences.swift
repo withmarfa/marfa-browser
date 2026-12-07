@@ -169,7 +169,8 @@ public final class AppPreferences {
         public static let fileCacheLimit = "preferences.fileCacheLimit"
         public static let showFormattingBar = "preferences.showFormattingBar"
         public static let startingPlace = "preferences.startingPlace"
-        public static let lastPlace = "preferences.lastPlace"
+        /// The key of the last place shown in one Marfa, which is kept per Marfa because a place carries its identifiers.
+        public static func lastPlace(_ instanceID: String) -> String { "preferences.lastPlace.\(instanceID)" }
         public static let settingsPane = "preferences.settingsPane"
         public static let windowTint = "preferences.windowTint"
         public static let accent = "preferences.accent"
@@ -202,7 +203,6 @@ public final class AppPreferences {
         startingPlace =
             defaults.string(forKey: Key.startingPlace).flatMap(StartingPlace.init(rawValue:))
             ?? Self.defaultStartingPlace
-        lastPlace = defaults.data(forKey: Key.lastPlace).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
         settingsPane = defaults.string(forKey: Key.settingsPane)
         windowTint =
             defaults.string(forKey: Key.windowTint).flatMap(TintChoice.init(stored:)) ?? Self.defaultWindowTint
@@ -238,11 +238,15 @@ public final class AppPreferences {
         didSet { defaults.set(startingPlace.rawValue, forKey: Key.startingPlace) }
     }
 
-    /// The last place a main window showed, which Where You Left Off opens on, or `nil` before one is stored.
-    public var lastPlace: Place? {
-        didSet {
-            defaults.set(lastPlace.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.lastPlace)
-        }
+    /// The last place a main window showed in a Marfa, which Where You Left Off opens on, or `nil` before one is stored.
+    ///
+    /// A tag, a collection, a view or a type belongs to one Marfa, so each Marfa keeps its own.
+    public func lastPlace(in instanceID: String) -> Place? {
+        defaults.data(forKey: Key.lastPlace(instanceID)).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
+    }
+
+    public func setLastPlace(_ place: Place?, in instanceID: String) {
+        defaults.set(place.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.lastPlace(instanceID))
     }
 
     /// The pane the settings window was last on, by the name its package gives it, or `nil` before one is stored.
@@ -266,6 +270,8 @@ public final class AppPreferences {
         didSet { defaults.set(typeIconStyle.rawValue, forKey: Key.typeIconStyle) }
     }
 
-    /// The place a new main window opens on, from the person's choice.
-    public var startPlace: Place { startingPlace.place(lastPlace: lastPlace) }
+    /// The place a new main window of a Marfa opens on, from the person's choice.
+    public func startPlace(in instanceID: String) -> Place {
+        startingPlace.place(lastPlace: lastPlace(in: instanceID))
+    }
 }

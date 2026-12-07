@@ -14,12 +14,7 @@ struct OpenLinksRow: View {
             SettingsPopUp(title: Words.openLinksIn, selection: selection) {
                 if model.apps.isEmpty { Text(Words.noApp).tag(URL?.none) }
                 ForEach(model.apps) { app in
-                    Label {
-                        Text(app.title)
-                    } icon: {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path(percentEncoded: false)))
-                    }
-                    .tag(URL?.some(app.url))
+                    Text(app.title).tag(URL?.some(app.url))
                 }
             }
             .disabled(model.isChanging || model.apps.isEmpty)

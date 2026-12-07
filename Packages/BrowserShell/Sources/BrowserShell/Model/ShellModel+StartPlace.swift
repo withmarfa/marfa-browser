@@ -4,14 +4,41 @@ extension ShellModel {
     /// Opens a main window on the place the person chose to start with.
     ///
     /// The windows of one Marfa share their navigation, so only a window that finds it unmoved acts. A window that opens
-    /// after the person has gone somewhere, or after a link has, shows that place.
-    func openStartPlace() {
-        let hub = navigation
-        if hub.place == .home, hub.openItemID == nil, !hub.canGoBack, !hub.canGoForward {
-            let start = services.preferences.startPlace
-            if start != .home { hub.go(to: start) }
+    /// after the person has gone somewhere, or after a link has, shows that place. The start place is the window's
+    /// first, with no step of history behind it.
+    func openStartPlace() async {
+        if isUnmoved {
+            var start = services.preferences.startPlace(in: instanceID)
+            if needsCatalog(start) {
+                await loadCatalog()
+                if !offers(start) { start = .home }
+            }
+            if start != .home, isUnmoved { navigation.begin(at: start) }
         }
         rememberPlace()
+    }
+
+    private var isUnmoved: Bool {
+        let hub = navigation
+        return hub.place == .home && hub.openItemID == nil && hub.openRequest == nil && !hub.canGoBack
+            && !hub.canGoForward
+    }
+
+    private func needsCatalog(_ place: Place) -> Bool {
+        switch place {
+        case .type, .tag, .view: true
+        default: false
+        }
+    }
+
+    /// Whether this Marfa still has the type, tag or view a place names.
+    private func offers(_ place: Place) -> Bool {
+        switch place {
+        case .type(let id): types.contains { $0.id == id }
+        case .tag(let name): tags.contains { $0.name == name }
+        case .view(let id): savedViews.contains { $0.id == id }
+        default: true
+        }
     }
 
     /// Keeps the place shown, for Where You Left Off.
@@ -19,6 +46,6 @@ extension ShellModel {
     /// A search is not kept: its words belong to the moment.
     func rememberPlace() {
         if case .search = place { return }
-        services.preferences.lastPlace = place
+        services.preferences.setLastPlace(place, in: instanceID)
     }
 }

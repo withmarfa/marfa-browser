@@ -50,7 +50,7 @@ struct AppMain: App {
         Settings {
             AppSettingsView(
                 preferences: root.preferences, shortcuts: root.shortcuts, icon: root.appIcon, links: root.openLinks,
-                updates: root.updater, files: root.fileCache
+                updates: root.updater
             )
             .appearance(of: root.preferences)
         }

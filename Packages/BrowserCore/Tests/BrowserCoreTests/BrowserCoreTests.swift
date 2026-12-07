@@ -168,7 +168,7 @@ struct AppearancePreferencesTests {
         #expect(preferences.interfaceStyle == .classic)
         #expect(preferences.typeIconStyle == .colour)
         #expect(preferences.startingPlace == .home)
-        #expect(preferences.lastPlace == nil)
+        #expect(preferences.lastPlace(in: "a") == nil)
         #expect(preferences.settingsPane == nil)
     }
 
@@ -181,7 +181,7 @@ struct AppearancePreferencesTests {
         first.interfaceStyle = .glass
         first.typeIconStyle = .grey
         first.startingPlace = .whereYouLeftOff
-        first.lastPlace = .type("core.note")
+        first.setLastPlace(.type("core.note"), in: "a")
         first.settingsPane = "appearance"
         let second = AppPreferences(defaults: defaults)
         #expect(second.windowTint == first.windowTint)
@@ -189,7 +189,8 @@ struct AppearancePreferencesTests {
         #expect(second.interfaceStyle == .glass)
         #expect(second.typeIconStyle == .grey)
         #expect(second.startingPlace == .whereYouLeftOff)
-        #expect(second.lastPlace == .type("core.note"))
+        #expect(second.lastPlace(in: "a") == .type("core.note"))
+        #expect(second.lastPlace(in: "b") == nil)
         #expect(second.settingsPane == "appearance")
         second.accent = .custom(ColourValue(red: 1, green: 0, blue: 0))
         #expect(AppPreferences(defaults: defaults).accent == .custom(ColourValue(red: 1, green: 0, blue: 0)))
@@ -203,14 +204,14 @@ struct AppearancePreferencesTests {
         defaults.set("frosted", forKey: AppPreferences.Key.interfaceStyle)
         defaults.set("rainbow", forKey: AppPreferences.Key.typeIconStyle)
         defaults.set("anywhere", forKey: AppPreferences.Key.startingPlace)
-        defaults.set(Data("not a place".utf8), forKey: AppPreferences.Key.lastPlace)
+        defaults.set(Data("not a place".utf8), forKey: AppPreferences.Key.lastPlace("a"))
         let preferences = AppPreferences(defaults: defaults)
         #expect(preferences.windowTint == .sky)
         #expect(preferences.accent == .system)
         #expect(preferences.interfaceStyle == .classic)
         #expect(preferences.typeIconStyle == .colour)
         #expect(preferences.startingPlace == .home)
-        #expect(preferences.lastPlace == nil)
+        #expect(preferences.lastPlace(in: "a") == nil)
     }
 }
 

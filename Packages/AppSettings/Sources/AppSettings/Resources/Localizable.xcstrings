@@ -1,17 +1,6 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
-    "%lld GB" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld GB"
-          }
-        }
-      }
-    },
     "%@ already uses %@. If you replace it, %@ has no shortcut." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,17 +118,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a colour of your own"
-          }
-        }
-      }
-    },
-    "Clear" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
           }
         }
       }
@@ -342,28 +320,6 @@
         }
       }
     },
-    "Keep up to" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep up to"
-          }
-        }
-      }
-    },
-    "Kept on this Mac, so they open again at once." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kept on this Mac, so they open again at once."
-          }
-        }
-      }
-    },
     "Leaf" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -430,17 +386,6 @@
         }
       }
     },
-    "No Limit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Limit"
-          }
-        }
-      }
-    },
     "No app on this Mac opens Marfa links yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -496,17 +441,6 @@
         }
       }
     },
-    "Open a Marfa to see its opened files." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open a Marfa to see its opened files."
-          }
-        }
-      }
-    },
     "Open an item" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -514,17 +448,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open an item"
-          }
-        }
-      }
-    },
-    "Opened files" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opened files"
           }
         }
       }
@@ -712,17 +635,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start with"
-          }
-        }
-      }
-    },
-    "Storage" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Storage"
           }
         }
       }

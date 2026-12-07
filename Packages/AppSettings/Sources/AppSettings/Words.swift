@@ -70,14 +70,6 @@ enum Words {
     static var noLinkApps: String { String(localized: "No app on this Mac opens Marfa links yet.", bundle: .module) }
     static var noApp: String { String(localized: "None", bundle: .module) }
     static var couldNotChange: String { String(localized: "Couldn’t change it.", bundle: .module) }
-    static var storage: String { String(localized: "Storage", bundle: .module) }
-    static var openedFiles: String { String(localized: "Opened files", bundle: .module) }
-    static var openedFilesNote: String {
-        String(localized: "Kept on this Mac, so they open again at once.", bundle: .module)
-    }
-    static var openedFilesClosed: String { String(localized: "Open a Marfa to see its opened files.", bundle: .module) }
-    static var clear: String { String(localized: "Clear", bundle: .module) }
-    static var keepUpTo: String { String(localized: "Keep up to", bundle: .module) }
     static var theme: String { String(localized: "Theme", bundle: .module) }
     static var colourScheme: String { String(localized: "Colour scheme", bundle: .module) }
     static var themeAuto: String { String(localized: "Auto", bundle: .module) }
@@ -108,7 +100,6 @@ enum Words {
     static var besideList: String { String(localized: "Beside the List", bundle: .module) }
     static var fullPane: String { String(localized: "Full Pane", bundle: .module) }
     static var newWindow: String { String(localized: "New Window", bundle: .module) }
-    static var noLimit: String { String(localized: "No Limit", bundle: .module) }
 
     static func versionReady(_ version: String) -> String {
         String(localized: "Version \(version) is ready to install.", bundle: .module)
@@ -126,9 +117,6 @@ enum Words {
     }
     static func changeRefused(keeping kept: String) -> String {
         String(localized: "Couldn’t change it. Links still open in \(kept).", bundle: .module)
-    }
-    static func gigabytes(_ count: Int) -> String {
-        String(localized: "\(count) GB", bundle: .module)
     }
 
     static func menuTitle(_ menu: MenuName) -> String {

@@ -19,6 +19,16 @@ final class ColourPanel: NSObject {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    /// Closes the panel and lets go of it, so it never sends a colour to a pane that has gone.
+    func close() {
+        guard onPick != nil else { return }
+        onPick = nil
+        let panel = NSColorPanel.shared
+        panel.setTarget(nil)
+        panel.setAction(nil)
+        panel.orderOut(nil)
+    }
+
     @objc private func picked(_ panel: NSColorPanel) {
         onPick?(ColourValue(panel.color))
     }

@@ -466,50 +466,96 @@ struct StatesTests {
 
 @MainActor
 struct StartPlaceTests {
-    @Test func aNewWindowOpensOnTheStartingChoice() {
+    @Test func aNewWindowOpensOnTheStartingChoice() async {
         let rig = Rig(place: .home)
         rig.preferences.startingPlace = .items
-        rig.model.openStartPlace()
+        await rig.model.openStartPlace()
         #expect(rig.hub.place == .allItems)
     }
 
-    @Test func homeLeavesTheWindowWhereItIs() {
+    @Test func theStartPlaceLeavesNothingToGoBackTo() async {
         let rig = Rig(place: .home)
-        rig.model.openStartPlace()
+        rig.preferences.startingPlace = .items
+        await rig.model.openStartPlace()
+        #expect(!rig.hub.canGoBack)
+    }
+
+    @Test func homeLeavesTheWindowWhereItIs() async {
+        let rig = Rig(place: .home)
+        await rig.model.openStartPlace()
         #expect(rig.hub.place == .home)
         #expect(!rig.hub.canGoBack)
     }
 
-    @Test func whereYouLeftOffOpensOnTheLastPlaceShown() {
+    @Test func whereYouLeftOffOpensOnTheLastPlaceShown() async {
         let rig = Rig(place: .home)
         rig.preferences.startingPlace = .whereYouLeftOff
-        rig.preferences.lastPlace = .type("core.note")
-        rig.model.openStartPlace()
+        rig.preferences.setLastPlace(.type("core.note"), in: "instance-a")
+        await rig.model.openStartPlace()
         #expect(rig.hub.place == .type("core.note"))
     }
 
-    @Test func whereYouLeftOffWithNothingStoredOpensOnHome() {
+    @Test func whereYouLeftOffWithNothingStoredOpensOnHome() async {
         let rig = Rig(place: .home)
         rig.preferences.startingPlace = .whereYouLeftOff
-        rig.model.openStartPlace()
+        await rig.model.openStartPlace()
         #expect(rig.hub.place == .home)
     }
 
-    @Test func aWindowThatOpensAfterTheBrowserHasMovedShowsWhereItIs() {
+    @Test func whereYouLeftOffKeepsAPlaceForEachMarfa() async {
+        let defaults = UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
+        let first = Rig(place: .home, instance: "instance-a", defaults: defaults)
+        first.preferences.startingPlace = .whereYouLeftOff
+        first.hub.go(to: .tag("trips"))
+        first.model.rememberPlace()
+        let second = Rig(place: .home, instance: "instance-b", defaults: defaults)
+        await second.model.openStartPlace()
+        #expect(second.hub.place == .home)
+    }
+
+    @Test func aPlaceTheMarfaLacksOpensOnHome() async {
+        for lost in [Place.tag("gone"), .type("custom.gone"), .view("gone")] {
+            let rig = Rig(place: .home)
+            rig.preferences.startingPlace = .whereYouLeftOff
+            rig.preferences.setLastPlace(lost, in: "instance-a")
+            await rig.model.openStartPlace()
+            #expect(rig.hub.place == .home)
+        }
+    }
+
+    @Test func aTagTheMarfaHasIsOpened() async {
+        let rig = Rig(place: .home)
+        rig.backend.tagList = [TagUse(name: "trips")]
+        rig.preferences.startingPlace = .whereYouLeftOff
+        rig.preferences.setLastPlace(.tag("trips"), in: "instance-a")
+        await rig.model.openStartPlace()
+        #expect(rig.hub.place == .tag("trips"))
+    }
+
+    @Test func aWindowThatOpensAfterTheBrowserHasMovedShowsWhereItIs() async {
         let rig = Rig(place: .home)
         rig.preferences.startingPlace = .items
         rig.hub.go(to: .bin)
-        rig.model.openStartPlace()
+        await rig.model.openStartPlace()
         #expect(rig.hub.place == .bin)
+    }
+
+    @Test func aLinkWaitingAtLaunchIsLeftAlone() async {
+        let rig = Rig(place: .home)
+        rig.preferences.startingPlace = .items
+        rig.hub.open("a")
+        await rig.model.openStartPlace()
+        #expect(rig.hub.place == .home)
+        #expect(rig.hub.openRequest?.itemID == "a")
     }
 
     @Test func thePlaceShownIsKeptButASearchIsNot() {
         let rig = Rig(place: .home)
         rig.hub.go(to: .feed)
         rig.model.rememberPlace()
-        #expect(rig.preferences.lastPlace == .feed)
+        #expect(rig.preferences.lastPlace(in: "instance-a") == .feed)
         rig.hub.go(to: .search("lisbon"))
         rig.model.rememberPlace()
-        #expect(rig.preferences.lastPlace == .feed)
+        #expect(rig.preferences.lastPlace(in: "instance-a") == .feed)
     }
 }

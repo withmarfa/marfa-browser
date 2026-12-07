@@ -52,21 +52,19 @@ public struct AppSettingsView: View {
     @Bindable private var icon: AppIconStore
     private let links: OpenLinksModel
     private let updates: (any UpdateControl)?
-    private let files: FileCacheModel
     @State private var pane: SettingsPane
 
     /// - Parameters:
     ///   - updates: The updater, or `nil` in a build that has none, which then shows no update controls.
     public init(
         preferences: AppPreferences, shortcuts: ShortcutStore, icon: AppIconStore, links: OpenLinksModel,
-        updates: (any UpdateControl)?, files: FileCacheModel
+        updates: (any UpdateControl)?
     ) {
         self.preferences = preferences
         self.shortcuts = shortcuts
         self.icon = icon
         self.links = links
         self.updates = updates
-        self.files = files
         _pane = State(initialValue: SettingsPane(stored: preferences.settingsPane))
     }
 
@@ -131,15 +129,6 @@ extension ItemOpening {
         case .fullPane: Words.fullPane
         case .besideList: Words.besideList
         case .ownWindow: Words.newWindow
-        }
-    }
-}
-
-extension FileCacheLimit {
-    var title: String {
-        switch self {
-        case .unlimited: Words.noLimit
-        case .gigabytes(let count): Words.gigabytes(count)
         }
     }
 }
