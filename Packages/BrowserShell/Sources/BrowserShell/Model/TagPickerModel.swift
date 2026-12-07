@@ -5,7 +5,7 @@ import Observation
 
 /// What the tag picker offers for one item, and what choosing a row does.
 ///
-/// It searches the tags in use that the shell already holds, offering those that start with what was typed, so nothing
+/// It searches the tags in use, as the copy counts them, offering those that start with what was typed, so nothing
 /// reads a list of items. The favourite tag is left out: the star owns it.
 @MainActor
 @Observable
