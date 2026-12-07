@@ -67,6 +67,7 @@ struct NameSheetForm: View {
             foot: {
                 CommandButton(.cancel) { model.cancel() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(model.isSaving)
                 CommandButton(.main) {
                     Task { await model.submit() }
                 } label: {

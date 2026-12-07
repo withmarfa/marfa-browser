@@ -2267,6 +2267,28 @@
         }
       }
     },
+    "Delete this collection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this collection?"
+          }
+        }
+      }
+    },
+    "Delete this view?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this view?"
+          }
+        }
+      }
+    },
     "Delete the collection “%@”?" : {
       "extractionState" : "manual",
       "localizations" : {

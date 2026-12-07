@@ -187,9 +187,18 @@ enum Words {
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
         switch confirmation?.kind {
-        case .deleteView: String(localized: "Delete the view “\(confirmation?.name ?? "")”?", bundle: .module)
+        case .deleteView:
+            if let name = confirmation?.name, !name.isEmpty {
+                String(localized: "Delete the view “\(name)”?", bundle: .module)
+            } else {
+                String(localized: "Delete this view?", bundle: .module)
+            }
         case .deleteCollection:
-            String(localized: "Delete the collection “\(confirmation?.name ?? "")”?", bundle: .module)
+            if let name = confirmation?.name, !name.isEmpty {
+                String(localized: "Delete the collection “\(name)”?", bundle: .module)
+            } else {
+                String(localized: "Delete this collection?", bundle: .module)
+            }
         case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
         case .purge:
             (confirmation?.ids.count ?? 1) == 1

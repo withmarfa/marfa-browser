@@ -162,7 +162,7 @@ final class ChangeTypeModel {
     /// A change under way is waited for, and its failure stops the quit.
     private func flush() async -> FlushOutcome {
         if let saving { return await saving.value.map { .failed(reason: $0) } ?? .kept }
-        guard hasText else { return .nothingToSave }
+        guard hasText, current != nil, !selected.isEmpty, selected != current else { return .nothingToSave }
         if let missing { return .failed(reason: Words.fieldNeeded(missing.label)) }
         guard let reason = await write() else {
             finish()
