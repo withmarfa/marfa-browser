@@ -1,0 +1,44 @@
+{
+  "about": "The one list of what the page and the app say to each other. Each entry is a minimal valid body: its keys are the fields the page must send, and the Swift decoder must read the whole body. Page/test/bridge-messages.test.ts and Tests/ItemEditorTests/EditorBridgeTests.swift both read it.",
+  "host": {
+    "ready": {},
+    "error": { "message": "x" },
+    "diagnostic": { "message": "x" },
+    "hiddenText": { "text": "x" },
+    "changed": { "markdown": "x", "generation": 1 },
+    "state": {
+      "marks": ["bold"],
+      "block": { "type": "paragraph" },
+      "quoted": false,
+      "sourceMode": false,
+      "inTable": false,
+      "canUndo": false,
+      "canRedo": false,
+      "generation": 1,
+      "formats": {},
+      "tables": {}
+    },
+    "openLink": { "href": "https://example.com" },
+    "openItemLink": { "item": "x", "raw": "[[x]]", "target": "x" },
+    "copy": { "text": "x" }
+  },
+  "items": {
+    "suggest": { "query": "x", "item": "x" },
+    "resolve": { "item": "x", "links": [{ "raw": "[[x]]", "target": "x" }] }
+  },
+  "pageFunctions": [
+    "load",
+    "reload",
+    "markdown",
+    "flush",
+    "format",
+    "focus",
+    "blurText",
+    "setHostActive",
+    "normalizeLinkAddress",
+    "undo",
+    "redo",
+    "setItem",
+    "linksChanged"
+  ]
+}

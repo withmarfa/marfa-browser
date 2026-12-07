@@ -22,7 +22,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
-| `Packages/ItemEditor/` | The editor for an item's title and text, and the web page resource folder the editor loads. |
+| `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
 | `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
@@ -50,7 +50,8 @@ a dependency between two feature packages. When a package needs something from a
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
   item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and
   panel make. `MarfaShellBackend` implements it.
-- `UnsavedText`: the app-wide list of text fields that write Marfa data.
+- `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is
+  quitting, which any field that asks before its window closes reads.
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
   Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.
 - `AccountControl`: what the Account settings read and do: the Marfa signed in to, its permissions and unsent
@@ -59,6 +60,110 @@ a dependency between two feature packages. When a package needs something from a
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
+
+### The editor
+
+`ItemEditor` reads and saves one item only through `ItemDocument`, and registers its title field and its body each with
+`UnsavedText`. Any new text field that writes Marfa data registers too. The rules that keep a person's text:
+
+- Text is held byte for byte. An item opened and left alone is never saved, and two texts that differ only in how a
+  character is composed are different texts.
+- A save sends only the part that changed, based on the version that part was read at. Every `SaveOutcome` has a visible
+  result: text that is held or refused stays in the editor and in a file (`TextRescue`) and the person can copy it or try
+  again.
+- A change made elsewhere to the open item never replaces unsaved typing, and one item open in two windows saves through
+  the Marfa's own merge, never over the other window's text.
+- A link is read by the core where it stands (`AuthoredLink.context`), because `\|` in a table cell is the table's bar.
+  Reading where the links stand runs off the main actor, because a long body takes long enough to stall the window.
+- Each report from the page carries the number of the showing it was typed into, and the session remembers the version
+  each recent showing was based on. Text the page reports from a showing it has since replaced is saved on that
+  showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the newer text.
+- `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
+  save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
+  answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
+  takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
+  conflict.
+- A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
+  `SaveSettlement`. Queued text counts as kept. An answer that comes after the editor of the item closed reaches no
+  editor: a refusal then is left in the working copy's queue, and the app does not yet show it
+  (withmarfa/marfa-browser#14).
+- The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
+  not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
+- An item in the Bin has nothing to edit, so the item page shows no editor for an item opened there
+  (`ItemPageView.showsEditor`). An item moved to the Bin while its editor is open keeps that editor, which holds what
+  was typed and says it can't be saved, as for an item deleted elsewhere. When the item is put back, the editor saves
+  that text to it, lets its file go and takes the notice down.
+- Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
+  that editor's earlier file for the field, and that file is removed once the field's text is saved. A notice names the
+  file that holds its text now, never one that was removed.
+- **Text not kept has one rule.** `EditorSession.unkeptText` is the one list of text the Marfa does not hold: each
+  piece has its field, its text, why it is not kept (`reason`, which never says where the text is) and the file that
+  holds it byte for byte as it is now, if one does. The close dialog, every flush and the report after a close read
+  this list. A piece is acknowledged only when the person answers something that named it and its file: Close in the
+  dialog (only the pieces that dialog showed, `CloseQuestion`), Quit Anyway (`UnsavedText.wentAhead()`, which reaches
+  `EditorSession.quitConfirmed()`, for the pieces the quit's flush named), OK or Show in Finder on a report, or Dismiss
+  on the notice that names it. A notice that only shows acknowledges nothing. Text that changes, or goes to a new file,
+  after it was acknowledged needs a new answer, and text in no file is never acknowledged. `hasTextNotKept` is true
+  while some piece is not acknowledged. While the editor shows, a flush the person sees fails for every piece not
+  acknowledged, naming the item, the field, the reason and the file, so after Don't Quit the next quit asks again. That
+  flush counts as having told the person, so a session that stops afterwards does not report the same text again, but
+  it is not an acknowledgement.
+- Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent, then reports at once
+  what it could not save, as a window close does (`EditorSlot.show` closes the editor). Flushing one field never
+  cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
+  already holds is still saved. Text that could not be saved goes to a file, and a field whose text the person has
+  neither acknowledged nor been told of stays registered with `UnsavedText` after its editor goes, until a flush whose
+  report the person sees names it. So does text that leaving puts in a file, such as text held for a copy or a late
+  report the Marfa refuses, since the notice that names the file closes with the editor. A stopped session sends
+  nothing: it no longer hears of newer versions, so a save from it could write over text saved since. A move to another
+  item that is cancelled while the editor leaves makes no editor, and closes none that a newer move made.
+- Every window close goes ahead, and never waits for a save: SwiftUI cannot make a close wait for async work. When the
+  editor's pane goes, such as when its window closes, the editor saves as it does when leaving an item
+  (`EditorModel.close()`), and the save finishes after the window has gone. Text that cannot be saved goes to a file,
+  and the person is told at once: `EditorSession.reportAfterClosing()` flushes the fields it left registered as a report
+  the person sees, and `UnkeptTextReports` shows the report in the window active last (a browser window or an item
+  window), or in an alert of its own when no window is open. The alert names the item, the field, why and the file, and
+  offers Show in Finder. It never says the text is still in the editor, since the editor has gone. A report moves to
+  another window, or to an alert of its own, when the window that shows it closes, so it is never lost. That window may
+  be minimised, on another Space or hidden, so a report counts as read only when the person dismisses it with one of its
+  buttons, or chooses Quit Anyway in a quit's alert that listed it: until then it is registered with `UnsavedText`, and
+  a quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does not ask again; text
+  that could not go to a file never counts as kept.
+- **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
+  refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
+  `.dialogPreventsAppTermination(false)`, and the command list `.presentationPreventsAppTermination(false)`. A quit ends
+  such a dialog without running a button, as a dismissal does. A report's alert is only hidden
+  (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and shows again when the quit stops
+  (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete progress sheet still refuse a quit:
+  closing them unregisters their fields without saving, or leaves a delete under way. SwiftUI shows a window's
+  `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
+  so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
+  calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply
+  could not run. Quit Anyway calls `UnsavedText.wentAhead()`, so no window asks again on the way out; Don't Quit calls
+  `quitStopped()`. A quit from the Dock or a logout comes as an Apple Event, not the menu command, so a window's dialog
+  can still come first there.
+- A window whose editor holds text not acknowledged asks before it closes, with SwiftUI's `dismissalConfirmationDialog`
+  (`EditorSession.closeQuestion`). The view takes the question once for each render and gives the same question to the
+  message and to Close, so Close acknowledges only what the message named. The message names only files that hold the
+  text byte for byte as it is now; text in no such file is said to go to a file when the window closes, and the report
+  then names it. Anything that changed or went to a new file while the dialog was up is reported after the close.
+  Cancel keeps the window open. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the
+  close. That is safe: when it is stale, such as text refused after that render, the close goes ahead and the report
+  after the close tells the person. On macOS the dialog also shows when code dismisses the window, not only when the
+  person closes it. It asks nothing while `UnsavedText.quitting` is set, since the quit's alert asks instead.
+- Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
+  the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
+  of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
+  nothing but the fields the copy keeps.
+- After a save is kept as a copy, text typed since goes to a file, never to the item on the version the copy was made
+  from, until the person opens the copy or shows the item's text. A save queued before the copy follows it to the copy;
+  when it lands on the item instead, the item holds that text, so saving goes on to the item and the notice says so.
+
+The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
+in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install
+--frozen-lockfile && pnpm test && pnpm build` in `Page/` and commit the built file: CI builds it again and fails when the
+committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app say to each other, and
+both sides test against it.
 
 Add a field or a type to `BrowserCore` only in a pull request that says why more than one package needs it.
 
@@ -95,8 +200,9 @@ These protect a person's text. Every change is held to them.
 - **An item's Markdown is held byte for byte** and is never rewritten unless the person edits it. Do not normalize line
   endings, trim whitespace, change the Unicode form or re-serialize the text on read, display, copy or save.
 - **Every text field that writes Marfa data registers with `UnsavedText`** when it appears and unregisters when it goes.
-  The app flushes the list before it quits, before a window closes and before it signs out, and stops if a field cannot
-  keep its text. A text field that does not register loses its text on quit.
+  The app flushes the list before it quits and before it signs out, and stops if a field cannot keep its text. A window
+  close goes ahead: its fields save as they go, and the person is told at once of text that could not be saved. A text
+  field that does not register loses its text on quit.
 - **Lists read pages through `ItemListing`.** A list holds the IDs and reads the rows on screen and a margin around them.
   Nothing reads a whole list to count it, filter it or find an item.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
@@ -199,8 +305,9 @@ Do not launch the app from an agent session: it opens a window.
 
 ## CI
 
-`ci.yml` has four jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift` and
-`Lint workflows and scripts` run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
+`ci.yml` has five jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift`,
+`Lint workflows and scripts` and `Check the editor page` (which builds the editor page again and compares it with the
+committed file) run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
 once, and the runner is slow, so the job stays lean: 70 minutes at most). It builds the package code and the app once, in
 one derived data folder, and the packages' tests run from that build. It builds Release only for the ad hoc archive below.
 It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data.
@@ -236,7 +343,8 @@ Developer ID profile). The workflow fetches that profile with the notary key. Ne
 Hold every change to these. A violation is a defect, not a preference.
 
 - A change loses a person's text: a text field that does not register with `UnsavedText`, a save that discards its text on
-  failure, or a quit, close or sign-out that does not flush first.
+  failure, a quit or sign-out that does not flush first, or a close that does not save its fields as they go and tell
+  the person at once of text that could not be saved.
 - A change rewrites an item's Markdown bytes it was not asked to edit, such as by normalizing, trimming or re-encoding.
 - A change reads a whole list, or counts or filters in memory what the package can ask for a page at a time.
 - A change adds a singleton, a global store, a sync driver of its own or a second path to the server.

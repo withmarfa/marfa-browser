@@ -2,6 +2,7 @@ import AppKit
 import AuthenticationServices
 import BrowserCore
 import BrowserShell
+import ItemEditor
 import Marfa
 import MarfaConnection
 import SwiftUI
@@ -28,6 +29,7 @@ struct ContentView: View {
         .background(BrowserWindowMarker(windows: root.browserWindows))
         .onAppear { root.browserWindows.open = { openWindow(id: BrowserWindows.sceneID) } }
         .modifier(SignOutDialog(prompt: root.signOutPrompt))
+        .unkeptTextReports(root.editorReports)
     }
 }
 
@@ -64,6 +66,8 @@ struct SignOutDialog: ViewModifier {
             } message: { question in
                 Text(question.message)
             }
+            // A quit answers Stay Signed In here, as its flush would, rather than being refused without a word.
+            .dialogPreventsAppTermination(false)
             .alert(
                 prompt.notice?.title ?? "",
                 isPresented: Binding(

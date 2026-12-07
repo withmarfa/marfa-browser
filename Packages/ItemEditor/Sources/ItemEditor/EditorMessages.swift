@@ -1,0 +1,151 @@
+import Foundation
+
+/// A `[[link]]` as the page posts it.
+struct PageLink: Hashable, Sendable {
+    var raw: String
+    var target: String
+
+    init(raw: String, target: String) {
+        self.raw = raw
+        self.target = target
+    }
+
+    init?(page body: [String: Any]) {
+        guard let raw = body["raw"] as? String, let target = body["target"] as? String else { return nil }
+        self.raw = raw
+        self.target = target
+    }
+}
+
+/// What sits under the caret, for the formatting bar.
+struct CaretState: Hashable, Sendable {
+    enum Block: Hashable, Sendable {
+        case paragraph
+        case heading(Int)
+        case codeBlock
+        case bulletList
+        case orderedList
+        case taskList
+
+        init?(_ value: Any?) {
+            guard let dictionary = value as? [String: Any], let type = dictionary["type"] as? String else { return nil }
+            switch type {
+            case "paragraph": self = .paragraph
+            case "heading":
+                guard let level = dictionary["level"] as? Int else { return nil }
+                self = .heading(level)
+            case "codeBlock": self = .codeBlock
+            case "bulletList": self = .bulletList
+            case "orderedList": self = .orderedList
+            case "taskList": self = .taskList
+            default: return nil
+            }
+        }
+    }
+
+    var marks: Set<String> = []
+    var block = Block.paragraph
+    var quoted = false
+    var inTable = false
+    var sourceMode = false
+    var canUndo = false
+    var canRedo = false
+    var generation = -1
+    /// For each command the page names, whether it can run where the caret is.
+    var formats: [String: Bool] = [:]
+}
+
+/// What the page tells the app, decoded from the JSON it posts to the `host` message handler.
+///
+/// `Page/bridge-messages.json` lists every message with a minimal valid body, and a test decodes each.
+enum EditorMessage: Equatable, Sendable {
+    case ready
+    case error(String)
+    case diagnostic(String)
+    /// An input reached folded text and the page dropped it. The text is what the person typed or pasted.
+    case hiddenText(String)
+    case changed(String, generation: Int)
+    case state(CaretState)
+    case openLink(String)
+    case openItemLink(item: String, link: PageLink)
+    case copy(String)
+
+    init?(body: Any) {
+        guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
+        switch type {
+        case "ready":
+            self = .ready
+        case "error", "diagnostic":
+            guard let message = dictionary["message"] as? String else { return nil }
+            self = type == "error" ? .error(message) : .diagnostic(message)
+        case "hiddenText":
+            guard let text = dictionary["text"] as? String else { return nil }
+            self = .hiddenText(text)
+        case "changed":
+            guard let markdown = dictionary["markdown"] as? String, let generation = dictionary["generation"] as? Int
+            else { return nil }
+            self = .changed(markdown, generation: generation)
+        case "state":
+            guard let block = CaretState.Block(dictionary["block"]) else { return nil }
+            self = .state(
+                CaretState(
+                    marks: Set(dictionary["marks"] as? [String] ?? []), block: block,
+                    quoted: dictionary["quoted"] as? Bool ?? false, inTable: dictionary["inTable"] as? Bool ?? false,
+                    sourceMode: dictionary["sourceMode"] as? Bool ?? false,
+                    canUndo: dictionary["canUndo"] as? Bool ?? false, canRedo: dictionary["canRedo"] as? Bool ?? false,
+                    generation: dictionary["generation"] as? Int ?? -1,
+                    formats: dictionary["formats"] as? [String: Bool] ?? [:]))
+        case "openLink":
+            guard let href = dictionary["href"] as? String else { return nil }
+            self = .openLink(href)
+        case "openItemLink":
+            guard let item = dictionary["item"] as? String, !item.isEmpty, let link = PageLink(page: dictionary)
+            else { return nil }
+            self = .openItemLink(item: item, link: link)
+        case "copy":
+            guard let text = dictionary["text"] as? String else { return nil }
+            self = .copy(text)
+        default:
+            return nil
+        }
+    }
+
+    /// The text of a `changed` message that did not decode, as when its generation is missing, so it can be kept.
+    static func unreadableChange(_ body: Any) -> String? {
+        guard let dictionary = body as? [String: Any], dictionary["type"] as? String == "changed" else { return nil }
+        return dictionary["markdown"] as? String
+    }
+}
+
+/// What the page asks of the app's items, through the `items` message handler.
+enum ItemRequest: Equatable, Sendable {
+    /// Titles that answer what was typed after `[[`.
+    case suggest(String, item: String)
+    /// What each link of an item names.
+    case resolve(item: String, links: [PageLink])
+
+    init?(body: Any) {
+        guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String,
+            let item = dictionary["item"] as? String
+        else { return nil }
+        switch type {
+        case "suggest":
+            guard let query = dictionary["query"] as? String else { return nil }
+            self = .suggest(query, item: item)
+        case "resolve":
+            guard let links = dictionary["links"] as? [[String: Any]] else { return nil }
+            let decoded = links.compactMap(PageLink.init(page:))
+            guard decoded.count == links.count else { return nil }
+            self = .resolve(item: item, links: decoded)
+        default:
+            return nil
+        }
+    }
+}
+
+/// The functions the page defines on `window.editor`, which the app calls. `Page/bridge-messages.json` lists the same
+/// names, and a test holds the two together.
+enum EditorPageFunction: String, CaseIterable, Sendable {
+    case load, reload, markdown, flush, format, focus, blurText, setHostActive, normalizeLinkAddress, undo, redo
+    case setItem, linksChanged
+}

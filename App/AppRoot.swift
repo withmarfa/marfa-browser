@@ -1,3 +1,4 @@
+import AppKit
 import AppSettings
 import BrowserCore
 import BrowserShell
@@ -32,10 +33,14 @@ final class AppRoot {
     let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
     /// Runs the sign-out, and stops one that is asking before a quit or a disconnect saves the text fields.
     @ObservationIgnored private(set) lazy var signOuts = SignOutRunner(prompt: signOutPrompt)
+    /// The reports of text an editor could not save as its window closed.
+    ///
+    /// The window active last shows each at once, or an alert of its own when no window is open. A report not yet read
+    /// makes a quit or a sign-out ask.
+    let editorReports: UnkeptTextReports
 
-    /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
-    /// window or signs out.
-    let unsavedText = UnsavedText()
+    /// Every text field that writes Marfa data registers here, and the app flushes them before it quits or signs out.
+    let unsavedText: UnsavedText
     let navigation = NavigationHub()
     /// The browser windows that are open, and how to open one.
     let browserWindows = BrowserWindows()
@@ -70,6 +75,9 @@ final class AppRoot {
         defaults: UserDefaults = .standard
     ) {
         self.defaults = defaults
+        let unsavedText = UnsavedText()
+        self.unsavedText = unsavedText
+        editorReports = UnkeptTextReports(unsavedText: unsavedText)
         bundleIdentifier = bundle.bundleIdentifier ?? "app"
         keychainAccessGroup = bundle.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
         preferences = AppPreferences(defaults: defaults)
@@ -162,11 +170,17 @@ final class AppRoot {
         let documents = data.documents
         let unsavedText = unsavedText
         let shortcuts = shortcuts
+        let (preferences, navigation, editorReports) = (preferences, navigation, editorReports)
+        let editorLinks = WorkingCopyLinks(copy: copy)
         let services = BrowserServices(
             listings: data, documents: documents, unsavedText: unsavedText, navigation: navigation,
             preferences: preferences, commands: commands,
             panes: PaneProviders(
-                editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsavedText) },
+                editor: {
+                    ItemEditor.pane(
+                        for: $0, documents: documents, unsavedText: unsavedText, preferences: preferences,
+                        navigation: navigation, links: editorLinks, reports: editorReports)
+                },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
@@ -198,6 +212,41 @@ final class AppRoot {
     func signOut() async {
         guard let connection else { return }
         if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) { composed = nil }
+    }
+
+    /// Quits, from the app's own Quit command, so the delegate flushes the text fields and asks before any window does.
+    ///
+    /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
+    /// Setting `quitting` first keeps that dialog away, once the editor has drawn again with it.
+    ///
+    /// The quit is decided before `terminate(_:)`, in a task of its own, so nothing waits inside the job that asked: a
+    /// Command-Q in the editor's page arrives inside WebKit's handling of a message, where the page's answer to the
+    /// flush can never come. And `terminate(_:)` is called only to quit: after Don't Quit, AppKit's wait for the
+    /// delegate's later reply never ended, and it took every quit after it.
+    ///
+    /// `terminate(_:)` runs from a timer set once the run loop is about to wait, after the windows have drawn with
+    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a window's dialog.
+    /// A quit asked for while one is under way does nothing.
+    func quit(_ delegate: AppDelegate) {
+        guard unsavedText.quitStarted() else { return }
+        let unsavedText = unsavedText
+        Task {
+            guard await delegate.decideQuit() else { return }
+            delegate.quitDecided = true
+            let drawn = CFRunLoopObserverCreateWithHandler(
+                nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max
+            ) { _, _ in
+                let terminate = Timer(timeInterval: 0, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        NSApp.terminate(nil)
+                        delegate.quitDecided = false
+                        unsavedText.quitStopped()
+                    }
+                }
+                RunLoop.main.add(terminate, forMode: .common)
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), drawn, .commonModes)
+        }
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.

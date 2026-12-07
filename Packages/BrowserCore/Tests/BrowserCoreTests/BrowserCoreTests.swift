@@ -58,6 +58,116 @@ struct UnsavedTextTests {
         #expect(asked.names.isEmpty)
         #expect(unsaved.count == 0)
     }
+
+    @Test func aFlushOfSomeFieldsAsksOnlyThose() async {
+        let unsaved = UnsavedText(timeout: .milliseconds(200))
+        let asked = Asked()
+        let title = unsaved.register("title") {
+            asked.names.append("title")
+            return .kept
+        }
+        let body = unsaved.register("body") {
+            asked.names.append("body")
+            return .failed(reason: "The disk is full.")
+        }
+        let gone = unsaved.register("gone") { .kept }
+        unsaved.unregister(gone)
+        _ = unsaved.register("other window") {
+            asked.names.append("other window")
+            return .kept
+        }
+
+        let report = await unsaved.flush([title, body, gone])
+
+        #expect(Set(asked.names) == ["title", "body"])
+        #expect(report.failures == [.init(name: "body", reason: "The disk is full.")])
+        #expect(await unsaved.flush([]).canProceed)
+    }
+
+    @Test func aFieldRenamedSinceItRegisteredIsReportedByItsNewName() async {
+        let unsaved = UnsavedText()
+        let field = unsaved.register("Text in “Plan”") { .failed(reason: "The disk is full.") }
+
+        unsaved.rename(field, to: "Text in “Plan for Monday”")
+
+        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan for Monday”"])
+    }
+
+    @Test func goingAheadAnywayTellsEveryFieldStillRegistered() async {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        _ = unsaved.register(
+            "title", flush: { .failed(reason: "Refused.") }, wentAhead: { asked.names.append("title") })
+        let gone = unsaved.register("gone", flush: { .kept }, wentAhead: { asked.names.append("gone") })
+        _ = unsaved.register("plain") { .kept }
+        unsaved.unregister(gone)
+
+        unsaved.wentAhead()
+
+        #expect(asked.names == ["title"])
+    }
+
+    @Test func aQuitThatStopsClearsTheFlagAndTellsTheFieldsStillRegistered() {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        _ = unsaved.register(
+            "report", flush: { .failed(reason: "Unread.") }, quitStopped: { asked.names.append("report") })
+        let gone = unsaved.register("gone", flush: { .kept }, quitStopped: { asked.names.append("gone") })
+        unsaved.unregister(gone)
+        #expect(!unsaved.quitting)
+
+        unsaved.quitStarted()
+        #expect(unsaved.quitting)
+        unsaved.quitStopped()
+
+        #expect(!unsaved.quitting)
+        #expect(asked.names == ["report"])
+    }
+
+    @Test func aQuitAskedForWhileOneIsUnderWayStartsNothing() {
+        let unsaved = UnsavedText()
+
+        #expect(unsaved.quitStarted())
+        #expect(!unsaved.quitStarted(), "A second Command-Q never starts a second quit.")
+        #expect(unsaved.quitting)
+
+        unsaved.quitStopped()
+        #expect(unsaved.quitStarted(), "After Don't Quit, the next quit starts.")
+    }
+
+    @Test func onlyAFailureThatAnsweredInTimeIsToldItReachedTheReport() async throws {
+        let unsaved = UnsavedText(timeout: .milliseconds(100))
+        let asked = Asked()
+        _ = unsaved.register(
+            "fast", flush: { .failed(reason: "Refused.") }, reported: { asked.names.append("fast") })
+        _ = unsaved.register(
+            "late",
+            flush: {
+                try? await Task.sleep(for: .milliseconds(300))
+                return .failed(reason: "Refused.")
+            }, reported: { asked.names.append("late") })
+        _ = unsaved.register("kept", flush: { .kept }, reported: { asked.names.append("kept") })
+
+        let report = await unsaved.flushAll()
+
+        #expect(
+            report.failures == [
+                .init(name: "fast", reason: "Refused."),
+                .init(name: "late", reason: "It did not finish saving in time."),
+            ])
+        #expect(asked.names == ["fast"])
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(asked.names == ["fast"], "The late answer never reached the report the person reads.")
+    }
+
+    @Test func goingAheadLeavesTheQuitUnderWay() {
+        let unsaved = UnsavedText()
+        unsaved.quitStarted()
+
+        unsaved.wentAhead()
+
+        #expect(unsaved.quitting, "The app is quitting: no window asks on its way out.")
+    }
 }
 
 struct CommandTests {

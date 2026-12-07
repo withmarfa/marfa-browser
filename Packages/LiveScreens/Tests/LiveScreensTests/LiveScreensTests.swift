@@ -110,11 +110,16 @@ struct World {
         preferences.itemOpening = opening
         let documents = data.documents
         let unsaved = UnsavedText()
+        let navigation = NavigationHub(place: place)
         let services = BrowserServices(
             listings: source ?? data, documents: documents, unsavedText: unsaved,
-            navigation: NavigationHub(place: place), preferences: preferences,
+            navigation: navigation, preferences: preferences,
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
-            panes: PaneProviders(editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsaved) }),
+            panes: PaneProviders(editor: {
+                ItemEditor.pane(
+                    for: $0, documents: documents, unsavedText: unsaved, preferences: preferences,
+                    navigation: navigation)
+            }),
             instanceHost: connection.opened?.instance.address.host(), shortcut: { $0.defaultShortcut })
         return ShellModel(services: services, backend: backend, defaults: defaults)
     }

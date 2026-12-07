@@ -100,10 +100,10 @@ enum Words: String, CaseIterable, Sendable {
     case saveDead = "save.dead"
     case saveGone = "save.gone"
     case saveInBin = "save.inBin"
-    case saveKept = "save.kept"
     case saveKeptItsOwn = "save.keptItsOwn"
     case saveKeyChanging = "save.keyChanging"
     case saveNoAnswer = "save.noAnswer"
+    case saveNotHereYet = "save.notHereYet"
     case saveTooLarge = "save.tooLarge"
 
     // MARK: shell
@@ -141,7 +141,7 @@ extension Words {
         "held.stayOne", "held.titleWaiting",
         "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
         "save.blockedGrant",
-        "save.notHereYet", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
+        "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.reachedMany", "signOut.reachedOne",
         "signOut.stillSignedIn", "signOut.textNotKept",
     ]
@@ -323,16 +323,6 @@ extension Words {
             localized: LocalizedStringResource(
                 "save.blockedGrant",
                 defaultValue: "Your sign-in does not allow \(missing), so your Marfa did not accept this change.",
-                bundle: bundle))
-    }
-
-    /// Says the text is kept, so it takes the words for that.
-    static func saveNotHereYet(kept: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "save.notHereYet",
-                defaultValue:
-                    "This item is not on this Mac yet, so the change was not saved. \(kept) It can be saved once the Marfa has finished filling this Mac.",
                 bundle: bundle))
     }
 

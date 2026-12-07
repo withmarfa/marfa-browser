@@ -2,6 +2,7 @@ import AppKit
 import AppSettings
 import BrowserCore
 import BrowserShell
+import ItemEditor
 import ItemLinks
 import MarfaConnection
 import SwiftUI
@@ -36,16 +37,23 @@ struct AppMain: App {
             ShellCommands(
                 catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides),
                 closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } })
+            CommandGroup(replacing: .appTermination) {
+                Button("Quit \(Self.appName)") { root.quit(delegate) }
+                    .keyboardShortcut("q")
+            }
         }
         WindowGroup(for: ItemWindowValue.self) { $value in
-            if let value, let shell = root.shell {
-                ItemWindowView(
-                    value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
-                )
-                .appearance(of: root.preferences)
-            } else {
-                ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
+            Group {
+                if let value, let shell = root.shell {
+                    ItemWindowView(
+                        value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
+                    )
+                    .appearance(of: root.preferences)
+                } else {
+                    ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
+                }
             }
+            .unkeptTextReports(root.editorReports)
         }
         Settings {
             AppSettingsView(
@@ -58,6 +66,14 @@ struct AppMain: App {
     }
 }
 
+extension AppMain {
+    /// The name the menu bar shows for the app.
+    fileprivate static var appName: String {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        return name ?? ProcessInfo.processInfo.processName
+    }
+}
+
 /// Holds the app back from quitting until every text field has saved.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's text fields, set when the first window appears.
@@ -65,13 +81,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's sign-outs, which a quit stops before the text fields save, set when the first window appears.
     var signOuts: SignOutRunner?
 
+    /// Set while the Quit command quits, once it has flushed and the person chose to quit, so AppKit's ask quits at once.
+    var quitDecided = false
+
+    /// Asks whether to quit, for a quit from the Dock or a logout.
+    ///
+    /// The Quit command decides first (``decideQuit()``), so it quits at once.
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
-        guard let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else { return .terminateNow }
+        guard !quitDecided, let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else {
+            return .terminateNow
+        }
         Task { @MainActor in
-            let report = await signOuts.flush(unsavedText)
-            application.reply(toApplicationShouldTerminate: report.canProceed || Self.confirmQuit(report))
+            application.reply(toApplicationShouldTerminate: await decideQuit())
         }
         return .terminateLater
+    }
+
+    /// Stops the sign-outs and flushes the text fields, and when one cannot keep its text, asks whether to quit anyway.
+    ///
+    /// Don't Quit ends the quit. Quit Anyway acknowledges what the alert listed, so no window asks again.
+    func decideQuit() async -> Bool {
+        guard let unsavedText, let signOuts else { return true }
+        let report = await signOuts.flush(unsavedText)
+        let quits = report.canProceed || Self.confirmQuit(report)
+        if !quits {
+            unsavedText.quitStopped()
+        } else if !report.canProceed {
+            unsavedText.wentAhead()
+        }
+        return quits
     }
 
     /// Tells the person which text could not be kept, and asks whether to quit anyway.

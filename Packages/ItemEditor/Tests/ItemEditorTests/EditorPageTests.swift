@@ -1,0 +1,91 @@
+import Foundation
+import Testing
+import WebKit
+
+@testable import ItemEditor
+
+/// Runs the real page in a web view that is never shown, with no window and nothing on screen.
+@MainActor
+struct EditorPageTests {
+    /// Markdown of exactly `count` characters, made of headings, lists, marks, links and tables, as a long item is.
+    static func markdown(characters count: Int, structured: Bool = true) -> String {
+        var text = ""
+        var n = 0
+        while text.count < count {
+            n += 1
+            guard structured else {
+                text +=
+                    "Paragraph \(n) of plain writing, about as long as a few lines of a note. It has commas, a second sentence and a third, so that it reads like a person wrote it and not like a list of numbers. It ends here.\n\n"
+                continue
+            }
+            text +=
+                "## Section \(n)\n\nA paragraph with **bold**, *italic*, `code`, a [[Plan]] and a [site](https://example.com/\(n)).\n\n"
+            text += "- first point \(n)\n- second point\n\n| Name | Value |\n| --- | --- |\n| Plan\\|Label | \(n) |\n\n"
+        }
+        return String(text.prefix(count))
+    }
+
+    /// Waits until the page holds the text it was given and answers that it has nothing to report.
+    private func settle(_ controller: EditorPageController) async -> PageHandOver {
+        await controller.handOver()
+    }
+
+    @Test(arguments: [true, false])
+    func aBodyOfAMillionCharactersOpensAndIsLeftAlone(structured: Bool) async throws {
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(120))
+        defer { controller.teardown() }
+        var reported: [String] = []
+        var trouble: [String] = []
+        controller.handlers.changed = { text, _ in reported.append(text) }
+        controller.handlers.failed = { trouble.append($0) }
+        controller.handlers.pageLost = { trouble.append("The page process ended.") }
+
+        // The page and its engine start with a small text, so the time below is the long text's own.
+        controller.show("Start")
+        #expect(await settle(controller) == .nothing)
+
+        let body = Self.markdown(characters: 1_000_000, structured: structured)
+        #expect(body.count == 1_000_000)
+        let clock = ContinuousClock()
+        let started = clock.now
+        controller.show(body)
+        // The page says what the caret is in once it holds the new text.
+        var opened: Duration?
+        while started.duration(to: clock.now) < .seconds(120) {
+            if controller.caret.state.generation == 2 {
+                opened = started.duration(to: clock.now)
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let held = await settle(controller)
+        let elapsed = started.duration(to: clock.now)
+        print(
+            "Opening a \(structured ? "structured" : "plain") body of 1,000,000 characters: the page held it after \(String(describing: opened)); the page then confirmed it had nothing unreported after \(elapsed)."
+        )
+        #expect(opened != nil)
+
+        #expect(held == .nothing, "The page holds exactly the text it was given: there is nothing to save.")
+        try await Task.sleep(for: .seconds(1))
+        #expect(reported.isEmpty, "The page never reported a change to text nobody touched.")
+        #expect(trouble.isEmpty)
+        #expect(await settle(controller) == .nothing)
+        #expect(elapsed < .seconds(30))
+    }
+
+    @Test func aBodyTheEditorOpenedIsGivenBackByteForByte() async throws {
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
+        defer { controller.teardown() }
+        let body =
+            "# Title  \r\n\r\ntext with trailing spaces   \r\n\r\n\u{00E9} and e\u{0301}\r\n\r\n- [ ] task\r\n\r\n\r\n"
+        controller.show(body)
+        #expect(await settle(controller) == .nothing)
+
+        let text = try await controller.webView.callAsyncJavaScript(
+            "return window.editor.markdown()", arguments: [:], in: nil, contentWorld: .page)
+
+        #expect(text == nil || text is NSNull, "The page says the text is as it was given.")
+    }
+}

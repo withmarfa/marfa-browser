@@ -91,6 +91,42 @@ jobs:
       - name: Test the release scripts
         run: python3 Scripts/release/test_release.py
 
+  # The editor page is built from `Packages/ItemEditor/Page` and the built file is committed into the package, so the
+  # app's build needs no Node. This job builds it again and fails when the committed file is not what the source makes.
+  editor-page:
+    name: Check the editor page
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Packages/ItemEditor/Page
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
+          package_json_file: Packages/ItemEditor/Page/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: Packages/ItemEditor/Page/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+      - run: pnpm run typecheck
+      - run: pnpm test
+      - run: pnpm run build
+      - name: Check the committed page is the one the source builds
+        run: |
+          if [[ -n "$(git status --porcelain -- ../Sources/ItemEditor/Editor)" ]]; then
+            git status --short -- ../Sources/ItemEditor/Editor
+            echo "::error::The committed editor page differs from what its source builds. Run 'pnpm run build' in Packages/ItemEditor/Page and commit the result."
+            exit 1
+          fi
+
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong. The only
   # macOS job, because the organization runs at most five at once, so it builds the package code and the app once:
   # the Debug build and every package's tests share one derived data folder. Release is built only by the ad hoc
@@ -185,7 +221,7 @@ jobs:
   # cannot leave `Full CI` green.
   gate:
     name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}
-    needs: [changes, lint, lint-workflows, validate]
+    needs: [changes, lint, lint-workflows, editor-page, validate]
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -50,7 +50,11 @@ struct ShellWindow: View {
             }
         }
         .focusedSceneValue(\.shell, model)
-        .sheet(isPresented: Bindable(model).commandListShown) { CommandListView(model: model) }
+        // The command list holds no Marfa text, so a quit closes it. The other sheets still refuse a quit: closing them
+        // unregisters their fields without saving, or leaves a delete under way.
+        .sheet(isPresented: Bindable(model).commandListShown) {
+            CommandListView(model: model).presentationPreventsAppTermination(false)
+        }
         .sheet(item: Bindable(model).nameSheet) { NameSheet(shell: model, kind: $0) }
         .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
         .sheet(item: Bindable(model).changeTypeTarget) { ChangeTypeSheet(shell: model, target: $0) }
@@ -67,6 +71,8 @@ struct ShellWindow: View {
         } message: { confirmation in
             Text(Words.confirmMessage(confirmation, names: model.typeNames))
         }
+        // A quit ends the question as Cancel does, rather than being refused without a word.
+        .dialogPreventsAppTermination(false)
         .quickLookPreview(Bindable(model).previewURL)
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)

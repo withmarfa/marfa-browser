@@ -1,0 +1,36 @@
+/* The page draws InkKit's standard look in the system's own colors and font, and sets only what the window needs. */
+:root {
+  font-size: 13px;
+  color-scheme: light dark;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+}
+
+body {
+  color: CanvasText;
+  font:
+    1rem/1.5 -apple-system,
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: none;
+  --inkkit-font-size: 1rem;
+  --inkkit-font-family: -apple-system, system-ui, sans-serif;
+  --inkkit-text-color: CanvasText;
+  --inkkit-muted-color: color-mix(in srgb, CanvasText 55%, transparent);
+  --inkkit-rule-color: color-mix(in srgb, CanvasText 14%, transparent);
+  --inkkit-code-background: color-mix(in srgb, CanvasText 7%, transparent);
+  --inkkit-monospace-font: ui-monospace, 'SF Mono', Menlo, monospace;
+  --inkkit-accent-color: AccentColor;
+  --inkkit-selection-background: color-mix(in srgb, AccentColor 30%, transparent);
+  --inkkit-inactive-selection-background: color-mix(in srgb, CanvasText 15%, transparent);
+  --inkkit-reading-width: 46rem;
+  --inkkit-padding-top: 1.25rem;
+  --inkkit-padding-inline: clamp(1rem, 6vw, 3rem);
+  /* Room under the text for the formatting bar that floats over the window's bottom. */
+  --inkkit-padding-bottom: 6rem;
+}
