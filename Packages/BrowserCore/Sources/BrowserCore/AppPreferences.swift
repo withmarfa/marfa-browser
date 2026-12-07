@@ -162,6 +162,13 @@ public enum TypeIconChoice: String, Hashable, Sendable, CaseIterable {
     case colour, grey
 }
 
+/// How wide the column of an item's text is while it is read and edited.
+///
+/// The design says how many points each is.
+public enum EditorPageWidth: String, Hashable, Sendable, CaseIterable {
+    case narrow, standard, wide
+}
+
 /// The app's own settings, kept in `UserDefaults`.
 ///
 /// The shell reads them and the settings window writes them.  A setting about a Marfa belongs to that Marfa and is not
@@ -183,7 +190,19 @@ public final class AppPreferences {
         public static let accent = "preferences.accent"
         public static let interfaceStyle = "preferences.interfaceStyle"
         public static let typeIconStyle = "preferences.typeIconStyle"
+        public static let editorFont = "preferences.editorFont"
+        public static let editorCodeFont = "preferences.editorCodeFont"
+        public static let editorTextSize = "preferences.editorTextSize"
+        public static let editorPageWidth = "preferences.editorPageWidth"
+        public static let checksSpelling = "preferences.checksSpelling"
+        public static let usesSmartQuotes = "preferences.usesSmartQuotes"
+        public static let continuesLists = "preferences.continuesLists"
     }
+
+    /// The stored name that means the Mac's own font: the system font for text, SF Mono for code.
+    public nonisolated static let systemFont = "system"
+    /// The sizes, in points, that an item's text can be set in.
+    public static let editorTextSizes = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24]
 
     public static let defaultTheme = AppTheme.system
     public static let defaultItemOpening = ItemOpening.fullPane
@@ -194,6 +213,13 @@ public final class AppPreferences {
     public static let defaultAccent = AccentChoice.system
     public static let defaultInterfaceStyle = InterfaceStyleChoice.classic
     public static let defaultTypeIconStyle = TypeIconChoice.colour
+    public static let defaultEditorFont = systemFont
+    public static let defaultEditorCodeFont = systemFont
+    public static let defaultEditorTextSize = 15
+    public static let defaultEditorPageWidth = EditorPageWidth.standard
+    public static let defaultChecksSpelling = true
+    public static let defaultUsesSmartQuotes = false
+    public static let defaultContinuesLists = true
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -220,6 +246,24 @@ public final class AppPreferences {
         typeIconStyle =
             defaults.string(forKey: Key.typeIconStyle).flatMap(TypeIconChoice.init(rawValue:))
             ?? Self.defaultTypeIconStyle
+        editorFont = Self.familyName(defaults.string(forKey: Key.editorFont)) ?? Self.defaultEditorFont
+        editorCodeFont = Self.familyName(defaults.string(forKey: Key.editorCodeFont)) ?? Self.defaultEditorCodeFont
+        editorTextSize =
+            (defaults.object(forKey: Key.editorTextSize) as? Int).flatMap {
+                Self.editorTextSizes.contains($0) ? $0 : nil
+            } ?? Self.defaultEditorTextSize
+        editorPageWidth =
+            defaults.string(forKey: Key.editorPageWidth).flatMap(EditorPageWidth.init(rawValue:))
+            ?? Self.defaultEditorPageWidth
+        checksSpelling = defaults.object(forKey: Key.checksSpelling) as? Bool ?? Self.defaultChecksSpelling
+        usesSmartQuotes = defaults.object(forKey: Key.usesSmartQuotes) as? Bool ?? Self.defaultUsesSmartQuotes
+        continuesLists = defaults.object(forKey: Key.continuesLists) as? Bool ?? Self.defaultContinuesLists
+    }
+
+    /// A stored font name with its surrounding space removed, or `nil` when none is stored or it is blank.
+    private static func familyName(_ stored: String?) -> String? {
+        guard let name = stored?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
     }
 
     public var theme: AppTheme {
@@ -275,6 +319,47 @@ public final class AppPreferences {
 
     public var typeIconStyle: TypeIconChoice {
         didSet { defaults.set(typeIconStyle.rawValue, forKey: Key.typeIconStyle) }
+    }
+
+    /// The font family of an item's text, or ``systemFont``.
+    ///
+    /// The name is kept as chosen, even when the family is no longer on this Mac. The editor must check it against the
+    /// families installed now (one that is missing falls back to ``systemFont``) before it writes any CSS, quote and
+    /// escape the family, and map ``systemFont`` to `-apple-system` for text and to `ui-monospace` for code, each with a
+    /// generic fallback (`sans-serif`, `monospace`).
+    public var editorFont: String {
+        didSet { defaults.set(editorFont, forKey: Key.editorFont) }
+    }
+
+    /// The monospaced font family of code in an item's text, or ``systemFont``, which is SF Mono.
+    public var editorCodeFont: String {
+        didSet { defaults.set(editorCodeFont, forKey: Key.editorCodeFont) }
+    }
+
+    /// The size of an item's text, in points.
+    ///
+    /// One of ``editorTextSizes``.
+    public var editorTextSize: Int {
+        didSet { defaults.set(editorTextSize, forKey: Key.editorTextSize) }
+    }
+
+    public var editorPageWidth: EditorPageWidth {
+        didSet { defaults.set(editorPageWidth.rawValue, forKey: Key.editorPageWidth) }
+    }
+
+    /// Whether the editor checks spelling while a person types.
+    public var checksSpelling: Bool {
+        didSet { defaults.set(checksSpelling, forKey: Key.checksSpelling) }
+    }
+
+    /// Whether the editor turns straight quotes and double hyphens into curly quotes and dashes as a person types.
+    public var usesSmartQuotes: Bool {
+        didSet { defaults.set(usesSmartQuotes, forKey: Key.usesSmartQuotes) }
+    }
+
+    /// Whether Return in a list starts the next entry.
+    public var continuesLists: Bool {
+        didSet { defaults.set(continuesLists, forKey: Key.continuesLists) }
     }
 
     /// The place a new main window of a Marfa opens on, from the person's choice.
