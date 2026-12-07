@@ -47,6 +47,7 @@ extension MarfaShellBackend {
                 switch field {
                 case .createdAt: "created_at"
                 case .updatedAt: "updated_at"
+                case .lastActivityAt: "last_activity_at"
                 case .occurredAt: "occurred_at"
                 case .property(let name): "properties.\(name)"
                 }

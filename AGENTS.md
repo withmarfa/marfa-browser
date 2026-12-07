@@ -59,7 +59,7 @@ a dependency between two feature packages. When a package needs something from a
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
   Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.
 - `AccountControl`: what the Account settings read and do: the Marfa signed in to, its permissions and unsent
-  changes, the sizes of the files kept on this Mac, Clear, Allow More, Sign Out and an export. `MarfaAccount`
+  changes, the sizes of the files kept on this Mac and of the copy's own store, Clear, Allow More, Sign Out and an export. `MarfaAccount`
   implements it.
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.

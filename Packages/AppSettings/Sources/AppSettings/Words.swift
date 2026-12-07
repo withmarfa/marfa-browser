@@ -111,6 +111,10 @@ enum Words {
     static var thisMacsCopyNote: String {
         String(localized: "An export is an archive that any Marfa can restore.", bundle: .module)
     }
+    static var spaceUsed: String { String(localized: "Space used", bundle: .module) }
+    static func spaceUsedNote(items: Int) -> String {
+        String(localized: "\(items) items, with their text and properties.", bundle: .module)
+    }
     static var exportEverything: String { String(localized: "Export everything", bundle: .module) }
     static var export: String { String(localized: "Export", bundle: .module) }
     static var whenReachable: String { String(localized: "Available when your Marfa can be reached.", bundle: .module) }

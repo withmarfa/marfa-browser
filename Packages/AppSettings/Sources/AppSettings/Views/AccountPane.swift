@@ -145,6 +145,9 @@ struct AccountPane: View {
 
     private var copy: some View {
         SettingsSection(title: Words.thisMacsCopy, caption: Words.thisMacsCopyNote) {
+            SettingsRow(title: Words.spaceUsed, note: model.copySize.map { Words.spaceUsedNote(items: $0.items) }) {
+                Size(bytes: model.copySize?.bytes, isMeasuring: model.isMeasuringCopy)
+            }
             SettingsRow(title: Words.exportEverything, note: exportLine, isError: exportFailed) {
                 HStack(spacing: Spacing.step8) {
                     if model.export == .running || model.export == .waiting {
