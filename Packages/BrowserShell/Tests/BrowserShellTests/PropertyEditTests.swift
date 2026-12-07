@@ -582,8 +582,8 @@ struct TagPickerTests {
         #expect(model.query == "azulejos")
         model.query = ".."
         #expect(await unsaved.flushAll().failures.first?.reason == Words.tagProblem(.dotSegment))
-        model.disappear()
-        #expect(unsaved.count == 0)
+        await model.disappear()?.value
+        #expect(unsaved.count == 1, "The picker went, but a name it could not make is not dropped.")
     }
 
     @Test func aTagTooLongForMarfaIsNotOfferedAndSaysWhy() {

@@ -12,7 +12,8 @@ struct ChangeTypeTarget: Identifiable, Hashable {
 /// The sheet opens on the item's own type, and the change can be made once another is chosen. The typed values are a
 /// Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is open, as the name sheets
 /// do, and a quit waits for a change under way. A change Marfa refuses leaves the sheet open with what was typed and the
-/// reason.
+/// reason. A sheet that goes other than by Cancel or Change Type makes the change as it goes, and what it cannot keep is
+/// reported with what was typed.
 @MainActor
 @Observable
 final class ChangeTypeModel {
@@ -41,6 +42,8 @@ final class ChangeTypeModel {
     @ObservationIgnored private let close: @MainActor () -> Void
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private var registration: UnsavedText.Registration?
+    /// Whether the sheet's view is shown, so a change that lands after it went closes no other sheet.
+    @ObservationIgnored private var isShown = false
     @ObservationIgnored private var reading: Task<Void, Never>?
     /// The change under way, which a quit waits for.
     @ObservationIgnored private var saving: Task<String?, Never>?
@@ -89,17 +92,36 @@ final class ChangeTypeModel {
 
     /// Reads the item's own type and chooses it, and puts the sheet on the list of text that writes Marfa data.
     func appear() {
+        isShown = true
         if registration == nil {
-            registration = unsaved.register(Words.changeType) { [weak self] in await self?.flush() ?? .nothingToSave }
+            // Held strongly: what was typed must outlive the sheet until it is kept or reported.
+            registration = unsaved.register(Words.changeType) { await self.flush() }
         }
         if current == nil, reading == nil { loadCurrent() }
     }
 
-    func disappear() {
+    /// The sheet's view went: it makes the change with what was typed, and what it cannot keep is reported and stays on
+    /// the list.
+    ///
+    /// After Cancel or Change Type the sheet is off the list already, and this only stops a read.
+    @discardableResult
+    func disappear() -> Task<Void, Never>? {
+        isShown = false
         reading?.cancel()
         reading = nil
-        if let registration { unsaved.unregister(registration) }
-        registration = nil
+        guard let registration else { return nil }
+        self.registration = nil
+        let typed = typedText
+        return unsaved.letGo(registration, text: { typed })
+    }
+
+    /// What was typed, a line for each field, to report when it cannot be kept; `nil` when nothing was typed.
+    private var typedText: String? {
+        let lines = fields.compactMap { field -> String? in
+            let value = Self.cleaned(values[field.name] ?? "")
+            return value.isEmpty ? nil : "\(field.label): \(value)"
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     /// Changes the type, and closes the sheet when it is changed.
@@ -187,8 +209,11 @@ final class ChangeTypeModel {
 
     private func finish() {
         values = [:]
-        disappear()
-        close()
+        reading?.cancel()
+        reading = nil
+        if let registration { unsaved.unregister(registration) }
+        registration = nil
+        if isShown { close() }
     }
 
     static func cleaned(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }

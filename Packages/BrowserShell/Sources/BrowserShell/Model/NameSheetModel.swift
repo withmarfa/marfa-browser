@@ -89,9 +89,11 @@ enum NameSheetKind: Hashable, Identifiable {
 /// A small sheet's text, from the moment it opens to the moment it saves or is cancelled.
 ///
 /// The text is a Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is open: a
-/// quit, a window close or a sign-out saves it first, and stops if it cannot. A save already under way when they ask
-/// is waited for. Cancelling keeps nothing. A save that fails leaves the sheet open with what was typed and why it
-/// failed.
+/// quit or a sign-out saves it first, and stops if it cannot. A save already under way when they ask is waited for.
+/// Cancelling keeps nothing. A save that fails leaves the sheet open with what was typed and why it failed.
+///
+/// A sheet that goes other than by Cancel or its main button, such as with its window, saves what it holds as it goes.
+/// What it cannot keep stays registered and is reported with the text, so nothing typed is dropped.
 @MainActor
 @Observable
 final class NameSheetModel {
@@ -106,6 +108,8 @@ final class NameSheetModel {
     @ObservationIgnored private let close: @MainActor () -> Void
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private var registration: UnsavedText.Registration?
+    /// Whether the sheet's view is shown, so a save that lands after it went closes no other sheet.
+    @ObservationIgnored private var isShown = false
     /// The save under way, which a quit waits for.
     @ObservationIgnored private var saving: Task<String?, Never>?
     /// The text last sent and its idempotency key, which a retry of the same text sends again.
@@ -132,14 +136,23 @@ final class NameSheetModel {
     ///
     /// It does nothing while the sheet is on the list.
     func appear() {
+        isShown = true
         guard registration == nil else { return }
-        registration = unsaved.register(kind.title) { [weak self] in await self?.flush() ?? .nothingToSave }
+        // Held strongly: the text must outlive the sheet until it is kept or reported.
+        registration = unsaved.register(kind.title) { await self.flush() }
     }
 
-    /// Takes the sheet off the list.
-    func disappear() {
-        if let registration { unsaved.unregister(registration) }
-        registration = nil
+    /// The sheet's view went: it saves what it holds, and what it cannot keep is reported and stays on the list.
+    ///
+    /// After Cancel or the main button the sheet is off the list already, and this does nothing.
+    @discardableResult
+    func disappear() -> Task<Void, Never>? {
+        isShown = false
+        guard let registration else { return nil }
+        self.registration = nil
+        return unsaved.letGo(registration, text: { [kind, text] in
+            NameSheetKind.cleaned(text).isEmpty || !kind.isChanged(text) ? nil : NameSheetKind.cleaned(text)
+        })
     }
 
     /// Saves, and closes the sheet when it is saved.
@@ -189,7 +202,8 @@ final class NameSheetModel {
 
     private func finish() {
         text = ""
-        disappear()
-        close()
+        if let registration { unsaved.unregister(registration) }
+        registration = nil
+        if isShown { close() }
     }
 }

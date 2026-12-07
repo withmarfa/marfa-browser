@@ -24,7 +24,9 @@ struct TagChange {
 /// is marked as such, and choosing it gives it to all of them.
 ///
 /// A name typed that no tag has is a tag to be made, so the field registers with ``UnsavedText`` while it holds one: a
-/// quit, a close or a sign-out makes the tag on the picker's items first, and stops if it cannot.
+/// quit or a sign-out makes the tag on the picker's items first, and stops if it cannot. A picker that goes, with its
+/// popover, sheet or window, makes the tag as it goes, and what it cannot keep is reported with the name. Done keeps
+/// nothing: the person chose to leave the name.
 @MainActor
 @Observable
 final class TagPickerModel {
@@ -144,7 +146,8 @@ final class TagPickerModel {
         case .new(let name):
             if await set(name, on: true) { query = "" }
         case .tag(let name, _, let mark):
-            await set(name, on: mark != .on)
+            // What was typed found the tag, so it is no new tag to make as the picker goes.
+            if await set(name, on: mark != .on) { query = "" }
         }
     }
 
@@ -168,8 +171,22 @@ final class TagPickerModel {
         register()
     }
 
-    /// Takes the field off the list of text fields, as the picker goes.
-    func disappear() {
+    /// The picker went: it makes the tag typed, and what it cannot keep is reported and stays on the list.
+    @discardableResult
+    func disappear() -> Task<Void, Never>? {
+        guard let registration else { return nil }
+        self.registration = nil
+        let name = typedName
+        return unsaved.letGo(registration, text: { name })
+    }
+
+    /// Done: the person leaves what was typed, and no tag is made.
+    func done() {
+        query = ""
+        release()
+    }
+
+    private func release() {
         if let registration { unsaved.unregister(registration) }
         registration = nil
     }
@@ -205,9 +222,10 @@ final class TagPickerModel {
         let name = typedName
         let isNew = !name.isEmpty && !ordered.contains { $0.name == name }
         if isNew, registration == nil {
-            registration = unsaved.register(Words.newTag) { [weak self] in await self?.flush() ?? .nothingToSave }
+            // Held strongly: the name must outlive the picker until the tag is made or reported.
+            registration = unsaved.register(Words.newTag) { await self.flush() }
         } else if !isNew {
-            disappear()
+            release()
         }
     }
 

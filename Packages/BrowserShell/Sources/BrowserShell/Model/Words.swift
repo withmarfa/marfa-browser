@@ -628,6 +628,10 @@ enum Words {
     }
 
     static var copyValue: String { String(localized: "Copy Value", bundle: .module) }
+    /// Why a value is set aside when its page went before its save answered.
+    static var didNotFinishInTime: String {
+        String(localized: "It didn’t finish saving in time. Click Try Again.", bundle: .module)
+    }
     /// The tag picker's field holding a name no tag has, as a quit names it when the tag cannot be made.
     static var newTag: String { String(localized: "New tag", bundle: .module) }
     static var discard: String { String(localized: "Discard", bundle: .module) }

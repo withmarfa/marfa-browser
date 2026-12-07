@@ -37,12 +37,16 @@ public final class SetAsideChanges {
     }
 
     /// Holds a change that could not be saved.
-    func add(_ draft: PropertyEditModel.Draft, problem: String) {
+    ///
+    /// - Parameter saving: The save of the change still under way, whose answer settles it. Try Again and a quit wait
+    ///   for it rather than write the change a second time. Its control calls the change's `saved` when it is kept.
+    func add(_ draft: PropertyEditModel.Draft, problem: String, saving: Task<PropertySaving.Attempt, Never>? = nil) {
         let id = UUID()
         items.append(Item(id: id, draft: draft, problem: problem))
         registrations[id] = unsaved.register(Words.propertyOfItem(draft.label, draft.itemName)) {
             await self.retry(id)
         }
+        if let saving { follow(id, saving, savedByControl: true) }
     }
 
     /// Saves a change again, at the version it now knows.
@@ -50,21 +54,32 @@ public final class SetAsideChanges {
     func retry(_ id: UUID) async -> FlushOutcome {
         if let running = inFlight[id] { return await running.value.outcome }
         guard let item = items.first(where: { $0.id == id }) else { return .nothingToSave }
-        let task = Task { await self.saving.save(item.draft, clearing: false, how: .setAside) }
-        inFlight[id] = task
-        let attempt = await task.value
-        inFlight[id] = nil
-        switch attempt.outcome {
-        case .kept, .nothingToSave:
-            drop(id)
-            await attempt.draft.saved()
-        case .failed:
-            if let index = items.firstIndex(where: { $0.id == id }) {
-                items[index].draft = attempt.draft
-                items[index].problem = attempt.problem ?? ""
+        let attempt = Task { await self.saving.save(item.draft, clearing: false, how: .setAside) }
+        return await follow(id, attempt, savedByControl: false).value.outcome
+    }
+
+    /// Takes in what became of a save of the change `id` once it answers.
+    @discardableResult
+    private func follow(_ id: UUID, _ saving: Task<PropertySaving.Attempt, Never>, savedByControl: Bool)
+        -> Task<PropertySaving.Attempt, Never>
+    {
+        let task = Task { () -> PropertySaving.Attempt in
+            let attempt = await saving.value
+            inFlight[id] = nil
+            switch attempt.outcome {
+            case .kept, .nothingToSave:
+                drop(id)
+                if !savedByControl { await attempt.draft.saved() }
+            case .failed:
+                if let index = items.firstIndex(where: { $0.id == id }) {
+                    items[index].draft = attempt.draft
+                    items[index].problem = attempt.problem ?? ""
+                }
             }
+            return attempt
         }
-        return attempt.outcome
+        inFlight[id] = task
+        return task
     }
 
     /// Lets a change go, as Escape does for an open control.
