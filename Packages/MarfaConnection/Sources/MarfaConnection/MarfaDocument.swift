@@ -103,34 +103,62 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         return Self.text(of: item)
     }
 
+    /// Saves `edit`, read at `version`.
+    ///
+    /// While the copy takes a new sign-in it asks again for up to the document's patience, then holds the edit: the
+    /// write was not made, so the text stays with the editor for the next save.
     public func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
         guard !edit.isEmpty else { return .saved(version: version) }
-        let item: Item
-        do {
-            guard let held = try await copy.items.get(id) else {
-                return .refused(UnsentEdit(edit: edit, reason: SaveWords.gone))
-            }
-            item = held
-            if held.unreadableProperties != nil {
-                return .held(UnsentEdit(edit: edit, reason: SaveWords.notHereYet))
-            }
-        } catch let error as MarfaError {
-            if case .closed = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.closing)) }
-            return error.isHydrationNeeded
-                ? .held(UnsentEdit(edit: edit, reason: SaveWords.notHereYet))
-                : .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error)))
-        }
         let write: QueuedWrite
         do {
-            let fields = try await copy.catalog.itemType(item.type)
-            let change = Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version)
-            write = try await keeper.write { [id] copy in try await copy.items.updateAsRead(id, change) }
-        } catch let error as MarfaError {
-            return Self.refusedAtQueue(error, edit: edit)
+            switch try await KeyChange.retrying(for: patience, { try await queue(edit, readAt: version) }) {
+            case .answered(let outcome): return outcome
+            case .queued(let queued): write = queued
+            }
+        } catch MarfaError.keyChanging {
+            return .held(UnsentEdit(edit: edit, reason: SaveWords.keyChanging))
         }
         ledger.record(write: write.id, edit: edit, readAt: version)
         await send()
         return await outcome(of: write.id, edit: edit, readAt: version)
+    }
+
+    /// What one try to queue a save came to.
+    private enum Queuing {
+        /// The save ended here, with this outcome.
+        case answered(SaveOutcome)
+        case queued(QueuedWrite)
+    }
+
+    /// Reads the item and queues the change, in one try.
+    ///
+    /// Rethrows `keyChanging`, which comes before the copy does anything, so the try can be made again whole.
+    private func queue(_ edit: DocumentEdit, readAt version: Int64) async throws -> Queuing {
+        let item: Item
+        do {
+            guard let held = try await copy.items.get(id) else {
+                return .answered(.refused(UnsentEdit(edit: edit, reason: SaveWords.gone)))
+            }
+            item = held
+            if held.unreadableProperties != nil {
+                return .answered(.held(UnsentEdit(edit: edit, reason: SaveWords.notHereYet)))
+            }
+        } catch let error as MarfaError {
+            if case .keyChanging = error { throw error }
+            if case .closed = error { return .answered(.held(UnsentEdit(edit: edit, reason: SaveWords.closing))) }
+            return .answered(
+                error.isHydrationNeeded
+                    ? .held(UnsentEdit(edit: edit, reason: SaveWords.notHereYet))
+                    : .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error))))
+        }
+        do {
+            let fields = try await copy.catalog.itemType(item.type)
+            let change = Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version)
+            return .queued(try await keeper.write { [id] copy in try await copy.items.updateAsRead(id, change) })
+        } catch let error as MarfaError {
+            if case .keyChanging = error { throw error }
+            return .answered(Self.refusedAtQueue(error, edit: edit))
+        }
     }
 
     public func updates() -> AsyncStream<ItemText> {
@@ -365,6 +393,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// held, so its text stays with the editor for that save or the next.
     static func refusedAtQueue(_ error: MarfaError, edit: DocumentEdit) -> SaveOutcome {
         if case .closed = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.closing)) }
+        if case .keyChanging = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.keyChanging)) }
         if case .validation(SaveWords.overRequestLimit, let message, _, _) = error {
             let numbers = message.matches(of: /\d[\d,]*/).compactMap { UInt64($0.output.filter(\.isNumber)) }
             let reason =
@@ -435,6 +464,7 @@ enum SaveWords {
     static var keptItsOwn: String { withKept(.saveKeptItsOwn) }
     static var dead: String { withKept(.saveDead) }
     static var closing: String { withKept(.saveClosing) }
+    static var keyChanging: String { withKept(.saveKeyChanging) }
 
     /// The code the copy and the Marfa give a write larger than the Marfa takes in one request.
     static let overRequestLimit = "over_request_limit"

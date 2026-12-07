@@ -12,6 +12,7 @@ import Synchronization
 final class RecordingKeeper: CopyKeeping {
     private struct State {
         var writes = 0
+        var keyChanges = 0
         var sends = 0
         var catchUps = 0
         var counts = SyncCounts.none
@@ -32,6 +33,11 @@ final class RecordingKeeper: CopyKeeping {
     var writes: Int { state.withLock { $0.writes } }
     var sends: Int { state.withLock { $0.sends } }
     var catchUps: Int { state.withLock { $0.catchUps } }
+
+    /// Has the next `count` writes throw `keyChanging` before they reach the copy, as a copy taking a new sign-in does.
+    func changeKey(forWrites count: Int) {
+        state.withLock { $0.keyChanges = count }
+    }
 
     /// What a send does besides being counted, such as a scripted server clearing its waiting writes.
     func whenSending(_ action: @escaping @MainActor @Sendable () -> Void) {
@@ -55,6 +61,12 @@ final class RecordingKeeper: CopyKeeping {
 
     @concurrent func write<T: Sendable>(_ body: @concurrent @Sendable (WorkingCopy) async throws -> T) async throws -> T
     {
+        let changing = state.withLock { state in
+            guard state.keyChanges > 0 else { return false }
+            state.keyChanges -= 1
+            return true
+        }
+        if changing { throw MarfaError.keyChanging(message: "The copy is changing its sign-in.") }
         let result = try await body(copy)
         state.withLock { $0.writes += 1 }
         return result

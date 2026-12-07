@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "account.allowMoreClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac closed this Marfa while it took the new sign-in. Open it again to go on."
+          }
+        }
+      }
+    },
     "account.noMarfa": {
       "extractionState": "manual",
       "localizations": {
@@ -1011,17 +1022,6 @@
         }
       }
     },
-    "permission.someItems": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "access to some of your items and settings"
-          }
-        }
-      }
-    },
     "permission.webhooksManage": {
       "extractionState": "manual",
       "localizations": {
@@ -1198,6 +1198,17 @@
         }
       }
     },
+    "save.keyChanging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac is giving this Marfa your new sign-in, so it did not save this change yet."
+          }
+        }
+      }
+    },
     "save.noAnswer": {
       "extractionState": "manual",
       "localizations": {
@@ -1304,6 +1315,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "A trash names a preview the server gave."
+          }
+        }
+      }
+    },
+    "signOut.allowingMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are signing in again to allow more, so you are still signed in. Sign out once that ends."
           }
         }
       }

@@ -34,7 +34,8 @@ public protocol AccountControl: AnyObject, Observable {
     /// Signs in again through `session`, so the owner can allow what this sign-in left out, and gives the open copy
     /// the new sign-in.
     ///
-    /// The copy stays open and keeps every unsent change. Closing the browser changes nothing.
+    /// The copy stays open and keeps every unsent change. Closing the browser changes nothing. Sign Out waits until it
+    /// ends: ``AccountState/isAllowingMore`` says while.
     func allowMore(using session: WebAuthenticationSession) async throws(AccountFailure)
 
     /// Writes an archive of everything the Marfa holds, the bin included, to `destination`.
@@ -55,12 +56,22 @@ public struct AccountState: Sendable, Hashable {
     public var reach: AccountReach
     /// What the sign-in holds, or `nil` when that is not known.
     public var permissions: AccountPermissions?
-    /// The changes the Marfa has not answered yet.
+    /// The changes the Marfa has not taken: those it has not answered yet and those it did not take, the same changes
+    /// Sign Out asks about.
     public var unsent: Int
+    /// The changes among ``unsent`` that the Marfa did not take: it refused or blocked them, or they are dead.
+    public var stuck: Int
+    /// Whether the copy is filling from its Marfa, so the sizes of its files are not known until the fill ends.
+    public var isFilling: Bool
+    /// Whether Allow More is under way, so Sign Out waits.
+    public var isAllowingMore: Bool
+    /// Whether a sign-out is under way, so Allow More waits.
+    public var isSigningOut: Bool
 
     public init(
         host: String, username: String? = nil, version: String? = nil, reach: AccountReach,
-        permissions: AccountPermissions? = nil, unsent: Int = 0
+        permissions: AccountPermissions? = nil, unsent: Int = 0, stuck: Int = 0, isFilling: Bool = false,
+        isAllowingMore: Bool = false, isSigningOut: Bool = false
     ) {
         self.host = host
         self.username = username
@@ -68,6 +79,10 @@ public struct AccountState: Sendable, Hashable {
         self.reach = reach
         self.permissions = permissions
         self.unsent = unsent
+        self.stuck = stuck
+        self.isFilling = isFilling
+        self.isAllowingMore = isAllowingMore
+        self.isSigningOut = isSigningOut
     }
 }
 
@@ -77,8 +92,10 @@ public enum AccountReach: Sendable, Hashable {
     case reachable
     /// The copy is asking its Marfa, or filling from it.
     case connecting
-    /// The Marfa cannot be reached, or refused the sign-in.
+    /// The Marfa cannot be reached.
     case unreachable
+    /// The Marfa refused the sign-in or key, so nothing reaches it until the person signs in again.
+    case signInRefused
 }
 
 /// Which of the owner's permissions the sign-in or key holds.
@@ -93,19 +110,24 @@ public struct AccountPermissions: Sendable, Hashable {
     public var held: Int
     /// How many permissions an owner can hold.
     public var total: Int
-    /// What it does not allow, each as a person reads it, such as "managing backups".
+    /// The permissions it does not hold, each as a person reads it, such as "managing backups".
     public var notAllowed: [String]
+    /// Whether it lacks some of the access to items and settings that the app asks for.
+    ///
+    /// That access is not one of the permissions ``held`` and ``total`` count.
+    public var lacksItemAccess: Bool
     public var holder: Holder
 
-    public init(held: Int, total: Int, notAllowed: [String], holder: Holder) {
+    public init(held: Int, total: Int, notAllowed: [String], lacksItemAccess: Bool = false, holder: Holder) {
         self.held = held
         self.total = total
         self.notAllowed = notAllowed
+        self.lacksItemAccess = lacksItemAccess
         self.holder = holder
     }
 
-    /// Whether it lacks something the app asks for.
-    public var isShort: Bool { !notAllowed.isEmpty }
+    /// Whether it lacks something the app asks for: a permission or access to items and settings.
+    public var isShort: Bool { !notAllowed.isEmpty || lacksItemAccess }
 
     /// Whether signing in again could allow more: only a sign-in can, never a key.
     public var canAllowMore: Bool { holder == .signIn && isShort }

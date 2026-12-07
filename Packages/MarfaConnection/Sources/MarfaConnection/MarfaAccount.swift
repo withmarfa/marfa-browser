@@ -8,8 +8,8 @@ import SwiftUI
 
 /// Answers the Account settings from the connection, the open copy and its Marfa.
 ///
-/// Every value comes from the package: the address and the release from the connection, the reach and the unsent
-/// count from the copy's sync, the sizes from the copy's file cache, and the username and a key's permissions from the
+/// Every value comes from the package: the address and the release from the connection, the reach, the fill and the
+/// unsent count from the copy's sync, the sizes from the copy's file cache, and the username and a key's permissions from the
 /// Marfa. An export is the Marfa's own archive, which the package writes.
 @MainActor
 @Observable
@@ -51,6 +51,7 @@ public final class MarfaAccount: AccountControl {
     private let connection: @MainActor () -> Connection?
     private let sync: @MainActor () -> SyncStatus?
     private let signingOut: @MainActor () async -> Void
+    private let unsavedText: UnsavedText
     private let calls: Calls
     private var asked: Asked?
 
@@ -58,13 +59,15 @@ public final class MarfaAccount: AccountControl {
     ///   - connection: The connection the app shows now, if any.
     ///   - sync: The sync status of the open copy, if any.
     ///   - signOut: The app's own sign-out, which asks about unsent changes first.
+    ///   - unsavedText: Every text field that writes Marfa data, which saves before the copy takes a new sign-in.
     public init(
         connection: @escaping @MainActor () -> Connection?, sync: @escaping @MainActor () -> SyncStatus?,
-        signOut: @escaping @MainActor () async -> Void, calls: Calls = .live
+        signOut: @escaping @MainActor () async -> Void, unsavedText: UnsavedText, calls: Calls = .live
     ) {
         self.connection = connection
         self.sync = sync
         signingOut = signOut
+        self.unsavedText = unsavedText
         self.calls = calls
     }
 
@@ -72,11 +75,15 @@ public final class MarfaAccount: AccountControl {
         guard let connection = connection(), let opened = connection.opened else { return nil }
         let address = opened.instance.address
         let known = asked?.address == address ? asked : nil
+        let sync = sync()
+        let counts = sync?.counts ?? .none
         return AccountState(
             host: address.host() ?? address.absoluteString, username: known?.username, version: connection.version,
-            reach: sync().map { Self.reach($0.connection) } ?? .connecting,
+            reach: sync.map { Self.reach($0.connection) } ?? .connecting,
             permissions: permissions(of: connection, keyHolds: known?.keyHolds),
-            unsent: sync()?.counts.unsent ?? 0)
+            unsent: counts.unsent + counts.stuck, stuck: counts.stuck,
+            isFilling: sync.map { Self.isFilling($0.connection, fill: $0.fill) } ?? false,
+            isAllowingMore: connection.isAllowingMore, isSigningOut: connection.isSigningOut)
     }
 
     public func refresh() async {
@@ -121,7 +128,7 @@ public final class MarfaAccount: AccountControl {
     public func allowMore(using session: WebAuthenticationSession) async throws(AccountFailure) {
         guard let connection = connection() else { return }
         do {
-            try await connection.allowMore(using: session)
+            try await connection.allowMore(using: session, flushing: unsavedText)
         } catch {
             throw AccountFailure(reason: Connection.reason(for: error))
         }
@@ -138,13 +145,23 @@ public final class MarfaAccount: AccountControl {
         }
     }
 
-    /// How a copy that follows its Marfa, or is filling from it, stands for the account.
+    /// How the copy's connection stands for the account: following its Marfa or filling from it is reachable, and a
+    /// refused sign-in is its own state, which signing in again mends.
     static func reach(_ connection: CopyConnection) -> AccountReach {
         switch connection {
         case .following, .needsHydration: .reachable
         case .connecting: .connecting
-        case .local, .offline, .stopped, .keyRefused, .closed: .unreachable
+        case .keyRefused: .signInRefused
+        case .local, .offline, .stopped, .closed: .unreachable
         }
+    }
+
+    /// Whether the copy is filling from its Marfa, or waits to: until a fill ends the cache does not measure its
+    /// attachments.
+    static func isFilling(_ connection: CopyConnection, fill: FillProgress?) -> Bool {
+        if fill != nil { return true }
+        if case .needsHydration = connection { return true }
+        return false
     }
 
     /// The attachments and the opened files in `cache`.
@@ -173,7 +190,8 @@ public final class MarfaAccount: AccountControl {
         let permissions = connection.permissions
         guard permissions.held != nil else { return nil }
         return AccountPermissions(
-            held: total - permissions.missing.count, total: total, notAllowed: permissions.notAllowed,
-            holder: .signIn)
+            held: total - permissions.missing.count, total: total,
+            notAllowed: permissions.missing.map(OwnerPermissions.name(of:)),
+            lacksItemAccess: !permissions.missingScopes.isEmpty, holder: .signIn)
     }
 }

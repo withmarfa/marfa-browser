@@ -84,6 +84,10 @@ public final class Connection {
     public private(set) var permissions = OwnerPermissions.unknown
     /// The release the open Marfa runs, or `nil` until it has said.
     public private(set) var version: String?
+    /// Whether Allow More is under way, from when its browser opens until the copy has the new sign-in.
+    public private(set) var isAllowingMore = false
+    /// Whether a sign-out is under way.
+    public private(set) var isSigningOut = false
     /// Whether the connection signs in with a key rather than through the browser.
     public var usesKey: Bool {
         if case .key = method { true } else { false }
@@ -173,25 +177,47 @@ public final class Connection {
     /// Signs in again through the browser, so the owner can allow what the sign-in left out, and gives the open copy the
     /// new sign-in.
     ///
-    /// The copy stays open, with every write it holds. Closing the browser leaves everything as it was. A key
-    /// connection, or one with no copy open, has nothing to do.
-    public func allowMore(using session: WebAuthenticationSession) async throws {
-        try await allowMore { authorization in try await authorization.signIn(using: session) }
+    /// The copy stays open, with every write it holds. Closing the browser leaves everything as it was. Before the copy
+    /// takes the new sign-in every text field saves, so no save meets the change. When the copy is no longer open once
+    /// the browser returns, the new sign-in ends at once, so nothing outlives the copy. When the copy closes while it
+    /// takes the new sign-in, the connection says so. A key connection, one with no copy open, or one signing out has
+    /// nothing to do, and a sign-out waits until this ends.
+    ///
+    /// - Parameter text: Every text field that writes Marfa data.
+    public func allowMore(using session: WebAuthenticationSession, flushing text: UnsavedText) async throws {
+        try await allowMore(flushing: text) { authorization in try await authorization.signIn(using: session) }
     }
 
-    func allowMore(performing signIn: (Authorization) async throws -> Credential) async throws {
-        guard case .open(_, let driver) = state, let authorization = try authorization() else { return }
+    func allowMore(
+        flushing text: UnsavedText, performing signIn: (Authorization) async throws -> Credential
+    ) async throws {
+        guard !isAllowingMore, !isSigningOut, case .open = state, let authorization = try authorization() else {
+            return
+        }
+        isAllowingMore = true
+        defer { isAllowingMore = false }
         let credential: Credential
         do {
             credential = try await signIn(authorization)
         } catch SignInError.canceled {
             return
         }
+        guard case .open(_, let driver) = state else {
+            try? await services.endSignIn(authorization)
+            return
+        }
+        // The browser kept the new sign-in, so it is what the Marfa is reached with from now on.
+        permissions = OwnerPermissions(credential: credential)
         let server = try Server(url: address, credential: credential)
-        try await services.useServer(driver, server)
+        _ = await text.flushAll()
+        do {
+            try await services.useServer(driver, server)
+        } catch {
+            if await Self.isClosed(driver.copy) { closed(driver, failing: Words.accountAllowMoreClosed.string) }
+            throw error
+        }
         guard case .open(_, let current) = state, current === driver else { return }
         self.server = server
-        permissions = OwnerPermissions(credential: credential)
     }
 
     /// Ends the sign-in, so the person has to sign in again, and drops no text or write without telling the person.
@@ -202,7 +228,7 @@ public final class Connection {
     /// send it asks again about what is left. After Keep on This Mac or a discard it runs one more round, and asks again
     /// when a write stands differently from what the person was told, or when the Marfa took a write the person chose to
     /// discard. A field that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy
-    /// stays open and its driver goes on sending.
+    /// stays open and its driver goes on sending. While Allow More is under way the person stays signed in.
     ///
     /// Then the copy closes, the connection stops saying a copy is open, and the sign-in ends. The copy's store stays on
     /// this Mac with what is left in it, which goes after the next sign-in to this Marfa.
@@ -214,6 +240,9 @@ public final class Connection {
         flushing text: UnsavedText,
         deciding decide: @MainActor @Sendable (_ question: SignOutQuestion) async -> UnsentChoice
     ) async -> SignOutResult {
+        guard !isAllowingMore else { return .stayedSignedIn(.failed(Words.signOutAllowingMore.string)) }
+        isSigningOut = true
+        defer { isSigningOut = false }
         guard case .open(let instance, let driver) = state else {
             let report = await text.flushAll()
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }

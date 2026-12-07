@@ -981,8 +981,19 @@ struct PermissionsTests {
             to: loopback, service: service, scopes: OwnerAccess.scopes + OwnerAccess.permissions.map(\.rawValue))
         let permissions = OwnerPermissions(credential: credential)
         #expect(!permissions.isShort)
-        #expect(permissions.notAllowed.isEmpty)
+        #expect(permissions.missing.isEmpty)
         #expect(permissions.grants(.keysManage) == true)
+    }
+
+    @Test func aSignInThatLeavesOutAScopeIsShortButLacksNoPermission() throws {
+        let keychain = MemoryKeychain()
+        let credential = try keychain.signIn(
+            to: loopback, service: service,
+            scopes: Array(OwnerAccess.scopes.dropFirst()) + OwnerAccess.permissions.map(\.rawValue))
+        let permissions = OwnerPermissions(credential: credential)
+        #expect(permissions.isShort)
+        #expect(permissions.missing.isEmpty)
+        #expect(permissions.missingScopes == [OwnerAccess.scopes[0]])
     }
 
     @Test func aSignInThatLeavesOutAPermissionSaysWhichAndHowToMendIt() throws {
@@ -994,14 +1005,14 @@ struct PermissionsTests {
         #expect(permissions.grants(.backupsManage) == false)
         #expect(permissions.grants(.keysManage) == true)
         #expect(permissions.missing == [.backupsManage])
-        #expect(permissions.notAllowed == ["managing backups"])
+        #expect(permissions.missing.map(OwnerPermissions.name(of:)) == ["managing backups"])
     }
 
     @Test func aKeyDoesNotSayWhatItHolds() {
         let permissions = OwnerPermissions.unknown
         #expect(permissions.grants(.keysManage) == nil)
         #expect(!permissions.isShort)
-        #expect(permissions.notAllowed.isEmpty)
+        #expect(permissions.missing.isEmpty)
     }
 
     @Test func aConnectionKnowsWhatItsKeptSignInHolds() async throws {

@@ -51,7 +51,7 @@ final class AppRoot {
     @ObservationIgnored private(set) lazy var account = AccountModel(
         control: MarfaAccount(
             connection: { [weak self] in self?.connection }, sync: { [weak self] in self?.shell?.sync },
-            signOut: { [weak self] in await self?.signOut() }),
+            signOut: { [weak self] in await self?.signOut() }, unsavedText: unsavedText),
         defaults: defaults)
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?

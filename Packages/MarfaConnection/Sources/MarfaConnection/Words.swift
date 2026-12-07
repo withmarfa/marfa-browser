@@ -6,6 +6,7 @@ import Foundation
 /// a name in them are the functions in the extension below.
 enum Words: String, CaseIterable, Sendable {
     // MARK: account
+    case accountAllowMoreClosed = "account.allowMoreClosed"
     case accountNoMarfa = "account.noMarfa"
 
     // MARK: address
@@ -84,7 +85,6 @@ enum Words: String, CaseIterable, Sendable {
     case permissionKeysMint = "permission.keysMint"
     case permissionSchemaWrite = "permission.schemaWrite"
     case permissionSignInsManage = "permission.signInsManage"
-    case permissionSomeItems = "permission.someItems"
     case permissionWebhooksManage = "permission.webhooksManage"
 
     // MARK: save
@@ -102,6 +102,7 @@ enum Words: String, CaseIterable, Sendable {
     case saveInBin = "save.inBin"
     case saveKept = "save.kept"
     case saveKeptItsOwn = "save.keptItsOwn"
+    case saveKeyChanging = "save.keyChanging"
     case saveNoAnswer = "save.noAnswer"
     case saveTooLarge = "save.tooLarge"
 
@@ -110,6 +111,7 @@ enum Words: String, CaseIterable, Sendable {
     case shellTrashInvalid = "shell.trashInvalid"
 
     // MARK: signOut
+    case signOutAllowingMore = "signOut.allowingMore"
     case signOutCopyClosed = "signOut.copyClosed"
     case signOutNoticeTitle = "signOut.noticeTitle"
     case signOutReachedTitle = "signOut.reachedTitle"

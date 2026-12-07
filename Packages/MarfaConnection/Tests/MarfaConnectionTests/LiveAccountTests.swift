@@ -26,7 +26,7 @@ struct LiveAccountTests {
         await connection.open()
         let opened = try #require(connection.opened)
         let sync = SyncStatus(copy: opened.copy, keeper: opened.driver)
-        let account = MarfaAccount(connection: { connection }, sync: { sync }, signOut: {})
+        let account = MarfaAccount(connection: { connection }, sync: { sync }, signOut: {}, unsavedText: UnsavedText())
         #expect(await eventually(timeout: .seconds(60)) { account.account?.reach == .reachable })
         return (connection, account)
     }
