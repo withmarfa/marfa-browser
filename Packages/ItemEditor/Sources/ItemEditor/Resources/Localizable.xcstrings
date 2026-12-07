@@ -232,28 +232,6 @@
         }
       }
     },
-    "If you close the window, it goes to a file, and you’re told where.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If you close the window, it goes to a file, and you’re told where."
-          }
-        }
-      }
-    },
-    "If you close the window, the rest goes to a file, and you’re told where.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If you close the window, the rest goes to a file, and you’re told where."
-          }
-        }
-      }
-    },
     "It couldn’t be written to a file.": {
       "extractionState": "manual",
       "localizations": {
@@ -283,17 +261,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Item Not Found"
-          }
-        }
-      }
-    },
-    "It’s in:": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It’s in:"
           }
         }
       }
@@ -463,13 +430,13 @@
         }
       }
     },
-    "Some of your text isn’t saved to this item.": {
+    "Some of your text isn’t saved to this item. If you close the window, it’s kept in a file, and you’re told where.": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some of your text isn’t saved to this item."
+            "value": "Some of your text isn’t saved to this item. If you close the window, it’s kept in a file, and you’re told where."
           }
         }
       }

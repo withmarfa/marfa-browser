@@ -41,11 +41,9 @@ private struct EditorContent: View {
 
     var body: some View {
         let session = model.session
-        // One question for the dialog's message and its Close, so Close acknowledges only what the message named.
-        let question = session.closeQuestion
         // SwiftUI asks this at the start of a quit, before the app's delegate, and a Close there would quit with no
         // flush. The app's Quit command sets `quitting` first, so the quit's alert asks instead.
-        let asksOnClose = question != nil && !unsavedText.quitting
+        let asksOnClose = session.hasTextNotKept && !unsavedText.quitting
         VStack(spacing: 0) {
             notices
             switch session.phase {
@@ -89,12 +87,11 @@ private struct EditorContent: View {
             Text("Close Without Saving to This Item?", bundle: .module),
             shouldPresent: asksOnClose
         ) {
-            Button(String(localized: "Close", bundle: .module), role: .destructive) {
-                if let question { session.closeConfirmed(question) }
-            }
+            // Close acknowledges nothing: the window closes, and the report after it names each file.
+            Button(String(localized: "Close", bundle: .module), role: .destructive) {}
             Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
         } message: {
-            Text(verbatim: question?.message ?? "")
+            Text(verbatim: EditorSession.closeMessage)
         }
     }
 

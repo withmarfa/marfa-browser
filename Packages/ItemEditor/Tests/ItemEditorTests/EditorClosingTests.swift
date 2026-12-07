@@ -190,30 +190,7 @@ struct EditorClosingTests {
         #expect(reports.current == nil)
     }
 
-    @Test func closingAfterTheDialogDoesNotReportAgain() async throws {
-        let scratch = Scratch()
-        defer { scratch.remove() }
-        let document = FakeDocument(item())
-        document.answer = .refused("Your Marfa won’t take this change.")
-        let unsaved = UnsavedText()
-        let told = Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told.reporting)
-        await model.start()
-        model.session.title = "Refused"
-        await model.session.save()
-        let file = try #require(scratch.files.first)
-        let question = try #require(model.session.closeQuestion)
-        #expect(question.files == [file], "The dialog says where the text is.")
-
-        model.session.closeConfirmed(question)
-        await model.close()
-
-        #expect(told.reports.isEmpty, "The dialog already told the person.")
-        #expect(scratch.texts == ["Refused"])
-        #expect(await unsaved.flushAll().canProceed)
-    }
-
-    @Test func theDialogNamesNoFileThatDoesNotHoldTheTextAsItIsNow() async throws {
+    @Test func closingKeepsTheTextAsItIsNowAndTheReportNamesThatFile() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item())
@@ -225,29 +202,15 @@ struct EditorClosingTests {
         model.session.title = "A"
         await model.session.save()
         let first = try #require(scratch.files.first)
-        #expect(model.session.closeQuestion?.files == [first])
-        #expect(model.session.closeQuestion?.rest == false)
 
         model.session.title = "AB"
-
-        let question = try #require(model.session.closeQuestion)
-        #expect(question.files.isEmpty, "The file holds “A”, not the text as it is now.")
-        #expect(question.rest)
-        #expect(!question.message.contains(first.path))
-        #expect(question.message.contains("If you close the window, it goes to a file, and you’re told where."))
-
-        model.session.closeConfirmed(question)
+        #expect(model.session.hasTextNotKept)
         await model.close()
-        #expect(scratch.texts == ["AB"], "Closing keeps the text as it is now, in a file the report names.")
-        #expect(told.reports.first?.files == scratch.files)
-    }
 
-    @Test func theDialogNamesTheFilesThatHoldTheTextAndSaysTheRestGoesToAFile() {
-        let file = URL(filePath: "/tmp/Plan Text.md")
-        let message = CloseQuestion.message(files: [file], rest: true)
-        #expect(message.contains(file.path))
-        #expect(message.hasSuffix("If you close the window, the rest goes to a file, and you’re told where."))
-        #expect(!CloseQuestion.message(files: [file], rest: false).contains("the rest"))
+        #expect(scratch.texts == ["AB"], "Closing keeps the text as it is now.")
+        let report = try #require(told.reports.first)
+        #expect(report.files == scratch.files)
+        #expect(!report.files.contains(first), "No report names a file that does not hold the text.")
     }
 
     // MARK: Whether the close asks first
@@ -285,7 +248,33 @@ struct EditorClosingTests {
         document.answer = .server
         await editor.tryAgain()
         #expect(!editor.hasTextNotKept)
-        #expect(editor.closeQuestion == nil)
+    }
+
+    @Test func aFailureEndsWhenANewerSaveOfThePartIsAccepted() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        await editor.save()
+        #expect(editor.hasTextNotKept)
+        #expect(scratch.texts == ["A"])
+
+        document.answer = .server
+        document.pause = .milliseconds(300)
+        editor.bodyEdited("AB")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 2 })
+        // Typed while “AB” saves, and closed within a second, before its pause.
+        editor.bodyEdited("ABC")
+        await saving.value
+
+        #expect(document.current?.body == "AB")
+        #expect(!editor.hasTextNotKept, "“A” was refused, but newer text is saved since: the close does not ask.")
+        #expect(!editor.notices.contains { $0.kind == .refused }, "No notice says the text was refused.")
+        #expect(scratch.files.isEmpty, "The file of the refused text is let go, as for saved text.")
     }
 
     @Test func textTypedSinceASaveBecameACopyIsNotKeptUntilTheItemsTextIsShown() async throws {
@@ -305,7 +294,7 @@ struct EditorClosingTests {
         await saving.value
         try #require(editor.holdsTextOfACopy)
         #expect(editor.hasTextNotKept)
-        #expect(editor.closeQuestion?.files.count == 1)
+        #expect(editor.unkeptText.compactMap(\.file).count == 1)
 
         await editor.showItemText()
         #expect(!editor.hasTextNotKept)
@@ -319,7 +308,7 @@ struct EditorClosingTests {
 
         editor.keepRefusedText("Typed into a folded section")
         #expect(editor.hasTextNotKept)
-        #expect(editor.closeQuestion?.files == scratch.files)
+        #expect(editor.unkeptText.compactMap(\.file) == scratch.files)
 
         let notice = try #require(editor.notices.first)
         editor.dismiss(notice)
@@ -342,6 +331,6 @@ struct EditorClosingTests {
         #expect(editor.hasTextNotKept, "It cannot be saved, before its pause too.")
         await editor.save()
         #expect(editor.hasTextNotKept)
-        #expect(editor.closeQuestion?.files.count == 1)
+        #expect(editor.unkeptText.compactMap(\.file).count == 1)
     }
 }

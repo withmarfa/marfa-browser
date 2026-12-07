@@ -113,15 +113,16 @@ struct EditorSessionKeepingTests {
         }
         let document = FakeDocument(item(body: "Old"))
         document.answer = .refused("Your Marfa won’t take this change.")
-        let editor = session(document, rescue: scratch.rescue)
+        let unsaved = UnsavedText()
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
 
         editor.bodyEdited("A")
-        guard case .failed = await editor.flush(.body) else {
+        guard !(await unsaved.flushAll().canProceed) else {
             Issue.record("The first flush of refused text says it was not saved.")
             return
         }
-        editor.quitConfirmed()
+        unsaved.wentAhead()
         #expect(await editor.flush(.body) == .kept, "The person went ahead, and a file holds the text.")
 
         // Nothing more can be written to the folder, so newer text has no file.

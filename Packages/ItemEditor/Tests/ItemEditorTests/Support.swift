@@ -216,6 +216,8 @@ final class FakeDocument: ItemDocument, Sendable {
 final class FakePage: EditorPageDriving {
     var shown: [String] = []
     var held = PageHandOver.nothing
+    /// How long the page takes to hand its text over.
+    var pause: Duration?
     /// The number of the latest showing, which the page's reports carry.
     private(set) var generation = 0
 
@@ -230,6 +232,7 @@ final class FakePage: EditorPageDriving {
 
     func handOver() async -> PageHandOver {
         handOvers += 1
+        if let pause { try? await Task.sleep(for: pause) }
         return held
     }
 }

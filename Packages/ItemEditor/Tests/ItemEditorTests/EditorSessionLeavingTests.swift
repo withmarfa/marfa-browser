@@ -148,23 +148,6 @@ struct EditorSessionLeavingTests {
         #expect(scratch.texts == ["Typed body"])
     }
 
-    @Test func aRefusalTheEditorAlreadyReportedLetsItGoAtOnce() async throws {
-        let scratch = Scratch()
-        defer { scratch.remove() }
-        let document = FakeDocument(item())
-        document.answer = .refused("Your Marfa won’t take this change.")
-        let unsaved = UnsavedText()
-        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
-        await editor.start()
-        editor.bodyEdited("Typed body")
-        #expect(!(await unsaved.flushAll().canProceed), "A quit reports the refusal.")
-
-        await editor.stop()
-
-        #expect(unsaved.count == 0)
-        #expect(scratch.texts == ["Typed body"])
-    }
-
     @Test func textHeldForACopyThatLeavingPutsInANewFileIsNamedOnTheNextQuit() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

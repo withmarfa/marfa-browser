@@ -44,12 +44,10 @@ struct EditorUnkeptTextTests {
         model.session.title = "Refused"
         await model.session.save()
         model.session.title = "Refused, then more"
-        let question = try #require(model.session.closeQuestion, "The window asks before it closes.")
-        #expect(question.files.isEmpty, "No file holds the text as it is now.")
+        #expect(model.session.hasTextNotKept, "The window asks before it closes.")
 
-        // The pause saves while the dialog is up, and writes the file the dialog did not name.
+        // The pause saves while the dialog is up, and writes a file the dialog never names.
         await model.session.save()
-        model.session.closeConfirmed(question)
         await model.close()
 
         let file = try #require(scratch.files.first)
@@ -58,7 +56,7 @@ struct EditorUnkeptTextTests {
         #expect(report.failures.first?.reason.contains(file.path) == true)
     }
 
-    @Test func closeAcknowledgesWhatTheDialogShowedSoTheCloseReportsNothing() async throws {
+    @Test func closeAcknowledgesNothingSoTheReportAfterTheCloseNamesTheFile() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item())
@@ -69,17 +67,39 @@ struct EditorUnkeptTextTests {
         await model.start()
         model.session.bodyEdited("Refused text")
         await model.session.save()
-        let question = try #require(model.session.closeQuestion)
-        #expect(question.files == scratch.files)
-        #expect(question.message.contains(try #require(scratch.files.first).path))
+        let file = try #require(scratch.files.first)
+        #expect(model.session.hasTextNotKept)
+        #expect(!EditorSession.closeMessage.contains("/"), "The dialog names no file: it cannot redraw while it shows.")
 
-        model.session.closeConfirmed(question)
-        #expect(!model.session.hasTextNotKept)
         await model.close()
 
-        #expect(told.reports.isEmpty)
-        #expect(await unsaved.flushAll().canProceed)
+        let report = try #require(told.reports.first, "The report says where the text went.")
+        #expect(report.files == [file])
+        #expect(report.failures.first?.reason.contains(file.path) == true)
+        #expect(await unsaved.flushAll().canProceed, "Once told, the next quit does not ask.")
         #expect(scratch.texts == ["Refused text"])
+    }
+
+    @Test func afterDontQuitTheReportAfterTheCloseStillNamesTheFile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        document.answer = .refused(Self.refusal)
+        let unsaved = UnsavedText()
+        let told = EditorClosingTests.Told()
+        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        await model.start()
+        model.session.bodyEdited("Refused text")
+        await model.session.save()
+        let file = try #require(scratch.files.first)
+        unsaved.quitStarted()
+        #expect(!(await unsaved.flushAll().canProceed), "The quit's alert lists the text.")
+        unsaved.quitStopped()
+
+        await model.close()
+
+        let report = try #require(told.reports.first, "Don't Quit acknowledged nothing.")
+        #expect(report.files == [file])
     }
 
     @Test func textInNoFileIsNeverAcknowledged() async throws {
@@ -93,8 +113,7 @@ struct EditorUnkeptTextTests {
         editor.bodyEdited("Nowhere to keep it")
         await editor.save()
 
-        let question = try #require(editor.closeQuestion)
-        editor.closeConfirmed(question)
+        _ = await unsaved.flushAll()
         unsaved.wentAhead()
         for notice in editor.notices { editor.dismiss(notice) }
 
@@ -186,7 +205,7 @@ struct EditorUnkeptTextTests {
         await second.save()
         #expect(first.hasTextNotKept && second.hasTextNotKept)
 
-        first.closeConfirmed(try #require(first.closeQuestion))
+        for notice in first.notices { first.dismiss(notice) }
 
         #expect(!first.hasTextNotKept)
         #expect(second.hasTextNotKept)
@@ -331,6 +350,85 @@ struct EditorUnkeptTextTests {
 
         #expect(quit.failures.map(\.name) == ["Text in “Plan”"])
         #expect(quit.failures.first?.reason == "It did not finish saving in time.")
+    }
+
+    @Test func aFlushThatAnswersAfterTheTimeLimitHasToldThePersonNothing() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let unsaved = UnsavedText(timeout: .milliseconds(200))
+        let document = FakeDocument(item())
+        document.answer = .refused(Self.refusal)
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        page.pause = .milliseconds(600)
+        await editor.start()
+        editor.attach(page)
+        editor.bodyEdited("Refused text")
+        await editor.save()
+        let file = try #require(scratch.files.first)
+
+        let quit = await unsaved.flushAll()
+        #expect(quit.failures.map(\.reason) == ["It did not finish saving in time."], "The quit never named the file.")
+        // The session's own answer, naming the file, comes after the quit gave up on it.
+        try await Task.sleep(for: .milliseconds(700))
+
+        await editor.stop()
+        editor.detach(page)
+
+        #expect(unsaved.count > 0, "The text the person was never told of stays registered.")
+        let report = try #require(await editor.reportAfterClosing(), "A report names the file.")
+        #expect(report.files == [file])
+        #expect(report.failures.first?.reason.contains(file.path) == true)
+    }
+
+    @Test func quitAnywayAfterAFlushThatAnsweredLateAcknowledgesNothing() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let unsaved = UnsavedText(timeout: .milliseconds(200))
+        let document = FakeDocument(item())
+        document.answer = .refused(Self.refusal)
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        page.pause = .milliseconds(600)
+        await editor.start()
+        editor.attach(page)
+        editor.bodyEdited("Refused text")
+        await editor.save()
+
+        unsaved.quitStarted()
+        #expect(await unsaved.flushAll().failures.map(\.reason) == ["It did not finish saving in time."])
+        try await Task.sleep(for: .milliseconds(700))
+        unsaved.wentAhead()
+
+        #expect(editor.hasTextNotKept, "The quit's alert never named the file, so going ahead acknowledged nothing.")
+        editor.detach(page)
+    }
+
+    @Test func quitAnywayAcknowledgesOnlyWhatThisQuitNamedNotAnEarlierOne() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let unsaved = UnsavedText(timeout: .milliseconds(200))
+        let document = FakeDocument(item())
+        document.answer = .refused(Self.refusal)
+        let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        editor.bodyEdited("Refused text")
+        await editor.save()
+        let file = try #require(scratch.files.first)
+
+        unsaved.quitStarted()
+        #expect(await unsaved.flushAll().failures.first?.reason.contains(file.path) == true, "The first quit names it.")
+        unsaved.quitStopped()
+        page.pause = .milliseconds(600)
+        unsaved.quitStarted()
+        #expect(await unsaved.flushAll().failures.map(\.reason) == ["It did not finish saving in time."])
+        unsaved.wentAhead()
+
+        #expect(editor.hasTextNotKept, "Only the first quit's alert, which the person did not go ahead from, named it.")
+        try await Task.sleep(for: .milliseconds(500))
+        editor.detach(page)
     }
 
     // MARK: The Bin
