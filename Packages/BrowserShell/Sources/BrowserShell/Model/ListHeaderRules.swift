@@ -10,13 +10,24 @@ enum ListHeaderRules {
         itemCount == 0 && !isNarrowed ? [] : types
     }
 
-    /// Whether the header is a title and a count instead of tabs: a list folded beside an open item is too narrow for
-    /// them.
+    /// Whether the header is a compact title and a count instead of tabs: a list folded beside an open item is too
+    /// narrow for them.
+    ///
+    /// The Bin and the places that are not lists keep their own headers.
     static func foldsToTitle(_ place: Place, besideItem: Bool) -> Bool {
         guard besideItem else { return false }
         switch place {
-        case .allItems, .library, .feed, .tag, .view: return true
-        case .home, .type, .collection, .bin, .search, .yourMarfa: return false
+        case .allItems, .library, .feed, .tag, .view, .type, .collection: return true
+        case .home, .bin, .search, .yourMarfa: return false
+        }
+    }
+
+    /// Where the chevron beside a folded collection's or type's title goes: up to the list of its kind.
+    static func parent(of place: Place) -> Place? {
+        switch place {
+        case .collection: .type(BarPlace.collectionType)
+        case .type(let id) where id != BarPlace.collectionType: .allItems
+        default: nil
         }
     }
 }

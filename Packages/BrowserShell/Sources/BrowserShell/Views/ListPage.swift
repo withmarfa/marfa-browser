@@ -101,10 +101,40 @@ struct ListHeader: View {
 
     @ViewBuilder private var top: some View {
         if ListHeaderRules.foldsToTitle(model.place, besideItem: model.isItemBesideList) {
-            PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count)
+            foldedTop
         } else {
             tabbedTop
         }
+    }
+
+    /// The header of a list folded beside an item: its compact title with its count, and the filter button.
+    ///
+    /// A collection and a type carry their icon and a chevron that goes up to the list of its kind.
+    @ViewBuilder private var foldedTop: some View {
+        let title = Text(verbatim: foldedName)
+        if let parent = ListHeaderRules.parent(of: model.place) {
+            FoldedHeading(
+                title: title, count: count, type: foldedType, names: model.typeNames, filterIsOn: showsFilters,
+                canFilter: canFilter, onUp: { model.go(to: parent) }, onFilter: toggleFilters)
+        } else {
+            PageTitle(title, count: count) {
+                if canFilter { IconButton(.filter, .filter, isOn: showsFilters, action: toggleFilters) }
+            }
+        }
+    }
+
+    /// The name of the place, which for a collection is the collection's own name.
+    private var foldedName: String {
+        if case .collection = model.place, let name = model.placeItem?.row(at: 0).map(RowText.name), !name.isEmpty {
+            return name
+        }
+        return WindowTitle.text(for: model)
+    }
+
+    /// The item type whose icon leads a folded heading.
+    private var foldedType: String {
+        if case .type(let id) = model.place { return id }
+        return BarPlace.collectionType
     }
 
     @ViewBuilder private var tabbedTop: some View {
@@ -151,6 +181,39 @@ struct ListHeader: View {
                 if canFilter { IconButton(.filter, .filter, isOn: showsFilters, action: toggleFilters) }
             }
         }
+    }
+}
+
+/// A folded collection's or type's heading: its icon, its name and count with a chevron that goes up, then Filter.
+private struct FoldedHeading: View {
+    let title: Text
+    let count: Text
+    let type: String
+    let names: TypeNames
+    let filterIsOn: Bool
+    let canFilter: Bool
+    let onUp: @MainActor () -> Void
+    let onFilter: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.related) {
+            Button(action: onUp) {
+                HStack(spacing: Spacing.step6) {
+                    ItemTypeIcon(type: type, names: names, size: PartSize.icon)
+                    title.textStyle(.headline).lineLimit(1).truncationMode(.tail)
+                    count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+                    SymbolIcon(.chevronDown, size: IconSize.crumbChevron).foregroundStyle(DesignColor.textTertiary)
+                }
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: Spacing.step8)
+            if canFilter { IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter) }
+        }
+        .foregroundStyle(DesignColor.text)
+        .padding(.top, Spacing.step24)
+        .padding(.leading, Spacing.textEdge)
+        .padding(.bottom, Spacing.step12)
+        .frame(minHeight: PartSize.titleRow, alignment: .center)
     }
 }
 

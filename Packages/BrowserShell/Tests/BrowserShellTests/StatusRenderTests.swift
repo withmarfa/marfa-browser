@@ -23,11 +23,11 @@ import enum Marfa.Tier
 
         let refused = HeldChange(
             id: "r1", itemID: "a2", itemTitle: "Monstera on the landing", itemType: "core.note", what: "Text",
-            standing: .refused, reason: "Not accepted: Species is required", canSendAgain: false,
+            standing: .refused, reason: "Not accepted: Species is required", canSendAgain: false, canOpen: true,
             text: KeptText(title: "Monstera", body: "Water weekly."))
         let blocked = HeldChange(
             id: "r2", itemID: "a0", itemTitle: "Packing list for Lisbon", itemType: "core.note", what: "Text",
-            standing: .refused, reason: "Could not be sent. It will be tried again.", canSendAgain: true,
+            standing: .refused, reason: "Could not be sent. It will be tried again.", canSendAgain: true, canOpen: true,
             text: KeptText(body: "Passport"))
         let waiting = (0..<7).map {
             HeldChange(
@@ -37,9 +37,9 @@ import enum Marfa.Tier
         let cases: [(String, [HeldChange], ChangeCounts, CatchUp?, SyncStatus?)] = [
             ("N1-Catching-Up", [], .none, CatchUp(have: 1240, expected: 4812), .catchingUp),
             ("N3-Refused", [refused, blocked], ChangeCounts(refused: 2), nil, nil),
-            ("V5b-Waiting", waiting, ChangeCounts(waiting: 7), nil, nil),
+            ("V5b-Waiting", waiting, ChangeCounts(unsent: 7), nil, nil),
             (
-                "V5b-Refused-And-Waiting-Offline", [refused] + waiting, ChangeCounts(waiting: 7, refused: 1), nil,
+                "V5b-Refused-And-Waiting-Offline", [refused] + waiting, ChangeCounts(unsent: 7, refused: 1), nil,
                 .offline
             ),
         ]
@@ -47,7 +47,7 @@ import enum Marfa.Tier
             let changes = RenderChanges(counts: counts, catchUp: catchUp, held: held)
             let rig = RenderRig(world: RenderWorld.rows, place: .home, changes: changes)
             await rig.model.loadCatalog()
-            let view = StatusPanel(model: rig.model, status: status, counts: counts, held: held)
+            let view = StatusPanel(model: rig.model, status: status, held: held)
                 .background(DesignColor.panel)
             try write(
                 view, size: NSSize(width: 380, height: 520),
@@ -61,6 +61,15 @@ import enum Marfa.Tier
             $0.services.preferences.itemOpening = .besideList
             $0.open("a2")
         }
+        let folded: [(String, Place)] = [
+            ("K06-Folded-Collection", .collection("c1")), ("K06-Folded-Type", .type("core.note")),
+        ]
+        for (page, place) in folded {
+            try await self.page(page, at: place, folder: folder, name: name, colorScheme: colorScheme) {
+                $0.services.preferences.itemOpening = .besideList
+                $0.open("a2")
+            }
+        }
     }
 
     private func page(
@@ -71,6 +80,7 @@ import enum Marfa.Tier
         await rig.model.loadCatalog()
         rig.model.sync()
         change(rig.model)
+        rig.model.placeItem?.prefetch(0..<1)
         if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
         try write(
             PageView(model: rig.model, homeAttention: { AnyView(EmptyView()) }), size: ShellRenderTests.size,

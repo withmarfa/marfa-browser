@@ -1453,13 +1453,13 @@
         }
       }
     },
-    "Your words stay on this Mac. Copy them or open the item first: signing out asks before it discards them." : {
+    "Your words stay on this Mac. Copy Text keeps them elsewhere: signing out asks before it discards them." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your words stay on this Mac. Copy them or open the item first: signing out asks before it discards them."
+            "value" : "Your words stay on this Mac. Copy Text keeps them elsewhere: signing out asks before it discards them."
           }
         }
       }

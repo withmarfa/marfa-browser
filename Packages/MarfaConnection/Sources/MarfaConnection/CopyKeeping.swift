@@ -35,9 +35,11 @@ public protocol CopyKeeping: Sendable {
     @discardableResult
     func sendWrites() async -> QueueCounts
 
-    /// Lets the write `id` go again, when the copy allows it, then sends once as ``sendWrites()`` does.
+    /// Lets the write `id` go again, when the queue still holds it as blocked or dead, then sends once as
+    /// ``sendWrites()`` does.
     ///
-    /// The copy lets only a write it set aside, blocked or dead, go again; for any other write this only sends.
+    /// A write blocked is released only if it is still blocked for the reason it was read with. For any other write,
+    /// or one the queue no longer holds, nothing is released and nothing is sent.
     @discardableResult
     func sendAgain(_ id: String) async -> QueueCounts
 
@@ -79,7 +81,12 @@ public struct PackageCopyKeeper: CopyKeeping {
 
     @discardableResult
     public func sendAgain(_ id: String) async -> QueueCounts {
-        _ = try? await copy.queue.release(id)
+        guard let write = (try? await copy.queue.all())?.first(where: { $0.id == id }) else { return await counts() }
+        switch write.verdict {
+        case .blocked(let reason, _)?: _ = try? await copy.queue.release(id, ifBlockedFor: reason)
+        case .dead?: _ = try? await copy.queue.release(id)
+        default: return await counts()
+        }
         return await sendWrites()
     }
 

@@ -23,12 +23,19 @@ struct ListHeaderRulesTests {
     }
 
     @Test func aFoldedListLosesItsTabsOnlyWhereThePlaceHasThem() {
-        for place in [Place.allItems, .library, .feed, .tag("a"), .view("v")] {
+        for place in [Place.allItems, .library, .feed, .tag("a"), .view("v"), .collection("c"), .type("core.note")] {
             #expect(ListHeaderRules.foldsToTitle(place, besideItem: true))
             #expect(!ListHeaderRules.foldsToTitle(place, besideItem: false))
         }
-        for place in [Place.bin, .collection("c"), .type("core.note"), .home] {
+        for place in [Place.bin, .home, .search("a")] {
             #expect(!ListHeaderRules.foldsToTitle(place, besideItem: true))
         }
+    }
+
+    @Test func aFoldedCollectionOrTypeGoesUpToItsKind() {
+        #expect(ListHeaderRules.parent(of: .collection("c")) == .type(BarPlace.collectionType))
+        #expect(ListHeaderRules.parent(of: .type("core.note")) == .allItems)
+        #expect(ListHeaderRules.parent(of: .type(BarPlace.collectionType)) == nil)
+        #expect(ListHeaderRules.parent(of: .allItems) == nil)
     }
 }

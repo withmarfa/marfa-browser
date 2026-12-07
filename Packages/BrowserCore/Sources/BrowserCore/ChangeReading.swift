@@ -38,9 +38,10 @@ public struct HeldChange: Hashable, Sendable, Identifiable {
     public var id: String
     /// The item the change is to, or `nil` where it is to none, such as an upload.
     public var itemID: String?
-    /// The item's name, or `nil` where it has none or the copy does not hold it.
+    /// The item's name, or the title the change carried where the copy does not hold the item, or `nil` where there is
+    /// none.
     public var itemTitle: String?
-    /// The item's type, for its icon, or `nil` where the copy does not hold the item.
+    /// The item's type, for its icon: the copy's, or the one a create names, or `nil` where neither is known.
     public var itemType: String?
     /// What changed, in a word such as Text, New or Tag.
     public var what: String
@@ -49,12 +50,19 @@ public struct HeldChange: Hashable, Sendable, Identifiable {
     public var reason: String?
     /// Whether the copy lets the change go again, which the app asks of it with ``ChangeReading/sendAgain(_:)``.
     public var canSendAgain: Bool
+    /// Whether the item is in the copy, so opening it shows something that is true of the change.
+    ///
+    /// Opening a refused edit shows the Marfa's version of the item, not the person's words: those are in ``text``.
+    public var canOpen: Bool
     /// The text a refused change carried, kept so the person can get it back.
     public var text: KeptText?
+    /// When the app queued the change, or `nil` where that is not known.
+    public var queuedAt: Date?
 
     public init(
         id: String, itemID: String?, itemTitle: String?, itemType: String? = nil, what: String, standing: Standing,
-        reason: String?, canSendAgain: Bool = false, text: KeptText? = nil
+        reason: String?, canSendAgain: Bool = false, canOpen: Bool = false, text: KeptText? = nil,
+        queuedAt: Date? = nil
     ) {
         self.id = id
         self.itemID = itemID
@@ -64,23 +72,32 @@ public struct HeldChange: Hashable, Sendable, Identifiable {
         self.standing = standing
         self.reason = reason
         self.canSendAgain = canSendAgain
+        self.canOpen = canOpen
         self.text = text
+        self.queuedAt = queuedAt
     }
 }
 
-/// How many changes wait and how many the Marfa did not take.
+/// How many changes the Marfa has not answered and how many it did not take, as the package counts them.
+///
+/// `unsent` maps to `SyncCounts.unsent` in marfa-swift's `CopyDriver`: the writes with no answer yet, including those
+/// held behind another write. It is not `SyncCounts.waiting`, which counts only the held ones. `refused` maps to
+/// `SyncCounts.stuck`: the writes the Marfa refused or blocked, and dead ones.
+///
+/// The counts only say whether anything is held and when to read it again. The changes the bar and the popover describe
+/// are the ones ``ChangeReading/heldChanges()`` lists.
 public struct ChangeCounts: Hashable, Sendable {
-    public var waiting: Int
+    public var unsent: Int
     public var refused: Int
 
-    public init(waiting: Int = 0, refused: Int = 0) {
-        self.waiting = waiting
+    public init(unsent: Int = 0, refused: Int = 0) {
+        self.unsent = unsent
         self.refused = refused
     }
 
     public static let none = ChangeCounts()
 
-    public var isNone: Bool { waiting == 0 && refused == 0 }
+    public var isNone: Bool { unsent == 0 && refused == 0 }
 }
 
 /// How far the first fill of the copy has come.
@@ -111,7 +128,7 @@ public struct CatchUp: Hashable, Sendable {
 /// The properties are observable, so the bar's button follows them.
 @MainActor
 public protocol ChangeReading: AnyObject, Observable {
-    /// How many changes wait and how many the Marfa did not take.
+    /// How many changes have no answer and how many the Marfa did not take.
     var counts: ChangeCounts { get }
     /// How far the first fill has come, while one runs.
     var catchUp: CatchUp? { get }

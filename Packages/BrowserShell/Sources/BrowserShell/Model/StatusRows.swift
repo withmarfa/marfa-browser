@@ -40,7 +40,7 @@ enum StatusRows {
     /// The More menu of a refused change: its item, its text and a second try, each only where there is one.
     static func actions(for change: HeldChange) -> [RefusedAction] {
         var actions: [RefusedAction] = []
-        if change.itemID != nil { actions.append(RefusedAction(id: Choice.open, title: Words.openItem)) }
+        if change.canOpen { actions.append(RefusedAction(id: Choice.open, title: Words.openItem)) }
         if change.text?.combined != nil { actions.append(RefusedAction(id: Choice.copy, title: Words.copyText)) }
         if change.canSendAgain { actions.append(RefusedAction(id: Choice.again, title: DesignWords.sendAgain.string)) }
         return actions
@@ -59,16 +59,65 @@ enum StatusRows {
         change.itemType.map { names.family($0) } ?? .of(type: "")
     }
 
+    /// How many held changes will not go as they are and how many are only waiting, read from the held list.
+    ///
+    /// The bar, the popover's head and its sections all take their numbers from this, so they agree with the rows. The
+    /// keeper's counts say only whether to look.
+    struct Tally: Equatable {
+        var refused: Int
+        var waiting: Int
+
+        init(refused: Int, waiting: Int) {
+            self.refused = refused
+            self.waiting = waiting
+        }
+
+        init(_ held: [HeldChange]) {
+            refused = held.count { $0.standing == .refused }
+            waiting = held.count { $0.standing == .waiting }
+        }
+
+        var isNone: Bool { refused == 0 && waiting == 0 }
+    }
+
+    /// How long a change must have waited before the button shows it while the link is up.
+    ///
+    /// A change made now is sent within moments, so showing it would flicker the button on each autosave.
+    static let patience: TimeInterval = 5
+
+    /// Whether the bar shows the button: the link is not fine, a change was refused, or one has waited long enough.
+    static func showsButton(status: SyncStatus?, held: [HeldChange], now: Date) -> Bool {
+        if status != nil { return true }
+        return held.contains { change in
+            switch change.standing {
+            case .refused: true
+            case .waiting: change.queuedAt.map { now.timeIntervalSince($0) >= patience } ?? true
+            }
+        }
+    }
+
+    /// When a waiting change that is not yet shown will have waited long enough, or `nil` when there is none.
+    static func nextReveal(held: [HeldChange], now: Date) -> Date? {
+        held.compactMap { change -> Date? in
+            guard change.standing == .waiting, let queued = change.queuedAt else { return nil }
+            let due = queued.addingTimeInterval(patience)
+            return due > now ? due : nil
+        }.min()
+    }
+
     /// The words on the bar's button: the link's state, else what is refused, else what waits.
-    static func barName(status: SyncStatus?, counts: ChangeCounts) -> Text {
+    static func barName(status: SyncStatus?, held: [HeldChange]) -> Text {
         if let status { return status.name }
-        if counts.refused > 0 { return Text(DesignWords.changesNotAccepted(counts.refused)) }
-        return Text(DesignWords.changesWaiting(counts.waiting))
+        let tally = Tally(held)
+        if tally.refused > 0 { return Text(DesignWords.changesNotAccepted(tally.refused)) }
+        return Text(DesignWords.changesWaiting(tally.waiting))
     }
 
     /// Whether the button wears the warning mark, for a link that is down or a change Marfa refused.
-    static func barShowsWarning(status: SyncStatus?, counts: ChangeCounts) -> Bool {
-        if let status { return status != .catchingUp }
-        return counts.refused > 0
+    ///
+    /// The first catch-up runs with the link up, so it is no warning of its own, but a refused change still is.
+    static func barShowsWarning(status: SyncStatus?, held: [HeldChange]) -> Bool {
+        if let status, status != .catchingUp { return true }
+        return held.contains { $0.standing == .refused }
     }
 }

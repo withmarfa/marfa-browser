@@ -50,7 +50,7 @@ a dependency between two feature packages. When a package needs something from a
   item actions, deletes, search, files and the reads an item's page and panel make. `MarfaShellBackend` implements it.
 - `UnsavedText`: the app-wide list of text fields that write Marfa data.
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
-  Marfa has not taken, with Send Again. `MarfaChanges` implements it.
+  Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.

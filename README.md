@@ -19,10 +19,14 @@ walk through the places and items you opened.
 - **Home:** your favourites (the first twelve), the newest items in the Library, the Feed and All Items, each with
   **Show All**, and the Marfa's address and how many items it holds. A Marfa with no items yet shows the ways to bring
   items in instead.
-- **Status:** the status button opens a popover with how far the first catch-up has come, the changes waiting to send
-  and the changes your Marfa refused, each with its item and the reason. A refused change keeps its text on this Mac: its
-  menu offers **Open Item**, **Copy Text** (its title and text, exactly as written) and, where the app set the change
-  aside, **Send Again**.
+- **Status:** the button shows when the link is down or the first catch-up runs, whenever a change was refused, and for
+  a change that has waited more than five seconds, so it does not flicker as you type. Its popover shows how far the
+  catch-up has come, the changes waiting to send and the changes your Marfa refused, each with its item and the reason;
+  the headline and the numbers count those rows. A refused change keeps its text on this Mac. Its menu offers **Copy
+  Text** (its title and text, exactly as written, for any type), **Open Item** only where the item is in your copy (it
+  shows your Marfa's version, not your words) and **Send Again** only where this Mac set the change aside for a reason a
+  second send can clear. A change set aside after your Marfa was restored, or made for another Marfa, stays held with
+  its reason and **Copy Text** only.
 
 - **Lists:** each place is a List or a Gallery. A list draws only the rows on screen, so a Marfa of tens of thousands of
   items scrolls without reading them all. The tabs over a list narrow it to one type. **Filter** adds conditions on the

@@ -22,7 +22,7 @@ struct ShellToolbar: ToolbarContent {
             PlacePicker(model: model)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            if SyncStatus(model: model) != nil || !model.services.changes.counts.isNone {
+            if model.heldChanges.showsButton(status: SyncStatus(model: model)) {
                 StatusButton(model: model)
             }
             if model.navigation.openItemID != nil {
@@ -176,35 +176,27 @@ extension SyncStatus {
 struct StatusButton: View {
     let model: ShellModel
     @State private var isShown = false
-    @State private var held: [HeldChange] = []
-
-    /// What makes the popover read the held changes again: it opening, or a change in what the copy holds.
-    private struct Reading: Equatable {
-        var isShown: Bool
-        var counts: ChangeCounts
-    }
 
     var body: some View {
         let status = SyncStatus(model: model)
-        let counts = model.services.changes.counts
+        let held = model.heldChanges.changes
         Button {
             isShown.toggle()
         } label: {
             Label {
-                StatusRows.barName(status: status, counts: counts)
+                StatusRows.barName(status: status, held: held)
             } icon: {
-                Image(symbol: StatusRows.barShowsWarning(status: status, counts: counts) ? .warning : .sync)
+                Image(symbol: StatusRows.barShowsWarning(status: status, held: held) ? .warning : .sync)
             }
             .labelStyle(.titleAndIcon)
         }
         .foregroundStyle(DesignColor.textSecondary)
-        .help(StatusRows.barName(status: status, counts: counts))
+        .help(StatusRows.barName(status: status, held: held))
         .popover(isPresented: $isShown, arrowEdge: .bottom) {
-            StatusPanel(model: model, status: status, counts: counts, held: held)
+            StatusPanel(model: model, status: status, held: held)
         }
-        .task(id: Reading(isShown: isShown, counts: counts)) {
-            guard isShown else { return }
-            held = (try? await model.services.changes.heldChanges()) ?? []
+        .task(id: isShown) {
+            if isShown { await model.heldChanges.refresh() }
         }
     }
 }
@@ -213,7 +205,6 @@ struct StatusButton: View {
 struct StatusPanel: View {
     let model: ShellModel
     let status: SyncStatus?
-    let counts: ChangeCounts
     let held: [HeldChange]
 
     var body: some View {
@@ -236,15 +227,17 @@ struct StatusPanel: View {
             })
     }
 
+    private var tally: StatusRows.Tally { StatusRows.Tally(held) }
+
     /// Whether the head already carries the note on refused words, so the section does not repeat it.
-    private var headSaysIt: Bool { status == nil && counts.refused > 0 }
+    private var headSaysIt: Bool { status == nil && tally.refused > 0 }
 
     private var head: (title: Text, detail: Text, isWaiting: Bool) {
         if let status { return (status.title, status.detail, false) }
-        if counts.refused > 0 {
-            return (Text(DesignWords.changesNotTaken(counts.refused)), Text(Words.refusedDetail), false)
+        if tally.refused > 0 {
+            return (Text(DesignWords.changesNotTaken(tally.refused)), Text(Words.refusedDetail), false)
         }
-        return (Text(DesignWords.changesWaiting(counts.waiting)), Text(Words.waitingDetail), true)
+        return (Text(DesignWords.changesWaiting(tally.waiting)), Text(Words.waitingDetail), true)
     }
 
     private var actions: [StatusAction] {
@@ -260,11 +253,11 @@ struct StatusPanel: View {
         guard let change = held.first(where: { $0.id == id }) else { return }
         switch choice {
         case StatusRows.Choice.open:
-            if let item = change.itemID { model.open(item) }
+            if change.canOpen, let item = change.itemID { model.open(item) }
         case StatusRows.Choice.copy:
             if let text = change.text?.combined { Pasteboard.copy(text) }
         case StatusRows.Choice.again:
-            Task { await model.services.changes.sendAgain(id) }
+            if change.canSendAgain { Task { await model.services.changes.sendAgain(id) } }
         default: break
         }
     }
