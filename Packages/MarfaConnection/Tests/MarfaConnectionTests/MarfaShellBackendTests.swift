@@ -633,8 +633,9 @@ struct ShellWriteSendingTests {
             instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
             data: MarfaData(copy: fake.copy, keeper: driver))
         #expect(await backend.apply(.archive, to: ["a"]).isComplete)
-        #expect(driver.counts.unsent == 1)
-        #expect(await eventually { driver.counts.unsent == 0 })
+        // The driver may send before its counts report the write, so only the queued write and its answer are checked.
+        #expect(fake.writes.count == 1)
+        #expect(await eventually { driver.counts.unsent == 0 && fake.writes.allSatisfy { $0.verdict != nil } })
         #expect(fake.writes.allSatisfy { $0.verdict != nil })
         await driver.close()
     }
