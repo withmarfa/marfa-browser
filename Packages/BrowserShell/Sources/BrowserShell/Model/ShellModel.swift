@@ -205,7 +205,7 @@ public final class ShellModel {
     }
 
     /// The tag that makes an item a favourite.
-    static let favouriteTag = "favorite"
+    nonisolated static let favouriteTag = "favorite"
 
     static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
 

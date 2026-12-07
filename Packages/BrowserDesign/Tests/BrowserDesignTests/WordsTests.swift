@@ -22,6 +22,7 @@ import Testing
     @Test func aCountChoosesItsOwnForm() {
         #expect(string(Words.itemsSelected(3)) == "3 Items Selected")
         #expect(string(Words.itemsSelected(1)) == "1 Item Selected")
+        #expect(string(Words.selectedCount(3)) == "3 Selected")
         #expect(string(Words.changesWaiting(1)) == "1 change waiting to send")
         #expect(string(Words.changesWaiting(3)) == "3 changes waiting to send")
         #expect(string(Words.deleteAlertTitle(3)) == "Delete 3 items permanently?")

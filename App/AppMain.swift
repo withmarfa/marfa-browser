@@ -33,12 +33,9 @@ struct AppMain: App {
                         .disabled(!updater.canCheckForUpdates)
                 }
             }
-            // After Close: the shell replaces the new-item group, so a command placed after it would not show.
-            CommandGroup(after: .saveItem) {
-                Button("Close Marfa") { Task { await root.disconnect() } }
-                    .disabled(root.connection == nil)
-            }
-            ShellCommands(catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides))
+            ShellCommands(
+                catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides),
+                closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } })
         }
         WindowGroup(for: ItemWindowValue.self) { $value in
             if let value, let shell = root.shell {

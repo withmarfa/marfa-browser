@@ -420,6 +420,7 @@ struct DisplayMenu: View {
 /// Makes a new item of a type the person may make: the types they make most, then the rest under Other.
 struct NewItemMenu: View {
     let model: ShellModel
+    @Environment(\.typeIconStyle) private var iconStyle
 
     var body: some View {
         let menu = NewMenuTypes(types: model.types, counts: model.sidebarCounts.own)
@@ -447,7 +448,8 @@ struct NewItemMenu: View {
             Label {
                 Text(verbatim: entry.name)
             } icon: {
-                MenuTypeIcon(model.typeNames.entry(entry.id)?.icon, family: model.typeNames.family(entry.id))
+                MenuTypeIcon.image(
+                    model.typeNames.entry(entry.id)?.icon, family: model.typeNames.family(entry.id), style: iconStyle)
             }
         }
     }

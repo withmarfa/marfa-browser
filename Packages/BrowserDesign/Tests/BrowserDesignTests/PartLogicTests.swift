@@ -26,11 +26,20 @@ import Testing
 
     @Test func arrowsMoveBetweenTypeTabsAndStopAtTheEnds() {
         let ids = ["all", "notes", "files"]
-        #expect(TypeTabs<EmptyView>.neighbour(of: "all", in: ids, by: 1) == "notes")
-        #expect(TypeTabs<EmptyView>.neighbour(of: "files", in: ids, by: -1) == "notes")
-        #expect(TypeTabs<EmptyView>.neighbour(of: "all", in: ids, by: -1) == nil)
-        #expect(TypeTabs<EmptyView>.neighbour(of: "files", in: ids, by: 1) == nil)
-        #expect(TypeTabs<EmptyView>.neighbour(of: "gone", in: ids, by: 1) == nil)
+        #expect(TypeTabs.neighbour(of: "all", in: ids, by: 1) == "notes")
+        #expect(TypeTabs.neighbour(of: "files", in: ids, by: -1) == "notes")
+        #expect(TypeTabs.neighbour(of: "all", in: ids, by: -1) == nil)
+        #expect(TypeTabs.neighbour(of: "files", in: ids, by: 1) == nil)
+        #expect(TypeTabs.neighbour(of: "gone", in: ids, by: 1) == nil)
+    }
+
+    @Test func theTabsThatFitShowAndTheRestGoBehindMore() {
+        let widths: [CGFloat] = [50, 100, 100, 100, 100]
+        #expect(TypeTabs.fitting(widths: widths, selected: 0, available: 600, more: 28) == [0, 1, 2, 3, 4])
+        #expect(TypeTabs.fitting(widths: widths, selected: 0, available: 300, more: 28) == [0, 1, 2])
+        // A selected type that does not fit takes the last place, and the first tab never goes.
+        #expect(TypeTabs.fitting(widths: widths, selected: 4, available: 300, more: 28) == [0, 1, 4])
+        #expect(TypeTabs.fitting(widths: widths, selected: 0, available: 10, more: 28) == [0])
     }
 
     @Test func theTagPickerGivesItsRowsTheirOwnHeightUpToTheMost() {

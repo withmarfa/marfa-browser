@@ -161,19 +161,16 @@ public struct LucideIcon: View {
 
 /// A type's icon for the inside of a menu, which draws an image and nothing built on one.
 ///
-/// It is the icon ``TypeIcon`` draws, 16 square, in the family's color or the quiet gray as Settings chooses.
-public struct MenuTypeIcon: View {
-    @Environment(\.typeIconStyle) private var style
-    private let icon: String?
-    private let family: TypeFamily
-
-    /// Creates a type's menu icon, from the same arguments as ``TypeIcon``.
-    public init(_ icon: String?, family: TypeFamily) {
-        self.icon = icon
-        self.family = family
-    }
-
-    public var body: some View {
+/// It is the icon ``TypeIcon`` draws, 16 square, in the family's color or the quiet gray as Settings chooses. Hand the
+/// result straight to a `Label`'s icon: a menu drops an icon that is a view wrapping the image.
+public enum MenuTypeIcon {
+    /// The icon as an image.
+    ///
+    /// - Parameters:
+    ///   - icon: The type's Iconify identifier, or `nil` for the fallback.
+    ///   - family: The type's family, which sets its color.
+    ///   - style: The Settings choice of color or gray.
+    @MainActor public static func image(_ icon: String?, family: TypeFamily, style: TypeIconStyle) -> Image {
         Image(nsImage: Lucide.menuImage(icon ?? TypeIcon.fallback, tint: style == .color ? family.nsColor : nil))
     }
 }

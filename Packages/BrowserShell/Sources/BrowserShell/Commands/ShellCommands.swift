@@ -62,7 +62,7 @@ extension BrowserCommand {
         id: "item.delete", title: String(localized: "Delete", bundle: .module),
         defaultShortcut: CommandShortcut("\u{7F}"), menu: .file)
     public static let putBack = BrowserCommand(
-        id: "item.put-back", title: String(localized: "Restore", bundle: .module),
+        id: "item.put-back", title: String(localized: "Put Back", bundle: .module),
         defaultShortcut: CommandShortcut("\u{7F}", [.command, .option]), menu: .file)
     public static let selectAllItems = BrowserCommand(
         id: "list.select-all", title: String(localized: "Select All Items", bundle: .module), menu: .none)

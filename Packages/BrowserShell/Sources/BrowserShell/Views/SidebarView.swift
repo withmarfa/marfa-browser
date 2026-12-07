@@ -2,7 +2,7 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// The places of the Marfa, for a window that shows the sidebar: the favorites, the types in use, the saved views and
+/// The places of the Marfa, for a window that shows the sidebar: the favourites, the types in use, the saved views and
 /// the collections, with the tags folded and the Bin last.
 ///
 /// Home, All Items, Views and Collections are on the bar, so the sidebar lists what is inside them.
@@ -11,7 +11,7 @@ struct SidebarView: View {
     @State private var unfolded: Set<String> = []
     @State private var tagsShown = false
 
-    /// The most favorites and collections the sidebar lists before it sends the person to the whole list.
+    /// The most favourites and collections the sidebar lists before it sends the person to the whole list.
     static let mostFavourites = 5
     static let mostCollections = 10
 
@@ -134,10 +134,27 @@ struct SidebarView: View {
         }
     }
 
+    /// The row that shows as selected: on All Items with a type tab chosen, the type's row, not All.
+    static func highlighted(place: Place, narrowedTo type: String?) -> Place {
+        if place == .allItems, let type { return .type(type) }
+        return place
+    }
+
     private var selection: Binding<Place?> {
-        Binding(
-            get: { model.place },
-            set: { if let place = $0, place != model.place { model.go(to: place) } })
+        let shown = Self.highlighted(place: model.place, narrowedTo: model.narrowing.types.first)
+        return Binding(
+            get: { shown },
+            set: { place in
+                guard let place, place != shown else { return }
+                if place == model.place {
+                    // All, chosen while a type tab narrows All Items, is the same place with the tab cleared.
+                    var changed = model.narrowing
+                    changed.choose(type: nil)
+                    model.setNarrowing(changed)
+                } else {
+                    model.go(to: place)
+                }
+            })
     }
 }
 

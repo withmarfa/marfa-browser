@@ -23,38 +23,59 @@ public struct SelectionAction: Identifiable {
 /// The bottom bar while several items are selected: how many, the actions, and Deselect All.
 ///
 /// It does not fold. One action may carry its word, which stays while the bar fits its page and then becomes its
-/// icon. The bar grows only by the count.
+/// icon. In a narrow page the count shortens to "3 Selected", and then the actions after the first move into a menu.
+/// The bar grows only by the count. While it fades out the count stays what it was, so it never reads 0.
 public struct SelectionBar: View {
     private let count: Int
     private let actions: [SelectionAction]
     private let onDeselect: @MainActor () -> Void
+    @State private var lastCount: Int
 
     public init(count: Int, actions: [SelectionAction], onDeselect: @escaping @MainActor () -> Void) {
         self.count = count
         self.actions = actions
         self.onDeselect = onDeselect
+        _lastCount = State(initialValue: count)
     }
+
+    private var shownCount: Int { count > 0 ? count : lastCount }
 
     public var body: some View {
         ViewThatFits(in: .horizontal) {
-            bar(showsWords: true)
-            bar(showsWords: false)
+            bar(showsWords: true, isCompact: false, folds: false)
+            bar(showsWords: false, isCompact: false, folds: false)
+            bar(showsWords: false, isCompact: true, folds: false)
+            bar(showsWords: false, isCompact: true, folds: true)
+        }
+        .onChange(of: count) { _, new in
+            if new > 0 { lastCount = new }
         }
     }
 
-    private func bar(showsWords: Bool) -> some View {
+    private func bar(showsWords: Bool, isCompact: Bool, folds: Bool) -> some View {
         BottomBar {
-            Text(Words.itemsSelected(count))
+            Text(isCompact ? Words.selectedCount(shownCount) : Words.itemsSelected(shownCount))
                 .fontWeight(.semibold)
                 .padding(.leading, Spacing.step12)
                 .padding(.trailing, Spacing.step6)
             BarRule()
-            ForEach(actions) { action in
-                if action.showsWord && showsWords {
+            ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                if folds && index > 0 {
+                    EmptyView()
+                } else if action.showsWord && showsWords {
                     BarWordButton(action.command.words, symbol: action.command.symbol, action: action.action)
                         .padding(.trailing, Spacing.step4)
                 } else {
                     BarButton(action.command, action: action.action)
+                }
+            }
+            if folds && actions.count > 1 {
+                BarMore {
+                    ForEach(actions.dropFirst()) { action in
+                        Button(role: action.command.role, action: action.action) {
+                            Label(action.command.words, symbol: action.command.symbol)
+                        }
+                    }
                 }
             }
             BarRule()
@@ -101,6 +122,17 @@ struct SelectionBarGallery: View {
                 onDeselect: {}
             )
             .frame(width: 300, alignment: .leading)
+            SelectionBar(
+                count: 3,
+                actions: [
+                    SelectionAction(.moveToLibrary, showsWord: true) {},
+                    SelectionAction(.addTag) {},
+                    SelectionAction(.archive) {},
+                    SelectionAction(.moveToBin) {},
+                ],
+                onDeselect: {}
+            )
+            .frame(width: 230, alignment: .leading)
         }
         .padding(Spacing.step32)
         .background(DesignColor.sheet)

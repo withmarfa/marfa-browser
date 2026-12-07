@@ -365,7 +365,8 @@ struct RowMenu: View {
             CommandItem(.addTag) { act(.addTag) }
             Divider()
             if let link = model.shareLink(of: row.id) {
-                ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
+                // The menu has no icons, so Share carries none either.
+                ShareLink(item: link) { Text(Words.share) }
             }
             CommandItem(.copyLink) { act(.copyLink) }
             Divider()

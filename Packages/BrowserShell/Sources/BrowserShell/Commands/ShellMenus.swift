@@ -32,12 +32,29 @@ extension FocusedValues {
 public struct ShellCommands: Commands {
     private let catalog: CommandCatalog
     private let bindings: ShortcutBindings
+    private let closeMarfa: CloseMarfa?
     @FocusedValue(\.shell) private var shell
     @FocusedValue(\.shellListHasFocus) private var listHasFocus
 
-    public init(catalog: CommandCatalog, bindings: ShortcutBindings = ShortcutBindings()) {
+    /// The app's own command that closes the open Marfa, shown at the end of the File menu's group.
+    public struct CloseMarfa {
+        let isEnabled: Bool
+        let action: @MainActor () -> Void
+
+        public init(isEnabled: Bool, action: @escaping @MainActor () -> Void) {
+            self.isEnabled = isEnabled
+            self.action = action
+        }
+    }
+
+    /// - Parameter closeMarfa: The app's command that closes the open Marfa. It sits in the group this replaces,
+    ///   because a group the app adds beside it does not show.
+    public init(
+        catalog: CommandCatalog, bindings: ShortcutBindings = ShortcutBindings(), closeMarfa: CloseMarfa? = nil
+    ) {
         self.catalog = catalog
         self.bindings = bindings
+        self.closeMarfa = closeMarfa
     }
 
     public var body: some Commands {
@@ -63,6 +80,11 @@ public struct ShellCommands: Commands {
             item(.moveToBin)
             item(.putBack)
             item(.emptyBin)
+            if let closeMarfa {
+                Divider()
+                Button(Words.closeMarfa) { closeMarfa.action() }
+                    .disabled(!closeMarfa.isEnabled)
+            }
         }
         CommandGroup(after: .sidebar) {
             Divider()
