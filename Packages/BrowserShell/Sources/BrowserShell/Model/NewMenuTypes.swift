@@ -22,7 +22,8 @@ struct NewMenuTypes: Equatable {
     ///   - types: The catalog.
     ///   - counts: How many items each type has, or `nil` while the Marfa cannot count, when the catalog's order stands.
     init(types: [TypeEntry], counts: [String: Int]?) {
-        let creatable = types.filter { $0.creatable }
+        var seen = Set<String>()
+        let creatable = types.filter { $0.creatable && seen.insert($0.id).inserted }
         let names = Self.names(of: creatable)
         let entries = creatable.map { Entry(id: $0.id, name: names[$0.id] ?? $0.label) }
         let used = counts.map { counts in
@@ -42,9 +43,13 @@ struct NewMenuTypes: Equatable {
         other = entries.filter { !shown.contains($0.id) }
     }
 
+    /// What a type Marfa ships is called after its label when a plugin's type has the same label.
+    static let shippedName = "Marfa"
+
     /// The name of each type that shares its label with another, made distinct.
     ///
-    /// A plugin's type takes its plugin's name after its label, and where that is not enough, the type's identifier.
+    /// Every type of the group takes a name after its label, so none reads as another's duplicate: a plugin's type
+    /// its plugin's name, the one Marfa ships `Marfa`, and where that is not enough, the type's identifier.
     static func names(of types: [TypeEntry]) -> [String: String] {
         var result: [String: String] = [:]
         for (_, group) in Dictionary(grouping: types, by: { $0.label.lowercased() }) where group.count > 1 {
@@ -54,7 +59,7 @@ struct NewMenuTypes: Equatable {
                 if let plugin, pluginNames.filter({ $0 == plugin }).count == 1 {
                     result[type.id] = "\(type.label) (\(plugin))"
                 } else if plugin == nil, pluginNames.count == qualified.count - 1 {
-                    result[type.id] = type.label
+                    result[type.id] = "\(type.label) (\(Self.shippedName))"
                 } else {
                     result[type.id] = "\(type.label) (\(type.id))"
                 }

@@ -64,11 +64,26 @@ import Testing
     @Test func twoTypesOfOneNameAreToldApartByTheirPlugin() {
         let menu = NewMenuTypes(
             types: [type("core.task", "Task"), type("todoist.task", "Task"), type("core.note", "Note")], counts: nil)
-        #expect(menu.listed.map(\.name) == ["Task", "Task (Todoist)", "Note"])
+        #expect(menu.listed.map(\.name) == ["Task (Marfa)", "Task (Todoist)", "Note"])
+    }
+
+    @Test func aTypeListedAtTheTopIsNotInOtherToo() {
+        let types = (1...10).map { type("core.t\($0)", "T\($0)") } + [type("core.t1", "T1")]
+        let menu = NewMenuTypes(types: types, counts: nil)
+        #expect(Set(menu.listed.map(\.id)).isDisjoint(with: menu.other.map(\.id)))
+        #expect(menu.listed.count + menu.other.count == 10)
     }
 
     @Test func twoPluginsOfOneNameAreToldApartByEach() {
         let menu = NewMenuTypes(types: [type("todoist.task", "Task"), type("things.task", "Task")], counts: nil)
         #expect(menu.listed.map(\.name) == ["Task (Todoist)", "Task (Things)"])
+    }
+}
+
+@Suite struct SidebarHighlightTests {
+    @Test func aTypeTabOnAllItemsHighlightsTheTypesRow() {
+        #expect(SidebarView.highlighted(place: .allItems, narrowedTo: "core.task") == .type("core.task"))
+        #expect(SidebarView.highlighted(place: .allItems, narrowedTo: nil) == .allItems)
+        #expect(SidebarView.highlighted(place: .tag("a"), narrowedTo: "core.task") == .tag("a"))
     }
 }
