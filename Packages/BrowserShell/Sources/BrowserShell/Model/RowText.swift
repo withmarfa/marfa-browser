@@ -66,6 +66,14 @@ enum RowText {
         }
     }
 
+    /// What a row's tier column shows: the tier, or the item's state in the tier's place for an item that is not active.
+    static func tierLabel(_ row: ItemRow) -> (name: String, style: TierLabel.Style)? {
+        if row.state != .active {
+            return (Words.stateName(row.state), .outline)
+        }
+        return tier(row.tier).map { ($0, row.tier == .feed ? .feed : .library) }
+    }
+
     /// The name of the source that wrote the item, or `nil` for an item that has none.
     static func source(_ row: ItemRow) -> String? {
         guard let name = row.sourceName, !name.isEmpty else { return nil }

@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Testing
 
@@ -39,10 +40,25 @@ struct PlaceQueryTests {
         #expect(PlaceQuery.query(for: .collection("a\"b"), narrowing: ListNarrowing()) == nil)
     }
 
-    @Test func archivedItemsAreAddedOnlyWhenAsked() {
+    @Test func archivedItemsAreHiddenByDefaultAndAddedOrAloneWhenAsked() {
+        #expect(ListNarrowing().archived == .hide)
         #expect(PlaceQuery.query(for: .allItems, narrowing: ListNarrowing())?.filters.states == nil)
-        let shown = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing(showArchived: true))
+        let shown = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing(archived: .show))
         #expect(shown?.filters.states == [.active, .archived])
+        let only = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing(archived: .only))
+        #expect(only?.filters.states == [.archived])
+    }
+
+    @Test func onlyArchivedKeepsThePlaceAndTheOtherNarrowing() {
+        let narrowing = ListNarrowing(tags: ["a"], archived: .only)
+        let query = PlaceQuery.query(for: .library, narrowing: narrowing)
+        #expect(query?.filters.states == [.archived])
+        #expect(query?.filters.tier == .library)
+        #expect(query?.filters.tags == ["a"])
+    }
+
+    @Test func clearingTheNarrowingKeepsTheArchivedChoice() {
+        #expect(ListNarrowing(tags: ["a"], archived: .only).cleared.archived == .only)
     }
 
     @Test func theBinListsOnlyTrashedItems() {
@@ -71,16 +87,32 @@ struct PlaceQueryTests {
         #expect(listed?.filters.states == [.active, .archived])
 
         let archived = ItemQuery(filters: ListFilters(states: [.archived]))
-        let asked = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(showArchived: true), view: archived)
+        let asked = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(archived: .show), view: archived)
         #expect(asked?.filters.states == [.archived])
     }
 
     @Test func showingArchivedItemsAddsThemToAViewOfActiveItems() {
         let active = ItemQuery(filters: ListFilters(states: [.active]))
-        let shown = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(showArchived: true), view: active)
+        let shown = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(archived: .show), view: active)
         #expect(shown?.filters.states == [.active, .archived])
         let hidden = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: active)
         #expect(hidden?.filters.states == [.active])
+    }
+
+    @Test func onlyArchivedListsArchivedItemsOfAViewAlone() {
+        let active = ItemQuery(filters: ListFilters(states: [.active]))
+        let only = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(archived: .only), view: active)
+        #expect(only?.filters.states == [.archived])
+    }
+
+    @Test func anArchivedItemShowsArchivedInTheTiersPlaceAsAnOutline() throws {
+        let archived = ItemRow.make("a", tier: .feed, state: .archived)
+        let label = try #require(RowText.tierLabel(archived))
+        #expect(label.name == Words.stateName(.archived))
+        #expect(label.style == .outline)
+        #expect(RowText.tierLabel(ItemRow.make("b", tier: .feed))?.style == .feed)
+        #expect(RowText.tierLabel(ItemRow.make("c", tier: .library))?.style == .library)
+        #expect(RowText.tierLabel(ItemRow.make("d", tier: nil)) == nil)
     }
 
     @Test func theSortFollowsTheChoice() {

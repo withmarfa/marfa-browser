@@ -87,6 +87,18 @@ struct MarfaDataTests {
         #expect(feed.id(at: 0) == "b")
     }
 
+    @Test func theStatesOfAQueryChooseActiveArchivedOrBothItems() async throws {
+        let (data, _, _) = data([
+            Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B", state: .archived),
+        ])
+        let hidden = data.listing(for: ItemQuery())
+        let shown = data.listing(for: ItemQuery(filters: ListFilters(states: [.active, .archived])))
+        let only = data.listing(for: ItemQuery(filters: ListFilters(states: [.archived])))
+        #expect(await eventually { hidden.count == 1 && shown.count == 2 && only.count == 1 })
+        #expect(hidden.id(at: 0) == "a")
+        #expect(only.id(at: 0) == "b")
+    }
+
     @Test func aTypePlaceListsOnlyThatType() async throws {
         let (data, _, _) = data([Fixtures.item("a", title: "A")])
         let notes = data.listing(for: .type("core.note"))
