@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "A menu command uses this shortcut." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A menu command uses this shortcut."
+          }
+        }
+      }
+    },
     "Another app uses this shortcut." : {
       "extractionState" : "manual",
       "localizations" : {

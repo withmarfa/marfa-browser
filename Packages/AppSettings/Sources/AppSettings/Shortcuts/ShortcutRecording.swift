@@ -34,7 +34,14 @@ final class ShortcutRecording {
 
     let store: ShortcutStore
     /// The identifier of the slot whose field is taking keys.
-    private(set) var recording: String?
+    private(set) var recording: String? {
+        didSet {
+            // The Mac acts on a press of an anywhere shortcut before any field reads it, so none is live while a field
+            // records.
+            if oldValue == nil, recording != nil { store.anywhere.suspend() }
+            if oldValue != nil, recording == nil { store.anywhere.resume() }
+        }
+    }
     private(set) var notice: Notice?
     /// The line under each row, by the slot's identifier.
     private(set) var lines: [String: Line] = [:]
@@ -53,10 +60,8 @@ final class ShortcutRecording {
     /// works in any app.
     func line(for slot: Slot) -> Line? {
         if let line = lines[slot.id] { return line }
-        if case .anywhere(let action) = slot, let refusal = store.anywhere.refusals[action],
-            refusal == .heldByAnotherApp
-        {
-            return Line(text: Words.refusalText(refusal), isError: true)
+        if case .anywhere(let action) = slot, let refusal = store.anywhere.refusals[action] {
+            return Line(text: Words.refusalText(refusal), isError: refusal != .keptByTheMac)
         }
         return nil
     }
@@ -130,7 +135,7 @@ final class ShortcutRecording {
             recording = slot.id
             lines[slot.id] = Line(
                 text: Words.systemKeptLine(keys: ShortcutRules.display(shortcut)), isError: false)
-        case .heldByAnotherApp, .unavailable:
+        case .heldByAnotherApp, .unavailable, .heldByACommand:
             lines[slot.id] = Line(text: Words.refusalText(refusal), isError: true)
         }
     }

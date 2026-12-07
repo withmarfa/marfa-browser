@@ -16,7 +16,13 @@ import Foundation
 public final class CarbonHotKeys: HotKeyRegistering {
     private static let signature: OSType = 0x4D42_484B  // "MBHK"
 
-    private var handlers: [UInt32: @MainActor () -> Void] = [:]
+    private struct Registration {
+        let code: UInt32
+        let modifiers: UInt32
+        let handler: @MainActor () -> Void
+    }
+
+    private var registrations: [UInt32: Registration] = [:]
     private var references: [UInt32: EventHotKeyRef] = [:]
     private var nextID: UInt32 = 1
     private var handlerReference: EventHandlerRef?
@@ -24,35 +30,69 @@ public final class CarbonHotKeys: HotKeyRegistering {
     /// Registers nothing until the first shortcut.
     public init() {}
 
+    public func check(_ shortcut: CommandShortcut) throws(HotKeyRefusal) {
+        guard let code = KeyCodes.code(for: shortcut.key) else { throw .unavailable }
+        if SystemHotKeys.holds(code: code, modifiers: Self.carbonModifiers(of: shortcut.modifiers)) {
+            throw .keptByTheMac
+        }
+    }
+
     public func register(_ shortcut: CommandShortcut, handler: @escaping @MainActor () -> Void) throws(HotKeyRefusal)
         -> HotKeyToken
     {
+        try check(shortcut)
         guard let code = KeyCodes.code(for: shortcut.key) else { throw .unavailable }
         let modifiers = Self.carbonModifiers(of: shortcut.modifiers)
-        if SystemHotKeys.holds(code: code, modifiers: modifiers) { throw .keptByTheMac }
         try installHandler()
 
         let id = nextID
-        var reference: EventHotKeyRef?
-        let status = RegisterEventHotKey(
-            code, modifiers, EventHotKeyID(signature: Self.signature, id: id), GetApplicationEventTarget(),
-            OptionBits(kEventHotKeyExclusive), &reference)
-        guard status == noErr, let reference else {
-            throw status == OSStatus(eventHotKeyExistsErr) ? .heldByAnotherApp : .unavailable
-        }
+        let reference = try Self.registerWithMac(code: code, modifiers: modifiers, id: id)
         nextID += 1
         references[id] = reference
-        handlers[id] = handler
+        registrations[id] = Registration(code: code, modifiers: modifiers, handler: handler)
         return HotKeyToken(id)
     }
 
     public func unregister(_ token: HotKeyToken) {
         if let reference = references.removeValue(forKey: token.value) { UnregisterEventHotKey(reference) }
-        handlers[token.value] = nil
+        registrations[token.value] = nil
+    }
+
+    public func suspend() {
+        for reference in references.values { UnregisterEventHotKey(reference) }
+        references = [:]
+    }
+
+    public func resume() -> [HotKeyToken] {
+        var lost: [HotKeyToken] = []
+        for (id, registration) in registrations where references[id] == nil {
+            if let reference = try? Self.registerWithMac(
+                code: registration.code, modifiers: registration.modifiers, id: id)
+            {
+                references[id] = reference
+            } else {
+                registrations[id] = nil
+                lost.append(HotKeyToken(id))
+            }
+        }
+        return lost
+    }
+
+    private static func registerWithMac(code: UInt32, modifiers: UInt32, id: UInt32) throws(HotKeyRefusal)
+        -> EventHotKeyRef
+    {
+        var reference: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            code, modifiers, EventHotKeyID(signature: signature, id: id), GetApplicationEventTarget(),
+            OptionBits(kEventHotKeyExclusive), &reference)
+        guard status == noErr, let reference else {
+            throw status == OSStatus(eventHotKeyExistsErr) ? .heldByAnotherApp : .unavailable
+        }
+        return reference
     }
 
     fileprivate func fire(_ id: UInt32) {
-        handlers[id]?()
+        registrations[id]?.handler()
     }
 
     private static func carbonModifiers(of modifiers: CommandModifiers) -> UInt32 {
@@ -91,19 +131,28 @@ public final class CarbonHotKeys: HotKeyRegistering {
 }
 
 /// The shortcuts the Mac keeps for itself in System Settings, Keyboard.
-private enum SystemHotKeys {
+enum SystemHotKeys {
+    private static let comparedModifiers = UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
+    /// The modifiers of a symbolic hot key as Carbon's `RegisterEventHotKey` states them.
+    ///
+    /// `kHISymbolicHotKeyModifiers` holds Carbon's own bits (⌘ 0x100, ⇧ 0x200, ⌥ 0x800, ⌃ 0x1000) and can add others, such
+    /// as the Fn key's 0x20000, which a shortcut never has.
+    static func carbonModifiers(ofSymbolic modifiers: Int) -> UInt32 {
+        UInt32(truncatingIfNeeded: modifiers) & comparedModifiers
+    }
+
     static func holds(code: UInt32, modifiers: UInt32) -> Bool {
         var list: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&list) == noErr, let entries = list?.takeRetainedValue() as? [[String: Any]] else {
             return false
         }
-        let mask = UInt32(cmdKey | shiftKey | optionKey | controlKey)
         return entries.contains { entry in
             guard (entry[kHISymbolicHotKeyEnabled as String] as? Bool) ?? false,
                 let entryCode = entry[kHISymbolicHotKeyCode as String] as? Int,
                 let entryModifiers = entry[kHISymbolicHotKeyModifiers as String] as? Int
             else { return false }
-            return UInt32(entryCode) == code && UInt32(truncatingIfNeeded: entryModifiers) & mask == modifiers
+            return UInt32(entryCode) == code && carbonModifiers(ofSymbolic: entryModifiers) == modifiers
         }
     }
 }
@@ -136,7 +185,7 @@ enum KeyCodes {
                 var characters = [UniChar](repeating: 0, count: 4)
                 let status = UCKeyTranslate(
                     base, code, UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()),
-                    OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, characters.count, &length, &characters)
+                    OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, characters.count, &length, &characters)
                 if status == noErr, length == 1, characters[0] == wanted { return UInt32(code) }
             }
             return nil

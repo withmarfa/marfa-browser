@@ -205,6 +205,15 @@ public final class ShortcutStore {
         }
     }
 
+    /// Asks the Mac for the shortcuts of the actions that work in any app, once, when the app starts.
+    ///
+    /// An action whose choice a command now holds is left out and says so in its row.
+    public func activateAnywhere() {
+        anywhere.activate { shortcut in
+            catalog.commands.contains { self.shortcut(for: $0) == shortcut }
+        }
+    }
+
     /// Gives every command its default shortcut back, and every action that works in any app none.
     public func restoreDefaults() {
         overrides = [:]

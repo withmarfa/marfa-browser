@@ -159,6 +159,10 @@ struct ShortcutField: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .accessibilityValue(keys ?? "")
+        .accessibilityActions {
+            // The clear button shows only on hover or focus, so a screen reader reaches it here.
+            if keys != nil, !isRecording { Button(Words.clearShortcut, action: clear) }
+        }
         .onChange(of: isRecording, initial: true) { _, recording in
             held = []
             if recording {

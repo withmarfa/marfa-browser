@@ -204,6 +204,7 @@ enum Words {
         case .heldByAnotherApp: anotherAppUses
         case .keptByTheMac: String(localized: "The Mac keeps this shortcut for itself.", bundle: .module)
         case .unavailable: String(localized: "This shortcut can’t be used in other apps.", bundle: .module)
+        case .heldByACommand: String(localized: "A menu command uses this shortcut.", bundle: .module)
         }
     }
     static func replaceMessage(holder: String, keys: String) -> String {

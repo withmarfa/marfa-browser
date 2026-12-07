@@ -29,6 +29,8 @@ public enum HotKeyRefusal: Error, Equatable, Sendable {
     case keptByTheMac
     /// The shortcut cannot be registered, for instance because no key on the keyboard types it.
     case unavailable
+    /// A command of the menus holds the shortcut, which the app found when it started.
+    case heldByACommand
 }
 
 /// A registered shortcut, for taking it back.
@@ -51,6 +53,17 @@ public protocol HotKeyRegistering: AnyObject {
 
     /// Gives `token`'s shortcut back to the Mac.
     func unregister(_ token: HotKeyToken)
+
+    /// Throws what the Mac would refuse of `shortcut` whatever another app holds: a key no key types, or one the Mac keeps
+    /// for itself. It registers nothing.
+    func check(_ shortcut: CommandShortcut) throws(HotKeyRefusal)
+
+    /// Gives every registered shortcut back to the Mac for now, so a press reaches the app in front, until ``resume()``.
+    func suspend()
+
+    /// Asks the Mac again for what ``suspend()`` gave back, and answers the tokens whose shortcut the Mac no longer gives,
+    /// because another app took it meanwhile.
+    func resume() -> [HotKeyToken]
 }
 
 /// The shortcuts that work in any app while Marfa Browser is open: each one is off until the person sets it.
@@ -72,6 +85,7 @@ public final class AnywhereShortcuts {
     public private(set) var refusals: [AnywhereShortcut: HotKeyRefusal] = [:]
     /// What the person chose, whether or not the Mac accepted it yet.
     private var chosen: [AnywhereShortcut: CommandShortcut]
+    private var isSuspended = false
 
     @ObservationIgnored private let registrar: any HotKeyRegistering
     @ObservationIgnored private let defaults: UserDefaults
@@ -90,27 +104,58 @@ public final class AnywhereShortcuts {
     /// Whether any action has a shortcut or a choice the Mac refused.
     public var hasChanges: Bool { !chosen.isEmpty || !active.isEmpty }
 
-    /// The action that holds `shortcut` now.
+    /// The action that holds `shortcut` now, or whose choice the Mac refused when the app started: the choice is still
+    /// the person's, so no other action or command may take it.
     func holder(of shortcut: CommandShortcut, excluding action: AnywhereShortcut? = nil) -> AnywhereShortcut? {
-        AnywhereShortcut.allCases.first { $0 != action && active[$0]?.shortcut == shortcut }
+        AnywhereShortcut.allCases.first { $0 != action && chosen[$0] == shortcut }
     }
 
     /// Asks the Mac for each stored choice, once, when the app starts.
     ///
-    /// A choice another app holds now stays stored, and the pane says so.
-    public func activate() {
+    /// A choice another app holds now stays stored, and the pane says so. So does one a command of the menus holds,
+    /// which `heldByCommand` answers: it is not registered, so a press would act twice.
+    public func activate(heldByCommand: (CommandShortcut) -> Bool = { _ in false }) {
         for action in AnywhereShortcut.allCases {
             guard active[action] == nil, let shortcut = chosen[action] else { continue }
+            if heldByCommand(shortcut) {
+                refusals[action] = .heldByACommand
+                continue
+            }
             register(shortcut, for: action, keepingRefused: true)
+        }
+    }
+
+    /// Takes every shortcut back from the Mac for now, so a field that records can see the keys.
+    ///
+    /// The Mac would otherwise act on a press of one of these shortcuts before any field read it.
+    public func suspend() {
+        guard !isSuspended else { return }
+        isSuspended = true
+        registrar.suspend()
+    }
+
+    /// Asks the Mac for the shortcuts ``suspend()`` took back.
+    ///
+    /// One another app took meanwhile stays chosen and shows the same line as one refused at launch.
+    public func resume() {
+        guard isSuspended else { return }
+        isSuspended = false
+        for token in registrar.resume() {
+            guard let action = active.first(where: { $0.value.token == token })?.key else { continue }
+            active[action] = nil
+            refusals[action] = .heldByAnotherApp
         }
     }
 
     /// Gives an action this shortcut, or none when `shortcut` is `nil`, and says why the Mac refused it.
     ///
-    /// It does not look at other commands or actions: ask ``ShortcutStore/verdict(of:for:)`` first. A refused shortcut
-    /// leaves the action with none.
+    /// It does not look at other commands or actions: ask ``ShortcutStore/verdict(of:for:)`` first. A shortcut the Mac
+    /// keeps or no key types leaves the action as it was. One another app holds leaves the action with none.
     @discardableResult
     public func set(_ shortcut: CommandShortcut?, for action: AnywhereShortcut) -> HotKeyRefusal? {
+        if let shortcut {
+            do { try registrar.check(shortcut) } catch { return error }
+        }
         release(action)
         refusals[action] = nil
         guard let shortcut else {

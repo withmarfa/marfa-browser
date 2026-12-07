@@ -41,6 +41,7 @@ struct ShortcutsPane: View {
                 }
             }
         }
+        .onDisappear { recording.stop() }
         .searchable(text: $query, placement: .toolbar, prompt: Text(DesignWords.search))
         .safeAreaBar(edge: .bottom) {
             HStack {
