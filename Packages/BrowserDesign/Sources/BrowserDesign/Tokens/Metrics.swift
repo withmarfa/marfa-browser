@@ -271,7 +271,8 @@ public enum Radius {
     /// your AppKit app", give none. This is measured from Marfa Browser's windows on Atlas (about 14 to 18 points), and
     /// is to be confirmed there.
     public static let windowCorner: CGFloat = 16
-    /// A sheet's corner: the window's less the sheet's inset, so the two curves share a center, and never under
-    /// `surface`. It is the same wherever the sheet sits, so two sheets side by side match.
+    /// A sheet's corner: the window's less the sheet's inset, and never under `surface`.
+    ///
+    /// The two curves then share a center. It is the same wherever the sheet sits, so two sheets side by side match.
     public static let sheet: CGFloat = max(windowCorner - Spacing.sheetInset, surface)
 }

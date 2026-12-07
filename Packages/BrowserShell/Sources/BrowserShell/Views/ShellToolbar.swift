@@ -3,9 +3,10 @@ import BrowserDesign
 import Marfa
 import SwiftUI
 
-/// The window's bar: back and forward and the four places, then one group for each function: the status, Display or
-/// the open item's buttons, New, and Your Marfa. A fixed spacer follows each group, inside the group's own condition, so
-/// each group has its own background and a hidden group leaves no gap.
+/// The window's bar: back and forward and the four places, then one group for each function.
+///
+/// The groups are the status, Display or the open item's buttons, New, and Your Marfa. A fixed spacer follows each
+/// group, inside the group's own condition, so each group has its own background and a hidden group leaves no gap.
 ///
 /// The bar shows no title, because the places and the page already name where the browser is. Search is the window's
 /// own field, which the system puts in the bar. When the bar runs out of room, Display and New fold into its overflow
