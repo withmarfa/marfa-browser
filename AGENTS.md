@@ -339,7 +339,9 @@ Sparkle do not count. The roll-up is `Draft CI` on a draft, `Held CI` for Depend
 ## Releasing
 
 A `v*` tag runs `release.yml`. The tag must be on `main`. `vX.Y.Z` is a release and `vX.Y.Z-rcN` a candidate, which goes
-to the appcast's `beta` channel and not to the stable download. A manual run of the workflow is a dry run with ad hoc signing
+to the appcast's `beta` channel and not to the stable download. `Scripts/release/release_notes.py` writes the notes from
+the `feat`, `fix` and `perf` commits since the tag before; with no tag before, the notes are
+`Scripts/release/first-release.md`. A manual run of the workflow is a dry run with ad hoc signing
 and a throwaway key, and publishes nothing. A pull request that changes the workflow, `Scripts/release/`, `Config/` or
 `App/Info.plist` runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
 `Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides. A change that leaves `release` false is built

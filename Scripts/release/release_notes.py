@@ -3,6 +3,9 @@
 
     release_notes.py <previous tag, or empty for none> <revision> <output file>
 
+A first release, with no tag before it, has no changes to list: its notes are `first-release.md` beside this script,
+which says what the app does.
+
 Each commit on main is one squashed pull request with a Conventional Commit subject. A `feat` is listed under New, a
 `fix` under Fixed and a `perf` under Faster; every other type, and these types in a scope only developers see (such as
 `release` or `ci`), is left out. Names of people and pull request numbers are left out too.
@@ -13,12 +16,14 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?!?: (?P<text>.+?)(?: \(#\d+\))*$")
 SECTIONS = {"feat": "New", "fix": "Fixed", "perf": "Faster"}
 # Scopes whose changes reach no one who uses the app.
 UNSEEN_SCOPES = {"build", "ci", "deps", "docs", "release", "test", "tests"}
 NOTHING = "Small changes behind the scenes."
+FIRST_RELEASE = Path(__file__).with_name("first-release.md")
 
 
 def entry(subject: str) -> tuple[str, str] | None:
@@ -59,7 +64,7 @@ def main(argv: list[str]) -> int:
         return 2
     previous, revision, output = argv[1:]
     try:
-        text = notes(subjects_between(previous, revision))
+        text = FIRST_RELEASE.read_text(encoding="utf-8") if not previous else notes(subjects_between(previous, revision))
     except subprocess.CalledProcessError as error:
         print(f"::error::git log failed: {error.stderr.strip()}", file=sys.stderr)
         return 1
