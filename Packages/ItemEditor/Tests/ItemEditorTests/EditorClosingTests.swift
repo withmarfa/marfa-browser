@@ -25,7 +25,7 @@ struct EditorClosingTests {
     ) throws -> EditorModel {
         EditorModel(
             folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved, links: NoLinks(),
-            navigation: NavigationHub(), rescue: rescue, reports: reports)
+            navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(), reports: reports)
     }
 
     @Test func textTypedThenClosedAtOnceIsSaved() async throws {

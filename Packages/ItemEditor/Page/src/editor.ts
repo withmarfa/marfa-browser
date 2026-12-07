@@ -108,6 +108,36 @@ export function linkRef(reference: WikiLinkReference): LinkRef {
   }
 }
 
+/** How the person set an item's text in the Editor settings. The app has already checked each family against the fonts
+ *  on the Mac, so a family here is installed, and null is the Mac's own font. */
+export interface EditorSettings {
+  font: string | null
+  codeFont: string | null
+  /** Points, which are CSS pixels in the web view. */
+  textSize: number
+  /** The column's width in points. */
+  pageWidth: number
+  checksSpelling: boolean
+  smartQuotes: boolean
+  continuesLists: boolean
+}
+
+/** A CSS `font-family` for one family, quoted and escaped so it can only ever be a name, with a generic fallback. Null
+ *  is the Mac's own font: the system font for text, the system's monospaced font for code. */
+export function fontFamily(family: string | null, role: 'text' | 'code'): string {
+  const generic = role === 'text' ? 'sans-serif' : 'monospace'
+  if (family === null) return `${role === 'text' ? '-apple-system' : 'ui-monospace'}, ${generic}`
+  const quoted = family
+    .replace(/[\\"]/g, (character) => '\\' + character)
+    .replace(
+      /[\u0000-\u001f\u007f]/g,
+      (character) => '\\' + character.charCodeAt(0).toString(16) + ' ',
+    )
+  return `"${quoted}", ${generic}`
+}
+
+const isLength = (value: number) => Number.isFinite(value) && value > 0
+
 /** The heading text as a link names it: compared ignoring case and the spacing around and inside it. */
 function headingKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -123,10 +153,13 @@ export class ItemEditor {
   private original = ''
   private pendingChanged?: { text: string; generation: number }
   private replacement = 0
+  private root!: HTMLElement
+  private settingsRequest = 0
   private constructor(private events: EditorEvents) {}
 
   static async mount(root: HTMLElement, events: EditorEvents): Promise<ItemEditor> {
     const host = new ItemEditor(events)
+    host.root = root
     host.links = new ItemLinkStatus(askLinks, (targets) => host.drawLinksAgain(targets))
     host.engine = await InkKitEditor.mount(
       root,
@@ -179,6 +212,40 @@ export class ItemEditor {
     )
     host.engine.setViewport({ scrollContainer: document.body })
     return host
+  }
+
+  /** Sets the item's text as the person chose in the Editor settings. The fonts, size and width are the engine's
+   *  styling tokens, which change only how the text is drawn. Smart quotes and dashes, and continuing a list on
+   *  Return, are InkKit's input preferences: they act only on what the person types as they type it, never on text
+   *  loaded, pasted or already in the item. */
+  setSettings(settings: EditorSettings) {
+    const style = this.root.style
+    style.setProperty('--inkkit-font-family', fontFamily(settings.font, 'text'))
+    style.setProperty('--inkkit-monospace-font', fontFamily(settings.codeFont, 'code'))
+    if (isLength(settings.textSize))
+      style.setProperty('--inkkit-font-size', `${settings.textSize}px`)
+    if (isLength(settings.pageWidth))
+      style.setProperty('--inkkit-reading-width', `${settings.pageWidth}px`)
+    const preferences = {
+      spellcheck: settings.checksSpelling,
+      smartPunctuation: settings.smartQuotes,
+      continueLists: settings.continuesLists,
+    }
+    const request = ++this.settingsRequest
+    const apply = () => {
+      if (request !== this.settingsRequest) return
+      try {
+        this.engine.setTextInputPreferences(preferences)
+      } catch (error) {
+        // InkKit takes no new preferences while the person composes text; they are set once that ends.
+        if (error instanceof InkKitError && error.code === 'composition') {
+          setTimeout(apply, 50)
+          return
+        }
+        throw error
+      }
+    }
+    apply()
   }
 
   setItem(id: string) {
@@ -346,6 +413,7 @@ export class ItemEditor {
   destroy() {
     this.links.end()
     this.replacement++
+    this.settingsRequest++
     return this.engine.destroy()
   }
 }

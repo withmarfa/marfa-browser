@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Synchronization
+import Testing
 
 @testable import ItemEditor
 
@@ -324,6 +325,12 @@ func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> 
         try? await Task.sleep(for: .milliseconds(10))
     }
     return condition()
+}
+
+/// The Editor settings at their defaults, in a store of their own that the test never writes.
+@MainActor
+func untouchedPreferences() throws -> AppPreferences {
+    AppPreferences(defaults: try #require(UserDefaults(suiteName: "ItemEditorTests.untouched")))
 }
 
 /// A session with typing saved only when the test says so.

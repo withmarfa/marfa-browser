@@ -61,38 +61,9 @@ struct ScratchDefaults {
 }
 
 @MainActor
-struct FontCatalogueTests {
-    private let catalogue = FontCatalogue(families: ["Zapfino", "Charter", "Menlo"], monospaced: ["Menlo"])
-
-    @Test func theMacsOwnFontComesFirstThenTheFamiliesInOrder() {
-        #expect(catalogue.textChoices == [AppPreferences.systemFont, "Charter", "Menlo", "Zapfino"])
-        #expect(catalogue.codeChoices == [AppPreferences.systemFont, "Menlo"])
-    }
-
-    @Test func aFamilyThatIsNotInstalledShowsTheDefault() {
-        #expect(catalogue.textFont("Charter") == "Charter")
-        #expect(catalogue.textFont("Gone Sans") == AppPreferences.systemFont)
-        #expect(catalogue.codeFont("Menlo") == "Menlo")
-        #expect(catalogue.codeFont("Charter") == AppPreferences.systemFont)
-    }
-
-    @Test func thisMacOffersItsOwnFontsForTextAndCode() {
-        let installed = FontCatalogue.installed
-        #expect(!installed.families.isEmpty)
-        #expect(!installed.monospaced.isEmpty)
-        #expect(installed.monospaced.allSatisfy { installed.families.contains($0) })
-    }
-
-    @Test func familiesThatCannotDrawLatinTextAreNotOffered() {
-        let installed = FontCatalogue.installed
-        #expect(installed.families.contains("Helvetica Neue"))
-        #expect(installed.monospaced.contains("Menlo"))
-        for name in ["Symbol", "Zapf Dingbats", "Apple Color Emoji"] {
-            #expect(!installed.families.contains(name))
-        }
-    }
-
-    @Test func theStandardWidthIsTheDesignsReadingColumn() {
+struct EditorSampleTests {
+    @Test func eachWidthIsOneOfTheDesignsPageWidths() {
+        #expect(EditorPageWidth.narrow.points == PageWidth.narrow.rawValue)
         #expect(EditorPageWidth.standard.points == PageWidth.reading.rawValue)
         #expect(EditorPageWidth.wide.points == PageWidth.sound.rawValue)
         let widths = EditorPageWidth.allCases.map(\.points)

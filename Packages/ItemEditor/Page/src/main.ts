@@ -2,7 +2,7 @@ import { normalizeLinkAddress } from '@withmarfa/inkkit'
 import '@withmarfa/inkkit/style.css'
 import './style.css'
 import { openLink, postToHost } from './bridge'
-import { ItemEditor, guardedCommand, type FormatCommand } from './editor'
+import { ItemEditor, guardedCommand, type EditorSettings, type FormatCommand } from './editor'
 
 declare global {
   interface Window {
@@ -20,6 +20,7 @@ declare global {
       redo(expected?: number): void
       setItem(id: string): void
       linksChanged(): void
+      setSettings(settings: EditorSettings): void
     }
   }
 }
@@ -57,6 +58,7 @@ window.editor = {
   redo: (expected) => guardedCommand(() => editor.redo(expected)),
   setItem: (id) => editor.setItem(id),
   linksChanged: () => editor.linksChanged(),
+  setSettings: (settings) => editor.setSettings(settings),
 }
 
 postToHost({ type: 'ready' })

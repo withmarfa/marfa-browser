@@ -1,4 +1,5 @@
-/* The page draws InkKit's standard look in the system's own colors and font, and sets only what the window needs. */
+/* The page draws InkKit's standard look in the system's own colors, and sets only what the window needs. The editor
+   sets the fonts, the text size and the column's width on its root from the Editor settings (`setSettings`). */
 :root {
   font-size: 13px;
   color-scheme: light dark;

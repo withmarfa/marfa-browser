@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import WebKit
+import os
 
 /// What the formatting bar reads of the page.
 @MainActor
@@ -40,6 +41,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private var hasText = false
     private var loadedOnce = false
     private var latest = ""
+    private var settings: EditorTextSettings?
     private var watchers: [Task<Void, Never>] = []
 
     /// Refusals of a flush that pass once the page is done composing or importing.
@@ -63,6 +65,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         configuration.userContentController.addScriptMessageHandler(router, contentWorld: .page, name: "items")
         webView.navigationDelegate = router
         webView.uiDelegate = router
+        keepTypedWordsAsTyped()
         loadPage()
         watchers.append(
             Task { [weak self] in
@@ -177,6 +180,65 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
         call("focus()")
+    }
+
+    /// Sets the item's text as the Editor settings say, now and each time the page loads again.
+    func apply(_ settings: EditorTextSettings) {
+        guard settings != self.settings else { return }
+        self.settings = settings
+        // The page's `spellcheck` marks nothing unless WebKit's own spell checking is on.
+        setWebKitChoice("toggleContinuousSpellChecking:", on: settings.checksSpelling)
+        if isReady { sendSettings() }
+    }
+
+    private func sendSettings() {
+        guard let settings else { return }
+        call("setSettings(settings)", ["settings": settings.page])
+    }
+
+    private static let log = Logger(subsystem: "com.withmarfa.browser", category: "ItemEditor")
+
+    /// Keeps off the WebKit text checking that changes words as they are typed: smart quotes and dashes, text
+    /// replacement and automatic spelling correction.
+    ///
+    /// WebKit's follow the Mac's keyboard settings, not the Editor settings, and know nothing of Markdown, so they would
+    /// curl a quote or replace a word in a code span or a link. InkKit's smart quotes, which the Editor settings turn
+    /// on, change only ordinary text as it is typed. WebKit keeps these choices for the whole app, and a web process
+    /// takes them as it starts, so each editor sets them before its page loads. WebKit declares none of the setters in
+    /// a public header, and offers spelling correction only as the menu's toggle, so each is used only when the web
+    /// view answers to it, and a missing one is logged as a fault.
+    private func keepTypedWordsAsTyped() {
+        for (setter, key) in [
+            ("setAutomaticQuoteSubstitutionEnabled:", "automaticQuoteSubstitutionEnabled"),
+            ("setAutomaticDashSubstitutionEnabled:", "automaticDashSubstitutionEnabled"),
+            ("setAutomaticTextReplacementEnabled:", "automaticTextReplacementEnabled"),
+        ] {
+            guard webView.responds(to: NSSelectorFromString(setter)) else {
+                Self.log.fault("WebKit no longer offers \(setter, privacy: .public), so it may change typed words.")
+                continue
+            }
+            webView.setValue(false, forKey: key)
+        }
+        setWebKitChoice("toggleAutomaticSpellingCorrection:", on: false)
+    }
+
+    /// Turns the WebKit choice behind a menu toggle, such as Check Spelling While Typing, on or off.
+    ///
+    /// WebKit says whether a choice is on only by validating its menu item, and says nothing it can't vouch for: once a
+    /// page has loaded, it disables the spelling correction item until the text has focus. A choice it can't read is
+    /// left as it is and logged, never toggled blind.
+    private func setWebKitChoice(_ action: String, on: Bool) {
+        let selector = NSSelectorFromString(action)
+        guard webView.responds(to: selector) else {
+            Self.log.fault("WebKit no longer offers \(action, privacy: .public), so the editor can't set it.")
+            return
+        }
+        let item = NSMenuItem(title: "", action: selector, keyEquivalent: "")
+        guard webView.validateUserInterfaceItem(item) else {
+            Self.log.fault("WebKit can't say whether \(action, privacy: .public) is on, so the editor left it.")
+            return
+        }
+        if (item.state == .on) != on { webView.perform(selector, with: nil) }
     }
 
     func refreshLinks() {
@@ -309,6 +371,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         case .ready:
             isReady = true
             call("setItem(id)", ["id": itemID])
+            // Before the text, so it is drawn as the person set it from the start.
+            sendSettings()
             if hasText { pushText() }
         case .changed(let markdown, let messageGeneration):
             if messageGeneration == generation { latest = markdown }

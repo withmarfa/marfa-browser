@@ -39,6 +39,7 @@
     "undo",
     "redo",
     "setItem",
-    "linksChanged"
+    "linksChanged",
+    "setSettings"
   ]
 }
