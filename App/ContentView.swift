@@ -29,7 +29,7 @@ struct ContentView: View {
 /// Shows the question a sign-out waits on, and why a sign-out did not happen, when this window holds them.
 ///
 /// Closing the window that holds the question answers it as Cancel does.
-private struct SignOutDialog: ViewModifier {
+struct SignOutDialog: ViewModifier {
     let prompt: SignOutPrompt
     @State private var window = UUID()
     @Environment(\.appearsActive) private var appearsActive
@@ -46,7 +46,10 @@ private struct SignOutDialog: ViewModifier {
                 presenting: prompt.question
             ) { question in
                 ForEach(question.choices, id: \.self) { choice in
-                    Button(choice.title, role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil) {
+                    Button(
+                        question.title(of: choice),
+                        role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil
+                    ) {
                         prompt.answer(choice)
                     }
                 }

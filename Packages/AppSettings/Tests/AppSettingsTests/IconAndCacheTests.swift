@@ -174,74 +174,6 @@ struct AppIconAppearanceTests {
 }
 
 @MainActor
-private final class FakeCache: FileCacheControl {
-    var isAvailable = true
-    var held: UInt64 = 1_200_000_000
-    var failing = false
-    private(set) var cleared = 0
-
-    struct Failure: Error {}
-
-    func heldBytes() async throws -> UInt64 {
-        if failing { throw Failure() }
-        return held
-    }
-
-    func clearFetchedFiles() async throws {
-        if failing { throw Failure() }
-        cleared += 1
-        held = 0
-    }
-}
-
-@MainActor
-struct FileCacheTests {
-    @Test func theSizeHeldIsReadAndWrittenInTheMacsUnits() async {
-        let cache = FakeCache()
-        let model = FileCacheModel(control: cache)
-        #expect(model.heldText == nil)
-        await model.refresh()
-        #expect(model.heldBytes == 1_200_000_000)
-        #expect(model.heldText == "1.2 GB")
-    }
-
-    @Test func clearingRemovesTheFilesAndReadsTheSizeAgain() async {
-        let cache = FakeCache()
-        let model = FileCacheModel(control: cache)
-        await model.refresh()
-        await model.clear()
-        #expect(cache.cleared == 1)
-        #expect(model.heldBytes == 0)
-        #expect(!model.isBusy)
-    }
-
-    @Test func aFailureIsSaidAndKeepsNoStaleSize() async {
-        let cache = FakeCache()
-        let model = FileCacheModel(control: cache)
-        await model.refresh()
-        cache.failing = true
-        await model.clear()
-        #expect(model.problem == Words.cacheChangeFailed)
-        #expect(model.heldBytes == nil)
-        cache.failing = false
-        await model.refresh()
-        #expect(model.problem == nil)
-        #expect(model.heldBytes == 1_200_000_000)
-    }
-
-    @Test func withNoMarfaOpenNothingIsReadOrChanged() async {
-        let cache = FakeCache()
-        cache.isAvailable = false
-        let model = FileCacheModel(control: cache)
-        await model.refresh()
-        await model.clear()
-        #expect(!model.isAvailable)
-        #expect(model.heldBytes == nil)
-        #expect(cache.cleared == 0)
-    }
-}
-
-@MainActor
 struct FileCacheSettingTests {
     @Test func theLimitThePersonChoosesIsWhatTheNextOpenReadsFromThePreferences() {
         let scratch = ScratchDefaults()
@@ -253,7 +185,7 @@ struct FileCacheSettingTests {
         }
     }
 
-    @Test func theChoicesAreOneFiveAndTwentyGigabytesOrUnlimited() {
-        #expect(FileCacheLimit.choices.map(\.bytes) == [1_000_000_000, 5_000_000_000, 20_000_000_000, nil])
+    @Test func theChoicesAreAutomaticOneFiveAndTwentyGigabytesOrNoLimit() {
+        #expect(FileCacheLimit.choices.map(\.title) == ["Automatic", "1 GB", "5 GB", "20 GB", "No Limit"])
     }
 }

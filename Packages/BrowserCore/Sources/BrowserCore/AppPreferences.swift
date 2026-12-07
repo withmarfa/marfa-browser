@@ -16,7 +16,9 @@ public enum FileCacheLimit: Hashable, Sendable {
     case gigabytes(Int)
 
     /// The sizes the settings window offers.
-    public static let choices: [FileCacheLimit] = [.automatic, .gigabytes(1), .gigabytes(5), .gigabytes(20), .unlimited]
+    public static let choices: [FileCacheLimit] = [
+        .automatic, .gigabytes(1), .gigabytes(5), .gigabytes(20), .unlimited,
+    ]
 
     fileprivate var stored: Int {
         switch self {

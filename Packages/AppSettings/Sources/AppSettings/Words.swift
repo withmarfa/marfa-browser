@@ -48,12 +48,6 @@ enum Words {
     static var restoreMessage: String {
         String(localized: "Every command goes back to its own shortcut.", bundle: .module)
     }
-    static var cacheReadFailed: String {
-        String(localized: "The size of the opened files can’t be read.", bundle: .module)
-    }
-    static var cacheChangeFailed: String {
-        String(localized: "The opened files couldn’t be changed. Try again.", bundle: .module)
-    }
     static var checkForUpdates: String { String(localized: "Check for Updates", bundle: .module) }
     static var update: String { String(localized: "Update", bundle: .module) }
     static var updateAutomatically: String { String(localized: "Update automatically", bundle: .module) }
@@ -70,6 +64,52 @@ enum Words {
     static var noLinkApps: String { String(localized: "No app on this Mac opens Marfa links yet.", bundle: .module) }
     static var noApp: String { String(localized: "None", bundle: .module) }
     static var couldNotChange: String { String(localized: "Couldn’t change it.", bundle: .module) }
+    static var account: String { String(localized: "Account", bundle: .module) }
+    static var marfa: String { String(localized: "Marfa", bundle: .module) }
+    static var address: String { String(localized: "Address", bundle: .module) }
+    static var signOut: String { String(localized: "Sign Out", bundle: .module) }
+    static var cantReach: String { String(localized: "Can’t reach it now.", bundle: .module) }
+    static var connecting: String { String(localized: "Connecting…", bundle: .module) }
+    static var notOpen: String { String(localized: "Your Marfa isn’t open.", bundle: .module) }
+    static var permissions: String { String(localized: "Permissions", bundle: .module) }
+    static var everyPermission: String { String(localized: "Every permission is allowed.", bundle: .module) }
+    static var allowMore: String { String(localized: "Allow More", bundle: .module) }
+    static var unsentChanges: String { String(localized: "Unsent changes", bundle: .module) }
+    static var noChanges: String { String(localized: "None", bundle: .module) }
+    static var downloadedFiles: String { String(localized: "Downloaded Files", bundle: .module) }
+    static var downloadedFilesNote: String {
+        String(
+            localized:
+                "Attachments are always kept, so they open offline. Opened files are fetched again when you open them, and the least used go first when there’s no room.",
+            bundle: .module)
+    }
+    static var keepOpenedFiles: String { String(localized: "Keep opened files", bundle: .module) }
+    static var automatic: String { String(localized: "Automatic", bundle: .module) }
+    static var noLimit: String { String(localized: "No Limit", bundle: .module) }
+    static var attachments: String { String(localized: "Attachments", bundle: .module) }
+    static var openedFiles: String { String(localized: "Opened files", bundle: .module) }
+    static var clear: String { String(localized: "Clear", bundle: .module) }
+    static var measuring: String { String(localized: "Measuring", bundle: .module) }
+    static var exporting: String { String(localized: "Exporting", bundle: .module) }
+    static var loading: String { String(localized: "Loading", bundle: .module) }
+    static var clearTitle: String { String(localized: "Clear opened files?", bundle: .module) }
+    static var clearOfflineMessage: String {
+        String(localized: "They can’t be fetched again until your Marfa can be reached.", bundle: .module)
+    }
+    static var thisMacsCopy: String { String(localized: "This Mac’s Copy", bundle: .module) }
+    static var thisMacsCopyNote: String {
+        String(localized: "An export is an archive that any Marfa can restore.", bundle: .module)
+    }
+    static var exportEverything: String { String(localized: "Export everything", bundle: .module) }
+    static var export: String { String(localized: "Export", bundle: .module) }
+    static var whenReachable: String { String(localized: "Available when your Marfa can be reached.", bundle: .module) }
+    static var showInFinder: String { String(localized: "Show in Finder", bundle: .module) }
+    static var exportAutomatically: String { String(localized: "Export automatically", bundle: .module) }
+    static var never: String { String(localized: "Never", bundle: .module) }
+    static var everyDay: String { String(localized: "Every Day", bundle: .module) }
+    static var everyWeek: String { String(localized: "Every Week", bundle: .module) }
+    static var chooseFolder: String { String(localized: "Choose a folder for exports", bundle: .module) }
+    static var choose: String { String(localized: "Choose", bundle: .module) }
     static var theme: String { String(localized: "Theme", bundle: .module) }
     static var colourScheme: String { String(localized: "Colour scheme", bundle: .module) }
     static var themeAuto: String { String(localized: "Auto", bundle: .module) }
@@ -117,6 +157,36 @@ enum Words {
     }
     static func changeRefused(keeping kept: String) -> String {
         String(localized: "Couldn’t change it. Links still open in \(kept).", bundle: .module)
+    }
+    static func gigabytes(_ count: Int) -> String {
+        String(localized: "\(count) GB", bundle: .module)
+    }
+    static func signedInAs(_ name: String) -> String {
+        String(localized: "Signed in as \(name).", bundle: .module)
+    }
+    static func marfaVersion(_ version: String) -> String {
+        String(localized: "Marfa \(version).", bundle: .module)
+    }
+    static func allPermissions(_ total: Int) -> String {
+        String(localized: "All \(total)", bundle: .module)
+    }
+    static func somePermissions(_ held: Int, of total: Int) -> String {
+        String(localized: "\(held) of \(total)", bundle: .module)
+    }
+    static func signInDoesNotAllow(_ list: String) -> String {
+        String(localized: "This sign-in doesn’t allow \(list).", bundle: .module)
+    }
+    static func keyDoesNotAllow(_ list: String) -> String {
+        String(localized: "This key doesn’t allow \(list).", bundle: .module)
+    }
+    static func changes(_ count: Int) -> String {
+        String(localized: "\(count) changes", bundle: .module)
+    }
+    static func sendWhenReachable(_ host: String) -> String {
+        String(localized: "They send when \(host) can be reached.", bundle: .module)
+    }
+    static func exportedTo(_ name: String) -> String {
+        String(localized: "Exported to \(name).", bundle: .module)
     }
 
     static func menuTitle(_ menu: MenuName) -> String {
