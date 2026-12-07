@@ -122,8 +122,15 @@ struct EditorSettingsTests {
         defer { Task { await model.stop() } }
         let web = model.controller.webView
         #expect(await model.controller.handOver() == .nothing)
-        #expect(web.value(forKey: "automaticQuoteSubstitutionEnabled") as? Bool == false)
-        #expect(web.value(forKey: "automaticDashSubstitutionEnabled") as? Bool == false)
+        // The controller skips a setter WebKit no longer offers, so this is what notices: reading the key of a
+        // missing setter would end the test run with an exception instead of failing this test.
+        for (setter, key) in [
+            ("setAutomaticQuoteSubstitutionEnabled:", "automaticQuoteSubstitutionEnabled"),
+            ("setAutomaticDashSubstitutionEnabled:", "automaticDashSubstitutionEnabled"),
+        ] {
+            try #require(web.responds(to: NSSelectorFromString(setter)), "WebKit no longer offers \(setter)")
+            #expect(web.value(forKey: key) as? Bool == false)
+        }
 
         _ = try await web.callAsyncJavaScript(
             """
