@@ -142,11 +142,14 @@ extension ShellModel {
                 for tag in tags { carriers[tag, default: []].insert(id) }
             }
         }
+        // A write the person chose can answer after the window has gone, so it holds the backend, not this model.
+        let backend = backend
         return TagPickerModel(
             ids: ids, carriers: carriers, use: tags, unsaved: services.unsavedText,
             setTag: { [weak self] tag, on in
-                guard let self else { return TagChange(kept: [], problem: nil) }
-                return on ? await self.addTag(tag, to: ids) : await self.removeTag(tag, from: ids)
+                await Self.changeTag(on ? .addTag(tag) : .removeTag(tag), on: ids, through: backend) { result, action in
+                    await self?.tagChanged(result, of: action, on: ids)
+                }
             })
     }
 
@@ -155,19 +158,28 @@ extension ShellModel {
     /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
     @discardableResult
     func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
-        let tag = TagName.cleaned(name)
-        guard !tag.isEmpty else { return TagChange(kept: [], problem: nil) }
-        if let problem = TagName.problem(with: tag) { return TagChange(kept: [], problem: Words.tagProblem(problem)) }
-        return await changeTag(.addTag(tag), on: ids ?? targets)
+        let ids = ids ?? targets
+        return await Self.changeTag(.addTag(name), on: ids, through: backend) { [weak self] result, action in
+            await self?.tagChanged(result, of: action, on: ids)
+        }
     }
 
-    /// Takes a tag off `ids`, then reads the tags again.
-    @discardableResult
-    func removeTag(_ name: String, from ids: [String]) async -> TagChange {
-        await changeTag(.removeTag(name), on: ids)
-    }
-
-    private func changeTag(_ action: ItemAction, on ids: [String]) async -> TagChange {
+    /// Adds or takes off a tag on `ids` through `backend`, and runs `changed` when some items took it.
+    ///
+    /// A tag name Marfa would refuse is not sent.
+    private static func changeTag(
+        _ action: ItemAction, on ids: [String], through backend: any ShellBackend,
+        changed: @MainActor (BatchResult, ItemAction) async -> Void
+    ) async -> TagChange {
+        var action = action
+        if case .addTag(let name) = action {
+            let tag = TagName.cleaned(name)
+            guard !tag.isEmpty else { return TagChange(kept: [], problem: nil) }
+            if let problem = TagName.problem(with: tag) {
+                return TagChange(kept: [], problem: Words.tagProblem(problem))
+            }
+            action = .addTag(tag)
+        }
         guard !ids.isEmpty else { return TagChange(kept: [], problem: Words.nothingSelected) }
         let result = await backend.apply(action, to: ids)
         let failed = Set(result.failures.map(\.id))
@@ -176,22 +188,21 @@ extension ShellModel {
             Words.failure($0.reason, count: result.failures.count, of: ids.count)
         }
         guard !kept.isEmpty else { return TagChange(kept: [], problem: problem) }
+        await changed(result, action)
+        return TagChange(kept: kept, problem: problem)
+    }
+
+    /// Says what became of a tag change some items took, then reads the tags again.
+    private func tagChanged(_ result: BatchResult, of action: ItemAction, on ids: [String]) async {
         report(result, of: action, on: ids)
         await refreshTags()
-        return TagChange(kept: kept, problem: problem)
     }
 
     /// The model of a small sheet, with what saving it does.
     func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
-        let save: @MainActor (String, String) async -> String?
-        switch kind {
-        case .saveAsView: save = { [weak self] text, key in await self?.saveAsView(titled: text, key: key) }
-        case .newCollection: save = { [weak self] text, _ in await self?.createCollection(titled: text) }
-        case .renameCollection(let id, _, let version):
-            save = { [weak self] text, _ in await self?.renameCollection(id, to: text, at: version) }
-        case .addWebAddress: save = { [weak self] text, _ in await self?.addWebAddress(text) }
+        NameSheetModel(kind, unsaved: services.unsavedText, save: nameSheetSave(for: kind)) { [weak self] in
+            self?.nameSheet = nil
         }
-        return NameSheetModel(kind, unsaved: services.unsavedText, save: save) { [weak self] in self?.nameSheet = nil }
     }
 
     /// Runs the command a command list entry stands for, or goes to the place it stands for.
