@@ -128,7 +128,7 @@ struct EditorSessionTests {
         editor.bodyEdited("Text the Marfa refuses")
 
         let first = await unsaved.flushAll()
-        #expect(first.failures.map(\.name) == ["Text"])
+        #expect(first.failures.map(\.name) == ["Text in “Plan”"])
         #expect(first.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
         #expect(editor.body == "Text the Marfa refuses")
         let notice = try #require(editor.notices.first)
@@ -137,9 +137,11 @@ struct EditorSessionTests {
         #expect(editor.unsentText(of: notice) == "Text the Marfa refuses")
         #expect(scratch.texts == ["Text the Marfa refuses"])
 
-        // A later quit finds the text kept in a file the person was told of, so it does not hold the quit again.
+        // Don't Quit changes nothing, so a later quit asks again, until the person chooses Quit Anyway.
         let second = await unsaved.flushAll()
-        #expect(second.canProceed)
+        #expect(!second.canProceed)
+        unsaved.wentAhead()
+        #expect(await unsaved.flushAll().canProceed)
         #expect(document.saves.count == 1, "Refused text is not sent again until it changes or the person asks.")
 
         document.answer = .server

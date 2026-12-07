@@ -16,6 +16,66 @@ public enum EditorPart: String, Hashable, Sendable, CaseIterable {
     }
 }
 
+/// A piece of text the Marfa does not hold.
+public struct UnkeptText: Hashable, Sendable {
+    /// Where the text came from: a part of the item, or text that never went to the item, kept in a file.
+    public enum Source: Hashable, Sendable {
+        case part(EditorPart)
+        case filed(UUID)
+    }
+
+    public let source: Source
+    /// The field the text belongs to, in words the person reads.
+    public let field: String
+    public let text: String
+    /// Why the Marfa does not hold the text, without saying where the text is.
+    public let reason: String
+    /// The file that holds the text byte for byte as it is now, when one does.
+    public let file: URL?
+}
+
+/// What a window asks before it closes on text the Marfa does not hold, as its message showed it.
+///
+/// Close acknowledges only the pieces of the question it answers, so text that changed or went to a new file while the
+/// dialog was up is still reported after the close.
+public struct CloseQuestion: Hashable, Sendable {
+    public let pieces: [UnkeptText]
+
+    /// The files the message names.
+    public var files: [URL] {
+        pieces.compactMap(\.file).reduce(into: []) { files, file in if !files.contains(file) { files.append(file) } }
+    }
+
+    /// Whether some of the text is in no file yet, so closing writes it to one.
+    public var rest: Bool { pieces.contains { $0.file == nil } }
+
+    public var message: String { Self.message(files: files, rest: rest) }
+
+    /// What the dialog says about text that is not saved to the item, and where it is.
+    ///
+    /// - Parameters:
+    ///   - files: The files that hold some of that text exactly as it is now.
+    ///   - rest: Whether some of that text is in no such file, so closing writes it to one.
+    static func message(files: [URL], rest: Bool) -> String {
+        let start = String(localized: "Some of your text isn’t saved to this item.", bundle: .module)
+        guard !files.isEmpty else {
+            return start + " "
+                + String(
+                    localized: "If you close the window, it goes to a file, and you’re told where.", bundle: .module)
+        }
+        let paths = files.map(\.path).joined(separator: "\n")
+        var message = start + " " + String(localized: "It’s in:", bundle: .module) + "\n" + paths
+        if rest {
+            message +=
+                "\n"
+                + String(
+                    localized: "If you close the window, the rest goes to a file, and you’re told where.",
+                    bundle: .module)
+        }
+        return message
+    }
+}
+
 /// What the page holds that the app has not yet been told.
 public enum PageHandOver: Hashable, Sendable {
     /// The page holds nothing the session does not.
@@ -55,6 +115,11 @@ func same(_ first: String?, _ second: String?) -> Bool {
 /// waiting in the queue and the text a save did not keep. It saves only the part that changed, based on the version
 /// that part was read at, and never lets an answer, a remote change or a closing window replace text it has not saved.
 /// Text it cannot save goes to a new file of its own (``TextRescue``), and the person is told where.
+///
+/// Every check of text the Marfa does not hold reads one list (``unkeptText``): the close dialog, the flush of a quit or
+/// a sign-out, and the report after a close. The person acknowledges a piece only by answering something that named it
+/// and its file: Close in the dialog, Quit Anyway, or Dismiss on its notice. Text that changes after that needs a new
+/// answer, and text in no file is never acknowledged.
 @MainActor
 @Observable
 public final class EditorSession {
@@ -120,7 +185,11 @@ public final class EditorSession {
     public var holdsTextOfACopy: Bool { states.values.contains { $0.copy != nil } }
     /// The title, as the person has it in the field.
     public var title = "" {
-        didSet { if !same(title, oldValue) { textChanged() } }
+        didSet {
+            guard !same(title, oldValue) else { return }
+            renameFields()
+            textChanged()
+        }
     }
     /// The body, as the page last reported it.
     public private(set) var body = ""
@@ -141,8 +210,8 @@ public final class EditorSession {
         var queued: String?
         /// Text a save did not keep, until it is saved.
         var failed: String?
-        /// Whether a flush whose report the person saw has said that `failed` was not kept.
-        var told = false
+        /// Why `failed` was not kept, without saying where it is.
+        var reason: String?
         /// The latest file this session wrote the part's text to.
         var file: Rescued?
         /// The copy the part's text went to, while what is typed since is kept in a file instead of sent.
@@ -167,7 +236,7 @@ public final class EditorSession {
     private var states: [EditorPart: State] = [.title: State(), .body: State()]
     private var opened = false
     private var page: (any EditorPageDriving)?
-    private(set) var registrations: [UnsavedText.Registration] = []
+    private var registrations: [EditorPart: UnsavedText.Registration] = [:]
     private var lingering: [EditorPart: UnsavedText.Registration] = [:]
     private var watchers: [Task<Void, Never>] = []
     private var debounce: Task<Void, Never>?
@@ -179,22 +248,33 @@ public final class EditorSession {
     private var showing = 0
     private var late: [LateText] = []
     private var lateQueued: [String] = []
-    /// Text that has no file yet, because writing one failed.
-    private var unfiled: [String] = []
+    /// Text that never went to the item, kept in a file the session never removes, with its notice's identifier.
+    private struct Filed {
+        let id: UUID
+        let text: String
+        let reason: String
+        /// `nil` while writing the file fails.
+        var file: URL?
+    }
+
+    /// A piece of unkept text as the person saw it: its text and the file that held it.
+    private struct Seen: Equatable {
+        var text: String
+        var file: URL
+    }
+
+    private var filed: [Filed] = []
+    /// The pieces the person acknowledged, as they were then.
+    private var acknowledged: [UnkeptText.Source: Seen] = [:]
+    /// The pieces a flush whose report the person sees named with their file, as they were then.
+    ///
+    /// A stopped session tells of each such piece once; a session whose editor shows tells of it until it is
+    /// acknowledged, and Quit Anyway acknowledges what the quit's flush named.
+    private var reported: [UnkeptText.Source: Seen] = [:]
     /// Why a flush no one reported could not keep a part's text, for the next flush the person sees.
     private var untold: [EditorPart: String] = [:]
     /// Whether the session has stopped, so its parts are no longer registered while its editor shows.
     private var stopped = false
-    /// The text of each part the person was told is in a file, after the session stopped.
-    private var toldAfterStopping: [EditorPart: String] = [:]
-    /// Whether the session is saving before it stops, so a notice it shows now closes with its editor.
-    private var leaving = false
-    /// The parts whose text leaving wrote to a new file.
-    private var refiledWhileLeaving: Set<EditorPart> = []
-    /// What the person would be told of text that is not the item's, put in a file while leaving, and the file.
-    private var filedWhileLeaving: [(message: String, file: URL?)] = []
-    /// The files the flushes after the session stopped named, for the report of a closing.
-    private var namedAfterStopping: [URL] = []
 
     /// How many times leaving an item saves again for text typed while it saved.
     private static let leavingPasses = 8
@@ -256,16 +336,13 @@ public final class EditorSession {
     /// Saves what is unsaved, then unregisters and stops following the item.
     ///
     /// It saves again while text typed during a save is unsent, so the caller locks the editor first. Text that could
-    /// not be saved goes to a file. A part whose text is not saved stays registered with `UnsavedText`, holding the
-    /// session, until a flush whose report the person sees says where the text is, so a quit still asks about it. So
-    /// does a part whose text leaving put in a new file, since the notice that names it closes with the editor.
-    /// Showing another item, closing the window and signing out call this.
+    /// not be saved goes to a file. A part with unkept text the person has neither acknowledged nor been told of stays
+    /// registered with `UnsavedText`, holding the session, until a flush whose report the person sees names it, so a
+    /// quit still asks about it. Showing another item, closing the window and signing out call this.
     public func stop() async {
         guard !stopped else { return }
-        leaving = true
-        var outcomes: [EditorPart: FlushOutcome] = [:]
         for _ in 0..<Self.leavingPasses {
-            for part in EditorPart.allCases { outcomes[part] = await flush(part, shown: false) }
+            for part in EditorPart.allCases { _ = await flush(part, shown: false) }
             // A page that could not hand its text over once is not asked again: each ask waits for it.
             guard untold[.body] == nil, EditorPart.allCases.contains(where: hasUnsentText) else { break }
         }
@@ -274,14 +351,17 @@ public final class EditorSession {
         watchers = []
         unregister()
         stopped = true
-        leaving = false
+        fileUnfiled()
         for part in EditorPart.allCases {
-            let failed = if case .failed = outcomes[part] { true } else { false }
-            let filed = refiledWhileLeaving.contains(part) || (part == .body && !filedWhileLeaving.isEmpty)
-            guard failed || filed || hasUnsentText(part) else { continue }
             if isUnsaved(part) { _ = secured(part) }
-            linger(part)
+            if needsTelling(part) { linger(part) }
         }
+    }
+
+    /// Whether the person has yet to hear of some unkept text of `part`, once the session has stopped.
+    private func needsTelling(_ part: EditorPart) -> Bool {
+        if part == .body, untold[.body] != nil || !late.isEmpty { return true }
+        return pieces(of: part).contains { !isAcknowledged($0) && !wasReported($0) }
     }
 
     /// Whether `part` holds text that a save could still send.
@@ -295,17 +375,19 @@ public final class EditorSession {
     private func register() {
         guard let unsavedText, registrations.isEmpty else { return }
         for part in EditorPart.allCases {
-            registrations.append(
-                unsavedText.register(part.fieldName) { [weak self] in
+            registrations[part] = unsavedText.register(
+                fieldName(part),
+                flush: { [weak self] in
                     guard let self else { return .nothingToSave }
                     return await self.flush(part)
-                })
+                },
+                wentAhead: { [weak self] in self?.quitConfirmed() })
         }
     }
 
     private func unregister() {
-        for registration in registrations { unsavedText?.unregister(registration) }
-        registrations = []
+        for registration in registrations.values { unsavedText?.unregister(registration) }
+        registrations = [:]
     }
 
     /// Keeps `part` registered after the session stopped, until a flush finds its text in a file and the person has been
@@ -313,7 +395,7 @@ public final class EditorSession {
     private func linger(_ part: EditorPart) {
         guard let unsavedText, lingering[part] == nil else { return }
         // Held strongly: nothing else keeps the session, and its text, once its editor has gone.
-        lingering[part] = unsavedText.register(part.fieldName) {
+        lingering[part] = unsavedText.register(fieldName(part)) {
             let outcome = await self.flush(part)
             if case .failed = outcome { return outcome }
             if let registration = self.lingering.removeValue(forKey: part) {
@@ -323,35 +405,142 @@ public final class EditorSession {
         }
     }
 
+    /// The name `part` registers with `UnsavedText`: the field and the item, since a quit lists every open item's text.
+    private func fieldName(_ part: EditorPart) -> String {
+        String(localized: "\(part.fieldName) in “\(itemName)”", bundle: .module)
+    }
+
+    private var itemName: String {
+        fileTitle.isEmpty ? String(localized: "Untitled", bundle: .module) : fileTitle
+    }
+
+    private func renameFields() {
+        guard let unsavedText else { return }
+        for (part, registration) in registrations { unsavedText.rename(registration, to: fieldName(part)) }
+        for (part, registration) in lingering { unsavedText.rename(registration, to: fieldName(part)) }
+    }
+
+    // MARK: Text not kept
+
+    /// The text the Marfa does not hold, with why and where it is.
+    ///
+    /// While the editor shows, that is text the Marfa refused or held or a save could not send, text typed since a save
+    /// became a copy, text typed into an item that was deleted, and text that never went to the item, kept in a file.
+    /// Text waiting for its pause is not, since closing saves it. Once the session has stopped, it is all text that is
+    /// not saved, since a stopped session sends nothing.
+    public var unkeptText: [UnkeptText] {
+        guard opened else { return [] }
+        return EditorPart.allCases.flatMap(pieces(of:))
+    }
+
+    /// The unkept text of `part`.
+    ///
+    /// Text kept in a file of its own belongs to the body.
+    private func pieces(of part: EditorPart) -> [UnkeptText] {
+        guard opened else { return [] }
+        var pieces = [piece(of: part)].compactMap { $0 }
+        guard part == .body else { return pieces }
+        for text in filed {
+            let file = text.file.flatMap { rescue.holds($0, exactly: text.text) ? $0 : nil }
+            pieces.append(
+                UnkeptText(
+                    source: .filed(text.id), field: EditorPart.body.fieldName, text: text.text, reason: text.reason,
+                    file: file))
+        }
+        return pieces
+    }
+
+    private func piece(of part: EditorPart) -> UnkeptText? {
+        guard isUnsaved(part) else { return nil }
+        let state = states[part, default: State()]
+        let text = draft(part)
+        let reason: String
+        if same(state.failed, text) {
+            reason = state.reason ?? Self.notSaved
+        } else if state.copy != nil {
+            reason = Self.heldForCopy
+        } else if stopped {
+            reason = Self.closedBeforeSaving
+        } else if phase == .gone {
+            reason = Self.deleted
+        } else if state.failed != nil {
+            reason = state.reason ?? Self.notSaved
+        } else {
+            return nil
+        }
+        return UnkeptText(
+            source: .part(part), field: part.fieldName, text: text, reason: reason, file: fileHoldingDraft(part))
+    }
+
+    private static func seen(_ piece: UnkeptText) -> Seen? {
+        piece.file.map { Seen(text: piece.text, file: $0) }
+    }
+
+    private func isAcknowledged(_ piece: UnkeptText) -> Bool {
+        guard let seen = Self.seen(piece), let answered = acknowledged[piece.source] else { return false }
+        return same(answered.text, seen.text) && answered.file == seen.file
+    }
+
+    private func wasReported(_ piece: UnkeptText) -> Bool {
+        guard let seen = Self.seen(piece), let told = reported[piece.source] else { return false }
+        return same(told.text, seen.text) && told.file == seen.file
+    }
+
+    /// Records that the person answered something that named `piece` and its file.
+    ///
+    /// Text in no file is never acknowledged.
+    private func acknowledge(_ piece: UnkeptText) {
+        guard let seen = Self.seen(piece) else { return }
+        acknowledged[piece.source] = seen
+        if case .filed(let id) = piece.source { filed.removeAll { $0.id == id } }
+    }
+
+    /// Whether `piece` is still unkept, with the same text in the same file.
+    private func isCurrent(_ piece: UnkeptText) -> Bool {
+        unkeptText.contains { $0.source == piece.source && same($0.text, piece.text) && $0.file == piece.file }
+    }
+
+    /// What a flush says of `pieces`: why each is not kept, and where it is.
+    private static func describe(_ pieces: [UnkeptText]) -> String {
+        pieces.map { piece in
+            guard let file = piece.file else { return piece.reason + " " + Self.inNoFile }
+            return piece.reason + whereKept(file)
+        }
+        .joined(separator: " ")
+    }
+
+    private static var inNoFile: String {
+        String(localized: "It couldn’t be written to a file.", bundle: .module)
+    }
+
     // MARK: Closing
 
-    /// Whether the session holds text known not to be in the Marfa, so closing its window asks first.
+    /// Whether the session holds text the Marfa does not hold that the person has not acknowledged, so closing its
+    /// window asks first.
+    public var hasTextNotKept: Bool { closeQuestion != nil }
+
+    /// What closing the window asks about, or `nil` when it asks nothing.
     ///
-    /// That is text the Marfa refused or held or a save could not send, text typed since a save became a copy, text
-    /// typed into an item that was deleted, and text only in a file whose notice the person has not dismissed. Text
-    /// waiting for its pause is not, since closing saves it.
-    public var hasTextNotKept: Bool {
-        guard opened, !stopped else { return false }
-        return !unfiled.isEmpty || !filedNotices.isEmpty || EditorPart.allCases.contains(where: isNotKept)
+    /// The view takes it once for each drawing of the dialog, and gives the same question to ``closeConfirmed(_:)``.
+    public var closeQuestion: CloseQuestion? {
+        guard opened, !stopped else { return nil }
+        let pieces = unkeptText.filter { !isAcknowledged($0) }
+        return pieces.isEmpty ? nil : CloseQuestion(pieces: pieces)
     }
 
-    /// The files that hold text that is not kept, byte for byte as it is now, for the person to be told where it is.
+    /// The person chose Close after reading `question`.
     ///
-    /// A file written for an earlier draft is not one of them: closing replaces it with a file of the text now.
-    public var filesOfTextNotKept: [URL] {
-        let files = EditorPart.allCases.filter(isNotKept).compactMap(fileHoldingDraft)
-        let filed = filedNotices.compactMap { notice -> URL? in
-            guard let file = notice.file, let text = notice.unsent?.body, rescue.holds(file, exactly: text) else {
-                return nil
-            }
-            return file
-        }
-        return files + filed
+    /// It acknowledges each piece the question named in a file, while that piece is unchanged. Text that changed or went
+    /// to a new file since is saved on close as usual, and reported after it.
+    public func closeConfirmed(_ question: CloseQuestion) {
+        for piece in question.pieces where isCurrent(piece) { acknowledge(piece) }
     }
 
-    /// Whether some text that is not kept is in no file as it is now, so closing writes it to one and says where.
-    public var textNotKeptOutsideFiles: Bool {
-        !unfiled.isEmpty || EditorPart.allCases.filter(isNotKept).contains { fileHoldingDraft($0) == nil }
+    /// The person chose Quit Anyway after a quit's flush listed this session's text.
+    ///
+    /// It acknowledges each piece the flush named in a file, while that piece is unchanged.
+    public func quitConfirmed() {
+        for piece in unkeptText where wasReported(piece) { acknowledge(piece) }
     }
 
     /// The file this session wrote for `part`, when it holds the text of `part` byte for byte as it is now.
@@ -363,48 +552,26 @@ public final class EditorSession {
         return file.url
     }
 
-    private func isNotKept(_ part: EditorPart) -> Bool {
-        let state = states[part, default: State()]
-        return isUnsaved(part) && (state.failed != nil || state.copy != nil || phase == .gone)
-    }
-
-    /// The notices of text that cannot go to the item and is only in a file.
-    private var filedNotices: [Notice] {
-        notices.filter { $0.kind == .keptInFile || $0.kind == .foldedText }
-    }
-
-    /// The person chose to close the window after being told which text is not kept and where it is.
-    ///
-    /// Text a file holds exactly as it is now counts as told, so closing does not tell the person again. Text that
-    /// changed since its file was written is saved on close as usual, and reported if it cannot be.
-    public func closeConfirmed() {
-        for part in EditorPart.allCases where isNotKept(part) {
-            let text = draft(part)
-            guard fileHoldingDraft(part) != nil else { continue }
-            if same(states[part]?.failed, text) { states[part]?.told = true }
-            toldAfterStopping[part] = text
-        }
-    }
-
     /// Once the session has stopped, makes sure a file holds each text it could not save, and says what to tell the
     /// person, or gives `nil` when there is nothing to tell.
     ///
     /// The flush counts as one whose report the person sees, so the caller hands the report to ``UnkeptTextReports``,
-    /// which makes a quit ask about it until the person has read it. After that the text counts as told. Text that could
-    /// not go to a file is never counted as told.
+    /// which makes a quit ask about it until the person has read it, and the session tells of the text no more. Text
+    /// that could not go to a file is told of again on every flush.
     public func reportAfterClosing() async -> UnkeptTextReport? {
         guard stopped, let unsavedText else { return nil }
         let parts = EditorPart.allCases.filter { lingering[$0] != nil }
         guard !parts.isEmpty else { return nil }
-        namedAfterStopping = []
+        let names = Dictionary(uniqueKeysWithValues: parts.map { (fieldName($0), $0.fieldName) })
         let report = await unsavedText.flush(parts.compactMap { lingering[$0] })
         guard !report.canProceed else { return nil }
-        var files = namedAfterStopping
-        for part in parts {
-            if let file = states[part]?.file?.url, !files.contains(file) { files.append(file) }
+        let failures = report.failures.map {
+            FlushReport.Failure(name: names[$0.name] ?? $0.name, reason: $0.reason)
         }
-        let item = fileTitle.isEmpty ? String(localized: "Untitled", bundle: .module) : fileTitle
-        return UnkeptTextReport(item: item, failures: report.failures, files: files)
+        let files = parts.flatMap(pieces(of:)).compactMap(\.file).reduce(into: [URL]()) { files, file in
+            if !files.contains(file) { files.append(file) }
+        }
+        return UnkeptTextReport(item: itemName, failures: failures, files: files)
     }
 
     /// Connects the page that shows the body, and shows it the text now.
@@ -541,10 +708,10 @@ public final class EditorSession {
 
     /// Saves `part` now, and says what became of its text, for a report the person sees.
     ///
-    /// The text counts as kept once the Marfa has it or has it queued, or, after a save did not keep it and the person
-    /// was told, once a file holds exactly the text as it is now. A later flush of text that was not kept says so first.
-    /// `UnsavedText` calls this when the app quits or the person signs out, and after an editor closes
-    /// (``reportAfterClosing()``), and each shows its report.
+    /// The text counts as kept once the Marfa has it or has it queued, or once the person acknowledged it in its file.
+    /// Every other piece of ``unkeptText`` fails the flush, named with why and where it is. A later flush of text that
+    /// was not kept says so first. `UnsavedText` calls this when the app quits or the person signs out, and after an
+    /// editor closes (``reportAfterClosing()``), and each shows its report.
     public func flush(_ part: EditorPart) async -> FlushOutcome {
         let outcome = stopped ? keepAfterStopping(part) : await flush(part, shown: true)
         guard let earlier = untold.removeValue(forKey: part) else { return outcome }
@@ -554,7 +721,7 @@ public final class EditorSession {
 
     /// Saves `part` now.
     ///
-    /// A failure counts as told only when `shown`, because only then does the person see it. When the page cannot hand
+    /// A failure counts as reported only when `shown`, because only then does the person see it. When the page cannot hand
     /// its text over, the body the session holds is still saved, and the flush fails, since the page may hold more.
     private func flush(_ part: EditorPart, shown: Bool) async -> FlushOutcome {
         guard opened else { return .nothingToSave }
@@ -577,7 +744,7 @@ public final class EditorSession {
     /// Saves `part` now, and says whether its text is kept.
     private func keep(_ part: EditorPart, shown: Bool) async -> FlushOutcome {
         let before = states[part, default: State()]
-        let pending = part == .body && (!late.isEmpty || !unfiled.isEmpty)
+        let pending = part == .body && (!late.isEmpty || !filed.isEmpty)
         guard
             isUnsaved(part) || pending || before.queued != nil || before.sending != nil || before.failed != nil
                 || before.copy != nil
@@ -585,28 +752,15 @@ public final class EditorSession {
         // The save covers every part that changed, so no part still needs the pause's save.
         debounce?.cancel()
         await save()
-        var state = states[part, default: State()]
-        if part == .body, !fileUnfiled() {
-            return .failed(
-                reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
-        }
-        if state.copy != nil {
-            return secured(part) ? .kept : .failed(reason: reasonText(for: part))
-        }
-        if let failed = state.failed, same(failed, draft(part)) {
-            guard state.told else {
-                if shown {
-                    state.told = true
-                    states[part] = state
-                }
-                return .failed(reason: reasonText(for: part))
-            }
-            return secured(part) ? .kept : .failed(reason: reasonText(for: part))
-        }
-        if isUnsaved(part) {
+        if part == .body { fileUnfiled() }
+        if piece(of: part) != nil { _ = secured(part) }
+        let unanswered = pieces(of: part).filter { !isAcknowledged($0) }
+        guard !unanswered.isEmpty else {
+            guard isUnsaved(part), piece(of: part) == nil else { return .kept }
             return .failed(reason: String(localized: "The text didn’t finish saving.", bundle: .module))
         }
-        return .kept
+        if shown { report(unanswered) }
+        return .failed(reason: Self.describe(unanswered))
     }
 
     /// Makes sure a file holds the text of `part` once the session has stopped, and tells the person where, once.
@@ -615,45 +769,26 @@ public final class EditorSession {
     /// over text saved since, such as by an editor opened on the item again.
     private func keepAfterStopping(_ part: EditorPart) -> FlushOutcome {
         guard opened else { return .nothingToSave }
-        var filed: [String] = part == .body ? filedWhileLeaving.map(\.message) : []
         if part == .body {
-            name(filedWhileLeaving.compactMap(\.file))
             for text in late {
                 let place = rescue.keep(text.text, title: fileTitle, label: EditorPart.body.fieldName)
-                if place == nil { unfiled.append(text.text) }
-                name([place].compactMap { $0 })
-                filed.append(Self.closedBeforeSaving + Self.whereKept(place))
+                filed.append(Filed(id: UUID(), text: text.text, reason: Self.closedBeforeSaving, file: place))
             }
             late = []
-            guard fileUnfiled() else {
-                return .failed(
-                    reason: String(localized: "Some of your text couldn’t be written to a file.", bundle: .module))
-            }
-            filedWhileLeaving = []
+            fileUnfiled()
         }
-        let state = states[part, default: State()]
-        let text = draft(part)
-        if !isUnsaved(part) || (state.told && same(state.failed, text) && secured(part)) {
-            return filed.isEmpty ? .kept : .failed(reason: filed.joined(separator: " "))
-        }
-        guard let place = rescueDraft(part) else { return .failed(reason: reasonText(for: part)) }
-        if same(toldAfterStopping[part], text) {
-            return filed.isEmpty ? .kept : .failed(reason: filed.joined(separator: " "))
-        }
-        name([place])
-        toldAfterStopping[part] = text
-        var reason = Self.closedBeforeSaving
-        if same(state.failed, text) {
-            reason = reasonText(for: part)
-        } else if state.copy != nil {
-            reason = Self.heldForCopy
-        }
-        if !reason.contains(place.path) { reason += Self.whereKept(place) }
-        return .failed(reason: (filed + [reason]).joined(separator: " "))
+        if isUnsaved(part) { _ = secured(part) }
+        let all = pieces(of: part)
+        guard !all.isEmpty else { return .nothingToSave }
+        let untold = all.filter { !isAcknowledged($0) && !wasReported($0) }
+        guard !untold.isEmpty else { return .kept }
+        report(untold)
+        return .failed(reason: Self.describe(untold))
     }
 
-    private func name(_ files: [URL]) {
-        for file in files where !namedAfterStopping.contains(file) { namedAfterStopping.append(file) }
+    /// Records that a flush whose report the person sees named `pieces`.
+    private func report(_ pieces: [UnkeptText]) {
+        for piece in pieces { if let seen = Self.seen(piece) { reported[piece.source] = seen } }
     }
 
     private static var closedBeforeSaving: String {
@@ -666,9 +801,17 @@ public final class EditorSession {
             bundle: .module)
     }
 
-    private func reasonText(for part: EditorPart) -> String {
-        let note = notices.last { $0.part == part && $0.canTryAgain }
-        return note?.message ?? String(localized: "The text wasn’t saved.", bundle: .module)
+    private static var deleted: String {
+        String(localized: "This item was deleted, so this text wasn’t saved.", bundle: .module)
+    }
+
+    private static var notSaved: String {
+        String(localized: "The text wasn’t saved.", bundle: .module)
+    }
+
+    /// What a notice says after why a save was not kept: the editor still shows the text.
+    private static var staysHere: String {
+        String(localized: "Your text stays here.", bundle: .module)
     }
 
     /// Whether a file this session wrote holds exactly the text of `part` now, writing one if none does.
@@ -689,7 +832,6 @@ public final class EditorSession {
             return file.url
         }
         guard let url = rescue.keep(text, title: fileTitle, label: part.fieldName) else { return nil }
-        if leaving { refiledWhileLeaving.insert(part) }
         let earlier = states[part]?.file?.url
         states[part, default: State()].file = Rescued(url: url, text: text)
         if let earlier {
@@ -724,20 +866,34 @@ public final class EditorSession {
     }
 
     /// Text that is not the item's, kept in a file the session never removes, and the person is told.
+    ///
+    /// It stays unkept until the person dismisses its notice, or answers Close or Quit Anyway after it was named.
     private func keepInFile(_ text: String, reason: String, kind: Notice.Kind = .keptInFile) {
         let place = rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName)
-        if place == nil { unfiled.append(text) }
-        let message = reason + Self.whereKept(place)
-        if leaving, place != nil { filedWhileLeaving.append((message, place)) }
+        let id = UUID()
+        filed.append(Filed(id: id, text: text, reason: reason, file: place))
         notices.append(
             Notice(
-                id: UUID(), kind: kind, message: message, part: nil, unsent: DocumentEdit(body: text), file: place))
+                id: id, kind: kind, message: reason + Self.whereKept(place), part: nil,
+                unsent: DocumentEdit(body: text), file: place))
     }
 
-    /// Writes text that has no file yet, and says whether every such text now has one.
+    /// Writes text that never went to the item again where its file is missing, and says whether each now has one.
+    @discardableResult
     private func fileUnfiled() -> Bool {
-        unfiled.removeAll { text in rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName) != nil }
-        return unfiled.isEmpty
+        for index in filed.indices {
+            let text = filed[index]
+            if let file = text.file, rescue.holds(file, exactly: text.text) { continue }
+            guard let place = rescue.keep(text.text, title: fileTitle, label: EditorPart.body.fieldName) else {
+                continue
+            }
+            filed[index].file = place
+            if let notice = notices.firstIndex(where: { $0.id == text.id }) {
+                notices[notice].file = place
+                notices[notice].message = text.reason + Self.whereKept(place)
+            }
+        }
+        return filed.allSatisfy { $0.file != nil }
     }
 
     private var fileTitle: String {
@@ -950,7 +1106,7 @@ public final class EditorSession {
         if version > state.version { state.version = version }
         if same(state.failed, text) {
             state.failed = nil
-            state.told = false
+            state.reason = nil
         }
         states[part] = state
         if same(draft(part), text) { forget(part) }
@@ -979,7 +1135,7 @@ public final class EditorSession {
         if same(state.queued, text) { state.queued = nil }
         if same(state.failed, text) {
             state.failed = nil
-            state.told = false
+            state.reason = nil
         }
         states[part] = state
         release(part, holding: text)
@@ -1058,22 +1214,21 @@ public final class EditorSession {
         for (part, text) in parts(of: edit) {
             var state = states[part, default: State()]
             if same(state.queued, text) { state.queued = nil }
-            // Text the person was already told about stays told when trying it again fails too.
-            if !same(state.failed, text) { state.told = false }
             state.failed = text
+            state.reason = reason
             states[part] = state
             let place = rescue(part, text: text)
             replaceNotices(
                 of: part,
                 with: Notice(
-                    id: UUID(), kind: kind, message: reason + Self.whereKept(place), part: part,
+                    id: UUID(), kind: kind, message: reason + " " + Self.staysHere + Self.whereKept(place), part: part,
                     unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil),
                     file: place))
         }
     }
 
     private static func couldNotKeep(_ error: any Error) -> String {
-        String(localized: "The text couldn’t be kept: \(words(for: error)) Your text stays here.", bundle: .module)
+        String(localized: "The text couldn’t be kept: \(words(for: error))", bundle: .module)
     }
 
     static func words(for error: any Error) -> String {
@@ -1105,6 +1260,7 @@ public final class EditorSession {
                 state.held = incoming
                 state.version = text.version
                 state.failed = nil
+                state.reason = nil
                 states[part] = state
                 release(part, holding: incoming)
                 continue
@@ -1135,6 +1291,8 @@ public final class EditorSession {
             } else if phase == .gone {
                 phase = .ready
                 removeNotices { $0.kind == .deleted }
+                // Text typed while the item was in the Bin goes to it now it is back.
+                await tryAgain()
             }
         case .notHereYet:
             if !opened { phase = .notHereYet }
@@ -1176,8 +1334,21 @@ public final class EditorSession {
             kind: .foldedText)
     }
 
+    /// Removes `notice`, which acknowledges the unkept text it names in the file it names, as that text is now.
     public func dismiss(_ notice: Notice) {
         removeNotices { $0.id == notice.id }
+        for piece in unkeptText where names(notice, piece) { acknowledge(piece) }
+    }
+
+    /// Whether `notice` names `piece`: the same text, in the same file.
+    private func names(_ notice: Notice, _ piece: UnkeptText) -> Bool {
+        guard let file = piece.file, notice.file == file else { return false }
+        switch piece.source {
+        case .filed(let id): return notice.id == id
+        case .part(let part):
+            let unsent = part == .title ? notice.unsent?.title : notice.unsent?.body
+            return (notice.part == part || notice.part == nil) && same(unsent, piece.text)
+        }
     }
 
     /// The text of a notice for the person to copy, with the title first.

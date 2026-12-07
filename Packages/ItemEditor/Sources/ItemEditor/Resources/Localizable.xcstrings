@@ -254,6 +254,17 @@
         }
       }
     },
+    "It couldn’t be written to a file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It couldn’t be written to a file."
+          }
+        }
+      }
+    },
     "Italic": {
       "extractionState": "manual",
       "localizations": {
@@ -408,6 +419,17 @@
         }
       }
     },
+    "Show the Item’s Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the Item’s Text"
+          }
+        }
+      }
+    },
     "Some Text in “%@” Isn’t Saved": {
       "extractionState": "manual",
       "localizations": {
@@ -426,6 +448,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text."
+          }
+        }
+      }
+    },
+    "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved."
           }
         }
       }
@@ -518,6 +551,17 @@
         }
       }
     },
+    "The editor closed before this text was saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The editor closed before this text was saved."
+          }
+        }
+      }
+    },
     "The editor couldn’t make that change, so your text is as it was.": {
       "extractionState": "manual",
       "localizations": {
@@ -562,13 +606,13 @@
         }
       }
     },
-    "The text couldn’t be kept: %@ Your text stays here.": {
+    "The text couldn’t be kept: %@": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "The text couldn’t be kept: %@ Your text stays here."
+            "value": "The text couldn’t be kept: %@"
           }
         }
       }
@@ -613,6 +657,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This item hasn’t reached this Mac yet. It shows here once your Marfa has finished filling it."
+          }
+        }
+      }
+    },
+    "This item was deleted, so this text wasn’t saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item was deleted, so this text wasn’t saved."
           }
         }
       }
@@ -668,6 +723,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Untitled"
+          }
+        }
+      }
+    },
+    "What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
+          }
+        }
+      }
+    },
+    "Your text stays here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your text stays here."
           }
         }
       }

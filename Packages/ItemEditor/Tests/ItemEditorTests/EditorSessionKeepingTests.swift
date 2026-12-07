@@ -53,7 +53,13 @@ struct EditorSessionKeepingTests {
         let notice = try #require(editor.notices.first { $0.kind == .keptInFile })
         #expect(editor.unsentText(of: notice) == "Old and mine")
         #expect(notice.file != nil)
-        #expect(await editor.flush(.body) == .nothingToSave, "The late text is in its file, so a quit need not wait.")
+        guard case .failed(let reason) = await editor.flush(.body) else {
+            Issue.record("A quit lists the late text until its notice is dismissed.")
+            return
+        }
+        #expect(reason.contains(try #require(notice.file).path))
+        editor.dismiss(notice)
+        #expect(await editor.flush(.body) == .nothingToSave, "The person has read where the late text is.")
     }
 
     @Test func aReportFromAShowingTheSessionNoLongerKnowsIsKeptInAFileAndNotSaved() async throws {
@@ -115,7 +121,8 @@ struct EditorSessionKeepingTests {
             Issue.record("The first flush of refused text says it was not saved.")
             return
         }
-        #expect(await editor.flush(.body) == .kept, "The person was told, and a file holds the text.")
+        editor.quitConfirmed()
+        #expect(await editor.flush(.body) == .kept, "The person went ahead, and a file holds the text.")
 
         // Nothing more can be written to the folder, so newer text has no file.
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: scratch.directory.path)
@@ -130,7 +137,7 @@ struct EditorSessionKeepingTests {
         #expect(scratch.texts == ["A"])
     }
 
-    @Test func aFileWhoseTextWasRemovedIsWrittenAgainBeforeAFlushSaysKept() async throws {
+    @Test func aFileWhoseTextWasRemovedIsWrittenAgainAndNamedByTheNextFlush() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(body: "Old"))
@@ -141,8 +148,12 @@ struct EditorSessionKeepingTests {
         _ = await editor.flush(.body)
         for file in scratch.files { try FileManager.default.removeItem(at: file) }
 
-        #expect(await editor.flush(.body) == .kept)
+        guard case .failed(let reason) = await editor.flush(.body) else {
+            Issue.record("The flush names the file written again.")
+            return
+        }
         #expect(scratch.texts == ["A"])
+        #expect(reason.contains(try #require(scratch.files.first).path))
     }
 
     @Test func aConflictKeptAsACopyNeverRemovesAFileThatHoldsNewerText() async throws {
@@ -207,9 +218,11 @@ struct EditorSessionKeepingTests {
         // Changed outside the app, so the file no longer holds the text and its name stays taken.
         try Data("changed".utf8).write(to: first)
 
-        #expect(await editor.flush(.body) == .kept)
+        let outcome = await editor.flush(.body)
 
         let file = try #require(editor.notices.first?.file)
+        let reason = "Your Marfa won’t take this change. A copy of your text is in \(file.path)."
+        #expect(outcome == .failed(reason: reason), "The flush names the file written again.")
         #expect(file != first)
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(editor.notices.first?.message.contains(file.path) == true)
@@ -263,12 +276,17 @@ struct EditorSessionKeepingTests {
         let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") })
         #expect(editor.unsentText(of: notice) == "Mine and more")
         #expect(notice.file != nil)
-        #expect(await unsaved.flushAll().canProceed, "The text typed since is in a file the person was told of.")
+        #expect(!(await unsaved.flushAll().canProceed), "A notice that only shows acknowledges nothing.")
+        editor.dismiss(try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }))
+        #expect(await unsaved.flushAll().canProceed, "Dismissing the notice acknowledges the text it names.")
 
         editor.bodyEdited("Mine and more again")
         await editor.save()
         #expect(scratch.texts == ["Mine and more again"], "The newer file takes the place of this editor’s older one.")
-        #expect(await editor.flush(.body) == .kept)
+        guard case .failed = await editor.flush(.body) else {
+            Issue.record("Text that changed after it was acknowledged is asked about again.")
+            return
+        }
         #expect(document.saves.count == 1)
 
         await editor.showItemText()
@@ -306,7 +324,7 @@ struct EditorSessionKeepingTests {
         #expect(editor.holdsTextOfACopy)
         #expect(scratch.texts == ["Mine and more"], "The text typed during the read is in a file.")
         #expect(document.current?.body == "Theirs")
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(!(await unsaved.flushAll().canProceed), "The held text is listed until it is acknowledged.")
     }
 
     @Test func textTypedBehindAQueuedSaveGoesOnItsOwnSoTheCoreCanSendItToACopy() async throws {

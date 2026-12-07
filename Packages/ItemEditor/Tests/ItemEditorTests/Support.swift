@@ -196,6 +196,11 @@ final class FakeDocument: ItemDocument, Sendable {
         state.withLock { $0.deleted = true }
     }
 
+    /// Puts a deleted item back from the Bin.
+    func putBack() {
+        state.withLock { $0.deleted = false }
+    }
+
     func send(_ item: ItemText) {
         let continuations = state.withLock { $0.updates }
         for continuation in continuations { continuation.yield(item) }

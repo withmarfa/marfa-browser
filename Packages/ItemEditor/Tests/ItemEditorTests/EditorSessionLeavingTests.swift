@@ -46,7 +46,7 @@ struct EditorSessionLeavingTests {
         #expect(unsaved.count == 1)
         let report = await unsaved.flushAll()
         let file = try #require(scratch.files.first)
-        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(document.saves.isEmpty, "A stopped session sends nothing.")
         #expect(scratch.texts == ["Arrived late"])
@@ -78,7 +78,7 @@ struct EditorSessionLeavingTests {
 
         #expect(document.saves.count == savesBefore, "The closed editor sends nothing.")
         #expect(document.current?.title == "Newer title")
-        #expect(report.failures.map(\.name) == ["Title"])
+        #expect(report.failures.map(\.name) == ["Title in “First try”"])
         let file = try #require(scratch.files.first)
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(scratch.texts == ["First try"])
@@ -115,7 +115,7 @@ struct EditorSessionLeavingTests {
         #expect(scratch.texts == ["Typed body", "Typed title"])
         #expect(unsaved.count == 2, "No one has told the person where the text is yet.")
         let report = await unsaved.flushAll()
-        #expect(report.failures.map(\.name) == ["Text", "Title"])
+        #expect(report.failures.map(\.name) == ["Text in “Typed title”", "Title in “Typed title”"])
         for (failure, file) in zip(report.failures, scratch.files) {
             #expect(failure.reason.contains(file.path), "The report says where the text is.")
         }
@@ -140,7 +140,7 @@ struct EditorSessionLeavingTests {
         #expect(unsaved.count == 1)
         let report = await unsaved.flushAll()
         let file = try #require(scratch.files.first)
-        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(await unsaved.flushAll().canProceed)
@@ -181,7 +181,7 @@ struct EditorSessionLeavingTests {
         await saving.value
         await editor.save()
         let shownFile = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }?.file)
-        #expect(await unsaved.flushAll().canProceed, "The person was told of the file the copy’s notice names.")
+        #expect(!(await unsaved.flushAll().canProceed), "A notice that only shows acknowledges nothing.")
 
         // Typed and left within the pause, so the notice that names the newer file closes with the editor.
         editor.bodyEdited("Mine and more, then gone")
@@ -193,7 +193,7 @@ struct EditorSessionLeavingTests {
         #expect(file != shownFile)
         #expect(unsaved.count == 1, "No one has told the person where the newer file is yet.")
         let report = await unsaved.flushAll()
-        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(report.failures.first?.reason.contains("saved your earlier text as a copy") == true)
         #expect(await unsaved.flushAll().canProceed)
@@ -224,7 +224,7 @@ struct EditorSessionLeavingTests {
         #expect(unsaved.count == 1, "No one has told the person where the late text is yet.")
         let report = await unsaved.flushAll()
         let file = try #require(scratch.files.first)
-        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(await unsaved.flushAll().canProceed)
@@ -251,7 +251,7 @@ struct EditorSessionLeavingTests {
         #expect(page.handOvers == 1, "Leaving asks a page that failed only once.")
         #expect(scratch.files.isEmpty, "Saved text needs no file.")
         let report = await unsaved.flushAll()
-        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
         #expect(await unsaved.flushAll().canProceed)
         #expect(unsaved.count == 0)
@@ -271,12 +271,13 @@ struct EditorSessionLeavingTests {
         }
 
         #expect(unsaved.count == 1, "The body is still registered, though its editor is gone.")
-        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text"])
-        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text"], "It asks until the text is in a file.")
+        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan”"])
+        #expect(
+            await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan”"], "It asks until the text is in a file.")
 
         try FileManager.default.removeItem(at: scratch.directory.appending(path: "a file"))
         let report = await unsaved.flushAll()
-        #expect(report.failures.map(\.name) == ["Text"])
+        #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         let folder = scratch.directory.appending(path: "a file").appending(path: "Unsaved Text")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         #expect(names.count == 1)

@@ -202,10 +202,10 @@ struct EditorClosingTests {
         model.session.title = "Refused"
         await model.session.save()
         let file = try #require(scratch.files.first)
-        #expect(model.session.hasTextNotKept)
-        #expect(model.session.filesOfTextNotKept == [file], "The dialog says where the text is.")
+        let question = try #require(model.session.closeQuestion)
+        #expect(question.files == [file], "The dialog says where the text is.")
 
-        model.session.closeConfirmed()
+        model.session.closeConfirmed(question)
         await model.close()
 
         #expect(told.reports.isEmpty, "The dialog already told the person.")
@@ -225,20 +225,18 @@ struct EditorClosingTests {
         model.session.title = "A"
         await model.session.save()
         let first = try #require(scratch.files.first)
-        #expect(model.session.filesOfTextNotKept == [first])
-        #expect(!model.session.textNotKeptOutsideFiles)
+        #expect(model.session.closeQuestion?.files == [first])
+        #expect(model.session.closeQuestion?.rest == false)
 
         model.session.title = "AB"
 
-        #expect(model.session.hasTextNotKept)
-        #expect(model.session.filesOfTextNotKept.isEmpty, "The file holds “A”, not the text as it is now.")
-        #expect(model.session.textNotKeptOutsideFiles)
-        let message = EditorPane.notKeptMessage(
-            files: model.session.filesOfTextNotKept, rest: model.session.textNotKeptOutsideFiles)
-        #expect(!message.contains(first.path))
-        #expect(message.contains("If you close the window, it goes to a file, and you’re told where."))
+        let question = try #require(model.session.closeQuestion)
+        #expect(question.files.isEmpty, "The file holds “A”, not the text as it is now.")
+        #expect(question.rest)
+        #expect(!question.message.contains(first.path))
+        #expect(question.message.contains("If you close the window, it goes to a file, and you’re told where."))
 
-        model.session.closeConfirmed()
+        model.session.closeConfirmed(question)
         await model.close()
         #expect(scratch.texts == ["AB"], "Closing keeps the text as it is now, in a file the report names.")
         #expect(told.reports.first?.files == scratch.files)
@@ -246,10 +244,10 @@ struct EditorClosingTests {
 
     @Test func theDialogNamesTheFilesThatHoldTheTextAndSaysTheRestGoesToAFile() {
         let file = URL(filePath: "/tmp/Plan Text.md")
-        let message = EditorPane.notKeptMessage(files: [file], rest: true)
+        let message = CloseQuestion.message(files: [file], rest: true)
         #expect(message.contains(file.path))
         #expect(message.hasSuffix("If you close the window, the rest goes to a file, and you’re told where."))
-        #expect(!EditorPane.notKeptMessage(files: [file], rest: false).contains("the rest"))
+        #expect(!CloseQuestion.message(files: [file], rest: false).contains("the rest"))
     }
 
     // MARK: Whether the close asks first
@@ -287,7 +285,7 @@ struct EditorClosingTests {
         document.answer = .server
         await editor.tryAgain()
         #expect(!editor.hasTextNotKept)
-        #expect(editor.filesOfTextNotKept.isEmpty)
+        #expect(editor.closeQuestion == nil)
     }
 
     @Test func textTypedSinceASaveBecameACopyIsNotKeptUntilTheItemsTextIsShown() async throws {
@@ -307,7 +305,7 @@ struct EditorClosingTests {
         await saving.value
         try #require(editor.holdsTextOfACopy)
         #expect(editor.hasTextNotKept)
-        #expect(editor.filesOfTextNotKept.count == 1)
+        #expect(editor.closeQuestion?.files.count == 1)
 
         await editor.showItemText()
         #expect(!editor.hasTextNotKept)
@@ -321,7 +319,7 @@ struct EditorClosingTests {
 
         editor.keepRefusedText("Typed into a folded section")
         #expect(editor.hasTextNotKept)
-        #expect(editor.filesOfTextNotKept == scratch.files)
+        #expect(editor.closeQuestion?.files == scratch.files)
 
         let notice = try #require(editor.notices.first)
         editor.dismiss(notice)
@@ -344,6 +342,6 @@ struct EditorClosingTests {
         #expect(editor.hasTextNotKept, "It cannot be saved, before its pause too.")
         await editor.save()
         #expect(editor.hasTextNotKept)
-        #expect(editor.filesOfTextNotKept.count == 1)
+        #expect(editor.closeQuestion?.files.count == 1)
     }
 }

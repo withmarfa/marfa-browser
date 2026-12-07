@@ -32,30 +32,6 @@ struct EditorPane: View {
         }
         .onDisappear { slot.clear() }
     }
-
-    /// What the dialog before a close says about text that is not saved to the item, and where it is.
-    ///
-    /// - Parameters:
-    ///   - files: The files that hold some of that text exactly as it is now.
-    ///   - rest: Whether some of that text is in no such file, so closing writes it to one.
-    static func notKeptMessage(files: [URL], rest: Bool) -> String {
-        let start = String(localized: "Some of your text isn’t saved to this item.", bundle: .module)
-        guard !files.isEmpty else {
-            return start + " "
-                + String(
-                    localized: "If you close the window, it goes to a file, and you’re told where.", bundle: .module)
-        }
-        let paths = files.map(\.path).joined(separator: "\n")
-        var message = start + " " + String(localized: "It’s in:", bundle: .module) + "\n" + paths
-        if rest {
-            message +=
-                "\n"
-                + String(
-                    localized: "If you close the window, the rest goes to a file, and you’re told where.",
-                    bundle: .module)
-        }
-        return message
-    }
 }
 
 private struct EditorContent: View {
@@ -64,6 +40,8 @@ private struct EditorContent: View {
 
     var body: some View {
         let session = model.session
+        // One question for the dialog's message and its Close, so Close acknowledges only what the message named.
+        let question = session.closeQuestion
         VStack(spacing: 0) {
             notices
             switch session.phase {
@@ -91,12 +69,14 @@ private struct EditorContent: View {
         .task { await watchForeground() }
         .dismissalConfirmationDialog(
             Text("Close Without Saving to This Item?", bundle: .module),
-            shouldPresent: session.hasTextNotKept
+            shouldPresent: question != nil
         ) {
-            Button(String(localized: "Close", bundle: .module), role: .destructive) { session.closeConfirmed() }
+            Button(String(localized: "Close", bundle: .module), role: .destructive) {
+                if let question { session.closeConfirmed(question) }
+            }
             Button(String(localized: "Cancel", bundle: .module), role: .cancel) {}
         } message: {
-            Text(EditorPane.notKeptMessage(files: session.filesOfTextNotKept, rest: session.textNotKeptOutsideFiles))
+            Text(verbatim: question?.message ?? "")
         }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
