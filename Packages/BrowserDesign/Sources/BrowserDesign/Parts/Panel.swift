@@ -7,7 +7,7 @@ import SwiftUI
 /// (``PanelPlace``), then the item's facts, then a ``PanelSection`` for each of the rest. It is solid or Liquid
 /// Glass, as the `interfaceStyle` environment value says.
 ///
-/// In a wide window the panel sits fixed beside the page instead, and the system draws it: use `fixedPanel(isPresented:onCustomise:content:)`.
+/// In a wide window the panel sits fixed beside the page instead, in the system's inspector: use `fixedPanel(isPresented:onCustomise:content:)`.
 public struct Panel<Content: View>: View {
     private let onCustomise: (@MainActor () -> Void)?
     private let content: Content
@@ -75,8 +75,9 @@ extension View {
 
     /// Shows the panel fixed beside this page, in the system's own inspector, 300 wide.
     ///
-    /// The system draws the inspector's ground, its edge and its animation, and the window's toolbar button and
-    /// the Mac's Show Inspector command can drive `isPresented`. Use `floatingPanel(_:)` with ``Panel`` for the panel
+    /// The system draws the inspector's animation, and the window's toolbar button and the Mac's Show Inspector
+    /// command can drive `isPresented`. The panel draws its own ground, ``DesignColor/panel`` for every window tint,
+    /// with a hairline at its leading edge. Use `floatingPanel(_:)` with ``Panel`` for the panel
     /// that floats.
     ///
     /// - Parameters:
@@ -89,6 +90,10 @@ extension View {
     ) -> some View {
         inspector(isPresented: isPresented) {
             PanelBody(onCustomise: onCustomise) { content() }
+                .background(DesignColor.panel, ignoresSafeAreaEdges: .all)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(DesignColor.line).frame(width: Spacing.hairline).ignoresSafeArea()
+                }
                 .inspectorColumnWidth(min: PartSize.panel, ideal: PartSize.panel, max: PartSize.panel)
         }
     }
@@ -128,11 +133,24 @@ public struct PanelPlace: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
-            PopUp(Text(Words.items), selection: Binding(get: { place }, set: { onChoose($0) }), width: .full) {
-                ForEach(PanelPlaceChoice.allCases, id: \.self) { choice in
-                    Label(choice.name, symbol: choice.symbol).tag(choice)
+            Menu {
+                Picker(selection: Binding(get: { place }, set: { onChoose($0) })) {
+                    ForEach(PanelPlaceChoice.allCases, id: \.self) { choice in
+                        Label(choice.name, symbol: choice.symbol).tag(choice)
+                    }
+                } label: {
+                    Text(Words.items)
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                QuietPopUpFace(Label(place.name, symbol: place.symbol))
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(Text(Words.items))
+            .accessibilityValue(Text(place.name))
             if let note {
                 note
                     .textStyle(.callout)
@@ -142,33 +160,68 @@ public struct PanelPlace: View {
     }
 }
 
+/// The face of the panel's pop-up: the quiet control fill, 26 high with 6-point corners, the choice and a chevron pair.
+///
+/// The system's pop-up draws a mid gray in light and a white bar in a dark render, so the panel draws its own face and
+/// lets the system draw the menu.
+struct QuietPopUpFace<Choice: View>: View {
+    private let choice: Choice
+
+    init(_ choice: Choice) {
+        self.choice = choice
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.step8) {
+            choice
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            SymbolIcon(.chevronUpDown, size: PartSize.chevron)
+                .foregroundStyle(DesignColor.textSecondary)
+        }
+        .textStyle(.body)
+        .foregroundStyle(DesignColor.text)
+        .padding(.horizontal, Spacing.step8)
+        .frame(maxWidth: .infinity)
+        .frame(height: PartSize.value)
+        .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.input))
+        .contentShape(.rect(cornerRadius: Radius.input))
+    }
+}
+
 /// A section of the panel: its name with its count, a button to add to it, then its body.
 ///
 /// A section sits above a hairline, with 16 above its name and its count 8 after it, in 13 point on the name's
 /// baseline. A section with nothing in it is not drawn, unless what is missing is worth saying in one quiet line.
-public struct PanelSection<Content: View>: View {
+public struct PanelSection<Content: View, AddPopover: View>: View {
     private let title: Words
     private let count: Int?
     private let showsRule: Bool
     private let onAdd: (@MainActor () -> Void)?
+    private let isAddShown: Binding<Bool>?
+    private let addPopover: AddPopover
     private let content: Content
 
-    /// Creates a section.
+    /// Creates a section whose add button opens a popover under it.
     ///
     /// - Parameters:
     ///   - title: The section's name.
     ///   - count: How many the section holds, shown after its name.
     ///   - showsRule: Whether a hairline is above the section. Pass `false` when nothing is above it in the panel.
     ///   - onAdd: Adds to the section. With `nil`, the section has no button.
+    ///   - isAddShown: Whether the popover shows. It opens below the add button, which the section does not set.
+    ///   - addPopover: The popover's content.
     ///   - content: The section's body.
     public init(
         _ title: Words, count: Int? = nil, showsRule: Bool = true, onAdd: (@MainActor () -> Void)? = nil,
-        @ViewBuilder content: () -> Content
+        isAddShown: Binding<Bool>, @ViewBuilder addPopover: () -> AddPopover, @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.count = count
         self.showsRule = showsRule
         self.onAdd = onAdd
+        self.isAddShown = isAddShown
+        self.addPopover = addPopover()
         self.content = content()
     }
 
@@ -188,13 +241,47 @@ public struct PanelSection<Content: View>: View {
                     }
                     Spacer(minLength: 0)
                     if let onAdd {
-                        IconButton(.plus, .add, size: .small, action: onAdd)
+                        addButton(onAdd)
                     }
                 }
                 .frame(height: PartSize.label)
                 content
             }
         }
+    }
+}
+
+extension PanelSection {
+    @ViewBuilder fileprivate func addButton(_ onAdd: @escaping @MainActor () -> Void) -> some View {
+        if let isAddShown {
+            IconButton(.plus, .add, size: .small, action: onAdd)
+                .popover(isPresented: isAddShown, arrowEdge: .bottom) { addPopover }
+        } else {
+            IconButton(.plus, .add, size: .small, action: onAdd)
+        }
+    }
+}
+
+extension PanelSection where AddPopover == EmptyView {
+    /// Creates a section: its name with its count, a button to add to it, then its body.
+    ///
+    /// - Parameters:
+    ///   - title: The section's name.
+    ///   - count: How many the section holds, shown after its name.
+    ///   - showsRule: Whether a hairline is above the section. Pass `false` when nothing is above it in the panel.
+    ///   - onAdd: Adds to the section. With `nil`, the section has no button.
+    ///   - content: The section's body.
+    public init(
+        _ title: Words, count: Int? = nil, showsRule: Bool = true, onAdd: (@MainActor () -> Void)? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.count = count
+        self.showsRule = showsRule
+        self.onAdd = onAdd
+        self.isAddShown = nil
+        self.addPopover = EmptyView()
+        self.content = content()
     }
 }
 

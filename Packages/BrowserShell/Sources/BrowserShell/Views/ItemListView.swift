@@ -35,7 +35,9 @@ struct ItemListView<Header: View>: View {
                 }
                 .padding(.bottom, Spacing.step48)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
                 rowWidth = min($0 - 2 * Spacing.pageMargin, PageWidth.list.rawValue)
             }
             .focusable()
@@ -162,8 +164,10 @@ struct RowColumns {
         return rowWidth - fixed - columns.reduce(0) { $0 + width($1) }
     }
 
-    /// The columns that fit a row `rowWidth` wide: while the name has less than `PartSize.nameMinimum`, Source goes
-    /// first, then Type, then the tier. The time and the Bin's and collections' own columns stay.
+    /// The columns that fit a row `rowWidth` wide.
+    ///
+    /// While the name has less than `PartSize.nameMinimum`, Source goes first, then Type, then the tier. The time and
+    /// the Bin's and collections' own columns stay.
     static func fitting(_ columns: [Column], rowWidth: CGFloat) -> [Column] {
         var kept = columns
         for column in [Column.source, .type, .tier] where nameRoom(kept, rowWidth: rowWidth) < PartSize.nameMinimum {

@@ -233,11 +233,13 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
         .frame(height: PartSize.filterRow)
     }
 
+    private var openEditor: @MainActor () -> Void { { isEditing.wrappedValue = true } }
+
     @ViewBuilder private var addControl: some View {
         if hasFilters {
-            IconButton(.plus, .addFilter, size: .small) { isEditing.wrappedValue = true }
+            IconButton(.plus, .addFilter, size: .small, action: openEditor)
         } else {
-            CommandButton(.plain, isSmall: true, minimumWidth: 0, action: { isEditing.wrappedValue = true }) {
+            CommandButton(.plain, isSmall: true, minimumWidth: 0, action: openEditor) {
                 Label(.addFilter, symbol: .plus)
             }
         }
@@ -271,10 +273,10 @@ struct TypeTabsGallery: View {
             .frame(width: 640)
             TypeTabs(tabs, selection: $other, onFilter: nothing)
                 .frame(width: 640)
-            FilterRow(hasFilters: false, isEditing: .constant(false), onSave: nothing) {
-            } editor: {
-                EmptyView()
-            }
+            FilterRow(
+                hasFilters: false, isEditing: .constant(false), onSave: nothing, tokens: { EmptyView() },
+                editor: { EmptyView() }
+            )
             .frame(width: 640)
             TypeTabs(Array(tabs.prefix(2)), selection: $shown)
                 .frame(width: 640)

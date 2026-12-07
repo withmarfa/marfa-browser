@@ -147,8 +147,9 @@ extension ShapeStyle where Self == SelectionFillStyle {
 }
 
 extension EnvironmentValues {
-    /// Whether the list a selection is in has the keyboard in the key window, which is when the selection is drawn in
-    /// the accent. Set it where a list is drawn; it is `true` where nothing sets it.
+    /// Whether the list a selection is in has the keyboard in the key window.
+    ///
+    /// The selection is drawn in the accent only then. Set it where a list is drawn; it is `true` where nothing sets it.
     @Entry public var selectionIsActive: Bool = true
 }
 
