@@ -27,7 +27,7 @@ struct EditorPane: View {
                 guard let folder = ItemEditor.pageFolder else { return nil }
                 return EditorModel(
                     folder: folder, document: documents.document(for: itemID), unsavedText: unsavedText, links: links,
-                    navigation: navigation, rescue: rescue, reports: reports)
+                    navigation: navigation, rescue: rescue, preferences: preferences, reports: reports)
             }
         }
         .onDisappear { slot.clear() }

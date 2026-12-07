@@ -18,7 +18,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | Path | What it holds |
 | --- | --- |
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
-| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
+| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
@@ -64,6 +64,8 @@ a dependency between two feature packages. When a package needs something from a
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
+- `FontCatalogue`: the font families on this Mac that an item's text can be set in, and the family a stored choice
+  draws in when it is no longer installed. The Editor settings list it, and the editor draws an item's text from it.
 
 ### The editor
 
@@ -182,6 +184,12 @@ in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a ch
 --frozen-lockfile && pnpm test && pnpm build` in `Page/` and commit the built file: CI builds it again and fails when the
 committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app say to each other, and
 both sides test against it.
+
+The open item follows the Editor settings, live (`EditorTextSettings`, sent with the page's `setSettings`). The fonts, the
+size and the column's width are InkKit's styling tokens on the page's root, and change only how the text is drawn.
+Check Spelling, Smart Quotes and Dashes, and Continue Lists are InkKit's input preferences, which act only on what the
+person types as they type it, never on text loaded, pasted or already in the item. WebKit's own smart quotes and dashes
+follow the Mac's keyboard settings and know nothing of Markdown, so the page controller keeps them off.
 
 Add a field or a type to `BrowserCore` only in a pull request that says why more than one package needs it.
 

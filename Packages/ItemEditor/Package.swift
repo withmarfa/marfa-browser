@@ -10,12 +10,14 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.129"),
         .package(path: "../BrowserCore"),
+        .package(path: "../BrowserDesign"),
     ],
     targets: [
         .target(
             name: "ItemEditor",
             dependencies: [
                 .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "BrowserDesign", package: "BrowserDesign"),
             ],
             resources: [.process("Resources"), .copy("Editor")],
             swiftSettings: [
@@ -30,6 +32,7 @@ let package = Package(
             dependencies: [
                 "ItemEditor", .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "BrowserDesign", package: "BrowserDesign"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),
             ],
             swiftSettings: [

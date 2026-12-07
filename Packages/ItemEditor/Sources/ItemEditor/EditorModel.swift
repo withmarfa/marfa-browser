@@ -20,10 +20,13 @@ final class EditorModel {
     private let reports: UnkeptTextReports?
     @ObservationIgnored private var stopping: Task<Void, Never>?
     @ObservationIgnored private var closing: Task<Void, Never>?
+    @ObservationIgnored private var settingsWatch: Task<Void, Never>?
 
+    /// - Parameter preferences: The Editor settings, which the text follows while the editor is open.
     init(
         folder: URL, document: any ItemDocument, unsavedText: UnsavedText, links: any ItemLinkSource,
-        navigation: NavigationHub, rescue: TextRescue, reports: UnkeptTextReports? = nil
+        navigation: NavigationHub, rescue: TextRescue, preferences: AppPreferences,
+        reports: UnkeptTextReports? = nil
     ) {
         self.links = links
         self.navigation = navigation
@@ -31,6 +34,18 @@ final class EditorModel {
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
         controller = EditorPageController(folder: folder, itemID: document.id)
         wire()
+        follow(preferences)
+    }
+
+    /// Keeps the page drawn and typing as the Editor settings say, from the first time the page loads.
+    private func follow(_ preferences: AppPreferences) {
+        let controller = controller
+        controller.apply(EditorTextSettings(preferences))
+        settingsWatch = Task { [weak controller] in
+            for await settings in Observations({ EditorTextSettings(preferences) }) {
+                controller?.apply(settings)
+            }
+        }
     }
 
     private func wire() {
@@ -83,6 +98,7 @@ final class EditorModel {
     func stop() async {
         if stopping == nil {
             leaving = true
+            settingsWatch?.cancel()
             controller.lock()
             let session = session
             let controller = controller

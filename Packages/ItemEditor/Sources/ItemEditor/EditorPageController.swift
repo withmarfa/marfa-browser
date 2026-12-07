@@ -40,6 +40,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private var hasText = false
     private var loadedOnce = false
     private var latest = ""
+    private var settings: EditorTextSettings?
     private var watchers: [Task<Void, Never>] = []
 
     /// Refusals of a flush that pass once the page is done composing or importing.
@@ -63,6 +64,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         configuration.userContentController.addScriptMessageHandler(router, contentWorld: .page, name: "items")
         webView.navigationDelegate = router
         webView.uiDelegate = router
+        turnOffWebKitSubstitutions()
         loadPage()
         watchers.append(
             Task { [weak self] in
@@ -177,6 +179,34 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
         call("focus()")
+    }
+
+    /// Sets the item's text as the Editor settings say, now and each time the page loads again.
+    func apply(_ settings: EditorTextSettings) {
+        guard settings != self.settings else { return }
+        self.settings = settings
+        if isReady { sendSettings() }
+    }
+
+    private func sendSettings() {
+        guard let settings else { return }
+        call("setSettings(settings)", ["settings": settings.page])
+    }
+
+    /// Keeps WebKit's own smart quotes and dashes off.
+    ///
+    /// WebKit's follow the Mac's keyboard settings, not the Editor settings, and know nothing of Markdown, so they would
+    /// curl a quote in a code span or a link. InkKit's, which the Editor settings turn on, change only ordinary text as it
+    /// is typed. WebKit keeps the choice for the whole app, and a web process takes it as it starts, so each editor sets
+    /// it before its page loads. WebKit declares the setters in no public header, so each is used only when the web view
+    /// answers to it.
+    private func turnOffWebKitSubstitutions() {
+        for (setter, key) in [
+            ("setAutomaticQuoteSubstitutionEnabled:", "automaticQuoteSubstitutionEnabled"),
+            ("setAutomaticDashSubstitutionEnabled:", "automaticDashSubstitutionEnabled"),
+        ] where webView.responds(to: NSSelectorFromString(setter)) {
+            webView.setValue(false, forKey: key)
+        }
     }
 
     func refreshLinks() {
@@ -309,6 +339,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         case .ready:
             isReady = true
             call("setItem(id)", ["id": itemID])
+            // Before the text, so it is drawn as the person set it from the start.
+            sendSettings()
             if hasText { pushText() }
         case .changed(let markdown, let messageGeneration):
             if messageGeneration == generation { latest = markdown }

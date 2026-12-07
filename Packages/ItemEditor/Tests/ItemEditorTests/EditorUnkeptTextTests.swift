@@ -15,7 +15,8 @@ struct EditorUnkeptTextTests {
     ) throws -> EditorModel {
         EditorModel(
             folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved, links: NoLinks(),
-            navigation: NavigationHub(), rescue: rescue, reports: told.reporting)
+            navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(),
+            reports: told.reporting)
     }
 
     /// A session whose body the Marfa refused, with its file written.

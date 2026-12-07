@@ -147,5 +147,5 @@ enum ItemRequest: Equatable, Sendable {
 /// names, and a test holds the two together.
 enum EditorPageFunction: String, CaseIterable, Sendable {
     case load, reload, markdown, flush, format, focus, blurText, setHostActive, normalizeLinkAddress, undo, redo
-    case setItem, linksChanged
+    case setItem, linksChanged, setSettings
 }
