@@ -4,7 +4,7 @@ import Marfa
 import SwiftUI
 
 /// What the panel holds of an item: where it is kept, the facts its row and its file give, the properties of its type,
-/// what it links to, its tags and the headings of its text.
+/// the headings of its text, what it links to and its tags, in the order the design draws them.
 ///
 /// A section is drawn only when something is behind it.
 struct ItemPanelContents: View {
@@ -29,6 +29,9 @@ struct ItemPanelContents: View {
             PanelSection(DesignWords.properties, count: properties.count) { PanelFacts(Self.pairs(properties)) }
         }
         if let detail {
+            if !detail.headings.isEmpty {
+                PanelSection(DesignWords.outline, count: detail.headings.count) { Outline(detail.headings) }
+            }
             let groups = Self.linkGroups(detail.links, types: types)
             if !groups.isEmpty {
                 let isCounted = detail.links.allSatisfy(\.moreIsCounted)
@@ -39,9 +42,6 @@ struct ItemPanelContents: View {
             }
             if !detail.shownTags.isEmpty {
                 PanelSection(DesignWords.tags) { Tags(detail.shownTags) }
-            }
-            if !detail.headings.isEmpty {
-                PanelSection(DesignWords.outline) { Outline(detail.headings) }
             }
         }
     }

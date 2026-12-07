@@ -33,7 +33,8 @@ walk through the places and items you opened.
   tier, type and tags, all of which must match or any one of them, and shows each as a token you can remove.
   **Display** sorts a list by created, edited or date, shows or hides archived items, and chooses its columns (type,
   source and tier), their labels and whether rows are grouped by day; each Marfa keeps its own choice. A saved view
-  lists archived items when the view asks for them.
+  lists archived items when the view asks for them. A Gallery groups its cards under day headings in the same way, and a
+  picture's card shows the picture.
 - **Selection and actions:** select several items with the keyboard or the pointer. The bar under the list moves the
   items to the Library or the Feed, tags them, archives them or moves them to the Bin; in the Bin it restores them or
   deletes them permanently. The context menu of a row or a card offers the same, with favourites and the item's link. A
@@ -50,10 +51,12 @@ walk through the places and items you opened.
   context menu always offers its own window. An open item keeps its editor while the list reads again. A picture, PDF,
   saved web page, recording or video opens in a viewer instead of the editor; a saved web page opens with its scripts
   turned off. The item's panel shows whether it is in the Library or the Feed, when it was created and edited, its
-  source, the size, pages, dimensions or length of a file, the properties of a task, person, company or bookmark, what it
-  links to, its tags and the headings of its text. The star in the item bar adds or removes the favourite tag. A recording
-  with a transcript shows it under its title, with the line being played marked. A conversation shows its messages,
-  read-only.
+  source, the size, pages, dimensions or length of a file, the properties of a task, person, company or bookmark, the
+  headings of its text, what it links to and its tags. The panel floats over the page in a window narrower than 1600
+  points and sits fixed beside it in a wider one. The star in the item bar adds or removes the favourite tag. A recording
+  shows its waveform under its title, with the part played in the accent colour, and a slider in the bottom bar to move
+  through it; a transcript follows, with the line being played marked. A video sits in a rounded inset. A conversation
+  shows its messages, read-only.
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
   a place; **Search** (Shift-Command-F) finds items by the words they hold and shows the matching words in bold. The
   shortcuts that delete and restore work only while the list has the keyboard focus, so Command-Delete still deletes to

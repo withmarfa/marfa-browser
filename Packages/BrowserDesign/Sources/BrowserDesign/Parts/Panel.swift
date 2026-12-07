@@ -63,10 +63,13 @@ struct PanelBody<Content: View>: View {
 }
 
 extension View {
-    /// Floats a panel over this page, at its trailing side, 8 in from the page's edges.
+    /// Floats a panel over this page, at its trailing side: 8 in from the page's side and foot, and from its top just
+    /// under an item's bar.
     public func floatingPanel(@ViewBuilder _ panel: () -> some View) -> some View {
-        overlay(alignment: .trailing) {
-            panel().padding(Spacing.step8)
+        overlay(alignment: .topTrailing) {
+            panel()
+                .padding([.trailing, .bottom], Spacing.step8)
+                .padding(.top, PartSize.bar + Spacing.step4)
         }
     }
 

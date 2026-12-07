@@ -34,6 +34,7 @@ import Testing
         try write(StatusPopoverGallery(), to: folder.appending(path: "StatusPopover-\(name).png"), in: colorScheme)
         try write(FilterEditorGallery(), to: folder.appending(path: "FilterEditor-\(name).png"), in: colorScheme)
         try write(ListRowGallery(), to: folder.appending(path: "ListRow-\(name).png"), in: colorScheme)
+        try write(WaveformGallery(), to: folder.appending(path: "Waveform-\(name).png"), in: colorScheme)
         try write(HomePartsGallery(), to: folder.appending(path: "HomeParts-\(name).png"), in: colorScheme)
     }
 

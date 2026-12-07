@@ -88,3 +88,44 @@ extension ShellModel {
         place == .bin ? row.updated : RowText.date(of: row, sort: narrowing.sort)
     }
 }
+
+/// A stretch of one gallery line that belongs to one day: its heading when it starts the day, and the cards after it.
+struct GalleryRun: Equatable {
+    var heading: DayGroup?
+    /// Whether the heading is the list's first.
+    var isFirst: Bool
+    var indices: Range<Int>
+    /// Whether a heading follows directly, so less room is left under the cards.
+    var endsGroup: Bool
+}
+
+extension ShellModel {
+    /// The cards of gallery line `line`, in runs that each begin under their day's heading.
+    ///
+    /// A line holds `columns` rows at fixed places, so which rows a line holds does not depend on the rows above it.
+    /// A day that starts part way along a line therefore starts a new run with its heading, which is shorter than a
+    /// full line. A row not yet read draws no heading, as in the list.
+    func galleryRuns(line: Int, columns: Int, in listing: any ItemListing) -> [GalleryRun] {
+        let start = line * columns
+        let end = min(start + columns, listing.count)
+        guard start < end else { return [] }
+        var runs: [GalleryRun] = []
+        for index in start..<end {
+            if let group = dayGroup(startingAt: index, in: listing) {
+                runs.append(
+                    GalleryRun(heading: group, isFirst: index == 0, indices: index..<(index + 1), endsGroup: false))
+            } else if var last = runs.popLast() {
+                last.indices = last.indices.lowerBound..<(index + 1)
+                runs.append(last)
+            } else {
+                runs.append(GalleryRun(heading: nil, isFirst: false, indices: index..<(index + 1), endsGroup: false))
+            }
+        }
+        for position in runs.indices {
+            runs[position].endsGroup =
+                position + 1 < runs.count
+                || (end < listing.count && dayGroup(startingAt: end, in: listing) != nil)
+        }
+        return runs
+    }
+}

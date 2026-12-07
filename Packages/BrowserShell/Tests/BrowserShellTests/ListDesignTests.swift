@@ -150,6 +150,50 @@ struct DayGroupTests {
 }
 
 @MainActor
+struct GalleryRunTests {
+    private func rig(_ ages: [Int], now: Date) throws -> (ShellModel, any ItemListing) {
+        let rows = ages.enumerated().map { index, days in
+            ItemRow.make("r\(index)", updated: now.addingTimeInterval(-86_400 * Double(days)))
+        }
+        let rig = Rig(world: rows)
+        rig.model.now = { now }
+        rig.model.sync()
+        let listing = try #require(rig.model.listing)
+        listing.prefetch(0..<rows.count)
+        return (rig.model, listing)
+    }
+
+    @Test func aDayThatStartsPartWayAlongALineStartsARunUnderItsHeading() throws {
+        let now = Date()
+        // Three today, then two yesterday, in a line of five; then three more from a month ago.
+        let (model, listing) = try rig([0, 0, 0, 1, 1, 30, 30, 30], now: now)
+        let first = model.galleryRuns(line: 0, columns: 5, in: listing)
+        #expect(first.map(\.heading) == [.today, .yesterday])
+        #expect(first.map(\.indices) == [0..<3, 3..<5])
+        #expect(first.map(\.isFirst) == [true, false])
+        // A heading follows the first run directly, and the line after starts with one.
+        #expect(first.map(\.endsGroup) == [true, true])
+        let second = model.galleryRuns(line: 1, columns: 5, in: listing)
+        #expect(second.map(\.heading) == [.earlier])
+        #expect(second.map(\.indices) == [5..<8])
+        #expect(second.map(\.endsGroup) == [false])
+    }
+
+    @Test func aLineThatContinuesADayHasNoHeadingAndAGroupedOffListHasNone() throws {
+        let now = Date()
+        let (model, listing) = try rig(Array(repeating: 0, count: 8), now: now)
+        let second = model.galleryRuns(line: 1, columns: 5, in: listing)
+        #expect(second.map(\.heading) == [nil])
+        #expect(second.map(\.indices) == [5..<8])
+        var layout = model.layout
+        layout.groupsByDay = false
+        model.setLayout(layout)
+        #expect(model.galleryRuns(line: 0, columns: 5, in: listing).map(\.heading) == [nil])
+        #expect(model.galleryRuns(line: 4, columns: 5, in: listing).isEmpty)
+    }
+}
+
+@MainActor
 struct BinGroupingTests {
     @Test func theBinGroupsByTheDateItShowsWhichIsWhenItWasDeleted() async throws {
         let now = Date()

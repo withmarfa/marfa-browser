@@ -23,6 +23,8 @@ import enum Marfa.ItemState
         var width: CGFloat = 1040
         var beside = false
         var panel = false
+        /// The desk's width where it is not the page's own, for a page drawn without its desk.
+        var desk: CGFloat?
         var inBin = false
         var notHere = false
         var detail: ItemDetail?
@@ -39,6 +41,10 @@ import enum Marfa.ItemState
         Case(name: "K04-note", type: "core.note", panel: true),
         Case(name: "K05-beside", type: "core.note", width: 560, beside: true),
         Case(name: "K06-picture", type: "core.file.image", file: "png", width: 720, beside: true),
+        Case(
+            name: "K06-picture-wide", type: "core.file.image", file: "png", width: 1384, beside: true, panel: true,
+            desk: 1728),
+        Case(name: "K04-note-wide", type: "core.note", width: 1440, panel: true, desk: 1728),
         Case(name: "A02-pdf", type: "core.file", file: "pdf", panel: true),
         Case(name: "A03-audio", type: "core.file.audio", file: "wav", panel: true),
         Case(name: "A12-web", type: "core.file.webpage", file: "html"),
@@ -184,6 +190,7 @@ import enum Marfa.ItemState
             context: ItemPageContext(panes: panes, files: backend, reader: backend, types: types, actions: actions),
             beside: item.beside, panel: item.panel
         )
+        .environment(\.deskWidth, item.desk ?? item.width)
         .background(DesignColor.sheet)
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
@@ -228,23 +235,7 @@ import enum Marfa.ItemState
             }
             context.closePDF()
         case "wav":
-            let samples = 8000
-            var data = Data("RIFF".utf8)
-            func put(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-            func put16(_ value: UInt16) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-            put(UInt32(36 + samples * 2))
-            data.append(Data("WAVEfmt ".utf8))
-            put(16)
-            put16(1)
-            put16(1)
-            put(8000)
-            put(16000)
-            put16(2)
-            put16(16)
-            data.append(Data("data".utf8))
-            put(UInt32(samples * 2))
-            data.append(Data(count: samples * 2))
-            try data.write(to: url)
+            try WaveformLevelsTests.tone(seconds: 40, loudFirstHalf: true).write(to: url)
         default:
             try Data("<html><body><h1>Sintra by train</h1><p>A saved page.</p></body></html>".utf8).write(to: url)
         }

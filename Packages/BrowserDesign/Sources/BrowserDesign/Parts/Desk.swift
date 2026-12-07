@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// The width of the ``Desk`` the view is on, or `nil` before it is measured and where there is no desk.
+    @Entry public var deskWidth: CGFloat?
+}
+
 /// The window's ground: a tinted desk that holds one or more sheets, 8 in from its sides and foot.
 ///
 /// The desk's color is the window tint in the environment. In a window, the desk also sets the window's own
@@ -10,6 +15,7 @@ public struct Desk<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
+    @State private var width: CGFloat?
     private let content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -25,6 +31,8 @@ public struct Desk<Content: View>: View {
         }
         .padding([.horizontal, .bottom], Spacing.sheetInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
+        .environment(\.deskWidth, width)
         .background(windowTint.deskColor)
         .containerBackground(windowTint.deskColor, for: .window)
         .toolbarBackground(windowTint.deskColor, for: .windowToolbar)

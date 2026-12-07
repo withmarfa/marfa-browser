@@ -326,11 +326,14 @@ final class Playback {
     private(set) var time: Double = 0
     private(set) var duration: Double = 0
     private(set) var failed = false
+    /// The width of the picture over its height, once the file says it, or `nil` for a recording.
+    private(set) var aspect: Double?
     let player: AVPlayer
     /// Called with the time at each tick, for what follows the recording without reading ``time`` in a view.
     @ObservationIgnored var onTick: (@MainActor (Double) -> Void)?
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var status: NSKeyValueObservation?
+    @ObservationIgnored private var size: NSKeyValueObservation?
     @ObservationIgnored private var ended: (any NSObjectProtocol)?
 
     init(url: URL) {
@@ -343,11 +346,18 @@ final class Playback {
             MainActor.assumeIsolated { self?.tick(time) }
         }
         status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            MainActor.assumeIsolated {
+            let didFail = item.status == .failed
+            let seconds = item.duration.seconds
+            Task { @MainActor in
                 guard let self else { return }
-                if item.status == .failed { self.failed = true }
-                let seconds = item.duration.seconds
+                if didFail { self.failed = true }
                 if seconds.isFinite { self.duration = seconds }
+            }
+        }
+        size = item.observe(\.presentationSize, options: [.initial, .new]) { [weak self] item, _ in
+            let size = item.presentationSize
+            Task { @MainActor in
+                self?.aspect = size.width > 0 && size.height > 0 ? Double(size.width / size.height) : nil
             }
         }
         ended = NotificationCenter.default.addObserver(
@@ -381,8 +391,12 @@ final class Playback {
         isPlaying.toggle()
     }
 
-    func skip(_ seconds: Double) {
-        let target = min(max(time + seconds, 0), duration > 0 ? duration : .greatestFiniteMagnitude)
+    func skip(_ seconds: Double) { seek(to: time + seconds) }
+
+    /// Moves to `seconds`, kept within the recording.
+    func seek(to seconds: Double) {
+        let target = min(max(seconds, 0), duration > 0 ? duration : .greatestFiniteMagnitude)
+        time = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
@@ -412,6 +426,8 @@ final class Playback {
 struct PlayBar: View {
     let playback: Playback
     @State private var isFolded = false
+    @State private var scrubbed: Double?
+    @State private var isDragging = false
     private static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
     var body: some View {
@@ -421,7 +437,8 @@ struct PlayBar: View {
                 playback.isPlaying ? .pause : .play, .play, role: .main, iconSize: IconSize.glyph
             ) { playback.toggle() }
             BarButton(.skipForward, .skipForward) { playback.skip(15) }
-            BarReading(Text(verbatim: Playback.clock(playback.time)))
+            BarReading(Text(verbatim: Playback.clock(scrubbed ?? playback.time)))
+            scrubber
             BarReading(Text(verbatim: Playback.clock(playback.duration)))
             Menu {
                 ForEach(Self.speeds, id: \.self) { value in
@@ -442,9 +459,38 @@ struct PlayBar: View {
             BarReading(Text(verbatim: Playback.clock(playback.time)))
         }
     }
+
+    /// The system's slider, which seeks when a drag is let go or at once on a key press, and shows the time it is held at while it is dragged.
+    private var scrubber: some View {
+        Slider(
+            value: Binding(
+                get: { scrubbed ?? playback.time },
+                set: { value in
+                    // A change with no drag under it, such as an arrow key, seeks at once.
+                    if isDragging {
+                        scrubbed = value
+                    } else {
+                        scrubbed = nil
+                        playback.seek(to: value)
+                    }
+                }),
+            in: 0...max(playback.duration, 1)
+        ) { isEditing in
+            isDragging = isEditing
+            if !isEditing, let target = scrubbed {
+                playback.seek(to: target)
+                scrubbed = nil
+            }
+        }
+        .controlSize(.small)
+        .tint(DesignColor.textSecondary)
+        .frame(width: PartSize.scrubber)
+        .disabled(playback.duration <= 0)
+        .accessibilityLabel(Text(DesignWords.position))
+    }
 }
 
-/// A sound file: its name and when it was recorded, with the bottom bar's controls.
+/// A sound file: its name and when it was recorded, its waveform and its transcript, with the bottom bar's controls.
 struct AudioViewer: View {
     let url: URL
     let title: String
@@ -453,6 +499,7 @@ struct AudioViewer: View {
     let reader: any ItemReading
     let files: any ItemFileAccess
     @State private var playback: Playback?
+    @State private var levels: [Float] = []
     @State private var transcript = TranscriptModel()
 
     var body: some View {
@@ -462,7 +509,7 @@ struct AudioViewer: View {
                     ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
                 } else {
                     ScrollView {
-                        PageColumn(.reading) {
+                        PageColumn(.sound) {
                             Text(verbatim: title)
                                 .textStyle(.largeTitle)
                                 .padding(.top, Spacing.step32)
@@ -470,6 +517,10 @@ struct AudioViewer: View {
                                 .textStyle(.callout)
                                 .foregroundStyle(DesignColor.textSecondary)
                                 .padding(.top, Spacing.step6)
+                            if !levels.isEmpty {
+                                PlayedWaveform(levels: levels, playback: playback)
+                                    .padding(.top, Spacing.step32)
+                            }
                             TranscriptList(transcript: transcript)
                         }
                     }
@@ -485,7 +536,20 @@ struct AudioViewer: View {
             made.onTick = { [transcript] time in transcript.follow(time) }
             playback = made
         }
+        .task(id: url) { levels = await WaveformLevels.read(url) ?? [] }
         .task(id: itemID) { await transcript.load(itemID, reader: reader, files: files) }
+    }
+}
+
+/// The waveform, with the part played so far.
+///
+/// It alone reads the playback's time, so a tick draws only the waveform.
+private struct PlayedWaveform: View {
+    let levels: [Float]
+    let playback: Playback
+
+    var body: some View {
+        Waveform(levels: levels, played: playback.duration > 0 ? playback.time / playback.duration : 0)
     }
 }
 
@@ -543,7 +607,7 @@ struct TranscriptRow: View {
     }
 }
 
-/// A video, in the system's player with its own controls.
+/// A video, in the system's player with its own controls, in a rounded inset the shape of the picture.
 struct VideoViewer: View {
     let url: URL
     @State private var playback: Playback?
@@ -555,6 +619,11 @@ struct VideoViewer: View {
                     ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
                 } else {
                     VideoPlayer(player: playback.player)
+                        .aspectRatio(playback.aspect ?? PartSize.videoRatio, contentMode: .fit)
+                        .clipShape(.rect(cornerRadius: Radius.row))
+                        .padding(.horizontal, Spacing.step48)
+                        .padding(.vertical, Spacing.step24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
                 ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)

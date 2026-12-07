@@ -60,4 +60,20 @@ import Testing
     }
 
     private typealias Row = OpeningRow<EmptyView, EmptyView, EmptyView>
+
+    @Test func theWaveformFitsAsManyBarsAsTheWidthHoldsAndTakesTheLoudestOfEach() {
+        // 3 wide and 2 apart: ten bars take 48, an eleventh needs 53.
+        #expect(Waveform.bars(Array(repeating: 0.5, count: 40), fitting: 48).count == 10)
+        #expect(Waveform.bars(Array(repeating: 0.5, count: 40), fitting: 52).count == 10)
+        #expect(Waveform.bars(Array(repeating: 0.5, count: 40), fitting: 53).count == 11)
+        #expect(Waveform.bars([0.1, 0.9, 0.2, 0.3], fitting: 8) == [0.9, 0.3])
+        #expect(Waveform.bars([], fitting: 100).isEmpty)
+        #expect(Waveform.bars([0.5], fitting: 3).count == 1)
+    }
+
+    @Test func theWaveformPlaysAsManyBarsAsTheRecordingHasPlayed() {
+        #expect(Waveform.playedCount(of: 100, played: 0.38) == 38)
+        #expect(Waveform.playedCount(of: 100, played: -1) == 0)
+        #expect(Waveform.playedCount(of: 100, played: 2) == 100)
+    }
 }
