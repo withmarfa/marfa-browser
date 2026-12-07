@@ -141,8 +141,16 @@ enum Words {
                 : String(localized: "\(count) items moved to the Bin.", bundle: .module)
         case .restore:
             return one
-                ? String(localized: "Restored.", bundle: .module)
-                : String(localized: "\(count) items restored.", bundle: .module)
+                ? String(localized: "Put back.", bundle: .module)
+                : String(localized: "\(count) items put back.", bundle: .module)
+        case .addTag(let name) where name == ShellModel.favouriteTag:
+            return one
+                ? String(localized: "Added to Favourites.", bundle: .module)
+                : String(localized: "\(count) items added to Favourites.", bundle: .module)
+        case .removeTag(let name) where name == ShellModel.favouriteTag:
+            return one
+                ? String(localized: "Removed from Favourites.", bundle: .module)
+                : String(localized: "\(count) items removed from Favourites.", bundle: .module)
         case .addTag(let name):
             return one
                 ? String(localized: "Tagged \(name).", bundle: .module)
@@ -246,7 +254,7 @@ enum Words {
             [
                 collectionTakes(confirmation.preview, names: names),
                 refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Restore brings back all of it.", bundle: .module),
+                String(localized: "Put Back brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
             [
@@ -264,7 +272,7 @@ enum Words {
         case .moveToBin:
             [
                 deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Restore brings back all of it.", bundle: .module),
+                String(localized: "Put Back brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
     }
@@ -382,7 +390,7 @@ enum Words {
     static var earlier: String { String(localized: "Earlier", bundle: .module) }
     static var source: String { String(localized: "Source", bundle: .module) }
     static var collections: String { String(localized: "Collections", bundle: .module) }
-    static var allFavourites: String { String(localized: "All Favorites", bundle: .module) }
+    static var allFavourites: String { String(localized: "All Favourites", bundle: .module) }
     static var allCollections: String { String(localized: "All Collections", bundle: .module) }
     static var filterValue: String { String(localized: "Value", bundle: .module) }
 
@@ -490,7 +498,7 @@ enum Words {
         String(localized: "It was deleted somewhere else, so there is nothing to show here.", bundle: .module)
     }
     static var itemInBin: String { String(localized: "This item is in the Bin.", bundle: .module) }
-    static var putBack: String { String(localized: "Restore", bundle: .module) }
+    static var putBack: String { String(localized: "Put Back", bundle: .module) }
     static var closeItem: String { String(localized: "Close", bundle: .module) }
     static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }
 
