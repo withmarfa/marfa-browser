@@ -170,6 +170,143 @@ struct UnsavedTextTests {
     }
 }
 
+/// What a field does when its view goes: it saves, and stays registered and is reported when it cannot.
+@MainActor
+struct LettingGoTests {
+    /// The reports `unsaved` tells.
+    private final class Told {
+        var reports: [UnkeptTextReport] = []
+    }
+
+    private func told(_ unsaved: UnsavedText) -> Told {
+        let told = Told()
+        unsaved.tellNotKept = { told.reports.append($0) }
+        return told
+    }
+
+    @Test func aFieldThatKeepsItsTextAsItGoesIsTakenOffTheList() async {
+        let unsaved = UnsavedText()
+        let told = told(unsaved)
+        let asked = Asked()
+        let field = unsaved.register("Name") {
+            asked.names.append("Name")
+            return .kept
+        }
+
+        await unsaved.letGo(field, item: "Plan", text: { "Lisbon" }).value
+
+        #expect(asked.names == ["Name"], "The field saved as it went.")
+        #expect(unsaved.count == 0)
+        #expect(told.reports.isEmpty)
+    }
+
+    @Test func aFieldThatCannotKeepItsTextStaysAndIsToldAtOnce() async throws {
+        let unsaved = UnsavedText()
+        let told = told(unsaved)
+        let field = unsaved.register("Name") { .failed(reason: "The Marfa refused it.") }
+
+        await unsaved.letGo(field, item: "Plan", text: { "Lisbon" }).value
+
+        #expect(unsaved.holds(field))
+        let report = try #require(told.reports.first)
+        #expect(told.reports.count == 1)
+        #expect(report.item == "Plan")
+        #expect(report.failures == [.init(name: "Name", reason: "The Marfa refused it.")])
+        #expect(report.text == "Lisbon")
+        #expect(report.fields == [field])
+        let quit = await unsaved.flushAll()
+        #expect(quit.failures.map(\.name) == ["Name"], "A later quit still lists it.")
+    }
+
+    @Test func aFieldThatDoesNotAnswerInTimeIsToldAndGoesWhenItsSaveLands() async throws {
+        let unsaved = UnsavedText(timeout: .milliseconds(50))
+        let told = told(unsaved)
+        let field = unsaved.register("Name") {
+            try? await Task.sleep(for: .milliseconds(250))
+            return .kept
+        }
+
+        await unsaved.letGo(field).value
+
+        #expect(told.reports.first?.failures.map(\.reason) == ["It did not finish saving in time."])
+        #expect(unsaved.holds(field), "Until the save answers, a quit still asks.")
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(!unsaved.holds(field), "The save landed after its time, so nothing is left to ask about.")
+    }
+
+    @Test func aFieldLetGoGoesWhenALaterFlushKeepsItsText() async {
+        let unsaved = UnsavedText()
+        _ = told(unsaved)
+        let answers = Answers([.failed(reason: "Offline."), .kept])
+        let field = unsaved.register("Name") { answers.next() }
+
+        await unsaved.letGo(field).value
+        #expect(unsaved.holds(field))
+
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(unsaved.count == 0)
+    }
+
+    @Test func aFieldStillShownIsNotTakenOffWhenAFlushKeepsItsText() async {
+        let unsaved = UnsavedText()
+        _ = unsaved.register("Name") { .kept }
+        _ = await unsaved.flushAll()
+        #expect(unsaved.count == 1, "Only a field whose view went leaves the list by itself.")
+    }
+
+    @Test func aFieldNoLongerRegisteredTellsNothing() async {
+        let unsaved = UnsavedText()
+        let told = told(unsaved)
+        let field = unsaved.register("Name") { .failed(reason: "No.") }
+        unsaved.unregister(field)
+
+        await unsaved.letGo(field).value
+
+        #expect(told.reports.isEmpty)
+    }
+
+    @Test func anObserverHearsGoingAheadAndAQuitStoppingAfterTheFieldsOwn() {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        let field = unsaved.register(
+            "Name", flush: { .kept }, wentAhead: { asked.names.append("field went ahead") },
+            quitStopped: { asked.names.append("field stopped") })
+
+        unsaved.observe(
+            field, wentAhead: { asked.names.append("report went ahead") },
+            quitStopped: { asked.names.append("report stopped") })
+        unsaved.wentAhead()
+        unsaved.quitStopped()
+
+        #expect(asked.names == ["field went ahead", "report went ahead", "field stopped", "report stopped"])
+    }
+
+    @Test func patienceAnswersATaskThatFinishesAndGivesUpOnOneThatDoesNot() async {
+        let unsaved = UnsavedText(timeout: .milliseconds(50))
+        #expect(await unsaved.withinPatience(Task { 7 }) == 7)
+        let slow = Task { () -> Int in
+            try? await Task.sleep(for: .seconds(5))
+            return 8
+        }
+        #expect(await unsaved.withinPatience(slow) == nil)
+        slow.cancel()
+    }
+}
+
+/// Answers a flush with each outcome in turn, then with the last.
+@MainActor
+private final class Answers {
+    private var outcomes: [FlushOutcome]
+
+    init(_ outcomes: [FlushOutcome]) {
+        self.outcomes = outcomes
+    }
+
+    func next() -> FlushOutcome {
+        outcomes.count > 1 ? outcomes.removeFirst() : outcomes[0]
+    }
+}
+
 struct CommandTests {
     @Test func catalogKeepsTheFirstCommandPerIdentifier() {
         let other = BrowserCommand(id: BrowserCommand.find.id, title: "Other")

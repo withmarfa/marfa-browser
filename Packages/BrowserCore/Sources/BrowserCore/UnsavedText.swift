@@ -59,6 +59,8 @@ public final class UnsavedText {
         var wentAhead: (@MainActor () -> Void)?
         var quitStopped: (@MainActor () -> Void)?
         var reported: (@MainActor () -> Void)?
+        /// Whether the field's view went with text it had not kept, so it goes once a flush keeps the text.
+        var wentAway = false
     }
 
     /// Whether the app's own Quit command is quitting, until the person chooses Don't Quit or the quit stops.
@@ -68,6 +70,11 @@ public final class UnsavedText {
 
     @ObservationIgnored private var entries: [UUID: Entry] = [:]
     @ObservationIgnored private let timeout: Duration
+
+    /// Shows the person at once text a field could not keep as its view went (``letGo(_:item:text:)``).
+    ///
+    /// The app's list of reports sets it. With none set, such a field still stays registered, so a quit asks about it.
+    @ObservationIgnored public var tellNotKept: (@MainActor (UnkeptTextReport) -> Void)?
 
     /// How long a quit or a disconnect waits for a field, or for a sign-out, before it goes on without the answer.
     public static let patience: Duration = .seconds(15)
@@ -132,6 +139,77 @@ public final class UnsavedText {
         entries[registration.id] = nil
     }
 
+    /// Whether a field is still registered.
+    public func holds(_ registration: Registration) -> Bool {
+        entries[registration.id] != nil
+    }
+
+    /// Adds to what runs for a field when the person goes ahead anyway or a quit stops, such as a report that stands
+    /// for the field.
+    public func observe(
+        _ registration: Registration, wentAhead: (@MainActor () -> Void)? = nil,
+        quitStopped: (@MainActor () -> Void)? = nil
+    ) {
+        guard var entry = entries[registration.id] else { return }
+        if let wentAhead {
+            let earlier = entry.wentAhead
+            entry.wentAhead = {
+                earlier?()
+                wentAhead()
+            }
+        }
+        if let quitStopped {
+            let earlier = entry.quitStopped
+            entry.quitStopped = {
+                earlier?()
+                quitStopped()
+            }
+        }
+        entries[registration.id] = entry
+    }
+
+    /// A field's view went, such as when its window closed, its sheet was dismissed or its pane changed: it saves now,
+    /// and goes from the list once its text is kept.
+    ///
+    /// A window close cannot wait for a save, so this runs after the view has gone. A field that cannot keep its text,
+    /// or has not answered when the time runs out, stays registered, so a quit, a sign-out or closing the Marfa still
+    /// asks about it, and the person is told at once through ``tellNotKept``. It goes when a later flush keeps its text,
+    /// even one that answers after its time ran out, or when the person reads the report.
+    ///
+    /// A field the person cancelled on purpose holds nothing to keep: it unregisters instead.
+    ///
+    /// - Parameters:
+    ///   - item: The item the field belongs to, for the report's title, or `nil`.
+    ///   - text: What the field holds, in words the person can copy from the report, or `nil` where the text stays
+    ///     somewhere the person can reach, or is a secret.
+    @discardableResult
+    public func letGo(
+        _ registration: Registration, item: String? = nil, text: @escaping @MainActor () -> String? = { nil }
+    ) -> Task<Void, Never> {
+        guard entries[registration.id] != nil else { return Task {} }
+        entries[registration.id]?.wentAway = true
+        return Task {
+            let report = await flush([registration])
+            guard !report.canProceed, holds(registration) else { return }
+            tellNotKept?(
+                UnkeptTextReport(
+                    item: item, failures: report.failures, files: [], text: text(), fields: [registration]))
+        }
+    }
+
+    /// Waits for `task` for as long as a flush waits for a field, and answers `nil` when it has not finished by then.
+    public func withinPatience<Value: Sendable>(_ task: Task<Value, Never>) async -> Value? {
+        let race = PatienceRace<Value>()
+        Task { race.finish(await task.value) }
+        let timer = Task { [timeout] in
+            try? await Task.sleep(for: timeout)
+            race.finish(nil)
+        }
+        let value = await race.answer()
+        timer.cancel()
+        return value
+    }
+
     /// Asks every registered field to save, all at once.
     ///
     /// A field that has not answered when the time runs out counts as failed, so a stuck field never lets the app quit
@@ -152,7 +230,11 @@ public final class UnsavedText {
         guard !pending.isEmpty else { return FlushReport() }
         let race = FlushRace(expected: pending.count)
         for entry in pending {
-            Task { race.record(entry.key, await entry.value.flush()) }
+            Task {
+                let outcome = await entry.value.flush()
+                race.record(entry.key, outcome)
+                forgetIfKept(entry.key, outcome)
+            }
         }
         let timer = Task { [timeout] in
             try? await Task.sleep(for: timeout)
@@ -172,6 +254,34 @@ public final class UnsavedText {
             if case .failed = answers[id] { entry.reported?() }
         }
         return FlushReport(failures: failures)
+    }
+
+    /// Takes a field whose view went off the list once a flush keeps its text, whenever the answer comes.
+    private func forgetIfKept(_ id: UUID, _ outcome: FlushOutcome) {
+        guard entries[id]?.wentAway == true else { return }
+        if case .failed = outcome { return }
+        entries[id] = nil
+    }
+}
+
+/// The first of a task's value and the end of the wait.
+@MainActor
+private final class PatienceRace<Value: Sendable> {
+    private var answered = false
+    private var value: Value?
+    private var waiting: CheckedContinuation<Value?, Never>?
+
+    func finish(_ value: Value?) {
+        guard !answered else { return }
+        answered = true
+        self.value = value
+        waiting?.resume(returning: value)
+        waiting = nil
+    }
+
+    func answer() async -> Value? {
+        if answered { return value }
+        return await withCheckedContinuation { waiting = $0 }
     }
 }
 
