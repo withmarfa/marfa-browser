@@ -200,6 +200,17 @@
         }
       }
     },
+    "Available when your Marfa accepts the sign-in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available when your Marfa accepts the sign-in."
+          }
+        }
+      }
+    },
     "Available when your Marfa can be reached." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1069,6 +1080,17 @@
         }
       }
     },
+    "The folder for exports can’t be found." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder for exports can’t be found."
+          }
+        }
+      }
+    },
     "Start with" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1098,6 +1120,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Mac uses %@ to %@. Choose another shortcut."
+          }
+        }
+      }
+    },
+    "The others send when %@ can be reached." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The others send when %@ can be reached."
           }
         }
       }
@@ -1175,6 +1208,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This sign-in doesn’t allow %@."
+          }
+        }
+      }
+    },
+    "This sign-in doesn’t allow access to some of your items and settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sign-in doesn’t allow access to some of your items and settings."
           }
         }
       }
@@ -1421,6 +1465,39 @@
         }
       }
     },
+    "Your export starts when the automatic one ends." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your export starts when the automatic one ends."
+          }
+        }
+      }
+    },
+    "Your Marfa didn’t take %lld of them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t take %lld of them."
+          }
+        }
+      }
+    },
+    "Your Marfa didn’t take them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t take them."
+          }
+        }
+      }
+    },
     "Your Marfa isn’t open." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1428,6 +1505,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Marfa isn’t open."
+          }
+        }
+      }
+    },
+    "Your Marfa refused the sign-in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa refused the sign-in."
           }
         }
       }

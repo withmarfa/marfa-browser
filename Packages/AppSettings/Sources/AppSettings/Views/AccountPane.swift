@@ -24,8 +24,8 @@ struct AccountPane: View {
         }
         .formStyle(.grouped)
         .task { await model.refresh() }
-        .onChange(of: model.account?.reach) { _, reach in
-            if reach == .reachable { Task { await model.refresh() } }
+        .onChange(of: model.account) { old, new in
+            Task { await model.accountChanged(from: old, to: new) }
         }
         // The app gives the open Marfa each new limit, which trims the cache, so this measures what it leaves.
         .onChange(of: preferences.fileCacheLimit) {
@@ -47,6 +47,7 @@ struct AccountPane: View {
                 HStack(spacing: 8) {
                     Text(account.host).foregroundStyle(.secondary)
                     Button(Words.signOut) { Task { await model.signOut() } }
+                        .disabled(model.isAllowing || account.isAllowingMore)
                 }
             }
             SettingsRow(
@@ -56,9 +57,9 @@ struct AccountPane: View {
                 HStack(spacing: 8) {
                     if let permissions = account.permissions {
                         Text(
-                            permissions.isShort
-                                ? Words.somePermissions(permissions.held, of: permissions.total)
-                                : Words.allPermissions(permissions.total)
+                            permissions.held == permissions.total
+                                ? Words.allPermissions(permissions.total)
+                                : Words.somePermissions(permissions.held, of: permissions.total)
                         )
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -67,17 +68,14 @@ struct AccountPane: View {
                                 Task { await model.allowMore(using: webAuthenticationSession) }
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(model.isAllowing)
+                            .disabled(model.isAllowing || account.isAllowingMore || account.isSigningOut)
                         }
-                    } else if account.reach == .reachable {
+                    } else if model.isRefreshing {
                         Spinner(label: Words.loading)
                     }
                 }
             }
-            SettingsRow(
-                title: Words.unsentChanges,
-                note: account.unsent > 0 && account.reach != .reachable ? Words.sendWhenReachable(account.host) : nil
-            ) {
+            SettingsRow(title: Words.unsentChanges, note: unsentLine(account)) {
                 Text(account.unsent > 0 ? Words.changes(account.unsent) : Words.noChanges)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -91,6 +89,7 @@ struct AccountPane: View {
             case .reachable: account.version.map(Words.marfaVersion)
             case .connecting: Words.connecting
             case .unreachable: Words.cantReach
+            case .signInRefused: Words.signInRefused
             }
         let parts = [account.username.map(Words.signedInAs), reach].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " ")
@@ -99,8 +98,27 @@ struct AccountPane: View {
     private func permissionsLine(_ permissions: AccountPermissions?) -> String? {
         guard let permissions else { return nil }
         guard permissions.isShort else { return Words.everyPermission }
-        let list = permissions.notAllowed.formatted(.list(type: .or))
-        return permissions.holder == .key ? Words.keyDoesNotAllow(list) : Words.signInDoesNotAllow(list)
+        var lines: [String] = []
+        if !permissions.notAllowed.isEmpty {
+            let list = permissions.notAllowed.formatted(.list(type: .or))
+            lines.append(permissions.holder == .key ? Words.keyDoesNotAllow(list) : Words.signInDoesNotAllow(list))
+        }
+        if permissions.lacksItemAccess { lines.append(Words.signInLacksItemAccess) }
+        return lines.joined(separator: " ")
+    }
+
+    /// Which unsent changes the Marfa didn't take, and when the rest send.
+    private func unsentLine(_ account: AccountState) -> String? {
+        var lines: [String] = []
+        if account.stuck > 0 {
+            lines.append(account.stuck == account.unsent ? Words.notTakenAll : Words.notTaken(account.stuck))
+        }
+        if account.unsent > account.stuck, account.reach != .reachable {
+            lines.append(
+                account.stuck > 0
+                    ? Words.othersSendWhenReachable(account.host) : Words.sendWhenReachable(account.host))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
 
     // MARK: Downloaded Files
@@ -116,13 +134,13 @@ struct AccountPane: View {
                 .frame(width: ControlWidth.popUp)
             }
             SettingsRow(title: Words.attachments) {
-                Size(bytes: model.sizes.attachments, failed: model.filesProblem != nil)
+                Size(bytes: model.sizes.attachments, isMeasuring: model.isMeasuring)
             }
             SettingsRow(title: Words.openedFiles, note: model.filesProblem, isError: model.filesProblem != nil) {
                 HStack(spacing: 8) {
-                    Size(bytes: model.sizes.opened, failed: model.filesProblem != nil)
+                    Size(bytes: model.sizes.opened, isMeasuring: model.isMeasuring)
                     Button(Words.clear) { Task { await model.clear() } }
-                        .disabled(model.isClearing)
+                        .disabled(model.isClearing || model.sizes.opened == nil)
                 }
             }
         } header: {
@@ -138,7 +156,7 @@ struct AccountPane: View {
         Section {
             SettingsRow(title: Words.exportEverything, note: exportLine, isError: exportFailed) {
                 HStack(spacing: 8) {
-                    if model.export == .running {
+                    if model.export == .running || model.export == .waiting {
                         Spinner(label: Words.exporting)
                         Button(Words.cancel) { model.cancelExport() }
                     } else {
@@ -151,22 +169,30 @@ struct AccountPane: View {
                 }
             }
             LabeledContent {
-                Picker(
-                    Words.exportAutomatically,
-                    selection: Binding(
-                        get: { model.interval },
-                        set: { interval in Task { await model.choose(interval, chooseFolder: chooseFolder) } })
-                ) {
-                    ForEach(ExportInterval.allCases, id: \.self) { Text($0.title).tag($0) }
+                HStack(spacing: 8) {
+                    if model.isExportingAutomatically {
+                        Spinner(label: Words.exporting)
+                        Button(Words.cancel) { model.cancelAutomaticExport() }
+                    }
+                    Picker(
+                        Words.exportAutomatically,
+                        selection: Binding(
+                            get: { model.interval },
+                            set: { interval in Task { await model.choose(interval, chooseFolder: chooseFolder) } })
+                    ) {
+                        ForEach(ExportInterval.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: ControlWidth.popUp)
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: ControlWidth.popUp)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Words.exportAutomatically)
                     if let problem = model.scheduleProblem {
                         Text(problem).font(.callout).foregroundStyle(.red)
+                    } else if model.folderMissing {
+                        Text(Words.folderMissing).font(.callout).foregroundStyle(.red)
                     } else if model.interval != .never, let folder = model.folder {
                         Text(folder.path(percentEncoded: false))
                             .font(.callout)
@@ -192,7 +218,8 @@ struct AccountPane: View {
         switch model.export {
         case .failed(let reason): reason
         case .finished(let file): Words.exportedTo(file.lastPathComponent)
-        case .idle, .running: model.canReachMarfa ? nil : Words.whenReachable
+        case .waiting: Words.exportWaits
+        case .idle, .running: model.exportUnavailable
         }
     }
 
@@ -220,10 +247,10 @@ struct AccountPane: View {
 
 /// A size in bytes, as the Mac writes it, that counts to each new value.
 ///
-/// Until the size is measured it is a small spinner, never zero.
+/// A size not measured is never zero: it is a small spinner while a measure runs, and empty otherwise.
 private struct Size: View {
     let bytes: Int64?
-    let failed: Bool
+    let isMeasuring: Bool
 
     var body: some View {
         if let bytes {
@@ -232,7 +259,7 @@ private struct Size: View {
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
                 .animation(.default, value: bytes)
-        } else if !failed {
+        } else if isMeasuring {
             Spinner(label: Words.measuring)
         }
     }

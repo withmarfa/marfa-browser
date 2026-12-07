@@ -25,9 +25,11 @@ public enum ExportInterval: String, CaseIterable, Sendable, Hashable {
 @MainActor
 @Observable
 public final class AccountModel {
-    /// Where an export stands.
+    /// Where an export the person asked for stands.
     public enum Transfer: Sendable, Hashable {
         case idle
+        /// It waits for the automatic export under way, and starts when that ends.
+        case waiting
         case running
         /// The archive is whole at this file.
         case finished(URL)
@@ -37,16 +39,25 @@ public final class AccountModel {
 
     /// The bytes of the files kept on this Mac, each `nil` until measured.
     public private(set) var sizes: FileSizes = .unmeasured
+    /// Whether the files are being measured.
+    public private(set) var isMeasuring = false
+    /// Whether the Marfa is being asked what only it can say, such as what a key holds.
+    public private(set) var isRefreshing = false
     /// Why the sizes or the last Clear failed, until the next try.
     public private(set) var filesProblem: String?
     public private(set) var isClearing = false
     /// Whether Clear waits for the person to confirm it, because the files can't be fetched again now.
     public var confirmingClear = false
 
+    /// The export the person asked for.
+    ///
+    /// An automatic export never changes it.
     public private(set) var export: Transfer = .idle
+    /// Whether an automatic export is under way.
+    public private(set) var isExportingAutomatically = false
 
     public private(set) var interval: ExportInterval
-    /// The folder exports go to on their own, or `nil` when none was chosen.
+    /// The folder exports go to on their own, or `nil` when none was chosen or the chosen one can't be found.
     public private(set) var folder: URL?
     /// Why the last export on its own failed, until one succeeds.
     public private(set) var scheduleProblem: String?
@@ -59,6 +70,7 @@ public final class AccountModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private var exporting: Task<Void, Never>?
+    @ObservationIgnored private var automatic: Task<Void, Never>?
 
     /// The longest wait before an export on its own that failed is tried again.
     static let retryAfter: TimeInterval = 15 * 60
@@ -77,8 +89,7 @@ public final class AccountModel {
         self.defaults = defaults
         self.now = now
         interval = defaults.string(forKey: Key.interval).flatMap(ExportInterval.init(rawValue:)) ?? .never
-        folder = defaults.data(forKey: Key.folder).flatMap(Self.resolve)
-        if folder == nil { interval = .never }
+        refreshFolder()
     }
 
     /// The Marfa signed in to, or `nil` while none is open.
@@ -87,12 +98,34 @@ public final class AccountModel {
     /// Whether the Marfa can be reached, so an export can run.
     public var canReachMarfa: Bool { account?.reach == .reachable }
 
+    /// Why an export can't run now, or `nil` when it can.
+    public var exportUnavailable: String? {
+        switch account?.reach {
+        case .reachable: nil
+        case .signInRefused: Words.whenSignInAccepted
+        default: Words.whenReachable
+        }
+    }
+
     // MARK: Files
 
     /// Asks the Marfa what only it knows, then measures the files.
     public func refresh() async {
+        refreshFolder()
+        isRefreshing = true
         await control.refresh()
+        isRefreshing = false
         await measure()
+    }
+
+    /// Acts on a change of the account: asks the Marfa again once it can be reached, and measures again once a fill
+    /// ends, because the copy can't measure its attachments while it fills.
+    public func accountChanged(from old: AccountState?, to new: AccountState?) async {
+        if new?.reach == .reachable, old?.reach != .reachable {
+            await refresh()
+        } else if old?.isFilling == true, new?.isFilling == false {
+            await measure()
+        }
     }
 
     /// Measures the files kept on this Mac.
@@ -101,6 +134,8 @@ public final class AccountModel {
             sizes = .unmeasured
             return
         }
+        isMeasuring = true
+        defer { isMeasuring = false }
         do {
             sizes = try await control.measureFiles()
             filesProblem = nil
@@ -142,10 +177,24 @@ public final class AccountModel {
     // MARK: Export
 
     /// Exports everything to `destination`, which the person chose.
+    ///
+    /// While an automatic export runs, this one waits for it and then starts. While the Marfa can't be reached it
+    /// fails at once and says why.
     public func startExport(to destination: URL) {
-        guard canReachMarfa, export != .running else { return }
-        export = .running
+        guard export != .running, export != .waiting else { return }
+        if let reason = exportUnavailable {
+            export = .failed(reason)
+            return
+        }
+        let automatic = automatic
+        export = automatic == nil ? .running : .waiting
         exporting = Task { [control] in
+            if let automatic {
+                await automatic.value
+                // Cancel already set the row back, and a new export may have started since.
+                if Task.isCancelled { return }
+                export = .running
+            }
             do throws(AccountFailure) {
                 try await control.exportEverything(to: destination)
                 export = .finished(destination)
@@ -156,16 +205,29 @@ public final class AccountModel {
         }
     }
 
-    /// Stops the export.
+    /// Stops the export the person asked for, or stops it waiting.
     ///
     /// The archive arrives in a temporary file, so nothing is left at the destination.
     public func cancelExport() {
         exporting?.cancel()
+        if export == .waiting { export = .idle }
+    }
+
+    /// Stops the automatic export under way.
+    ///
+    /// The last export in the folder stays.
+    public func cancelAutomaticExport() {
+        automatic?.cancel()
     }
 
     /// Waits for the export under way, if any.
     func finishExport() async {
         await exporting?.value
+    }
+
+    /// Waits for the automatic export under way, if any.
+    func finishAutomaticExport() async {
+        await automatic?.value
     }
 
     /// A name for a new export, such as `mira.marfa.so 2026-12-07.tar`.
@@ -203,6 +265,9 @@ public final class AccountModel {
         defaults.removeObject(forKey: Key.lastAttempt)
     }
 
+    /// Whether a time is chosen but its folder can't be found, so no export runs until it can.
+    public var folderMissing: Bool { interval != .never && folder == nil }
+
     /// The time of the last export made on its own, if any.
     public var lastExport: Date? { defaults.object(forKey: Key.lastExport) as? Date }
 
@@ -210,7 +275,9 @@ public final class AccountModel {
     ///
     /// After a failure it waits the shorter of its own time and ``retryAfter`` before it tries again.
     var isExportDue: Bool {
-        guard let seconds = interval.seconds, folder != nil, canReachMarfa, export != .running else { return false }
+        guard let seconds = interval.seconds, folder != nil, canReachMarfa, !isExportingAutomatically,
+            export != .running
+        else { return false }
         if let attempt = defaults.object(forKey: Key.lastAttempt) as? Date,
             now().timeIntervalSince(attempt) < min(seconds, Self.retryAfter)
         {
@@ -222,10 +289,12 @@ public final class AccountModel {
 
     /// Exports to the chosen folder when an export is due, replacing the last one there once the new one is whole.
     ///
-    /// It shows in the Export row as any export does, and Cancel stops it.
+    /// It looks for the folder again first, so a folder that comes back is used again. It shows in the Export
+    /// automatically row, and leaves the export the person asked for as it was.
     public func exportIfDue() async {
+        refreshFolder()
         guard isExportDue, let folder, let host = account?.host else { return }
-        export = .running
+        isExportingAutomatically = true
         let task = Task { [control] in
             let scoped = folder.startAccessingSecurityScopedResource()
             defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
@@ -238,10 +307,10 @@ public final class AccountModel {
                 defaults.set(now(), forKey: Key.lastAttempt)
                 if !Task.isCancelled { scheduleProblem = error.reason }
             }
-            export = .idle
-            exporting = nil
+            isExportingAutomatically = false
+            automatic = nil
         }
-        exporting = task
+        automatic = task
         await task.value
     }
 
@@ -260,8 +329,22 @@ public final class AccountModel {
 
     static func resolve(_ bookmark: Data) -> URL? {
         var stale = false
-        return (try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &stale))
+        return resolve(bookmark, isStale: &stale)
+    }
+
+    private static func resolve(_ bookmark: Data, isStale stale: inout Bool) -> URL? {
+        (try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &stale))
             ?? (try? URL(resolvingBookmarkData: bookmark, options: [], bookmarkDataIsStale: &stale))
+    }
+
+    /// Finds the chosen folder from its bookmark, and keeps a fresh bookmark when the folder moved.
+    ///
+    /// The chosen time stays either way: a folder that can't be found shows as a problem until it can.
+    private func refreshFolder() {
+        var stale = false
+        let found = defaults.data(forKey: Key.folder).flatMap { Self.resolve($0, isStale: &stale) }
+        if found != folder { folder = found }
+        if stale, let found, let renewed = Self.bookmark(for: found) { defaults.set(renewed, forKey: Key.folder) }
     }
 
     // MARK: Sign-in

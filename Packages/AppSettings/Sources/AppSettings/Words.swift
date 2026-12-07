@@ -103,6 +103,18 @@ enum Words {
     static var exportEverything: String { String(localized: "Export everything", bundle: .module) }
     static var export: String { String(localized: "Export", bundle: .module) }
     static var whenReachable: String { String(localized: "Available when your Marfa can be reached.", bundle: .module) }
+    static var whenSignInAccepted: String {
+        String(localized: "Available when your Marfa accepts the sign-in.", bundle: .module)
+    }
+    static var signInRefused: String { String(localized: "Your Marfa refused the sign-in.", bundle: .module) }
+    static var signInLacksItemAccess: String {
+        String(localized: "This sign-in doesn’t allow access to some of your items and settings.", bundle: .module)
+    }
+    static var notTakenAll: String { String(localized: "Your Marfa didn’t take them.", bundle: .module) }
+    static var folderMissing: String { String(localized: "The folder for exports can’t be found.", bundle: .module) }
+    static var exportWaits: String {
+        String(localized: "Your export starts when the automatic one ends.", bundle: .module)
+    }
     static var showInFinder: String { String(localized: "Show in Finder", bundle: .module) }
     static var exportAutomatically: String { String(localized: "Export automatically", bundle: .module) }
     static var never: String { String(localized: "Never", bundle: .module) }
@@ -184,6 +196,12 @@ enum Words {
     }
     static func sendWhenReachable(_ host: String) -> String {
         String(localized: "They send when \(host) can be reached.", bundle: .module)
+    }
+    static func notTaken(_ count: Int) -> String {
+        String(localized: "Your Marfa didn’t take \(count) of them.", bundle: .module)
+    }
+    static func othersSendWhenReachable(_ host: String) -> String {
+        String(localized: "The others send when \(host) can be reached.", bundle: .module)
     }
     static func exportedTo(_ name: String) -> String {
         String(localized: "Exported to \(name).", bundle: .module)

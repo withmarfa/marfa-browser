@@ -143,6 +143,48 @@ struct AccountFilesTests {
         #expect(model.filesProblem == "The cache can’t be read.")
     }
 
+    @Test func aSizeIsMeasuringOnlyWhileAMeasureRuns() async {
+        let fake = FakeAccount()
+        fake.account?.isFilling = true
+        fake.sizes = .unmeasured
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        await model.refresh()
+        #expect(model.sizes == .unmeasured)
+        #expect(!model.isMeasuring, "A copy that has not measured is not shown measuring for ever.")
+        #expect(!model.isRefreshing)
+    }
+
+    @Test func theSizesAreMeasuredAgainWhenTheFillEnds() async {
+        let fake = FakeAccount()
+        fake.account?.isFilling = true
+        fake.sizes = .unmeasured
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        await model.refresh()
+
+        let filling = fake.account
+        fake.sizes = FileSizes(attachments: 640_000_000, opened: 1_200_000_000)
+        fake.account?.isFilling = false
+        await model.accountChanged(from: filling, to: fake.account)
+
+        #expect(model.sizes == FileSizes(attachments: 640_000_000, opened: 1_200_000_000))
+    }
+
+    @Test func theMarfaIsAskedAgainOnceItCanBeReached() async {
+        let fake = FakeAccount()
+        fake.account?.reach = .unreachable
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        let unreachable = fake.account
+        fake.account?.reach = .reachable
+
+        await model.accountChanged(from: unreachable, to: fake.account)
+        #expect(fake.refreshed == 1)
+
+        let reachable = fake.account
+        fake.account?.unsent = 2
+        await model.accountChanged(from: reachable, to: fake.account)
+        #expect(fake.refreshed == 1, "A change that is not a new reach asks nothing.")
+    }
+
     @Test func withNoMarfaOpenNothingIsMeasuredOrCleared() async {
         let fake = FakeAccount()
         fake.account = nil
@@ -210,7 +252,18 @@ struct AccountExportTests {
         await model.finishExport()
 
         #expect(!model.canReachMarfa)
-        #expect(model.export == .idle)
+        #expect(model.export == .failed(Words.whenReachable), "An export asked for is never dropped silently.")
+        #expect(fake.exportedTo.isEmpty)
+    }
+
+    @Test func aRefusedSignInSaysSoRatherThanCantReach() async {
+        let fake = FakeAccount()
+        fake.account?.reach = .signInRefused
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+
+        #expect(model.exportUnavailable == Words.whenSignInAccepted)
+        model.startExport(to: destination)
+        #expect(model.export == .failed(Words.whenSignInAccepted))
         #expect(fake.exportedTo.isEmpty)
     }
 
@@ -360,6 +413,120 @@ struct AccountScheduleTests {
         #expect(model.scheduleProblem == nil)
     }
 
+    @Test func anAutomaticExportKeepsTheResultOfTheExportThePersonAskedFor() async throws {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fake = FakeAccount()
+        let model = AccountModel(control: fake, defaults: scratch.defaults)
+        let destination = folder.appending(path: "mine.tar")
+        model.startExport(to: destination)
+        await model.finishExport()
+        await model.choose(.daily) { folder }
+
+        await model.exportIfDue()
+
+        #expect(fake.exportedTo.count == 2)
+        #expect(model.export == .finished(destination))
+        #expect(!model.isExportingAutomatically)
+    }
+
+    @Test func anExportAskedForDuringAnAutomaticOneWaitsThenRuns() async throws {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fake = FakeAccount()
+        fake.holdsExports = true
+        let model = AccountModel(control: fake, defaults: scratch.defaults)
+        await model.choose(.daily) { folder }
+        let automatic = Task { await model.exportIfDue() }
+        #expect(await eventually { fake.isHoldingAnExport })
+        #expect(model.isExportingAutomatically)
+        #expect(model.export == .idle)
+
+        let destination = folder.appending(path: "mine.tar")
+        model.startExport(to: destination)
+        #expect(model.export == .waiting)
+        fake.openGate()
+        await automatic.value
+        #expect(await eventually { fake.isHoldingAnExport })
+        #expect(model.export == .running)
+        fake.openGate()
+        await model.finishExport()
+
+        #expect(model.export == .finished(destination))
+        #expect(fake.exportedTo.map(\.lastPathComponent) == ["mira.marfa.so.tar", "mine.tar"])
+    }
+
+    @Test func cancellingAnExportThatWaitsForTheAutomaticOneStopsOnlyIt() async throws {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fake = FakeAccount()
+        fake.holdsExports = true
+        let model = AccountModel(control: fake, defaults: scratch.defaults)
+        await model.choose(.daily) { folder }
+        let automatic = Task { await model.exportIfDue() }
+        #expect(await eventually { fake.isHoldingAnExport })
+
+        model.startExport(to: folder.appending(path: "mine.tar"))
+        model.cancelExport()
+        #expect(model.export == .idle)
+        fake.openGate()
+        await automatic.value
+        await model.finishExport()
+
+        #expect(fake.exportedTo.map(\.lastPathComponent) == ["mira.marfa.so.tar"])
+        #expect(model.export == .idle)
+    }
+
+    @Test func cancellingTheAutomaticExportStopsIt() async throws {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fake = FakeAccount()
+        fake.holdsExports = true
+        let model = AccountModel(control: fake, defaults: scratch.defaults)
+        await model.choose(.daily) { folder }
+        let automatic = Task { await model.exportIfDue() }
+        #expect(await eventually { fake.isHoldingAnExport })
+
+        model.cancelAutomaticExport()
+        await automatic.value
+
+        #expect(fake.exportsCancelled == 1)
+        #expect(!model.isExportingAutomatically)
+        #expect(model.scheduleProblem == nil)
+    }
+
+    @Test func aFolderThatCantBeFoundKeepsTheTimeSaysSoAndIsUsedOnceItIsBack() async throws {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        scratch.defaults.set(ExportInterval.daily.rawValue, forKey: "settings.account.exportInterval")
+        scratch.defaults.set(Data("not a bookmark".utf8), forKey: "settings.account.exportFolder")
+        let fake = FakeAccount()
+        let model = AccountModel(control: fake, defaults: scratch.defaults)
+
+        #expect(model.interval == .daily, "A folder that can't be found never turns the schedule off.")
+        #expect(model.folder == nil)
+        #expect(model.folderMissing)
+        await model.exportIfDue()
+        #expect(fake.exportedTo.isEmpty)
+
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let bookmark: Data = try #require(AccountModel.bookmark(for: folder))
+        scratch.defaults.set(bookmark, forKey: "settings.account.exportFolder")
+        await model.exportIfDue()
+
+        #expect(!model.folderMissing)
+        #expect(fake.exportedTo.count == 1)
+    }
+
     @Test func aFolderBookmarkComesBackAsTheSameFolder() throws {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -385,6 +552,13 @@ struct AccountSignInTests {
         #expect(short.canAllowMore)
         #expect(!whole.canAllowMore)
         #expect(!key.canAllowMore, "A key can't be widened by signing in.")
+    }
+
+    @Test func aSignInThatLacksOnlyItemAccessHoldsEveryPermissionAndStillOffersMore() {
+        let permissions = AccountPermissions(
+            held: 14, total: 14, notAllowed: [], lacksItemAccess: true, holder: .signIn)
+        #expect(permissions.isShort)
+        #expect(permissions.canAllowMore)
     }
 }
 
