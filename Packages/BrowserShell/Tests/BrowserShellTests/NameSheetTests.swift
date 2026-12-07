@@ -13,7 +13,7 @@ struct NameSheetTests {
         rig.model.sync()
         rig.model.click(1, command: false, shift: false)
         rig.model.perform(.addTag)
-        let sheet = rig.model.nameSheetModel(for: .addTag(count: 1))!
+        let sheet = rig.model.nameSheetModel(for: .addTag(count: 1))
         sheet.appear()
         return (rig, sheet)
     }
@@ -92,7 +92,7 @@ struct NameSheetTests {
     @Test func aSheetWithNothingSelectedSaysSoInsteadOfClosing() async {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
-        let sheet = rig.model.nameSheetModel(for: .addTag(count: 0))!
+        let sheet = rig.model.nameSheetModel(for: .addTag(count: 0))
         sheet.text = "later"
         await sheet.submit()
         #expect(sheet.message == Words.nothingSelected)
@@ -133,12 +133,5 @@ struct NameSheetTests {
         let report = await unsaved.flushAll()
         #expect(report.failures.map(\.reason) == [Words.notAWebAddress])
         #expect(sheet.text == "timeout.com")
-    }
-
-    @Test func aSheetWhoseActionDoesNotExistYetIsNotMade() {
-        let rig = Rig()
-        for kind in [NameSheetKind.saveAsView, .newCollection, .renameCollection(current: "x"), .addWebAddress] {
-            #expect(rig.model.nameSheetModel(for: kind) == nil)
-        }
     }
 }

@@ -31,21 +31,33 @@ import Testing
             try await draw(
                 page, kind: kind, text: text, failure: false, folder: folder, name: name, colorScheme: colorScheme)
         }
+        try await drawChangeType(folder: folder, name: name, colorScheme: colorScheme)
         try await draw(
             "N12-Add-Tag-Failed", kind: .addTag(count: 3), text: "lisbon", failure: true, folder: folder, name: name,
             colorScheme: colorScheme)
     }
 
-    private func draw(
-        _ page: String, kind: NameSheetKind, text: String, failure: Bool, folder: URL, name: String,
-        colorScheme: ColorScheme
+    /// Change Type with a type that requires a field, which is empty, as the board draws it.
+    private func drawChangeType(folder: URL, name: String, colorScheme: ColorScheme) async throws {
+        let plant = TypeEntry(id: "app.plant", label: "Plant", plural: "Plants")
+        let model = ChangeTypeModel(
+            types: [plant, TypeEntry(id: "core.note", label: "Note", plural: "Notes")], unsaved: UnsavedText(),
+            read: { _ in [RequiredField(name: "species", label: "Species")] }, save: { _, _ in nil }, close: {})
+        model.appear()
+        for _ in 0..<200 where model.isReading { try await Task.sleep(for: .milliseconds(10)) }
+        try await render(
+            ChangeTypeForm(model: model).clipShape(.rect(cornerRadius: Radius.float))
+                .shadow(color: .black.opacity(0.18), radius: 24, y: 8),
+            page: "N12-Change-Type", folder: folder, name: name, colorScheme: colorScheme)
+        model.disappear()
+    }
+
+    private func render(
+        _ content: some View, page: String, folder: URL, name: String, colorScheme: ColorScheme
     ) async throws {
-        let model = NameSheetModel(
-            kind, unsaved: UnsavedText(), save: { _ in failure ? "Marfa can’t be reached." : nil }, close: {})
-        model.text = text
-        if failure { await model.submit() }
         let size = NSSize(width: PartSize.dialog + 48, height: 280)
-        let view = SheetRenderView(model: model)
+        let view =
+            content
             .frame(width: size.width, height: size.height)
             .background(DesignColor.desk)
             .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
@@ -60,6 +72,18 @@ import Testing
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try #require(bitmap.representation(using: .png, properties: [:])).write(
             to: folder.appending(path: "\(page)-\(name).png"))
+    }
+
+    private func draw(
+        _ page: String, kind: NameSheetKind, text: String, failure: Bool, folder: URL, name: String,
+        colorScheme: ColorScheme
+    ) async throws {
+        let model = NameSheetModel(
+            kind, unsaved: UnsavedText(), save: { _ in failure ? "Marfa can’t be reached." : nil }, close: {})
+        model.text = text
+        if failure { await model.submit() }
+        try await render(
+            SheetRenderView(model: model), page: page, folder: folder, name: name, colorScheme: colorScheme)
     }
 }
 

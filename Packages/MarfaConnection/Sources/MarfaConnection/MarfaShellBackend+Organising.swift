@@ -95,7 +95,8 @@ extension MarfaShellBackend {
         guard let items = try? await copy.items.listIDs(members), let edges = try? await copy.edges.from(id) else {
             return nil
         }
-        return CollectionContents(items: items.rows.count, collections: edges.filter { $0.edgeType == "parent-of" }.count)
+        let nested = edges.filter { $0.edgeType == "parent-of" }.count
+        return CollectionContents(items: items.rows.count, collections: nested)
     }
 
     // MARK: Web addresses
@@ -106,7 +107,8 @@ extension MarfaShellBackend {
         else { throw OrganiseRefusal(reason: Words.organiseAddressInvalid.string) }
         let text = address.absoluteString
         let write = try await keeper.write {
-            try await $0.items.create(Draft(type: Self.bookmarkType, properties: ["url": .string(text)], tier: .library))
+            try await $0.items.create(
+                Draft(type: Self.bookmarkType, properties: ["url": .string(text)], tier: .library))
         }
         guard let id = write.itemId else { throw ItemMissing() }
         return id

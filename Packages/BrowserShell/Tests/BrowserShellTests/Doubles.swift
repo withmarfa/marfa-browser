@@ -129,7 +129,7 @@ final class FakeBackend: ShellBackend {
     var messageGates: [String?: AsyncStream<Void>] = [:]
 
     func types() async -> [TypeEntry] { typeList }
-    func views() async -> [NamedItem] { [] }
+    func views() async -> [NamedItem] { viewList }
     func query(forView id: String) async -> ItemQuery? { nil }
     func tags() async -> [TagUse] { [] }
     func webURL(of itemID: String) -> URL? { nil }
@@ -212,6 +212,70 @@ final class FakeBackend: ShellBackend {
 
     func emptyBin() async -> BatchResult { BatchResult() }
 
+    // MARK: ItemOrganising
+
+    /// The saved views the backend lists.
+    var viewList: [NamedItem] = []
+    /// Why every organising write is refused, or `nil` to let it through.
+    var organiseRefusal: String?
+    var savedViews: [(title: String, query: ItemQuery)] = []
+    var deletedViews: [String] = []
+    var collectionsMade: [String] = []
+    var renamedCollections: [(id: String, title: String)] = []
+    var addresses: [URL] = []
+    var changedTypes: [(id: String, type: String, fields: [String: String])] = []
+    /// What each type asks for, by the type's identifier.
+    var fieldsByType: [String: [RequiredField]] = [:]
+    /// What a collection holds, as the backend says.
+    var collectionContents: CollectionContents?
+
+    private func refuse() throws {
+        if let organiseRefusal { throw FakeRefusal(reason: organiseRefusal) }
+    }
+
+    func saveView(titled title: String, as query: ItemQuery) async throws -> NamedItem {
+        try refuse()
+        savedViews.append((title, query))
+        let view = NamedItem(id: "view-\(savedViews.count)", title: title)
+        viewList.append(view)
+        return view
+    }
+
+    func deleteView(_ id: String) async throws {
+        try refuse()
+        deletedViews.append(id)
+        viewList.removeAll { $0.id == id }
+    }
+
+    func createCollection(titled title: String) async throws -> String {
+        try refuse()
+        collectionsMade.append(title)
+        return "collection-\(collectionsMade.count)"
+    }
+
+    func renameCollection(_ id: String, to title: String) async throws {
+        try refuse()
+        renamedCollections.append((id, title))
+    }
+
+    func contents(ofCollection id: String) async -> CollectionContents? { collectionContents }
+
+    func addWebAddress(_ address: URL) async throws -> String {
+        try refuse()
+        addresses.append(address)
+        return "bookmark-\(addresses.count)"
+    }
+
+    func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] {
+        try refuse()
+        return fieldsByType[type] ?? []
+    }
+
+    func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {
+        try refuse()
+        changedTypes.append((itemID, type, fields))
+    }
+
     func createItem(type: String, tier: Tier) async throws -> String {
         created.append(type)
         return "made-\(created.count)"
@@ -292,4 +356,10 @@ extension ItemRow {
             created: updated,
             updated: updated, occurred: updated)
     }
+}
+
+/// A write the backend refused, with the reason to show.
+struct FakeRefusal: LocalizedError {
+    let reason: String
+    var errorDescription: String? { reason }
 }

@@ -227,6 +227,20 @@ final class RenderBackend: ShellBackend {
     func emptyBin() async -> BatchResult { BatchResult() }
     func createItem(type: String, tier: Tier) async throws -> String { "" }
     func addFile(_ file: URL) async throws -> String { "" }
+    func saveView(titled title: String, as query: ItemQuery) async throws -> NamedItem {
+        try await base.saveView(titled: title, as: query)
+    }
+    func deleteView(_ id: String) async throws { try await base.deleteView(id) }
+    func createCollection(titled title: String) async throws -> String {
+        try await base.createCollection(titled: title)
+    }
+    func renameCollection(_ id: String, to title: String) async throws {
+        try await base.renameCollection(id, to: title)
+    }
+    func contents(ofCollection id: String) async -> CollectionContents? { nil }
+    func addWebAddress(_ address: URL) async throws -> String { try await base.addWebAddress(address) }
+    func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] { [] }
+    func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}
     func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? { nil }

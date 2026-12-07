@@ -69,7 +69,9 @@ struct SavedViewWriteTests {
         #expect(read.filters.states == [.active])
         #expect(read.sort == Sort(field: .updatedAt, direction: .ascending))
         let view = try #require(try await rig.fake.copy.items.view(saved.id))
-        #expect(view.settings.query.filter == "(title contains \"x\") AND tags contains \"trip\" AND tags contains \"later\"")
+        #expect(
+            view.settings.query.filter
+                == "(title contains \"x\") AND tags contains \"trip\" AND tags contains \"later\"")
     }
 
     @Test func aListThatShowsArchivedItemsSavesBothStates() async throws {
@@ -116,7 +118,9 @@ struct CollectionWriteTests {
 
     @Test func renamingAnItemThatIsGoneSaysWhy() async throws {
         let rig = try OrganisingRig()
-        let error = await #expect(throws: (any Error).self) { try await rig.backend.renameCollection("gone", to: "New") }
+        let error = await #expect(throws: (any Error).self) {
+            try await rig.backend.renameCollection("gone", to: "New")
+        }
         #expect(error != nil)
         #expect(rig.keeper.writes == 0)
     }

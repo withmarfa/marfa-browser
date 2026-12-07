@@ -239,7 +239,9 @@ struct LiveServerTests {
     }
 }
 
-/// The small sheets' writes, against a test Marfa. Each makes its own items, views and collections and removes them.
+/// The small sheets' writes, against a test Marfa.
+///
+/// Each makes its own items, views and collections and removes them.
 @Suite(.enabled(if: Live.isConfigured), .serialized)
 @MainActor
 struct LiveOrganisingTests {
@@ -293,7 +295,8 @@ struct LiveOrganisingTests {
         var filters = ListFilters(types: ["core.note"], tier: .library, tags: [tag])
         filters.states = [.active, .archived]
         let saved = try await backend.saveView(
-            titled: "Live \(tag)", as: ItemQuery(filters: filters, sort: Sort(field: .updatedAt, direction: .ascending)))
+            titled: "Live \(tag)",
+            as: ItemQuery(filters: filters, sort: Sort(field: .updatedAt, direction: .ascending)))
         views.append(saved.id)
         let onServer = try #require(try await serverView(saved.id, live))
         #expect(onServer.settings.title == "Live \(tag)")
@@ -309,7 +312,10 @@ struct LiveOrganisingTests {
         // New Collection and Rename Collection.
         let trip = try await backend.createCollection(titled: "Live trip \(tag)")
         made.append(trip)
-        #expect(try await live.serverHolds(trip) { $0.type == "core.collection" && $0.properties["title"]?.string == "Live trip \(tag)" })
+        #expect(
+            try await live.serverHolds(trip) {
+                $0.type == "core.collection" && $0.properties["title"]?.string == "Live trip \(tag)"
+            })
         try await backend.renameCollection(trip, to: "Live Lisbon \(tag)")
         #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
         #expect(await backend.contents(ofCollection: trip) == CollectionContents(items: 0, collections: 0))
@@ -354,6 +360,8 @@ struct LiveOrganisingTests {
         #expect(try await live.serverHolds(plain) { $0.type == "core.note" })
         try await backend.changeType(of: plain, to: "core.collection", supplying: ["title": "Live changed \(tag)"])
         #expect(
-            try await live.serverHolds(plain) { $0.type == "core.collection" && $0.properties["title"]?.string == "Live changed \(tag)" })
+            try await live.serverHolds(plain) {
+                $0.type == "core.collection" && $0.properties["title"]?.string == "Live changed \(tag)"
+            })
     }
 }
