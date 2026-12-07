@@ -442,12 +442,6 @@ struct MarfaDocumentTests {
         #expect(keeper.writes == 0)
     }
 
-    @Test func aKeyChangeAtQueueTimeIsHeldNotRefused() {
-        let edit = DocumentEdit(body: "x")
-        let outcome = MarfaDocument.refusedAtQueue(MarfaError.keyChanging(message: "changing"), edit: edit)
-        #expect(outcome == .held(UnsentEdit(edit: edit, reason: SaveWords.keyChanging)))
-    }
-
     @Test func aSlowMarfaLeavesTheSaveQueuedAfterThePatience() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         let keeper = SlowKeeper(copy: fake.copy)

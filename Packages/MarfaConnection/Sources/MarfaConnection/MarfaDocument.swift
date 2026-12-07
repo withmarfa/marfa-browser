@@ -393,7 +393,6 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// held, so its text stays with the editor for that save or the next.
     static func refusedAtQueue(_ error: MarfaError, edit: DocumentEdit) -> SaveOutcome {
         if case .closed = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.closing)) }
-        if case .keyChanging = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.keyChanging)) }
         if case .validation(SaveWords.overRequestLimit, let message, _, _) = error {
             let numbers = message.matches(of: /\d[\d,]*/).compactMap { UInt64($0.output.filter(\.isNumber)) }
             let reason =

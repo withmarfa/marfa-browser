@@ -34,8 +34,8 @@ public protocol AccountControl: AnyObject, Observable {
     /// Signs in again through `session`, so the owner can allow what this sign-in left out, and gives the open copy
     /// the new sign-in.
     ///
-    /// The copy stays open and keeps every unsent change. Closing the browser changes nothing. Sign Out waits until it
-    /// ends: ``AccountState/isAllowingMore`` says while.
+    /// The copy stays open and keeps every unsent change. Closing the browser changes nothing. Sign Out is refused
+    /// while ``AccountState/isAllowingMore`` is true.
     func allowMore(using session: WebAuthenticationSession) async throws(AccountFailure)
 
     /// Writes an archive of everything the Marfa holds, the bin included, to `destination`.
@@ -63,9 +63,9 @@ public struct AccountState: Sendable, Hashable {
     public var stuck: Int
     /// Whether the copy is filling from its Marfa, so the sizes of its files are not known until the fill ends.
     public var isFilling: Bool
-    /// Whether Allow More is under way, so Sign Out waits.
+    /// Whether Allow More is under way, so Sign Out is refused.
     public var isAllowingMore: Bool
-    /// Whether a sign-out is under way, so Allow More waits.
+    /// Whether a sign-out is under way, so Allow More does nothing.
     public var isSigningOut: Bool
 
     public init(

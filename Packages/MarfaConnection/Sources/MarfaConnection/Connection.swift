@@ -181,7 +181,7 @@ public final class Connection {
     /// takes the new sign-in every text field saves, so no save meets the change. When the copy is no longer open once
     /// the browser returns, the new sign-in ends at once, so nothing outlives the copy. When the copy closes while it
     /// takes the new sign-in, the connection says so. A key connection, one with no copy open, or one signing out has
-    /// nothing to do, and a sign-out waits until this ends.
+    /// nothing to do, and a sign-out is refused until this ends.
     ///
     /// - Parameter text: Every text field that writes Marfa data.
     public func allowMore(using session: WebAuthenticationSession, flushing text: UnsavedText) async throws {
