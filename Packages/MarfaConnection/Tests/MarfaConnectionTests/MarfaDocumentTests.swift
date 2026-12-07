@@ -264,6 +264,27 @@ struct MarfaDocumentTests {
         #expect(unsent.reason.contains("deleted"))
     }
 
+    @Test func anItemThatFailsToReadIsUnavailableNotNotHereYet() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let document = try #require(documents(fake).document(for: "a") as? any DocumentPresenceReporting)
+        let presence = document.presence()
+        #expect(await first(of: presence) { $0 == .here } == .here)
+
+        await fake.copy.close()
+        let unavailable = await first(of: presence) { if case .unavailable = $0 { true } else { false } }
+        guard case .unavailable(let reason) = unavailable else {
+            Issue.record("The presence was \(String(describing: unavailable)), not unavailable.")
+            return
+        }
+        #expect(!reason.isEmpty)
+        #expect(await MarfaDocument.presence(copy: fake.copy, id: "a") != .notHereYet)
+    }
+
+    @Test func anItemTheCopyHasNotFetchedYetStillReadsAsNotHereYet() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", unreadable: "the copy has not been filled")])
+        #expect(await MarfaDocument.presence(copy: fake.copy, id: "a") == .notHereYet)
+    }
+
     @Test func aChangeMadeElsewhereReachesTheEditor() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: "Body")])
         let document = documents(fake).document(for: "a")

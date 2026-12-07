@@ -4,6 +4,8 @@ public enum DocumentPresence: Hashable, Sendable {
     case here
     /// The copy has not fetched the item yet, as when the app opens before the first fill has reached it.
     case notHereYet
+    /// Reading the item failed for a reason other than the item missing, so the page can say what failed.
+    case unavailable(reason: String)
     /// The item was deleted, or is no longer held. Text the person has not saved is theirs to keep.
     case gone
 }
