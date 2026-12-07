@@ -329,8 +329,9 @@ public protocol ItemFileAccess: AnyObject, Sendable {
 public protocol ItemCounting: AnyObject, Sendable {
     /// How many items of each type `query` selects, by the type each item has, in one request to the Marfa.
     ///
-    /// The query's own type narrowing is left out, so a row of type tabs counts what each tab would list. Only the Marfa
-    /// can answer, so it throws while the Marfa cannot be reached, and a caller shows no count rather than an old one.
+    /// The query's own type narrowing is left out, so a row of type tabs counts what each tab would list. Only the
+    /// Marfa can answer, so it throws while the Marfa cannot be reached, and a caller shows no count rather than an old
+    /// one.
     func typeCounts(for query: ItemQuery) async throws -> [String: Int]
 }
 

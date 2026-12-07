@@ -1,7 +1,8 @@
 import BrowserCore
 import Foundation
 
-/// The first words of the text of the cards on screen, read in batches for the cards that asked and kept in a small cache.
+/// The first words of the text of the cards on screen, read in batches for the cards that asked and kept in a small
+/// cache.
 ///
 /// A card asks when it appears and gives up when it leaves, so a card scrolled past reads nothing. Cards that appear
 /// together are read together, in one read of the copy, and only the cut excerpt is kept, never the item's text.

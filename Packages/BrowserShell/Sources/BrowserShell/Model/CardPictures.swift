@@ -31,8 +31,8 @@ final class CardPictures {
 
     func cached(for row: ItemRow) -> NSImage? { cache.object(forKey: Self.key(row) as NSString) }
 
-    /// The picture of an item, from the cache or the item's thumbnail, or `nil` where it has none, cannot be read or the
-    /// caller's task was cancelled first.
+    /// The picture of an item, from the cache or the item's thumbnail, or `nil` where it has none, cannot be read or
+    /// the caller's task was cancelled first.
     func picture(for row: ItemRow, from previews: any ItemPreviewing) async -> NSImage? {
         if let kept = cached(for: row) { return kept }
         let key = Self.key(row)
