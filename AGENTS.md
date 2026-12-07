@@ -187,12 +187,15 @@ both sides test against it.
 
 The open item follows the Editor settings, live (`EditorTextSettings`, sent with the page's `setSettings`). The fonts, the
 size and the column's width are InkKit's styling tokens on the page's root, and change only how the text is drawn.
-Check Spelling, Smart Quotes and Dashes, and Continue Lists are InkKit's input preferences, which act only on what the
-person types as they type it, never on text loaded, pasted or already in the item. WebKit's own smart quotes and dashes
-follow the Mac's keyboard settings and know nothing of Markdown, so the page controller keeps them off. WebKit has no
-public API for this: the controller uses two undeclared setters only when the web view answers to them, and
-`EditorSettingsTests` fails when WebKit stops offering them. The choice holds for every web view in the app and is saved
-in the app's defaults.
+Smart Quotes and Dashes, and Continue Lists, are InkKit's input preferences, which act only on what the person types as
+they type it, never on text loaded, pasted or already in the item. Check Spelling sets InkKit's `spellcheck` and
+WebKit's own continuous spell checking, which is off for the app until it is turned on, so the page alone marks nothing.
+WebKit's own text checking that changes typed words follows the Mac's keyboard settings and knows nothing of Markdown,
+so the page controller keeps it off before each page loads: smart quotes and dashes, text replacement and automatic
+spelling correction. WebKit has no public API for these. The controller uses the undeclared setters, and the menu
+toggles for spelling and correction (whose state it reads by validating a menu item, never toggling one it cannot
+read), only when the web view answers to them, and logs a fault when one is missing. `EditorSettingsTests` fails when
+WebKit stops offering them. The choices hold for every web view in the app and are saved in the app's defaults.
 
 Add a field or a type to `BrowserCore` only in a pull request that says why more than one package needs it.
 

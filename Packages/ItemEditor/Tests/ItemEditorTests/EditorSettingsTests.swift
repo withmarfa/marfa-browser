@@ -8,7 +8,10 @@ import WebKit
 @testable import ItemEditor
 
 /// The Editor settings reach the open item's text: its fonts, size and width, and how typing behaves.
+///
+/// The suite runs one test at a time, because WebKit's text checking choices are the whole app's.
 @MainActor
+@Suite(.serialized)
 struct EditorSettingsTests {
     private let fonts = FontCatalogue(families: ["Charter", "Menlo"], monospaced: ["Menlo"])
 
@@ -132,6 +135,92 @@ struct EditorSettingsTests {
             #expect(web.value(forKey: key) as? Bool == false)
         }
 
+        try await type(" \"hi\" it's a -- b", into: web)
+        let typed = smartQuotes ? " “hi” it’s a – b" : " \"hi\" it's a -- b"
+        let expected = body.replacingOccurrences(of: "\n", with: typed + "\n")
+        #expect(await eventually { document.current?.body == expected }, "The typing is saved as the setting says.")
+        #expect(document.current?.body == expected)
+    }
+
+    /// Check Spelling turns WebKit's own spelling marks on and off, as the page loads and while it is open.
+    ///
+    /// The page's `spellcheck` alone marks nothing: WebKit's continuous spell checking is off for the app until it is
+    /// turned on.
+    @Test func checkSpellingTurnsWebKitsSpellingOnAndOff() async throws {
+        let scratch = Scratch()
+        let defaults = try Defaults()
+        defer {
+            scratch.remove()
+            defaults.remove()
+        }
+        let preferences = AppPreferences(defaults: defaults.store)
+        let model = EditorModel(
+            folder: try #require(ItemEditor.pageFolder), document: FakeDocument(item(body: "Text\n")),
+            unsavedText: UnsavedText(), links: NoLinks(), navigation: NavigationHub(), rescue: scratch.rescue,
+            preferences: preferences)
+        await model.start()
+        defer { Task { await model.stop() } }
+        let web = model.controller.webView
+        #expect(await model.controller.handOver() == .nothing)
+        let spelling = "toggleContinuousSpellChecking:"
+        try #require(web.responds(to: NSSelectorFromString(spelling)), "WebKit no longer offers \(spelling)")
+        #expect(Self.state(of: spelling, in: web) == true, "Check Spelling is on by default.")
+
+        preferences.checksSpelling = false
+        #expect(await eventually { Self.state(of: spelling, in: web) == false }, "An open item follows the setting.")
+        preferences.checksSpelling = true
+        #expect(await eventually { Self.state(of: spelling, in: web) == true })
+    }
+
+    /// WebKit's automatic spelling correction and text replacement rewrite words as they are typed, code included,
+    /// so the editor keeps them off whatever the Mac's settings say.
+    @Test func webKitNeverCorrectsOrReplacesTypedWords() async throws {
+        let scratch = Scratch()
+        let defaults = try Defaults()
+        defer {
+            scratch.remove()
+            defaults.remove()
+        }
+        // Both on for the app first, as the Mac's defaults leave them, through a web view whose page never loads.
+        let other = WKWebView()
+        let correction = "toggleAutomaticSpellingCorrection:"
+        try #require(other.responds(to: NSSelectorFromString(correction)), "WebKit no longer offers \(correction)")
+        try #require(
+            other.responds(to: NSSelectorFromString("setAutomaticTextReplacementEnabled:")),
+            "WebKit no longer offers setAutomaticTextReplacementEnabled:")
+        if Self.state(of: correction, in: other) == false { other.perform(NSSelectorFromString(correction), with: nil) }
+        other.setValue(true, forKey: "automaticTextReplacementEnabled")
+        #expect(Self.state(of: correction, in: other) == true)
+        #expect(other.value(forKey: "automaticTextReplacementEnabled") as? Bool == true)
+
+        let preferences = AppPreferences(defaults: defaults.store)
+        let body = "Text\n"
+        let document = FakeDocument(item(body: body))
+        let model = EditorModel(
+            folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: UnsavedText(),
+            links: NoLinks(), navigation: NavigationHub(), rescue: scratch.rescue, preferences: preferences)
+        #expect(Self.state(of: correction, in: WKWebView()) == false, "Correction is off for the app.")
+        #expect(other.value(forKey: "automaticTextReplacementEnabled") as? Bool == false)
+        await model.start()
+        defer { Task { await model.stop() } }
+        let web = model.controller.webView
+        #expect(await model.controller.handOver() == .nothing)
+        #expect(Self.state(of: "toggleContinuousSpellChecking:", in: web) == true)
+
+        try await type(" omw Thier done", into: web)
+        let expected = "Text omw Thier done\n"
+        #expect(await eventually { document.current?.body == expected }, "Typed words are saved as typed.")
+        #expect(document.current?.body == expected)
+    }
+
+    /// Whether WebKit's choice behind a menu action is on, or `nil` when WebKit cannot say now.
+    private static func state(of action: String, in web: WKWebView) -> Bool? {
+        let item = NSMenuItem(title: "", action: NSSelectorFromString(action), keyEquivalent: "")
+        return web.validateUserInterfaceItem(item) ? item.state == .on : nil
+    }
+
+    /// Types `text` at the end of the page's text through the web view, one key at a time, as the keyboard does.
+    private func type(_ text: String, into web: WKWebView) async throws {
         _ = try await web.callAsyncJavaScript(
             """
             const surface = document.querySelector('[contenteditable="true"]')
@@ -142,20 +231,16 @@ struct EditorSettingsTests {
             getSelection().removeAllRanges()
             getSelection().addRange(range)
             """, arguments: [:], in: nil, contentWorld: .page)
-        for character in " \"hi\" it's a -- b" {
-            let text = String(character)
+        for character in text {
+            let key = String(character)
             let event = try #require(
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text,
+                    windowNumber: 0, context: nil, characters: key, charactersIgnoringModifiers: key,
                     isARepeat: false, keyCode: 0))
             web.keyDown(with: event)
             try await Task.sleep(for: .milliseconds(30))
         }
-        let typed = smartQuotes ? " “hi” it’s a – b" : " \"hi\" it's a -- b"
-        let expected = body.replacingOccurrences(of: "\n", with: typed + "\n")
-        #expect(await eventually { document.current?.body == expected }, "The typing is saved as the setting says.")
-        #expect(document.current?.body == expected)
     }
 
     /// Whether the editor's root comes to hold `value` for the token `name`.
