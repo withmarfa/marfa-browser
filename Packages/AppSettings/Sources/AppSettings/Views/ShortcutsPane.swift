@@ -4,9 +4,9 @@ import SwiftUI
 
 /// Every command of the app with the field that records its shortcut, and the actions that work in any app.
 ///
-/// A shortcut another command holds is put to the person in an alert. One the Mac keeps is not: the field goes on
-/// recording and a line under the row says what the Mac uses it for. A change reaches the menus at once, since they read
-/// the same store, and stays on this Mac. The search field in the window's bar filters by name and by keys.
+/// A shortcut another command or action holds is put to the person in an alert. One the Mac keeps is not: the field
+/// goes on recording and a line under the row says what the Mac uses it for. A change reaches the menus at once, since
+/// they read the same store, and stays on this Mac. The search field in the window's bar filters by name and by keys.
 struct ShortcutsPane: View {
     @State private var recording: ShortcutRecording
     @State private var confirmsRestore = false
