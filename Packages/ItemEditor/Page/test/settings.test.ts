@@ -138,6 +138,46 @@ test('smart quotes and dashes change what is typed, and only while they are on',
     expect(editor.snapshot().text).toBe('Start “hi” it’s a – b "x" --\n')
   }))
 
+test('smart quotes leave code, a link’s address, a web address and a wiki link as typed', async () =>
+  withEditor('Start\n', (editor) => {
+    editor.setSettings({ ...standard, smartQuotes: true })
+    const typed = [
+      ' `a "b" --',
+      ' [x](https://e.com/"q"--',
+      " https://e.com/it's--",
+      ' [[Bob\'s "page"--',
+    ].join('')
+    caretAtEnd(editor)
+    const end = engineOf(editor).textSnapshot(1).text.length
+    typeAt(editor, end, typed)
+    // Formatted mode escapes the literal brackets and backtick it saves; the quotes and hyphens stay as typed.
+    const saved = editor.snapshot().text
+    expect(saved.replace(/\\([`[(])/g, '$1')).toBe(`Start${typed}\n`)
+    expect(saved).not.toMatch(/[\u2018\u2019\u201c\u201d\u2013\u2014]/)
+  }))
+
+test('smart quotes leave a code block as typed', async () => {
+  const source = '```\ncode\n```\n'
+  await withEditor(source, (editor) => {
+    editor.setSettings({ ...standard, smartQuotes: true })
+    const text = engineOf(editor).textSnapshot(1).text
+    typeAt(editor, text.indexOf('code') + 4, ' "x" -- \'y\'')
+    expect(editor.snapshot().text).toBe('```\ncode "x" -- \'y\'\n```\n')
+  })
+})
+
+test('undo after a smart quote takes the typing back to the text as it was', async () =>
+  withEditor('Start\n', (editor) => {
+    editor.setSettings({ ...standard, smartQuotes: true })
+    caretAtEnd(editor)
+    const end = engineOf(editor).textSnapshot(1).text.length
+    typeAt(editor, end, ' "a"')
+    expect(editor.snapshot().text).toBe('Start “a”\n')
+    while (editor.snapshot().text !== 'Start\n' && engineOf(editor).commandState().commands.undo)
+      editor.undo()
+    expect(editor.snapshot().text).toBe('Start\n')
+  }))
+
 test('smart quotes never rewrite text an item already holds, or text that is loaded into the page', async () => {
   const source = 'She said "hello" -- and it\'s "fine".\n\n- one\n- two\n'
   await withEditor(source, (editor) => {
