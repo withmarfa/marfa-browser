@@ -28,17 +28,16 @@ private enum ShownWindow {
     ///
     /// `NSApp.activate()` is only a request, which the system grants when the app in front has yielded to this one, and
     /// no other app will have. The system's own request to open the app, the one a Dock click makes, is not subject to
-    /// that. It makes a window only when none is visible, so it is asked for only when another window is, and a new
-    /// browser window is opened by the scene's own action.
+    /// that. It opens a window of the app's first scene, the browser, when no window is visible, so the scene's own
+    /// action opens one only when another window is visible.
     static func bringForward(_ windows: BrowserWindows) {
         if let window = windows.window(ordered: NSApp.orderedWindows) {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
-        } else {
+        } else if NSApp.windows.contains(where: \.isVisible) {
             windows.open()
         }
         NSApp.activate()
-        guard NSApp.windows.contains(where: \.isVisible) else { return }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         configuration.addsToRecentItems = false
