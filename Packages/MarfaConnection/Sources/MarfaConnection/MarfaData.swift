@@ -22,17 +22,20 @@ public final class MarfaData: ItemListingSource {
     /// What keeps ``copy`` in step and sends every write the app makes, from the editor and from the browser window.
     let keeper: any CopyKeeping
     let details: RowDetails
+    /// The Marfa the copy talks to, for what only it can answer, such as which items its Bin holds.
+    let server: Server?
 
     /// - Parameters:
     ///   - keeper: What keeps `copy` in step: the connection's `CopyDriver` for it.
-    ///   - server: The Marfa the copy talks to, for what the copy cannot answer, such as source names. `nil` shows a
-    ///     source by its code.
+    ///   - server: The Marfa the copy talks to, for what the copy cannot answer, such as source names and which items
+    ///     the Bin holds. `nil` shows a source by its code and refuses a purge.
     ///   - patience: How long a save waits for the Marfa before it reports the save as queued.
     public init(
         copy: WorkingCopy, keeper: any CopyKeeping, server: Server? = nil, patience: Duration = .seconds(5)
     ) {
         self.copy = copy
         self.keeper = keeper
+        self.server = server
         documents = MarfaDocuments(copy: copy, keeper: keeper, patience: patience)
         sync = SyncStatus(copy: copy, keeper: keeper)
         changes = MarfaChanges(copy: copy, keeper: keeper, sync: sync)

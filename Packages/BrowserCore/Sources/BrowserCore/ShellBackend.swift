@@ -17,11 +17,14 @@ public struct TypeEntry: Hashable, Sendable, Identifiable {
     public var isFile: Bool
     /// Whether the person may make an item of this type.
     public var creatable: Bool
+    /// The fields of the type, with those it inherits, that the panel can change.
+    public var fields: [PropertyField]
 
     public init(
         id: String, label: String, plural: String, parent: String? = nil, icon: String? = nil, isFile: Bool = false,
-        creatable: Bool = true
+        creatable: Bool = true, fields: [PropertyField] = []
     ) {
+        self.fields = fields
         self.id = id
         self.label = label
         self.plural = plural
@@ -290,7 +293,7 @@ public protocol ItemActions: AnyObject, Sendable {
     /// Moves to the Bin what `preview` showed: the named items and what goes with them.
     ///
     /// It tells `progress` how many of the named items it has dealt with after each request. When its task is
-    /// cancelled it stops before the next group of at most 20 named items, and the items it did not reach are failures.
+    /// cancelled it sends no further request, and the items it did not reach are failures.
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult
     /// Reads the version of each item in the Bin as the person sees it now, to ask them about deleting it for good.
     func purgePlan(of ids: [String]) async -> PurgePlan
@@ -324,4 +327,5 @@ public protocol ItemFileAccess: AnyObject, Sendable {
 /// Everything the shell asks of the data layer beyond listings and documents.
 ///
 /// The shell draws from it, the data layer implements it, and the app connects the two when it composes the window.
-public typealias ShellBackend = ItemCatalog & ItemActions & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading
+public typealias ShellBackend =
+    ItemCatalog & ItemActions & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading & ItemPropertyEditing

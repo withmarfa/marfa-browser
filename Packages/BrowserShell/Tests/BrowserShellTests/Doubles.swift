@@ -5,6 +5,7 @@ import Observation
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
 import enum Marfa.ItemState
+import enum Marfa.JSONValue
 import enum Marfa.MarfaError
 import struct Marfa.SearchExcerpt
 import enum Marfa.Tier
@@ -117,9 +118,21 @@ final class FakeBackend: ShellBackend {
     var added: [URL] = []
     var searched: [String] = []
     var created: [String] = []
+    /// What a change to a property answers, and what was asked of it.
+    var propertyAnswer: PropertyWrite = .saved
+    /// Answers given in turn before ``propertyAnswer``.
+    var propertyAnswers: [PropertyWrite] = []
+    var propertiesSet: [(name: String, value: JSONValue?, itemID: String, version: Int64)] = []
+    /// A gate the next change to a property waits at, after it is logged and before it answers.
+    var holdNextProperty: AsyncStream<Void>?
+    var tagList: [TagUse] = []
     var detail: ItemDetail?
+    /// Details served for particular items, in place of `detail`.
+    var details: [String: ItemDetail] = [:]
     var detailFails = false
     var detailAsked: [(id: String, properties: [String])] = []
+    /// The IDs each read of several items' tags asked for.
+    var tagsAsked: [[String]] = []
     var transcriptID: String?
     var messagePages: [String?: MessagePage] = [:]
     var messagesFail = false
@@ -131,7 +144,7 @@ final class FakeBackend: ShellBackend {
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { viewList }
     func query(forView id: String) async -> ItemQuery? { nil }
-    func tags() async -> [TagUse] { [] }
+    func tags() async -> [TagUse] { tagList }
     func webURL(of itemID: String) -> URL? { nil }
 
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
@@ -305,12 +318,30 @@ final class FakeBackend: ShellBackend {
         return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
     }
 
+    func setProperty(_ name: String, to value: JSONValue?, of itemID: String, readAt version: Int64) async
+        -> PropertyWrite
+    {
+        propertiesSet.append((name, value, itemID, version))
+        if let gate = holdNextProperty {
+            holdNextProperty = nil
+            for await _ in gate { break }
+        }
+        return propertyAnswers.isEmpty ? propertyAnswer : propertyAnswers.removeFirst()
+    }
+
     func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
 
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? {
         detailAsked.append((itemID, properties))
         if detailFails { throw FakeFailure() }
-        return detail
+        return details[itemID] ?? detail
+    }
+
+    func tags(of itemIDs: [String]) async throws -> [String: [String]] {
+        tagsAsked.append(itemIDs)
+        if detailFails { throw FakeFailure() }
+        return Dictionary(
+            itemIDs.compactMap { id in (details[id] ?? detail).map { (id, $0.tags) } }, uniquingKeysWith: { a, _ in a })
     }
 
     func transcriptItem(of recordingID: String) async throws -> String? { transcriptID }

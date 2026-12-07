@@ -74,6 +74,46 @@ struct Live {
         return false
     }
 
+    /// Changes the item on the server directly, as another app would, at the version the server holds.
+    func serverUpdate(_ id: String, _ properties: JSONObject, version: Int64) async throws {
+        let body: JSONValue = .object(["properties": .object(properties), "version": .integer(version)])
+        _ = try await send("PATCH", "items/\(id)", body: body)
+    }
+
+    /// Bins the item and deletes it for good on the server directly, where the app could not.
+    func serverPurge(_ id: String) async throws {
+        _ = try? await send("DELETE", "items/\(id)")
+        _ = try await send("POST", "items/\(id)/purge")
+    }
+
+    private struct Failed: Error { let status: Int }
+
+    private func send(_ method: String, _ path: String, body: JSONValue? = nil) async throws -> Data {
+        var request = URLRequest(url: url.appending(path: path))
+        request.httpMethod = method
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw Failed(status: status) }
+        return data
+    }
+
+    /// What `read` gives once it gives something, or `nil` where it gives nothing before `timeout`.
+    func eventually<T>(
+        timeout: Duration = .seconds(20), _ read: () async throws -> T?
+    ) async throws -> T? {
+        let end = ContinuousClock.now + timeout
+        while ContinuousClock.now < end {
+            if let value = try await read() { return value }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        return nil
+    }
+
     /// A folder of its own for a copy, because the copy keeps a lock file beside its store.
     static func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "marfa-browser-live-\(UUID().uuidString)")
@@ -392,5 +432,86 @@ struct LiveOrganisingTests {
             try await live.serverHolds(plain) {
                 $0.type == "core.collection" && $0.properties["title"]?.string == "Live changed \(tag)"
             })
+    }
+}
+
+@Suite(.enabled(if: Live.isConfigured), .serialized)
+@MainActor
+struct LivePropertyTests {
+    /// A property changed in the panel reaches the Marfa.
+    ///
+    /// It is written at the version read, leaves the item's other values alone, and is not written over a newer
+    /// version. Where the server moved the item after the copy read it, the server refuses the exact write, and the
+    /// refused change keeps its value to copy, named by its property. The item it makes is deleted for good, even
+    /// when a step fails.
+    @Test func aPropertyIsWrittenAtTheVersionReadAndANewerVersionIsNotOverwritten() async throws {
+        let live = try #require(Live())
+        let folder = try Live.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (copy, backend, counting) = try await live.backend(in: folder, filling: ["core.collection"])
+        var made: [String] = []
+        var failure: (any Error)?
+        do {
+            let id = try await backend.createItem(type: "core.note", tier: .library)
+            made.append(id)
+            #expect(try await live.serverHolds(id) { _ in true })
+            let first = try #require(try await live.serverItem(id))
+            let body = "  Line one\r\n\tcafe\u{301}  \n"
+            #expect(await backend.setProperty("body", to: .string(body), of: id, readAt: first.version) == .saved)
+            #expect(try await live.serverHolds(id) { $0.properties["body"] == .string(body) })
+            let tag = "s321-live-\(UUID().uuidString.prefix(8).lowercased())"
+            #expect(await backend.apply(.addTag(tag), to: [id]).isComplete)
+            #expect(try await live.serverHolds(id) { $0.tags.contains(tag) })
+            let read = try #require(try await live.serverItem(id))
+
+            let answer = await backend.setProperty(
+                "title", to: .string("Changed in the panel"), of: id, readAt: read.version)
+            #expect(answer == .saved)
+            #expect(
+                try await live.serverHolds(id) {
+                    $0.properties["title"] == .string("Changed in the panel") && $0.tags.contains(tag)
+                        && $0.tier == first.tier && $0.properties["body"] == .string(body)
+                })
+
+            let stale = await backend.setProperty("title", to: .string("Written over"), of: id, readAt: read.version)
+            guard case .newer(let value, let version) = stale else {
+                Issue.record("A newer version was written over: \(stale)")
+                throw CancellationError()
+            }
+            #expect(value == .string("Changed in the panel"))
+            #expect(version > read.version)
+            let after = try #require(try await live.serverItem(id))
+            #expect(after.properties["title"] == .string("Changed in the panel"))
+
+            #expect(await backend.setProperty("title", to: nil, of: id, readAt: version) == .saved)
+            #expect(try await live.serverHolds(id) { $0.properties["title"] == nil && $0.tags.contains(tag) })
+
+            // The copy takes the change as the panel makes it, but a write made straight on the copy schedules no send,
+            // so another writer moves the item on the server before the queue sends it, and the server refuses it.
+            let held = try #require(try await copy.items.get(id))
+            _ = try await copy.items.updateAsRead(
+                id, Edit(properties: ["place": .string("Porto")], baseVersion: held.version, exact: true))
+            let moved = try #require(try await live.serverItem(id))
+            try await live.serverUpdate(id, ["place": .string("Lisbon")], version: moved.version)
+            _ = await counting.sendNow()
+            let changes = MarfaChanges(copy: copy, keeper: counting, sync: SyncStatus(copy: copy, keeper: counting))
+            let refused = try await live.eventually {
+                try await changes.heldChanges().first { $0.itemID == id && $0.standing == .refused }
+            }
+            let change = try #require(refused)
+            #expect(change.what.localizedCaseInsensitiveContains("place"))
+            #expect(change.text?.combined?.contains("Porto") == true)
+            #expect(try await live.serverItem(id)?.properties["place"] == .string("Lisbon"))
+            #expect(try await live.serverItem(id)?.properties["body"] == .string(body))
+        } catch {
+            failure = error
+        }
+        if !made.isEmpty, let preview = try? await backend.deletePreview(of: made, progress: { _ in }) {
+            _ = await backend.delete(preview) { _ in }
+        }
+        if !made.isEmpty { _ = await backend.purge(await backend.purgePlan(of: made)) }
+        for id in made where (try? await live.serverItem(id)) != nil { try? await live.serverPurge(id) }
+        await counting.driver.close()
+        if let failure { throw failure }
     }
 }

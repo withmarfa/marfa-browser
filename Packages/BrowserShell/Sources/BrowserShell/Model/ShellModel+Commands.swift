@@ -73,7 +73,7 @@ extension ShellModel {
         case .moveToFeed: Task { await apply(.setTier(.feed), to: targets) }
         case .archive: Task { await apply(.archive, to: targets) }
         case .unarchive: Task { await apply(.unarchive, to: targets) }
-        case .addTag: nameSheet = .addTag(count: targets.count)
+        case .addTag: openTagPicker()
         case .moveToBin: requestDelete(targets)
         case .putBack: Task { await apply(.restore, to: targets) }
         case .selectAllItems: selectAll()
@@ -92,6 +92,20 @@ extension ShellModel {
         }
     }
 
+    /// Does what the person chose from the More menu of a change set aside, which the row `rowID` stands for.
+    func act(on rowID: String, choice: String) async {
+        guard let id = StatusRows.setAsideID(of: rowID) else { return }
+        switch choice {
+        case StatusRows.Choice.tryAgain: await setAside.retry(id)
+        case StatusRows.Choice.copyValue:
+            if let text = setAside.copyText(of: id) { Pasteboard.copy(text) }
+        case StatusRows.Choice.discard: setAside.discard(id)
+        case StatusRows.Choice.open:
+            if let item = setAside.items.first(where: { $0.id == id }) { open(item.draft.itemID) }
+        default: break
+        }
+    }
+
     /// Puts the link of the one selected or open item on the pasteboard, as the app's link.
     func copyLink() {
         guard let id = targets.first, let url = appLink(of: id) else {
@@ -102,30 +116,75 @@ extension ShellModel {
         showNotice(Words.linkCopied)
     }
 
-    /// Adds a tag to the targets, then reads the tags again.
-    ///
-    /// When no item takes the tag, it gives the reason and says nothing else, for the sheet that asked to show. When some
-    /// do, it says so in a notice.
-    @discardableResult
-    func addTag(_ name: String) async -> String? {
-        let tag = NameSheetKind.cleaned(name)
-        guard !tag.isEmpty else { return nil }
+    /// Opens the tag picker: in the open item's panel where the open item is what the command changes, else in a sheet
+    /// for the selected items.
+    func openTagPicker() {
         let ids = targets
-        guard !ids.isEmpty else { return Words.nothingSelected }
-        let result = await backend.apply(.addTag(tag), to: ids)
-        if let first = result.failures.first, result.failures.count == ids.count {
-            return Words.failure(first.reason, count: ids.count, of: ids.count)
+        if let open = navigation.openItemID, ids == [open] {
+            infoPanelShown = true
+            panelTagPickerShown = true
+        } else if !ids.isEmpty {
+            tagSheet = TagSheetTarget(ids: ids)
         }
-        report(result, of: .addTag(tag), on: ids)
+    }
+
+    /// The most items whose tags are read to mark which tags they carry; for more, no tag is marked.
+    static let mostItemsReadForTags = 200
+
+    /// The tag picker for the items of the Add Tag sheet, with the tags each of them carries.
+    ///
+    /// The tags of up to ``mostItemsReadForTags`` items are read together; for more, none is read or marked.
+    func tagPickerModel(for target: TagSheetTarget) async -> TagPickerModel {
+        let ids = target.ids
+        var carriers: [String: Set<String>] = [:]
+        if ids.count <= Self.mostItemsReadForTags, let read = try? await backend.tags(of: ids) {
+            for (id, tags) in read {
+                for tag in tags { carriers[tag, default: []].insert(id) }
+            }
+        }
+        return TagPickerModel(
+            ids: ids, carriers: carriers, use: tags, unsaved: services.unsavedText,
+            setTag: { [weak self] tag, on in
+                guard let self else { return TagChange(kept: [], problem: nil) }
+                return on ? await self.addTag(tag, to: ids) : await self.removeTag(tag, from: ids)
+            })
+    }
+
+    /// Adds a tag to `ids`, or to the targets, then reads the tags again.
+    ///
+    /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
+    @discardableResult
+    func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
+        let tag = TagName.cleaned(name)
+        guard !tag.isEmpty else { return TagChange(kept: [], problem: nil) }
+        if let problem = TagName.problem(with: tag) { return TagChange(kept: [], problem: Words.tagProblem(problem)) }
+        return await changeTag(.addTag(tag), on: ids ?? targets)
+    }
+
+    /// Takes a tag off `ids`, then reads the tags again.
+    @discardableResult
+    func removeTag(_ name: String, from ids: [String]) async -> TagChange {
+        await changeTag(.removeTag(name), on: ids)
+    }
+
+    private func changeTag(_ action: ItemAction, on ids: [String]) async -> TagChange {
+        guard !ids.isEmpty else { return TagChange(kept: [], problem: Words.nothingSelected) }
+        let result = await backend.apply(action, to: ids)
+        let failed = Set(result.failures.map(\.id))
+        let kept = ids.filter { !failed.contains($0) }
+        let problem = result.failures.first.map {
+            Words.failure($0.reason, count: result.failures.count, of: ids.count)
+        }
+        guard !kept.isEmpty else { return TagChange(kept: [], problem: problem) }
+        report(result, of: action, on: ids)
         await refreshTags()
-        return nil
+        return TagChange(kept: kept, problem: problem)
     }
 
     /// The model of a small sheet, with what saving it does.
     func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
         let save: @MainActor (String, String) async -> String?
         switch kind {
-        case .addTag: save = { [weak self] text, _ in await self?.addTag(text) }
         case .saveAsView: save = { [weak self] text, key in await self?.saveAsView(titled: text, key: key) }
         case .newCollection: save = { [weak self] text, _ in await self?.createCollection(titled: text) }
         case .renameCollection(let id, _, let version):

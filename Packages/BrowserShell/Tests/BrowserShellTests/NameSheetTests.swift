@@ -6,28 +6,19 @@ import Testing
 
 @MainActor
 struct NameSheetTests {
-    /// A model with one item selected and an Add Tag sheet open over it.
-    private func tagSheet(failing: Set<String> = []) -> (Rig, NameSheetModel) {
-        let rig = Rig(world: [.make("a"), .make("b")])
-        rig.backend.failing = failing
+    /// A model with a New Collection sheet open, whose saves fail where `failing` says.
+    private func collectionSheet(failing: Bool = false) -> (Rig, NameSheetModel) {
+        let rig = Rig(world: [.make("a")])
+        rig.backend.organiseRefusal = failing ? "No." : nil
         rig.model.sync()
-        rig.model.click(1, command: false, shift: false)
-        rig.model.perform(.addTag)
-        let sheet = rig.model.nameSheetModel(for: .addTag(count: 1))
+        rig.model.perform(.newCollection)
+        let sheet = rig.model.nameSheetModel(for: .newCollection)
         sheet.appear()
         return (rig, sheet)
     }
 
-    @Test func aCommandThatAddsATagOpensTheSheetForTheSelectedItems() {
-        let rig = Rig(world: [.make("a"), .make("b")])
-        rig.model.sync()
-        rig.model.selectAll()
-        rig.model.perform(.addTag)
-        #expect(rig.model.nameSheet == .addTag(count: 2))
-    }
-
     @Test func theMainButtonIsUnavailableUntilTheSheetHasWhatItNeeds() {
-        for kind in [NameSheetKind.addTag(count: 1), .saveAsView, .newCollection, .addWebAddress] {
+        for kind in [NameSheetKind.saveAsView, .newCollection, .addWebAddress] {
             #expect(!kind.accepts(""))
             #expect(!kind.accepts("  \n "))
         }
@@ -51,59 +42,36 @@ struct NameSheetTests {
         #expect(NameSheetKind.newCollection.problem(with: "anything") == nil)
     }
 
-    @Test func savingAddsTheTrimmedTagToTheSelectedItemOnlyAndClosesTheSheet() async {
-        let (rig, sheet) = tagSheet()
-        sheet.text = "  later \n"
-        #expect(sheet.canSubmit)
-        await sheet.submit()
-        #expect(rig.backend.applied.last?.0 == .addTag("later"))
-        #expect(rig.backend.applied.last?.1 == ["b"])
-        #expect(rig.model.nameSheet == nil)
-        #expect(rig.model.services.unsavedText.count == 0)
-        #expect(rig.model.notice?.text == "Tagged later.")
-    }
-
     @Test func cancellingKeepsNothingAndSavesNothing() async {
-        let (rig, sheet) = tagSheet()
-        sheet.text = "later"
+        let (rig, sheet) = collectionSheet()
+        sheet.text = "Reading"
         sheet.cancel()
         #expect(sheet.text.isEmpty)
-        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.backend.collectionsMade.isEmpty)
         #expect(rig.model.nameSheet == nil)
         #expect(rig.model.services.unsavedText.count == 0)
         let report = await rig.model.services.unsavedText.flushAll()
         #expect(report.canProceed)
-        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.backend.collectionsMade.isEmpty)
     }
 
     @Test func aFailedSaveKeepsTheTextAndSaysWhy() async {
-        let (rig, sheet) = tagSheet(failing: ["b"])
-        sheet.text = "later"
+        let (rig, sheet) = collectionSheet(failing: true)
+        sheet.text = "Reading"
         await sheet.submit()
-        #expect(sheet.text == "later")
+        #expect(sheet.text == "Reading")
         #expect(sheet.message == "No.")
         #expect(sheet.canSubmit)
         #expect(rig.model.services.unsavedText.count == 1)
-        #expect(rig.model.notice?.text == nil)
 
-        rig.backend.failing = []
+        rig.backend.organiseRefusal = nil
         await sheet.submit()
         #expect(sheet.message == nil)
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aSheetWithNothingSelectedSaysSoInsteadOfClosing() async {
-        let rig = Rig(world: [.make("a")])
-        rig.model.sync()
-        let sheet = rig.model.nameSheetModel(for: .addTag(count: 0))
-        sheet.text = "later"
-        await sheet.submit()
-        #expect(sheet.message == Words.nothingSelected)
-        #expect(sheet.text == "later")
-    }
-
     @Test func theSheetIsOnTheListOfUnsavedTextWhileItIsOpen() {
-        let (rig, sheet) = tagSheet()
+        let (rig, sheet) = collectionSheet()
         #expect(rig.model.services.unsavedText.count == 1)
         sheet.appear()
         #expect(rig.model.services.unsavedText.count == 1)
@@ -112,20 +80,20 @@ struct NameSheetTests {
     }
 
     @Test func aQuitSavesWhatTheSheetHoldsOrStopsWhenItCannot() async {
-        let (rig, sheet) = tagSheet()
+        let (rig, sheet) = collectionSheet()
         #expect(await rig.model.services.unsavedText.flushAll().canProceed)
-        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.backend.collectionsMade.isEmpty)
 
-        sheet.text = "later"
+        sheet.text = "Reading"
         #expect(await rig.model.services.unsavedText.flushAll().canProceed)
-        #expect(rig.backend.applied.last?.0 == .addTag("later"))
+        #expect(rig.backend.collectionsMade == ["Reading"])
         #expect(rig.model.nameSheet == nil)
 
-        let (failing, other) = tagSheet(failing: ["b"])
-        other.text = "later"
+        let (failing, other) = collectionSheet(failing: true)
+        other.text = "Reading"
         let report = await failing.model.services.unsavedText.flushAll()
         #expect(!report.canProceed)
-        #expect(other.text == "later")
+        #expect(other.text == "Reading")
     }
 
     @Test func aWebAddressThatIsNotOneStopsAQuit() async {

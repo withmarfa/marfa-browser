@@ -44,6 +44,7 @@ struct ShellWindow: View {
         .focusedSceneValue(\.shell, model)
         .sheet(isPresented: Bindable(model).commandListShown) { CommandListView(model: model) }
         .sheet(item: Bindable(model).nameSheet) { NameSheet(shell: model, kind: $0) }
+        .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
         .sheet(item: Bindable(model).changeTypeTarget) { ChangeTypeSheet(shell: model, target: $0) }
         .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
             DeleteProgressSheet(model: model)

@@ -10,6 +10,36 @@ enum StatusRows {
         static let open = "open"
         static let copy = "copy"
         static let again = "again"
+        static let tryAgain = "try-again"
+        static let copyValue = "copy-value"
+        static let discard = "discard"
+    }
+
+    /// The start of the ID of a row that stands for a change set aside, apart from the copy's own IDs.
+    static let setAsidePrefix = "set-aside:"
+
+    /// The changes set aside, as rows among those Marfa did not take: the property and its item, why it was not kept,
+    /// and Try Again, Copy Value, Discard and Open Item.
+    @MainActor static func setAside(_ changes: SetAsideChanges, names: TypeNames) -> [RefusedChange] {
+        changes.items.map { item in
+            RefusedChange(
+                id: setAsidePrefix + item.id.uuidString,
+                name: Words.propertyOfItem(item.draft.label, item.draft.itemName), reason: item.problem,
+                icon: item.draft.itemType.flatMap { names.entry($0)?.icon },
+                family: item.draft.itemType.map { names.family($0) } ?? .of(type: ""),
+                actions: [
+                    RefusedAction(id: Choice.tryAgain, title: DesignWords.tryAgain.string),
+                    RefusedAction(id: Choice.copyValue, title: Words.copyValue),
+                    RefusedAction(id: Choice.discard, title: Words.discard),
+                    RefusedAction(id: Choice.open, title: Words.openItem),
+                ])
+        }
+    }
+
+    /// The change set aside that a row stands for, or `nil` for a row of the copy's.
+    static func setAsideID(of rowID: String) -> UUID? {
+        guard rowID.hasPrefix(setAsidePrefix) else { return nil }
+        return UUID(uuidString: String(rowID.dropFirst(setAsidePrefix.count)))
     }
 
     /// The item's name, or Untitled where it has none or the copy does not hold it.
@@ -72,8 +102,9 @@ enum StatusRows {
             self.waiting = waiting
         }
 
-        init(_ held: [HeldChange]) {
-            refused = held.count { $0.standing == .refused }
+        /// The tally of the held changes and of `setAside` changes set aside, which count as not taken.
+        init(_ held: [HeldChange], setAside: Int = 0) {
+            refused = held.count { $0.standing == .refused } + setAside
             waiting = held.count { $0.standing == .waiting }
         }
 
@@ -86,8 +117,8 @@ enum StatusRows {
     static let patience: TimeInterval = 5
 
     /// Whether the bar shows the button: the link is not fine, a change was refused, or one has waited long enough.
-    static func showsButton(status: SyncStatus?, held: [HeldChange], now: Date) -> Bool {
-        if status != nil { return true }
+    static func showsButton(status: SyncStatus?, held: [HeldChange], now: Date, setAside: Int = 0) -> Bool {
+        if status != nil || setAside > 0 { return true }
         return held.contains { change in
             switch change.standing {
             case .refused: true
@@ -106,9 +137,9 @@ enum StatusRows {
     }
 
     /// The words on the bar's button: the link's state, else what is refused, else what waits.
-    static func barName(status: SyncStatus?, held: [HeldChange]) -> Text {
+    static func barName(status: SyncStatus?, held: [HeldChange], setAside: Int = 0) -> Text {
         if let status { return status.name }
-        let tally = Tally(held)
+        let tally = Tally(held, setAside: setAside)
         if tally.refused > 0 { return Text(DesignWords.changesNotAccepted(tally.refused)) }
         return Text(DesignWords.changesWaiting(tally.waiting))
     }
@@ -116,8 +147,8 @@ enum StatusRows {
     /// Whether the button wears the warning mark, for a link that is down or a change Marfa refused.
     ///
     /// The first catch-up runs with the link up, so it is no warning of its own, but a refused change still is.
-    static func barShowsWarning(status: SyncStatus?, held: [HeldChange]) -> Bool {
+    static func barShowsWarning(status: SyncStatus?, held: [HeldChange], setAside: Int = 0) -> Bool {
         if let status, status != .catchingUp { return true }
-        return held.contains { $0.standing == .refused }
+        return setAside > 0 || held.contains { $0.standing == .refused }
     }
 }
