@@ -54,13 +54,13 @@ public struct OwnerPermissions: Sendable, Hashable {
     /// Whether the sign-in is known to lack something the app asks for.
     public var isShort: Bool { !missing.isEmpty || !missingScopes.isEmpty }
 
-    /// What the person is told when the sign-in holds less than the app asks for, or `nil` when nothing is known to be
-    /// missing.
-    public var words: String? {
-        guard isShort else { return nil }
+    /// What the sign-in is known not to allow, each as a person reads it, such as "managing backups".
+    ///
+    /// Empty when nothing is known to be missing.
+    public var notAllowed: [String] {
         var lacks = missing.map(Self.name(of:))
         if !missingScopes.isEmpty { lacks.append(Words.permissionSomeItems.string) }
-        return Words.permissionNotAllowed(lacks.joined(separator: ", "))
+        return lacks
     }
 
     /// The permission as a person reads it.

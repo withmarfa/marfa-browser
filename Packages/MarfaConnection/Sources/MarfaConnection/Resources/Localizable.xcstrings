@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "account.noMarfa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa isn’t open."
+          }
+        }
+      }
+    },
     "address.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -140,6 +151,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type"
+          }
+        }
+      }
+    },
+    "choice.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
@@ -657,6 +679,39 @@
         }
       }
     },
+    "held.stayMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They stay on this Mac and send when you sign in to %@ again."
+          }
+        }
+      }
+    },
+    "held.stayOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It stays on this Mac and sends when you sign in to %@ again."
+          }
+        }
+      }
+    },
+    "held.thisMarfa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this Marfa"
+          }
+        }
+      }
+    },
     "held.titleNotSent": {
       "extractionState": "manual",
       "localizations": {
@@ -675,6 +730,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some changes reached your Marfa"
+          }
+        }
+      }
+    },
+    "held.titleWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sign out with one change waiting to send?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sign out with %lld changes waiting to send?"
+                }
+              }
+            }
           }
         }
       }
@@ -907,17 +985,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "making keys"
-          }
-        }
-      }
-    },
-    "permission.notAllowed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This sign-in does not allow %@. The pages that need it will not work until you sign in again and allow it."
           }
         }
       }

@@ -169,8 +169,12 @@ struct SignOutTests {
         #expect(question.writes.count == 1)
         #expect(question.writes.first?.itemID == "a")
         #expect(question.writes.first?.standing == .waiting)
-        #expect(question.choices == [.sendFirst, .keepCopy, .stay])
-        #expect(question.message.contains("not reached your Marfa yet"))
+        #expect(question.isWaitingOnly)
+        #expect(question.choices == [.signOut, .sendFirst, .stay])
+        #expect(question.title == "Sign out with one change waiting to send?")
+        #expect(question.message == "It stays on this Mac and sends when you sign in to marfa.example.com again.")
+        #expect(question.title(of: .stay) == "Cancel")
+        #expect(question.decision(for: .signOut) == .keepStore)
         #expect(isOpen(connection))
     }
 
@@ -379,7 +383,9 @@ struct SignOutTests {
         #expect(question.writes.first?.standing == .waitingForSignIn)
         #expect(question.willSend.count == 1)
         #expect(question.neverSends.isEmpty)
-        #expect(question.choices == [.keepCopy, .stay])
+        #expect(question.isWaitingOnly, "A write that sends after the next sign-in loses nothing by signing out.")
+        #expect(question.choices == [.signOut, .stay])
+        #expect(question.decision(for: .signOut) == .keepStore)
     }
 
     @Test func discardingTakesOutOnlyWhatWillNeverBeSentAndKeepsTheRest() async throws {
@@ -582,6 +588,42 @@ struct SignOutTests {
                 + "before this Mac could discard it.")
         #expect(question.choices == [.signOut, .stay])
         #expect(question.decision(for: .signOut) == .keepStore)
+    }
+
+    @Test func changesOnlyWaitingAskTheShortQuestion() {
+        let waiting = SignOutQuestion(
+            writes: [
+                HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
+                HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .waitingForSignIn),
+                HeldWrite(id: "w3", itemID: "c", kind: .updateItem, standing: .waiting),
+            ], host: "mira.marfa.so")
+        #expect(waiting.isWaitingOnly)
+        #expect(waiting.title == "Sign out with 3 changes waiting to send?")
+        #expect(waiting.message == "They stay on this Mac and send when you sign in to mira.marfa.so again.")
+        #expect(waiting.choices == [.signOut, .sendFirst, .stay])
+        #expect(waiting.choices.map(waiting.title(of:)) == ["Sign Out", "Send Now", "Cancel"])
+        #expect(waiting.decision(for: .signOut) == .keepStore)
+        #expect(waiting.decision(for: .stay) == .cancel)
+
+        let forSignIn = SignOutQuestion(writes: [
+            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waitingForSignIn)
+        ])
+        #expect(forSignIn.choices == [.signOut, .stay])
+        #expect(forSignIn.message == "It stays on this Mac and sends when you sign in to this Marfa again.")
+    }
+
+    @Test func aChangeThatWillNotSendAsksTheFullQuestion() {
+        let mixed = SignOutQuestion(writes: [
+            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
+            HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
+        ])
+        #expect(!mixed.isWaitingOnly)
+        #expect(mixed.title == "Some changes have not been sent")
+        #expect(mixed.title(of: .stay) == "Stay Signed In")
+        let retried = SignOutQuestion(
+            writes: [HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting)], retry: .changed)
+        #expect(!retried.isWaitingOnly)
+        #expect(retried.choices == [.sendFirst, .keepCopy, .stay])
     }
 
     @Test func eachChoiceIsTheDriversDecision() {
@@ -939,7 +981,7 @@ struct PermissionsTests {
             to: loopback, service: service, scopes: OwnerAccess.scopes + OwnerAccess.permissions.map(\.rawValue))
         let permissions = OwnerPermissions(credential: credential)
         #expect(!permissions.isShort)
-        #expect(permissions.words == nil)
+        #expect(permissions.notAllowed.isEmpty)
         #expect(permissions.grants(.keysManage) == true)
     }
 
@@ -952,15 +994,14 @@ struct PermissionsTests {
         #expect(permissions.grants(.backupsManage) == false)
         #expect(permissions.grants(.keysManage) == true)
         #expect(permissions.missing == [.backupsManage])
-        #expect(permissions.words?.contains("managing backups") == true)
-        #expect(permissions.words?.contains("sign in again") == true)
+        #expect(permissions.notAllowed == ["managing backups"])
     }
 
     @Test func aKeyDoesNotSayWhatItHolds() {
         let permissions = OwnerPermissions.unknown
         #expect(permissions.grants(.keysManage) == nil)
         #expect(!permissions.isShort)
-        #expect(permissions.words == nil)
+        #expect(permissions.notAllowed.isEmpty)
     }
 
     @Test func aConnectionKnowsWhatItsKeptSignInHolds() async throws {

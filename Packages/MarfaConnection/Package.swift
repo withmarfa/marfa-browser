@@ -16,7 +16,8 @@ let package = Package(
         .target(
             name: "MarfaConnection",
             dependencies: [
-                .product(name: "Marfa", package: "marfa-swift"), .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "Marfa", package: "marfa-swift"), .product(name: "MarfaAPI", package: "marfa-swift"),
+                .product(name: "BrowserCore", package: "BrowserCore"),
             ],
             resources: [.process("Resources")],
             swiftSettings: [

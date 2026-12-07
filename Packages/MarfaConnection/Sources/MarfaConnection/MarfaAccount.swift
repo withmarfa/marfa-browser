@@ -1,0 +1,179 @@
+import AuthenticationServices
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaAPI
+import Observation
+import SwiftUI
+
+/// Answers the Account settings from the connection, the open copy and its Marfa.
+///
+/// Every value comes from the package: the address and the release from the connection, the reach and the unsent
+/// count from the copy's sync, the sizes from the copy's file cache, and the username and a key's permissions from the
+/// Marfa. An export is the Marfa's own archive, which the package writes.
+@MainActor
+@Observable
+public final class MarfaAccount: AccountControl {
+    /// The calls that reach the Marfa itself, which a test replaces.
+    public struct Calls: Sendable {
+        /// The owner's username, or `nil` when the sign-in cannot read it.
+        public var username: @Sendable (Server) async throws -> String?
+        /// The wire names of the permissions the key in use holds.
+        public var keyPermissions: @Sendable (Server) async throws -> [String]
+        /// Writes everything the Marfa holds to the file, moving it into place once whole.
+        public var export: @Sendable (Server, URL) async throws -> Void
+
+        public init(
+            username: @escaping @Sendable (Server) async throws -> String?,
+            keyPermissions: @escaping @Sendable (Server) async throws -> [String],
+            export: @escaping @Sendable (Server, URL) async throws -> Void
+        ) {
+            self.username = username
+            self.keyPermissions = keyPermissions
+            self.export = export
+        }
+
+        public static let live = Calls(
+            username: { try await $0.ownerProfile().username },
+            keyPermissions: { try await $0.currentKey().permissions.map(\.rawValue) },
+            export: { server, destination in
+                _ = try await server.exportArchive(to: destination, filter: ArchiveFilter(state: .any))
+            })
+    }
+
+    /// What the Marfa said about the sign-in at one address.
+    private struct Asked {
+        let address: URL
+        var username: String?
+        var keyHolds: Set<String>?
+    }
+
+    private let connection: @MainActor () -> Connection?
+    private let sync: @MainActor () -> SyncStatus?
+    private let signingOut: @MainActor () async -> Void
+    private let calls: Calls
+    private var asked: Asked?
+
+    /// - Parameters:
+    ///   - connection: The connection the app shows now, if any.
+    ///   - sync: The sync status of the open copy, if any.
+    ///   - signOut: The app's own sign-out, which asks about unsent changes first.
+    public init(
+        connection: @escaping @MainActor () -> Connection?, sync: @escaping @MainActor () -> SyncStatus?,
+        signOut: @escaping @MainActor () async -> Void, calls: Calls = .live
+    ) {
+        self.connection = connection
+        self.sync = sync
+        signingOut = signOut
+        self.calls = calls
+    }
+
+    public var account: AccountState? {
+        guard let connection = connection(), let opened = connection.opened else { return nil }
+        let address = opened.instance.address
+        let known = asked?.address == address ? asked : nil
+        return AccountState(
+            host: address.host() ?? address.absoluteString, username: known?.username, version: connection.version,
+            reach: sync().map { Self.reach($0.connection) } ?? .connecting,
+            permissions: permissions(of: connection, keyHolds: known?.keyHolds),
+            unsent: sync()?.counts.unsent ?? 0)
+    }
+
+    public func refresh() async {
+        guard let connection = connection(), let address = connection.opened?.instance.address,
+            let server = connection.server, account?.reach == .reachable
+        else { return }
+        if asked?.address != address { asked = Asked(address: address) }
+        if let username = try? await calls.username(server), asked?.address == address {
+            asked?.username = username
+        }
+        guard connection.usesKey else { return }
+        if let held = try? await calls.keyPermissions(server), asked?.address == address {
+            asked?.keyHolds = Set(held)
+        }
+    }
+
+    public func measureFiles() async throws(AccountFailure) -> FileSizes {
+        guard let copy = connection()?.opened?.copy else { return .unmeasured }
+        let cache: FileCache
+        do {
+            cache = try await copy.blobs.cache()
+        } catch {
+            throw AccountFailure(reason: Connection.reason(for: error))
+        }
+        if cache.held == nil, let reason = cache.heldUnreadable { throw AccountFailure(reason: reason) }
+        return Self.sizes(of: cache)
+    }
+
+    public func clearOpenedFiles() async throws(AccountFailure) -> Int64 {
+        guard let copy = connection()?.opened?.copy else { return 0 }
+        do {
+            return Int64(clamping: try await copy.blobs.removeFetchedFiles())
+        } catch {
+            throw AccountFailure(reason: Connection.reason(for: error))
+        }
+    }
+
+    public func signOut() async {
+        await signingOut()
+    }
+
+    public func allowMore(using session: WebAuthenticationSession) async throws(AccountFailure) {
+        guard let connection = connection() else { return }
+        do {
+            try await connection.allowMore(using: session)
+        } catch {
+            throw AccountFailure(reason: Connection.reason(for: error))
+        }
+    }
+
+    public func exportEverything(to destination: URL) async throws(AccountFailure) {
+        guard let server = connection()?.server else {
+            throw AccountFailure(reason: Words.accountNoMarfa.string)
+        }
+        do {
+            try await calls.export(server, destination)
+        } catch {
+            throw AccountFailure(reason: Connection.reason(for: error))
+        }
+    }
+
+    /// How a copy that follows its Marfa, or is filling from it, stands for the account.
+    static func reach(_ connection: CopyConnection) -> AccountReach {
+        switch connection {
+        case .following, .needsHydration: .reachable
+        case .connecting: .connecting
+        case .local, .offline, .stopped, .keyRefused, .closed: .unreachable
+        }
+    }
+
+    /// The attachments and the opened files in `cache`.
+    ///
+    /// The cache's `held` counts every file it keeps, attachments and part-fetched files among them, so the opened
+    /// files are what is left once those are taken away. Files waiting to be sent are still among them.
+    static func sizes(of cache: FileCache) -> FileSizes {
+        guard let attachments = cache.attachments else {
+            return FileSizes(attachments: nil, opened: nil)
+        }
+        let kept = attachments.heldBytes + attachments.partialBytes
+        let opened = cache.held.map { $0 > kept ? $0 - kept : 0 }
+        return FileSizes(
+            attachments: Int64(clamping: attachments.heldBytes), opened: opened.map { Int64(clamping: $0) })
+    }
+
+    private func permissions(of connection: Connection, keyHolds: Set<String>?) -> AccountPermissions? {
+        let total = OwnerAccess.permissions.count
+        if connection.usesKey {
+            guard let keyHolds else { return nil }
+            let missing = OwnerAccess.permissions.filter { !keyHolds.contains($0.rawValue) }
+            return AccountPermissions(
+                held: total - missing.count, total: total, notAllowed: missing.map(OwnerPermissions.name(of:)),
+                holder: .key)
+        }
+        let permissions = connection.permissions
+        guard permissions.held != nil else { return nil }
+        return AccountPermissions(
+            held: total - permissions.missing.count, total: total, notAllowed: permissions.notAllowed,
+            holder: .signIn)
+    }
+}

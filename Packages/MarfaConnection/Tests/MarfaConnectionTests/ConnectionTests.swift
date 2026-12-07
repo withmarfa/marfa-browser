@@ -98,6 +98,13 @@ private final class HeldBudgets: Sendable {
     }
 }
 
+/// How many times a stand-in was called.
+private final class Counter: Sendable {
+    private let calls = Mutex(0)
+    var count: Int { calls.withLock { $0 } }
+    func add() { calls.withLock { $0 += 1 } }
+}
+
 private let firstInstance = "0b8a1c2e-5d3f-4a6b-9c7d-1e2f3a4b5c6d"
 private let address = URL(string: "https://marfa.example.com")!
 
@@ -324,6 +331,33 @@ struct OpeningOfflineTests {
         await connection.close()
     }
 
+    @Test func anAutomaticFileCacheLimitLetsTheCopySizeItsOwnBudget() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services(),
+            fileCacheLimit: .automatic)
+        await connection.open()
+        #expect(calls.budgetsSet == [.default])
+        await connection.close()
+    }
+
+    @Test func theMarfasReleaseIsKnownOnceItAnswers() async throws {
+        let stores = temporaryRoot()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores, services: Calls().services())
+        #expect(connection.version == nil)
+        await connection.open()
+        #expect(connection.version == "0.0.1")
+        #expect(connection.usesKey)
+        await connection.close()
+
+        let again = Connection(address: address, method: .key("a-key"), stores: stores, services: Calls().services())
+        await again.open()
+        await again.settled()
+        #expect(again.version == "0.0.1")
+        await again.close()
+    }
+
     @Test func withoutAFileCacheLimitTheCopyKeepsItsOwnBudget() async throws {
         let calls = Calls()
         let connection = Connection(
@@ -489,6 +523,94 @@ struct SigningInTests {
         guard case .open = connection.state else {
             Issue.record("The connection is \(connection.state), not open.")
             return
+        }
+        await connection.close()
+    }
+
+    private func allowingConnection(
+        keychain: MemoryKeychain, used: Counter, useFailure: (any Error)? = nil
+    ) -> Connection {
+        let client = Authorization.Client.owner(
+            name: "Test", redirect: AppKeychain.redirect(bundleIdentifier: Self.service))
+        var services = Calls().services()
+        services.useServer = { _, _ in
+            if let useFailure { throw useFailure }
+            used.add()
+        }
+        return Connection(
+            address: Self.loopback, method: .browser(client, keychain: keychain.keychain, service: Self.service),
+            stores: temporaryRoot(), services: services)
+    }
+
+    @Test func allowingMoreGivesTheOpenCopyTheNewSignInAndKeepsItOpen() async throws {
+        let keychain = MemoryKeychain()
+        let fewer = OwnerAccess.permissions.filter { $0 != .backupsManage && $0 != .webhooksManage }
+        _ = try keychain.signIn(
+            to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes + fewer.map(\.rawValue))
+        let used = Counter()
+        let connection = allowingConnection(keychain: keychain, used: used)
+        await connection.open()
+        let driver = try #require(connection.opened?.driver)
+        #expect(connection.permissions.missing == [.backupsManage, .webhooksManage])
+
+        try await connection.allowMore { _ in
+            try keychain.signIn(
+                to: Self.loopback, service: Self.service,
+                scopes: OwnerAccess.scopes + OwnerAccess.permissions.map(\.rawValue))
+        }
+
+        #expect(used.count == 1)
+        #expect(connection.opened?.driver === driver)
+        #expect(connection.permissions.missing.isEmpty)
+        #expect(connection.server != nil)
+        await connection.close()
+    }
+
+    @Test func allowingMoreThatTheBrowserCancelsChangesNothing() async throws {
+        let keychain = MemoryKeychain()
+        _ = try keychain.signIn(to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes)
+        let used = Counter()
+        let connection = allowingConnection(keychain: keychain, used: used)
+        await connection.open()
+        let before = connection.permissions
+
+        try await connection.allowMore { _ in throw SignInError.canceled }
+
+        #expect(used.count == 0)
+        #expect(connection.permissions == before)
+        #expect(connection.opened != nil)
+        await connection.close()
+    }
+
+    @Test func allowingMoreThatTheCopyRefusesSaysWhyAndKeepsTheCopyOpen() async throws {
+        let keychain = MemoryKeychain()
+        _ = try keychain.signIn(to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes)
+        let connection = allowingConnection(
+            keychain: keychain, used: Counter(), useFailure: MarfaError.closed(message: "gone"))
+        await connection.open()
+        let before = connection.permissions
+
+        await #expect(throws: MarfaError.self) {
+            try await connection.allowMore { _ in
+                try keychain.signIn(
+                    to: Self.loopback, service: Self.service,
+                    scopes: OwnerAccess.scopes + OwnerAccess.permissions.map(\.rawValue))
+            }
+        }
+
+        #expect(connection.permissions == before)
+        #expect(connection.opened != nil)
+        await connection.close()
+    }
+
+    @Test func aKeyHasNothingToAllow() async throws {
+        let calls = Calls()
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: temporaryRoot(), services: calls.services())
+        await connection.open()
+        try await connection.allowMore { _ in
+            Issue.record("A key connection asked the browser.")
+            throw SignInError.canceled
         }
         await connection.close()
     }
