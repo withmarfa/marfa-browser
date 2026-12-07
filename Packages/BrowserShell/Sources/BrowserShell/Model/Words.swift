@@ -11,9 +11,8 @@ enum Words {
     static var library: String { String(localized: "Library", bundle: .module) }
     static var feed: String { String(localized: "Feed", bundle: .module) }
     static var bin: String { String(localized: "Bin", bundle: .module) }
-    static var types: String { String(localized: "Types", bundle: .module) }
-    static var views: String { String(localized: "Views", bundle: .module) }
     static var tags: String { String(localized: "Tags", bundle: .module) }
+    static var otherTypes: String { String(localized: "Other", bundle: .module) }
     static var places: String { String(localized: "Places", bundle: .module) }
     static var items: String { String(localized: "Items", bundle: .module) }
     static var item: String { String(localized: "Item", bundle: .module) }

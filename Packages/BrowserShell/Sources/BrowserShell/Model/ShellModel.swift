@@ -37,6 +37,8 @@ public final class ShellModel {
     let cardPictures = CardPictures()
     /// The counts on the type tabs.
     let typeCounts = TypeCountModel()
+    /// The count of each type among all the Marfa's items, for the sidebar and the New menu.
+    let sidebarCounts = TypeCountModel()
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
     /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
@@ -71,6 +73,8 @@ public final class ShellModel {
 
     // Home.
     private(set) var favourites: (any ItemListing)?
+    /// The collections, for the sidebar.
+    private(set) var collections: (any ItemListing)?
     /// The newest items of the Library, for Home's cards.
     private(set) var homeLibrary: (any ItemListing)?
     /// The newest items of the Feed, for Home's list.
@@ -190,6 +194,9 @@ public final class ShellModel {
         favourites = PlaceQuery.query(for: .tag(Self.favouriteTag), narrowing: ListNarrowing()).map {
             services.listings.listing(for: $0)
         }
+        collections = PlaceQuery.query(for: .type(BarPlace.collectionType), narrowing: ListNarrowing()).map {
+            services.listings.listing(for: $0)
+        }
     }
 
     /// The tag that makes an item a favourite.
@@ -288,6 +295,15 @@ public final class ShellModel {
         } else {
             listing = services.listings.listing(for: query)
         }
+    }
+
+    /// Reads the count of each type among all items, after a short wait so a run of changes asks once.
+    func readSidebarCounts() async {
+        guard var query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) else { return }
+        query.sort = nil
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        await sidebarCounts.load(query, from: backend)
     }
 
     /// The query the type tabs count: the list shown with no type chosen, so each tab counts what it would list.

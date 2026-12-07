@@ -837,6 +837,17 @@
         }
       }
     },
+    "Other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
     "Place" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1464,17 +1475,6 @@
         }
       }
     },
-    "Types" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Types"
-          }
-        }
-      }
-    },
     "Unarchive" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1581,17 +1581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View"
-          }
-        }
-      }
-    },
-    "Views" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Views"
           }
         }
       }
