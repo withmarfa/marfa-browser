@@ -1138,6 +1138,9 @@ public final class EditorSession {
             }
         case .notHereYet:
             if !opened { phase = .notHereYet }
+        case .unavailable(let reason):
+            // An open item keeps its text and goes on saving; only one not open yet says why it can't be read.
+            if !opened { phase = .unavailable(reason) }
         case .gone:
             phase = .gone
             // An item that was never open has no text to keep, and shows that it was not found.

@@ -102,6 +102,40 @@ struct EditorSessionDataLayerTests {
         #expect(editor.phase == .unavailable("The connection dropped."))
     }
 
+    @Test func anItemTheCopyCannotReadSaysWhyAndOpensOnceItCan() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = ReportingDocument(
+            FakeDocument(item()), presence: .unavailable(reason: "The store can’t be read."),
+            readError: FakeDocument.Failure())
+        let editor = session(document, rescue: scratch.rescue)
+
+        await editor.start()
+
+        #expect(await eventually { editor.phase == .unavailable("The store can’t be read.") })
+        document.readError = nil
+        document.report(.here)
+        #expect(await eventually { editor.phase == .ready })
+        #expect(editor.title == "Plan")
+    }
+
+    @Test func anOpenItemTheCopyCannotReadForAMomentKeepsItsText() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = ReportingDocument(FakeDocument(item()))
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        #expect(await eventually { editor.phase == .ready })
+        editor.title = "Plan, typed"
+
+        document.report(.unavailable(reason: "The store can’t be read."))
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(editor.phase == .ready)
+        #expect(editor.title == "Plan, typed")
+        #expect(editor.notices.isEmpty)
+    }
+
     @Test func aSaveWhoseAnswerGivesNoVersionOfItsOwnBasesTheNextOnTheVersionItMade() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
