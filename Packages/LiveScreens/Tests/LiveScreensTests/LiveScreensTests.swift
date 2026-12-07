@@ -37,7 +37,7 @@ import Testing
                 environment.variables, stores: StoreLocation(root: environment.store)))
         await connection.open()
         let opened = try #require(connection.opened, "the copy did not open")
-        let data = MarfaData(copy: opened.copy, server: connection.server)
+        let data = MarfaData(copy: opened.copy, keeper: opened.driver, server: connection.server)
         let backend = MarfaShellBackend(instanceID: opened.instance.id, address: opened.instance.address, data: data)
         note("opened the copy in \(started.duration(to: .now))")
 

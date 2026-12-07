@@ -28,8 +28,8 @@ public final class Connection {
         case needsSignIn
         /// Signing in, or opening the copy.
         case connecting
-        /// The copy is open.
-        case open(Instance, WorkingCopy)
+        /// The copy is open, and the driver keeps it in step with the Marfa.
+        case open(Instance, CopyDriver)
         /// The attempt failed; the text says why, for the person to read.
         case failed(String)
     }
@@ -38,27 +38,23 @@ public final class Connection {
     public struct Services: Sendable {
         public var describe: @Sendable (Server) async throws -> InstanceDescription
         public var openCopy: @Sendable (_ store: URL, _ server: Server) async throws -> WorkingCopy
-        /// What sends the writes of a copy.
-        public var keeper: @Sendable (WorkingCopy) -> any CopyKeeping
         /// Sets the budget of the copy's cache of fetched files.
         public var setBudget: @Sendable (WorkingCopy, FileBudget) async throws -> Void
-        /// The copy's queue, as a sign-out reads and empties it.
-        public var queue: @Sendable (WorkingCopy) -> any QueueEditing
+        /// Ends a sign-in at the Marfa and in the keychain.
+        public var endSignIn: @Sendable (Authorization) async throws -> Void
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
             openCopy: @escaping @Sendable (URL, Server) async throws -> WorkingCopy,
-            keeper: @escaping @Sendable (WorkingCopy) -> any CopyKeeping = { PackageCopyKeeper(copy: $0) },
             setBudget: @escaping @Sendable (WorkingCopy, FileBudget) async throws -> Void = { copy, budget in
                 _ = try await copy.blobs.setBudget(budget)
             },
-            queue: @escaping @Sendable (WorkingCopy) -> any QueueEditing = { $0.queue }
+            endSignIn: @escaping @Sendable (Authorization) async throws -> Void = { _ = try await $0.signOut() }
         ) {
             self.describe = describe
             self.openCopy = openCopy
-            self.keeper = keeper
             self.setBudget = setBudget
-            self.queue = queue
+            self.endSignIn = endSignIn
         }
 
         public static let live = Services(
@@ -68,11 +64,12 @@ public final class Connection {
 
     public let address: URL
     public private(set) var state: State = .idle
-    /// The Marfa and the copy that are open, or `nil` while none is.
+    /// The Marfa that is open, its copy, and the driver that keeps the copy in step and takes every write, or `nil`
+    /// while none is.
     ///
     /// It reads ``state``, so a view that reads it draws again when the copy opens, closes or is replaced.
-    public var opened: (instance: Instance, copy: WorkingCopy)? {
-        if case .open(let instance, let copy) = state { (instance, copy) } else { nil }
+    public var opened: (instance: Instance, copy: WorkingCopy, driver: CopyDriver)? {
+        if case .open(let instance, let driver) = state { (instance, driver.copy, driver) } else { nil }
     }
     /// The server the open copy talks to, for the calls that need the Marfa itself, such as an owner's pages. `nil`
     /// while no copy is open.
@@ -165,149 +162,109 @@ public final class Connection {
 
     /// Ends the sign-in, so the person has to sign in again, and drops no text or write without telling the person.
     ///
-    /// It asks every text field to save, then reads the writes the Marfa has not taken and, if there are any it has not
-    /// asked about, asks `decide` what to do: send them, keep them in the copy, discard what
-    /// ``SignOutQuestion/discards`` names, or stay signed in. After a send it reads the queue again and asks again about
-    /// any write the person was not told would stay as it now stands. After a discard it reads the queue again before
-    /// any text field saves, and asks again when a write is left that the person was not told would stay as it now
-    /// stands, or when the queue holds the Marfa's answer to a write the person chose to discard. It saves the text
-    /// fields once more just before it closes the copy, so text typed while the person chose is kept. A field that
-    /// cannot keep its text stops the sign-out.
+    /// The copy's driver runs the sign-out. Each round asks every text field to save, then reads the writes the Marfa
+    /// has not taken and, if there are any the person has not answered for as they now stand, asks `decide` what to do:
+    /// send them, keep them in the copy, discard what ``SignOutQuestion/discards`` names, or stay signed in. After a
+    /// send it asks again about what is left. After Keep on This Mac or a discard it runs one more round, and asks again
+    /// when a write stands differently from what the person was told, or when the Marfa took a write the person chose to
+    /// discard. A field that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy
+    /// stays open and its driver goes on sending.
     ///
-    /// After Keep on This Mac or a discard it also reads the queue again, and asks again when the Marfa took a write
-    /// the person chose to keep while they chose, such as one a send the browser window started carried.
-    ///
-    /// What the person is told is what the queue holds at that read. The copy can send a write that a discard freed,
-    /// such as one that waited on a create whose earlier send reached the Marfa, before that read. A write the Marfa
-    /// took is told about only while the queue still holds its answer: a document that saved the write clears the
-    /// answer once it sees it, and the write then counts as discarded, or is not mentioned if the person chose to keep
-    /// it. A write that a send already under way carries after the last read, up to the moment the copy closes, is
-    /// still counted in ``SignOutResult/signedOut(kept:discarded:)``'s `kept`, although the Marfa has it.
+    /// Then the copy closes, the connection stops saying a copy is open, and the sign-in ends. The copy's store stays on
+    /// this Mac with what is left in it, which goes after the next sign-in to this Marfa.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
-    ///   - decide: Called with the writes the Marfa has not taken, and again with those left after a send, a discard, or
-    ///     a keep the Marfa took a write of.
+    ///   - decide: Called with the writes the Marfa has not taken, and again whenever what is left needs telling.
     public func signOut(
-        flushing text: UnsavedText, deciding decide: @MainActor (_ question: SignOutQuestion) async -> UnsentChoice
+        flushing text: UnsavedText,
+        deciding decide: @MainActor @Sendable (_ question: SignOutQuestion) async -> UnsentChoice
     ) async -> SignOutResult {
-        var leftInCopy = 0
-        var discarded = 0
-        /// The writes the person agreed to leave in the copy, each as it stood when they agreed.
-        var agreed: [String: HeldWrite.Standing] = [:]
-        reading: while true {
+        guard case .open(let instance, let driver) = state else {
             let report = await text.flushAll()
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
-            guard case .open(_, let copy) = state else { break }
-            let queue = services.queue(copy)
-            do {
-                let unsent = HeldWrite.unsent(in: try await queue.all())
-                leftInCopy = unsent.count
-                guard unsent.contains(where: { agreed[$0.id] != $0.standing }) else { break }
-                var question = SignOutQuestion(writes: unsent)
-                while true {
-                    switch await decide(question) {
-                    case .stay:
-                        return .stayedSignedIn(.chose)
-                    case .sendFirst:
-                        await services.keeper(copy).sendWrites()
-                        continue reading
-                    case .keepCopy, .signOut:
-                        agreed = Self.standings(of: question.writes)
-                        let after = try await queue.all()
-                        let sentWhileKept = Self.taken(of: question.writes, in: after)
-                        guard sentWhileKept > 0 else { continue reading }
-                        question = SignOutQuestion(writes: HeldWrite.unsent(in: after), sentWhileKept: sentWhileKept)
-                    case .discard:
-                        let taking = question.discards
-                        let taken = try await Self.discard(taking, in: queue)
-                        discarded += taken
-                        let after = try await queue.all()
-                        let left = HeldWrite.unsent(in: after)
-                        let takingIDs = Set(taking.map(\.id))
-                        let kept = question.writes.filter { !takingIDs.contains($0.id) }
-                        agreed = Self.standings(of: kept)
-                        let sentInstead = Self.taken(of: taking, in: after)
-                        let sentWhileKept = Self.taken(of: kept, in: after)
-                        guard
-                            taken == 0 || sentInstead > 0 || sentWhileKept > 0
-                                || left.contains(where: { agreed[$0.id] != $0.standing })
-                        else { continue reading }
-                        question = SignOutQuestion(
-                            writes: left, retry: taken == 0 ? .nothingDiscarded : .changed, sentInstead: sentInstead,
-                            sentWhileKept: sentWhileKept)
-                    }
-                }
-            } catch {
-                return .stayedSignedIn(.failed(Self.reason(for: error)))
-            }
+            return await endSignIn(kept: 0, discarded: 0)
         }
-        await closeCopy()
+        let store: URL
+        do {
+            store = try stores.store(forInstance: instance.id)
+        } catch {
+            return .stayedSignedIn(.failed(Self.reason(for: error)))
+        }
+        let result: CopyDriver.SignOutResult
+        do {
+            // The sign-in ends here, not in the driver, so the copy it closed is not shown as open meanwhile.
+            result = try await driver.signOut(
+                store: store, using: nil, removingStore: false,
+                savingTextWith: { @MainActor in
+                    let report = await text.flushAll()
+                    guard report.canProceed else { throw TextNotKept(report: report) }
+                },
+                deciding: { question in
+                    let asked = SignOutQuestion(question)
+                    return asked.decision(for: await decide(asked))
+                })
+        } catch let error as TextNotKept {
+            return .stayedSignedIn(.textNotKept(error.report))
+        } catch {
+            guard await Self.isClosed(driver.copy) else { return .stayedSignedIn(.failed(Self.reason(for: error))) }
+            let reason = Self.signOutReason(for: error)
+            closed(driver, failing: reason)
+            return .stayedSignedIn(.failed(reason))
+        }
+        switch result {
+        case .signedOut(let unsent, let discarded, let removed):
+            closed(driver)
+            return await endSignIn(kept: removed ? 0 : unsent, discarded: discarded)
+        case .canceled:
+            return .stayedSignedIn(.chose)
+        case .unsentChanged:
+            let reason = Words.signOutUnsentChanged.string
+            closed(driver, failing: reason)
+            return .stayedSignedIn(.failed(reason))
+        }
+    }
+
+    /// Ends the sign-in once no copy is open.
+    private func endSignIn(kept: Int, discarded: Int) async -> SignOutResult {
         state = .connecting
         do {
-            _ = try await authorization()?.signOut()
-            permissions = .unknown
-            state = self.kept == nil ? .idle : .needsSignIn
-            return .signedOut(kept: leftInCopy, discarded: discarded)
+            if let authorization = try authorization() { try await services.endSignIn(authorization) }
+            return finishSignOut(kept: kept, discarded: discarded)
         } catch {
             fail(error)
             return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
     }
 
-    /// Each of `writes` as it stands now, by ID.
-    private static func standings(of writes: [HeldWrite]) -> [String: HeldWrite.Standing] {
-        Dictionary(writes.map { ($0.id, $0.standing) }, uniquingKeysWith: { first, _ in first })
+    private func finishSignOut(kept: Int, discarded: Int) -> SignOutResult {
+        permissions = .unknown
+        state = self.kept == nil ? .idle : .needsSignIn
+        return .signedOut(kept: kept, discarded: discarded)
     }
 
-    /// How many of `writes` the Marfa took, as far as `queue` still holds its answer.
-    private static func taken(of writes: [HeldWrite], in queue: [QueuedWrite]) -> Int {
-        let ids = Set(writes.map(\.id))
-        return queue.count { ids.contains($0.id) && !HeldWrite.isUnsent($0) }
-    }
-
-    /// Takes out `writes`, and answers how many writes left the queue.
-    ///
-    /// Each write the copy set aside is withdrawn, which refuses the writes waiting on it; then every refused one is
-    /// discarded. A withdraw that takes nothing is tried once more, since the copy answers nothing when it changed while
-    /// it read. A row write leaves with its whole batch, so a write already gone counts as taken. A withdrawn create whose
-    /// earlier send reached the Marfa leaves the queue as accepted, and the writes that waited on it go on, so the caller
-    /// reads the queue again rather than trusting `writes`.
-    private static func discard(_ writes: [HeldWrite], in queue: any QueueEditing) async throws -> Int {
-        let targets = Set(writes.map(\.id))
-        var gone = Set<String>()
-        for write in writes where write.own == .held && !gone.contains(write.id) {
-            guard var withdrawn = try await absentAsGone(write.id, { try await queue.withdraw(write.id) }) else {
-                gone.insert(write.id)
-                continue
-            }
-            if withdrawn.isEmpty {
-                withdrawn = try await absentAsGone(write.id, { try await queue.withdraw(write.id) }) ?? [write.id]
-            }
-            gone.formUnion(withdrawn)
-        }
-        var progressed = true
-        while progressed {
-            progressed = false
-            for write in try await queue.all() where targets.contains(write.id) && !gone.contains(write.id) {
-                guard case .refused? = write.verdict else { continue }
-                guard try await absentAsGone(write.id, { try await queue.discard(write.id) }) ?? true else { continue }
-                gone.insert(write.id)
-                progressed = true
-            }
-        }
-        return gone.count
-    }
-
-    /// The result of `call` on the write `id`, or `nil` when the queue no longer holds that write.
-    private static func absentAsGone<Result>(
-        _ id: String, _ call: () async throws -> Result
-    ) async throws -> Result? {
+    /// Whether `copy` has closed: a sign-out that fails once it has closed the copy leaves it closed.
+    private static func isClosed(_ copy: WorkingCopy) async -> Bool {
         do {
-            return try await call()
-        } catch MarfaError.notFound(code: "queued_write_not_found", _, _) {
-            return nil
+            _ = try await copy.status()
+            return false
+        } catch MarfaError.closed {
+            return true
+        } catch {
+            return false
         }
+    }
+
+    /// Forgets `driver` once its copy has closed, if it is still the open one.
+    ///
+    /// With `reason` the connection fails with those words, which keeps the window from opening the copy again at once;
+    /// without, it goes idle.
+    private func closed(_ driver: CopyDriver, failing reason: String? = nil) {
+        guard case .open(_, let current) = state, current === driver else { return }
+        verifying?.cancel()
+        verifying = nil
+        server = nil
+        if let reason { state = .failed(reason) } else { state = .idle }
     }
 
     /// Sets how much the copy's cache of fetched files may hold: on the open copy now, which trims it at once, and each
@@ -316,8 +273,8 @@ public final class Connection {
     /// A limit set while the copy opens is set once it opens.
     public func setFileCacheLimit(_ limit: FileCacheLimit?) async {
         fileCacheLimit = limit
-        guard case .open(_, let copy) = state else { return }
-        await applyFileCacheLimit(to: copy)
+        guard case .open(_, let driver) = state else { return }
+        await applyFileCacheLimit(to: driver.copy)
     }
 
     /// Closes the copy and leaves the sign-in as it is.
@@ -352,9 +309,17 @@ public final class Connection {
         }
     }
 
+    /// The words for a sign-out that failed once its copy had closed: a closed copy says so in sign-out words, not in
+    /// those of a write that was refused.
+    private nonisolated static func signOutReason(for error: any Error) -> String {
+        if case MarfaError.closed = error { return Words.signOutCopyClosed.string }
+        return reason(for: error)
+    }
+
     /// The words to show the person for `error`: the package's own for its errors, which a bare `localizedDescription`
     /// would hide behind a generic phrase.
     public nonisolated static func reason(for error: any Error) -> String {
+        if case MarfaError.closed = error { return Words.copyClosed.string }
         if let error = error as? any LocalizedError, let text = error.errorDescription { return text }
         switch error {
         case let error as SignInError: return error.description
@@ -370,7 +335,7 @@ public final class Connection {
         verifying?.cancel()
         verifying = nil
         server = nil
-        if case .open(_, let copy) = state { await copy.close() }
+        if case .open(_, let driver) = state { await driver.close() }
     }
 
     private func openCopy(with server: Server) async throws {
@@ -378,8 +343,9 @@ public final class Connection {
         if let remembered = stores.knownInstance(at: address) {
             let copy = try await services.openCopy(try stores.store(forInstance: remembered.id), server)
             await applyFileCacheLimit(to: copy)
-            state = .open(Instance(id: remembered.id, name: remembered.name, address: address), copy)
-            verify(copy, with: server, against: remembered)
+            let driver = CopyDriver(copy: copy, hydrating: .everything)
+            state = .open(Instance(id: remembered.id, name: remembered.name, address: address), driver)
+            verify(driver, with: server, against: remembered)
             return
         }
         let description: InstanceDescription
@@ -393,7 +359,9 @@ public final class Connection {
         let copy = try await services.openCopy(store, server)
         await applyFileCacheLimit(to: copy)
         try? stores.remember(.init(id: description.instanceId, name: description.name), at: address)
-        state = .open(Instance(id: description.instanceId, name: description.name, address: address), copy)
+        state = .open(
+            Instance(id: description.instanceId, name: description.name, address: address),
+            CopyDriver(copy: copy, hydrating: .everything))
     }
 
     /// Sets the cache budget the person chose, and sets it again while the choice changes before the copy answers, so
@@ -410,27 +378,27 @@ public final class Connection {
     }
 
     /// Asks the Marfa who it is, and closes the copy if it is not the one the app remembers at this address.
-    private func verify(_ copy: WorkingCopy, with server: Server, against remembered: StoreLocation.KnownInstance) {
+    private func verify(_ driver: CopyDriver, with server: Server, against remembered: StoreLocation.KnownInstance) {
         let describe = services.describe
         verifying = Task { [weak self] in
             guard let description = try? await describe(server), !Task.isCancelled else { return }
-            await self?.finishVerifying(copy, remembered: remembered, description: description)
+            await self?.finishVerifying(driver, remembered: remembered, description: description)
         }
     }
 
     private func finishVerifying(
-        _ copy: WorkingCopy, remembered: StoreLocation.KnownInstance, description: InstanceDescription
+        _ driver: CopyDriver, remembered: StoreLocation.KnownInstance, description: InstanceDescription
     ) async {
-        guard case .open(let instance, let current) = state, current === copy else { return }
+        guard case .open(let instance, let current) = state, current === driver else { return }
         if description.instanceId != remembered.id {
             try? stores.forget(address: address)
             server = nil
             let host = address.host() ?? address.absoluteString
             state = .failed(Words.connectionDifferentMarfa(host))
-            await copy.close()
+            await driver.close()
         } else if description.name != remembered.name {
             try? stores.remember(.init(id: remembered.id, name: description.name), at: address)
-            state = .open(Instance(id: instance.id, name: description.name, address: address), copy)
+            state = .open(Instance(id: instance.id, name: description.name, address: address), driver)
         }
     }
 }
@@ -443,4 +411,9 @@ private struct FirstOpenFailure: LocalizedError {
     var errorDescription: String? {
         Words.connectionFirstOpen(host, reason: reason)
     }
+}
+
+/// A text field could not keep its text, so the sign-out stops.
+private struct TextNotKept: Error {
+    let report: FlushReport
 }

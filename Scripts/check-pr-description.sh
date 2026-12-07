@@ -85,6 +85,7 @@ if [[ -n "${found}" ]]; then
     echo "::error title=Pull request description::${problem}"
   done <<<"${found}"
   echo "The description must follow the organization's pull request template: Summary, Changes, Testing, Notes for reviewers and Checklist, with the first three filled in and every checklist box ticked." >&2
+  echo "The template is .github/PULL_REQUEST_TEMPLATE.md in withmarfa/.github. Fetch it with: gh api repos/withmarfa/.github/contents/.github/PULL_REQUEST_TEMPLATE.md -H 'Accept: application/vnd.github.raw' > body.md, fill it in, and apply it with: gh pr edit --body-file body.md" >&2
   exit 1
 fi
 echo "The description follows the template."

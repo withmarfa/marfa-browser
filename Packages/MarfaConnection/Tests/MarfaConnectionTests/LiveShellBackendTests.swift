@@ -38,18 +38,20 @@ struct Live {
     static var namesOneParent: Bool { Live().map { $0.parent != nil && $0.fillers.isEmpty } ?? false }
     static var namesManyItems: Bool { Live().map { $0.parent != nil && !$0.fillers.isEmpty } ?? false }
 
-    /// Opens a copy and the adapter over it, whose writes go through `keeper`.
+    /// Opens a copy, the driver that keeps it, and the adapter over it, whose writes go through the driver.
     ///
     /// - Parameter types: The types to fill the copy with. With none, the copy is never filled, so it holds no item it
-    ///   did not make. The package sends no write from a copy that was never filled, as the app fills it when it opens.
+    ///   did not make. The package sends no write from a copy that was never filled, as the driver fills it when it
+    ///   opens; the test fills it first, with types that hold few items on a test instance, so the fill is quick.
     @MainActor func backend(
-        in folder: URL, filling types: [String] = [], keeper: ((WorkingCopy) -> any CopyKeeping)? = nil
-    ) async throws -> (WorkingCopy, MarfaShellBackend) {
+        in folder: URL, filling types: [String] = []
+    ) async throws -> (WorkingCopy, MarfaShellBackend, CountingKeeper) {
         let server = try Server(url: url, key: key)
         let copy = try await WorkingCopy.open(store: folder.appending(path: "store"), server: server)
         if !types.isEmpty { _ = try await copy.hydrate(types: types, tier: .all) }
-        let data = MarfaData(copy: copy, server: server, keeper: keeper?(copy))
-        return (copy, MarfaShellBackend(instanceID: "live", address: url, data: data))
+        let keeper = CountingKeeper(CopyDriver(copy: copy, hydrating: CopyHydration(types: types, tier: .all)))
+        let data = MarfaData(copy: copy, keeper: keeper, server: server)
+        return (copy, MarfaShellBackend(instanceID: "live", address: url, data: data), keeper)
     }
 
     /// The item as the server holds it now, in any state, or `nil` where it holds none.
@@ -80,28 +82,30 @@ struct Live {
     }
 }
 
-/// The package's own keeper, counting what it is asked to send.
+/// The package's driver, counting how often the app asks it to send at once.
 final class CountingKeeper: CopyKeeping {
-    private let inner: PackageCopyKeeper
+    let driver: CopyDriver
     private let count = Mutex(0)
 
-    init(copy: WorkingCopy) {
-        inner = PackageCopyKeeper(copy: copy)
+    init(_ driver: CopyDriver) {
+        self.driver = driver
     }
 
     var sends: Int { count.withLock { $0 } }
 
-    func hydrateIfNeeded(_ connection: CopyConnection) async { await inner.hydrateIfNeeded(connection) }
-
-    func sendWrites() async -> QueueCounts {
-        count.withLock { $0 += 1 }
-        return await inner.sendWrites()
+    @concurrent func write<T: Sendable>(_ body: @concurrent @Sendable (WorkingCopy) async throws -> T) async throws -> T
+    {
+        try await driver.write(body)
     }
 
-    func sendAgain(_ id: String) async -> QueueCounts { await inner.sendAgain(id) }
-    func counts() async -> QueueCounts { await inner.counts() }
+    @concurrent func sendNow() async -> SyncCounts {
+        count.withLock { $0 += 1 }
+        return await driver.sendNow()
+    }
 
-    func catchUpNow() async -> Date? { await inner.catchUpNow() }
+    var counts: SyncCounts { driver.counts }
+    func countChanges() -> AsyncStream<SyncCounts> { driver.countChanges() }
+    @concurrent func catchUpNow() async -> Date? { await driver.catchUpNow() }
 }
 
 @Suite(.enabled(if: Live.isConfigured), .serialized)
@@ -114,14 +118,7 @@ struct LiveServerTests {
         let live = try #require(Live())
         let folder = try Live.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        var keeper: CountingKeeper?
-        // Types with few items on a test instance, so the fill is quick.
-        let (copy, backend) = try await live.backend(in: folder, filling: Self.liveTypes) { copy in
-            let made = CountingKeeper(copy: copy)
-            keeper = made
-            return made
-        }
-        let counting = try #require(keeper)
+        let (copy, backend, counting) = try await live.backend(in: folder, filling: Self.liveTypes)
         var made: [String] = []
         var failure: (any Error)?
         do {
@@ -133,7 +130,7 @@ struct LiveServerTests {
             _ = await backend.delete(preview) { _ in }
         }
         if !made.isEmpty { _ = await backend.purge(await backend.purgePlan(of: made)) }
-        await copy.close()
+        await counting.driver.close()
         if let failure { throw failure }
     }
 
@@ -170,8 +167,8 @@ struct LiveServerTests {
         made.append(fileID)
         #expect(try await live.serverHolds(fileID) { $0.state == .active })
 
-        // A write made straight on the copy is not sent, so the package refuses the trash until the delete has the
-        // keeper send it, once.
+        // A write made straight on the copy schedules no send, so the package refuses the trash until the delete has
+        // the driver send it, once.
         _ = try await copy.tags.add(tag, to: id)
         let before = counting.sends
         let preview = try await backend.deletePreview(of: [id, fileID]) { _ in }
@@ -197,7 +194,7 @@ struct LiveServerTests {
         let parent = try #require(live.parent)
         let folder = try Live.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let (copy, backend) = try await live.backend(in: folder)
+        let (_, backend, keeper) = try await live.backend(in: folder)
 
         let preview = try await backend.deletePreview(of: [parent]) { _ in }
         #expect(preview.named == [parent])
@@ -213,7 +210,7 @@ struct LiveServerTests {
         #expect(plan.refused.map(\.reason) == [])
         let purged = await backend.purge(plan)
         #expect(purged.failures.map(\.reason) == [])
-        await copy.close()
+        await keeper.driver.close()
     }
 
     /// The parent is named in the first group and its children in a later one, which the first group's trash takes.
@@ -223,7 +220,7 @@ struct LiveServerTests {
         let parent = try #require(live.parent)
         let folder = try Live.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let (copy, backend) = try await live.backend(in: folder)
+        let (_, backend, keeper) = try await live.backend(in: folder)
         let named = [parent] + live.fillers + live.children
 
         let preview = try await backend.deletePreview(of: named) { _ in }
@@ -238,6 +235,6 @@ struct LiveServerTests {
         #expect(plan.refused.map(\.reason) == [])
         let purged = await backend.purge(plan)
         #expect(purged.failures.map(\.reason) == [])
-        await copy.close()
+        await keeper.driver.close()
     }
 }

@@ -115,6 +115,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
                 return .held(UnsentEdit(edit: edit, reason: SaveWords.notHereYet))
             }
         } catch let error as MarfaError {
+            if case .closed = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.closing)) }
             return error.isHydrationNeeded
                 ? .held(UnsentEdit(edit: edit, reason: SaveWords.notHereYet))
                 : .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error)))
@@ -122,8 +123,8 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         let write: QueuedWrite
         do {
             let fields = try await copy.catalog.itemType(item.type)
-            write = try await copy.items.updateAsRead(
-                id, Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version))
+            let change = Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version)
+            write = try await keeper.write { [id] copy in try await copy.items.updateAsRead(id, change) }
         } catch let error as MarfaError {
             return Self.refusedAtQueue(error, edit: edit)
         }
@@ -246,14 +247,14 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         return Edit(properties: properties, baseVersion: version)
     }
 
-    /// Sends what was written, and waits only as long as the editor should: a Marfa that is slow to answer leaves the
-    /// save queued, and the drain carries on.
+    /// Sends what was written at once rather than after the keeper's short wait, and waits only as long as the editor
+    /// should: a Marfa that is slow to answer leaves the save queued, and the send carries on.
     private func send() async {
         let keeper = keeper
         let patience = patience
         let first = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         Task {
-            _ = await keeper.sendWrites()
+            _ = await keeper.sendNow()
             first.continuation.yield()
         }
         let timer = Task {
@@ -360,8 +361,10 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// What became of a save the copy would not queue.
     ///
     /// A save over the server's request limit is held with its size in words; the copy says the sizes only in its
-    /// message.
+    /// message. A save made while the copy closes or signs out, outside the sign-out's own save of the text fields, is
+    /// held, so its text stays with the editor for that save or the next.
     static func refusedAtQueue(_ error: MarfaError, edit: DocumentEdit) -> SaveOutcome {
+        if case .closed = error { return .held(UnsentEdit(edit: edit, reason: SaveWords.closing)) }
         if case .validation(SaveWords.overRequestLimit, let message, _, _) = error {
             let numbers = message.matches(of: /\d[\d,]*/).compactMap { UInt64($0.output.filter(\.isNumber)) }
             let reason =
@@ -410,10 +413,12 @@ public struct MarfaDocuments: ItemDocumentSource {
     let keeper: any CopyKeeping
     let patience: Duration
 
-    /// - Parameter patience: How long a save waits for the Marfa to answer before it reports the save as queued.
-    public init(copy: WorkingCopy, keeper: (any CopyKeeping)? = nil, patience: Duration = .seconds(5)) {
+    /// - Parameters:
+    ///   - keeper: What keeps `copy` in step, and queues and sends every save.
+    ///   - patience: How long a save waits for the Marfa to answer before it reports the save as queued.
+    public init(copy: WorkingCopy, keeper: any CopyKeeping, patience: Duration = .seconds(5)) {
         self.copy = copy
-        self.keeper = keeper ?? PackageCopyKeeper(copy: copy)
+        self.keeper = keeper
         self.patience = patience
     }
 
@@ -429,6 +434,7 @@ enum SaveWords {
     static var notHereYet: String { Words.saveNotHereYet(kept: kept) }
     static var keptItsOwn: String { withKept(.saveKeptItsOwn) }
     static var dead: String { withKept(.saveDead) }
+    static var closing: String { withKept(.saveClosing) }
 
     /// The code the copy and the Marfa give a write larger than the Marfa takes in one request.
     static let overRequestLimit = "over_request_limit"

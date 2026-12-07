@@ -7,7 +7,7 @@ import Observation
 /// not taken.
 ///
 /// It keeps no queue of its own. Counts, fill and time come from ``SyncStatus``, the held writes from the copy's queue,
-/// and Send Again goes through the keeper, the app's one path that sends.
+/// and Send Again is a write through the keeper, the app's one path for writes.
 @MainActor
 @Observable
 public final class MarfaChanges: ChangeReading {
@@ -33,7 +33,7 @@ public final class MarfaChanges: ChangeReading {
         self.readItems = readItems
     }
 
-    public var counts: ChangeCounts { ChangeCounts(unsent: sync.unsent, refused: sync.refused) }
+    public var counts: ChangeCounts { ChangeCounts(unsent: sync.counts.unsent, refused: sync.counts.stuck) }
 
     public var catchUp: CatchUp? {
         sync.fill.map {
@@ -76,12 +76,31 @@ public final class MarfaChanges: ChangeReading {
     ///
     /// The row the person tapped may be older than the queue: the Marfa may have answered the write since, or the
     /// copy may hold it differently. The write's answer is read again here, and nothing is released unless it can go.
-    public func sendAgain(_ id: String) async {
+    /// A blocked write is released only while it is still blocked for that reason.
+    ///
+    /// The release is a write through the keeper, which sends it soon after and refuses it while the copy closes or
+    /// signs out. The counts follow from the keeper's stream.
+    ///
+    /// - Returns: The words to tell the person when the copy refused the release because it is closing or signing
+    ///   out, and `nil` otherwise.
+    @discardableResult
+    public func sendAgain(_ id: String) async -> String? {
         guard let write = (try? await copy.queue.all())?.first(where: { $0.id == id }),
             Self.canSendAgain(write.verdict)
-        else { return }
-        await keeper.sendAgain(id)
-        await sync.refreshCounts()
+        else { return nil }
+        let verdict = write.verdict
+        do {
+            try await keeper.write { copy in
+                switch verdict {
+                case .blocked(let reason, _)?: _ = try await copy.queue.release(id, ifBlockedFor: reason)
+                case .dead?: _ = try await copy.queue.release(id)
+                default: break
+                }
+            }
+        } catch MarfaError.closed {
+            return Words.copyClosed.string
+        } catch {}
+        return nil
     }
 
     /// What the copy holds of an item that a change is to.

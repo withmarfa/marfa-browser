@@ -84,6 +84,8 @@ jobs:
         run: Scripts/check-pins.sh
       - name: Test which changes run the Mac job
         run: Scripts/ci-changes.test.sh
+      - name: Test the build warnings check
+        run: Scripts/check-build-warnings.test.sh
       - name: Test the pull request description check
         run: Scripts/check-pr-description.test.sh
       - name: Test the release scripts
@@ -123,12 +125,16 @@ jobs:
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Package.resolved') }}-${{ runner.temp }}
 
       # The app and every package's tests build once, in the workspace, and the packages' tests run from the same build.
-      # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project.
+      # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project,
+      # but the compiler prints a few diagnostics as plain warnings under that setting, so the next step reads the log.
       - name: Build Debug and run the tests
+        id: build
         run: |
+          set -o pipefail
           xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "${RUNNER_TEMP}/derived" -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages" \
-            -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+            -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            2>&1 | tee "${RUNNER_TEMP}/xcodebuild.log"
       - name: Check what the Debug build carries
         run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaBrowser.app"
 
@@ -149,8 +155,9 @@ jobs:
           version=$(sed -n 's/^version=//p' <<<"${numbers}")
           build=$(sed -n 's/^build=//p' <<<"${numbers}")
           source Scripts/release/app-info.sh
+          set -o pipefail
           bash Scripts/release/archive.sh adhoc "${version}" "${build}" "${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive" "${RUNNER_TEMP}/derived" \
-            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages"
+            -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages" 2>&1 | tee "${RUNNER_TEMP}/archive.log"
           {
             echo "ARCHIVED_APP=${RUNNER_TEMP}/${APP_PRODUCT}.xcarchive/Products/Applications/${APP_PRODUCT}.app"
             echo "ARCHIVE_VERSION=${version}"
@@ -161,6 +168,17 @@ jobs:
       - name: Verify the archived app
         if: ${{ needs.changes.outputs.release != 'false' }}
         run: bash Scripts/release/verify-app.sh "${ARCHIVED_APP}" "${ARCHIVE_VERSION}" "${ARCHIVE_BUILD}" adhoc
+
+      # Last, and whenever the build ran, so a test failure or a later step's failure never hides a warning, and a
+      # warning never hides them. Fails on a warning in `App/` or a local package, not on one in marfa-swift or Sparkle.
+      - name: Check the builds printed no warnings in our code
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        run: |
+          logs=("${RUNNER_TEMP}/xcodebuild.log")
+          if [[ -f "${RUNNER_TEMP}/archive.log" ]]; then logs+=("${RUNNER_TEMP}/archive.log"); fi
+          status=0
+          for log in "${logs[@]}"; do Scripts/check-build-warnings.sh "${log}" || status=1; done
+          exit "${status}"
 
   # On a draft this job is `Draft CI`, so the required `Full CI` stays expected until the run that
   # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run

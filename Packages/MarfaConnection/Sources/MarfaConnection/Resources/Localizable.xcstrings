@@ -221,6 +221,17 @@
         }
       }
     },
+    "copy.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac is signing out of this Marfa or closing it, so it did not make this change. Try again once the Marfa is open."
+          }
+        }
+      }
+    },
     "data.binNeedsMarfa": {
       "extractionState": "manual",
       "localizations": {
@@ -623,29 +634,6 @@
         }
       }
     },
-    "held.sentWhileKept": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "One change you chose to keep on this Mac reached your Marfa while this Mac was signing out."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld changes you chose to keep on this Mac reached your Marfa while this Mac was signing out."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "held.setAside": {
       "extractionState": "manual",
       "localizations": {
@@ -1000,6 +988,17 @@
         }
       }
     },
+    "save.closing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac is signing out of this Marfa or closing it, so it did not save this change."
+          }
+        }
+      }
+    },
     "save.dead": {
       "extractionState": "manual",
       "localizations": {
@@ -1154,6 +1153,17 @@
         }
       }
     },
+    "signOut.copyClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac closed this Marfa while signing out, so you are still signed in. Open it again to sign out."
+          }
+        }
+      }
+    },
     "signOut.failureLine": {
       "extractionState": "manual",
       "localizations": {
@@ -1194,6 +1204,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some text could not be saved, so you are still signed in.\n%@"
+          }
+        }
+      }
+    },
+    "signOut.unsentChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac found changes it had not told you about, so you are still signed in. Open this Marfa again, then sign out again."
           }
         }
       }

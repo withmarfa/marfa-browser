@@ -57,8 +57,11 @@ public final class UnsavedText {
     private var entries: [UUID: Entry] = [:]
     private let timeout: Duration
 
+    /// How long a quit or a disconnect waits for a field, or for a sign-out, before it goes on without the answer.
+    public static let patience: Duration = .seconds(15)
+
     /// A list whose flush gives up on a field that has not answered after `timeout`.
-    public init(timeout: Duration = .seconds(15)) {
+    public init(timeout: Duration = UnsavedText.patience) {
         self.timeout = timeout
     }
 

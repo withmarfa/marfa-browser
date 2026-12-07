@@ -119,5 +119,5 @@ final class RenderChanges: ChangeReading {
     }
 
     func heldChanges() async throws -> [HeldChange] { held }
-    func sendAgain(_ id: String) async {}
+    func sendAgain(_ id: String) async -> String? { nil }
 }

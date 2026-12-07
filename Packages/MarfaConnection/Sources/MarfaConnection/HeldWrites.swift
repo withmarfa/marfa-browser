@@ -122,14 +122,32 @@ public struct SignOutQuestion: Sendable, Hashable {
     public let retry: Retry?
     /// How many of the writes the person chose to discard the Marfa took before this Mac could discard them.
     public let sentInstead: Int
-    /// How many of the writes the person chose to keep on this Mac the Marfa took while this Mac was signing out.
-    public let sentWhileKept: Int
 
-    public init(writes: [HeldWrite], retry: Retry? = nil, sentInstead: Int = 0, sentWhileKept: Int = 0) {
+    public init(writes: [HeldWrite], retry: Retry? = nil, sentInstead: Int = 0) {
         self.writes = writes
         self.retry = retry
         self.sentInstead = sentInstead
-        self.sentWhileKept = sentWhileKept
+    }
+
+    /// The question the driver asks, in the app's terms.
+    init(_ question: CopyDriver.SignOutQuestion) {
+        let retry: Retry? =
+            switch question.retry {
+            case .changed?: .changed
+            case .nothingDiscarded?: .nothingDiscarded
+            case nil: nil
+            }
+        self.init(writes: HeldWrite.unsent(in: question.writes), retry: retry, sentInstead: question.sentInstead)
+    }
+
+    /// What the driver does for `choice`.
+    func decision(for choice: UnsentChoice) -> CopyDriver.SignOutDecision {
+        switch choice {
+        case .sendFirst: .sendFirst
+        case .keepCopy, .signOut: .keepStore
+        case .discard: .discard(Set(discards.map(\.id)))
+        case .stay: .cancel
+        }
     }
 
     /// The writes that will still be sent: now, or once the person signs in again.
@@ -200,9 +218,6 @@ public struct SignOutQuestion: Sendable, Hashable {
         if sentInstead > 0 {
             sentences.append(Words.heldSentInstead(sentInstead))
         }
-        if sentWhileKept > 0 {
-            sentences.append(Words.heldSentWhileKept(sentWhileKept))
-        }
         let waiting = writes.count { $0.standing == .waiting }
         if waiting > 0 {
             sentences.append(Words.heldWaiting(waiting))
@@ -272,7 +287,7 @@ public enum UnsentChoice: Sendable, Hashable {
     /// Send them now, then ask again about any the Marfa did not take.
     case sendFirst
     /// Sign out and leave them in the copy, where those that can still be sent go after the next sign-in to this Marfa,
-    /// or ask again when the Marfa took one of them while the person chose.
+    /// or ask again when one of them stands differently by the time this Mac signs out.
     case keepCopy
     /// Take out the writes ``SignOutQuestion/discards`` names and keep the rest in the copy, then sign out, or ask again
     /// when what is left stands differently from what the question said.
@@ -298,8 +313,7 @@ public enum UnsentChoice: Sendable, Hashable {
 public enum SignOutResult: Sendable, Hashable {
     /// Signed out. `kept` writes remain in the copy, and `discarded` left it when the person chose Discard Changes.
     ///
-    /// `kept` is counted at the last read of the queue, so it includes a write that a send already under way carried
-    /// after that read and before the copy closed.
+    /// `kept` is counted in the store once the copy has closed.
     ///
     /// A create the copy set aside whose earlier send reached the Marfa leaves the copy as accepted when discarded, and
     /// is counted in `discarded` although the Marfa keeps it.

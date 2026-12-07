@@ -29,7 +29,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
-| `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
+| `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, `check-build-warnings.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
 | `MarfaBrowser.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
@@ -97,8 +97,9 @@ These protect a person's text. Every change is held to them.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
-  reports, and never write a second path to the server. Every write the app makes is sent through `CopyKeeping` in
-  `MarfaConnection`, and `Scripts/lint.sh` fails on a `drain()` anywhere else.
+  reports, and never write a second path to the server. Every write the app queues goes through `CopyKeeping` in
+  `MarfaConnection`, which the package's `CopyDriver` answers; a trash or a purge is the copy's own call to the server,
+  not a queued write. `Scripts/lint.sh` fails on a `drain()` or `hydrate()` in the app's own code.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 
@@ -196,8 +197,10 @@ Do not launch the app from an agent session: it opens a window.
 `Lint workflows and scripts` run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
 once, and the runner is slow, so the job stays lean: 70 minutes at most). It builds the package code and the app once, in
 one derived data folder, and the packages' tests run from that build. It builds Release only for the ad hoc archive below.
-It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data. The
-roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full CI` otherwise; `Full CI` and
+It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data.
+`Scripts/check-build-warnings.sh` then reads the build's log and fails on a `warning:` in `App/` or `Packages/`, because the
+compiler prints a few diagnostics as plain warnings even under `.treatAllWarnings(as: .error)`; warnings in marfa-swift and
+Sparkle do not count. The roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full CI` otherwise; `Full CI` and
 `Pull request description` are the required checks. Pin every action by commit SHA with its tag in a comment.
 
 ## Releasing
