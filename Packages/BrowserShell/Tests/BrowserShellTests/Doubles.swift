@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Observation
 
+import enum Marfa.JSONValue
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
 import enum Marfa.ItemState
@@ -117,6 +118,10 @@ final class FakeBackend: ShellBackend {
     var added: [URL] = []
     var searched: [String] = []
     var created: [String] = []
+    /// What a change to a property answers, and what was asked of it.
+    var propertyAnswer: PropertyWrite = .saved
+    var propertiesSet: [(name: String, value: JSONValue?, itemID: String, version: Int64)] = []
+    var tagList: [TagUse] = []
     var detail: ItemDetail?
     var detailFails = false
     var detailAsked: [(id: String, properties: [String])] = []
@@ -131,7 +136,7 @@ final class FakeBackend: ShellBackend {
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { viewList }
     func query(forView id: String) async -> ItemQuery? { nil }
-    func tags() async -> [TagUse] { [] }
+    func tags() async -> [TagUse] { tagList }
     func webURL(of itemID: String) -> URL? { nil }
 
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
@@ -303,6 +308,13 @@ final class FakeBackend: ShellBackend {
     func search(_ text: String, limit: Int) async throws -> [FoundItem] {
         searched.append(text)
         return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
+    }
+
+    func setProperty(_ name: String, to value: JSONValue?, of itemID: String, readAt version: Int64) async
+        -> PropertyWrite
+    {
+        propertiesSet.append((name, value, itemID, version))
+        return propertyAnswer
     }
 
     func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
