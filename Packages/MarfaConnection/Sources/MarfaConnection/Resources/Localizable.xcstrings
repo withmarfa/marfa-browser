@@ -713,6 +713,17 @@
         }
       }
     },
+    "network.unreachable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac could not reach the Marfa. Check the address and your connection, then try again."
+          }
+        }
+      }
+    },
     "organise.addressInvalid": {
       "extractionState": "manual",
       "localizations": {

@@ -33,6 +33,10 @@ struct AppMain: App {
                         .disabled(!updater.canCheckForUpdates)
                 }
             }
+            CommandGroup(after: .newItem) {
+                Button("Close Marfa") { Task { await root.disconnect() } }
+                    .disabled(root.connection == nil)
+            }
             ShellCommands(catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides))
         }
         WindowGroup(for: ItemWindowValue.self) { $value in

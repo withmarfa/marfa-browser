@@ -420,6 +420,17 @@ struct StatesTests {
         #expect(rig.model.navigation.openItemID == "made-1")
     }
 
+    @Test func theWindowTitleFollowsTheTypeTab() async {
+        let rig = Rig()
+        rig.backend.typeList = [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]
+        await rig.model.loadCatalog()
+        #expect(WindowTitle.text(for: rig.model) == "All Items")
+        var narrowing = rig.model.narrowing
+        narrowing.choose(type: "core.task")
+        rig.model.setNarrowing(narrowing)
+        #expect(WindowTitle.text(for: rig.model) == "Tasks")
+    }
+
     @Test func quickLookNeedsOneItemWithAFile() async throws {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()

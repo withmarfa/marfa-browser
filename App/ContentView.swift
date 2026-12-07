@@ -80,11 +80,6 @@ private struct ConnectionView: View {
 
     var body: some View {
         content
-            .toolbar {
-                ToolbarItem {
-                    Button("Close Marfa") { Task { await root.disconnect() } }
-                }
-            }
             .alert(
                 "Some text could not be saved",
                 isPresented: Binding(

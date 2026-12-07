@@ -1,4 +1,5 @@
 import Foundation
+import Marfa
 import Testing
 
 @testable import MarfaConnection
@@ -48,5 +49,15 @@ import Testing
             keys.formUnion(table.keys)
         }
         return keys
+    }
+}
+
+@Suite struct ReasonTests {
+    @Test func aNetworkFailureIsToldInTheCatalogsWordsNeverThePackagesOwn() {
+        let raw = "request to http://127.0.0.1:1 failed: the connection was refused"
+        let reason = Connection.reason(for: MarfaError.network(message: raw))
+        #expect(reason == Words.networkUnreachable.string)
+        #expect(reason.first?.isUppercase == true)
+        #expect(!reason.contains("127.0.0.1"))
     }
 }

@@ -126,7 +126,8 @@ enum WindowTitle {
     static func text(for model: ShellModel) -> String {
         switch model.place {
         case .home: Words.home
-        case .allItems: Words.allItems
+        case .allItems:
+            model.narrowing.types.count == 1 ? model.typeNames.plural(model.narrowing.types[0]) : Words.allItems
         case .library: Words.library
         case .feed: Words.feed
         case .bin: Words.bin
