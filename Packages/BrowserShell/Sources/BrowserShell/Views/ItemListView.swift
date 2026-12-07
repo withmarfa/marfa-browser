@@ -249,7 +249,7 @@ private struct RowSlot: View {
     var body: some View {
         VStack(spacing: 0) {
             if let group = model.dayGroup(startingAt: index, in: listing) {
-                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0)
+                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0 && !columns.showsLabels)
             }
             if let row = listing.row(at: index) {
                 ItemRowView(model: model, row: row, index: index, columns: columns)
@@ -345,7 +345,9 @@ struct RowMenu: View {
             CommandItem(.openBesideTheList) { model.open(row.id, as: .besideList) }
             CommandItem(.openInNewWindow) { act(.openInNewWindow) }
             if model.typeNames.isFile(row.type) {
-                Button { act(.quickLook) } label: {
+                Button {
+                    act(.quickLook)
+                } label: {
                     Label(BrowserCommand.quickLook.title, systemImage: Symbol.quickLook.systemName)
                 }
             }

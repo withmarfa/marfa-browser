@@ -14,7 +14,10 @@ struct ListPage: View {
             if let listing = model.listing {
                 ListContent(model: model, listing: listing, filtersShown: $filtersShown)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    PageColumn { PageTitle(Text(verbatim: WindowTitle.text(for: model))) }
+                    LoadingSpinner()
+                }
             }
         }
         // The filter row moves the rows under it, whether the filter button or a filter being set shows it.
@@ -43,19 +46,26 @@ private struct ListContent: View {
     let model: ShellModel
     let listing: any ItemListing
     @Binding var filtersShown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if listing.count > 0 {
-            switch model.display {
-            case .list: ItemListView(model: model, listing: listing) { header }
-            case .gallery: GalleryView(model: model, listing: listing) { header }
-            }
-        } else {
-            VStack(spacing: 0) {
-                PageColumn { header }
-                emptyState
+        let hasRows = listing.count > 0
+        Group {
+            if hasRows {
+                switch model.display {
+                case .list: ItemListView(model: model, listing: listing) { header }
+                case .gallery: GalleryView(model: model, listing: listing) { header }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    PageColumn { header }
+                    emptyState
+                }
             }
         }
+        // The rows fade in when they arrive after a wait; a list seen before is there at once, and Reduce Motion fades nothing.
+        .transition(.opacity)
+        .animation(reduceMotion ? nil : .default, value: hasRows)
     }
 
     private var header: some View {
@@ -68,7 +78,7 @@ private struct ListContent: View {
                 Text(Words.couldNotReadList), detail: Text(verbatim: Words.reason(error)),
                 actionTitle: Text(DesignWords.tryAgain), onAction: { Task { await listing.refresh() } })
         } else if listing.isLoading || listing.completeness == .partial {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            LoadingSpinner()
         } else if model.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.narrowing.isNarrowed {

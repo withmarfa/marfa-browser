@@ -25,10 +25,12 @@ struct PictureViewer: View {
                         Image(nsImage: image)
                             .resizable()
                             .frame(width: image.size.width * zoom, height: image.size.height * zoom)
+                            .clipShape(.rect(cornerRadius: Radius.row))
                     } else {
                         Image(nsImage: image)
                             .resizable()
                             .scaledToFit()
+                            .clipShape(.rect(cornerRadius: Radius.row))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
@@ -37,7 +39,7 @@ struct PictureViewer: View {
             } else if failed {
                 ViewerProblem()
             } else {
-                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
         }
         .task(id: url) {
@@ -290,7 +292,7 @@ struct WebPageViewer: View {
             if let page {
                 WebView(page)
             } else {
-                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
         }
         .task(id: url) {
@@ -528,7 +530,7 @@ struct AudioViewer: View {
                     .bottomBar { PlayBar(playback: playback) }
                 }
             } else {
-                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
         }
         .task(id: url) {
@@ -626,7 +628,7 @@ struct VideoViewer: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
         }
         .task(id: url) { playback = Playback(url: url) }

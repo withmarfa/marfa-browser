@@ -38,7 +38,7 @@ struct ItemPageView: View {
         VStack(spacing: 0) {
             if let row = watcher.row {
                 bar(for: row)
-            } else if watcher.hasNotArrived {
+            } else {
                 placeholderBar
             }
             page(status)
@@ -147,7 +147,7 @@ struct ItemPageView: View {
             if watcher.hasNotArrived {
                 NotHereYet()
             } else {
-                ProgressView(Words.reading).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: Words.reading))
             }
         case .missing:
             ContentUnavailableView {
@@ -305,7 +305,7 @@ struct ItemFileHost<Editor: View>: View {
             case .editor:
                 editor
             case .reading:
-                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             case .problem:
                 if inBin {
                     ViewerProblem(hint: ItemWords.fileShowsWhenPutBack)

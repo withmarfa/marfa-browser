@@ -20,7 +20,7 @@ struct ItemPage: View {
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
                 tagPickerShown: $model.panelTagPickerShown)
         } else {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            LoadingSpinner()
         }
     }
 }
@@ -76,7 +76,7 @@ public struct ItemWindowView: View {
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner()
             }
         }
         .task { types = TypeNames(await backend.types()) }
