@@ -556,34 +556,16 @@ struct TagPickerTests {
         #expect(model.problem?.contains("The Marfa cannot be reached.") == true)
     }
 
-    /// A name typed that no tag has is a new tag not yet made: a quit makes it, or stops with why it cannot.
-    @Test func aNewTagTypedIsMadeByAQuit() async {
+    /// What is typed is a search: a quit makes no tag of it.
+    @Test func aNameTypedIsNotMadeByAQuit() async {
         let unsaved = UnsavedText()
         let log = Log()
         let model = model(use: use, log: log, unsaved: unsaved)
-        model.query = "trav"
-        #expect(unsaved.count == 1)
-        model.query = "travel"
-        #expect(unsaved.count == 0)
         model.query = "azulejos"
+        #expect(unsaved.count == 0)
         #expect(await unsaved.flushAll().canProceed)
-        #expect(log.calls == ["+azulejos"])
-        #expect(model.query == "")
-        #expect(unsaved.count == 0)
-    }
-
-    @Test func aNewTagThatCannotBeMadeHoldsAQuitBack() async {
-        let unsaved = UnsavedText()
-        let model = model(use: use, answer: "No.", unsaved: unsaved)
-        model.query = "azulejos"
-        let report = await unsaved.flushAll()
-        #expect(!report.canProceed)
-        #expect(report.failures.first?.reason == "No.")
+        #expect(log.calls.isEmpty)
         #expect(model.query == "azulejos")
-        model.query = ".."
-        #expect(await unsaved.flushAll().failures.first?.reason == Words.tagProblem(.dotSegment))
-        await model.disappear()?.value
-        #expect(unsaved.count == 1, "The picker went, but a name it could not make is not dropped.")
     }
 
     @Test func aTagTooLongForMarfaIsNotOfferedAndSaysWhy() {

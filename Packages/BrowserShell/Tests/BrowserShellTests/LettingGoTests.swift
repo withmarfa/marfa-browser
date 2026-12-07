@@ -16,6 +16,13 @@ final class ToldReports {
     }
 }
 
+/// Waits until `reached` holds, for up to two seconds, and fails when it does not.
+@MainActor
+func reach(_ reached: () -> Bool) async throws {
+    for _ in 0..<200 where !reached() { try await Task.sleep(for: .milliseconds(10)) }
+    try #require(reached())
+}
+
 /// A save that answers only when the test lets it.
 @MainActor
 final class Gate {
@@ -234,10 +241,12 @@ struct ChangeTypeLettingGoTests {
     }
 }
 
-/// The tag picker as it goes: a name no tag has is made, unless the person pressed Done.
+/// The tag picker as it goes: what was typed is a search and goes with it; a write the person chose is waited for,
+/// sent once, and reported if it fails.
 @MainActor
 struct TagPickerLettingGoTests {
     private let use = [TagUse(name: "travel", count: 61)]
+    private let newRow = TagPickerRow(id: TagPickerModel.newID, kind: .new(name: "lisbon-2027"))
 
     private func picker(_ unsaved: UnsavedText, refusal: String? = nil, gate: Gate? = nil, made: Made = Made())
         -> TagPickerModel
@@ -245,6 +254,7 @@ struct TagPickerLettingGoTests {
         TagPickerModel(
             itemID: "a", have: [], use: use, unsaved: unsaved,
             setTag: { tag, on in
+                made.sent.append("\(on ? "+" : "-")\(tag)")
                 await gate?.wait()
                 if refusal == nil { made.calls.append("\(on ? "+" : "-")\(tag)") }
                 return refusal
@@ -252,18 +262,84 @@ struct TagPickerLettingGoTests {
     }
 
     @MainActor final class Made {
+        /// Every write sent, refused ones included.
+        var sent: [String] = []
+        /// The writes kept.
         var calls: [String] = []
     }
 
-    @Test func aPickerThatGoesWithANewNameMakesTheTag() async {
+    @Test(arguments: ["trav", "lisbon-2027"])
+    func whatWasTypedIsASearchAndGoesWithThePicker(_ typed: String) async {
         let unsaved = UnsavedText()
         let told = ToldReports(unsaved)
         let made = Made()
         let picker = picker(unsaved, made: made)
-        picker.query = "lisbon-2027"
+        picker.query = typed
+        #expect(unsaved.count == 0, "Typing is a search, not data.")
+        #expect(await unsaved.flushAll().canProceed)
 
         await picker.disappear()?.value
 
+        #expect(made.sent.isEmpty, "No tag “\(typed)” is made as the picker goes.")
+        #expect(unsaved.count == 0)
+        #expect(told.reports.isEmpty)
+    }
+
+    @Test func aChosenWriteIsRegisteredOnlyWhileItIsUnderWay() async throws {
+        let unsaved = UnsavedText()
+        let gate = Gate()
+        let made = Made()
+        let picker = picker(unsaved, gate: gate, made: made)
+        picker.query = "lisbon-2027"
+
+        let choosing = Task { await picker.choose(newRow) }
+        try await reach { made.sent.count == 1 }
+        #expect(unsaved.count == 1)
+        gate.open()
+        await choosing.value
+
+        #expect(made.calls == ["+lisbon-2027"])
+        #expect(unsaved.count == 0)
+        #expect(picker.query.isEmpty)
+    }
+
+    @Test func aQuitWaitsForAChosenWriteAndNeverSendsItAgain() async throws {
+        let unsaved = UnsavedText()
+        let gate = Gate()
+        let made = Made()
+        let picker = picker(unsaved, gate: gate, made: made)
+        picker.query = "lisbon-2027"
+
+        let choosing = Task { await picker.choose(newRow) }
+        try await reach { made.sent.count == 1 }
+        let quit = Task { await unsaved.flushAll() }
+        let second = Task { await unsaved.flushAll() }
+        try await Task.sleep(for: .milliseconds(20))
+        gate.open()
+
+        #expect(await quit.value.canProceed)
+        #expect(await second.value.canProceed)
+        await choosing.value
+        #expect(made.sent == ["+lisbon-2027"], "Every flush waited for the one write.")
+        #expect(unsaved.count == 0)
+    }
+
+    @Test func aPickerThatGoesWhileAWriteIsUnderWayLetsItFinish() async throws {
+        let unsaved = UnsavedText()
+        let told = ToldReports(unsaved)
+        let gate = Gate()
+        let made = Made()
+        let picker = picker(unsaved, gate: gate, made: made)
+        picker.query = "lisbon-2027"
+
+        let choosing = Task { await picker.choose(newRow) }
+        try await reach { made.sent.count == 1 }
+        let going = picker.disappear()
+        gate.open()
+        await going?.value
+        await choosing.value
+
+        #expect(made.sent == ["+lisbon-2027"])
         #expect(made.calls == ["+lisbon-2027"])
         #expect(unsaved.count == 0)
         #expect(told.reports.isEmpty)
@@ -272,61 +348,57 @@ struct TagPickerLettingGoTests {
     @Test func aPickerThatGoesAndIsRefusedStaysAndIsReportedWithTheName() async throws {
         let unsaved = UnsavedText()
         let told = ToldReports(unsaved)
-        let picker = picker(unsaved, refusal: "No.")
+        let gate = Gate()
+        let made = Made()
+        let picker = picker(unsaved, refusal: "No.", gate: gate, made: made)
         picker.query = "lisbon-2027"
 
-        await picker.disappear()?.value
+        let choosing = Task { await picker.choose(newRow) }
+        try await reach { made.sent.count == 1 }
+        let going = picker.disappear()
+        gate.open()
+        await going?.value
+        await choosing.value
 
         let report = try #require(told.reports.first)
         #expect(report.text == "lisbon-2027")
-        #expect(report.failures.map(\.name) == [Words.newTag])
+        #expect(report.failures == [.init(name: Words.addingTag("lisbon-2027"), reason: "No.")])
         #expect(unsaved.count == 1)
+        #expect(await unsaved.flushAll().failures.map(\.reason) == ["No."], "A quit still lists it.")
+        #expect(made.sent.count == 1, "The quit did not send it again.")
     }
 
-    @Test func aPickerWhoseTagNeverAnswersIsReportedAfterTheTimeLimit() async throws {
+    @Test func aPickerWhoseWriteNeverAnswersIsReportedAfterTheTimeLimit() async throws {
         let unsaved = UnsavedText(timeout: .milliseconds(50))
         let told = ToldReports(unsaved)
         let gate = Gate()
-        let picker = picker(unsaved, gate: gate)
+        let made = Made()
+        let picker = picker(unsaved, gate: gate, made: made)
         picker.query = "lisbon-2027"
 
+        let choosing = Task { await picker.choose(newRow) }
+        try await reach { made.sent.count == 1 }
         await picker.disappear()?.value
 
         #expect(told.reports.first?.failures.map(\.reason) == ["It did not finish saving in time."])
         #expect(unsaved.count == 1)
         gate.open()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(unsaved.count == 0)
+        await choosing.value
+        try await reach { unsaved.count == 0 }
+        #expect(made.calls == ["+lisbon-2027"])
     }
 
-    @Test func doneKeepsAndReportsNothing() async {
+    @Test func aWriteThatFailedWhileThePickerShowedIsNotReportedAgain() async {
         let unsaved = UnsavedText()
         let told = ToldReports(unsaved)
-        let made = Made()
-        let picker = picker(unsaved, made: made)
-        picker.query = "lisbon-2027"
-
-        picker.done()
-        await picker.disappear()?.value
-
-        #expect(made.calls.isEmpty)
-        #expect(unsaved.count == 0)
-        #expect(told.reports.isEmpty)
-    }
-
-    @Test func choosingATagFoundByTypingClearsWhatWasTyped() async {
-        let unsaved = UnsavedText()
-        let made = Made()
-        let picker = picker(unsaved, made: made)
-        picker.query = "trav"
-        #expect(unsaved.count == 1, "“trav” is a name no tag has.")
+        let picker = picker(unsaved, refusal: "No.")
 
         await picker.choose(TagPickerRow(id: "travel", kind: .tag(name: "travel", count: 61, mark: .off)))
+        #expect(picker.problem?.contains("No.") == true, "The picker said why.")
         await picker.disappear()?.value
 
-        #expect(made.calls == ["+travel"], "The search found its tag; no tag “trav” is made as the picker goes.")
-        #expect(picker.query.isEmpty)
         #expect(unsaved.count == 0)
+        #expect(told.reports.isEmpty)
     }
 }
 

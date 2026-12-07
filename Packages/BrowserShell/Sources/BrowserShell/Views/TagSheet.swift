@@ -16,7 +16,6 @@ struct TagSheet: View {
 
     var body: some View {
         TagSheetForm(model: model, count: target.ids.count, note: Self.note(count: target.ids.count)) {
-            model?.done()
             shell.tagSheet = nil
         }
         .task {
