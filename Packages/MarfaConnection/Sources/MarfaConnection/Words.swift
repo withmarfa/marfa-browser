@@ -28,6 +28,9 @@ enum Words: String, CaseIterable, Sendable {
     case choiceSignOut = "choice.signOut"
     case choiceStay = "choice.stay"
 
+    // MARK: copy
+    case copyClosed = "copy.closed"
+
     // MARK: data
     case dataBinNeedsMarfa = "data.binNeedsMarfa"
     case dataFilterGroups = "data.filterGroups"
@@ -79,6 +82,7 @@ enum Words: String, CaseIterable, Sendable {
     case saveBlockedKeySpent = "save.blockedKeySpent"
     case saveBlockedRecordUnread = "save.blockedRecordUnread"
     case saveBlockedServerRestored = "save.blockedServerRestored"
+    case saveClosing = "save.closing"
     case saveDead = "save.dead"
     case saveGone = "save.gone"
     case saveInBin = "save.inBin"
@@ -91,7 +95,9 @@ enum Words: String, CaseIterable, Sendable {
     case shellTrashInvalid = "shell.trashInvalid"
 
     // MARK: signOut
+    case signOutCopyClosed = "signOut.copyClosed"
     case signOutNoticeTitle = "signOut.noticeTitle"
+    case signOutUnsentChanged = "signOut.unsentChanged"
     case signOutWindowClosed = "signOut.windowClosed"
 
     // MARK: store
@@ -112,7 +118,7 @@ extension Words {
         "address.plainHTTP", "connection.differentMarfa", "connection.firstOpen", "data.filter",
         "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.changes", "held.discardKeeps", "held.discardRemoves",
-        "held.forSignIn", "held.list", "held.permission", "held.waiting", "held.sentInstead", "held.sentWhileKept",
+        "held.forSignIn", "held.list", "held.permission", "held.waiting", "held.sentInstead",
         "held.refused", "held.setAside", "held.behind", "permission.notAllowed", "save.blockedGrant",
         "save.notHereYet", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.stillSignedIn", "signOut.textNotKept",
@@ -242,15 +248,6 @@ extension Words {
                 "held.sentInstead",
                 defaultValue:
                     "\(count) changes you chose to discard reached your Marfa before this Mac could discard them.",
-                bundle: bundle))
-    }
-
-    static func heldSentWhileKept(_ count: Int) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "held.sentWhileKept",
-                defaultValue:
-                    "\(count) changes you chose to keep on this Mac reached your Marfa while this Mac was signing out.",
                 bundle: bundle))
     }
 

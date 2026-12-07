@@ -6,28 +6,32 @@ import Synchronization
 
 @testable import MarfaConnection
 
-/// A `CopyKeeping` that records what it was asked and answers from a script.
+/// A `CopyKeeping` that writes to its copy, records what it was asked and answers from a script.
+///
+/// It sends nothing unless a test says what a send does, so a test sees exactly which writes the app made through it.
 final class RecordingKeeper: CopyKeeping {
     private struct State {
-        var hydrations = 0
+        var writes = 0
         var sends = 0
         var catchUps = 0
-        var sentAgain: [String] = []
-        var counts = QueueCounts.none
+        var counts = SyncCounts.none
         var caughtUpAt: Date?
         var whenSending: (@MainActor @Sendable () -> Void)?
         var gate: Gate?
-        var running = 0
-        var mostRunning = 0
+        var sinks: [UUID: AsyncStream<SyncCounts>.Continuation] = [:]
     }
 
+    private let copy: WorkingCopy
     private let state = Mutex(State())
 
-    var hydrations: Int { state.withLock { $0.hydrations } }
+    init(copy: WorkingCopy) {
+        self.copy = copy
+    }
+
+    /// How many writes the app made through the keeper.
+    var writes: Int { state.withLock { $0.writes } }
     var sends: Int { state.withLock { $0.sends } }
     var catchUps: Int { state.withLock { $0.catchUps } }
-    /// The most sends that ran at once.
-    var mostRunning: Int { state.withLock { $0.mostRunning } }
 
     /// What a send does besides being counted, such as a scripted server clearing its waiting writes.
     func whenSending(_ action: @escaping @MainActor @Sendable () -> Void) {
@@ -39,45 +43,58 @@ final class RecordingKeeper: CopyKeeping {
         state.withLock { $0.gate = gate }
     }
 
-    func script(counts: QueueCounts, caughtUpAt: Date? = nil) {
-        state.withLock {
+    /// Sets the counts, and tells every ``countChanges()`` stream.
+    func script(counts: SyncCounts, caughtUpAt: Date? = nil) {
+        let sinks = state.withLock {
             $0.counts = counts
             $0.caughtUpAt = caughtUpAt
+            return Array($0.sinks.values)
         }
+        for sink in sinks { sink.yield(counts) }
     }
 
-    func hydrateIfNeeded(_ connection: CopyConnection) async {
-        state.withLock { $0.hydrations += 1 }
+    @concurrent func write<T: Sendable>(_ body: @concurrent @Sendable (WorkingCopy) async throws -> T) async throws -> T
+    {
+        let result = try await body(copy)
+        state.withLock { $0.writes += 1 }
+        return result
     }
 
-    func sendWrites() async -> QueueCounts {
-        let (counts, action, gate) = state.withLock {
+    @concurrent func sendNow() async -> SyncCounts {
+        let (action, gate) = state.withLock {
             $0.sends += 1
-            $0.running += 1
-            $0.mostRunning = max($0.mostRunning, $0.running)
-            return ($0.counts, $0.whenSending, $0.gate)
+            return ($0.whenSending, $0.gate)
         }
         await action?()
         await gate?.wait()
-        state.withLock { $0.running -= 1 }
         return counts
     }
 
-    var sentAgain: [String] { state.withLock { $0.sentAgain } }
+    var counts: SyncCounts { state.withLock { $0.counts } }
 
-    func sendAgain(_ id: String) async -> QueueCounts {
-        state.withLock { $0.sentAgain.append(id) }
-        return await sendWrites()
+    func countChanges() -> AsyncStream<SyncCounts> {
+        let (stream, sink) = AsyncStream<SyncCounts>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let id = UUID()
+        let counts = state.withLock {
+            $0.sinks[id] = sink
+            return $0.counts
+        }
+        sink.yield(counts)
+        return stream
     }
 
-    func counts() async -> QueueCounts { state.withLock { $0.counts } }
-
-    func catchUpNow() async -> Date? {
-        state.withLock {
+    @concurrent func catchUpNow() async -> Date? {
+        _ = await sendNow()
+        return state.withLock {
             $0.catchUps += 1
             return $0.caughtUpAt
         }
     }
+}
+
+/// A `CopyDriver` over `fake`, as the connection makes one.
+func driver(_ fake: FakeCopy) -> CopyDriver {
+    CopyDriver(copy: fake.copy, hydrating: .everything)
 }
 
 /// A gate that holds whoever waits on it until a test opens it.

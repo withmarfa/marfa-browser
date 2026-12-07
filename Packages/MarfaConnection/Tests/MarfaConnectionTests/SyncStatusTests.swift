@@ -8,8 +8,9 @@ import Testing
 
 @MainActor
 struct SyncStatusTests {
-    private func status(_ keeper: RecordingKeeper = RecordingKeeper()) -> (SyncStatus, FakeCopy, RecordingKeeper) {
+    private func status() -> (SyncStatus, FakeCopy, RecordingKeeper) {
         let fake = Fixtures.fake([Fixtures.item("a", body: "x")])
+        let keeper = RecordingKeeper(copy: fake.copy)
         return (SyncStatus(copy: fake.copy, keeper: keeper), fake, keeper)
     }
 
@@ -26,64 +27,53 @@ struct SyncStatusTests {
         #expect(await eventually { status.lastCaughtUp == when })
     }
 
-    @Test func itReadsTheQueueCountsFromTheKeeperWhenTheQueueChanges() async throws {
-        let (status, fake, keeper) = status()
-        keeper.script(counts: QueueCounts(unsent: 2, refused: 1))
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
-        #expect(await eventually { status.unsent == 2 && status.refused == 1 })
+    @Test func itShowsTheCountsTheKeeperPublishesWithoutAskingForThem() async throws {
+        let (status, _, keeper) = status()
+        keeper.script(counts: SyncCounts(unsent: 3, waiting: 1, stuck: 2))
+        #expect(await eventually { status.counts == SyncCounts(unsent: 3, waiting: 1, stuck: 2) })
+        keeper.script(counts: .none)
+        #expect(await eventually { status.counts == .none })
+        #expect(keeper.sends == 0)
     }
 
-    @Test func catchUpNowSendsThenAsksOnceEach() async throws {
+    @Test func itStartsFromTheCountsTheKeeperHolds() async throws {
+        let fake = Fixtures.fake([])
+        let keeper = RecordingKeeper(copy: fake.copy)
+        keeper.script(counts: SyncCounts(unsent: 1, waiting: 0, stuck: 1))
+        let status = SyncStatus(copy: fake.copy, keeper: keeper)
+        #expect(status.counts == SyncCounts(unsent: 1, waiting: 0, stuck: 1))
+    }
+
+    @Test func catchUpNowLeavesSendingAndCatchingUpToTheKeeper() async throws {
         let (status, _, keeper) = status()
         let when = Date(timeIntervalSince1970: 1_800_000_100)
         keeper.script(counts: .none, caughtUpAt: when)
         await status.catchUpNow()
-        #expect(keeper.sends == 1)
         #expect(keeper.catchUps == 1)
+        #expect(keeper.sends == 1)
         #expect(status.lastCaughtUp == when)
         #expect(status.isCatchingUp == false)
     }
 
-    @Test func aCopyThatNeedsFillingIsFilledOnceEachTimeItComesToNeedIt() async throws {
-        let (syncStatus, fake, keeper) = status()
-        defer { withExtendedLifetime(syncStatus) {} }
-        let needs = CopyUpdate(reread: .everything, connection: .needsHydration(nil))
-        fake.sendUpdate(needs)
-        #expect(await eventually { keeper.hydrations == 1 })
-        fake.sendUpdate(needs)
-        try? await Task.sleep(for: .milliseconds(200))
-        #expect(keeper.hydrations == 1)
+    @Test func aCopyThatNeedsFillingIsLeftToTheKeeper() async throws {
+        let (status, fake, keeper) = status()
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
+        #expect(await eventually { status.connection == .needsHydration(nil) })
+        await status.catchUpNow()
+        #expect(keeper.catchUps == 1)
     }
 
-    @Test func aCopyThatNeedsFillingAgainAfterGoingOfflineIsFilledAgain() async throws {
-        let (syncStatus, fake, keeper) = status()
-        defer { withExtendedLifetime(syncStatus) {} }
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
-        #expect(await eventually { keeper.hydrations == 1 })
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.network(message: "offline"))))
-        #expect(await eventually { syncStatus.connection != .needsHydration(nil) })
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
-        #expect(await eventually { keeper.hydrations == 2 })
-    }
-
-    @Test func catchUpNowFillsACopyThatNeedsItInsteadOfAskingForChanges() async throws {
-        let (syncStatus, fake, keeper) = status()
-        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
-        #expect(await eventually { keeper.hydrations == 1 && syncStatus.connection == .needsHydration(nil) })
-        await syncStatus.catchUpNow()
-        #expect(keeper.sends == 1)
-        #expect(keeper.hydrations == 2)
-        #expect(keeper.catchUps == 0)
-    }
-
-    @Test func thePackageKeeperCountsWhatIsUnsentAndWhatWasRefused() async throws {
+    @Test func theDriverCountsUnsentWaitingAndStuckWrites() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
         fake.verdict = { write in write.itemId == "b" ? .refused(Refusal(reason: "validation_error")) : nil }
-        _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
-        _ = try await fake.copy.items.update("b", Edit(properties: ["title": .string("y")], baseVersion: 1))
-        let keeper = PackageCopyKeeper(copy: fake.copy)
-        let counts = await keeper.sendWrites()
-        #expect(counts == QueueCounts(unsent: 1, refused: 1))
-        #expect(await keeper.counts() == counts)
+        let driver = driver(fake)
+        let status = SyncStatus(copy: fake.copy, keeper: driver)
+        _ = try await driver.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        _ = try await driver.update("b", Edit(properties: ["title": .string("y")], baseVersion: 1))
+        let counts = await driver.sendNow()
+        #expect(counts.unsent == 1)
+        #expect(counts.stuck == 1)
+        #expect(await eventually { status.counts.unsent == 1 && status.counts.stuck == 1 })
+        await driver.close()
     }
 }

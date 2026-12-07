@@ -25,7 +25,7 @@ private final class NamedItems: Sendable {
 struct MarfaDataTests {
     private func data(_ items: [Item], named: NamedItems = NamedItems()) -> (MarfaData, FakeCopy, NamedItems) {
         let fake = Fixtures.fake(items, displays: { named.answer($0) })
-        return (MarfaData(copy: fake.copy), fake, named)
+        return (MarfaData(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy)), fake, named)
     }
 
     @Test func aRowTakesItsFieldsFromTheItemAndItsNameFromTheCopy() async throws {

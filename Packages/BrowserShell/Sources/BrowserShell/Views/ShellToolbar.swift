@@ -257,7 +257,11 @@ struct StatusPanel: View {
         case StatusRows.Choice.copy:
             if let text = change.text?.combined { Pasteboard.copy(text) }
         case StatusRows.Choice.again:
-            if change.canSendAgain { Task { await model.services.changes.sendAgain(id) } }
+            if change.canSendAgain {
+                Task {
+                    if let words = await model.services.changes.sendAgain(id) { model.showProblem(words) }
+                }
+            }
         default: break
         }
     }

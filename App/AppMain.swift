@@ -16,7 +16,10 @@ struct AppMain: App {
         WindowGroup {
             ContentView(root: root)
                 .preferredColorScheme(root.preferences.theme.colorScheme)
-                .onAppear { delegate.unsavedText = root.unsavedText }
+                .onAppear {
+                    delegate.unsavedText = root.unsavedText
+                    delegate.signOuts = root.signOuts
+                }
                 .onOpenURL { root.open(url: $0) }
                 .linkAlerts(of: root)
                 .takesLinks(of: root)
@@ -65,11 +68,13 @@ extension AppTheme {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's text fields, set when the first window appears.
     var unsavedText: UnsavedText?
+    /// The app's sign-outs, which a quit stops before the text fields save, set when the first window appears.
+    var signOuts: SignOutRunner?
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
-        guard let unsavedText, unsavedText.count > 0 else { return .terminateNow }
+        guard let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else { return .terminateNow }
         Task { @MainActor in
-            let report = await unsavedText.flushAll()
+            let report = await signOuts.flush(unsavedText)
             application.reply(toApplicationShouldTerminate: report.canProceed || Self.confirmQuit(report))
         }
         return .terminateLater
