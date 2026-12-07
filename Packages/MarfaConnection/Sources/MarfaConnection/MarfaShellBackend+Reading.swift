@@ -62,7 +62,8 @@ extension MarfaShellBackend {
         }
         let groups = try await linkGroups(targets.mapValues { Self.unique($0, without: itemID) })
         let headings = await Self.headings(of: item.body)
-        return ItemDetail(tags: item.tags, properties: properties, links: groups, headings: headings)
+        return ItemDetail(
+            tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version)
     }
 
     public func transcriptItem(of recordingID: String) async throws -> String? {

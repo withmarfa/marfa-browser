@@ -73,10 +73,14 @@ public struct ItemDetail: Hashable, Sendable {
     public var links: [LinkGroup]
     /// The headings of the item's text, in order, without their `#` marks.
     public var headings: [String]
+    /// The version of the item these were read at, which a change to one of its properties is written at.
+    public var version: Int64
 
     public init(
-        tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [String] = []
+        tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [String] = [],
+        version: Int64 = 0
     ) {
+        self.version = version
         self.tags = tags
         self.properties = properties
         self.links = links
