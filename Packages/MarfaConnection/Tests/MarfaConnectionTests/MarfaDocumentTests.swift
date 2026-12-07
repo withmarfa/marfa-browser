@@ -191,7 +191,10 @@ struct MarfaDocumentTests {
         for reason in BlockedReason.allCases where reason != .credentialRefused {
             let words = SaveWords.blocked(reason)
             #expect(words.contains("will not send it"), "\(reason): \(words)")
-            #expect(words.hasSuffix(SaveWords.kept), "\(reason): \(words)")
+            #expect(!words.contains("kept here"), "Only the editor knows where the text is: \(reason): \(words)")
+        }
+        for words in [SaveWords.gone, SaveWords.notHereYet, SaveWords.dead, SaveWords.closing, SaveWords.noAnswer] {
+            #expect(!words.contains("kept here"), "\(words)")
         }
         #expect(!SaveWords.blocked(.recordUnread).contains("restored"))
         #expect(SaveWords.blocked(.credentialRefused).contains("after you sign in again"))

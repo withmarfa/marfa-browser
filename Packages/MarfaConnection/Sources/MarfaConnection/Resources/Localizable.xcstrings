@@ -1176,17 +1176,6 @@
         }
       }
     },
-    "save.kept": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your text is kept here."
-          }
-        }
-      }
-    },
     "save.keptItsOwn": {
       "extractionState": "manual",
       "localizations": {
@@ -1226,7 +1215,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This item is not on this Mac yet, so the change was not saved. %@ It can be saved once the Marfa has finished filling this Mac."
+            "value": "This item is not on this Mac yet, so the change was not saved. It can be saved once the Marfa has finished filling this Mac."
           }
         }
       }

@@ -455,77 +455,45 @@ public struct MarfaDocuments: ItemDocumentSource {
     }
 }
 
-/// The words that say where a save's text went, for the person to read.
+/// Why a save was not kept, for the person to read.
+///
+/// The words never say where the text is: only the editor knows whether a window still holds it, or a file does.
 enum SaveWords {
-    static var kept: String { Words.saveKept.string }
-    static var gone: String { withKept(.saveGone) }
-    static var notHereYet: String { Words.saveNotHereYet(kept: kept) }
-    static var keptItsOwn: String { withKept(.saveKeptItsOwn) }
-    static var dead: String { withKept(.saveDead) }
-    static var closing: String { withKept(.saveClosing) }
-    static var keyChanging: String { withKept(.saveKeyChanging) }
+    static var gone: String { Words.saveGone.string }
+    static var notHereYet: String { Words.saveNotHereYet.string }
+    static var keptItsOwn: String { Words.saveKeptItsOwn.string }
+    static var dead: String { Words.saveDead.string }
+    static var closing: String { Words.saveClosing.string }
+    static var keyChanging: String { Words.saveKeyChanging.string }
 
     /// The code the copy and the Marfa give a write larger than the Marfa takes in one request.
     static let overRequestLimit = "over_request_limit"
 
-    static var noAnswer: String { withKept(.saveNoAnswer) }
+    static var noAnswer: String { Words.saveNoAnswer.string }
 
-    static var tooLarge: String { withKept(.saveTooLarge) }
-
-    private static func withKept(_ words: Words) -> String { "\(words.string) \(kept)" }
+    static var tooLarge: String { Words.saveTooLarge.string }
 
     static func tooLarge(size: UInt64, limit: UInt64) -> String {
         let format = ByteCountFormatter()
         format.countStyle = .file
         let size = format.string(fromByteCount: Int64(clamping: size))
         let most = format.string(fromByteCount: Int64(clamping: limit))
-        return "\(Words.saveTooLarge(size: size, most: most)) \(kept)"
+        return Words.saveTooLarge(size: size, most: most)
     }
 
-    static func refused(_ refusal: Refusal) -> String { "\(why(refusal)) \(kept)" }
-
-    /// Why the Marfa refused a write, without saying where the text is kept.
-    static func why(_ refusal: Refusal) -> String {
-        if refusal.trashed { return Words.saveInBin.string }
-        if let grant = refusal.grant {
-            return Words.saveRefusedGrant(SignOutQuestion.words(for: grant))
-        }
-        if let field = refusal.fields.first {
-            return Words.saveRefusedField(field.field, message: field.message)
-        }
-        return Words.saveRefusedWhy(refusal.message ?? refusal.reason)
-    }
+    static func refused(_ refusal: Refusal) -> String { HeldReasons.why(refusal) }
 
     static func refused(_ error: MarfaError) -> String {
         let why = Connection.reason(for: error).trimmingCharacters(in: .whitespacesAndNewlines)
         let sentence = why.isEmpty ? "\(error.fixedText.sentence)." : why.last == "." ? why : "\(why)."
-        return "\(Words.saveRefusedError(sentence)) \(kept)"
+        return Words.saveRefusedError(sentence)
     }
 
-    /// What became of a write the copy holds back, by why it holds it.
+    /// Why the copy holds a write back.
     ///
     /// A write the Marfa refused for a permission the sign-in lacks says which permission; signing in again does not
     /// give it.
     static func blocked(_ reason: BlockedReason, refusal: Refusal? = nil) -> String {
-        "\(why(blocked: reason, refusal: refusal)) \(kept)"
-    }
-
-    /// Why a write is held back, without saying where the text is kept.
-    static func why(blocked reason: BlockedReason, refusal: Refusal? = nil) -> String {
-        if let grant = refusal?.grant {
-            return Words.saveBlockedGrant(SignOutQuestion.words(for: grant))
-        }
-        let what =
-            switch reason {
-            case .credentialRefused: Words.saveBlockedCredentialRefused
-            case .keySpent: Words.saveBlockedKeySpent
-            case .failingAlone: Words.saveBlockedFailingAlone
-            case .ancestorUnavailable: Words.saveBlockedAncestorUnavailable
-            case .conflictUnresolved: Words.saveBlockedConflictUnresolved
-            case .instanceChanged: Words.saveBlockedInstanceChanged
-            case .recordUnread: Words.saveBlockedRecordUnread
-            case .serverRestored: Words.saveBlockedServerRestored
-            }
-        return what.string
+        HeldReasons.why(blocked: reason, refusal: refusal)
     }
 }
