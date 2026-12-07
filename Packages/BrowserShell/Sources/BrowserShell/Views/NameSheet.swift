@@ -8,7 +8,7 @@ import SwiftUI
 /// text with `UnsavedText` while it is open.
 struct NameSheet: View {
     let shell: ShellModel
-    @State private var model: NameSheetModel?
+    @State private var model: NameSheetModel
     @FocusState private var focused: Bool
 
     init(shell: ShellModel, kind: NameSheetKind) {
@@ -17,14 +17,12 @@ struct NameSheet: View {
     }
 
     var body: some View {
-        if let model {
-            NameSheetForm(model: model, suggestions: suggestions(for: model), focused: $focused)
-                .onAppear {
-                    model.appear()
-                    focused = true
-                }
-                .onDisappear { model.disappear() }
-        }
+        NameSheetForm(model: model, suggestions: suggestions(for: model), focused: $focused)
+            .onAppear {
+                model.appear()
+                focused = true
+            }
+            .onDisappear { model.disappear() }
     }
 
     /// The tags in use that the text so far could mean, for a tag.

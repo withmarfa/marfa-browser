@@ -31,7 +31,12 @@ extension ShellModel {
         case .emptyBin: return place == .bin && link.canAskServer && overview.completeness == .complete
         case .selectAllItems, .showAsList, .showAsGallery, .toggleArchived: return listing != nil
         case .toggleInfo, .closeItem: return navigation.openItemID != nil
-        case .newItem: return true
+        case .newItem, .newCollection, .addWebAddress: return true
+        case .saveAsView: return canSaveAsView
+        case .deleteView: return viewID != nil && link.canAskServer
+        case .renameCollection: return collectionID != nil
+        case .deleteCollection: return collectionID != nil
+        case .changeType: return single && place != .bin
         default: return true
         }
     }
@@ -74,6 +79,14 @@ extension ShellModel {
         case .toggleInfo: infoPanelShown.toggle()
         case .emptyBin: requestEmptyBin()
         case .closeItem: closeItem()
+        case .saveAsView: nameSheet = .saveAsView
+        case .deleteView: requestDeleteView()
+        case .newCollection: nameSheet = .newCollection
+        case .renameCollection: nameSheet = .renameCollection(current: collectionName)
+        case .deleteCollection: Task { await requestDeleteCollection() }
+        case .changeType:
+            if let id = targets.first { changeTypeTarget = ChangeTypeTarget(itemID: id) }
+        case .addWebAddress: nameSheet = .addWebAddress
         default: break
         }
     }
@@ -107,12 +120,15 @@ extension ShellModel {
         return nil
     }
 
-    /// The model of a small sheet, with what saving it does, or `nil` for a sheet with nothing to save to yet.
-    func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel? {
+    /// The model of a small sheet, with what saving it does.
+    func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
         let save: @MainActor (String) async -> String?
         switch kind {
         case .addTag: save = { [weak self] in await self?.addTag($0) }
-        case .saveAsView, .newCollection, .renameCollection, .addWebAddress: return nil
+        case .saveAsView: save = { [weak self] in await self?.saveAsView(titled: $0) }
+        case .newCollection: save = { [weak self] in await self?.createCollection(titled: $0) }
+        case .renameCollection: save = { [weak self] in await self?.renameCollection(to: $0) }
+        case .addWebAddress: save = { [weak self] in await self?.addWebAddress($0) }
         }
         return NameSheetModel(kind, unsaved: services.unsavedText, save: save) { [weak self] in self?.nameSheet = nil }
     }

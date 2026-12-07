@@ -81,6 +81,24 @@ enum Words {
     static var notAWebAddress: String {
         String(localized: "This isn’t a web address. It starts with http:// or https://.", bundle: .module)
     }
+    static var changeType: String { String(localized: "Change Type", bundle: .module) }
+    static var type: String { String(localized: "Type", bundle: .module) }
+    static var changeTypeMessage: String {
+        String(
+            localized: "Properties the new type has keep their values. The others stay in the item’s versions.",
+            bundle: .module)
+    }
+    static var nothingToSaveAsView: String {
+        String(localized: "This page can’t be saved as a view.", bundle: .module)
+    }
+    static var nothingToRename: String { String(localized: "No collection is open.", bundle: .module) }
+    static var viewDeleted: String { String(localized: "View deleted.", bundle: .module) }
+    static func required(_ field: String) -> String { String(localized: "\(field) (required)", bundle: .module) }
+    static func fieldNeeded(_ field: String) -> String { String(localized: "\(field) is needed.", bundle: .module) }
+    static func typeChanged(to type: String) -> String { String(localized: "Changed to \(type).", bundle: .module) }
+    static func couldNotDeleteView(_ reason: String) -> String {
+        String(localized: "The view was not deleted. \(reason)", bundle: .module)
+    }
     static var undoArchive: String { String(localized: "Undo", bundle: .module) }
     static var undoBin: String { String(localized: "Undo", bundle: .module) }
     static var itemList: String { String(localized: "Items", bundle: .module) }
@@ -170,6 +188,9 @@ enum Words {
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
         switch confirmation?.kind {
+        case .deleteView: String(localized: "Delete the view “\(confirmation?.name ?? "")”?", bundle: .module)
+        case .deleteCollection:
+            String(localized: "Delete the collection “\(confirmation?.name ?? "")”?", bundle: .module)
         case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
         case .purge:
             (confirmation?.ids.count ?? 1) == 1
@@ -187,11 +208,15 @@ enum Words {
         case .emptyBin: String(localized: "Empty Bin", bundle: .module)
         case .purge: String(localized: "Delete", bundle: .module)
         case .moveToBin: String(localized: "Delete", bundle: .module)
+        case .deleteView: String(localized: "Delete View", bundle: .module)
+        case .deleteCollection: String(localized: "Delete Collection", bundle: .module)
         }
     }
 
     static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
+        case .deleteView: String(localized: "It’s deleted for every app. Its items stay.", bundle: .module)
+        case .deleteCollection: collectionTakes(confirmation.contents)
         case .emptyBin:
             String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
         case .purge:
@@ -208,6 +233,28 @@ enum Words {
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
+    }
+
+    /// What stays and what goes when a collection is deleted: its items stay, and the collections nested in it go too.
+    static func collectionTakes(_ contents: CollectionContents?) -> String {
+        guard let contents else {
+            return String(
+                localized: "Its items stay. The collections in it go to the Bin with it.", bundle: .module)
+        }
+        let stays =
+            switch contents.items {
+            case 0: String(localized: "It has no items.", bundle: .module)
+            case 1: String(localized: "Its 1 item stays.", bundle: .module)
+            case let count: String(localized: "Its \(count.formatted()) items stay.", bundle: .module)
+            }
+        let goes: String? =
+            switch contents.collections {
+            case 0: nil
+            case 1: String(localized: "The collection in it goes to the Bin with it.", bundle: .module)
+            case let count:
+                String(localized: "The \(count.formatted()) collections in it go to the Bin with it.", bundle: .module)
+            }
+        return [stays, goes].compactMap { $0 }.joined(separator: " ")
     }
 
     /// How many of the items asked for cannot be deleted, and the first reason.

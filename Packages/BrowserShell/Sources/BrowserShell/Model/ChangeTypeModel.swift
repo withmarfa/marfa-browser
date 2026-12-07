@@ -1,0 +1,139 @@
+import BrowserCore
+import Foundation
+
+/// The item a Change Type sheet is open for.
+struct ChangeTypeTarget: Identifiable, Hashable {
+    let itemID: String
+    var id: String { itemID }
+}
+
+/// The Change Type sheet's choices, from the moment it opens to the moment it saves or is cancelled.
+///
+/// The typed values are a Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is
+/// open, as the name sheets do. A change Marfa refuses leaves the sheet open with what was typed and the reason.
+@MainActor
+@Observable
+final class ChangeTypeModel {
+    let types: [TypeEntry]
+    /// The identifier of the type chosen.
+    var selected: String {
+        didSet { if selected != oldValue { loadFields() } }
+    }
+    /// What the type chosen requires that the item lacks.
+    private(set) var needed: [RequiredField] = []
+    /// The text typed for each required field, by the field's name.
+    var values: [String: String] = [:]
+    private(set) var failure: String?
+    private(set) var isSaving = false
+    private(set) var isReading = false
+
+    @ObservationIgnored private let read: @MainActor (String) async throws -> [RequiredField]
+    /// Changes the type with the values, and gives the reason when it could not.
+    @ObservationIgnored private let save: @MainActor (String, [String: String]) async -> String?
+    @ObservationIgnored private let close: @MainActor () -> Void
+    @ObservationIgnored private let unsaved: UnsavedText
+    @ObservationIgnored private var registration: UnsavedText.Registration?
+    @ObservationIgnored private var reading: Task<Void, Never>?
+
+    init(
+        types: [TypeEntry], unsaved: UnsavedText, read: @escaping @MainActor (String) async throws -> [RequiredField],
+        save: @escaping @MainActor (String, [String: String]) async -> String?, close: @escaping @MainActor () -> Void
+    ) {
+        self.types = types
+        self.unsaved = unsaved
+        self.read = read
+        self.save = save
+        self.close = close
+        selected = types.first?.id ?? ""
+    }
+
+    /// The fields to type: the required ones a line can hold.
+    var fields: [RequiredField] { needed.filter(\.isText) }
+
+    /// Whether any value is typed.
+    var hasText: Bool { values.values.contains { !Self.cleaned($0).isEmpty } }
+
+    /// The first field to type that is still empty.
+    private var missing: RequiredField? { fields.first { Self.cleaned(values[$0.name] ?? "").isEmpty } }
+
+    /// Whether the main button is available.
+    ///
+    /// A required field that is not text does not hold it back: asking Marfa gives its reason, which the sheet shows.
+    var canSubmit: Bool { !selected.isEmpty && !isSaving && !isReading && missing == nil }
+
+    /// What to say under the fields: why the last change failed.
+    var message: String? { failure }
+
+    /// Reads the fields the first type needs, and puts the sheet on the list of text that writes Marfa data.
+    func appear() {
+        if registration == nil {
+            registration = unsaved.register(Words.changeType) { [weak self] in await self?.flush() ?? .nothingToSave }
+        }
+        if needed.isEmpty, reading == nil { loadFields() }
+    }
+
+    func disappear() {
+        reading?.cancel()
+        if let registration { unsaved.unregister(registration) }
+        registration = nil
+    }
+
+    /// Changes the type, and closes the sheet when it is changed.
+    func submit() async {
+        guard canSubmit else { return }
+        if let reason = await write() { failure = reason } else { finish() }
+    }
+
+    func cancel() {
+        values = [:]
+        failure = nil
+        finish()
+    }
+
+    private func loadFields() {
+        reading?.cancel()
+        guard !selected.isEmpty else { return }
+        let type = selected
+        isReading = true
+        failure = nil
+        reading = Task {
+            defer { if type == selected { isReading = false } }
+            do {
+                let fields = try await read(type)
+                guard !Task.isCancelled, type == selected else { return }
+                needed = fields
+                values = values.filter { name, _ in fields.contains { $0.name == name } }
+            } catch {
+                guard !Task.isCancelled, type == selected else { return }
+                needed = []
+                failure = Words.reason(error)
+            }
+        }
+    }
+
+    /// Saves what is typed because the app is about to quit, close the window or sign out.
+    private func flush() async -> FlushOutcome {
+        guard hasText else { return .nothingToSave }
+        if let missing { return .failed(reason: Words.fieldNeeded(missing.label)) }
+        if isSaving { return .kept }
+        if let reason = await write() { return .failed(reason: reason) }
+        finish()
+        return .kept
+    }
+
+    private func write() async -> String? {
+        isSaving = true
+        failure = nil
+        defer { isSaving = false }
+        let typed = values.mapValues(Self.cleaned)
+        return await save(selected, typed)
+    }
+
+    private func finish() {
+        values = [:]
+        disappear()
+        close()
+    }
+
+    static func cleaned(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+}

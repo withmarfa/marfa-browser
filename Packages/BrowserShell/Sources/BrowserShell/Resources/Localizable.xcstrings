@@ -2167,6 +2167,259 @@
           }
         }
       }
+    },
+    "Change Type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Type"
+          }
+        }
+      }
+    },
+    "Properties the new type has keep their values. The others stay in the item’s versions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Properties the new type has keep their values. The others stay in the item’s versions."
+          }
+        }
+      }
+    },
+    "This page can’t be saved as a view." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page can’t be saved as a view."
+          }
+        }
+      }
+    },
+    "No collection is open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No collection is open."
+          }
+        }
+      }
+    },
+    "View deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View deleted."
+          }
+        }
+      }
+    },
+    "%@ (required)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (required)"
+          }
+        }
+      }
+    },
+    "%@ is needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is needed."
+          }
+        }
+      }
+    },
+    "Changed to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed to %@."
+          }
+        }
+      }
+    },
+    "The view was not deleted. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The view was not deleted. %@"
+          }
+        }
+      }
+    },
+    "Delete the view “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the view “%@”?"
+          }
+        }
+      }
+    },
+    "Delete the collection “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the collection “%@”?"
+          }
+        }
+      }
+    },
+    "Delete View" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete View"
+          }
+        }
+      }
+    },
+    "Delete Collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Collection"
+          }
+        }
+      }
+    },
+    "It’s deleted for every app. Its items stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s deleted for every app. Its items stay."
+          }
+        }
+      }
+    },
+    "Its items stay. The collections in it go to the Bin with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its items stay. The collections in it go to the Bin with it."
+          }
+        }
+      }
+    },
+    "It has no items." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has no items."
+          }
+        }
+      }
+    },
+    "Its 1 item stays." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its 1 item stays."
+          }
+        }
+      }
+    },
+    "Its %@ items stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its %@ items stay."
+          }
+        }
+      }
+    },
+    "The collection in it goes to the Bin with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The collection in it goes to the Bin with it."
+          }
+        }
+      }
+    },
+    "The %@ collections in it go to the Bin with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %@ collections in it go to the Bin with it."
+          }
+        }
+      }
+    },
+    "Rename Collection…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename Collection…"
+          }
+        }
+      }
+    },
+    "Delete Collection…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Collection…"
+          }
+        }
+      }
+    },
+    "Add Web Address…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Web Address…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

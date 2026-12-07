@@ -40,7 +40,7 @@ public final class ShellModel {
 
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
-    private(set) var savedViews: [NamedItem] = []
+    var savedViews: [NamedItem] = []
     private(set) var tags: [TagUse] = []
 
     /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
@@ -90,6 +90,8 @@ public final class ShellModel {
     var commandListShown = false
     /// The small sheet that is open, if one is.
     var nameSheet: NameSheetKind?
+    /// The item the Change Type sheet is open for, if it is.
+    var changeTypeTarget: ChangeTypeTarget?
     var confirmation: Confirmation?
     /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
     /// is dismissing can be dropped.
@@ -105,7 +107,7 @@ public final class ShellModel {
     /// held down.
     static let questionGrace: TimeInterval = 1
     /// Whether a delete is being read, asked about or made, so a second request does nothing.
-    @ObservationIgnored private var isDeleting = false
+    @ObservationIgnored var isDeleting = false
     /// How far a long delete has got, while one shows its progress.
     private(set) var deleteProgress: DeleteProgress?
     /// The delete being read or made, which Cancel stops.
@@ -115,7 +117,7 @@ public final class ShellModel {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
     @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
-    @ObservationIgnored private var viewQueries: [String: ItemQuery] = [:]
+    @ObservationIgnored var viewQueries: [String: ItemQuery] = [:]
     @ObservationIgnored private var syncedPlace: Place?
     let defaults: UserDefaults
     let instanceID: String
@@ -139,6 +141,8 @@ public final class ShellModel {
             case moveToBin
             case purge
             case emptyBin
+            case deleteView
+            case deleteCollection
         }
 
         let id = UUID()
@@ -150,6 +154,10 @@ public final class ShellModel {
         var preview: DeletePreview?
         /// What a delete for good names, at the versions the person is shown.
         var purge: PurgePlan?
+        /// The name of the view or collection a delete names.
+        var name = ""
+        /// What the collection a delete names holds, or `nil` where the copy could not say.
+        var contents: CollectionContents?
     }
 
     public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
@@ -542,7 +550,7 @@ public final class ShellModel {
     }
 
     /// Puts `question` to the person, once the progress sheet is gone when one is on screen.
-    private func ask(_ question: Confirmation) {
+    func ask(_ question: Confirmation) {
         var question = question
         question.askedAt = now()
         if progressSheetShown {
@@ -647,7 +655,7 @@ public final class ShellModel {
         return error.isOffline
     }
 
-    private func delete(_ preview: DeletePreview) async {
+    func delete(_ preview: DeletePreview) async {
         defer { deleteProgress = nil }
         let result =
             preview.named.isEmpty
@@ -681,6 +689,12 @@ public final class ShellModel {
             reportPurge(
                 BatchResult(failures: plan.refused + result.failures),
                 on: plan.items.map(\.id) + plan.refused.map(\.id))
+        case .deleteView:
+            guard let id = confirmation.ids.first else { return }
+            await deleteView(id)
+        case .deleteCollection:
+            guard let id = confirmation.ids.first else { return }
+            await deleteCollection(id)
         case .emptyBin:
             let result = await backend.emptyBin()
             if let first = result.failures.first {
