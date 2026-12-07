@@ -362,6 +362,11 @@ extension Words {
         LocalizedStringResource("message.itemsSelected", defaultValue: "\(count) Items Selected", bundle: bundle)
     }
 
+    /// "3 Selected", the selection bar's count when the bar is narrow.
+    public static func selectedCount(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.selectedCount", defaultValue: "\(count) Selected", bundle: bundle)
+    }
+
     /// "3 changes waiting to send".
     public static func changesWaiting(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
@@ -480,8 +485,9 @@ extension Words {
 
     /// The catalog keys of the words above.
     static let formattedKeys: Set<String> = [
-        "button.addFilesCount", "message.itemsSelected", "message.changesWaiting", "message.updated",
-        "message.edited", "message.saved", "message.recorded", "message.movesToBin", "message.goWithIt",
+        "button.addFilesCount", "message.itemsSelected", "message.selectedCount", "message.changesWaiting",
+        "message.updated", "message.edited", "message.saved", "message.recorded", "message.movesToBin",
+        "message.goWithIt",
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
         "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
