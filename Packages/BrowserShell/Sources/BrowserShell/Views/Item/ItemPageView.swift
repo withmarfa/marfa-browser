@@ -30,16 +30,6 @@ struct ItemPageView: View {
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
     @State private var favourite = FavouriteToggle()
-    @State private var propertyModel: PropertyEditModel
-
-    init(watcher: ItemWatcher, context: ItemPageContext, besideList: Bool, panelShown: Binding<Bool>) {
-        self.watcher = watcher
-        self.context = context
-        self.besideList = besideList
-        _panelShown = panelShown
-        _propertyModel = State(
-            initialValue: PropertyEditModel(editing: context.editing.properties, unsaved: context.editing.unsaved))
-    }
 
     var body: some View {
         let status = watcher.status
@@ -52,6 +42,9 @@ struct ItemPageView: View {
             page(status)
         }
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
+        // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
+        .onChange(of: watcher.itemID) { [edits = context.editing.properties] in Task { await edits.leave() } }
+        .onDisappear { [edits = context.editing.properties] in Task { await edits.leave() } }
         .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
             guard let row = watcher.row, let basis = detailBasis else { return }
             let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
@@ -202,7 +195,6 @@ struct ItemPageView: View {
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
                 detail: read, fileFacts: facts, setTier: context.actions.setTier,
                 openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
-                propertyModel: propertyModel,
                 reload: { [detail, reader = context.reader] in
                     await detail.reload(from: reader)
                 })

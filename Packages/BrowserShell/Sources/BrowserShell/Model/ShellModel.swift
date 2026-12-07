@@ -37,6 +37,8 @@ public final class ShellModel {
     let cardPictures = CardPictures()
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
+    /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
+    let propertyEdits: PropertyEditModel
 
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
@@ -162,6 +164,7 @@ public final class ShellModel {
         self.services = services
         self.backend = backend
         heldChanges = HeldChangeList(reading: services.changes)
+        propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText)
         self.defaults = defaults
         instanceID = backend.instanceID
         overview = services.listings.listing(

@@ -20,7 +20,8 @@ struct TagPickerHost: View {
         TagPicker(
             placeholder: Text(verbatim: Words.searchOrAddTag), query: $model.query, rows: model.rows,
             highlighted: model.highlighted, newWords: { Text(verbatim: Words.addAsNewTag($0)) },
-            showAllWords: Text(verbatim: Words.showAllTags), problem: model.problem.map { Text(verbatim: $0) },
+            showAllWords: Text(verbatim: Words.showAllTags),
+            problem: (model.problem ?? model.nameProblem).map { Text(verbatim: $0) },
             onChoose: { row in Task { await model.choose(row) } }, onMove: { model.move($0) },
             onReturn: { Task { await model.returnKey() } }
         )

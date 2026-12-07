@@ -12,8 +12,6 @@ import Observation
 final class TagPickerModel {
     /// How many tags are offered before the person asks for all of them.
     static let shownAtFirst = 8
-    /// The longest a tag can be, as Marfa limits it.
-    static let longestName = 128
     static let showAllID = "tag-picker.show-all"
     static let newID = "tag-picker.new"
 
@@ -43,7 +41,15 @@ final class TagPickerModel {
     }
 
     /// The name the person typed, without the spaces around it.
-    var typedName: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var typedName: String { TagName.cleaned(query) }
+
+    /// Why what was typed is offered as no new tag, or `nil` where it is or nothing was typed.
+    var nameProblem: String? {
+        let name = typedName
+        guard !name.isEmpty, !ordered.contains(where: { $0.name == name }), let problem = TagName.problem(with: name)
+        else { return nil }
+        return Words.tagProblem(problem)
+    }
 
     /// The rows to draw, in order: tags the item has, then the most used, then Show All Tags, then the new tag.
     var rows: [TagPickerRow] {
@@ -145,7 +151,6 @@ final class TagPickerModel {
     }
 
     private func canCreate(_ name: String) -> Bool {
-        !name.isEmpty && name.count <= Self.longestName && name != ItemDetail.favouriteTag
-            && !ordered.contains { $0.name == name }
+        !name.isEmpty && TagName.problem(with: name) == nil && !ordered.contains { $0.name == name }
     }
 }

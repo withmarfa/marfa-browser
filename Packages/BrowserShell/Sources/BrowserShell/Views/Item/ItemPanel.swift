@@ -20,7 +20,6 @@ struct ItemPanelContents: View {
     let openItem: (@MainActor @Sendable (String) -> Void)?
     /// What changes the item's properties and tags, or `nil` where the panel only shows them, as in the Bin.
     let editing: PanelEditing?
-    let propertyModel: PropertyEditModel
     /// Reads the item again after a change made here.
     let reload: @MainActor () async -> Void
     @State private var pickerShown = false
@@ -30,6 +29,9 @@ struct ItemPanelContents: View {
             PanelPlace(choice) { picked in setTier(picked == .library ? .library : .feed) }
         }
         PanelFacts(Self.pairs(ItemFacts.of(row) + fileFacts))
+        if let editing, !editing.properties.setAside.isEmpty {
+            SetAsideNotices(model: editing.properties)
+        }
         if let detail {
             properties(detail)
             if !detail.headings.isEmpty {
@@ -45,8 +47,8 @@ struct ItemPanelContents: View {
             for: lineage, properties: detail.properties, fields: types.entry(row.type)?.fields ?? [])
         if !rows.isEmpty {
             PropertiesSection(
-                itemID: row.id, version: detail.version, lineage: lineage, rows: rows,
-                model: editing == nil ? nil : propertyModel, reload: reload)
+                itemID: row.id, itemName: RowText.name(row), version: detail.version, lineage: lineage, rows: rows,
+                model: editing?.properties, reload: reload)
         }
     }
 

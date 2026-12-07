@@ -192,7 +192,8 @@ import enum Marfa.ItemState
             watcher: watcher,
             context: ItemPageContext(
                 panes: panes, files: backend, reader: backend, types: types, actions: actions,
-                editing: PanelEditing(backend: backend, unsaved: UnsavedText())),
+                editing: PanelEditing(
+                    backend: backend, properties: PropertyEditModel(editing: backend, unsaved: UnsavedText()))),
             beside: item.beside, panel: item.panel
         )
         .environment(\.deskWidth, item.desk ?? item.width)

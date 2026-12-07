@@ -513,16 +513,51 @@ enum Words {
         String(localized: "Not accepted: \(reason)", bundle: .module)
     }
 
-    /// What the control says when the item changed under it: the value it holds now, or that it holds none.
-    static func changedElsewhere(_ now: String?) -> String {
-        guard let now else {
-            return String(
+    /// What a property's control says when the item changed under it: the value it holds now, or that it holds none,
+    /// and how the person replaces it.
+    static func changedElsewhere(_ now: String?, how: PropertyEditModel.Resend) -> String {
+        switch (how, now) {
+        case (.typed, let now?):
+            String(
+                localized: "Changed elsewhere to “\(now)”. Press Return to replace it, or Esc to leave it.",
+                bundle: .module)
+        case (.typed, nil):
+            String(
                 localized: "Changed elsewhere and now has no value. Press Return to replace it, or Esc to leave it.",
                 bundle: .module)
+        case (.chosen, let now?):
+            String(localized: "Changed elsewhere to “\(now)”. Click Send Again to replace it.", bundle: .module)
+        case (.chosen, nil):
+            String(
+                localized: "Changed elsewhere and now has no value. Click Send Again to replace it.", bundle: .module)
+        case (.setAside, let now?):
+            String(localized: "Changed elsewhere to “\(now)”. Click Try Again to replace it.", bundle: .module)
+        case (.setAside, nil):
+            String(localized: "Changed elsewhere and now has no value. Click Try Again to replace it.", bundle: .module)
         }
-        return String(
-            localized: "Changed elsewhere to “\(now)”. Press Return to replace it, or Esc to leave it.",
-            bundle: .module)
+    }
+
+    /// A property of a named item, as a quit or a close names a value it could not save.
+    static func propertyOfItem(_ label: String, _ item: String) -> String {
+        String(localized: "\(label) in “\(item)”", bundle: .module)
+    }
+
+    /// The heading of a change that could not be saved after its control went.
+    static func propertyNotSaved(_ label: String, _ item: String) -> String {
+        String(localized: "\(label) in “\(item)” was not saved.", bundle: .module)
+    }
+
+    static var copyValue: String { String(localized: "Copy Value", bundle: .module) }
+    static var discard: String { String(localized: "Discard", bundle: .module) }
+    static var addTime: String { String(localized: "Add Time", bundle: .module) }
+    static var removeTime: String { String(localized: "Remove Time", bundle: .module) }
+
+    static func tagProblem(_ problem: TagName.Problem) -> String {
+        switch problem {
+        case .tooLong: String(localized: "A tag can be at most \(TagName.longest) characters.", bundle: .module)
+        case .dotSegment: String(localized: "A tag cannot be “.” or “..”.", bundle: .module)
+        case .favourite: String(localized: "The star adds and removes this tag.", bundle: .module)
+        }
     }
 
     static func requiredProperty(_ label: String) -> String {

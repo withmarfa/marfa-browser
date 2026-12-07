@@ -2519,6 +2519,149 @@
           }
         }
       }
+    },
+    "%@ in “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in “%@”"
+          }
+        }
+      }
+    },
+    "%@ in “%@” was not saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in “%@” was not saved."
+          }
+        }
+      }
+    },
+    "A tag can be at most %lld characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tag can be at most %lld characters."
+          }
+        }
+      }
+    },
+    "A tag cannot be “.” or “..”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tag cannot be “.” or “..”."
+          }
+        }
+      }
+    },
+    "Add Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Time"
+          }
+        }
+      }
+    },
+    "Changed elsewhere and now has no value. Click Send Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere and now has no value. Click Send Again to replace it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere and now has no value. Click Try Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere and now has no value. Click Try Again to replace it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere to “%@”. Click Send Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere to “%@”. Click Send Again to replace it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere to “%@”. Click Try Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere to “%@”. Click Try Again to replace it."
+          }
+        }
+      }
+    },
+    "Copy Value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Value"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
+    "Remove Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Time"
+          }
+        }
+      }
+    },
+    "The star adds and removes this tag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The star adds and removes this tag."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

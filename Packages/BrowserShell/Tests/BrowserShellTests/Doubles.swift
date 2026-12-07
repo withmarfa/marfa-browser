@@ -120,6 +120,8 @@ final class FakeBackend: ShellBackend {
     var created: [String] = []
     /// What a change to a property answers, and what was asked of it.
     var propertyAnswer: PropertyWrite = .saved
+    /// Answers given in turn before ``propertyAnswer``.
+    var propertyAnswers: [PropertyWrite] = []
     var propertiesSet: [(name: String, value: JSONValue?, itemID: String, version: Int64)] = []
     var tagList: [TagUse] = []
     var detail: ItemDetail?
@@ -314,7 +316,7 @@ final class FakeBackend: ShellBackend {
         -> PropertyWrite
     {
         propertiesSet.append((name, value, itemID, version))
-        return propertyAnswer
+        return propertyAnswers.isEmpty ? propertyAnswer : propertyAnswers.removeFirst()
     }
 
     func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
