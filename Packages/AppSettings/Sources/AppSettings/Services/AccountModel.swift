@@ -31,7 +31,7 @@ public final class AccountModel {
         case running
         /// The archive is whole at this file.
         case finished(URL)
-        /// It stopped, for this reason. Nothing was left at the destination.
+        /// It stopped, for this reason, and left the destination as it was.
         case failed(String)
     }
 

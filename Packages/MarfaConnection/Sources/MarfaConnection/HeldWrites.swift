@@ -203,7 +203,8 @@ public struct SignOutQuestion: Sendable, Hashable {
     /// The choices that apply, in the order to show them.
     ///
     /// Sending is offered only for writes that a send can carry, and discarding only for writes it can take out, and not
-    /// again straight after a discard that took out nothing. With no write left, the person signs out or stays.
+    /// again straight after a discard that took out nothing. With no write left, the person signs out or stays; with
+    /// every write still to send, the person signs out, sends now while a write could go, or stays.
     public var choices: [UnsentChoice] {
         guard !writes.isEmpty else { return [.signOut, .stay] }
         if isWaitingOnly {
@@ -317,7 +318,7 @@ public enum UnsentChoice: Sendable, Hashable {
     /// Take out the writes ``SignOutQuestion/discards`` names and keep the rest in the copy, then sign out, or ask again
     /// when what is left stands differently from what the question said.
     case discard
-    /// Sign out, offered when no write is left to keep or discard.
+    /// Sign out, offered when no write is left, or when every write is still to send and stays on this Mac.
     case signOut
     /// Do not sign out.
     case stay
