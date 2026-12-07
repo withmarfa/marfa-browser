@@ -58,7 +58,7 @@ struct NoticeBar: View {
             .floatingSurface(in: .rect(cornerRadius: Radius.float), shadow: .float)
             .padding(.horizontal, Spacing.step16)
             .padding(.bottom, Spacing.step16)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.motion(from: .bottom))
         }
     }
 }
