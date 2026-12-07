@@ -40,6 +40,8 @@ struct AccountPane: View {
         } message: {
             Text(Words.clearOfflineMessage)
         }
+        // A quit answers Cancel here rather than being refused without a word.
+        .dialogPreventsAppTermination(false)
     }
 
     // MARK: Marfa

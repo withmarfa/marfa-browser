@@ -62,6 +62,8 @@ struct ShortcutsPane: View {
         } message: {
             Text(Words.restoreMessage)
         }
+        // A quit answers Cancel here rather than being refused without a word.
+        .dialogPreventsAppTermination(false)
         .alert(
             recording.notice?.title ?? "",
             isPresented: Binding {
@@ -76,6 +78,7 @@ struct ShortcutsPane: View {
         } message: { notice in
             Text(notice.message)
         }
+        .dialogPreventsAppTermination(false)
     }
 }
 
