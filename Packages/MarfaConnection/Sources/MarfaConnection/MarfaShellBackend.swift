@@ -98,7 +98,7 @@ public final class MarfaShellBackend: ShellBackend {
     let copy: WorkingCopy
     let keeper: any CopyKeeping
     private let details: RowDetails
-    private let server: any ServerItems
+    let server: any ServerItems
     let reads: any CopyReads
 
     /// - Parameters:

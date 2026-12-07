@@ -4,7 +4,7 @@ import Marfa
 
 extension MarfaShellBackend {
     /// How many characters of an item's text are read for an excerpt, so a text of any length costs the same.
-    static let excerptSource = 2_000
+    nonisolated static let excerptSource = 2_000
 
     // MARK: ItemPreviewing
 
