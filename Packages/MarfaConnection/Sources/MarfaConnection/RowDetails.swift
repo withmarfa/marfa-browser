@@ -80,6 +80,7 @@ final class RowDetails {
     }
 
     static let batch = 100
+    static let collectionType = "core.collection"
     static let held = 2_000
 
     let copy: WorkingCopy
@@ -180,8 +181,13 @@ final class RowDetails {
     private func read(_ items: [Item]) async {
         let asked = epoch
         let names = try? await copy.items.displays(of: items)
-        let counts = try? await copy.counts(of: items.map(\.id), .backref(edgeType: "parent-of"))
-        let totals = Dictionary((counts ?? []).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
+        let counts = try? await copy.counts(
+            of: items.filter { $0.type != Self.collectionType }.map(\.id), .backref(edgeType: "parent-of"))
+        // A collection holds its items through links to it, not as children.
+        let members = try? await copy.counts(
+            of: items.filter { $0.type == Self.collectionType }.map(\.id), .edge(edgeType: "in-collection"))
+        let totals = Dictionary(
+            ((counts ?? []) + (members ?? [])).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
         var read: [String: Detail] = [:]
         for (index, item) in items.enumerated() {
             let thumbnails = await thumbnailFields(of: item.type)

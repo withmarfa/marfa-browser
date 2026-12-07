@@ -225,3 +225,62 @@ struct MarkdownHeadingsTests {
         #expect(time < .seconds(5))
     }
 }
+
+struct TextExcerptTests {
+    @Test func theFirstLinesThatSaySomethingAreKept() {
+        #expect(TextExcerpt.of("\n\nOne.\n\n  Two.\nThree.") == "One.\nTwo.\nThree.")
+    }
+
+    @Test func aHeadingShowsWithoutItsMarksAndATitleLineIsLeftOut() {
+        #expect(TextExcerpt.of("# Plan\nWords.", title: "Plan") == "Words.")
+        #expect(TextExcerpt.of("## Plan\nWords.", title: "Something else") == "Plan\nWords.")
+        #expect(TextExcerpt.of("#hashtag\nWords.") == "#hashtag\nWords.")
+    }
+
+    @Test func aTextWithNothingToShowHasNoExcerpt() {
+        #expect(TextExcerpt.of("") == nil)
+        #expect(TextExcerpt.of("  \n\t\n") == nil)
+        #expect(TextExcerpt.of("# Plan", title: "Plan") == nil)
+    }
+
+    @Test func anExcerptIsCutToTheMostLinesAndCharacters() {
+        let many = (1...20).map { "Line \($0)" }.joined(separator: "\n")
+        #expect(TextExcerpt.of(many)?.split(separator: "\n").count == TextExcerpt.mostLines)
+        let long = String(repeating: "word ", count: 200)
+        let cut = TextExcerpt.of(long)
+        #expect(cut?.hasSuffix("…") == true)
+        #expect((cut?.count ?? 0) <= TextExcerpt.mostCharacters + 1)
+    }
+}
+
+struct TypeCountsTests {
+    private let types = [
+        TypeEntry(id: "core.file", label: "File", plural: "Files"),
+        TypeEntry(id: "core.image", label: "Image", plural: "Images", parent: "core.file"),
+        TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+    ]
+
+    @Test func aTypeCountsTheTypesBeneathIt() {
+        let counts = TypeCounts.including(subtypes: ["core.image": 3, "core.file": 2, "core.note": 5], in: types)
+        #expect(counts == ["core.file": 5, "core.image": 3, "core.note": 5, "core.task": 0])
+    }
+
+    @Test func aTypeTheCatalogDoesNotKnowCountsOnlyForItself() {
+        let counts = TypeCounts.including(subtypes: ["x.odd": 4], in: types)
+        #expect(counts["x.odd"] == 4)
+        #expect(counts["core.note"] == 0)
+    }
+
+    @Test func aLoopInTheCatalogDoesNotHangTheSum() {
+        let loop = [
+            TypeEntry(id: "a", label: "A", plural: "As", parent: "b"), TypeEntry(id: "b", label: "B", plural: "Bs", parent: "a"),
+        ]
+        #expect(TypeCounts.including(subtypes: ["a": 1], in: loop) == ["a": 1, "b": 1])
+    }
+
+    @Test func allIsTheSumOfEveryTypeOnce() {
+        #expect(TypeCounts.all(["core.image": 3, "core.note": 5]) == 8)
+        #expect(TypeCounts.all([:]) == 0)
+    }
+}

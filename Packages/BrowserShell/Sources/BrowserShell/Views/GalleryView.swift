@@ -109,14 +109,22 @@ struct ShellCard: View {
     let selectable: Bool
 
     @State private var picture: NSImage?
+    @State private var excerpt: String?
+
+    /// What the card shows of its item once read, or what an earlier appearance of the card kept.
+    private var shownPicture: NSImage? { picture ?? model.cardPictures.cached(for: row) }
+    private var shownExcerpt: String? {
+        shownPicture == nil ? excerpt ?? model.cardExcerpts.cached(for: row) : nil
+    }
 
     var body: some View {
         let selected = selectable && model.selection.contains(row.id)
         ItemCard(
-            Text(verbatim: RowText.name(row)), fill: model.typeNames.family(row.type).fill, isSelected: selected
+            Text(verbatim: RowText.name(row)), excerpt: shownExcerpt.map { Text(verbatim: $0) },
+            fill: model.typeNames.family(row.type).fill, isSelected: selected
         ) {
-            if let picture {
-                Image(nsImage: picture).resizable().scaledToFill()
+            if let shownPicture {
+                Image(nsImage: shownPicture).resizable().scaledToFill()
             }
         } icon: {
             ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)
@@ -124,7 +132,7 @@ struct ShellCard: View {
             if let source = RowText.source(row) { Text(verbatim: source) }
             Text(verbatim: ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))
         }
-        .task(id: PictureKey(id: row.id, updated: row.updated)) { await readPicture() }
+        .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
         .contentShape(.rect)
         .onTapGesture(count: 2) { open() }
         .onTapGesture {
@@ -135,12 +143,19 @@ struct ShellCard: View {
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0) }
     }
 
-    /// Shows the item's own picture on its card when it is a picture, once its file has been read and cut down.
-    private func readPicture() async {
+    /// Shows the item's own picture on its card when it has one, or else the first words of its text.
+    ///
+    /// Both are read only while the card is on screen: the task is cancelled when the card goes.
+    private func readFace() async {
         picture = nil
-        guard CardPictures.showsPicture(type: row.type, in: model.typeNames) else { return }
-        picture = model.cardPictures.cached(for: row)
-        if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
+        excerpt = nil
+        if CardPictures.showsPicture(row) {
+            picture = model.cardPictures.cached(for: row)
+            if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
+            if picture != nil { return }
+        }
+        excerpt = model.cardExcerpts.cached(for: row)
+        if excerpt == nil { excerpt = await model.cardExcerpts.excerpt(for: row, from: model.backend) }
     }
 
     private func open() {

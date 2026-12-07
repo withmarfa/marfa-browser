@@ -17,6 +17,8 @@ protocol ServerItems {
     ///
     /// The server answers for the items named, so the Bin is not paged through and a copy that lags does not matter.
     func binVersions(of ids: [String]) async throws -> [String: Int64]
+    /// How many items the server holds that `filters` select, for each type they have, in one request.
+    func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup]
 }
 
 /// The server-only calls of a working copy.
@@ -61,6 +63,11 @@ struct CopyServerItems: ServerItems {
             } while cursor != nil
         }
         return versions
+    }
+
+    func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup] {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        return try await server.itemStats(by: .type, filters: filters)
     }
 
     private static func escaped(_ text: String) -> String {

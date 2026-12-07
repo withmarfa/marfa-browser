@@ -11,6 +11,7 @@ import Testing
 final class ScriptedReads: CopyReads {
     var links: [String: BodyLinks] = [:]
     var linksFail = false
+    var thumbnails: [String: Thumbnail] = [:]
     var rows: [String: [TableRowPage]] = [:]
     private(set) var rowsAsked: [String?] = []
 
@@ -18,6 +19,8 @@ final class ScriptedReads: CopyReads {
         if linksFail { throw MarfaError.noConnection(message: "The copy cannot answer.") }
         return links[id] ?? BodyLinks()
     }
+
+    func thumbnail(of id: String) async throws -> Thumbnail? { thumbnails[id] }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
         rowsAsked.append(cursor)

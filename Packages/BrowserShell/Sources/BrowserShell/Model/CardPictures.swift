@@ -2,7 +2,7 @@ import AppKit
 import BrowserCore
 import ImageIO
 
-/// The pictures on the cards of the cards on screen, read once from each picture item's file and kept small.
+/// The pictures on the cards on screen, read once from each item's small picture and kept small.
 ///
 /// A picture is read when its card appears and dropped when the cache is full, so a gallery of any length holds only
 /// a few hundred small pictures.
@@ -26,29 +26,26 @@ final class CardPictures {
         cache.totalCostLimit = Self.memoryLimit
     }
 
-    /// Whether an item of this type shows its own picture on its card.
-    static func showsPicture(type: String, in types: TypeNames) -> Bool {
-        ItemPageKind.of(type: type, in: types) == .picture
-    }
+    /// Whether an item's card has a picture to read.
+    static func showsPicture(_ row: ItemRow) -> Bool { row.hasThumbnail }
 
     func cached(for row: ItemRow) -> NSImage? { cache.object(forKey: Self.key(row) as NSString) }
 
-    /// The picture of an item, from the cache or the item's file, or `nil` where it has none, cannot be read or the
+    /// The picture of an item, from the cache or the item's thumbnail, or `nil` where it has none, cannot be read or the
     /// caller's task was cancelled first.
-    func picture(for row: ItemRow, from files: any ItemFileAccess) async -> NSImage? {
+    func picture(for row: ItemRow, from previews: any ItemPreviewing) async -> NSImage? {
         if let kept = cached(for: row) { return kept }
         let key = Self.key(row)
         if failed.contains(key) { return nil }
         if settle > .zero { try? await Task.sleep(for: settle) }
         guard !Task.isCancelled, await gate.enter() else { return nil }
         defer { gate.leave() }
-        guard let url = try? await files.fileCopy(of: row.id) else {
+        guard let thumbnail = try? await previews.thumbnail(of: row.id) else {
             if !Task.isCancelled { failed.insert(key) }
             return nil
         }
-        defer { ItemFileLoad.remove(url) }
         guard !Task.isCancelled else { return nil }
-        let image = await Self.thumbnail(of: url)
+        let image = await Self.image(from: thumbnail.bytes)
         guard !Task.isCancelled else { return nil }
         guard let image else {
             failed.insert(key)
@@ -63,9 +60,9 @@ final class CardPictures {
         "\(row.id)@\(row.updated.timeIntervalSinceReferenceDate)"
     }
 
-    /// The file's picture cut down to ``longestSide``, decoded off the caller's actor.
-    @concurrent static func thumbnail(of url: URL) async -> NSImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+    /// The thumbnail's picture cut down to ``longestSide``, decoded off the caller's actor.
+    @concurrent static func image(from bytes: Data) async -> NSImage? {
+        guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,
                 [

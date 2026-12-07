@@ -2,14 +2,15 @@ import BrowserCore
 import Foundation
 import Marfa
 
-/// The reads of a working copy that the package's fake copy cannot make: the links in an item's text and the rows of an
-/// item's table.
+/// The reads of a working copy that the package's fake copy cannot make: the links in an item's text, the rows of an
+/// item's table and an item's thumbnail.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
 protocol CopyReads {
     func bodyLinks(of id: String) async throws -> BodyLinks
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage
+    func thumbnail(of id: String) async throws -> Thumbnail?
 }
 
 /// The reads of a working copy.
@@ -18,6 +19,10 @@ struct CopyReadCalls: CopyReads {
 
     func bodyLinks(of id: String) async throws -> BodyLinks {
         try await copy.items.links(in: id)
+    }
+
+    func thumbnail(of id: String) async throws -> Thumbnail? {
+        try await copy.items.thumbnail(id)
     }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {

@@ -17,6 +17,10 @@ final class ScriptedServer: ServerItems {
     /// An item a trash moved is at 1.
     var binVersions: [String: Int64] = [:]
     var binFails = false
+    /// What the server counts, by type, and what it was asked to count.
+    var typeGroups: [ItemStatsGroup] = []
+    var statsFail = false
+    private(set) var statsAsked: [ItemStatsFilters] = []
 
     private(set) var binReads: [String?] = []
     private(set) var binAsked: [[String]] = []
@@ -32,6 +36,12 @@ final class ScriptedServer: ServerItems {
         binReads.append(cursor)
         if binFails { throw MarfaError.noConnection(message: "The server cannot be reached.") }
         return pages[cursor] ?? BinPage(items: [], nextCursor: nil)
+    }
+
+    func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup] {
+        statsAsked.append(filters)
+        if statsFail { throw MarfaError.noConnection(message: "The server cannot be reached.") }
+        return typeGroups
     }
 
     func purge(_ id: String, version: Int64?) async throws {

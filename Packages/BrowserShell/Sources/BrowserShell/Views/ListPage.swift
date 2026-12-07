@@ -240,16 +240,33 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
+        let counts = model.typeCounts.byType
         let types = ListHeaderRules.typeTabs(
             model.types.filter { $0.id != BarPlace.collectionType }, itemCount: listing.count,
-            isNarrowed: model.narrowing.isNarrowed)
+            isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: model.narrowing.types.first)
         let shown = Array(types.prefix(Self.shownTypes))
         let more = Array(types.dropFirst(Self.shownTypes))
         let tabs =
-            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: isAll ? listing.count : nil)]
-            + shown.map {
-                TypeTab(id: $0.id, name: $0.plural, count: selection.wrappedValue == $0.id ? listing.count : nil)
-            }
+            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: model.typeCounts.total)]
+            + shown.map { TypeTab(id: $0.id, name: $0.plural, count: counts.map { counts in counts[$0.id] ?? 0 }) }
+        tabRow(tabs, more: more)
+            .task(id: CountKey(query: model.typeCountQuery, items: model.overview.count)) { await readCounts() }
+    }
+
+    private struct CountKey: Equatable {
+        let query: ItemQuery?
+        let items: Int
+    }
+
+    /// Reads the counts after a short wait, so a run of changes asks once.
+    private func readCounts() async {
+        guard let query = model.typeCountQuery else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        await model.typeCounts.load(query, types: model.types, from: model.backend)
+    }
+
+    @ViewBuilder private func tabRow(_ tabs: [TypeTab], more: [TypeEntry]) -> some View {
         if more.isEmpty {
             TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
         } else {
@@ -260,8 +277,6 @@ private struct TypeRow: View {
             }
         }
     }
-
-    private var isAll: Bool { model.narrowing.types.isEmpty }
 
     private var selection: Binding<String> {
         Binding(
