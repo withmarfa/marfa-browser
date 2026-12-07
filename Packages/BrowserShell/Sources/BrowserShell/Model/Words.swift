@@ -60,6 +60,44 @@ enum Words {
     static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
     static var addTag: String { String(localized: "Add Tag", bundle: .module) }
     static var tagName: String { String(localized: "Tag name", bundle: .module) }
+    static var nothingSelected: String { String(localized: "No item is selected.", bundle: .module) }
+
+    // MARK: Small sheets
+    static var save: String { String(localized: "Save", bundle: .module) }
+    static var create: String { String(localized: "Create", bundle: .module) }
+    static var name: String { String(localized: "Name", bundle: .module) }
+    static var webAddress: String { String(localized: "Web address", bundle: .module) }
+    static var newCollection: String { String(localized: "New Collection", bundle: .module) }
+    static var renameCollection: String { String(localized: "Rename Collection", bundle: .module) }
+    static var addWebAddress: String { String(localized: "Add Web Address", bundle: .module) }
+    static var saveAsViewMessage: String {
+        String(
+            localized: "It keeps these filters and the sort. Every app signed in to your Marfa sees it.",
+            bundle: .module)
+    }
+    static var addWebAddressMessage: String {
+        String(localized: "Marfa saves the address as a bookmark.", bundle: .module)
+    }
+    static var notAWebAddress: String {
+        String(localized: "This isn’t a web address. It starts with http:// or https://.", bundle: .module)
+    }
+    static var changeType: String { String(localized: "Change Type", bundle: .module) }
+    static var type: String { String(localized: "Type", bundle: .module) }
+    static var changeTypeMessage: String {
+        String(
+            localized: "The item keeps its properties, including any the new type doesn’t have.",
+            bundle: .module)
+    }
+    static var nothingToSaveAsView: String {
+        String(localized: "This page can’t be saved as a view.", bundle: .module)
+    }
+    static var viewDeleted: String { String(localized: "View deleted.", bundle: .module) }
+    static func required(_ field: String) -> String { String(localized: "\(field) (required)", bundle: .module) }
+    static func fieldNeeded(_ field: String) -> String { String(localized: "\(field) is needed.", bundle: .module) }
+    static func typeChanged(to type: String) -> String { String(localized: "Changed to \(type).", bundle: .module) }
+    static func couldNotDeleteView(_ reason: String) -> String {
+        String(localized: "The view was not deleted. \(reason)", bundle: .module)
+    }
     static var undoArchive: String { String(localized: "Undo", bundle: .module) }
     static var undoBin: String { String(localized: "Undo", bundle: .module) }
     static var itemList: String { String(localized: "Items", bundle: .module) }
@@ -149,6 +187,18 @@ enum Words {
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
         switch confirmation?.kind {
+        case .deleteView:
+            if let name = confirmation?.name, !name.isEmpty {
+                String(localized: "Delete the view “\(name)”?", bundle: .module)
+            } else {
+                String(localized: "Delete this view?", bundle: .module)
+            }
+        case .deleteCollection:
+            if let name = confirmation?.name, !name.isEmpty {
+                String(localized: "Delete the collection “\(name)”?", bundle: .module)
+            } else {
+                String(localized: "Delete this collection?", bundle: .module)
+            }
         case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
         case .purge:
             (confirmation?.ids.count ?? 1) == 1
@@ -166,11 +216,20 @@ enum Words {
         case .emptyBin: String(localized: "Empty Bin", bundle: .module)
         case .purge: String(localized: "Delete", bundle: .module)
         case .moveToBin: String(localized: "Delete", bundle: .module)
+        case .deleteView: String(localized: "Delete View", bundle: .module)
+        case .deleteCollection: String(localized: "Delete Collection", bundle: .module)
         }
     }
 
     static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
+        case .deleteView: String(localized: "It’s deleted for every app. Its items stay.", bundle: .module)
+        case .deleteCollection:
+            [
+                collectionTakes(confirmation.preview, names: names),
+                refusedNote(confirmation.preview?.refused ?? []),
+                String(localized: "Restore brings back all of it.", bundle: .module),
+            ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
             String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
         case .purge:
@@ -187,6 +246,36 @@ enum Words {
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
+    }
+
+    /// What goes to the Bin with a collection, as the server's preview names it, and that the rest of it stays.
+    ///
+    /// Without a preview, because the Marfa cannot be reached, it says so and claims nothing.
+    static func collectionTakes(_ preview: DeletePreview?, names: TypeNames) -> String {
+        guard let preview else {
+            return String(
+                localized: "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown.",
+                bundle: .module)
+        }
+        let count = preview.othersCount
+        if count == 0 {
+            return String(localized: "Nothing else goes to the Bin with it. Its items stay.", bundle: .module)
+        }
+        let goes: String
+        if preview.takenIsWhole, preview.countIsExact, let list = takenList(preview.taken, names: names) {
+            goes =
+                count == 1
+                ? String(localized: "\(list) also goes to the Bin.", bundle: .module)
+                : String(localized: "\(list) also go to the Bin.", bundle: .module)
+        } else if !preview.countIsExact {
+            goes = String(localized: "Up to \(count) other items also go to the Bin.", bundle: .module)
+        } else {
+            goes =
+                count == 1
+                ? String(localized: "1 other item also goes to the Bin.", bundle: .module)
+                : String(localized: "\(count) other items also go to the Bin.", bundle: .module)
+        }
+        return goes + " " + String(localized: "Everything else in it stays.", bundle: .module)
     }
 
     /// How many of the items asked for cannot be deleted, and the first reason.

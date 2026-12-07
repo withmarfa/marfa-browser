@@ -32,7 +32,12 @@ extension ShellModel {
         case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
         case .toggleInfo, .closeItem: return navigation.openItemID != nil
-        case .newItem: return true
+        case .newItem, .newCollection, .addWebAddress: return true
+        case .saveAsView: return canSaveAsView
+        case .deleteView: return viewID != nil && link.canAskServer
+        case .renameCollection: return collectionID != nil
+        case .deleteCollection: return collectionID != nil
+        case .changeType: return single && place != .bin
         default: return true
         }
     }
@@ -68,13 +73,21 @@ extension ShellModel {
         case .moveToFeed: Task { await apply(.setTier(.feed), to: targets) }
         case .archive: Task { await apply(.archive, to: targets) }
         case .unarchive: Task { await apply(.unarchive, to: targets) }
-        case .addTag: tagPromptShown = true
+        case .addTag: nameSheet = .addTag(count: targets.count)
         case .moveToBin: requestDelete(targets)
         case .putBack: Task { await apply(.restore, to: targets) }
         case .selectAllItems: selectAll()
         case .toggleInfo: infoPanelShown.toggle()
         case .emptyBin: requestEmptyBin()
         case .closeItem: closeItem()
+        case .saveAsView: nameSheet = .saveAsView
+        case .deleteView: requestDeleteView()
+        case .newCollection: nameSheet = .newCollection
+        case .renameCollection: Task { await openRenameCollection() }
+        case .deleteCollection: requestDeleteCollection()
+        case .changeType:
+            if let id = targets.first { changeTypeTarget = ChangeTypeTarget(itemID: id) }
+        case .addWebAddress: nameSheet = .addWebAddress
         default: break
         }
     }
@@ -90,11 +103,36 @@ extension ShellModel {
     }
 
     /// Adds a tag to the targets, then reads the tags again.
-    func addTag(_ name: String) async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        await apply(.addTag(trimmed), to: targets)
+    ///
+    /// When no item takes the tag, it gives the reason and says nothing else, for the sheet that asked to show. When some
+    /// do, it says so in a notice.
+    @discardableResult
+    func addTag(_ name: String) async -> String? {
+        let tag = NameSheetKind.cleaned(name)
+        guard !tag.isEmpty else { return nil }
+        let ids = targets
+        guard !ids.isEmpty else { return Words.nothingSelected }
+        let result = await backend.apply(.addTag(tag), to: ids)
+        if let first = result.failures.first, result.failures.count == ids.count {
+            return Words.failure(first.reason, count: ids.count, of: ids.count)
+        }
+        report(result, of: .addTag(tag), on: ids)
         await refreshTags()
+        return nil
+    }
+
+    /// The model of a small sheet, with what saving it does.
+    func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
+        let save: @MainActor (String, String) async -> String?
+        switch kind {
+        case .addTag: save = { [weak self] text, _ in await self?.addTag(text) }
+        case .saveAsView: save = { [weak self] text, key in await self?.saveAsView(titled: text, key: key) }
+        case .newCollection: save = { [weak self] text, _ in await self?.createCollection(titled: text) }
+        case .renameCollection(let id, _, let version):
+            save = { [weak self] text, _ in await self?.renameCollection(id, to: text, at: version) }
+        case .addWebAddress: save = { [weak self] text, _ in await self?.addWebAddress(text) }
+        }
+        return NameSheetModel(kind, unsaved: services.unsavedText, save: save) { [weak self] in self?.nameSheet = nil }
     }
 
     /// Runs the command a command list entry stands for, or goes to the place it stands for.
