@@ -248,7 +248,7 @@ struct MarfaDataTests {
         let (data, fake, _) = data([])
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            rereadsOnChange: false, reader: pages(500, size: 100))
+            following: .nothing, reader: pages(500, size: 100))
         _ = data
         #expect(await eventually { listing.count == 100 })
         listing.prefetch(0..<10)
@@ -264,7 +264,7 @@ struct MarfaDataTests {
         let (_, fake, _) = data([])
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            rereadsOnChange: false, showing: MarfaData.binError
+            following: .nothing, showing: MarfaData.binError
         ) { _, _ in throw MarfaError.network(message: "offline") }
         #expect(await eventually { listing.error != nil })
         #expect(listing.error as? DataError == .binNeedsMarfa)

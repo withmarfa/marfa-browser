@@ -2080,17 +2080,6 @@
         }
       }
     },
-    "Everything in the Bin is deleted permanently. You can’t undo this." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything in the Bin is deleted permanently. You can’t undo this."
-          }
-        }
-      }
-    },
     "%lld items are deleted permanently." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2736,6 +2725,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New tag"
+          }
+        }
+      }
+    },
+    "The item is no longer in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item is no longer in the Bin."
+          }
+        }
+      }
+    },
+    "The item in the Bin is deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item in the Bin is deleted permanently."
+          }
+        }
+      }
+    },
+    "The %lld items in the Bin are deleted permanently." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %lld items in the Bin are deleted permanently."
+          }
+        }
+      }
+    },
+    "The item shown is deleted permanently. Items the list hasn’t shown yet stay in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item shown is deleted permanently. Items the list hasn’t shown yet stay in the Bin."
+          }
+        }
+      }
+    },
+    "The %lld items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %lld items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin."
           }
         }
       }

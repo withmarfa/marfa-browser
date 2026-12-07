@@ -28,7 +28,7 @@ extension ShellModel {
         case .unarchive: return hasTargets && place != .bin
         case .moveToBin: return hasTargets && (place != .bin || link.canAskServer)
         case .putBack: return hasTargets && place == .bin
-        case .emptyBin: return place == .bin && link.canAskServer && overview.completeness == .complete
+        case .emptyBin: return place == .bin && link.canAskServer && (listing?.count ?? 0) > 0
         case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
         case .toggleInfo, .closeItem: return navigation.openItemID != nil

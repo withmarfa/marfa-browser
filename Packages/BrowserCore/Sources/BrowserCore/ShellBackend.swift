@@ -226,7 +226,7 @@ public struct PurgePlan: Hashable, Sendable {
 
     /// Each item once, in the order asked.
     public var items: [Item]
-    /// The items asked for that the Bin no longer holds, each with why.
+    /// The items asked for that the Bin no longer holds, or holds at another version than the one shown, each with why.
     public var refused: [BatchResult.Failure]
 
     public init(items: [Item], refused: [BatchResult.Failure] = []) {
@@ -309,13 +309,14 @@ public protocol ItemActions: AnyObject, Sendable {
     /// It tells `progress` how many of the named items it has dealt with after each request. When its task is
     /// cancelled it sends no further request, and the items it did not reach are failures.
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult
-    /// Reads the version of each item in the Bin as the person sees it now, to ask them about deleting it for good.
-    func purgePlan(of ids: [String]) async -> PurgePlan
-    /// Deletes for good the items `plan` names, each only at its version. Only the server can do it, and nothing undoes
-    /// it.
+    /// Checks the items the person was shown in the Bin against the Bin as the server holds them now, to ask them about
+    /// deleting them for good.
+    ///
+    /// An item the Bin no longer holds, or holds at a version other than the one shown, is refused with why.
+    func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan
+    /// Deletes for good the items `plan` names, each only at its version, and nothing else. Only the server can do it,
+    /// and nothing undoes it.
     func purge(_ plan: PurgePlan) async -> BatchResult
-    /// Deletes every item in the bin for good.
-    func emptyBin() async -> BatchResult
     /// Makes a new item of `type` and returns its ID.
     func createItem(type: String, tier: Tier) async throws -> String
     /// Adds a file as a new item and returns its ID.

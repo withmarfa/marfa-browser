@@ -24,6 +24,9 @@ final class FakeListing: ItemListing {
     var isLoading = false
     var error: (any Error)?
     var connection: CopyConnection = .following
+    /// The version of each row, which is 1 for a row not named.
+    var versions: [String: Int64] = [:]
+    var hasMore = false
 
     @ObservationIgnored private(set) var rowReads: Set<Int> = []
     @ObservationIgnored private(set) var prefetched: [Range<Int>] = []
@@ -52,6 +55,10 @@ final class FakeListing: ItemListing {
         return rows[index]
     }
 
+    func version(at index: Int) -> Int64? {
+        id(at: index).map { versions[$0] ?? 1 }
+    }
+
     func prefetch(_ visible: Range<Int>) { prefetched.append(visible) }
 
     func change(to query: ItemQuery) {
@@ -66,6 +73,10 @@ final class FakeListing: ItemListing {
 @MainActor
 final class FakeSource: ItemListingSource {
     private(set) var made: [FakeListing] = []
+    /// The listings made for a place, each with the place.
+    private(set) var placed: [(place: Place, listing: FakeListing)] = []
+    /// The rows the Marfa's own Bin holds, which the copy may not.
+    var serverBin: [ItemRow] = []
     /// Every row the Marfa holds.
     ///
     /// A listing for one item holds that item's row when it is here.
@@ -81,6 +92,14 @@ final class FakeSource: ItemListingSource {
             listing.fixedCount = longList
         }
         made.append(listing)
+        return listing
+    }
+
+    func listing(for place: Place, narrowedBy query: ItemQuery) -> any ItemListing {
+        guard place == .bin else { return listing(for: query) }
+        let listing = FakeListing(query: query, rows: serverBin)
+        made.append(listing)
+        placed.append((place, listing))
         return listing
     }
 
@@ -208,22 +227,20 @@ final class FakeBackend: ShellBackend {
 
     /// The items the Bin no longer holds, with why.
     var refusedOnPurgePlan: [String: String] = [:]
-    private(set) var purgePlanned: [[String]] = []
+    private(set) var purgePlanned: [[PurgePlan.Item]] = []
     private(set) var purged: [PurgePlan] = []
 
-    func purgePlan(of ids: [String]) async -> PurgePlan {
-        purgePlanned.append(ids)
+    func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan {
+        purgePlanned.append(shown)
         return PurgePlan(
-            items: ids.filter { refusedOnPurgePlan[$0] == nil }.map { .init(id: $0, version: 1) },
-            refused: ids.compactMap { id in refusedOnPurgePlan[id].map { .init(id: id, reason: $0) } })
+            items: shown.filter { refusedOnPurgePlan[$0.id] == nil },
+            refused: shown.compactMap { item in refusedOnPurgePlan[item.id].map { .init(id: item.id, reason: $0) } })
     }
 
     func purge(_ plan: PurgePlan) async -> BatchResult {
         purged.append(plan)
         return BatchResult(failures: plan.items.map(\.id).filter(failing.contains).map { .init(id: $0, reason: "No.") })
     }
-
-    func emptyBin() async -> BatchResult { BatchResult() }
 
     // MARK: ItemOrganising
 

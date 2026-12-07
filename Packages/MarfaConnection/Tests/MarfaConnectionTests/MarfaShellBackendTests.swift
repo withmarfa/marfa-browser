@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Synchronization
 import Testing
 
 @testable import MarfaConnection
@@ -9,8 +10,6 @@ import Testing
 /// The server-only calls, scripted, with a record of what the adapter asked.
 @MainActor
 final class ScriptedServer: ServerItems {
-    /// The bin's pages, each under the cursor that asks for it. `nil` asks for the first.
-    var pages: [String?: BinPage] = [:]
     var refusedPurges: Set<String> = []
     /// The version the server holds each item in the bin at, for an item a test puts there.
     ///
@@ -22,7 +21,6 @@ final class ScriptedServer: ServerItems {
     var statsFail = false
     private(set) var statsAsked: [ItemStatsFilters] = []
 
-    private(set) var binReads: [String?] = []
     private(set) var binAsked: [[String]] = []
     private(set) var purged: [Purge] = []
     private(set) var previewed: [[String]] = []
@@ -30,12 +28,6 @@ final class ScriptedServer: ServerItems {
     struct Purge: Equatable {
         var id: String
         var version: Int64?
-    }
-
-    func bin(after cursor: String?, limit: Int) async throws -> BinPage {
-        binReads.append(cursor)
-        if binFails { throw MarfaError.noConnection(message: "The server cannot be reached.") }
-        return pages[cursor] ?? BinPage(items: [], nextCursor: nil)
     }
 
     func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup] {
@@ -568,68 +560,103 @@ struct WaitingWriteDeleteTests {
     }
 }
 
+/// The Marfa's own Bin, read a page at a time, which items reach while the list is on screen.
+private final class ScriptedBin: Sendable {
+    private let held: Mutex<[Item]>
+    static let pageSize = 2
+
+    init(_ items: [Item]) { held = Mutex(items) }
+
+    /// An item moved to the Bin elsewhere, newest first, as the server lists it.
+    func arrives(_ item: Item) { held.withLock { $0.insert(item, at: 0) } }
+
+    func page(after cursor: String?) -> ItemPage {
+        held.withLock { items in
+            let start = cursor.flatMap(Int.init) ?? 0
+            let end = min(start + Self.pageSize, items.count)
+            return ItemPage(items: Array(items[start..<end]), next: end < items.count ? String(end) : nil)
+        }
+    }
+}
+
 @MainActor
 struct BinTests {
-    private func page(_ ids: [String], version: Int64 = 7, next: String? = nil) -> BinPage {
-        BinPage(items: ids.map { ShellFixtures.item($0, state: .trashed, version: version) }, nextCursor: next)
+    private func trashed(_ id: String, version: Int64 = 7) -> Item {
+        ShellFixtures.item(id, state: .trashed, version: version)
     }
 
-    @Test func emptyingTheBinPurgesEveryPageAtTheVersionTheServerGave() async throws {
-        let rig = try Rig()
-        rig.server.pages = [nil: page(["a", "b"], next: "c1"), "c1": page(["c"], version: 9)]
+    /// The Bin's list over `bin`, as the window shows it, with what it has read so far.
+    private func binList(_ rig: Rig, _ bin: ScriptedBin) -> PagedListing {
+        PagedListing(
+            copy: rig.fake.copy, query: ItemQuery(),
+            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .nothing,
+            showing: MarfaData.binError
+        ) { _, cursor in bin.page(after: cursor) }
+    }
 
-        let result = await rig.backend.emptyBin()
+    /// What the window names when the person empties the Bin: each item the list shows, at the version it shows.
+    private func shown(_ listing: PagedListing) -> [PurgePlan.Item] {
+        (0..<listing.count).compactMap { index in
+            guard let id = listing.id(at: index), let version = listing.version(at: index) else { return nil }
+            return PurgePlan.Item(id: id, version: version)
+        }
+    }
+
+    @Test func emptyingTheBinPurgesNoItemOutsideTheShownSet() async throws {
+        let rig = try Rig()
+        let bin = ScriptedBin([trashed("a"), trashed("b", version: 9), trashed("c")])
+        rig.server.binVersions = ["a": 7, "b": 9, "c": 7, "late": 7]
+        let listing = binList(rig, bin)
+        #expect(await eventually { listing.count == 2 })
+        #expect(listing.hasMore, "One page of two is read, and the Bin holds a third item.")
+
+        let plan = PurgePlan(items: shown(listing))
+        bin.arrives(trashed("late"))
+        let result = await rig.backend.purge(plan)
+
         #expect(result.isComplete)
-        #expect(rig.server.binReads == [nil, "c1"])
-        #expect(
-            rig.server.purged == [
-                .init(id: "a", version: 7), .init(id: "b", version: 7), .init(id: "c", version: 9),
-            ])
+        #expect(rig.server.purged == [.init(id: "a", version: 7), .init(id: "b", version: 9)])
+        #expect(!rig.server.purged.contains { $0.id == "late" }, "An item that reached the Bin later stays.")
+        #expect(!rig.server.purged.contains { $0.id == "c" }, "An item the list had not read stays.")
     }
 
-    @Test func emptyingTheBinGoesOnPastAnItemTheServerRefuses() async throws {
+    @Test func anItemThatChangedAfterTheBinWasShownIsSkippedAndTheOthersGo() async throws {
         let rig = try Rig()
-        rig.server.pages = [nil: page(["a", "b"], next: "c1"), "c1": page(["c"])]
-        rig.server.refusedPurges = ["b"]
+        rig.server.binVersions = ["a": 7, "b": 7]
+        let plan = PurgePlan(items: [.init(id: "a", version: 7), .init(id: "b", version: 7)])
 
-        let result = await rig.backend.emptyBin()
+        rig.server.binVersions["b"] = 8
+        let result = await rig.backend.purge(plan)
         #expect(result.failures.map(\.id) == ["b"])
-        #expect(rig.server.purged.map(\.id) == ["a", "c"])
+        #expect(result.failures.first?.reason.contains("changed") == true)
+        #expect(rig.server.purged == [.init(id: "a", version: 7)])
     }
 
-    @Test func emptyingTheBinSaysWhenTheServerCannotBeRead() async throws {
+    @Test func aPurgeIsCheckedAtTheVersionShownAndOneThatChangedIsSetApartBeforeTheQuestion() async throws {
         let rig = try Rig()
-        rig.server.binFails = true
-        let result = await rig.backend.emptyBin()
-        #expect(result.failures.count == 1)
-        #expect(rig.server.purged.isEmpty)
-    }
-
-    @Test func anItemInTheBinIsDeletedForGoodAtTheVersionTheServerGives() async throws {
-        let rig = try Rig()
-        rig.server.binVersions = ["a": 3]
-        let plan = await rig.backend.purgePlan(of: ["a"])
+        rig.server.binVersions = ["a": 3, "b": 5]
+        let plan = await rig.backend.purgePlan(of: [.init(id: "a", version: 3), .init(id: "b", version: 4)])
         #expect(plan.items == [.init(id: "a", version: 3)])
-        #expect(plan.refused.isEmpty)
+        #expect(plan.refused.map(\.id) == ["b"])
+        #expect(plan.refused.first?.reason.contains("changed") == true)
 
         #expect(await rig.backend.purge(plan).isComplete)
         #expect(rig.server.purged == [.init(id: "a", version: 3)])
     }
 
-    @Test func thePurgePreviewAsksForTheChosenItemsAndReadsNoPageOfTheBin() async throws {
+    @Test func thePurgePreviewAsksForTheChosenItemsOnly() async throws {
         let rig = try Rig()
-        let ids = (0..<120).map { "i\($0)" }
-        rig.server.binVersions = Dictionary(uniqueKeysWithValues: ids.map { ($0, 12) })
-        let plan = await rig.backend.purgePlan(of: ids + ["i0"])
-        #expect(plan.items.map(\.id) == ids)
-        #expect(rig.server.binReads.isEmpty, "The Bin is not paged through.")
-        #expect(rig.server.binAsked == [ids])
+        let shown = (0..<120).map { PurgePlan.Item(id: "i\($0)", version: 12) }
+        rig.server.binVersions = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, 12) })
+        let plan = await rig.backend.purgePlan(of: shown + [.init(id: "i0", version: 12)])
+        #expect(plan.items == shown)
+        #expect(rig.server.binAsked == [shown.map(\.id)])
     }
 
-    @Test func anItemThatChangedAfterItWasShownIsNotDeletedForGoodAndSaysSo() async throws {
+    @Test func anItemThatChangedAfterItWasAskedAboutIsNotDeletedForGoodAndSaysSo() async throws {
         let rig = try Rig()
         rig.server.binVersions = ["far": 12]
-        let plan = await rig.backend.purgePlan(of: ["far"])
+        let plan = await rig.backend.purgePlan(of: [.init(id: "far", version: 12)])
 
         rig.server.binVersions = ["far": 13]
         let result = await rig.backend.purge(plan)
@@ -641,7 +668,7 @@ struct BinTests {
     @Test func anItemThatIsNotInTheBinIsSetApartBeforeTheQuestion() async throws {
         let rig = try Rig()
         rig.server.binVersions = ["x": 1]
-        let plan = await rig.backend.purgePlan(of: ["gone"])
+        let plan = await rig.backend.purgePlan(of: [.init(id: "gone", version: 1)])
         #expect(plan.items.isEmpty)
         #expect(plan.refused.map(\.id) == ["gone"])
         #expect(rig.server.purged.isEmpty)
@@ -650,9 +677,34 @@ struct BinTests {
     @Test func aBinThatCannotBeReadRefusesEveryItemAndSaysWhy() async throws {
         let rig = try Rig()
         rig.server.binFails = true
-        let plan = await rig.backend.purgePlan(of: ["a", "b"])
+        let plan = await rig.backend.purgePlan(of: [.init(id: "a", version: 1), .init(id: "b", version: 1)])
         #expect(plan.items.isEmpty)
         #expect(plan.refused.map(\.id) == ["a", "b"])
+    }
+
+    @Test func restoringAnItemTheCopyDoesNotHoldQueuesARestoreByIDThroughTheKeeper() async throws {
+        let rig = try Rig()
+        #expect(try await rig.fake.copy.items.get("far") == nil)
+
+        #expect(await rig.backend.apply(.restore, to: ["far"]).isComplete)
+        let write = try #require(rig.fake.writes.last)
+        #expect(write.kind == .restoreItem)
+        #expect(write.itemId == "far")
+        #expect(rig.keeper.writes == 1)
+        #expect(rig.server.purged.isEmpty)
+    }
+
+    @Test func theBinListReadsPastAnEmptyPageThatHasMoreToFollow() async throws {
+        let rig = try Rig()
+        let listing = PagedListing(
+            copy: rig.fake.copy, query: ItemQuery(),
+            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .nothing
+        ) { [trashed = trashed("a")] _, cursor in
+            cursor == nil ? ItemPage(items: [], next: "1") : ItemPage(items: [trashed], next: nil)
+        }
+        #expect(await eventually { listing.count == 1 })
+        #expect(listing.version(at: 0) == 7)
+        #expect(!listing.hasMore)
     }
 }
 

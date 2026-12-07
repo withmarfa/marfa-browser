@@ -251,6 +251,11 @@ final class RenderSource: ItemListingSource {
     func listing(for query: ItemQuery) -> any ItemListing {
         FakeListing(query: query, rows: RenderWorld.select(query, from: world))
     }
+
+    func listing(for place: Place, narrowedBy query: ItemQuery) -> any ItemListing {
+        guard place == .bin else { return listing(for: query) }
+        return FakeListing(query: query, rows: world.filter { $0.state == .trashed })
+    }
 }
 
 /// A backend with the made-up types and one saved view.
@@ -271,9 +276,8 @@ final class RenderBackend: ShellBackend {
         try await base.deletePreview(of: ids, progress: progress)
     }
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
-    func purgePlan(of ids: [String]) async -> PurgePlan { await base.purgePlan(of: ids) }
+    func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan { await base.purgePlan(of: shown) }
     func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
-    func emptyBin() async -> BatchResult { BatchResult() }
     func createItem(type: String, tier: Tier) async throws -> String { "" }
     func addFile(_ file: URL) async throws -> String { "" }
     func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {

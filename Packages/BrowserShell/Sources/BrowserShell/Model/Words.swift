@@ -181,6 +181,7 @@ enum Words {
     }
 
     static var binEmptied: String { String(localized: "The Bin is empty.", bundle: .module) }
+    static var notShownInBin: String { String(localized: "The item is no longer in the Bin.", bundle: .module) }
 
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
@@ -229,7 +230,8 @@ enum Words {
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
-            String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
+            [binEmptyTakes(count: confirmation.ids.count, hasMore: confirmation.binHasMore),
+             String(localized: "You can’t undo this.", bundle: .module)].joined(separator: " ")
         case .purge:
             [
                 confirmation.ids.count == 1
@@ -243,6 +245,24 @@ enum Words {
                 deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
+    /// What an empty of the Bin deletes: the items the list shows, and where the Bin holds more, that those stay.
+    static func binEmptyTakes(count: Int, hasMore: Bool) -> String {
+        switch (hasMore, count == 1) {
+        case (false, true): String(localized: "The item in the Bin is deleted permanently.", bundle: .module)
+        case (false, false):
+            String(localized: "The \(count) items in the Bin are deleted permanently.", bundle: .module)
+        case (true, true):
+            String(
+                localized: "The item shown is deleted permanently. Items the list hasn’t shown yet stay in the Bin.",
+                bundle: .module)
+        case (true, false):
+            String(
+                localized:
+                    "The \(count) items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin.",
+                bundle: .module)
         }
     }
 

@@ -21,6 +21,16 @@ struct ItemPage: Sendable {
 final class PagedListing: ItemListing {
     typealias Reader = @Sendable (_ query: ItemQuery, _ cursor: String?) async throws -> ItemPage
 
+    /// Which changes in the copy read the pages again.
+    enum Following: Sendable {
+        /// None: the pages are read once, as for a search.
+        case nothing
+        /// The items, their links and the saved views, which a saved view lists from.
+        case items
+        /// The items and the queue of writes: a restore or a delete changes the queue first, and the Bin once it is sent.
+        case itemsAndQueue
+    }
+
     private(set) var query: ItemQuery
     private(set) var completeness = Completeness.partial
     private(set) var isLoading = true
@@ -28,6 +38,7 @@ final class PagedListing: ItemListing {
     private(set) var connection = CopyConnection.connecting
 
     var count: Int { items.count }
+    var hasMore: Bool { next != nil }
 
     private var items: [Item] = []
     private var next: String?
@@ -38,23 +49,22 @@ final class PagedListing: ItemListing {
     private let reader: Reader
     private let details: RowDetails
     private let showing: @Sendable (any Error) -> any Error
-    private let rereadsOnChange: Bool
+    private let following: Following
 
     static let margin = 25
 
     /// - Parameters:
-    ///   - rereadsOnChange: Whether a change in the copy reads the pages again, which a local source wants and a source
-    ///     read online does not.
+    ///   - following: Which changes in the copy read the pages again.
     ///   - showing: What a failed read is shown as.
     init(
-        copy: WorkingCopy, query: ItemQuery, details: RowDetails, rereadsOnChange: Bool,
+        copy: WorkingCopy, query: ItemQuery, details: RowDetails, following: Following,
         showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) }, reader: @escaping Reader
     ) {
         self.query = query
         self.details = details
         self.reader = reader
         self.showing = showing
-        self.rereadsOnChange = rereadsOnChange
+        self.following = following
         let updates = copy.updates()
         follow = Task { [weak self] in
             for await update in updates {
@@ -80,6 +90,10 @@ final class PagedListing: ItemListing {
         return details.row(for: items[index])
     }
 
+    func version(at index: Int) -> Int64? {
+        items.indices.contains(index) ? items[index].version : nil
+    }
+
     func prefetch(_ visible: Range<Int>) {
         wantsMore(upTo: visible.upperBound)
     }
@@ -97,17 +111,20 @@ final class PagedListing: ItemListing {
 
     private func heard(_ update: CopyUpdate) {
         if connection != update.connection { connection = update.connection }
-        guard rereadsOnChange else { return }
+        guard following != .nothing else { return }
         switch update.reread {
         case .everything:
             reread(keeping: items.count)
         case .parts(let parts):
             let rows = parts.rows
-            if !rows.items.isEmpty || !rows.removedItems.isEmpty || !rows.edges.isEmpty || !rows.removedEdges.isEmpty
-                || parts.views
-            {
-                reread(keeping: items.count)
-            }
+            let itemsChanged = !rows.items.isEmpty || !rows.removedItems.isEmpty
+            let changed =
+                switch following {
+                case .nothing: false
+                case .items: itemsChanged || !rows.edges.isEmpty || !rows.removedEdges.isEmpty || parts.views
+                case .itemsAndQueue: itemsChanged || parts.queue
+                }
+            if changed { reread(keeping: items.count) }
         }
     }
 
@@ -142,8 +159,8 @@ final class PagedListing: ItemListing {
         isLoading = false
     }
 
-    /// Reads from the first page again until `kept` items are held or the pages end, then swaps them in whole, so
-    /// the list never shows a half-read answer.
+    /// Reads from the first page again until `kept` items, and at least one, are held or the pages end, then swaps them
+    /// in whole, so the list never shows a half-read answer. A page may come back empty with more to follow.
     private func reread(keeping kept: Int) {
         generation += 1
         let number = generation
@@ -161,7 +178,7 @@ final class PagedListing: ItemListing {
                     read += page.items
                     cursor = page.next
                     completeness = page.completeness
-                } while cursor != nil && read.count < kept
+                } while cursor != nil && (read.count < kept || read.isEmpty)
             } catch is CancellationError {
                 return
             } catch {
