@@ -556,9 +556,10 @@ struct LivePropertyTests {
 @Suite(.enabled(if: Live.isConfigured), .serialized)
 @MainActor
 struct LiveBinTests {
-    /// Empty Bin deletes the items the list showed, at the versions it showed, and an item binned after the list was
-    /// read stays. Put Back restores an item the copy does not hold. The notes it makes are deleted for good, even when
-    /// a step fails.
+    /// Empty Bin deletes the items the list showed, at the versions it showed, and an item binned later stays.
+    ///
+    /// Put Back restores an item the copy does not hold. The notes it makes are deleted for good, even when a step
+    /// fails.
     @Test func emptyingTheBinDeletesWhatWasShownAndAnItemBinnedLaterStays() async throws {
         let live = try #require(Live())
         let folder = try Live.folder()

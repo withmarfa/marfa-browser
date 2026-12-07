@@ -75,8 +75,8 @@ final class FakeSource: ItemListingSource {
     private(set) var made: [FakeListing] = []
     /// The listings made for a place, each with the place.
     private(set) var placed: [(place: Place, listing: FakeListing)] = []
-    /// The rows the Marfa's own Bin holds, which the copy may not.
-    var serverBin: [ItemRow] = []
+    /// The rows the Marfa's own Bin holds, which the copy may not: the world's binned rows unless a test names others.
+    var serverBin: [ItemRow]?
     /// Every row the Marfa holds.
     ///
     /// A listing for one item holds that item's row when it is here.
@@ -97,7 +97,7 @@ final class FakeSource: ItemListingSource {
 
     func listing(for place: Place, narrowedBy query: ItemQuery) -> any ItemListing {
         guard place == .bin else { return listing(for: query) }
-        let listing = FakeListing(query: query, rows: serverBin)
+        let listing = FakeListing(query: query, rows: serverBin ?? world.filter { $0.state == .trashed })
         made.append(listing)
         placed.append((place, listing))
         return listing

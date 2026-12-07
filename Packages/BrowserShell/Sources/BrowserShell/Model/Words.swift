@@ -230,8 +230,10 @@ enum Words {
                 String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
-            [binEmptyTakes(count: confirmation.ids.count, hasMore: confirmation.binHasMore),
-             String(localized: "You can’t undo this.", bundle: .module)].joined(separator: " ")
+            [
+                binEmptyTakes(count: confirmation.ids.count, hasMore: confirmation.binHasMore),
+                String(localized: "You can’t undo this.", bundle: .module),
+            ].joined(separator: " ")
         case .purge:
             [
                 confirmation.ids.count == 1

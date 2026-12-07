@@ -159,8 +159,10 @@ final class PagedListing: ItemListing {
         isLoading = false
     }
 
-    /// Reads from the first page again until `kept` items, and at least one, are held or the pages end, then swaps them
-    /// in whole, so the list never shows a half-read answer. A page may come back empty with more to follow.
+    /// Reads from the first page again until `kept` items, and at least one, are held or the pages end.
+    ///
+    /// It swaps them in whole, so the list never shows a half-read answer. A page may come back empty with more to
+    /// follow.
     private func reread(keeping kept: Int) {
         generation += 1
         let number = generation
