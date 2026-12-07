@@ -74,8 +74,13 @@ enum PlaceReading: Equatable {
     static func membersFilter(of id: String, with other: String?) throws(DataError) -> String {
         let member = FilterNode.condition(
             FilterCondition(field: .edge(type: "in-collection", direction: .outbound), operator: .eq, value: .text(id)))
+        return try filter(all: [member], with: other)
+    }
+
+    /// The filter text that selects what every one of `conditions` selects, and also `other` where one is given.
+    static func filter(all conditions: [FilterNode], with other: String?) throws(DataError) -> String {
         do {
-            var expression = FilterExpression(join: .all, conditions: [member])
+            var expression = FilterExpression(join: .all, conditions: conditions)
             if let other {
                 let narrowing = try FilterExpression(decoding: other)
                 switch narrowing.join {

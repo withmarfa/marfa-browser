@@ -47,7 +47,8 @@ a dependency between two feature packages. When a package needs something from a
 - `ItemListing`: the protocol the shell draws a list from and the data layer implements over `LiveList`.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
-  item actions, deletes, search, files and the reads an item's page and panel make. `MarfaShellBackend` implements it.
+  item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and
+  panel make. `MarfaShellBackend` implements it.
 - `UnsavedText`: the app-wide list of text fields that write Marfa data.
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
   Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.

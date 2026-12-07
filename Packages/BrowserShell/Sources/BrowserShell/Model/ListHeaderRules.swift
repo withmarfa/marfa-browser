@@ -6,8 +6,14 @@ enum ListHeaderRules {
     ///
     /// A list with no items has nothing to switch between, so it keeps only All. A narrowed list keeps them, since the
     /// person chose a type or a filter that left it empty and can still change it.
-    static func typeTabs(_ types: [TypeEntry], itemCount: Int, isNarrowed: Bool) -> [TypeEntry] {
-        itemCount == 0 && !isNarrowed ? [] : types
+    ///
+    /// Where the counts are known, a type with no items is not shown unless it is the one chosen.
+    static func typeTabs(
+        _ types: [TypeEntry], itemCount: Int, isNarrowed: Bool, counts: [String: Int]? = nil, chosen: String? = nil
+    ) -> [TypeEntry] {
+        guard !(itemCount == 0 && !isNarrowed) else { return [] }
+        guard let counts else { return types }
+        return types.filter { counts[$0.id, default: 0] > 0 || $0.id == chosen }
     }
 
     /// Whether the header is a compact title and a count instead of tabs: a list folded beside an open item is too

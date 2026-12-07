@@ -22,6 +22,15 @@ struct ListHeaderRulesTests {
         #expect(ListHeaderRules.typeTabs(types, itemCount: 0, isNarrowed: true) == types)
     }
 
+    @Test func aTypeWithNoItemsIsNotShownOnceTheCountsAreKnownUnlessItIsChosen() {
+        let counts = ["core.note": 3, "core.task": 0]
+        #expect(ListHeaderRules.typeTabs(types, itemCount: 3, isNarrowed: false, counts: counts) == [types[0]])
+        #expect(
+            ListHeaderRules.typeTabs(types, itemCount: 3, isNarrowed: true, counts: counts, chosen: "core.task")
+                == types)
+        #expect(ListHeaderRules.typeTabs(types, itemCount: 3, isNarrowed: false, counts: nil) == types)
+    }
+
     @Test func aFoldedListLosesItsTabsOnlyWhereThePlaceHasThem() {
         for place in [Place.allItems, .library, .feed, .tag("a"), .view("v"), .collection("c"), .type("core.note")] {
             #expect(ListHeaderRules.foldsToTitle(place, besideItem: true))

@@ -17,7 +17,7 @@ private final class NamedItems: Sendable {
     func answer(_ input: ItemDisplayInput) -> ItemDisplay {
         ids.withLock { $0.append(input.id ?? "") }
         let title = input.properties["title"]?.string
-        return ItemDisplay(name: title.map { "Name: \($0)" }, preview: nil)
+        return ItemDisplay(name: title.map { "Name: \($0)" }, preview: title.map { "Preview of \($0)" })
     }
 }
 
@@ -43,6 +43,7 @@ struct MarfaDataTests {
         #expect(row.updated > row.created)
         #expect(row.hasThumbnail == false)
         #expect(row.childCount == nil)
+        #expect(row.preview == "Preview of A note")
     }
 
     @Test func aRowWithAThumbnailFieldSaysSo() async throws {

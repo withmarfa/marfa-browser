@@ -324,8 +324,20 @@ public protocol ItemFileAccess: AnyObject, Sendable {
     func fileCopy(of itemID: String) async throws -> URL?
 }
 
+/// Counts what a list holds, by type.
+@MainActor
+public protocol ItemCounting: AnyObject, Sendable {
+    /// How many items of each type `query` selects, by the type each item has, in one request to the Marfa.
+    ///
+    /// The query's own type narrowing is left out, so a row of type tabs counts what each tab would list. Only the
+    /// Marfa can answer, so it throws while the Marfa cannot be reached, and a caller shows no count rather than an old
+    /// one.
+    func typeCounts(for query: ItemQuery) async throws -> [String: Int]
+}
+
 /// Everything the shell asks of the data layer beyond listings and documents.
 ///
 /// The shell draws from it, the data layer implements it, and the app connects the two when it composes the window.
 public typealias ShellBackend =
-    ItemCatalog & ItemActions & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading & ItemPropertyEditing
+    ItemCatalog & ItemActions & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading & ItemPreviewing
+    & ItemCounting & ItemPropertyEditing
