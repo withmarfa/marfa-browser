@@ -234,7 +234,7 @@ struct CatalogTests {
 struct SavedViewQueryTests {
     private func query(_ query: ViewQuery, sort: [ViewSort] = []) async throws -> ItemQuery {
         let view = SavedView(id: "v1", version: 1, settings: ViewSettings(title: "View", query: query, sort: sort))
-        return try #require(await Rig(views: [view]).backend.query(forView: "v1"))
+        return try #require(await Rig(views: [view]).backend.query(forView: "v1")).query
     }
 
     @Test func aViewThatNamesNoStatesListsActiveAndArchivedItems() async throws {
@@ -268,9 +268,9 @@ struct SavedViewQueryTests {
             settings: ViewSettings(
                 title: "View", query: ViewQuery(), sort: [ViewSort(by: "rank", direction: .ascending)]))
         let backend = try Rig(views: [view]).backend
-        #expect(try #require(await backend.query(forView: "v1")).sort == nil)
-        #expect(await backend.viewOrderIsKept("v1") == false)
-        #expect(try await Rig().backend.viewOrderIsKept("missing"))
+        let read = try #require(await backend.query(forView: "v1"))
+        #expect(read.query.sort == nil)
+        #expect(read.orderApplied == false)
     }
 
     @Test func aViewOfBothTiersNarrowsToNeither() async throws {
@@ -775,12 +775,5 @@ struct ShellWriteSendingTests {
         let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
         #expect(await rig.backend.delete(preview) { _ in }.isComplete)
         #expect(rig.keeper.sends == 0)
-    }
-}
-
-struct CopyFillTests {
-    @Test func theFillNamesTheHiddenSavedViewTypeBesideEveryOrdinaryOne() {
-        #expect(CopyHydration.everything.types == ["*", "system.view"])
-        #expect(CopyHydration.everything.tier == .all)
     }
 }

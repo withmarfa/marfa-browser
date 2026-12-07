@@ -131,7 +131,7 @@ public final class ShellModel {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
     @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
-    @ObservationIgnored var viewQueries: [String: ItemQuery] = [:]
+    @ObservationIgnored var viewQueries: [String: SavedViewQuery] = [:]
     @ObservationIgnored private var syncedPlace: Place?
     let defaults: UserDefaults
     let instanceID: String
@@ -268,6 +268,8 @@ public final class ShellModel {
             } else {
                 placeItem = nil
             }
+            // A view read before is told at each open; one read now is told when it arrives.
+            if case .view(let id) = place, let view = viewQueries[id] { tellIfOrderNotApplied(view) }
         }
         updateListing()
 
@@ -283,7 +285,7 @@ public final class ShellModel {
         let place = navigation.place
         var viewQuery: ItemQuery?
         if case .view(let id) = place {
-            viewQuery = viewQueries[id]
+            viewQuery = viewQueries[id]?.query
             if viewQuery == nil { loadView(id) }
         }
         guard let query = PlaceQuery.query(for: place, narrowing: narrowing, view: viewQuery) else {
@@ -297,14 +299,33 @@ public final class ShellModel {
         }
     }
 
-    /// Reads the count of each type among all items, after a short wait so a run of changes asks once.
-    func readSidebarCounts() async {
-        guard var query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) else { return }
+    /// The query of every item with no narrowing, which the sidebar, the New menu and an unnarrowed type row count.
+    private static var unnarrowedCountQuery: ItemQuery? {
+        guard var query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) else { return nil }
         query.sort = nil
-        try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled else { return }
-        await sidebarCounts.load(query, from: backend)
+        return query
     }
+
+    /// Keeps `sidebarCounts` read for the life of the window, after a short wait so a run of changes asks once.
+    ///
+    /// It reads once at the start, not again for each item that arrives while the copy fills, and once more when the
+    /// fill completes and whenever the complete copy changes in size.
+    func keepSidebarCounts() async {
+        guard let query = Self.unnarrowedCountQuery else { return }
+        var last: Int?
+        for await key in Observations({ [overview] in overview.completeness == .complete ? overview.count : -1 }) {
+            guard key != last else { continue }
+            let first = last == nil
+            last = key
+            guard first || key >= 0 else { continue }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            await sidebarCounts.load(query, from: backend)
+        }
+    }
+
+    /// The counts the type tabs show: the shared ones where the tabs count every item, else the list's own.
+    var tabCounts: TypeCountModel { typeCountQuery == Self.unnarrowedCountQuery ? sidebarCounts : typeCounts }
 
     /// The query the type tabs count: the list shown with no type chosen, so each tab counts what it would list.
     ///
@@ -322,6 +343,11 @@ public final class ShellModel {
         }
     }
 
+    /// Says that a view's order was not applied, for a view the person has just opened.
+    private func tellIfOrderNotApplied(_ view: SavedViewQuery) {
+        if !view.orderApplied { showNotice(Words.viewOrderNotApplied) }
+    }
+
     private func loadView(_ id: String) {
         Task {
             guard let query = await backend.query(forView: id) else {
@@ -329,8 +355,10 @@ public final class ShellModel {
                 return
             }
             viewQueries[id] = query
-            if !(await backend.viewOrderIsKept(id)) { showNotice(Words.viewOrderNotApplied) }
-            if navigation.place == .view(id) { updateListing() }
+            if navigation.place == .view(id) {
+                updateListing()
+                tellIfOrderNotApplied(query)
+            }
         }
     }
 

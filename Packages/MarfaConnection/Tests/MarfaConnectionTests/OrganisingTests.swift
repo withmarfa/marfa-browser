@@ -70,7 +70,7 @@ struct SavedViewWriteTests {
         #expect(rig.keeper.writes == 1)
         #expect(await rig.backend.views() == [saved])
 
-        let read = try #require(await rig.backend.query(forView: saved.id))
+        let read = try #require(await rig.backend.query(forView: saved.id)).query
         #expect(read.filters.types == ["core.note"])
         #expect(read.filters.tier == .library)
         #expect(read.filters.states == [.active])

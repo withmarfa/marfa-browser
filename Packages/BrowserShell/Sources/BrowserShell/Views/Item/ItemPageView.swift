@@ -38,7 +38,7 @@ struct ItemPageView: View {
         VStack(spacing: 0) {
             if let row = watcher.row {
                 bar(for: row)
-            } else {
+            } else if case .loading = status {
                 placeholderBar
             }
             page(status)

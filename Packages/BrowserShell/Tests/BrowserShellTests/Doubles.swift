@@ -143,7 +143,7 @@ final class FakeBackend: ShellBackend {
 
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { viewList }
-    func query(forView id: String) async -> ItemQuery? { nil }
+    func query(forView id: String) async -> SavedViewQuery? { nil }
     func tags() async -> [TagUse] { tagList }
     func webURL(of itemID: String) -> URL? { nil }
 

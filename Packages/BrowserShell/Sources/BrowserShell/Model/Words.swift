@@ -341,6 +341,7 @@ enum Words {
     static var earlier: String { String(localized: "Earlier", bundle: .module) }
     static var source: String { String(localized: "Source", bundle: .module) }
     static var collections: String { String(localized: "Collections", bundle: .module) }
+    static var allFavourites: String { String(localized: "All Favorites", bundle: .module) }
     static var allCollections: String { String(localized: "All Collections", bundle: .module) }
     static var filterValue: String { String(localized: "Value", bundle: .module) }
 

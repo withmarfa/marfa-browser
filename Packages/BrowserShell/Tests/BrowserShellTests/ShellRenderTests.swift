@@ -263,7 +263,7 @@ final class RenderBackend: ShellBackend {
     func views() async -> [NamedItem] {
         [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
     }
-    func query(forView id: String) async -> ItemQuery? { ItemQuery() }
+    func query(forView id: String) async -> SavedViewQuery? { SavedViewQuery(query: ItemQuery()) }
     func tags() async -> [TagUse] { [TagUse(name: "lisbon", count: 4)] }
     func webURL(of itemID: String) -> URL? { nil }
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult { BatchResult() }

@@ -438,7 +438,6 @@ struct NewItemMenu: View {
         }
         .labelStyle(.titleAndIcon)
         .help(Words.newItem)
-        .task(id: model.overview.count) { await model.readSidebarCounts() }
     }
 
     private func item(_ entry: NewMenuTypes.Entry) -> some View {

@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Marfa
 import MarfaIcons
 import SwiftUI
@@ -15,7 +16,7 @@ struct SearchView: View {
                 ContentUnavailableView(
                     Words.searchFailed, systemImage: "exclamationmark.triangle", description: Text(verbatim: problem))
             } else if model.isSearching && model.searchHits.isEmpty {
-                ProgressView(Words.searching).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: Words.searching))
             } else if model.searchHits.isEmpty {
                 ContentUnavailableView(
                     Words.searchEmpty, systemImage: "magnifyingglass", description: Text(Words.searchEmptyHint))

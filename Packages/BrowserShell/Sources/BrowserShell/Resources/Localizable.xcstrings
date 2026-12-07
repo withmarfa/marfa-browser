@@ -1915,6 +1915,17 @@
         }
       }
     },
+    "All Favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Favorites"
+          }
+        }
+      }
+    },
     "All Collections" : {
       "extractionState" : "manual",
       "localizations" : {

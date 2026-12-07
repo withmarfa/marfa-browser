@@ -27,7 +27,6 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        .task(id: model.overview.count) { await model.readSidebarCounts() }
     }
 
     // MARK: Favorites
@@ -51,6 +50,10 @@ struct SidebarView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                if favourites.count > shown {
+                    Label(Words.allFavourites, systemImage: Symbol.list.systemName)
+                        .tag(Place.tag(ShellModel.favouriteTag))
                 }
             } header: {
                 Text(DesignWords.favourites)

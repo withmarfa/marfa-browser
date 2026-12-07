@@ -9,12 +9,16 @@ public struct LoadingSpinner: View {
     public static let delay: Double = 0.3
 
     private let words: Text?
+    private let onShow: (@MainActor () -> Void)?
     @State private var isShown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// - Parameter words: What is being read, such as "Reading". It is drawn under the spinner in the secondary color.
-    public init(_ words: Text? = nil) {
+    /// - Parameters:
+    ///   - words: What is being read, such as "Reading". It is drawn under the spinner in the secondary color.
+    ///   - onShow: Called when the wait has gone past ``delay`` and the spinner shows, so what replaces it can fade in.
+    public init(_ words: Text? = nil, onShow: (@MainActor () -> Void)? = nil) {
         self.words = words
+        self.onShow = onShow
     }
 
     public var body: some View {
@@ -30,10 +34,23 @@ public struct LoadingSpinner: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task {
-            try? await Task.sleep(for: .seconds(Self.delay))
-            guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? nil : .default) { isShown = true }
+        .task { await wait() }
+    }
+
+    /// Shows the spinner once ``delay`` has passed, unless the view goes first.
+    private func wait() async {
+        guard await Self.waitsOut(Self.delay) else { return }
+        onShow?()
+        withAnimation(Motion.animation(reduceMotion: reduceMotion)) { isShown = true }
+    }
+
+    /// Waits `seconds`, and answers whether the whole wait passed: `false` where the task was cancelled first.
+    static func waitsOut(_ seconds: Double) async -> Bool {
+        do {
+            try await Task.sleep(for: .seconds(seconds))
+            return !Task.isCancelled
+        } catch {
+            return false
         }
     }
 }
