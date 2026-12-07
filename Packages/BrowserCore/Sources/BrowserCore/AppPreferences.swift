@@ -169,7 +169,7 @@ public final class AppPreferences {
         public static let fileCacheLimit = "preferences.fileCacheLimit"
         public static let showFormattingBar = "preferences.showFormattingBar"
         public static let startingPlace = "preferences.startingPlace"
-        /// The key of the last place shown in one Marfa, which is kept per Marfa because a place carries its identifiers.
+        /// The key of the last place shown in one Marfa, kept per Marfa because a place names that Marfa's own things.
         public static func lastPlace(_ instanceID: String) -> String { "preferences.lastPlace.\(instanceID)" }
         public static let settingsPane = "preferences.settingsPane"
         public static let windowTint = "preferences.windowTint"
@@ -238,7 +238,7 @@ public final class AppPreferences {
         didSet { defaults.set(startingPlace.rawValue, forKey: Key.startingPlace) }
     }
 
-    /// The last place a main window showed in a Marfa, which Where You Left Off opens on, or `nil` before one is stored.
+    /// The last place a window showed in a Marfa, which Where You Left Off opens on, or `nil` before one is kept.
     ///
     /// A tag, a collection, a view or a type belongs to one Marfa, so each Marfa keeps its own.
     public func lastPlace(in instanceID: String) -> Place? {
