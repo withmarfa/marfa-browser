@@ -20,7 +20,7 @@ public enum PropertyKind: Hashable, Sendable {
     case number(isWhole: Bool)
     /// A day, by the Mac's date field.
     case date
-    /// A day and a time, by the Mac's date field with its time.
+    /// A day and a time, by the Mac's date field with its time. A value that is a day stays a day until a time is added.
     case dateTime
     /// One of the field's words, by a pop-up.
     case choice([PropertyChoice])
@@ -95,8 +95,28 @@ public struct PropertyField: Hashable, Sendable {
 /// What a person has typed or chosen in a property's control.
 public enum PropertyEntry: Hashable, Sendable {
     case text(String)
+    /// A date with its time.
     case date(Date)
+    /// A day, with no time.
+    case day(Date)
     case flag(Bool)
+
+    /// Whether the entry is a date that carries its time, or `nil` where it is not a date.
+    public var hasTime: Bool? {
+        switch self {
+        case .date: true
+        case .day: false
+        case .text, .flag: nil
+        }
+    }
+
+    /// The same date with its time, or as a day with none; any other entry as it is.
+    public func withTime(_ on: Bool) -> PropertyEntry {
+        switch self {
+        case .date(let date), .day(let date): on ? .date(date) : .day(date)
+        case .text, .flag: self
+        }
+    }
 }
 
 /// Why what was typed cannot be a value of the field.
@@ -120,8 +140,14 @@ extension PropertyKind {
             case .number(let number)?: return .text(number.formatted(.number.locale(locale).grouping(.never)))
             default: return .text("")
             }
-        case .date, .dateTime:
-            return .date(value?.string.flatMap { ItemDate.parse($0, calendar: calendar)?.date } ?? now)
+        case .date:
+            return .day(value?.string.flatMap { ItemDate.parse($0, calendar: calendar)?.date } ?? now)
+        case .dateTime:
+            // A date-and-time field can hold a day, which stays a day until the person adds a time.
+            guard let read = value?.string.flatMap({ ItemDate.parse($0, calendar: calendar) }) else {
+                return .date(now)
+            }
+            return read.hasTime ? .date(read.date) : .day(read.date)
         case .choice: return .text(value?.string ?? "")
         case .boolean: return .flag(value?.bool ?? false)
         }
@@ -160,7 +186,8 @@ extension PropertyKind {
             if number.rounded() == number, abs(number) <= 9_007_199_254_740_991 { return .integer(Int64(number)) }
             if isWhole { throw .notWhole }
             return .number(number)
-        case (.date, .date(let date)): return .string(ItemDate.day(date, calendar: calendar))
+        case (.date, .date(let date)), (.date, .day(let date)), (.dateTime, .day(let date)):
+            return .string(ItemDate.day(date, calendar: calendar))
         case (.dateTime, .date(let date)): return .string(ItemDate.instant(date))
         case (.choice, .text(let word)): return word.isEmpty ? nil : .string(word)
         case (.boolean, .flag(let flag)): return .bool(flag)

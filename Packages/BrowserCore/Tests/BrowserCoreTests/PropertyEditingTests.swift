@@ -102,10 +102,25 @@ struct PropertyEditingTests {
 
     @Test func aDateIsADayAndADateTimeIsAnInstant() throws {
         let date = Date(timeIntervalSince1970: 1_780_000_000)
-        let day = try value(.date, .date(date))
+        let day = try value(.date, .day(date))
         #expect(day?.string?.count == 10)
+        #expect(try value(.dateTime, .day(date))?.string?.count == 10)
         let instant = try value(.dateTime, .date(date))
         #expect(instant?.string?.hasSuffix("Z") == true)
+    }
+
+    /// A date-and-time field holding a day stays a day: moving it a day writes the next day, not an instant.
+    @Test func aDayInADateTimeFieldIsWrittenAsADay() throws {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+        let start = PropertyKind.dateTime.entry(for: .string("2026-12-10"), calendar: newYork, locale: locale)
+        guard case .day(let day) = start else {
+            Issue.record("A day did not open as a day: \(start)")
+            return
+        }
+        let next = try #require(newYork.date(byAdding: .day, value: 1, to: day))
+        let written = try PropertyKind.dateTime.value(for: .day(next), calendar: newYork, locale: locale)
+        #expect(written == .string("2026-12-11"))
     }
 
     @Test func aSwitchIsABoolean() throws {
@@ -125,5 +140,9 @@ struct PropertyEditingTests {
         #expect(entry(.boolean, .bool(true)) == .flag(true))
         #expect(entry(.boolean, nil) == .flag(false))
         #expect(entry(.choice([]), .string("high")) == .text("high"))
+        #expect(entry(.dateTime, .string("2026-12-10T09:30:00Z")).hasTime == true)
+        #expect(entry(.dateTime, .string("2026-12-10")).hasTime == false)
+        #expect(entry(.date, .string("2026-12-10")).hasTime == false)
+        #expect(entry(.dateTime, .string("2026-12-10")).withTime(true).hasTime == true)
     }
 }
