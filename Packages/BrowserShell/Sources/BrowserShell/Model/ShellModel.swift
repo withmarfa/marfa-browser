@@ -88,7 +88,8 @@ public final class ShellModel {
     var sidebarVisible = false
     var infoPanelShown = false
     var commandListShown = false
-    var tagPromptShown = false
+    /// The small sheet that is open, if one is.
+    var nameSheet: NameSheetKind?
     var confirmation: Confirmation?
     /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
     /// is dismissing can be dropped.
@@ -486,7 +487,7 @@ public final class ShellModel {
         report(await backend.apply(action, to: ids), of: action, on: ids)
     }
 
-    private func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
+    func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
         let failed = Set(result.failures.map(\.id))
         let done = ids.filter { !failed.contains($0) }
         switch action {

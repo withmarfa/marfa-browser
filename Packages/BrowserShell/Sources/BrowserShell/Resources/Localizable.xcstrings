@@ -133,6 +133,17 @@
         }
       }
     },
+    "Add Web Address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Web Address"
+          }
+        }
+      }
+    },
     "Added %lld files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +338,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Could not read this list"
+          }
+        }
+      }
+    },
+    "Create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
           }
         }
       }
@@ -540,6 +562,17 @@
         }
       }
     },
+    "It keeps these filters, the sort and the columns. Every app signed in to your Marfa sees it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It keeps these filters, the sort and the columns. Every app signed in to your Marfa sees it."
+          }
+        }
+      }
+    },
     "It was deleted somewhere else, so there is nothing to show here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -617,6 +650,17 @@
         }
       }
     },
+    "Marfa saves the page as a bookmark, with a copy of the page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa saves the page as a bookmark, with a copy of the page."
+          }
+        }
+      }
+    },
     "Move to Feed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -650,6 +694,28 @@
         }
       }
     },
+    "Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "New Collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Collection"
+          }
+        }
+      }
+    },
     "New Item" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -679,6 +745,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No item has all of the types, tags and tier you chose."
+          }
+        }
+      }
+    },
+    "No item is selected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No item is selected."
           }
         }
       }
@@ -859,6 +936,17 @@
         }
       }
     },
+    "Rename Collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename Collection"
+          }
+        }
+      }
+    },
     "Revoked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -877,6 +965,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Run a command or go to a place"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
           }
         }
       }
@@ -1222,6 +1321,17 @@
         }
       }
     },
+    "This isn’t a web address. It starts with http:// or https://." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn’t a web address. It starts with http:// or https://."
+          }
+        }
+      }
+    },
     "Up to %lld other items also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1229,6 +1339,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up to %lld other items also go to the Bin."
+          }
+        }
+      }
+    },
+    "Web address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web address"
           }
         }
       }

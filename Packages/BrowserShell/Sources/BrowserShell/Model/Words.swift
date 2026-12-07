@@ -60,6 +60,27 @@ enum Words {
     static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
     static var addTag: String { String(localized: "Add Tag", bundle: .module) }
     static var tagName: String { String(localized: "Tag name", bundle: .module) }
+    static var nothingSelected: String { String(localized: "No item is selected.", bundle: .module) }
+
+    // MARK: Small sheets
+    static var save: String { String(localized: "Save", bundle: .module) }
+    static var create: String { String(localized: "Create", bundle: .module) }
+    static var name: String { String(localized: "Name", bundle: .module) }
+    static var webAddress: String { String(localized: "Web address", bundle: .module) }
+    static var newCollection: String { String(localized: "New Collection", bundle: .module) }
+    static var renameCollection: String { String(localized: "Rename Collection", bundle: .module) }
+    static var addWebAddress: String { String(localized: "Add Web Address", bundle: .module) }
+    static var saveAsViewMessage: String {
+        String(
+            localized: "It keeps these filters, the sort and the columns. Every app signed in to your Marfa sees it.",
+            bundle: .module)
+    }
+    static var addWebAddressMessage: String {
+        String(localized: "Marfa saves the page as a bookmark, with a copy of the page.", bundle: .module)
+    }
+    static var notAWebAddress: String {
+        String(localized: "This isn’t a web address. It starts with http:// or https://.", bundle: .module)
+    }
     static var undoArchive: String { String(localized: "Undo", bundle: .module) }
     static var undoBin: String { String(localized: "Undo", bundle: .module) }
     static var itemList: String { String(localized: "Items", bundle: .module) }

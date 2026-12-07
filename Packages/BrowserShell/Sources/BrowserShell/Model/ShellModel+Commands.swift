@@ -67,7 +67,7 @@ extension ShellModel {
         case .moveToFeed: Task { await apply(.setTier(.feed), to: targets) }
         case .archive: Task { await apply(.archive, to: targets) }
         case .unarchive: Task { await apply(.unarchive, to: targets) }
-        case .addTag: tagPromptShown = true
+        case .addTag: nameSheet = .addTag(count: targets.count)
         case .moveToBin: requestDelete(targets)
         case .putBack: Task { await apply(.restore, to: targets) }
         case .selectAllItems: selectAll()
@@ -89,11 +89,32 @@ extension ShellModel {
     }
 
     /// Adds a tag to the targets, then reads the tags again.
-    func addTag(_ name: String) async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        await apply(.addTag(trimmed), to: targets)
+    ///
+    /// When no item takes the tag, it gives the reason and says nothing else, for the sheet that asked to show. When some
+    /// do, it says so in a notice.
+    @discardableResult
+    func addTag(_ name: String) async -> String? {
+        let tag = NameSheetKind.cleaned(name)
+        guard !tag.isEmpty else { return nil }
+        let ids = targets
+        guard !ids.isEmpty else { return Words.nothingSelected }
+        let result = await backend.apply(.addTag(tag), to: ids)
+        if let first = result.failures.first, result.failures.count == ids.count {
+            return Words.failure(first.reason, count: ids.count, of: ids.count)
+        }
+        report(result, of: .addTag(tag), on: ids)
         await refreshTags()
+        return nil
+    }
+
+    /// The model of a small sheet, with what saving it does, or `nil` for a sheet with nothing to save to yet.
+    func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel? {
+        let save: @MainActor (String) async -> String?
+        switch kind {
+        case .addTag: save = { [weak self] in await self?.addTag($0) }
+        case .saveAsView, .newCollection, .renameCollection, .addWebAddress: return nil
+        }
+        return NameSheetModel(kind, unsaved: services.unsavedText, save: save) { [weak self] in self?.nameSheet = nil }
     }
 
     /// Runs the command a command list entry stands for, or goes to the place it stands for.
