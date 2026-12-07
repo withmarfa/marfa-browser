@@ -217,12 +217,22 @@ final class AppRoot {
     /// Quits, from the app's own Quit command, so the delegate flushes the text fields and asks before any window does.
     ///
     /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
-    /// Setting `quitting` first keeps that dialog away. `terminate(_:)` is called here, in the menu's action: from a
-    /// main-actor task, the delegate's reply could never run. It returns only when the app did not quit.
+    /// Setting `quitting` first keeps that dialog away, once the editor has drawn again with it.
+    ///
+    /// `terminate(_:)` runs from a timer, never inside the job that asked: a Command-Q in the editor's page arrives
+    /// inside WebKit's handling of a message, where the page's answer to the flush can never come, and from a main-actor
+    /// task the delegate's reply could never run. A timer fires after the run loop has drawn, from the loop itself.
+    /// `terminate(_:)` returns only when the app did not quit. A quit asked for while one is under way does nothing.
     func quit() {
-        unsavedText.quitStarted()
-        NSApp.terminate(nil)
-        unsavedText.quitStopped()
+        guard unsavedText.quitStarted() else { return }
+        let unsavedText = unsavedText
+        let terminate = Timer(timeInterval: 0, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                NSApp.terminate(nil)
+                unsavedText.quitStopped()
+            }
+        }
+        RunLoop.main.add(terminate, forMode: .common)
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
