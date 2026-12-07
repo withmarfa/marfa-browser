@@ -40,8 +40,11 @@ you opened.
 - **Opening an item:** an item opens in the full pane, beside the list or in its own window, as the setting says. The
   context menu always offers its own window. An open item keeps its editor while the list reads again. A picture, PDF,
   saved web page, recording or video opens in a viewer instead of the editor; a saved web page opens with its scripts
-  turned off. The item's panel shows whether it is in the Library or the Feed, when it was created and edited, and its
-  source.
+  turned off. The item's panel shows whether it is in the Library or the Feed, when it was created and edited, its
+  source, the size, pages, dimensions or length of a file, the properties of a task, person, company or bookmark, what it
+  links to, its tags and the headings of its text. The star in the item bar adds or removes the favourite tag. A recording
+  with a transcript shows it under its title, with the line being played marked. A conversation shows its messages,
+  read-only.
 - **Commands:** every command is in the menu bar with its shortcut. **Command List** (Command-K) runs a command or goes to
   a place; **Search** (Shift-Command-F) finds items by the words they hold and shows the matching words in bold. The
   shortcuts that delete and restore work only while the list has the keyboard focus, so Command-Delete still deletes to

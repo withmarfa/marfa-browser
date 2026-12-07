@@ -134,7 +134,7 @@ final class RowDetails {
             id: item.id, title: current?.name ?? item.title, type: item.type, tier: item.tier, state: item.state,
             sourceName: sources.name(of: item.source), created: created, updated: item.updatedDate ?? created,
             occurred: item.occurredDate ?? created, hasThumbnail: detail?.hasThumbnail ?? false,
-            childCount: detail?.childCount)
+            childCount: detail?.childCount, tags: item.tags)
     }
 
     /// Finds out whether an update that asks to read everything changed the catalog.

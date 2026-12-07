@@ -12,7 +12,7 @@ struct ItemPage: View {
             ItemPageView(
                 watcher: watcher,
                 context: ItemPageContext(
-                    panes: model.services.panes, files: model.backend, types: model.typeNames,
+                    panes: model.services.panes, files: model.backend, reader: model.backend, types: model.typeNames,
                     actions: model.itemActions(for: watcher.itemID)),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown)
         } else {
@@ -55,7 +55,8 @@ public struct ItemWindowView: View {
             if let types {
                 ItemPageView(
                     watcher: watcher,
-                    context: ItemPageContext(panes: services.panes, files: backend, types: types, actions: actions),
+                    context: ItemPageContext(
+                        panes: services.panes, files: backend, reader: backend, types: types, actions: actions),
                     besideList: false, panelShown: $panelShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
@@ -96,6 +97,13 @@ public struct ItemWindowView: View {
             putBack: { Task { _ = await backend.apply(.restore, to: [id]) } },
             setTier: { tier in Task { _ = await backend.apply(.setTier(tier), to: [id]) } },
             setArchived: { archived in Task { _ = await backend.apply(archived ? .archive : .unarchive, to: [id]) } },
+            setFavourite: { on in
+                let tag = ItemDetail.favouriteTag
+                let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [id])
+                if let first = result.failures.first { notice = Words.failure(first.reason, count: 1, of: 1) }
+                return result.failures.isEmpty
+            },
+            openItem: nil,
             copyLink: {
                 notice =
                     ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) ? Words.linkCopied : Words.noLink

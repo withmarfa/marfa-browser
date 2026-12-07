@@ -47,7 +47,7 @@ final class ItemFileLoad {
     }
 
     /// Removes a copy and the folder it was made in, which no one else shares.
-    private static func remove(_ url: URL) {
+    static func remove(_ url: URL) {
         try? FileManager.default.removeItem(at: url)
         let folder = url.deletingLastPathComponent()
         if (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {

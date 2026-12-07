@@ -229,6 +229,11 @@ final class RenderBackend: ShellBackend {
     func addFile(_ file: URL) async throws -> String { "" }
     func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
+    func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? { nil }
+    func transcriptItem(of recordingID: String) async throws -> String? { nil }
+    func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage {
+        MessagePage(messages: [])
+    }
 }
 
 /// The model over the made-up Marfa.

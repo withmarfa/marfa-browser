@@ -160,3 +160,67 @@ struct PlaceTests {
         }
     }
 }
+
+struct MarkdownHeadingsTests {
+    @Test func headingsComeInOrderWithoutTheirMarks() {
+        #expect(MarkdownHeadings.of("# One\ntext\n## Two ##\n###### Six") == ["One", "Two", "Six"])
+    }
+
+    @Test func aLineThatIsNotAHeadingIsLeftOut() {
+        #expect(MarkdownHeadings.of("#tag\n####### seven\n    # indented code\n# \n#\ntext # not") == [])
+    }
+
+    @Test func headingsInFencedCodeAreLeftOut() {
+        #expect(MarkdownHeadings.of("```sh\n# comment\n```\n# Real\n~~~\n# no\n~~~\n") == ["Real"])
+    }
+
+    @Test func aClosingRunOfHashesIsStrippedOnlyAfterASpace() {
+        #expect(MarkdownHeadings.of("## Learning C#") == ["Learning C#"])
+        #expect(MarkdownHeadings.of("# F#") == ["F#"])
+        #expect(MarkdownHeadings.of("# Issue #12 #") == ["Issue #12"])
+        #expect(MarkdownHeadings.of("## Two ##   ") == ["Two"])
+        #expect(MarkdownHeadings.of("## ###\n# Next") == ["Next"])
+    }
+
+    @Test func aFenceIndentedByFourSpacesIsCodeAndOpensNothing() {
+        #expect(MarkdownHeadings.of("    ```\n# Real\n") == ["Real"])
+        #expect(MarkdownHeadings.of("   ```\n# no\n   ```\n# Real") == ["Real"])
+    }
+
+    @Test func aFenceClosesOnlyOnAtLeastAsLongARunWithNothingAfterIt() {
+        #expect(MarkdownHeadings.of("````\n```\n# no\n````\n# Real") == ["Real"])
+        #expect(MarkdownHeadings.of("```\n``` text\n# no\n```\n# Real") == ["Real"])
+        #expect(MarkdownHeadings.of("``` a`b\n# Real") == ["Real"])
+    }
+
+    @Test func lineEndingsOfEitherKindEndALine() {
+        #expect(MarkdownHeadings.of("# One\r\ntext\r\n## Two\r\n") == ["One", "Two"])
+    }
+
+    @Test func anEmptyTextHasNoHeadings() {
+        #expect(MarkdownHeadings.of("").isEmpty)
+    }
+
+    @Test func aTextWithManyHeadingsStopsAtTheLimit() {
+        let text = (0..<(MarkdownHeadings.most + 50)).map { "# H\($0)" }.joined(separator: "\n")
+        #expect(MarkdownHeadings.of(text).count == MarkdownHeadings.most)
+    }
+
+    @Test func theFavouriteTagIsTheStarsAndNotALabel() {
+        let detail = ItemDetail(tags: ["favorite", "later"])
+        #expect(detail.isFavourite)
+        #expect(detail.shownTags == ["later"])
+        #expect(!ItemDetail(tags: ["later"]).isFavourite)
+    }
+
+    @Test func theHeadingsOfAFiveMegabyteTextWithNoneAreFoundInUnderASecond() {
+        let line = "Some ordinary words in a line of text, with `code` and a #tag, and a # not at the start.\n"
+        let text = String(repeating: line, count: 5 * 1024 * 1024 / line.utf8.count + 1) + "# The end\n"
+        #expect(text.utf8.count >= 5 * 1024 * 1024)
+        var headings: [String] = []
+        let time = ContinuousClock().measure { headings = MarkdownHeadings.of(text) }
+        print("MarkdownHeadings.of on \(text.utf8.count) bytes took \(time)")
+        #expect(headings == ["The end"])
+        #expect(time < .seconds(1))
+    }
+}

@@ -112,9 +112,21 @@ final class FakeBackend: ShellBackend {
     var applied: [(ItemAction, [String])] = []
     var failing: Set<String> = []
     var fileURL: URL?
+    /// Copies served for particular items, in place of `fileURL`.
+    var fileURLs: [String: URL] = [:]
     var added: [URL] = []
     var searched: [String] = []
     var created: [String] = []
+    var detail: ItemDetail?
+    var detailFails = false
+    var detailAsked: [(id: String, properties: [String])] = []
+    var transcriptID: String?
+    var messagePages: [String?: MessagePage] = [:]
+    var messagesFail = false
+    /// The cursors the messages were asked after, in order.
+    private(set) var messagesAsked: [String?] = []
+    /// A gate a read of the messages after a cursor waits at before it answers.
+    var messageGates: [String?: AsyncStream<Void>] = [:]
 
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { [] }
@@ -215,8 +227,25 @@ final class FakeBackend: ShellBackend {
         return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
     }
 
-    func fileCopy(of itemID: String) async throws -> URL? { fileURL }
+    func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
+
+    func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? {
+        detailAsked.append((itemID, properties))
+        if detailFails { throw FakeFailure() }
+        return detail
+    }
+
+    func transcriptItem(of recordingID: String) async throws -> String? { transcriptID }
+
+    func messages(of conversationID: String, after cursor: String?, limit: Int) async throws -> MessagePage {
+        messagesAsked.append(cursor)
+        if let gate = messageGates[cursor] { for await _ in gate { break } }
+        if messagesFail { throw FakeFailure() }
+        return messagePages[cursor] ?? MessagePage(messages: [])
+    }
 }
+
+struct FakeFailure: Error {}
 
 struct NoDocuments: ItemDocumentSource {
     func document(for id: String) -> any ItemDocument { fatalError("The shell reads no document.") }

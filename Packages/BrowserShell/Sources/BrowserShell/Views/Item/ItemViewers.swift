@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import AppKit
+import BrowserCore
 import BrowserDesign
 import Observation
 import PDFKit
@@ -193,13 +194,25 @@ struct PDFPageView: NSViewRepresentable {
 }
 
 /// A PDF, with the bottom bar's page and zoom.
+///
+/// The page count is passed on again when the file changes, even to the same count.
 struct PDFViewer: View {
     let url: URL
+    /// Told the page count of the file, which the viewer already read to show it.
+    let facts: ItemFileFactsModel
     @State private var control = PDFControl()
     @State private var isFolded = false
 
+    private struct PagesKey: Equatable {
+        let url: URL
+        let count: Int
+    }
+
     var body: some View {
         PDFPageView(url: url, control: control)
+            .onChange(of: PagesKey(url: url, count: control.pageCount), initial: true) { _, key in
+                facts.setPages(key.count)
+            }
             .bottomBar {
                 BottomBar(isFolded: $isFolded) {
                     BarButton(.chevronUp, .previousPage, iconSize: IconSize.smallButton) { control.previous() }
@@ -314,6 +327,8 @@ final class Playback {
     private(set) var duration: Double = 0
     private(set) var failed = false
     let player: AVPlayer
+    /// Called with the time at each tick, for what follows the recording without reading ``time`` in a view.
+    @ObservationIgnored var onTick: (@MainActor (Double) -> Void)?
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var status: NSKeyValueObservation?
     @ObservationIgnored private var ended: (any NSObjectProtocol)?
@@ -353,6 +368,7 @@ final class Playback {
 
     private func tick(_ cmTime: CMTime) {
         time = cmTime.seconds.isFinite ? cmTime.seconds : 0
+        onTick?(time)
         if let seconds = player.currentItem?.duration.seconds, seconds.isFinite { duration = seconds }
     }
 
@@ -384,8 +400,8 @@ final class Playback {
     static func speedLabel(_ speed: Float) -> String { speed.formatted() + "×" }
 
     /// `1:54` or `1:02:07`.
-    static func clock(_ seconds: Double) -> String {
-        let total = Int(max(seconds, 0))
+    nonisolated static func clock(_ seconds: Double) -> String {
+        let total = seconds.isFinite ? Int(min(max(seconds, 0), 359_999)) : 0
         let (hours, minutes, rest) = (total / 3600, total % 3600 / 60, total % 60)
         return hours > 0
             ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
@@ -433,7 +449,11 @@ struct AudioViewer: View {
     let url: URL
     let title: String
     let recorded: String
+    let itemID: String
+    let reader: any ItemReading
+    let files: any ItemFileAccess
     @State private var playback: Playback?
+    @State private var transcript = TranscriptModel()
 
     var body: some View {
         Group {
@@ -441,15 +461,17 @@ struct AudioViewer: View {
                 if playback.failed {
                     ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
                 } else {
-                    PageColumn(.reading) {
-                        Text(verbatim: title)
-                            .textStyle(.largeTitle)
-                            .padding(.top, Spacing.step32)
-                        Text(verbatim: recorded)
-                            .textStyle(.callout)
-                            .foregroundStyle(DesignColor.textSecondary)
-                            .padding(.top, Spacing.step6)
-                        Spacer(minLength: 0)
+                    ScrollView {
+                        PageColumn(.reading) {
+                            Text(verbatim: title)
+                                .textStyle(.largeTitle)
+                                .padding(.top, Spacing.step32)
+                            Text(verbatim: recorded)
+                                .textStyle(.callout)
+                                .foregroundStyle(DesignColor.textSecondary)
+                                .padding(.top, Spacing.step6)
+                            TranscriptList(transcript: transcript)
+                        }
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
                     .bottomBar { PlayBar(playback: playback) }
@@ -458,7 +480,66 @@ struct AudioViewer: View {
                 ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: url) { playback = Playback(url: url) }
+        .task(id: url) {
+            let made = Playback(url: url)
+            made.onTick = { [transcript] time in transcript.follow(time) }
+            playback = made
+        }
+        .task(id: itemID) { await transcript.load(itemID, reader: reader, files: files) }
+    }
+}
+
+/// The lines of a recording's transcript, with the one being played as a filled row.
+///
+/// The list reads only the cues, so it is drawn again when they arrive and not at each tick of the recording.
+struct TranscriptList: View {
+    let transcript: TranscriptModel
+
+    var body: some View {
+        let cues = transcript.cues
+        if !cues.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: ItemWords.transcript)
+                    .textStyle(.headline)
+                    .padding(.top, Spacing.step24)
+                    .padding(.bottom, Spacing.step8)
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(cues) { cue in
+                        TranscriptRow(cue: cue, transcript: transcript)
+                    }
+                }
+            }
+            .padding(.bottom, Spacing.step24)
+        }
+    }
+}
+
+/// One line of the transcript.
+///
+/// It is the only view that reads which cue is current, so a new cue draws the rows again and not the list around them.
+struct TranscriptRow: View {
+    let cue: TranscriptCue
+    let transcript: TranscriptModel
+
+    var body: some View {
+        let isCurrent = transcript.current == cue.id
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.step12) {
+            Text(verbatim: Playback.clock(cue.start))
+                .textStyle(.callout)
+                .monospacedDigit()
+                .foregroundStyle(DesignColor.textSecondary)
+                .frame(width: ColumnWidth.clock, alignment: .leading)
+            Text(verbatim: cue.text)
+                .textStyle(.body)
+                .foregroundStyle(DesignColor.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, Spacing.step8)
+        .padding(.horizontal, Spacing.textEdge)
+        .background(isCurrent ? DesignColor.current : .clear, in: .rect(cornerRadius: Radius.row))
+        .padding(.horizontal, -Spacing.textEdge)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
 

@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct ItemPageContext {
     let panes: PaneProviders
     let files: any ItemFileAccess
+    /// Reads what the page shows beyond the item's row.
+    let reader: any ItemReading
     let types: TypeNames
     let actions: ItemPageActions
 }
@@ -23,6 +25,9 @@ struct ItemPageView: View {
     /// Whether the item sits beside the list, where the panel floats over the page and the item can be closed.
     let besideList: Bool
     @Binding var panelShown: Bool
+    @State private var detail = ItemDetailModel()
+    @State private var fileFacts = ItemFileFactsModel()
+    @State private var favourite = FavouriteToggle()
 
     var body: some View {
         let status = watcher.status
@@ -35,6 +40,25 @@ struct ItemPageView: View {
             page(status)
         }
         .modifier(PanelPlacement(isFloating: besideList, isShown: $panelShown) { panel })
+        .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
+            guard let row = watcher.row, let basis = detailBasis else { return }
+            let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
+            let names = ItemProperties.names(for: lineage) + ItemFileFacts.names(for: lineage)
+            await detail.refresh(basis, properties: names, from: context.reader)
+        }
+    }
+
+    /// What a new read of the item's detail follows: the item, and the row changing under it.
+    ///
+    /// Only the item's `updated` time is left out of the basis, so a save of its text waits to be read again.
+    private struct DetailKey: Hashable {
+        var itemID: String
+        var updated: Date?
+        var basis: ItemDetailModel.Basis?
+    }
+
+    private var detailBasis: ItemDetailModel.Basis? {
+        watcher.row.map { ItemDetailModel.Basis(itemID: $0.id, type: $0.type, tags: $0.tags) }
     }
 
     // MARK: Bar
@@ -44,9 +68,12 @@ struct ItemPageView: View {
         let holdsFile = ItemPageKind.holdsFile(type: row.type, in: context.types)
         let actions = context.actions
         let togglePanel: @MainActor () -> Void = { panelShown.toggle() }
+        let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
+        let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
         return ItemBar(
-            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), isFavourite: false,
-            panelIsShown: panelShown, onFavourite: nil, onPanel: togglePanel,
+            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), isFavourite: isFavourite ?? false,
+            panelIsShown: panelShown, onFavourite: isFavourite == nil ? nil : toggleStar,
+            onPanel: togglePanel,
             onClose: besideList ? actions.close : nil
         ) {
             TypeIcon(look.icon, family: look.family)
@@ -73,6 +100,20 @@ struct ItemPageView: View {
                 Divider()
                 Button(DesignWords.moveToBin.string, role: .destructive, action: moveToBin)
             }
+        }
+    }
+
+    /// Adds the item to the favourites or takes it out, as the star stands now, then reads its tags again.
+    private func toggleFavourite() {
+        let itemID = watcher.itemID
+        let read = detail.detail(for: itemID)?.isFavourite
+        let reader = context.reader
+        let setFavourite = context.actions.setFavourite
+        let detail = detail
+        let favourite = favourite
+        Task {
+            await favourite.toggle(
+                itemID, read: read, set: { await setFavourite($0) }, reload: { await detail.reload(from: reader) })
         }
     }
 
@@ -119,7 +160,8 @@ struct ItemPageView: View {
                 ItemFileHost(
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
                     holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
-                    inBin: inBin, files: context.files
+                    inBin: inBin, files: context.files, reader: context.reader, facts: fileFacts,
+                    openItem: context.actions.openItem
                 ) {
                     context.panes.editor(watcher.itemID).id(watcher.itemID)
                 }
@@ -141,7 +183,12 @@ struct ItemPageView: View {
 
     @ViewBuilder private var panel: some View {
         if let row = watcher.row {
-            ItemPanelContents(row: row, setTier: context.actions.setTier)
+            let read = detail.detail(for: row.id)
+            let facts = ItemFileFacts.facts(properties: read?.properties ?? [:], pages: fileFacts.pages)
+            ItemPanelContents(
+                row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
+                detail: read, fileFacts: facts, setTier: context.actions.setTier,
+                openItem: context.actions.openItem)
         }
     }
 }
@@ -161,30 +208,6 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
             }
         } else {
             content.fixedPanel(isPresented: $isShown) { panel }
-        }
-    }
-}
-
-/// What the panel holds of an item: where it is kept and the facts its row gives.
-struct ItemPanelContents: View {
-    let row: ItemRow
-    let setTier: (Tier) -> Void
-
-    var body: some View {
-        if let choice = placeChoice {
-            PanelPlace(choice) { picked in setTier(picked == .library ? .library : .feed) }
-        }
-        PanelSection(DesignWords.properties, showsRule: placeChoice != nil) {
-            PanelFacts(
-                ItemFacts.of(row).map { (label: Text(verbatim: $0.label), value: Text(verbatim: $0.value)) })
-        }
-    }
-
-    private var placeChoice: PanelPlaceChoice? {
-        switch row.tier {
-        case .library: .library
-        case .feed: .feed
-        default: nil
         }
     }
 }
@@ -217,6 +240,9 @@ struct ItemFileHost<Editor: View>: View {
     let holdsFile: Bool
     let inBin: Bool
     let files: any ItemFileAccess
+    let reader: any ItemReading
+    let facts: ItemFileFactsModel
+    let openItem: ((String) -> Void)?
     @ViewBuilder let editor: Editor
     @State private var load = ItemFileLoad()
 
@@ -225,6 +251,7 @@ struct ItemFileHost<Editor: View>: View {
         case editor
         case reading
         case problem
+        case conversation
         case viewer(URL, ItemPageKind)
     }
 
@@ -233,9 +260,10 @@ struct ItemFileHost<Editor: View>: View {
         let wantsFile: Bool
     }
 
-    private var wantsFile: Bool { kind != .standard || holdsFile }
+    private var wantsFile: Bool { kind.isViewer || holdsFile }
 
     private var content: Content {
+        if kind == .conversation { return .conversation }
         guard wantsFile else { return .editor }
         switch load.state {
         case .loading: return .reading
@@ -260,12 +288,15 @@ struct ItemFileHost<Editor: View>: View {
                 } else {
                     ViewerProblem()
                 }
+            case .conversation:
+                ConversationPage(row: row, reader: reader, openItem: openItem)
             case .viewer(let url, let kind):
                 viewer(url, kind)
             }
         }
         .task(id: LoadKey(itemID: itemID, wantsFile: wantsFile)) {
             load.discard()
+            facts.reset()
             if wantsFile { await load.load(itemID, from: files) }
         }
         .onDisappear { load.discard() }
@@ -273,13 +304,14 @@ struct ItemFileHost<Editor: View>: View {
 
     @ViewBuilder private func viewer(_ url: URL, _ kind: ItemPageKind) -> some View {
         switch kind {
-        case .standard: EmptyView()
+        case .standard, .conversation: EmptyView()
         case .picture: PictureViewer(url: url)
-        case .pdf: PDFViewer(url: url)
+        case .pdf: PDFViewer(url: url, facts: facts)
         case .webPage: WebPageViewer(url: url)
         case .audio:
             AudioViewer(
-                url: url, title: RowText.name(row), recorded: ItemWords.recordedOn(ItemFacts.when(row.occurred)))
+                url: url, title: RowText.name(row), recorded: ItemWords.recordedOn(ItemFacts.when(row.occurred)),
+                itemID: itemID, reader: reader, files: files)
         case .video: VideoViewer(url: url)
         }
     }
