@@ -2,6 +2,7 @@
 
 import datetime
 import hashlib
+import http.server
 import io
 import os
 import plistlib
@@ -9,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
 from contextlib import redirect_stderr, redirect_stdout
@@ -573,6 +575,29 @@ class PublishedAddressTests(unittest.TestCase):
         uploaded = self.image(b"the second build", "uploaded.dmg")
         result = self.run_script("verify-public.sh", served.as_uri(), uploaded)
         self.assertEqual(result.returncode, 1)
+        self.assertIn("does not serve the file that was uploaded", result.stdout)
+
+    def test_a_cache_that_answers_only_a_query_with_the_new_file_does_not_pass_the_check(self):
+        old, new = b"the cached first build", b"the rebuilt second build"
+
+        class Cache(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = new if "?" in self.path else old
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Cache)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        rebuilt = self.image(new, "rebuilt.dmg")
+        result = self.run_script("verify-public.sh", f"http://127.0.0.1:{server.server_port}/Example-App-1.2.3.dmg", rebuilt)
+        self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("does not serve the file that was uploaded", result.stdout)
 
 
