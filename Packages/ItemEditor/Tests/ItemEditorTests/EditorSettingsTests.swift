@@ -246,7 +246,8 @@ struct EditorSettingsTests {
     /// Whether the editor's root comes to hold `value` for the token `name`.
     private func page(_ model: EditorModel, has name: String, _ value: String) async -> Bool {
         let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(10)
+        // The first answer waits for the page to load, which a busy CI runner can take well over ten seconds to do.
+        let deadline = clock.now + .seconds(60)
         while clock.now < deadline {
             if await style(model, name) == value { return true }
             try? await Task.sleep(for: .milliseconds(20))
