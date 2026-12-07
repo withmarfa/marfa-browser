@@ -136,11 +136,17 @@ a dependency between two feature packages. When a package needs something from a
 - Every other text field does the same as its view goes (a window closes, a sheet or popover goes, a page changes): it
   calls `UnsavedText.letGo`, which saves what the field holds within the list's time limit. A field that cannot keep its
   text stays registered and is reported at once through `UnkeptTextReports`, with the text it held and Copy Text, and
-  stays listed by a quit, a sign-out or Close Marfa until the person reads the report; a save that lands later takes it
-  off the list. A field that may hold a secret, such as an owner page's draft, is reported without its text. Only a
-  choice to keep nothing keeps nothing: Cancel (or Escape) on a sheet, and Done on the Add Tag sheet, take the field off
-  the list before its view goes. A property whose page goes is set aside in `SetAsideChanges` instead of reported, and a
-  save still under way after the time limit settles it when it answers.
+  stays listed by a quit, a sign-out or Close Marfa until the person reads the report. A save that lands after the time
+  limit takes the field off the list and takes its report back: a report on screen then says the text is saved, and one
+  not on screen goes. A field that may hold a secret, such as an owner page's draft, is reported without its text. A
+  sheet's save holds the backend and the values it writes, never the window's model, because it can run after the
+  window has gone. A property whose page goes is set aside in `SetAsideChanges` instead of reported, and a save still
+  under way after the time limit settles it when it answers.
+- Only what holds nothing to keep lets go without a save: Cancel (or Escape) on a sheet, Escape on a property's control,
+  Discard on a set-aside change, an owner page with no draft, and the tag picker. Text typed into the tag picker is a
+  search, not data, so the picker going, or Done on the Add Tag sheet, keeps none of it. The picker registers only while
+  a tag write the person chose (Add as New Tag or a row) is under way, so a quit, a sign-out or the picker going waits
+  for that write or reports it, and never sends it again.
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
   refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
   `.dialogPreventsAppTermination(false)`, and the command list `.presentationPreventsAppTermination(false)`. A quit ends
@@ -215,8 +221,8 @@ These protect a person's text. Every change is held to them.
   before it quits and before it signs out, and stops if a field cannot keep its text. A window close goes ahead: when a
   field's view goes, the field saves what it holds before it lets go (`UnsavedText.letGo`), never simply unregisters. A
   field that cannot keep its text stays registered, the person is told at once (`UnkeptTextReports`), and a later quit,
-  sign-out or Close Marfa lists it until the person reads that report. Only Cancel, or Done on the Add Tag sheet, keeps
-  nothing. A text field that does not register loses its text on quit.
+  sign-out or Close Marfa lists it until the person reads that report. Only what holds nothing to keep lets go without
+  a save, as the editor's rules list. A text field that does not register loses its text on quit.
 - **Lists read pages through `ItemListing`.** A list holds the IDs and reads the rows on screen and a margin around them.
   Nothing reads a whole list to count it, filter it or find an item.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
