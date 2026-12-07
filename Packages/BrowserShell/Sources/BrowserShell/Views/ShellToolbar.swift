@@ -417,14 +417,19 @@ struct DisplayMenu: View {
     }
 }
 
-/// Makes a new item of a type the person may make.
+/// Makes a new item of a type the person may make: the types they make most, then the rest under Other.
 struct NewItemMenu: View {
     let model: ShellModel
 
     var body: some View {
+        let menu = NewMenuTypes(types: model.types, counts: model.sidebarCounts.own)
         Menu {
-            ForEach(model.types.filter(\.creatable)) { type in
-                Button(type.label) { Task { await model.newItem(type: type.id) } }
+            ForEach(menu.listed) { entry in item(entry) }
+            if !menu.other.isEmpty {
+                Divider()
+                Menu(Words.otherTypes) {
+                    ForEach(menu.other) { entry in item(entry) }
+                }
             }
         } label: {
             Label(DesignWords.new, symbol: .plus)
@@ -433,6 +438,19 @@ struct NewItemMenu: View {
         }
         .labelStyle(.titleAndIcon)
         .help(Words.newItem)
+        .task(id: model.overview.count) { await model.readSidebarCounts() }
+    }
+
+    private func item(_ entry: NewMenuTypes.Entry) -> some View {
+        Button {
+            Task { await model.newItem(type: entry.id) }
+        } label: {
+            Label {
+                Text(verbatim: entry.name)
+            } icon: {
+                MenuTypeIcon(model.typeNames.entry(entry.id)?.icon, family: model.typeNames.family(entry.id))
+            }
+        }
     }
 }
 

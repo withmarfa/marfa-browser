@@ -89,7 +89,7 @@ struct ItemPageView: View {
         } menu: {
             CommandItem(.copyLink, action: actions.copyLink)
             if let link = actions.shareLink {
-                ShareLink(item: link) { Text(Words.share) }
+                ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
             }
             if let openInWindow = actions.openInWindow {
                 CommandItem(.openInNewWindow, action: openInWindow)

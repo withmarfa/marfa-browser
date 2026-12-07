@@ -48,6 +48,28 @@ public enum Lucide {
         return image
     }
 
+    /// The icon at the size of a menu's icon, in `tint`, or as a template the menu draws in its own color for `nil`.
+    ///
+    /// A menu takes an image as it is made, so the tint is drawn into it.
+    @MainActor static func menuImage(_ icon: String, tint: NSColor?) -> NSImage {
+        guard let drawing = image(for: icon) ?? image(for: TypeIcon.fallback) else { return NSImage() }
+        let side = NSSize(width: PartSize.icon, height: PartSize.icon)
+        guard let tint else {
+            let template = NSImage(size: side, flipped: false) { rect in
+                drawing.draw(in: rect)
+                return true
+            }
+            template.isTemplate = true
+            return template
+        }
+        return NSImage(size: side, flipped: false) { rect in
+            drawing.draw(in: rect)
+            tint.setFill()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+    }
+
     /// The side of the grid an icon is drawn on.
     static let grid: CGFloat = 24
     /// The stroke the design draws a type's icon with on the 24 grid, where Lucide's own is 2.
