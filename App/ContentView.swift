@@ -1,5 +1,6 @@
 import AppKit
 import AuthenticationServices
+import BrowserCore
 import BrowserShell
 import Marfa
 import MarfaConnection
@@ -7,6 +8,7 @@ import SwiftUI
 
 struct ContentView: View {
     let root: AppRoot
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
@@ -23,6 +25,8 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 320)
+        .background(BrowserWindowMarker(windows: root.browserWindows))
+        .onAppear { root.browserWindows.open = { openWindow(id: BrowserWindows.sceneID) } }
         .modifier(SignOutDialog(prompt: root.signOutPrompt))
     }
 }
@@ -194,3 +198,29 @@ private struct AddressForm: View {
     }
 }
 #endif
+
+/// Lists the window this view is in as a browser window, so the shortcuts that work in any app find it.
+private struct BrowserWindowMarker: NSViewRepresentable {
+    let windows: BrowserWindows
+
+    func makeNSView(context: Context) -> MarkerView {
+        MarkerView(windows: windows)
+    }
+
+    func updateNSView(_ view: MarkerView, context: Context) {}
+
+    final class MarkerView: NSView {
+        let windows: BrowserWindows
+
+        init(windows: BrowserWindows) {
+            self.windows = windows
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            if let window { windows.add(window) }
+        }
+    }
+}

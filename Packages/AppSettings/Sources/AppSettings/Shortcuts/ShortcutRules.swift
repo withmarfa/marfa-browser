@@ -80,12 +80,17 @@ enum ShortcutRules {
 
     /// The shortcut as a menu writes it, such as `⇧⌘F`.
     static func display(_ shortcut: CommandShortcut) -> String {
+        display(modifiers: shortcut.modifiers) + name(of: shortcut.key)
+    }
+
+    /// The modifiers alone in the order a menu writes them, such as `⌃⌥⇧⌘`, with Control as ⌃ and never ^.
+    static func display(modifiers: CommandModifiers) -> String {
         var text = ""
-        if shortcut.modifiers.contains(.control) { text += "⌃" }
-        if shortcut.modifiers.contains(.option) { text += "⌥" }
-        if shortcut.modifiers.contains(.shift) { text += "⇧" }
-        if shortcut.modifiers.contains(.command) { text += "⌘" }
-        return text + name(of: shortcut.key)
+        if modifiers.contains(.control) { text += "⌃" }
+        if modifiers.contains(.option) { text += "⌥" }
+        if modifiers.contains(.shift) { text += "⇧" }
+        if modifiers.contains(.command) { text += "⌘" }
+        return text
     }
 
     private static func name(of key: Character) -> String {
