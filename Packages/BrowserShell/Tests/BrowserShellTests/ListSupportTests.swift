@@ -299,32 +299,36 @@ struct ShellDatesTests {
         return formatter.date(from: text)!
     }
 
-    private let british = Locale(identifier: "en_GB")
+    private let now = ISO8601DateFormatter().date(from: "2026-12-06T18:00:00Z") ?? .now
+
+    /// When `text` reads in a list, in `region`.
+    private func when(_ text: String, in region: String = "en_GB") -> String {
+        ShellDates.when(date(text), now: now, calendar: calendar, locale: Locale(identifier: region))
+    }
+
+    /// When `text` reads in the Bin, in the UK.
+    private func deleted(_ text: String) -> String {
+        ShellDates.deleted(date(text), now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
+    }
 
     @Test func datesFollowTheRegion() {
-        let now = date("2026-12-06T18:00:00Z")
-        let american = Locale(identifier: "en_US")
-        let german = Locale(identifier: "de_DE")
-        #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar, locale: american) == "2:05\u{202F}PM")
-        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar, locale: american) == "Mar 2")
-        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar, locale: german) == "2. März")
+        #expect(when("2026-12-06T14:05:00Z", in: "en_US") == "2:05\u{202F}PM")
+        #expect(when("2026-03-02T09:00:00Z", in: "en_US") == "Mar 2")
+        #expect(when("2026-03-02T09:00:00Z", in: "de_DE") == "2. März")
     }
 
     @Test func todayShowsTheTimeOn24Hours() {
-        let now = date("2026-12-06T18:00:00Z")
-        #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar, locale: british) == "14:05")
+        #expect(when("2026-12-06T14:05:00Z") == "14:05")
     }
 
     @Test func theBinNamesTodayAndGivesTheDateForOtherDays() {
-        let now = date("2026-12-06T18:00:00Z")
-        #expect(ShellDates.deleted(date("2026-12-06T08:02:00Z"), now: now, calendar: calendar, locale: british) == "Today, 08:02")
-        #expect(ShellDates.deleted(date("2026-11-28T08:02:00Z"), now: now, calendar: calendar, locale: british) == "28 Nov")
+        #expect(deleted("2026-12-06T08:02:00Z") == "Today, 08:02")
+        #expect(deleted("2026-11-28T08:02:00Z") == "28 Nov")
     }
 
     @Test func yesterdayThisYearAndEarlierEachReadDifferently() {
-        let now = date("2026-12-06T18:00:00Z")
-        #expect(ShellDates.when(date("2026-12-05T09:00:00Z"), now: now, calendar: calendar, locale: british) == "Yesterday")
-        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar, locale: british) == "2 Mar")
-        #expect(ShellDates.when(date("2025-03-02T09:00:00Z"), now: now, calendar: calendar, locale: british) == "2 Mar 2025")
+        #expect(when("2026-12-05T09:00:00Z") == "Yesterday")
+        #expect(when("2026-03-02T09:00:00Z") == "2 Mar")
+        #expect(when("2025-03-02T09:00:00Z") == "2 Mar 2025")
     }
 }
