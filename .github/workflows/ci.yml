@@ -84,6 +84,8 @@ jobs:
         run: Scripts/check-pins.sh
       - name: Test which changes run the Mac job
         run: Scripts/ci-changes.test.sh
+      - name: Test the build warnings check
+        run: Scripts/check-build-warnings.test.sh
       - name: Test the pull request description check
         run: Scripts/check-pr-description.test.sh
       - name: Test the release scripts
@@ -123,12 +125,18 @@ jobs:
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/Package.resolved') }}-${{ runner.temp }}
 
       # The app and every package's tests build once, in the workspace, and the packages' tests run from the same build.
-      # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project.
+      # No signing, and no Local.xcconfig: the build a stranger gets from a clone. Warnings are errors in the project,
+      # but the compiler prints a few diagnostics as plain warnings under that setting, so the next step reads the log.
       - name: Build Debug and run the tests
         run: |
+          set -o pipefail
           xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "${RUNNER_TEMP}/derived" -clonedSourcePackagesDirPath "${RUNNER_TEMP}/SourcePackages" \
-            -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+            -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            2>&1 | tee "${RUNNER_TEMP}/xcodebuild.log"
+      # Fails on a warning in `App/` or a local package, and not on one in marfa-swift or Sparkle.
+      - name: Check the build printed no warnings in our code
+        run: Scripts/check-build-warnings.sh "${RUNNER_TEMP}/xcodebuild.log"
       - name: Check what the Debug build carries
         run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaBrowser.app"
 
