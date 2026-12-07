@@ -331,24 +331,11 @@ final class FakeBackend: ShellBackend {
 
     func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
 
-    /// The first words served for particular items, and each read of several items that was asked.
-    var excerptList: [String: String] = [:]
-    var excerptsFail = false
-    private(set) var excerptsAsked: [[String]] = []
-    /// A gate each read of excerpts waits at before it answers.
-    var excerptGate: AsyncStream<Void>?
     var thumbnailList: [String: ItemThumbnail] = [:]
     private(set) var thumbnailsAsked: [String] = []
     /// How many items of each type the Marfa counts, or `nil` for a Marfa that cannot be reached.
     var typeCountList: [String: Int]?
     private(set) var typeCountsAsked: [ItemQuery] = []
-
-    func excerpts(of itemIDs: [String]) async throws -> [String: String] {
-        excerptsAsked.append(itemIDs)
-        if let excerptGate { for await _ in excerptGate { break } }
-        if excerptsFail { throw FakeFailure() }
-        return excerptList.filter { itemIDs.contains($0.key) }
-    }
 
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
         thumbnailsAsked.append(itemID)

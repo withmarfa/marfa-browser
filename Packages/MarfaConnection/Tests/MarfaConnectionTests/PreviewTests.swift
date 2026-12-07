@@ -7,26 +7,7 @@ import Testing
 @testable import MarfaConnection
 
 @MainActor
-struct ExcerptReadTests {
-    @Test func theFirstLinesOfEachItemsTextAreReadTogetherAndAnItemWithNoTextHasNone() async throws {
-        let rig = try Rig(items: [
-            ShellFixtures.item("a", title: "Plan", body: "# Plan\n\nFour nights in Lisbon.\nInês and Tom join us.\n"),
-            ShellFixtures.item("b", title: "Empty"),
-            ShellFixtures.item("c", title: "Blank", body: "\n  \n"),
-        ])
-        let excerpts = try await rig.backend.excerpts(of: ["a", "b", "c", "missing"])
-        #expect(excerpts == ["a": "Four nights in Lisbon.\nInês and Tom join us."])
-        #expect(try await rig.backend.excerpts(of: []) == [:])
-    }
-
-    @Test func aTextOfAnyLengthGivesAShortExcerptFromItsStartOnly() async throws {
-        let body = "First words.\n" + String(repeating: "More words that go on and on. ", count: 200_000)
-        let rig = try Rig(items: [ShellFixtures.item("a", title: "Long", body: body)])
-        let excerpt = try #require(await rig.backend.excerpts(of: ["a"])["a"])
-        #expect(excerpt.hasPrefix("First words.\nMore words"))
-        #expect(excerpt.count <= TextExcerpt.mostCharacters + 1)
-    }
-
+struct ThumbnailReadTests {
     @Test func theThumbnailIsTheCopysAndAnItemWithoutOneHasNone() async throws {
         let rig = try Rig()
         rig.reads.thumbnails["a"] = Thumbnail(mimeType: "image/jpeg", bytes: Data([1, 2, 3]))

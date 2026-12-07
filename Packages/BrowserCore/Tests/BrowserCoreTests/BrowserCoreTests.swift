@@ -226,33 +226,6 @@ struct MarkdownHeadingsTests {
     }
 }
 
-struct TextExcerptTests {
-    @Test func theFirstLinesThatSaySomethingAreKept() {
-        #expect(TextExcerpt.of("\n\nOne.\n\n  Two.\nThree.") == "One.\nTwo.\nThree.")
-    }
-
-    @Test func aHeadingShowsWithoutItsMarksAndATitleLineIsLeftOut() {
-        #expect(TextExcerpt.of("# Plan\nWords.", title: "Plan") == "Words.")
-        #expect(TextExcerpt.of("## Plan\nWords.", title: "Something else") == "Plan\nWords.")
-        #expect(TextExcerpt.of("#hashtag\nWords.") == "#hashtag\nWords.")
-    }
-
-    @Test func aTextWithNothingToShowHasNoExcerpt() {
-        #expect(TextExcerpt.of("") == nil)
-        #expect(TextExcerpt.of("  \n\t\n") == nil)
-        #expect(TextExcerpt.of("# Plan", title: "Plan") == nil)
-    }
-
-    @Test func anExcerptIsCutToTheMostLinesAndCharacters() {
-        let many = (1...20).map { "Line \($0)" }.joined(separator: "\n")
-        #expect(TextExcerpt.of(many)?.split(separator: "\n").count == TextExcerpt.mostLines)
-        let long = String(repeating: "word ", count: 200)
-        let cut = TextExcerpt.of(long)
-        #expect(cut?.hasSuffix("…") == true)
-        #expect((cut?.count ?? 0) <= TextExcerpt.mostCharacters + 1)
-    }
-}
-
 struct TypeCountsTests {
     private let types = [
         TypeEntry(id: "core.file", label: "File", plural: "Files"),

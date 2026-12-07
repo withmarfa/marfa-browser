@@ -119,14 +119,8 @@ import enum Marfa.Tier
     /// Reads what the cards and the type tabs show, which a window does as its views appear.
     private func readWhatTheCardsShow(_ model: ShellModel) async {
         if let query = model.typeCountQuery {
-            await model.typeCounts.load(query, types: model.types, from: model.backend)
+            await model.typeCounts.load(query, from: model.backend)
         }
-        let lists = [model.listing, model.homeLibrary].compactMap { $0 }
-        let rows = lists.flatMap { listing in (0..<min(listing.count, 60)).compactMap { listing.row(at: $0) } }
-        let backend = model.backend
-        let excerpts = model.cardExcerpts
-        let tasks = rows.map { row in Task { await excerpts.excerpt(for: row, from: backend) } }
-        for task in tasks { _ = await task.value }
     }
 
     private func write(
@@ -189,8 +183,8 @@ enum RenderWorld {
         row("t1", "screenshot 2026-11-02.png", "core.file", .feed, nil, 300, state: .trashed),
     ]
 
-    /// The first words of the made-up items that hold text.
-    static let excerpts: [String: String] = [
+    /// The previews of the made-up items that hold text.
+    static let previews: [String: String] = [
         "a0": "Passport, charger, the blue linen shirt, sun cream and the paper tickets for the tram.",
         "a3": "A city's very structure is a form of memory, and streets that look disorderly are doing hidden work.",
         "a5": "Select a row, wait for the next sync, and the selection is gone even though the item is still there.",
@@ -204,7 +198,7 @@ enum RenderWorld {
     ) -> ItemRow {
         ItemRow(
             id: id, title: title, type: type, tier: tier, state: state, sourceName: source, created: at(hours),
-            updated: at(hours), occurred: at(hours), childCount: children)
+            updated: at(hours), occurred: at(hours), childCount: children, preview: previews[id])
     }
 
     /// The rows a query selects, from what the made-up items carry.
@@ -282,9 +276,6 @@ final class RenderBackend: ShellBackend {
     func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}
     func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
-    func excerpts(of itemIDs: [String]) async throws -> [String: String] {
-        RenderWorld.excerpts.filter { itemIDs.contains($0.key) }
-    }
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? { nil }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
         RenderWorld.select(query, from: RenderWorld.rows).reduce(into: [:]) { $0[$1.type, default: 0] += 1 }

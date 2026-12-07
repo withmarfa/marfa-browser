@@ -3,29 +3,10 @@ import Foundation
 import Marfa
 
 extension MarfaShellBackend {
-    /// How many characters of an item's text are read for an excerpt, so a text of any length costs the same.
-    nonisolated static let excerptSource = 2_000
-
     // MARK: ItemPreviewing
-
-    public func excerpts(of itemIDs: [String]) async throws -> [String: String] {
-        guard !itemIDs.isEmpty else { return [:] }
-        let items = try await copy.items.get(itemIDs).rows
-        var excerpts: [String: String] = [:]
-        for item in items {
-            guard let body = item.body, let excerpt = await Self.excerpt(of: body, title: item.title) else { continue }
-            excerpts[item.id] = excerpt
-        }
-        return excerpts
-    }
 
     public func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
         try await reads.thumbnail(of: itemID).map { ItemThumbnail(mimeType: $0.mimeType, bytes: $0.bytes) }
-    }
-
-    /// The first lines of a text, read off the main actor from only the start of it.
-    @concurrent static func excerpt(of body: String, title: String?) async -> String? {
-        TextExcerpt.of(String(body.prefix(excerptSource)), title: title)
     }
 
     // MARK: ItemCounting

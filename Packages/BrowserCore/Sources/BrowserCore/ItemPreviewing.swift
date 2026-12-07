@@ -1,15 +1,10 @@
 import Foundation
 
-/// Reads what a card shows of an item beyond its row: the first words of its text and its small picture.
+/// Reads the small picture a card shows of an item, beyond what its row holds.
 ///
-/// It changes nothing. A read names only the cards on screen, and an answer holds no more than a card draws, so no
-/// whole text is kept.
+/// It changes nothing, and it reads from the copy with no request.
 @MainActor
 public protocol ItemPreviewing: AnyObject, Sendable {
-    /// The first lines of the text of each item in `itemIDs`, read together in one read.
-    ///
-    /// An item that holds no text, or that the copy does not hold, has no entry.
-    func excerpts(of itemIDs: [String]) async throws -> [String: String]
     /// The bytes of the item's small picture and its media type, read from the copy with no request, or `nil` where the
     /// item has none.
     func thumbnail(of itemID: String) async throws -> ItemThumbnail?
@@ -24,46 +19,6 @@ public struct ItemThumbnail: Hashable, Sendable {
     public init(mimeType: String, bytes: Data) {
         self.mimeType = mimeType
         self.bytes = bytes
-    }
-}
-
-/// The first words of an item's text, cut for a card.
-public enum TextExcerpt {
-    /// The most lines an excerpt holds.
-    public static let mostLines = 6
-    /// The most characters an excerpt holds.
-    public static let mostCharacters = 280
-
-    /// The first lines of `text` that say something, or `nil` where it says nothing.
-    ///
-    /// It reads only the start of the text and never changes it. Blank lines are left out, the `#` marks of a heading
-    /// are not shown, and a first line that repeats the item's `title` is left out because the card shows the title.
-    public static func of(_ text: String, title: String? = nil) -> String? {
-        var lines: [String] = []
-        var length = 0
-        var isFirst = true
-        for line in text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline) {
-            let words = line.drop { $0 == " " || $0 == "\t" }
-            guard !words.isEmpty else { continue }
-            let shown = Self.withoutHeadingMarks(words)
-            defer { isFirst = false }
-            if isFirst, let title, shown == title.trimmingCharacters(in: .whitespaces) { continue }
-            guard !shown.isEmpty else { continue }
-            lines.append(String(shown))
-            length += shown.count
-            if lines.count == mostLines || length >= mostCharacters { break }
-        }
-        guard !lines.isEmpty else { return nil }
-        let joined = lines.joined(separator: "\n")
-        return joined.count > mostCharacters ? String(joined.prefix(mostCharacters)) + "…" : joined
-    }
-
-    private static func withoutHeadingMarks(_ line: Substring) -> Substring {
-        let hashes = line.prefix { $0 == "#" }
-        guard (1...6).contains(hashes.count) else { return line }
-        let rest = line.dropFirst(hashes.count)
-        guard rest.first == " " || rest.first == "\t" else { return line }
-        return rest.drop { $0 == " " || $0 == "\t" }
     }
 }
 

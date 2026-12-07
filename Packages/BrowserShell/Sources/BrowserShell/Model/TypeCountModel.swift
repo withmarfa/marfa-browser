@@ -9,33 +9,37 @@ import Observation
 @MainActor
 @Observable
 final class TypeCountModel {
-    /// The count of each type with the types beneath it, or `nil` while the counts are not known.
-    private(set) var byType: [String: Int]?
+    /// The count of each type by the type its items have, or `nil` while the counts are not known.
+    private(set) var own: [String: Int]?
     /// The count of every item the narrowing selects, or `nil` while it is not known.
-    private(set) var total: Int?
+    var total: Int? { own.map(TypeCounts.all) }
     @ObservationIgnored private var loaded: ItemQuery?
 
     /// Reads the counts for `query`, which holds no type narrowing, and keeps what it read.
     ///
     /// A query that differs from the one last read clears the counts first. The same query read again keeps the
     /// counts shown until the new ones arrive. A failed read clears them.
-    func load(_ query: ItemQuery, types: [TypeEntry], from counting: any ItemCounting) async {
+    func load(_ query: ItemQuery, from counting: any ItemCounting) async {
         if loaded != query {
-            byType = nil
-            total = nil
+            own = nil
             loaded = nil
         }
         do {
-            let own = try await counting.typeCounts(for: query)
+            let read = try await counting.typeCounts(for: query)
             guard !Task.isCancelled else { return }
-            byType = TypeCounts.including(subtypes: own, in: types)
-            total = TypeCounts.all(own)
+            own = read
             loaded = query
         } catch {
             guard !Task.isCancelled else { return }
-            byType = nil
-            total = nil
+            own = nil
             loaded = nil
         }
+    }
+
+    /// The count of each of `types` with the types beneath it, or `nil` while the counts are not known.
+    ///
+    /// It takes the types as they are now, since the catalog can arrive after the counts.
+    func byType(in types: [TypeEntry]) -> [String: Int]? {
+        own.map { TypeCounts.including(subtypes: $0, in: types) }
     }
 }

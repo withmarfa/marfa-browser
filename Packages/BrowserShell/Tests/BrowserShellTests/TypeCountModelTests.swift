@@ -17,21 +17,30 @@ struct TypeCountModelTests {
         let backend = FakeBackend()
         backend.typeCountList = ["core.image": 3, "core.note": 5]
         let model = TypeCountModel()
-        await model.load(ItemQuery(), types: types, from: backend)
-        #expect(model.byType == ["core.file": 3, "core.image": 3, "core.note": 5])
+        await model.load(ItemQuery(), from: backend)
+        #expect(model.byType(in: types) == ["core.file": 3, "core.image": 3, "core.note": 5])
         #expect(model.total == 8)
+    }
+
+    @Test func aParentTypeCountsItsSubtypesFromTheTypesKnownWhenItIsDrawn() async {
+        let backend = FakeBackend()
+        backend.typeCountList = ["core.image": 3]
+        let model = TypeCountModel()
+        await model.load(ItemQuery(), from: backend)
+        #expect(model.byType(in: [])?["core.file"] == nil)
+        #expect(model.byType(in: types)?["core.file"] == 3)
     }
 
     @Test func aNewNarrowingClearsTheCountsUntilTheNewOnesArrive() async {
         let backend = FakeBackend()
         backend.typeCountList = ["core.note": 5]
         let model = TypeCountModel()
-        await model.load(ItemQuery(), types: types, from: backend)
+        await model.load(ItemQuery(), from: backend)
         backend.typeCountList = nil
         var narrowed = ItemQuery()
         narrowed.filters.tags = ["lisbon"]
-        await model.load(narrowed, types: types, from: backend)
-        #expect(model.byType == nil)
+        await model.load(narrowed, from: backend)
+        #expect(model.byType(in: types) == nil)
         #expect(model.total == nil)
     }
 
@@ -39,10 +48,10 @@ struct TypeCountModelTests {
         let backend = FakeBackend()
         backend.typeCountList = ["core.note": 5]
         let model = TypeCountModel()
-        await model.load(ItemQuery(), types: types, from: backend)
+        await model.load(ItemQuery(), from: backend)
         backend.typeCountList = nil
-        await model.load(ItemQuery(), types: types, from: backend)
-        #expect(model.byType == nil)
+        await model.load(ItemQuery(), from: backend)
+        #expect(model.byType(in: types) == nil)
         #expect(model.total == nil)
     }
 
@@ -50,10 +59,10 @@ struct TypeCountModelTests {
         let backend = FakeBackend()
         backend.typeCountList = ["core.note": 5]
         let model = TypeCountModel()
-        await model.load(ItemQuery(), types: types, from: backend)
+        await model.load(ItemQuery(), from: backend)
         backend.typeCountList = ["core.note": 6]
-        await model.load(ItemQuery(), types: types, from: backend)
-        #expect(model.byType?["core.note"] == 6)
+        await model.load(ItemQuery(), from: backend)
+        #expect(model.byType(in: types)?["core.note"] == 6)
     }
 }
 

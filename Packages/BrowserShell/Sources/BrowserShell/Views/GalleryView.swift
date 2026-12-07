@@ -109,13 +109,10 @@ struct ShellCard: View {
     let selectable: Bool
 
     @State private var picture: NSImage?
-    @State private var excerpt: String?
 
     /// What the card shows of its item once read, or what an earlier appearance of the card kept.
     private var shownPicture: NSImage? { picture ?? model.cardPictures.cached(for: row) }
-    private var shownExcerpt: String? {
-        shownPicture == nil ? excerpt ?? model.cardExcerpts.cached(for: row) : nil
-    }
+    private var shownExcerpt: String? { shownPicture == nil ? row.preview : nil }
 
     var body: some View {
         let selected = selectable && model.selection.contains(row.id)
@@ -143,19 +140,14 @@ struct ShellCard: View {
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0) }
     }
 
-    /// Shows the item's own picture on its card when it has one, or else the first words of its text.
+    /// Shows the item's own picture on its card when it has one; the card shows the item's preview text otherwise.
     ///
-    /// Both are read only while the card is on screen: the task is cancelled when the card goes.
+    /// The picture is read only while the card is on screen: the task is cancelled when the card goes.
     private func readFace() async {
         picture = nil
-        excerpt = nil
-        if CardPictures.showsPicture(row) {
-            picture = model.cardPictures.cached(for: row)
-            if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
-            if picture != nil { return }
-        }
-        excerpt = model.cardExcerpts.cached(for: row)
-        if excerpt == nil { excerpt = await model.cardExcerpts.excerpt(for: row, from: model.backend) }
+        guard CardPictures.showsPicture(row) else { return }
+        picture = model.cardPictures.cached(for: row)
+        if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
     }
 
     private func open() {

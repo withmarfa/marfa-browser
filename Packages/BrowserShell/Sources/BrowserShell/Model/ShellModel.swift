@@ -35,8 +35,6 @@ public final class ShellModel {
     let backend: any ShellBackend
     /// The pictures on the cards on screen.
     let cardPictures = CardPictures()
-    /// The first words of the cards on screen.
-    let cardExcerpts = CardExcerpts()
     /// The counts on the type tabs.
     let typeCounts = TypeCountModel()
     /// The changes the Marfa has not taken, for the bar's status and its popover.

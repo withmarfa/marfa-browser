@@ -240,15 +240,22 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
-        let counts = model.typeCounts.byType
-        let types = ListHeaderRules.typeTabs(
-            model.types.filter { $0.id != BarPlace.collectionType }, itemCount: listing.count,
-            isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: model.narrowing.types.first)
-        let shown = Array(types.prefix(Self.shownTypes))
-        let more = Array(types.dropFirst(Self.shownTypes))
+        let types = model.types.filter { $0.id != BarPlace.collectionType }
+        let counts = model.typeCounts.byType(in: model.types)
+        let chosen = model.narrowing.types.first
+        let tabTypes = ListHeaderRules.typeTabs(
+            types, itemCount: listing.count, isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: chosen)
+        let shown = Array(tabTypes.prefix(Self.shownTypes))
+        let more = Array(tabTypes.dropFirst(Self.shownTypes))
+        // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
+        let allCount = model.typeCounts.total ?? (chosen == nil ? listing.count : nil)
         let tabs =
-            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: model.typeCounts.total)]
-            + shown.map { type in TypeTab(id: type.id, name: type.plural, count: counts.map { $0[type.id] ?? 0 }) }
+            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
+            + shown.map { type in
+                TypeTab(
+                    id: type.id, name: type.plural,
+                    count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
+            }
         tabRow(tabs, more: more)
             .task(id: CountKey(query: model.typeCountQuery, items: model.overview.count)) { await readCounts() }
     }
@@ -263,7 +270,7 @@ private struct TypeRow: View {
         guard let query = model.typeCountQuery else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        await model.typeCounts.load(query, types: model.types, from: model.backend)
+        await model.typeCounts.load(query, from: model.backend)
     }
 
     @ViewBuilder private func tabRow(_ tabs: [TypeTab], more: [TypeEntry]) -> some View {
