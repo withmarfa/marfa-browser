@@ -224,7 +224,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     SymbolIcon(.check, size: IconSize.mark)
-                        .foregroundStyle(DesignColor.onAccent)
+                        .foregroundStyle(selectionIsActive ? DesignColor.onAccent : DesignColor.sheet)
                         .frame(width: PartSize.cardTick, height: PartSize.cardTick)
                         .background(selectionStyle, in: .circle)
                         .padding(Spacing.step8)

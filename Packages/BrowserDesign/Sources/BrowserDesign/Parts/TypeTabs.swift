@@ -29,6 +29,7 @@ public struct TypeTabs<Overflow: View>: View {
     private let filterIsOn: Bool
     private let onFilter: (@MainActor () -> Void)?
     private let overflow: Overflow?
+    @FocusState private var focus: TypeTab.ID?
 
     /// Creates the row, with More over a menu of the types that did not fit.
     ///
@@ -75,12 +76,14 @@ public struct TypeTabs<Overflow: View>: View {
                 }
                 .buttonStyle(TypeTabStyle(isShown: selection.wrappedValue == tab.id))
                 .accessibilityAddTraits(selection.wrappedValue == tab.id ? .isSelected : [])
+                .focused($focus, equals: tab.id)
                 .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
                     let delta = press.key == .rightArrow ? 1 : -1
                     guard let next = TypeTabs.neighbour(of: tab.id, in: tabs.map(\.id), by: delta) else {
                         return .handled
                     }
                     selection.wrappedValue = next
+                    focus = next
                     return .handled
                 }
             }
@@ -212,9 +215,6 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
         self.editor = editor()
     }
 
-    /// Whether Save as View shows: only once a filter token does.
-    static func showsSave(hasFilters: Bool, canSave: Bool) -> Bool { hasFilters && canSave }
-
     public var body: some View {
         HStack(spacing: Spacing.step6) {
             tokens
@@ -224,7 +224,7 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
                     editor.frame(width: PartSize.filterEditor)
                 }
             Spacer(minLength: 0)
-            if let onSave, FilterRow.showsSave(hasFilters: hasFilters, canSave: true) {
+            if let onSave, hasFilters {
                 CommandButton(.saveAsView, .plain, isSmall: true, minimumWidth: 0, action: onSave)
             }
         }
@@ -235,14 +235,22 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
 
     private var openEditor: @MainActor () -> Void { { isEditing.wrappedValue = true } }
 
+    /// One button whose label changes, so focus stays on it when the first token appears.
     @ViewBuilder private var addControl: some View {
-        if hasFilters {
-            IconButton(.plus, .addFilter, size: .small, action: openEditor)
-        } else {
-            CommandButton(.plain, isSmall: true, minimumWidth: 0, action: openEditor) {
+        Button(action: openEditor) {
+            if hasFilters {
+                SymbolIcon(.plus, size: IconButtonSize.small.iconSize)
+                    .iconButtonFace(size: .small, isOn: false, tint: .quiet)
+            } else {
                 Label(.addFilter, symbol: .plus)
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .frame(height: PartSize.smallControl)
             }
         }
+        .buttonStyle(.borderless)
+        .buttonBorderShape(hasFilters ? .circle : .capsule)
+        .help(Text(Words.addFilter))
+        .accessibilityLabel(Text(Words.addFilter))
     }
 }
 

@@ -32,13 +32,14 @@ struct ItemListView<Header: View>: View {
                                 .id(index)
                         }
                     }
+                    // The rows' own width, so a legacy scroller's width is not counted.
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        rowWidth = $0 > 0 ? $0 : nil
+                    }
                 }
                 .padding(.bottom, Spacing.step48)
-            }
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.width
-            } action: {
-                rowWidth = min($0 - 2 * Spacing.pageMargin, PageWidth.list.rawValue)
             }
             .focusable()
             .focused($focused)

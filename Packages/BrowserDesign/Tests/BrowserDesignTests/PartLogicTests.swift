@@ -33,12 +33,6 @@ import Testing
         #expect(TypeTabs<EmptyView>.neighbour(of: "gone", in: ids, by: 1) == nil)
     }
 
-    @Test func saveAsViewShowsOnlyOnceAFilterTokenDoes() {
-        #expect(!FilterRow<EmptyView, EmptyView>.showsSave(hasFilters: false, canSave: true))
-        #expect(FilterRow<EmptyView, EmptyView>.showsSave(hasFilters: true, canSave: true))
-        #expect(!FilterRow<EmptyView, EmptyView>.showsSave(hasFilters: true, canSave: false))
-    }
-
     @Test func theTagPickerGivesItsRowsTheirOwnHeightUpToTheMost() {
         let tags = (0..<3).map { TagPickerRow(id: "t\($0)", kind: .tag(name: "t\($0)", count: nil, mark: .off)) }
         #expect(TagPicker.rowsHeight([]) == 0)
