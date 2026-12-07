@@ -91,9 +91,11 @@ import Testing
         let components = try #require((entry["color"] as? [String: Any])?["components"] as? [String: String])
         func number(_ key: String) throws -> Double {
             let text = try #require(components[key])
-            return try #require(text.hasPrefix("0x") ? Int(text.dropFirst(2), radix: 16).map { Double($0) / 255 } : Double(text))
+            return try #require(
+                text.hasPrefix("0x") ? Int(text.dropFirst(2), radix: 16).map { Double($0) / 255 } : Double(text))
         }
-        return Value(red: try number("red"), green: try number("green"), blue: try number("blue"), alpha: try number("alpha"))
+        return Value(
+            red: try number("red"), green: try number("green"), blue: try number("blue"), alpha: try number("alpha"))
     }
 
     private static func over(_ color: Value, _ ground: Value) -> Value {
