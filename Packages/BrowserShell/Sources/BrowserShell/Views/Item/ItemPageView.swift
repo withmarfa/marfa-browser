@@ -22,7 +22,7 @@ struct ItemPageContext {
 struct ItemPageView: View {
     let watcher: ItemWatcher
     let context: ItemPageContext
-    /// Whether the item sits beside the list, where the panel floats over the page and the item can be closed.
+    /// Whether the item sits beside the list, where the item can be closed.
     let besideList: Bool
     @Binding var panelShown: Bool
     @State private var detail = ItemDetailModel()
@@ -39,7 +39,7 @@ struct ItemPageView: View {
             }
             page(status)
         }
-        .modifier(PanelPlacement(isFloating: besideList, isShown: $panelShown) { panel })
+        .modifier(PanelPlacement(isShown: $panelShown) { panel })
         .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
             guard let row = watcher.row, let basis = detailBasis else { return }
             let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
@@ -193,22 +193,29 @@ struct ItemPageView: View {
     }
 }
 
-/// Puts the panel on the page: floating over it beside the list, or in the system's inspector in the full pane.
+/// Puts the panel on the page: floating over it, or in the system's inspector once the desk is wide.
+///
+/// Both are always in the page, one of them empty, so the page under them keeps its state when the window is
+/// resized across the width where the panel changes place.
 private struct PanelPlacement<PanelContent: View>: ViewModifier {
-    let isFloating: Bool
     @Binding var isShown: Bool
     @ViewBuilder let panel: PanelContent
+    @Environment(\.deskWidth) private var deskWidth
+    @State private var pageWidth: CGFloat = 0
+
+    private var isFixed: Bool { (deskWidth ?? pageWidth) >= PartSize.wideDesk }
 
     func body(content: Content) -> some View {
-        if isFloating {
-            content.floatingPanel {
-                if isShown {
+        content
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { pageWidth = $0 })
+            .floatingPanel {
+                if isShown, !isFixed {
                     Panel { panel }
                 }
             }
-        } else {
-            content.fixedPanel(isPresented: $isShown) { panel }
-        }
+            .fixedPanel(isPresented: Binding(get: { isShown && isFixed }, set: { if isFixed { isShown = $0 } })) {
+                panel
+            }
     }
 }
 

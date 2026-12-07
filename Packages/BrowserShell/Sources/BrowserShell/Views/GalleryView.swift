@@ -15,17 +15,19 @@ struct GalleryView<Header: View>: View {
         return Array(repeating: column, count: PartSize.galleryColumns)
     }
 
+    private var lineCount: Int { (listing.count + PartSize.galleryColumns - 1) / PartSize.galleryColumns }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 PageColumn {
                     header
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.pageMargin) {
-                        ForEach(0..<listing.count, id: \.self) { index in
-                            CardSlot(model: model, listing: listing, index: index).id(index)
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(0..<lineCount, id: \.self) { line in
+                            GalleryLine(model: model, listing: listing, line: line, columns: columns)
+                                .id(line)
                         }
                     }
-                    .padding(.horizontal, Spacing.textEdge)
                 }
                 .padding(.bottom, Spacing.step48)
             }
@@ -36,12 +38,38 @@ struct GalleryView<Header: View>: View {
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
                 guard let moved = ListKeys.handle(press, model: model) else { return .ignored }
-                if let moved { proxy.scrollTo(moved) }
+                if let moved { proxy.scrollTo(moved / PartSize.galleryColumns) }
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused)
             .accessibilityLabel(Words.itemList)
+        }
+    }
+}
+
+/// One line of cards, each stretch of one day under its heading, with a blank preview for a card not yet read.
+private struct GalleryLine: View {
+    let model: ShellModel
+    let listing: any ItemListing
+    let line: Int
+    let columns: [GridItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let runs = model.galleryRuns(line: line, columns: columns.count, in: listing)
+            ForEach(runs, id: \.indices.lowerBound) { run in
+                if let group = run.heading {
+                    GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: run.isFirst)
+                }
+                LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.pageMargin) {
+                    ForEach(run.indices, id: \.self) { index in
+                        CardSlot(model: model, listing: listing, index: index)
+                    }
+                }
+                .padding(.horizontal, Spacing.textEdge)
+                .padding(.bottom, run.endsGroup ? Spacing.step8 : Spacing.pageMargin)
+            }
         }
     }
 }
@@ -74,18 +102,23 @@ struct ShellCard: View {
     let index: Int?
     let selectable: Bool
 
+    @State private var picture: NSImage?
+
     var body: some View {
         let selected = selectable && model.selection.contains(row.id)
         ItemCard(
             Text(verbatim: RowText.name(row)), fill: model.typeNames.family(row.type).fill, isSelected: selected
         ) {
-            EmptyView()
+            if let picture {
+                Image(nsImage: picture).resizable().scaledToFill()
+            }
         } icon: {
             ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)
         } meta: {
             if let source = RowText.source(row) { Text(verbatim: source) }
             Text(verbatim: ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))
         }
+        .task(id: row.updated) { await readPicture() }
         .contentShape(.rect)
         .onTapGesture(count: 2) { open() }
         .onTapGesture {
@@ -94,6 +127,13 @@ struct ShellCard: View {
             model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
         }
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0) }
+    }
+
+    /// Shows the item's own picture on its card when it is a picture, once its file has been read and cut down.
+    private func readPicture() async {
+        guard CardPictures.showsPicture(type: row.type, in: model.typeNames) else { return }
+        picture = model.cardPictures.cached(for: row)
+        if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
     }
 
     private func open() {

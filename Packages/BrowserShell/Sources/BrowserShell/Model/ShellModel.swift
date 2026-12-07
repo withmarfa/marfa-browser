@@ -33,6 +33,8 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 public final class ShellModel {
     let services: BrowserServices
     let backend: any ShellBackend
+    /// The pictures on the cards on screen.
+    let cardPictures = CardPictures()
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
 
