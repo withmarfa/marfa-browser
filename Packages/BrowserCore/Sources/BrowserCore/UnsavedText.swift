@@ -51,6 +51,7 @@ public final class UnsavedText {
     private struct Entry {
         var name: String
         var flush: Flush
+        var wentAhead: (@MainActor () -> Void)?
     }
 
     private var entries: [UUID: Entry] = [:]
@@ -68,10 +69,24 @@ public final class UnsavedText {
     public var count: Int { entries.count }
 
     /// Adds a field. `name` says which field it is, for the words shown if it cannot keep its text.
-    public func register(_ name: String, flush: @escaping Flush) -> Registration {
+    ///
+    /// - Parameter wentAhead: Runs when the person reads a flush's failures and goes ahead anyway (``wentAhead()``).
+    public func register(
+        _ name: String, flush: @escaping Flush, wentAhead: (@MainActor () -> Void)? = nil
+    ) -> Registration {
         let registration = Registration(id: UUID())
-        entries[registration.id] = Entry(name: name, flush: flush)
+        entries[registration.id] = Entry(name: name, flush: flush, wentAhead: wentAhead)
         return registration
+    }
+
+    /// Gives a field a new name, such as when the item it belongs to is renamed.
+    public func rename(_ registration: Registration, to name: String) {
+        entries[registration.id]?.name = name
+    }
+
+    /// The person read the failures of the last flush and chose to go ahead anyway, such as with Quit Anyway.
+    public func wentAhead() {
+        for entry in entries.values { entry.wentAhead?() }
     }
 
     /// Removes a field.

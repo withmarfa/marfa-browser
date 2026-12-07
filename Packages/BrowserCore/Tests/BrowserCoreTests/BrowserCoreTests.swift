@@ -83,6 +83,28 @@ struct UnsavedTextTests {
         #expect(report.failures == [.init(name: "body", reason: "The disk is full.")])
         #expect(await unsaved.flush([]).canProceed)
     }
+
+    @Test func aFieldRenamedSinceItRegisteredIsReportedByItsNewName() async {
+        let unsaved = UnsavedText()
+        let field = unsaved.register("Text in “Plan”") { .failed(reason: "The disk is full.") }
+
+        unsaved.rename(field, to: "Text in “Plan for Monday”")
+
+        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan for Monday”"])
+    }
+
+    @Test func goingAheadAnywayTellsEveryFieldStillRegistered() async {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        _ = unsaved.register("title", flush: { .failed(reason: "Refused.") }, wentAhead: { asked.names.append("title") })
+        let gone = unsaved.register("gone", flush: { .kept }, wentAhead: { asked.names.append("gone") })
+        _ = unsaved.register("plain") { .kept }
+        unsaved.unregister(gone)
+
+        unsaved.wentAhead()
+
+        #expect(asked.names == ["title"])
+    }
 }
 
 struct CommandTests {
