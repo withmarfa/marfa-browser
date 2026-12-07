@@ -138,6 +138,12 @@ struct ShortcutField: View {
         }
         .buttonStyle(.bordered)
         .focused($focus, equals: .field)
+        .accessibilityLabel(title)
+        .accessibilityValue(isRecording ? Words.typeShortcut : (keys ?? Words.recordShortcut))
+        .accessibilityActions {
+            // The clear button shows only on hover or focus, so a screen reader reaches it here.
+            if keys != nil, !isRecording { Button(Words.clearShortcut, action: clear) }
+        }
         .overlay {
             RoundedRectangle(cornerRadius: Radius.input)
                 .strokeBorder(.tint, lineWidth: isRecording ? 2 : 0)
@@ -155,13 +161,6 @@ struct ShortcutField: View {
                 .focused($focus, equals: .clear)
                 .accessibilityLabel(Words.clearShortcut)
             }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(title)
-        .accessibilityValue(keys ?? "")
-        .accessibilityActions {
-            // The clear button shows only on hover or focus, so a screen reader reaches it here.
-            if keys != nil, !isRecording { Button(Words.clearShortcut, action: clear) }
         }
         .onChange(of: isRecording, initial: true) { _, recording in
             held = []
