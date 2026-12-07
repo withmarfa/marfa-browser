@@ -304,6 +304,12 @@ struct ShellDatesTests {
         #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar) == "14:05")
     }
 
+    @Test func theBinNamesTodayAndGivesTheDateForOtherDays() {
+        let now = date("2026-12-06T18:00:00Z")
+        #expect(ShellDates.deleted(date("2026-12-06T08:02:00Z"), now: now, calendar: calendar) == "Today, 08:02")
+        #expect(ShellDates.deleted(date("2026-11-28T08:02:00Z"), now: now, calendar: calendar) == "28 Nov")
+    }
+
     @Test func yesterdayThisYearAndEarlierEachReadDifferently() {
         let now = date("2026-12-06T18:00:00Z")
         #expect(ShellDates.when(date("2026-12-05T09:00:00Z"), now: now, calendar: calendar) == "Yesterday")
