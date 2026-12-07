@@ -5,22 +5,37 @@ import Observation
 ///
 /// The strings are the ones the copy holds, byte for byte.
 public struct KeptText: Hashable, Sendable {
-    public var title: String?
-    public var body: String?
+    /// A property the change set, other than the title and the text.
+    public struct Property: Hashable, Sendable {
+        /// The property's label, or its name where the type gives none.
+        public var name: String
+        /// The value the change carried: a string as it was typed, any other value as JSON writes it.
+        public var value: String
 
-    public init(title: String? = nil, body: String? = nil) {
-        self.title = title
-        self.body = body
+        public init(name: String, value: String) {
+            self.name = name
+            self.value = value
+        }
     }
 
-    /// What Copy Text puts on the pasteboard: the title, a blank line and the text, with whichever of them there is.
+    public var title: String?
+    public var body: String?
+    public var properties: [Property]
+
+    public init(title: String? = nil, body: String? = nil, properties: [Property] = []) {
+        self.title = title
+        self.body = body
+        self.properties = properties
+    }
+
+    /// What Copy Text puts on the pasteboard: the title, the text and then each property as its name and value on a
+    /// line, with a blank line between the parts there are.
     public var combined: String? {
-        switch (title, body) {
-        case (let title?, let body?): "\(title)\n\n\(body)"
-        case (let title?, nil): title
-        case (nil, let body?): body
-        case (nil, nil): nil
+        var parts = [title, body].compactMap(\.self)
+        if !properties.isEmpty {
+            parts.append(properties.map { "\($0.name): \($0.value)" }.joined(separator: "\n"))
         }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
     }
 }
 
@@ -43,7 +58,7 @@ public struct HeldChange: Hashable, Sendable, Identifiable {
     public var itemTitle: String?
     /// The item's type, for its icon: the copy's, or the one a create names, or `nil` where neither is known.
     public var itemType: String?
-    /// What changed, in a word such as Text, New or Tag.
+    /// What changed, in a word such as Text, New or Tag, or the names of the properties a change sets.
     public var what: String
     public var standing: Standing
     /// Why the change is not going, or `nil` for a change that is only waiting.
