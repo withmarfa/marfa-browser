@@ -55,7 +55,7 @@ struct CopyServerItems: ServerItems {
             let filters = ListFilters(states: [.trashed], filter: "id in [\(list)]", limit: UInt32(Self.mostNamed))
             var cursor: String?
             repeat {
-                let page = try await server.listItems(filters, after: cursor)
+                let page = try await server.listItems(filters, after: cursor, includeHidden: true)
                 for item in page.items { versions[item.id] = item.version }
                 cursor = page.next
             } while cursor != nil
@@ -312,6 +312,10 @@ public final class MarfaShellBackend: ShellBackend {
                     }
                 }
                 guard let current else { continue }
+                if Task.isCancelled {
+                    run.fail(names, Self.stoppedReason)
+                    return
+                }
                 try await server.trash(current)
                 run.binned.formUnion(current.named + current.takes.map(\.id))
                 return
@@ -333,7 +337,7 @@ public final class MarfaShellBackend: ShellBackend {
                 plan = nil
             } catch let error where Self.refusesSomeItems(error) {
                 plan = nil
-                let sorted = await stillHere(names, binIsDone: true, alreadyBinned: run.binned)
+                let sorted = await stillHere(names, binIsDone: true)
                 run.failures += sorted.failures
                 names = sorted.here
             } catch {
@@ -361,23 +365,22 @@ public final class MarfaShellBackend: ShellBackend {
     /// - Parameters:
     ///   - binIsDone: Whether an item the Bin already holds is where the delete would put it, as when an earlier group
     ///     took it, rather than a failure.
-    ///   - alreadyBinned: What the delete has moved to the Bin so far. The copy may not show these yet, so they are
-    ///     done without a request.
-    func stillHere(
-        _ ids: [String], binIsDone: Bool, alreadyBinned: Set<String> = []
-    ) async -> (here: [String], failures: [BatchResult.Failure]) {
+    func stillHere(_ ids: [String], binIsDone: Bool) async -> (here: [String], failures: [BatchResult.Failure]) {
         var here: [String] = []
         var failures: [BatchResult.Failure] = []
         for id in ids {
-            if binIsDone, alreadyBinned.contains(id) { continue }
             do {
                 _ = try await server.previewTrash(ids: [id])
                 here.append(id)
             } catch MarfaError.notFound {
-                if await isInBin(id) {
-                    if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
-                } else {
-                    failures.append(.init(id: id, reason: Self.goneReason))
+                do {
+                    if try await isInBin(id) {
+                        if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
+                    } else {
+                        failures.append(.init(id: id, reason: Self.goneReason))
+                    }
+                } catch {
+                    failures.append(.init(id: id, reason: Self.reason(error)))
                 }
             } catch {
                 failures.append(.init(id: id, reason: Self.reason(error)))
@@ -386,8 +389,8 @@ public final class MarfaShellBackend: ShellBackend {
         return (here, failures)
     }
 
-    private func isInBin(_ id: String) async -> Bool {
-        (try? await server.binVersions(of: [id]))?[id] != nil
+    private func isInBin(_ id: String) async throws -> Bool {
+        try await server.binVersions(of: [id])[id] != nil
     }
 
     /// Whether the server refused a group for something about one of its items, such as one deleted elsewhere, rather

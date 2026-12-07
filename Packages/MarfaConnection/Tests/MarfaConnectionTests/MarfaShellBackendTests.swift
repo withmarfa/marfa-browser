@@ -67,6 +67,7 @@ final class ScriptedServer: ServerItems {
 
     func previewTrash(ids: [String]) async throws -> DeletePlan {
         previewed.append(ids)
+        onPreview?()
         if offline { throw MarfaError.noConnection(message: "The server cannot be reached.") }
         if let previewFailure { throw previewFailure }
         return try plan(for: ids)
@@ -74,6 +75,8 @@ final class ScriptedServer: ServerItems {
 
     /// Called when a trash is refused because the plan changed.
     var onTrashRefused: (() -> Void)?
+    /// Called on every preview, before it answers.
+    var onPreview: (() -> Void)?
 
     /// Puts items in the bin as another group or device did, which the copy does not show.
     func binElsewhere(_ ids: [String]) { inBin.formUnion(ids) }
@@ -441,6 +444,23 @@ struct CancelWithinGroupTests {
         #expect(result.failures.map(\.id) == ["a", "b"])
     }
 
+    @Test func aCancelDuringAFreshPreviewSendsNoTrash() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        // The first trash is refused, so the group is previewed again, and Cancel comes while that preview runs.
+        rig.server.children = ["a": ["late"]]
+        let task = Task { @MainActor in
+            rig.server.onTrashRefused = {
+                rig.server.children = [:]
+                rig.server.onPreview = { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(rig.server.trashed.isEmpty)
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+    }
+
     @Test func aCancelAfterAPlanChangedMakesNoMoreRequestsForTheGroup() async throws {
         let rig = try Rig()
         let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
@@ -471,12 +491,14 @@ struct AlreadyBinnedTests {
         #expect(rig.server.inBin == ["a", "b"])
     }
 
-    @Test func anItemAnEarlierGroupTrashedIsNotReportedAsGone() async throws {
+    @Test func aBinThatCannotBeReadIsNotReportedAsAGoneItem() async throws {
         let rig = try Rig()
+        rig.server.binElsewhere(["b"])
         rig.server.binFails = true
-        let sorted = await rig.backend.stillHere(["b"], binIsDone: true, alreadyBinned: ["b"])
-        #expect(sorted.failures == [])
+        let sorted = await rig.backend.stillHere(["b"], binIsDone: true)
         #expect(sorted.here == [])
+        #expect(sorted.failures.map(\.id) == ["b"])
+        #expect(sorted.failures.first?.reason != Words.deleteGone.string)
     }
 }
 
