@@ -58,6 +58,7 @@ public final class UnsavedText {
         var flush: Flush
         var wentAhead: (@MainActor () -> Void)?
         var quitStopped: (@MainActor () -> Void)?
+        var reported: (@MainActor () -> Void)?
     }
 
     /// Whether the app's own Quit command is quitting, until the person chooses Don't Quit or the quit stops.
@@ -84,12 +85,15 @@ public final class UnsavedText {
     /// - Parameters:
     ///   - wentAhead: Runs when the person reads a flush's failures and goes ahead anyway (``wentAhead()``).
     ///   - quitStopped: Runs when a quit does not happen (``quitStopped()``).
+    ///   - reported: Runs when the field's failure is in the report a flush gives back, before the flush returns. A
+    ///     failure that answers after the time ran out is not in the report, so this does not run for it.
     public func register(
         _ name: String, flush: @escaping Flush, wentAhead: (@MainActor () -> Void)? = nil,
-        quitStopped: (@MainActor () -> Void)? = nil
+        quitStopped: (@MainActor () -> Void)? = nil, reported: (@MainActor () -> Void)? = nil
     ) -> Registration {
         let registration = Registration(id: UUID())
-        entries[registration.id] = Entry(name: name, flush: flush, wentAhead: wentAhead, quitStopped: quitStopped)
+        entries[registration.id] = Entry(
+            name: name, flush: flush, wentAhead: wentAhead, quitStopped: quitStopped, reported: reported)
         return registration
     }
 
@@ -103,9 +107,14 @@ public final class UnsavedText {
         for entry in entries.values { entry.wentAhead?() }
     }
 
-    /// The app's own Quit command starts a quit.
-    public func quitStarted() {
+    /// The app's own Quit command starts a quit, and says whether it did.
+    ///
+    /// A quit asked for while one is under way starts nothing, so it never quits without the first quit's answer.
+    @discardableResult
+    public func quitStarted() -> Bool {
+        guard !quitting else { return false }
         quitting = true
+        return true
     }
 
     /// A quit did not happen: the person chose Don't Quit, or something stopped it before it asked.
@@ -158,6 +167,9 @@ public final class UnsavedText {
             case .failed(let reason): FlushReport.Failure(name: entry.name, reason: reason)
             case nil: FlushReport.Failure(name: entry.name, reason: "It did not finish saving in time.")
             }
+        }
+        for (id, entry) in pending {
+            if case .failed = answers[id] { entry.reported?() }
         }
         return FlushReport(failures: failures)
     }

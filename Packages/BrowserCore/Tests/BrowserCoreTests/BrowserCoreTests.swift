@@ -124,6 +124,42 @@ struct UnsavedTextTests {
         #expect(asked.names == ["report"])
     }
 
+    @Test func aQuitAskedForWhileOneIsUnderWayStartsNothing() {
+        let unsaved = UnsavedText()
+
+        #expect(unsaved.quitStarted())
+        #expect(!unsaved.quitStarted(), "A second Command-Q never starts a second quit.")
+        #expect(unsaved.quitting)
+
+        unsaved.quitStopped()
+        #expect(unsaved.quitStarted(), "After Don't Quit, the next quit starts.")
+    }
+
+    @Test func onlyAFailureThatAnsweredInTimeIsToldItReachedTheReport() async throws {
+        let unsaved = UnsavedText(timeout: .milliseconds(100))
+        let asked = Asked()
+        _ = unsaved.register(
+            "fast", flush: { .failed(reason: "Refused.") }, reported: { asked.names.append("fast") })
+        _ = unsaved.register(
+            "late",
+            flush: {
+                try? await Task.sleep(for: .milliseconds(300))
+                return .failed(reason: "Refused.")
+            }, reported: { asked.names.append("late") })
+        _ = unsaved.register("kept", flush: { .kept }, reported: { asked.names.append("kept") })
+
+        let report = await unsaved.flushAll()
+
+        #expect(
+            report.failures == [
+                .init(name: "fast", reason: "Refused."),
+                .init(name: "late", reason: "It did not finish saving in time."),
+            ])
+        #expect(asked.names == ["fast"])
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(asked.names == ["fast"], "The late answer never reached the report the person reads.")
+    }
+
     @Test func goingAheadLeavesTheQuitUnderWay() {
         let unsaved = UnsavedText()
         unsaved.quitStarted()
