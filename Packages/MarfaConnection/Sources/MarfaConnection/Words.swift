@@ -349,20 +349,24 @@ extension Words {
 
     /// Names the discarded items that had already reached the Marfa, an untitled one as Untitled.
     static func signOutReached(_ titles: [String]) -> String {
-        let names = titles.map { "\u{201C}\($0.isEmpty ? Words.signOutUntitled.string : $0)\u{201D}" }
+        let names = titles.map { title in
+            let untitled = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return "\u{201C}\(untitled ? Words.signOutUntitled.string : title)\u{201D}"
+        }
+        let listed = names.formatted(.list(type: .and))
         if names.count == 1 {
             return String(
                 localized: LocalizedStringResource(
                     "signOut.reachedOne",
                     defaultValue:
-                        "\(names[0]) had already reached your Marfa, so Discard Changes did not remove it. It stays there. Delete it in your Marfa if you do not want it.",
+                        "\(listed) had already reached your Marfa, so Discard Changes did not remove it. If you do not want it, delete it in your Marfa.",
                     bundle: bundle))
         }
         return String(
             localized: LocalizedStringResource(
                 "signOut.reachedMany",
                 defaultValue:
-                    "\(names.joined(separator: ", ")) had already reached your Marfa, so Discard Changes did not remove them. They stay there. Delete them in your Marfa if you do not want them.",
+                    "\(listed) had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa.",
                 bundle: bundle))
     }
 

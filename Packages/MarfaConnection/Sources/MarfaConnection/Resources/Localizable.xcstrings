@@ -1192,7 +1192,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ had already reached your Marfa, so Discard Changes did not remove them. They stay there. Delete them in your Marfa if you do not want them."
+            "value": "%@ had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa."
           }
         }
       }
@@ -1203,7 +1203,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ had already reached your Marfa, so Discard Changes did not remove it. It stays there. Delete it in your Marfa if you do not want it."
+            "value": "%@ had already reached your Marfa, so Discard Changes did not remove it. If you do not want it, delete it in your Marfa."
           }
         }
       }

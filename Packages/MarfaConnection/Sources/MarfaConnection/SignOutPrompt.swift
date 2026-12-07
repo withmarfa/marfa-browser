@@ -1,13 +1,14 @@
 import Foundation
 import Observation
 
-/// The question a sign-out waits on, the person's answer to it, and what to tell the person when they stay signed in.
+/// The question a sign-out waits on, the person's answer to it, and what to tell the person when it ends.
 ///
 /// Each window that can show the question says when it appears, becomes active and closes. One window holds the
 /// question: the one active last when it was asked. Only that window shows it, and only closing that window answers
 /// it, as Cancel does. With no window open, the question is asked in an alert of its own. Whenever a sign-out ends
 /// without signing out for a reason the person did not choose, ``notice`` says so in the window active last, or an
-/// alert of its own says so when no window is open, so a sign-out never stops without a word.
+/// alert of its own says so when no window is open, so a sign-out never stops without a word. A sign-out that leaves
+/// a discarded new item on the Marfa says so the same way.
 @MainActor
 @Observable
 public final class SignOutPrompt {
@@ -32,8 +33,8 @@ public final class SignOutPrompt {
 
     /// The question waiting for an answer in a window, or `nil` when none is.
     public private(set) var question: SignOutQuestion?
-    /// Why the person is still signed in, for the window that ``holder`` names to show, or `nil` when there is nothing
-    /// to tell.
+    /// Why the person is still signed in, or which discarded new items stay on their Marfa, for the window that
+    /// ``holder`` names to show, or `nil` when there is nothing to tell.
     public private(set) var notice: String?
     /// Counts the questions asked, so a dismissal meant for one question never answers a later one.
     public private(set) var round = 0
