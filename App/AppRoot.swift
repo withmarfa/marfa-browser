@@ -30,6 +30,8 @@ final class AppRoot {
     /// The question about unsent changes a sign-out waits on, and why a sign-out did not happen, which the window active
     /// last shows, or an alert of its own when no window is open.
     let signOutPrompt = SignOutPrompt(standalone: SignOutAlerts.standalone)
+    /// Runs the sign-out, and stops one that is asking before a quit or a disconnect saves the text fields.
+    @ObservationIgnored private(set) lazy var signOuts = SignOutRunner(prompt: signOutPrompt)
 
     /// Every text field that writes Marfa data registers here, and the app flushes them before it quits, closes a
     /// window or signs out.
@@ -48,7 +50,6 @@ final class AppRoot {
     @ObservationIgnored lazy var fileCache = FileCacheModel(control: AppFileCache(root: self))
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
-    @ObservationIgnored private var signingOut = false
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
@@ -162,7 +163,8 @@ final class AppRoot {
 
     /// Saves every text field, then closes the Marfa and forgets its address, so a Release build asks for one again.
     ///
-    /// A field that cannot keep its text stops this, and ``unsavedProblem`` says which.
+    /// A sign-out that is asking is answered Stay Signed In first. A field that cannot keep its text stops this, and
+    /// ``unsavedProblem`` says which.
     func disconnect() async {
         guard await flushText() else { return }
         await connection?.close()
@@ -176,12 +178,8 @@ final class AppRoot {
     /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it, takes
     /// the person's choice and, when the app stays signed in for a reason the person did not choose, says why.
     func signOut() async {
-        guard let connection, !signingOut else { return }
-        signingOut = true
-        defer { signingOut = false }
-        let result = await connection.signOut(flushing: unsavedText, deciding: signOutPrompt.ask)
-        if case .signedOut = result { composed = nil }
-        signOutPrompt.finished(result)
+        guard let connection else { return }
+        if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) { composed = nil }
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.
@@ -191,7 +189,7 @@ final class AppRoot {
 
     /// Asks every text field to save, and says whether all kept their text.
     func flushText() async -> Bool {
-        let report = await unsavedText.flushAll()
+        let report = await signOuts.flush(unsavedText)
         unsavedProblem = report.canProceed ? nil : Self.words(for: report)
         return report.canProceed
     }

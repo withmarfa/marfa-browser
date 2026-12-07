@@ -582,18 +582,40 @@ struct ShellWriteSendingTests {
         #expect(rig.keeper.sends == 0, "The driver sends a moment after a write; the adapter does not send.")
     }
 
-    @Test func anActionOnSeveralItemsIsOneWriteEach() async throws {
+    @Test func anActionOnSeveralItemsIsOneWriteCallThatQueuesOneWriteEach() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("b"), ShellFixtures.item("c")])
         #expect(await rig.backend.apply(.archive, to: ["a", "b", "c"]).isComplete)
-        #expect(rig.keeper.writes == 3)
+        #expect(rig.keeper.writes == 1)
         #expect(rig.fake.writes.count == 3)
     }
 
-    @Test func anActionThatChangedNothingWritesNothing() async throws {
+    @Test func aFailureInsideTheOneWriteCallIsNamedAndTheOthersStillChange() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("c")])
+        let result = await rig.backend.apply(.archive, to: ["a", "missing", "c"])
+        #expect(result.failures.map(\.id) == ["missing"])
+        #expect(rig.keeper.writes == 1)
+        #expect(rig.fake.writes.count == 2)
+    }
+
+    @Test func anActionThatChangedNothingQueuesNothing() async throws {
         let rig = try Rig()
         #expect(await rig.backend.apply(.archive, to: ["missing"]).failures.map(\.id) == ["missing"])
-        #expect(rig.keeper.writes == 0)
         #expect(rig.fake.writes.isEmpty)
+    }
+
+    /// A keeper that is closing or signing out refuses the whole batch, and each item says so in the app's words.
+    @Test func aBatchTheKeeperRefusesNamesEveryItemInTheAppsWords() async throws {
+        let fake = WorkingCopy.fake(
+            items: [ShellFixtures.item("a"), ShellFixtures.item("b")], itemTypes: [ShellFixtures.note])
+        let driver = driver(fake)
+        let backend = MarfaShellBackend(
+            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
+            data: MarfaData(copy: fake.copy, keeper: driver))
+        await driver.close()
+        let result = await backend.apply(.archive, to: ["a", "b"])
+        #expect(result.failures.map(\.id) == ["a", "b"])
+        #expect(result.failures.allSatisfy { $0.reason == Words.copyClosed.string })
+        #expect(fake.writes.isEmpty)
     }
 
     @Test func aNewItemIsWrittenThroughTheKeeper() async throws {

@@ -28,6 +28,9 @@ enum Words: String, CaseIterable, Sendable {
     case choiceSignOut = "choice.signOut"
     case choiceStay = "choice.stay"
 
+    // MARK: copy
+    case copyClosed = "copy.closed"
+
     // MARK: data
     case dataBinNeedsMarfa = "data.binNeedsMarfa"
     case dataFilterGroups = "data.filterGroups"

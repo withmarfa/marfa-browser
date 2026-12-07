@@ -40,17 +40,21 @@ public final class Connection {
         public var openCopy: @Sendable (_ store: URL, _ server: Server) async throws -> WorkingCopy
         /// Sets the budget of the copy's cache of fetched files.
         public var setBudget: @Sendable (WorkingCopy, FileBudget) async throws -> Void
+        /// Ends a sign-in at the Marfa and in the keychain.
+        public var endSignIn: @Sendable (Authorization) async throws -> Void
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
             openCopy: @escaping @Sendable (URL, Server) async throws -> WorkingCopy,
             setBudget: @escaping @Sendable (WorkingCopy, FileBudget) async throws -> Void = { copy, budget in
                 _ = try await copy.blobs.setBudget(budget)
-            }
+            },
+            endSignIn: @escaping @Sendable (Authorization) async throws -> Void = { _ = try await $0.signOut() }
         ) {
             self.describe = describe
             self.openCopy = openCopy
             self.setBudget = setBudget
+            self.endSignIn = endSignIn
         }
 
         public static let live = Services(
@@ -166,8 +170,8 @@ public final class Connection {
     /// discard. A field that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy
     /// stays open and its driver goes on sending.
     ///
-    /// Then the copy closes and the sign-in ends. The copy's store stays on this Mac with what is left in it, which goes
-    /// after the next sign-in to this Marfa.
+    /// Then the copy closes, the connection stops saying a copy is open, and the sign-in ends. The copy's store stays on
+    /// this Mac with what is left in it, which goes after the next sign-in to this Marfa.
     ///
     /// - Parameters:
     ///   - text: Every text field that writes Marfa data.
@@ -182,17 +186,16 @@ public final class Connection {
             return await endSignIn(kept: 0, discarded: 0)
         }
         let store: URL
-        let authorization: Authorization?
         do {
             store = try stores.store(forInstance: instance.id)
-            authorization = try self.authorization()
         } catch {
             return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
         let result: CopyDriver.SignOutResult
         do {
+            // The sign-in ends here, not in the driver, so the copy it closed is not shown as open meanwhile.
             result = try await driver.signOut(
-                store: store, using: authorization, removingStore: false,
+                store: store, using: nil, removingStore: false,
                 savingTextWith: { @MainActor in
                     let report = await text.flushAll()
                     guard report.canProceed else { throw TextNotKept(report: report) }
@@ -210,7 +213,7 @@ public final class Connection {
         switch result {
         case .signedOut(let unsent, let discarded, let removed):
             closed(driver)
-            return finishSignOut(kept: removed ? 0 : unsent, discarded: discarded)
+            return await endSignIn(kept: removed ? 0 : unsent, discarded: discarded)
         case .canceled:
             return .stayedSignedIn(.chose)
         case .unsentChanged:
@@ -220,11 +223,11 @@ public final class Connection {
         }
     }
 
-    /// Ends the sign-in when no copy is open.
+    /// Ends the sign-in once no copy is open.
     private func endSignIn(kept: Int, discarded: Int) async -> SignOutResult {
         state = .connecting
         do {
-            _ = try await authorization()?.signOut()
+            if let authorization = try authorization() { try await services.endSignIn(authorization) }
             return finishSignOut(kept: kept, discarded: discarded)
         } catch {
             fail(error)
@@ -304,6 +307,7 @@ public final class Connection {
     /// The words to show the person for `error`: the package's own for its errors, which a bare `localizedDescription`
     /// would hide behind a generic phrase.
     public nonisolated static func reason(for error: any Error) -> String {
+        if case MarfaError.closed = error { return Words.copyClosed.string }
         if let error = error as? any LocalizedError, let text = error.errorDescription { return text }
         switch error {
         case let error as SignInError: return error.description

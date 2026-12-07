@@ -221,6 +221,17 @@
         }
       }
     },
+    "copy.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac is signing out of this Marfa or closing it, so it did not make this change. Try again once the Marfa is open."
+          }
+        }
+      }
+    },
     "data.binNeedsMarfa": {
       "extractionState": "manual",
       "localizations": {

@@ -653,6 +653,125 @@ struct SignOutTests {
         }
     }
 
+    /// The driver closes the copy, then the sign-in ends at the Marfa, which can take up to a minute. Meanwhile the
+    /// connection must not say a copy is open, or the window would offer a closed copy that refuses what is typed.
+    @Test func theCopyIsNoLongerOpenWhileTheSignInEndsAtTheMarfa() async throws {
+        let ending = EndingSignIn()
+        let connection = try await ending.connection(copy: Fixtures.fake([Fixtures.item("a")]).copy)
+        #expect(isOpen(connection))
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        #expect(result == .signedOut(kept: 0, discarded: 0))
+        #expect(ending.calls == 1)
+        #expect(ending.openWhileEnding == false)
+        #expect(!isOpen(connection))
+    }
+
+    /// The copy has closed by the time the sign-in ends at the Marfa, so a failure there leaves no open copy behind.
+    @Test func aSignInThatCannotEndAfterTheCopyClosedLeavesNoOpenCopy() async throws {
+        let ending = EndingSignIn(failing: true)
+        let connection = try await ending.connection(copy: Fixtures.fake([Fixtures.item("a")]).copy)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        guard case .stayedSignedIn(.failed) = result else {
+            Issue.record("The result was \(result).")
+            return
+        }
+        #expect(ending.calls == 1)
+        #expect(!isOpen(connection))
+    }
+
+    /// The driver closes the copy, then reads the store on disk; a store it cannot read fails the sign-out with the
+    /// copy closed, and the connection must not go on saying the copy is open.
+    @Test func aSignOutThatFailsAfterTheDriverClosedTheCopyLeavesNoOpenCopy() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a")])
+        let connection = await open { store in
+            try Data("not a store".utf8).write(to: store)
+            return fake.copy
+        }
+        let driver = try #require(connection.opened?.driver)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        guard case .stayedSignedIn(.failed) = result else {
+            Issue.record("The result was \(result).")
+            return
+        }
+        #expect(!isOpen(connection))
+        await #expect(throws: MarfaError.self) { try await driver.copy.status() }
+    }
+
+    @Test func aQuitWhileTheQuestionIsOpenStaysSignedInThenSavesTheText() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        let driver = try #require(connection.opened?.driver)
+        let documents = MarfaDocuments(copy: fake.copy, keeper: driver, patience: .milliseconds(200))
+        let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
+        prompt.windowAppeared(UUID())
+        let runner = SignOutRunner(prompt: prompt)
+        let text = UnsavedText()
+        var outcomes: [SaveOutcome?] = []
+        _ = text.register("Note") { @MainActor in
+            let body = "save \(outcomes.count + 1)"
+            outcomes.append(try? await documents.document(for: "a").save(DocumentEdit(body: body), readAt: 1))
+            return .kept
+        }
+        let signingOut = Task { await runner.signOut(connection, flushing: text) }
+        #expect(await eventually { prompt.question != nil })
+        #expect(runner.isRunning)
+
+        let report = await runner.flush(text)
+
+        #expect(report.canProceed)
+        #expect(!runner.isRunning)
+        #expect(await signingOut.value == .stayedSignedIn(.chose))
+        #expect(prompt.question == nil)
+        #expect(outcomes.count == 2)
+        if case .held? = outcomes.last ?? nil {
+            Issue.record("The save made by the quit was held: \(String(describing: outcomes.last)).")
+        }
+        #expect(fake.writes.contains { $0.body["properties"]?.object?["body"]?.string == "save 2" })
+        #expect(isOpen(connection))
+    }
+
+    /// Sending first makes the driver ask again; once a quit has said to stay, it is told to stay without asking.
+    @Test func aQuestionAskedAgainAfterAQuitSaidToStayIsAnsweredWithoutAsking() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
+        prompt.windowAppeared(UUID())
+        let runner = SignOutRunner(prompt: prompt)
+        let signingOut = Task { await runner.signOut(connection, flushing: UnsavedText()) }
+        #expect(await eventually { prompt.question != nil })
+        prompt.answer(.sendFirst)
+        _ = await runner.flush(UnsavedText())
+        #expect(await signingOut.value == .stayedSignedIn(.chose))
+        #expect(prompt.round == 1)
+        #expect(prompt.question == nil)
+        #expect(isOpen(connection))
+    }
+
+    @Test func aQuitWithNoSignOutRunningOnlySavesTheText() async throws {
+        let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
+        let runner = SignOutRunner(prompt: prompt)
+        let text = UnsavedText()
+        var flushes = 0
+        _ = text.register("Note") { @MainActor in
+            flushes += 1
+            return .kept
+        }
+        #expect(await runner.flush(text).canProceed)
+        #expect(flushes == 1)
+    }
+
+    @Test func aSecondSignOutWhileOneRunsDoesNothing() async throws {
+        let connection = await open(try await unsentFake())
+        let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
+        prompt.windowAppeared(UUID())
+        let runner = SignOutRunner(prompt: prompt)
+        let first = Task { await runner.signOut(connection, flushing: UnsavedText()) }
+        #expect(await eventually { prompt.question != nil })
+        #expect(await runner.signOut(connection, flushing: UnsavedText()) == nil)
+        prompt.answer(.stay)
+        #expect(await first.value == .stayedSignedIn(.chose))
+    }
+
     @Test func eachChoiceHasATitleAndEachReasonToStayHasWords() {
         #expect(UnsentChoice.sendFirst.title == "Send Now")
         #expect(UnsentChoice.keepCopy.title == "Keep on This Mac")
@@ -719,5 +838,48 @@ struct PermissionsTests {
         #expect(connection.permissions.isShort)
         #expect(connection.permissions.grants(.keysManage) == false)
         await connection.close()
+    }
+}
+
+/// A browser connection whose sign-in ends at the Marfa through a call the test watches.
+@MainActor
+private final class EndingSignIn {
+    private(set) var calls = 0
+    /// Whether the connection said a copy was open when the sign-in began to end at the Marfa.
+    private(set) var openWhileEnding: Bool?
+    private let failing: Bool
+    private weak var watched: Connection?
+
+    init(failing: Bool = false) {
+        self.failing = failing
+    }
+
+    func connection(copy: WorkingCopy) async throws -> Connection {
+        let service = "com.example.signout"
+        let loopback = URL(string: "http://127.0.0.1:9")!
+        let keychain = MemoryKeychain()
+        _ = try keychain.signIn(to: loopback, service: service, scopes: OwnerAccess.scopes)
+        let client = Authorization.Client.owner(
+            name: "Test", redirect: AppKeychain.redirect(bundleIdentifier: service))
+        let connection = Connection(
+            address: loopback, method: .browser(client, keychain: keychain.keychain, service: service),
+            stores: StoreLocation(
+                root: FileManager.default.temporaryDirectory.appending(path: "ending-tests-\(UUID().uuidString)")),
+            services: Connection.Services(
+                describe: { _ in
+                    InstanceDescription(
+                        name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
+                },
+                openCopy: { _, _ in copy },
+                endSignIn: { [weak self] _ in try await self?.ended() }))
+        watched = connection
+        await connection.open()
+        return connection
+    }
+
+    private func ended() throws {
+        calls += 1
+        if case .open? = watched?.state { openWhileEnding = true } else { openWhileEnding = false }
+        if failing { throw SignInError.heldElsewhere }
     }
 }

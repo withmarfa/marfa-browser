@@ -149,31 +149,38 @@ public final class MarfaShellBackend: ShellBackend {
 
     // MARK: ItemActions
 
+    /// Applies `action` to every item in one write, so the keeper takes or refuses the batch as a whole.
     public func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
-        var failures: [BatchResult.Failure] = []
-        for id in ids {
-            do {
-                try await apply(action, to: id)
-            } catch {
-                failures.append(.init(id: id, reason: Self.reason(error)))
+        do {
+            let failures = try await keeper.write { copy in
+                var failures: [BatchResult.Failure] = []
+                for id in ids {
+                    do {
+                        try await Self.apply(action, to: id, in: copy)
+                    } catch {
+                        failures.append(.init(id: id, reason: Self.reason(error)))
+                    }
+                }
+                return failures
             }
+            return BatchResult(failures: failures)
+        } catch {
+            let reason = Self.reason(error)
+            return BatchResult(failures: ids.map { .init(id: $0, reason: reason) })
         }
-        return BatchResult(failures: failures)
     }
 
-    private func apply(_ action: ItemAction, to id: String) async throws {
-        try await keeper.write { copy in
-            switch action {
-            case .setTier(let tier):
-                guard let item = try await copy.items.get(id) else { throw ItemMissing() }
-                _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
-            case .archive: _ = try await copy.items.transition(id, to: .archived)
-            case .unarchive: _ = try await copy.items.transition(id, to: .active)
-            case .moveToBin: _ = try await copy.items.delete(id)
-            case .restore: _ = try await copy.items.restore(id)
-            case .addTag(let name): _ = try await copy.tags.add(name, to: id)
-            case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
-            }
+    private nonisolated static func apply(_ action: ItemAction, to id: String, in copy: WorkingCopy) async throws {
+        switch action {
+        case .setTier(let tier):
+            guard let item = try await copy.items.get(id) else { throw ItemMissing() }
+            _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
+        case .archive: _ = try await copy.items.transition(id, to: .archived)
+        case .unarchive: _ = try await copy.items.transition(id, to: .active)
+        case .moveToBin: _ = try await copy.items.delete(id)
+        case .restore: _ = try await copy.items.restore(id)
+        case .addTag(let name): _ = try await copy.tags.add(name, to: id)
+        case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
         }
     }
 
@@ -521,7 +528,7 @@ public final class MarfaShellBackend: ShellBackend {
         var errorDescription: String? { Words.deleteGone.string }
     }
 
-    private static func reason(_ error: any Error) -> String {
-        (error as? any LocalizedError)?.errorDescription ?? String(describing: error)
+    private nonisolated static func reason(_ error: any Error) -> String {
+        Connection.reason(for: error)
     }
 }
