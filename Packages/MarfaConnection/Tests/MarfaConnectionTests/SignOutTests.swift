@@ -529,6 +529,20 @@ struct SignOutTests {
         #expect(again.choices == [.sendFirst, .keepCopy, .stay])
     }
 
+    @Test func aDiscardedCreateThatHadReachedTheMarfaIsToldWhenAskedAgain() async throws {
+        let (fake, create, _) = try await heldCreateWithEdit()
+        let item = try #require(try await fake.copy.queue.all().first { $0.id == create }?.itemId)
+        fake.landedCreates = [item]
+        let connection = await open(fake)
+        var count = 0
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in
+            count += 1
+            return count == 1 ? .discard : .keepCopy
+        }
+        #expect(count == 2)
+        #expect(result == .signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: item, title: "New")]))
+    }
+
     @Test func aWriteADiscardFreedIsToldBeforeATextSaveCanSendIt() async throws {
         let (fake, create, edit) = try await heldCreateWithEdit()
         let created = try #require(try await fake.copy.queue.all().first { $0.id == create }?.itemId)

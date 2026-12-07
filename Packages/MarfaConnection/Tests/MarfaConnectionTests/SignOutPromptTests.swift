@@ -10,7 +10,7 @@ import Testing
 @MainActor
 private final class StandaloneRecord {
     var asked: [SignOutQuestion] = []
-    var told: [String] = []
+    var told: [SignOutPrompt.Notice] = []
     var answer = UnsentChoice.keepCopy
 
     var standalone: SignOutPrompt.Standalone {
@@ -70,7 +70,7 @@ struct SignOutPromptTests {
         prompt.windowClosed(holder)
         #expect(await asked.value == .stay)
         #expect(prompt.question == nil)
-        #expect(prompt.notice?.contains("still signed in") == true)
+        #expect(prompt.notice?.message.contains("still signed in") == true)
         #expect(prompt.holder == other)
         prompt.dismissNotice()
         #expect(prompt.notice == nil)
@@ -98,7 +98,7 @@ struct SignOutPromptTests {
         prompt.windowClosed(window)
         #expect(await asked.value == .stay)
         #expect(record.told.count == 1)
-        #expect(record.told.first?.contains("still signed in") == true)
+        #expect(record.told.first?.message.contains("still signed in") == true)
         #expect(prompt.notice == nil)
     }
 
@@ -146,7 +146,7 @@ struct SignOutPromptTests {
         prompt.windowAppeared(first)
         prompt.windowAppeared(second)
         prompt.finished(.stayedSignedIn(.failed("The Marfa could not be reached.")))
-        #expect(prompt.notice == "You are still signed in. The Marfa could not be reached.")
+        #expect(prompt.notice?.message == "You are still signed in. The Marfa could not be reached.")
         #expect(prompt.holder == second)
         prompt.windowActivated(first)
         #expect(prompt.holder == second)
@@ -160,7 +160,7 @@ struct SignOutPromptTests {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
         prompt.finished(.stayedSignedIn(.failed("The Marfa could not be reached.")))
-        #expect(record.told == ["You are still signed in. The Marfa could not be reached."])
+        #expect(record.told.map(\.message) == ["You are still signed in. The Marfa could not be reached."])
         #expect(prompt.notice == nil)
     }
 
@@ -169,7 +169,9 @@ struct SignOutPromptTests {
         prompt.windowAppeared(UUID())
         let report = FlushReport(failures: [FlushReport.Failure(name: "Note", reason: "The disk is full.")])
         prompt.finished(.stayedSignedIn(.textNotKept(report)))
-        #expect(prompt.notice == "Some text could not be saved, so you are still signed in.\nNote: The disk is full.")
+        #expect(
+            prompt.notice?.message
+                == "Some text could not be saved, so you are still signed in.\nNote: The disk is full.")
     }
 
     @Test func choosingToStayOrSigningOutSaysNothing() {
@@ -188,8 +190,36 @@ struct SignOutPromptTests {
         let prompt = SignOutPrompt(standalone: record.standalone)
         prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
         #expect(record.told.count == 1)
-        #expect(record.told.first?.contains("\u{201C}Groceries\u{201D}") == true)
-        #expect(record.told.first?.contains("reached your Marfa") == true)
+        #expect(record.told.first?.message.contains("\u{201C}Groceries\u{201D}") == true)
+        #expect(record.told.first?.message.contains("reached your Marfa") == true)
+    }
+
+    @Test func eachKindOfNoticeCarriesItsOwnTitle() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.stayedSignedIn(.failed("No network.")))
+        let report = FlushReport(failures: [FlushReport.Failure(name: "Note", reason: "The disk is full.")])
+        prompt.finished(.stayedSignedIn(.textNotKept(report)))
+        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
+        #expect(record.told.map(\.title) == ["Not Signed Out", "Not Signed Out", "Signed Out"])
+    }
+
+    @Test func aWindowClosedOverTheQuestionIsTitledNotSignedOut() async {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        let window = UUID()
+        prompt.windowAppeared(window)
+        let asked = await asking(prompt)
+        prompt.windowClosed(window)
+        #expect(await asked.value == .stay)
+        #expect(record.told.first?.title == "Not Signed Out")
+    }
+
+    @Test func aReachedNoticeInAWindowIsTitledSignedOut() {
+        let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
+        prompt.windowAppeared(UUID())
+        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
+        #expect(prompt.notice?.title == "Signed Out")
     }
 
     @Test func severalDiscardedCreatesOnTheMarfaAreAllNamed() {
@@ -197,7 +227,7 @@ struct SignOutPromptTests {
         let prompt = SignOutPrompt(standalone: record.standalone)
         let reached = [ReachedItem(id: "a", title: "One"), ReachedItem(id: "b", title: "")]
         prompt.finished(.signedOut(kept: 0, discarded: 2, reached: reached))
-        let told = record.told.first ?? ""
+        let told = record.told.first?.message ?? ""
         #expect(told.contains("\u{201C}One\u{201D}"))
         #expect(told.contains("Untitled"))
     }
@@ -210,11 +240,11 @@ struct SignOutPromptTests {
         prompt.windowAppeared(second)
         prompt.finished(.stayedSignedIn(.failed("No network.")))
         prompt.windowClosed(second)
-        #expect(prompt.notice == "You are still signed in. No network.")
+        #expect(prompt.notice?.message == "You are still signed in. No network.")
         #expect(prompt.holder == first)
         prompt.windowClosed(first)
         #expect(prompt.notice == nil)
-        #expect(record.told == ["You are still signed in. No network."])
+        #expect(record.told.map(\.message) == ["You are still signed in. No network."])
     }
 
     @Test func aNewQuestionClearsANoticeStillShowing() async {

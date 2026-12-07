@@ -6,36 +6,49 @@ import Observation
 /// Each window that can show the question says when it appears, becomes active and closes. One window holds the
 /// question: the one active last when it was asked. Only that window shows it, and only closing that window answers
 /// it, as Cancel does. With no window open, the question is asked in an alert of its own. Whenever a sign-out ends
-/// without signing out for a reason the person did not choose, ``notice`` says so in the window active last, or an
-/// alert of its own says so when no window is open, so a sign-out never stops without a word. A sign-out that leaves
-/// a discarded new item on the Marfa says so the same way.
+/// without signing out for a reason the person did not choose, ``notice`` says so, titled Not Signed Out, in the window
+/// active last, or an alert of its own says so when no window is open, so a sign-out never stops without a word. A
+/// sign-out that signs out but leaves a discarded new item on the Marfa says so the same way, titled Signed Out.
 @MainActor
 @Observable
 public final class SignOutPrompt {
+    /// What a notice says: a title for the alert and the message under it.
+    public struct Notice: Equatable, Sendable {
+        public var title: String
+        public var message: String
+
+        public init(title: String, message: String) {
+            self.title = title
+            self.message = message
+        }
+
+        /// A notice that the sign-out did not happen.
+        static func stayed(_ message: String) -> Notice {
+            Notice(title: Words.signOutNoticeTitle.string, message: message)
+        }
+    }
+
     /// How the prompt asks and tells when no window is open to do it in.
     public struct Standalone: Sendable {
         /// Asks the question in an alert of its own and returns the person's answer.
         public var ask: @MainActor (SignOutQuestion) async -> UnsentChoice
         /// Shows a notice in an alert of its own.
-        public var tell: @MainActor (String) -> Void
+        public var tell: @MainActor (Notice) -> Void
 
         public init(
             ask: @escaping @MainActor (SignOutQuestion) async -> UnsentChoice,
-            tell: @escaping @MainActor (String) -> Void
+            tell: @escaping @MainActor (Notice) -> Void
         ) {
             self.ask = ask
             self.tell = tell
         }
     }
 
-    /// The title of the alert that shows ``notice``.
-    public static var noticeTitle: String { Words.signOutNoticeTitle.string }
-
     /// The question waiting for an answer in a window, or `nil` when none is.
     public private(set) var question: SignOutQuestion?
-    /// Why the person is still signed in, or which discarded new items stay on their Marfa, for the window that
-    /// ``holder`` names to show, or `nil` when there is nothing to tell.
-    public private(set) var notice: String?
+    /// Why the person is still signed in, or which discarded new items stay on their Marfa, with the title to show
+    /// it under, for the window that ``holder`` names to show, or `nil` when there is nothing to tell.
+    public private(set) var notice: Notice?
     /// Counts the questions asked, so a dismissal meant for one question never answers a later one.
     public private(set) var round = 0
     /// The window that shows ``question`` and ``notice``: the one that held the question or notice when it appeared,
@@ -93,9 +106,14 @@ public final class SignOutPrompt {
     public func finished(_ result: SignOutResult) {
         switch result {
         case .stayedSignedIn(let reason):
-            if let words = Self.words(for: reason) { tell(words) }
+            if let words = Self.words(for: reason) { tell(.stayed(words)) }
         case .signedOut(_, _, let reached):
-            if !reached.isEmpty { tell(Words.signOutReached(reached.map(\.title))) }
+            if !reached.isEmpty {
+                tell(
+                    Notice(
+                        title: Words.signOutReachedTitle.string,
+                        message: Words.signOutReached(reached.map(\.title))))
+            }
         }
     }
 
@@ -126,22 +144,22 @@ public final class SignOutPrompt {
         pinned = nil
         if question != nil {
             answer(.stay)
-            tell(Words.signOutWindowClosed.string)
+            tell(.stayed(Words.signOutWindowClosed.string))
         } else if let notice {
             self.notice = nil
             tell(notice)
         }
     }
 
-    /// Shows `words` in the window active last, or in an alert of its own when no window is open.
-    private func tell(_ words: String) {
+    /// Shows `notice` in the window active last, or in an alert of its own when no window is open.
+    private func tell(_ notice: Notice) {
         guard let window = windows.last else {
-            notice = nil
-            standalone.tell(words)
+            self.notice = nil
+            standalone.tell(notice)
             return
         }
         if question == nil { pinned = window }
-        notice = words
+        self.notice = notice
     }
 
     /// What to tell the person about staying signed in for `reason`, or `nil` when they chose it.

@@ -97,6 +97,7 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: signOut
     case signOutCopyClosed = "signOut.copyClosed"
     case signOutNoticeTitle = "signOut.noticeTitle"
+    case signOutReachedTitle = "signOut.reachedTitle"
     case signOutUnsentChanged = "signOut.unsentChanged"
     case signOutUntitled = "signOut.untitled"
     case signOutWindowClosed = "signOut.windowClosed"

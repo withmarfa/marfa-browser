@@ -1186,6 +1186,17 @@
         }
       }
     },
+    "signOut.reachedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed Out"
+          }
+        }
+      }
+    },
     "signOut.reachedMany": {
       "extractionState": "manual",
       "localizations": {
