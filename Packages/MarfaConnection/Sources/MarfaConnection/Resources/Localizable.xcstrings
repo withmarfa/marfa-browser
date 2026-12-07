@@ -863,7 +863,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This collection changed somewhere else after you opened Rename, so the new name wasn’t saved. Close the sheet and rename it again."
+            "value": "This collection changed somewhere else after you opened Rename Collection, so the new name wasn’t saved. To rename it, choose Rename Collection again."
           }
         }
       }
