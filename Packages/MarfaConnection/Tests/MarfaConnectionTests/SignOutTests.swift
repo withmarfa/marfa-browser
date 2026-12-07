@@ -653,8 +653,10 @@ struct SignOutTests {
         }
     }
 
-    /// The driver closes the copy, then the sign-in ends at the Marfa, which can take up to a minute. Meanwhile the
-    /// connection must not say a copy is open, or the window would offer a closed copy that refuses what is typed.
+    /// No open copy is shown while the sign-in ends at the Marfa.
+    ///
+    /// The driver closes the copy first, and ending the sign-in can take up to a minute. A window that showed the copy
+    /// as open meanwhile would refuse what is typed into it.
     @Test func theCopyIsNoLongerOpenWhileTheSignInEndsAtTheMarfa() async throws {
         let ending = EndingSignIn()
         let connection = try await ending.connection(copy: Fixtures.fake([Fixtures.item("a")]).copy)
