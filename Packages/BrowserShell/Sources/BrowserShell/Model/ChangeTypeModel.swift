@@ -12,11 +12,11 @@ struct ChangeTypeTarget: Identifiable, Hashable {
 /// The sheet opens on the item's own type, and the change can be made once another is chosen. The typed values are a
 /// Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is open, as the name sheets
 /// do, and a quit waits for a change under way. A change Marfa refuses leaves the sheet open with what was typed and the
-/// reason. A sheet that goes other than by Cancel or Change Type makes the change as it goes, and what it cannot keep is
-/// reported with what was typed.
+/// reason. Cancel keeps nothing, and so does a dismissal the person chooses, such as Escape. A sheet the app takes away,
+/// such as with its window, makes the change as it goes, and what it cannot keep is reported with what was typed.
 @MainActor
 @Observable
-final class ChangeTypeModel {
+final class ChangeTypeModel: SheetText {
     /// The types the item can be changed to.
     let types: [TypeEntry]
     /// The identifier of the item's own type, or `nil` until it is read.
@@ -103,7 +103,8 @@ final class ChangeTypeModel {
     /// The sheet's view went: it makes the change with what was typed, and what it cannot keep is reported and stays on
     /// the list.
     ///
-    /// After Cancel or Change Type the sheet is off the list already, and this only stops a read.
+    /// After Cancel, Change Type or a dismissal the person chose, the sheet is off the list already, and this only stops
+    /// a read.
     @discardableResult
     func disappear() -> Task<Void, Never>? {
         isShown = false
@@ -130,10 +131,20 @@ final class ChangeTypeModel {
         if let reason = await write() { failure = reason } else { finish() }
     }
 
+    /// Closes the sheet and keeps nothing.
     func cancel() {
         values = [:]
         failure = nil
         finish()
+    }
+
+    /// The person dismissed the sheet other than by its buttons, such as with Escape: it keeps nothing, as Cancel.
+    ///
+    /// A change already under way is not taken back, so the sheet stays on the list and its view going waits for the
+    /// change and reports what it cannot keep.
+    func dismissedByPerson() {
+        guard saving == nil else { return }
+        cancel()
     }
 
     private func loadCurrent() {

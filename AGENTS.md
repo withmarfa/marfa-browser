@@ -133,8 +133,8 @@ a dependency between two feature packages. When a package needs something from a
   buttons, or chooses Quit Anyway in a quit's alert that listed it: until then it is registered with `UnsavedText`, and
   a quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does not ask again; text
   that could not go to a file never counts as kept.
-- Every other text field does the same as its view goes (a window closes, a sheet or popover goes, a page changes): it
-  calls `UnsavedText.letGo`, which saves what the field holds within the list's time limit. A field that cannot keep its
+- Every other text field does the same as its view goes (a window closes, the app takes a sheet away, a popover goes,
+  a page changes): it calls `UnsavedText.letGo`, which saves what the field holds within the list's time limit. A field that cannot keep its
   text stays registered and is reported at once through `UnkeptTextReports`, with the text it held and Copy Text, and
   stays listed by a quit, a sign-out or Close Marfa until the person reads the report. A save that lands after the time
   limit takes the field off the list and takes its report back: a report on screen then says the text is saved, and one
@@ -147,13 +147,18 @@ a dependency between two feature packages. When a package needs something from a
   search, not data, so the picker going, or Done on the Add Tag sheet, keeps none of it. The picker registers only while
   a tag write the person chose (Add as New Tag or a row) is under way, so a quit, a sign-out or the picker going waits
   for that write or reports it, and never sends it again.
+- Escape on a sheet is the person's choice, so it keeps nothing. SwiftUI dismisses a sheet on Escape by setting its
+  binding to `nil`, without running its Cancel button, so a sheet with text is presented through
+  `ShellModel.dismissing(_:)`, which cancels the shown sheet (`ShownSheet`) before its view goes. The app takes a sheet
+  away without that binding, so its view going saves. On macOS 27 a window with a sheet cannot close, so a sheet goes
+  with no button only by Escape, Close Marfa, a sign-out or a quit, and the last three save every field first.
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
   refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
   `.dialogPreventsAppTermination(false)`, and the command list `.presentationPreventsAppTermination(false)`. A quit ends
   such a dialog without running a button, as a dismissal does. A report's alert is only hidden
   (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and shows again when the quit stops
   (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete progress sheet still refuse a quit:
-  a sheet that goes saves its fields as it goes, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
+  the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
   so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
   calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply

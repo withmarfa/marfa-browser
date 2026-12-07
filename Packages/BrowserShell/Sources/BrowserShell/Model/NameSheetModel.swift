@@ -90,13 +90,14 @@ enum NameSheetKind: Hashable, Identifiable {
 ///
 /// The text is a Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is open: a
 /// quit or a sign-out saves it first, and stops if it cannot. A save already under way when they ask is waited for.
-/// Cancelling keeps nothing. A save that fails leaves the sheet open with what was typed and why it failed.
+/// Cancelling keeps nothing, and so does a dismissal the person chooses, such as Escape. A save that fails leaves the
+/// sheet open with what was typed and why it failed.
 ///
-/// A sheet that goes other than by Cancel or its main button, such as with its window, saves what it holds as it goes.
-/// What it cannot keep stays registered and is reported with the text, so nothing typed is dropped.
+/// A sheet the app takes away, such as with its window, saves what it holds as it goes. What it cannot keep stays
+/// registered and is reported with the text, so nothing typed is dropped.
 @MainActor
 @Observable
-final class NameSheetModel {
+final class NameSheetModel: SheetText {
     let kind: NameSheetKind
     var text: String
     /// Why the last save failed, in words to show.
@@ -144,7 +145,8 @@ final class NameSheetModel {
 
     /// The sheet's view went: it saves what it holds, and what it cannot keep is reported and stays on the list.
     ///
-    /// After Cancel or the main button the sheet is off the list already, and this does nothing.
+    /// After Cancel, the main button or a dismissal the person chose, the sheet is off the list already, and this does
+    /// nothing.
     @discardableResult
     func disappear() -> Task<Void, Never>? {
         isShown = false
@@ -168,6 +170,15 @@ final class NameSheetModel {
         text = ""
         failure = nil
         finish()
+    }
+
+    /// The person dismissed the sheet other than by its buttons, such as with Escape: it keeps nothing, as Cancel.
+    ///
+    /// A save already under way is not taken back, so the sheet stays on the list and its view going waits for the
+    /// save and reports what it cannot keep.
+    func dismissedByPerson() {
+        guard saving == nil else { return }
+        cancel()
     }
 
     /// Saves what the field holds because the app is about to quit or sign out, or the sheet went.

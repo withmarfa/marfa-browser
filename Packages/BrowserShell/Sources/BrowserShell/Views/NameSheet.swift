@@ -5,7 +5,7 @@ import SwiftUI
 /// A small sheet that asks for one line of text: a name or a web address.
 ///
 /// The sheet, its text field and its buttons are the system's, set to the design's words and sizes. It registers its
-/// text with `UnsavedText` while it is open.
+/// text with `UnsavedText` while it is open, and Escape cancels it as Cancel does.
 struct NameSheet: View {
     let shell: ShellModel
     @State private var model: NameSheetModel
@@ -18,11 +18,8 @@ struct NameSheet: View {
 
     var body: some View {
         NameSheetForm(model: model, focused: $focused)
-            .onAppear {
-                model.appear()
-                focused = true
-            }
-            .onDisappear { model.disappear() }
+            .sheetText(model, shown: shell.shownSheet, isSaving: model.isSaving)
+            .onAppear { focused = true }
     }
 }
 

@@ -50,14 +50,15 @@ struct ShellWindow: View {
             }
         }
         .focusedSceneValue(\.shell, model)
-        // The command list holds no Marfa text, so a quit closes it. The other sheets still refuse a quit: closing them
-        // unregisters their fields without saving, or leaves a delete under way.
+        // The command list holds no Marfa text, so a quit closes it. The other sheets still refuse a quit: the quit
+        // saves their fields first, or the delete sheet's delete is under way.
         .sheet(isPresented: Bindable(model).commandListShown) {
             CommandListView(model: model).presentationPreventsAppTermination(false)
         }
-        .sheet(item: Bindable(model).nameSheet) { NameSheet(shell: model, kind: $0) }
+        // Escape dismisses a sheet through its binding without running Cancel, so these bindings cancel the sheet.
+        .sheet(item: model.dismissing(\.nameSheet)) { NameSheet(shell: model, kind: $0) }
         .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
-        .sheet(item: Bindable(model).changeTypeTarget) { ChangeTypeSheet(shell: model, target: $0) }
+        .sheet(item: model.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: model, target: $0) }
         .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
             DeleteProgressSheet(model: model)
         }

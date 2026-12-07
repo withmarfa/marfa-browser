@@ -108,6 +108,8 @@ public final class ShellModel {
     var panelTagPickerShown = false
     /// The item the Change Type sheet is open for, if it is.
     var changeTypeTarget: ChangeTypeTarget?
+    /// The name or Change Type sheet that shows, which a dismissal the person chooses cancels.
+    @ObservationIgnored let shownSheet = ShownSheet()
     var confirmation: Confirmation?
     /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
     /// is dismissing can be dropped.

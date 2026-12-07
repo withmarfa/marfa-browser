@@ -5,18 +5,19 @@ import SwiftUI
 /// The Change Type sheet: a pop-up of types that opens on the item's own, and a line for each field the chosen type
 /// requires that the item lacks.
 ///
-/// It registers its text with `UnsavedText` while it is open.
+/// It registers its text with `UnsavedText` while it is open, and Escape cancels it as Cancel does.
 struct ChangeTypeSheet: View {
+    let shell: ShellModel
     @State private var model: ChangeTypeModel
 
     init(shell: ShellModel, target: ChangeTypeTarget) {
+        self.shell = shell
         _model = State(initialValue: shell.changeTypeModel(for: target))
     }
 
     var body: some View {
         ChangeTypeForm(model: model)
-            .onAppear { model.appear() }
-            .onDisappear { model.disappear() }
+            .sheetText(model, shown: shell.shownSheet, isSaving: model.isSaving)
     }
 }
 
