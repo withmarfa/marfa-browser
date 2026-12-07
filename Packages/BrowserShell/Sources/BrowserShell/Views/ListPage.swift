@@ -270,7 +270,6 @@ private struct FoldedHeading: View {
 
 /// The type tabs above a list: All, then each type, with the types that do not fit behind More.
 private struct TypeRow: View {
-    static let shownTypes = 6
     static let all = "all"
 
     let model: ShellModel
@@ -284,18 +283,16 @@ private struct TypeRow: View {
         let chosen = model.narrowing.types.first
         let tabTypes = ListHeaderRules.typeTabs(
             types, itemCount: listing.count, isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: chosen)
-        let shown = Array(tabTypes.prefix(Self.shownTypes))
-        let more = Array(tabTypes.dropFirst(Self.shownTypes))
         // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
         let allCount = model.tabCounts.total ?? (chosen == nil ? listing.count : nil)
         let tabs =
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
-            + shown.map { type in
+            + tabTypes.map { type in
                 TypeTab(
                     id: type.id, name: type.plural,
                     count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
             }
-        tabRow(tabs, more: more)
+        TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
             .task(id: CountKey(query: model.typeCountQuery, items: model.overview.count)) { await readCounts() }
     }
 
@@ -312,18 +309,6 @@ private struct TypeRow: View {
         await model.typeCounts.load(query, from: model.backend)
     }
 
-    @ViewBuilder private func tabRow(_ tabs: [TypeTab], more: [TypeEntry]) -> some View {
-        if more.isEmpty {
-            TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
-        } else {
-            TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter) {
-                ForEach(more) { type in
-                    Button(type.plural) { selection.wrappedValue = type.id }
-                }
-            }
-        }
-    }
-
     private var selection: Binding<String> {
         Binding(
             get: { model.narrowing.types.first ?? Self.all },
@@ -337,27 +322,15 @@ private struct TypeRow: View {
 
 /// The saved views as tabs, the one shown first among them.
 private struct ViewRow: View {
-    static let shownViews = 6
-
     let model: ShellModel
     let listing: any ItemListing
 
     var body: some View {
         let views = model.savedViews
-        let shown = Array(views.prefix(Self.shownViews))
-        let more = Array(views.dropFirst(Self.shownViews))
-        let tabs = shown.map {
+        let tabs = views.map {
             TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing.count : nil)
         }
-        if more.isEmpty {
-            TypeTabs(tabs, selection: selection)
-        } else {
-            TypeTabs(tabs, selection: selection, moreName: .moreViews) {
-                ForEach(more) { view in
-                    Button(view.title) { selection.wrappedValue = view.id }
-                }
-            }
-        }
+        TypeTabs(tabs, selection: selection, moreName: .moreViews)
     }
 
     private var selection: Binding<String> {

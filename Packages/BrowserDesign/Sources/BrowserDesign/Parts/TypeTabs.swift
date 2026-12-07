@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// One type in the row above a list.
@@ -19,37 +20,35 @@ public struct TypeTab: Identifiable, Sendable {
 ///
 /// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 13 point
 /// and the quiet gray, 8 after the name on its baseline, with 2 between types. The type shown is gray, in primary
-/// words; the others are quiet. With the keyboard, Tab reaches the row and the left and right arrows move between
-/// types; Return or Space chooses the one that has focus. The row never wraps: the screen puts the types that do not
-/// fit into `overflow`, which is the Mac's menu behind More. A type with no items is not shown.
-public struct TypeTabs<Overflow: View>: View {
+/// words; the others are quiet. The row never wraps and never shortens a name: it measures each type and shows as
+/// many as fit its width, with the type shown always among them, and the rest are the Mac's menu behind More. With the
+/// keyboard, Tab reaches the row and the left and right arrows move between the types shown. A type with no items is
+/// not shown.
+public struct TypeTabs: View {
     private let tabs: [TypeTab]
     private let selection: Binding<TypeTab.ID>
     private let moreName: Words
     private let filterIsOn: Bool
     private let onFilter: (@MainActor () -> Void)?
-    private let overflow: Overflow?
-    @FocusState private var focus: TypeTab.ID?
+    @FocusState private var hasFocus: Bool
 
-    /// Creates the row, with More over a menu of the types that did not fit.
+    /// Creates the row.
     ///
     /// - Parameters:
-    ///   - tabs: The types that fit, in order.
+    ///   - tabs: Every type, in order. The ones that do not fit the width go behind More.
     ///   - selection: The ID of the type shown.
     ///   - moreName: The name of More's tip: More Types, or More Views over views.
     ///   - filterIsOn: Whether filters show.
     ///   - onFilter: Shows or hides the filters. With `nil`, there is no Filter, as in an empty Marfa.
-    ///   - overflow: The menu's items.
     public init(
         _ tabs: [TypeTab], selection: Binding<TypeTab.ID>, moreName: Words = .moreTypes, filterIsOn: Bool = false,
-        onFilter: (@MainActor () -> Void)? = nil, @ViewBuilder overflow: () -> Overflow
+        onFilter: (@MainActor () -> Void)? = nil
     ) {
         self.tabs = tabs
         self.selection = selection
         self.moreName = moreName
         self.filterIsOn = filterIsOn
         self.onFilter = onFilter
-        self.overflow = overflow()
     }
 
     /// The tab an arrow key moves to from `id`, or `nil` at either end of the row.
@@ -59,59 +58,90 @@ public struct TypeTabs<Overflow: View>: View {
         return ids.indices.contains(target) ? ids[target] : nil
     }
 
+    /// The positions of the tabs that fit in `available`, in order, given each tab's width.
+    ///
+    /// Everything shows when it all fits. Otherwise room is kept for More, the tabs are taken from the start while they
+    /// fit, and the selected one takes the last place if it is not among them. The first tab always shows.
+    static func fitting(widths: [CGFloat], selected: Int?, available: CGFloat, more: CGFloat) -> [Int] {
+        let spacing = Spacing.tight
+        func total(_ indices: [Int]) -> CGFloat {
+            indices.reduce(0) { $0 + widths[$1] } + spacing * CGFloat(max(indices.count - 1, 0))
+        }
+        let all = Array(widths.indices)
+        if total(all) <= available { return all }
+        let room = available - more - spacing
+        var shown: [Int] = []
+        for index in all where total(shown + [index]) <= room { shown.append(index) }
+        if let selected, !shown.contains(selected) {
+            while !shown.isEmpty, total(shown + [selected]) > room { shown.removeLast() }
+            shown.append(selected)
+        }
+        return shown.isEmpty ? Array(all.prefix(1)) : shown
+    }
+
+    /// How wide a tab is drawn: its name, its count after 8, and 12 in from each side.
+    static func width(of tab: TypeTab) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: TextStyle.body.pointSize)
+        var width = (tab.name as NSString).size(withAttributes: [.font: font]).width
+        if let count = tab.count {
+            let digits = NSFont.monospacedDigitSystemFont(ofSize: TextStyle.body.pointSize, weight: .regular)
+            width += Spacing.step8 + (count.formatted() as NSString).size(withAttributes: [.font: digits]).width
+        }
+        return ceil(width) + 2 * Spacing.textEdge + 2
+    }
+
     public var body: some View {
-        HStack(spacing: Spacing.tight) {
-            ForEach(tabs) { tab in
-                Button {
-                    selection.wrappedValue = tab.id
-                } label: {
-                    HStack(alignment: .lastTextBaseline, spacing: Spacing.step8) {
-                        Text(verbatim: tab.name)
-                        if let count = tab.count {
-                            Text(count, format: .number)
-                                .monospacedDigit()
-                                .foregroundStyle(DesignColor.textSecondary)
+        GeometryReader { geometry in
+            let selected = tabs.firstIndex { $0.id == selection.wrappedValue }
+            let reserved = onFilter == nil ? 0 : PartSize.control + Spacing.tight
+            let shownIndices = TypeTabs.fitting(
+                widths: tabs.map(TypeTabs.width(of:)), selected: selected,
+                available: geometry.size.width - reserved, more: PartSize.control)
+            let shown = shownIndices.map { tabs[$0] }
+            let hidden = tabs.indices.filter { !shownIndices.contains($0) }.map { tabs[$0] }
+            HStack(spacing: Spacing.tight) {
+                ForEach(shown) { tab in
+                    Button {
+                        selection.wrappedValue = tab.id
+                        hasFocus = true
+                    } label: {
+                        HStack(alignment: .lastTextBaseline, spacing: Spacing.step8) {
+                            Text(verbatim: tab.name)
+                            if let count = tab.count {
+                                Text(count, format: .number)
+                                    .monospacedDigit()
+                                    .foregroundStyle(DesignColor.textSecondary)
+                            }
+                        }
+                    }
+                    .buttonStyle(TypeTabStyle(isShown: selection.wrappedValue == tab.id))
+                    .accessibilityAddTraits(selection.wrappedValue == tab.id ? .isSelected : [])
+                }
+                if !hidden.isEmpty {
+                    IconMenu(.more, moreName) {
+                        ForEach(hidden) { tab in
+                            Button(tab.name) { selection.wrappedValue = tab.id }
                         }
                     }
                 }
-                .buttonStyle(TypeTabStyle(isShown: selection.wrappedValue == tab.id))
-                .accessibilityAddTraits(selection.wrappedValue == tab.id ? .isSelected : [])
-                .focused($focus, equals: tab.id)
-                .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-                    let delta = press.key == .rightArrow ? 1 : -1
-                    guard let next = TypeTabs.neighbour(of: tab.id, in: tabs.map(\.id), by: delta) else {
-                        return .handled
-                    }
-                    selection.wrappedValue = next
-                    focus = next
-                    return .handled
+                Spacer(minLength: 0)
+                if let onFilter {
+                    IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter)
                 }
             }
-            if let overflow {
-                IconMenu(.more, moreName) { overflow }
-            }
-            Spacer(minLength: 0)
-            if let onFilter {
-                IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter)
+            // The row takes the keyboard as a whole, so the arrows work after a click as well as after Tab.
+            .focusable()
+            .focused($hasFocus)
+            .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                let delta = press.key == .rightArrow ? 1 : -1
+                if let next = TypeTabs.neighbour(of: selection.wrappedValue, in: shown.map(\.id), by: delta) {
+                    selection.wrappedValue = next
+                }
+                return .handled
             }
         }
         .textStyle(.body)
         .frame(height: PartSize.tabRow)
-    }
-}
-
-extension TypeTabs where Overflow == EmptyView {
-    /// Creates the row with no More, because every type fits.
-    public init(
-        _ tabs: [TypeTab], selection: Binding<TypeTab.ID>, filterIsOn: Bool = false,
-        onFilter: (@MainActor () -> Void)? = nil
-    ) {
-        self.tabs = tabs
-        self.selection = selection
-        self.moreName = .moreTypes
-        self.filterIsOn = filterIsOn
-        self.onFilter = onFilter
-        self.overflow = nil
     }
 }
 
@@ -220,8 +250,14 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
             tokens
             // The popover sits on a container that stays while the button changes, so the first token does not close it.
             ZStack { addControl }
-                .popover(isPresented: isEditing, arrowEdge: .bottom) {
-                    editor.frame(width: PartSize.filterEditor)
+                .overlay(alignment: .leading) {
+                    // The arrow points at the plus: the whole button once it is a plus alone, else its first glyph.
+                    Color.clear
+                        .frame(width: hasFilters ? PartSize.smallControl : Self.plusWidth)
+                        .allowsHitTesting(false)
+                        .popover(isPresented: isEditing, arrowEdge: .bottom) {
+                            editor.frame(width: PartSize.filterEditor)
+                        }
                 }
             Spacer(minLength: 0)
             if let onSave, hasFilters {
@@ -232,6 +268,9 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
         .padding(.bottom, Spacing.step12)
         .frame(height: PartSize.filterRow)
     }
+
+    /// The width of the plus before the words Add Filter.
+    private static var plusWidth: CGFloat { 12 }
 
     private var openEditor: @MainActor () -> Void { { isEditing.wrappedValue = true } }
 
@@ -266,9 +305,7 @@ struct TypeTabsGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step24) {
             VStack(alignment: .leading, spacing: 0) {
-                TypeTabs(tabs, selection: $shown, filterIsOn: true, onFilter: nothing) {
-                    Button(Words.showAll.string, action: nothing)
-                }
+                TypeTabs(tabs, selection: $shown, filterIsOn: true, onFilter: nothing)
                 FilterRow(hasFilters: true, isEditing: .constant(false), onSave: nothing) {
                     FilterToken(label: Text(Words.filterTagged), value: Text(verbatim: "travel"), onRemove: nothing)
                     FilterToken(label: Text(Words.library), onRemove: nothing)
@@ -286,6 +323,8 @@ struct TypeTabsGallery: View {
                 editor: { EmptyView() }
             )
             .frame(width: 640)
+            TypeTabs(tabs, selection: $shown, filterIsOn: true, onFilter: nothing)
+                .frame(width: 330)
             TypeTabs(Array(tabs.prefix(2)), selection: $shown)
                 .frame(width: 640)
         }
