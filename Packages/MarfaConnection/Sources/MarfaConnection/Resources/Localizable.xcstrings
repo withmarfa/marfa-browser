@@ -1186,6 +1186,28 @@
         }
       }
     },
+    "signOut.reachedMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ had already reached your Marfa, so Discard Changes did not remove them. They stay there. Delete them in your Marfa if you do not want them."
+          }
+        }
+      }
+    },
+    "signOut.reachedOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ had already reached your Marfa, so Discard Changes did not remove it. It stays there. Delete it in your Marfa if you do not want it."
+          }
+        }
+      }
+    },
     "signOut.stillSignedIn": {
       "extractionState": "manual",
       "localizations": {
@@ -1215,6 +1237,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This Mac found changes it had not told you about, so you are still signed in. Open this Marfa again, then sign out again."
+          }
+        }
+      }
+    },
+    "signOut.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled"
           }
         }
       }

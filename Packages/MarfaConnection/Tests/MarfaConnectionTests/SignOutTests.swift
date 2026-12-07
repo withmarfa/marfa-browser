@@ -36,7 +36,7 @@ struct SignOutTests {
     /// A stand-in copy has no store on disk, and the driver counts the writes kept in the store once the copy has
     /// closed, so `kept` is 0 here; ``keptWritesAreCountedInTheStoreOnDisk()`` checks `kept` with a real store.
     private func discarded(_ result: SignOutResult) -> Int? {
-        if case .signedOut(_, let discarded) = result { discarded } else { nil }
+        if case .signedOut(_, let discarded, _) = result { discarded } else { nil }
     }
 
     private func unsentFake() async throws -> FakeCopy {
@@ -446,6 +446,43 @@ struct SignOutTests {
         #expect(question.message.contains("Discard Changes removes 2 changes"))
         #expect(question.discards.count == 2)
         #expect(result == .signedOut(kept: 0, discarded: 2))
+    }
+
+    /// A copy holding one new item whose create the Marfa set aside as `keySpent`, with no write waiting on it.
+    private func heldCreate(landed: Bool) async throws -> (fake: FakeCopy, item: String) {
+        let fake = Fixtures.fake([])
+        fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .keySpent) : nil }
+        let create = try await fake.copy.items.create(Draft(type: "core.note", properties: ["title": .string("New")]))
+        let item = try #require(create.itemId)
+        _ = try await fake.copy.queue.drain()
+        if landed { fake.landedCreates = [item] }
+        return (fake, item)
+    }
+
+    @Test func aDiscardedCreateThatHadReachedTheMarfaIsToldAndNamed() async throws {
+        let (fake, item) = try await heldCreate(landed: true)
+        let connection = await open(fake)
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            return .discard
+        }
+        #expect(questions.count == 1)
+        #expect(result == .signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: item, title: "New")]))
+    }
+
+    @Test func aDiscardedCreateThatNeverReachedTheMarfaIsNotToldAsReached() async throws {
+        let (fake, _) = try await heldCreate(landed: false)
+        let connection = await open(fake)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .discard }
+        #expect(result == .signedOut(kept: 0, discarded: 1))
+    }
+
+    @Test func aCreateKeptInTheCopyIsNotToldAsReached() async throws {
+        let (fake, _) = try await heldCreate(landed: true)
+        let connection = await open(fake)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .keepCopy }
+        #expect(result == .signedOut(kept: 0, discarded: 0))
     }
 
     @Test func aDiscardThatTakesNothingAsksAgainWithoutOfferingDiscard() async throws {

@@ -183,6 +183,25 @@ struct SignOutPromptTests {
         #expect(prompt.notice == nil)
     }
 
+    @Test func aSignOutThatLeftADiscardedCreateOnTheMarfaNamesIt() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
+        #expect(record.told.count == 1)
+        #expect(record.told.first?.contains("\u{201C}Groceries\u{201D}") == true)
+        #expect(record.told.first?.contains("reached your Marfa") == true)
+    }
+
+    @Test func severalDiscardedCreatesOnTheMarfaAreAllNamed() {
+        let record = StandaloneRecord()
+        let prompt = SignOutPrompt(standalone: record.standalone)
+        let reached = [ReachedItem(id: "a", title: "One"), ReachedItem(id: "b", title: "")]
+        prompt.finished(.signedOut(kept: 0, discarded: 2, reached: reached))
+        let told = record.told.first ?? ""
+        #expect(told.contains("\u{201C}One\u{201D}"))
+        #expect(told.contains("Untitled"))
+    }
+
     @Test func closingTheWindowThatShowsANoticeMovesItToAnotherWindowOrItsOwnAlert() {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)

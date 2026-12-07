@@ -87,10 +87,15 @@ public final class SignOutPrompt {
         answer(.stay)
     }
 
-    /// Tells the person why a sign-out that ended as `result` left them signed in, unless they chose to stay.
+    /// Tells the person why a sign-out that ended as `result` left them signed in, unless they chose to stay, or that a
+    /// discarded new item stays on their Marfa.
     public func finished(_ result: SignOutResult) {
-        guard case .stayedSignedIn(let reason) = result, let words = Self.words(for: reason) else { return }
-        tell(words)
+        switch result {
+        case .stayedSignedIn(let reason):
+            if let words = Self.words(for: reason) { tell(words) }
+        case .signedOut(_, _, let reached):
+            if !reached.isEmpty { tell(Words.signOutReached(reached.map(\.title))) }
+        }
     }
 
     /// Clears ``notice`` once the person has read it.
