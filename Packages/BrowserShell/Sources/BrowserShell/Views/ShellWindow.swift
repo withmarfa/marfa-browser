@@ -16,14 +16,19 @@ struct ShellWindow: View {
             SidebarView(model: model)
                 .navigationSplitViewColumnWidth(PartSize.sidebar)
         } detail: {
-            // One container for the notice and the list's selection bar, which float over the same page.
+            // One container for the notice and the list's selection bar, which float over the same page. An inset,
+            // not a bar, so the page under them keeps no scroll edge effect and its rows show at full strength.
             GlassEffectContainer {
                 PageView(model: model, homeAttention: homeAttention)
-                    .safeAreaBar(edge: .bottom, spacing: 0) { NoticeBar(model: model) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        NoticeBar(model: model).motion(value: model.notice)
+                    }
             }
             .navigationTitle(WindowTitle.text(for: model))
             .toolbar { ShellToolbar(model: model) }
         }
+        // The title stays the window's, for the Window menu, Mission Control and tabs, but not in the bar.
+        .toolbar(removing: .title)
         .searchable(text: $searchText, placement: .toolbar, prompt: Text(DesignWords.search))
         .searchFocused($searchFocused)
         .onSubmit(of: .search) { model.go(to: .search(searchText)) }

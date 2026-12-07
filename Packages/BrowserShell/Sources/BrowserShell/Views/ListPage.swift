@@ -17,15 +17,22 @@ struct ListPage: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .safeAreaBar(edge: .bottom) {
-            if !model.selection.isEmpty, model.listing != nil {
-                ListSelectionBar(model: model)
-                    .padding(.bottom, Spacing.step16)
-                    .frame(maxWidth: .infinity)
+        // An inset, not a bar: the selection bar floats, so the rows around it keep no scroll edge effect.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if showsSelectionBar {
+                    ListSelectionBar(model: model)
+                        .padding(.bottom, Spacing.step16)
+                        .frame(maxWidth: .infinity)
+                        .transition(.motion(from: .bottom))
+                }
             }
+            .motion(value: showsSelectionBar)
         }
         .onChange(of: model.place) { filtersShown = false }
     }
+
+    private var showsSelectionBar: Bool { !model.selection.isEmpty && model.listing != nil }
 }
 
 /// The list, or what stands in its place while it is empty, loading or failed.
@@ -84,8 +91,11 @@ struct ListHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             top
-            if showsFilters { ListFilterRow(model: model) }
+            if showsFilters {
+                ListFilterRow(model: model).transition(.motion(from: .top))
+            }
         }
+        .motion(value: showsFilters)
     }
 
     private var canFilter: Bool {
