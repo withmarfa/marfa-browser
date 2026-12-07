@@ -216,8 +216,7 @@ final class FakeDocument: ItemDocument, Sendable {
 final class FakePage: EditorPageDriving {
     var shown: [String] = []
     var held = PageHandOver.nothing
-    /// How long the page takes to hand its text over.
-    var pause: Duration?
+    private var holding: (handOver: Gate, handedOver: Gate)?
     /// The number of the latest showing, which the page's reports carry.
     private(set) var generation = 0
 
@@ -232,9 +231,51 @@ final class FakePage: EditorPageDriving {
 
     func handOver() async -> PageHandOver {
         handOvers += 1
-        if let pause { try? await Task.sleep(for: pause) }
+        if let holding {
+            await holding.handOver.wait()
+            holding.handedOver.open()
+        }
         return held
     }
+
+    /// Holds the page's text when the session asks for it, until ``release()``.
+    func hold() {
+        holding = (Gate(), Gate())
+    }
+
+    /// Lets the held text go, and returns once the page has handed it over.
+    func release() async {
+        guard let holding else { return }
+        holding.handOver.open()
+        await holding.handedOver.wait()
+    }
+}
+
+/// A wait that ends only when the test opens it, so an answer comes before or after a time limit by the test's choice
+/// rather than by which of two sleeps wakes first.
+@MainActor
+final class Gate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for continuation in waiting { continuation.resume() }
+        waiting = []
+    }
+}
+
+/// A speed guard's limit: `local` on a developer's Mac, or `ci` on the CI runner, which is several times slower.
+///
+/// The CI workflow sets `CI` for the tests (`TEST_RUNNER_CI`, since `xcodebuild` passes on only variables with that
+/// prefix).
+func speedLimit(_ local: Duration, ci: Duration) -> Duration {
+    ProcessInfo.processInfo.environment["CI"] == nil ? local : ci
 }
 
 /// A folder for rescued text that the test removes afterwards.

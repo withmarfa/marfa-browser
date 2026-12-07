@@ -352,7 +352,8 @@ struct EditorUnkeptTextTests {
         #expect(quit.failures.first?.reason == "It did not finish saving in time.")
     }
 
-    @Test func aFlushThatAnswersAfterTheTimeLimitHasToldThePersonNothing() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func aFlushThatAnswersAfterTheTimeLimitHasToldThePersonNothing() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let unsaved = UnsavedText(timeout: .milliseconds(200))
@@ -360,7 +361,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         let page = FakePage()
-        page.pause = .milliseconds(600)
+        page.hold()
         await editor.start()
         editor.attach(page)
         editor.bodyEdited("Refused text")
@@ -369,9 +370,9 @@ struct EditorUnkeptTextTests {
 
         let quit = await unsaved.flushAll()
         #expect(quit.failures.map(\.reason) == ["It did not finish saving in time."], "The quit never named the file.")
-        // The session's own answer, naming the file, comes after the quit gave up on it.
-        try await Task.sleep(for: .milliseconds(700))
-
+        // The session's own answer, naming the file, comes after the quit gave up on it. Stopping saves behind that
+        // answer's save, so it waits for the answer.
+        await page.release()
         await editor.stop()
         editor.detach(page)
 
@@ -381,7 +382,8 @@ struct EditorUnkeptTextTests {
         #expect(report.failures.first?.reason.contains(file.path) == true)
     }
 
-    @Test func quitAnywayAfterAFlushThatAnsweredLateAcknowledgesNothing() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func quitAnywayAfterAFlushThatAnsweredLateAcknowledgesNothing() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let unsaved = UnsavedText(timeout: .milliseconds(200))
@@ -389,7 +391,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         let page = FakePage()
-        page.pause = .milliseconds(600)
+        page.hold()
         await editor.start()
         editor.attach(page)
         editor.bodyEdited("Refused text")
@@ -397,17 +399,25 @@ struct EditorUnkeptTextTests {
 
         unsaved.quitStarted()
         #expect(await unsaved.flushAll().failures.map(\.reason) == ["It did not finish saving in time."])
-        try await Task.sleep(for: .milliseconds(700))
+        // The answer naming the file lands after the quit gave up on it, before the person goes ahead. A save waits
+        // behind that answer's save.
+        await page.release()
+        await editor.save()
         unsaved.wentAhead()
 
         #expect(editor.hasTextNotKept, "The quit's alert never named the file, so going ahead acknowledged nothing.")
         editor.detach(page)
     }
 
-    @Test func quitAnywayAcknowledgesOnlyWhatThisQuitNamedNotAnEarlierOne() async throws {
+    /// The first quit's flush answers within the app's own patience, and the second quit's answer is held until it ends.
+    ///
+    /// The first answer comes on the main actor, which the tests running beside it can hold for seconds on a slow
+    /// machine, so a shorter limit would race it.
+    @Test(.timeLimit(.minutes(3)))
+    func quitAnywayAcknowledgesOnlyWhatThisQuitNamedNotAnEarlierOne() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
-        let unsaved = UnsavedText(timeout: .milliseconds(200))
+        let unsaved = UnsavedText()
         let document = FakeDocument(item())
         document.answer = .refused(Self.refusal)
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
@@ -421,13 +431,14 @@ struct EditorUnkeptTextTests {
         unsaved.quitStarted()
         #expect(await unsaved.flushAll().failures.first?.reason.contains(file.path) == true, "The first quit names it.")
         unsaved.quitStopped()
-        page.pause = .milliseconds(600)
+        page.hold()
         unsaved.quitStarted()
         #expect(await unsaved.flushAll().failures.map(\.reason) == ["It did not finish saving in time."])
         unsaved.wentAhead()
 
         #expect(editor.hasTextNotKept, "Only the first quit's alert, which the person did not go ahead from, named it.")
-        try await Task.sleep(for: .milliseconds(500))
+        await page.release()
+        await editor.stop()
         editor.detach(page)
     }
 

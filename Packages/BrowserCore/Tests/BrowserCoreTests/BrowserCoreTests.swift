@@ -135,15 +135,19 @@ struct UnsavedTextTests {
         #expect(unsaved.quitStarted(), "After Don't Quit, the next quit starts.")
     }
 
-    @Test func onlyAFailureThatAnsweredInTimeIsToldItReachedTheReport() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func onlyAFailureThatAnsweredInTimeIsToldItReachedTheReport() async throws {
         let unsaved = UnsavedText(timeout: .milliseconds(100))
         let asked = Asked()
+        let late = Gate()
+        let answered = Gate()
         _ = unsaved.register(
             "fast", flush: { .failed(reason: "Refused.") }, reported: { asked.names.append("fast") })
         _ = unsaved.register(
             "late",
             flush: {
-                try? await Task.sleep(for: .milliseconds(300))
+                await late.wait()
+                answered.open()
                 return .failed(reason: "Refused.")
             }, reported: { asked.names.append("late") })
         _ = unsaved.register("kept", flush: { .kept }, reported: { asked.names.append("kept") })
@@ -156,7 +160,8 @@ struct UnsavedTextTests {
                 .init(name: "late", reason: "It did not finish saving in time."),
             ])
         #expect(asked.names == ["fast"])
-        try await Task.sleep(for: .milliseconds(400))
+        late.open()
+        await answered.wait()
         #expect(asked.names == ["fast"], "The late answer never reached the report the person reads.")
     }
 
@@ -218,19 +223,24 @@ struct LettingGoTests {
         #expect(quit.failures.map(\.name) == ["Name"], "A later quit still lists it.")
     }
 
-    @Test func aFieldThatDoesNotAnswerInTimeIsToldAndGoesWhenItsSaveLands() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func aFieldThatDoesNotAnswerInTimeIsToldAndGoesWhenItsSaveLands() async throws {
         let unsaved = UnsavedText(timeout: .milliseconds(50))
         let told = told(unsaved)
+        let save = Gate()
         let field = unsaved.register("Name") {
-            try? await Task.sleep(for: .milliseconds(250))
+            await save.wait()
             return .kept
         }
+        let landed = Gate()
+        unsaved.observe(field, kept: { landed.open() })
 
         await unsaved.letGo(field).value
 
         #expect(told.reports.first?.failures.map(\.reason) == ["It did not finish saving in time."])
         #expect(unsaved.holds(field), "Until the save answers, a quit still asks.")
-        try await Task.sleep(for: .milliseconds(400))
+        save.open()
+        await landed.wait()
         #expect(!unsaved.holds(field), "The save landed after its time, so nothing is left to ask about.")
     }
 
@@ -290,6 +300,25 @@ struct LettingGoTests {
         }
         #expect(await unsaved.withinPatience(slow) == nil)
         slow.cancel()
+    }
+}
+
+/// A wait that ends only when the test opens it, so a save answers before or after a time limit by the test's choice
+/// rather than by which of two sleeps wakes first.
+@MainActor
+private final class Gate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for continuation in waiting { continuation.resume() }
+        waiting = []
     }
 }
 
