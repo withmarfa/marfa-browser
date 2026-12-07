@@ -40,7 +40,7 @@ public struct UnkeptTextReport: Identifiable, Hashable, Sendable {
 /// it, or reads it in a quit's alert and chooses Quit Anyway. Until then it is registered with `UnsavedText` and every
 /// flush fails with it, so a quit or a sign-out asks and lists it.
 ///
-/// A quit takes the report's alert away without reading it (``hideForQuit(_:)``), so the quit's alert can ask instead.
+/// A quit takes the report's alert away without reading it (``hideForQuit(_:in:)``), so the quit's alert can ask instead.
 /// When the quit does not happen, the report shows again.
 @MainActor
 @Observable
@@ -132,12 +132,13 @@ public final class UnkeptTextReports {
         if waiting.isEmpty { pinned = nil }
     }
 
-    /// A quit took away the alert of the report showing, without the person reading it.
+    /// A quit took away the alert of the report showing in `window`, without the person reading it.
     ///
     /// The report stays waiting and registered, so the quit's alert lists it. A call for a report no longer showing,
-    /// such as one a button has just dismissed, does nothing.
-    public func hideForQuit(_ id: UUID) {
-        guard shown?.id == id else { return }
+    /// such as one a button has just dismissed, or from a window that no longer holds the report, such as one whose
+    /// report moved to another window as it closed, does nothing.
+    public func hideForQuit(_ id: UUID, in window: UUID) {
+        guard holder == window, shown?.id == id else { return }
         hiddenByQuit = id
     }
 
@@ -208,7 +209,7 @@ private struct UnkeptTextAlert: ViewModifier {
                 // the report has gone already, and hiding it does nothing.
                 isPresented: Binding(
                     get: { shown != nil },
-                    set: { if !$0, let shown { reports.hideForQuit(shown.id) } }),
+                    set: { if !$0, let shown { reports.hideForQuit(shown.id, in: window) } }),
                 presenting: shown
             ) { report in
                 Button(String(localized: "OK", bundle: .module)) { reports.dismiss(report.id) }
