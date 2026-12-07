@@ -1,6 +1,8 @@
 """Tests for version.py, appcast.py and release_notes.py. Run: python3 -m unittest discover -s Scripts/release"""
 
 import datetime
+import hashlib
+import http.server
 import io
 import os
 import plistlib
@@ -8,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
 from contextlib import redirect_stderr, redirect_stdout
@@ -514,6 +517,90 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(html_text, "<h3>New</h3><ul><li>Add &lt;b&gt; &amp; &quot;quotes&quot;</li></ul>")
 
 
+class PublishedAddressTests(unittest.TestCase):
+    """A disk image's address is made from its bytes, and verify-public.sh asks for exactly that address."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+
+    def image(self, content, name="Example-App-1.2.3.dmg"):
+        path = self.folder / name
+        path.write_bytes(content)
+        return path
+
+    def run_script(self, script, *args, **environment):
+        return subprocess.run(
+            ["bash", str(HERE / script), *map(str, args)], capture_output=True, text=True, env={**os.environ, **environment},
+        )
+
+    def address(self, path):
+        result = self.run_script("address.sh", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def test_the_address_is_the_name_with_the_start_of_the_hash(self):
+        path = self.image(b"disk image")
+        digest = hashlib.sha256(b"disk image").hexdigest()
+        self.assertEqual(self.address(path), f"Example-App-1.2.3-{digest[:16]}.dmg")
+
+    def test_the_same_bytes_keep_their_address_and_a_rebuild_gets_a_new_one(self):
+        first = self.address(self.image(b"first build"))
+        self.assertEqual(self.address(self.image(b"first build")), first)
+        self.assertNotEqual(self.address(self.image(b"stapled again")), first)
+
+    def test_signing_prints_the_address_of_the_bytes_it_signed(self):
+        sign_update = self.folder / "sign_update"
+        sign_update.write_text("#!/usr/bin/env bash\nif [ \"$1\" = --verify ]; then exit 0; fi\necho STUBSIGNATURE==\n")
+        sign_update.chmod(0o755)
+        path = self.image(b"signed bytes")
+        result = self.run_script("sparkle-sign.sh", sign_update, path, SPARKLE_ED_PRIVATE_KEY="a-throwaway-value")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = dict(line.split("=", 1) for line in result.stdout.splitlines())
+        self.assertEqual(lines["signature"], "STUBSIGNATURE==")
+        self.assertEqual(lines["length"], str(len(b"signed bytes")))
+        self.assertEqual(lines["address"], self.address(path))
+        self.assertNotIn("a-throwaway-value", result.stdout + result.stderr)
+
+    def test_the_public_check_asks_for_the_address_it_is_given_with_no_query(self):
+        served = self.image(b"served bytes", "served.dmg")
+        uploaded = self.image(b"served bytes", "uploaded.dmg")
+        ok = self.run_script("verify-public.sh", served.as_uri(), uploaded)
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        self.assertIn(served.as_uri() + " ", ok.stdout)
+        self.assertNotIn("?", ok.stdout)
+
+    def test_the_public_check_fails_when_the_address_serves_an_older_file(self):
+        served = self.image(b"the first build", "served.dmg")
+        uploaded = self.image(b"the second build", "uploaded.dmg")
+        result = self.run_script("verify-public.sh", served.as_uri(), uploaded)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not serve the file that was uploaded", result.stdout)
+
+    def test_a_cache_that_answers_only_a_query_with_the_new_file_does_not_pass_the_check(self):
+        old, new = b"the cached first build", b"the rebuilt second build"
+
+        class Cache(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = new if "?" in self.path else old
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Cache)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        rebuilt = self.image(new, "rebuilt.dmg")
+        result = self.run_script("verify-public.sh", f"http://127.0.0.1:{server.server_port}/Example-App-1.2.3.dmg", rebuilt)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("does not serve the file that was uploaded", result.stdout)
+
+
 class ReleaseWorkflowTests(unittest.TestCase):
     """What release.yml must keep, read as text: no YAML parser is needed for these."""
 
@@ -559,6 +646,20 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("SPARKLE_ED_PUBLIC_KEY: ${{ github.event_name == 'push' && secrets.SPARKLE_ED_PUBLIC_KEY || '' }}", verify)
         fetch = self.text[self.text.index("- name: Fetch the provisioning profile"):self.text.index("- name: Archive\n")]
         self.assertIn("APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}", fetch)
+
+    def test_the_disk_image_is_published_at_the_address_its_bytes_make_and_the_appcast_points_there(self):
+        publish = self.text[self.text.index("\n  publish:"):self.text.index("\n  dry-run-appcast:")]
+        self.assertIn('echo "ADDRESS=$address" >> "$GITHUB_ENV"', publish)
+        upload = publish[publish.index("- name: Upload to the downloads bucket"):]
+        self.assertIn('upload-r2.sh "$dmg" "$ADDRESS" application/x-apple-diskimage "public, max-age=31536000, immutable"', upload)
+        self.assertIn('verify-public.sh "${DOWNLOADS_URL}${ADDRESS}" "$dmg"', upload)
+        self.assertNotIn('"$FILE"', upload)
+        appcast_step = publish[publish.index("- name: Build the appcast"):publish.index("- name: Upload to the downloads bucket")]
+        self.assertIn('--file-name "$ADDRESS"', appcast_step)
+        self.assertNotIn('--file-name "$FILE"', appcast_step)
+        self.assertLess(
+            publish.index("- name: Name the address of the disk image"), publish.index("- name: Create the GitHub release")
+        )
 
 
 if __name__ == "__main__":

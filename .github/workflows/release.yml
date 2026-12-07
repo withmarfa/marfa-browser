@@ -6,7 +6,8 @@ name: Release
 # - `build` signs and notarizes, and holds the Apple identity and the Sparkle key; it has no write access to the
 #   repository and no access to the downloads bucket.
 # - `publish` creates the GitHub release and uploads to the bucket; it holds those, and no Apple identity. The disk
-#   image goes first and the appcast last, so the feed never names a file that is not there yet.
+#   image goes first and the appcast last, so the feed never names a file that is not there yet. The disk image is
+#   published at an address made from its bytes, so a rebuilt tag never reuses an address that a cache holds.
 # - `build` and `publish` run in the `release` environment, which holds every secret and admits only `v*` tags. The values
 #   are validated and never printed.
 # - A manual run makes a dry run: the same steps with ad hoc signing and a throwaway Sparkle key, which skip the export,
@@ -277,6 +278,17 @@ jobs:
           DOWNLOADS_URL: ${{ secrets.DOWNLOADS_URL }}
         run: bash Scripts/release/check-secrets.sh publish
 
+      # The bucket serves a versioned disk image as immutable, so each build has its own address, made from its bytes. The
+      # build job signed these bytes and named that address; the name must still be the one these bytes make.
+      - name: Name the address of the disk image
+        run: |
+          address=$(grep '^address=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
+          if [ "$address" != "$(Scripts/release/address.sh "$RUNNER_TEMP/artifacts/$FILE")" ]; then
+            echo "::error::The disk image is not the file that was signed."
+            exit 1
+          fi
+          echo "ADDRESS=$address" >> "$GITHUB_ENV"
+
       # A rebuilt tag finds its release and replaces the disk image, the title and the notes on it.
       - name: Create the GitHub release
         env:
@@ -303,7 +315,7 @@ jobs:
           signature=$(grep '^signature=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
           length=$(grep '^length=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
           python3 Scripts/release/appcast.py --feed "$RUNNER_TEMP/live.xml" --out "$RUNNER_TEMP/appcast.xml" \
-            --tag "$TAG" --downloads-url "$DOWNLOADS" --app-name "$APP_DISPLAY_NAME" --file-name "$FILE" \
+            --tag "$TAG" --downloads-url "$DOWNLOADS" --app-name "$APP_DISPLAY_NAME" --file-name "$ADDRESS" \
             --signature "$signature" --length "$length" --notes "$RUNNER_TEMP/artifacts/notes.md" --releases-url "$RELEASES"
 
       - name: Upload to the downloads bucket
@@ -315,9 +327,10 @@ jobs:
           DOWNLOADS_URL: ${{ secrets.DOWNLOADS_URL }}
         run: |
           dmg="$RUNNER_TEMP/artifacts/$FILE"
-          # The versioned disk image first, and held to what is served before anything points at it.
-          bash Scripts/release/upload-r2.sh "$dmg" "$FILE" application/x-apple-diskimage "public, max-age=31536000, immutable"
-          bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}${FILE}" "$dmg"
+          # The versioned disk image first, at the address its bytes make, and held to what is served there before
+          # anything points at it. A rebuilt tag has a new address, so a cache of the old file cannot answer for it.
+          bash Scripts/release/upload-r2.sh "$dmg" "$ADDRESS" application/x-apple-diskimage "public, max-age=31536000, immutable"
+          bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}${ADDRESS}" "$dmg"
           # The stable download for a website is a release's alone, and the newest release's: rerunning an old tag
           # rebuilds its own files and leaves the stable one on the newest.
           if [ "$CANDIDATE" != true ]; then
@@ -355,10 +368,11 @@ jobs:
 
       - name: Build the appcast from the fixture feed
         run: |
+          address=$(grep '^address=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
           signature=$(grep '^signature=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
           length=$(grep '^length=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
           python3 Scripts/release/appcast.py --feed Scripts/release/fixtures/feed-existing.xml --out "$RUNNER_TEMP/artifacts/appcast.xml" \
-            --tag "$TAG" --downloads-url https://downloads.example.invalid/app/ --app-name "$APP_DISPLAY_NAME" --file-name "$FILE" \
+            --tag "$TAG" --downloads-url https://downloads.example.invalid/app/ --app-name "$APP_DISPLAY_NAME" --file-name "$address" \
             --signature "$signature" --length "$length" --notes "$RUNNER_TEMP/artifacts/notes.md" \
             --releases-url https://example.invalid/releases
           # The new candidate is first, in the beta channel, with the fixture's two items after it.

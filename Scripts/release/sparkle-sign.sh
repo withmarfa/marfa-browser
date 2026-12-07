@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Signs an update archive for Sparkle and prints what the appcast needs.
 #
-#   sparkle-sign.sh <sign_update> <disk image>   prints `signature=<EdDSA signature>` and `length=<bytes>`
+#   sparkle-sign.sh <sign_update> <disk image>
+#
+# Prints `signature=<EdDSA signature>`, `length=<bytes>` and `address=<the name to publish the disk image under>`, which
+# `address.sh` makes from the same bytes the signature covers.
 #
 # Reads SPARKLE_ED_PRIVATE_KEY, the base64 of the key's 32-byte seed. It goes to sign_update through a file only the
 # runner's user can read, which is removed afterwards.
@@ -20,3 +23,4 @@ signature=$("$sign_update" --ed-key-file "$work/key" -p "$file")
 "$sign_update" --verify --ed-key-file "$work/key" "$file" "$signature" >/dev/null
 echo "signature=$signature"
 echo "length=$(wc -c <"$file" | tr -d ' ')"
+echo "address=$("$(dirname "$0")/address.sh" "$file")"
