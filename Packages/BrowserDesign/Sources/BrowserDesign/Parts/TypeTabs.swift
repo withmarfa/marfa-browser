@@ -167,39 +167,64 @@ public struct FilterToken: View {
 
 /// A list's filters under the types: tokens, a + to add one, and Save as View at the end.
 ///
-/// The row is 40 high with its tokens 6 apart, and 12 below them. Draw it only while filters show.
-public struct FilterRow<Tokens: View>: View {
-    private let onAdd: @MainActor () -> Void
+/// The row is 40 high with its tokens 6 apart, and 12 below them. With no tokens, the + carries the words Add Filter
+/// and there is no Save as View, which shows once a token does. The editor's popover points at the add button. Draw the
+/// row only while filters show.
+public struct FilterRow<Tokens: View, Editor: View>: View {
+    private let hasFilters: Bool
+    private let isEditing: Binding<Bool>
     private let onSave: (@MainActor () -> Void)?
     private let tokens: Tokens
+    private let editor: Editor
 
     /// Creates the row.
     ///
     /// - Parameters:
-    ///   - onAdd: Opens the filter editor.
+    ///   - hasFilters: Whether at least one token is shown.
+    ///   - isEditing: Whether the filter editor shows, from the add button.
     ///   - onSave: Saves the filters as a view. With `nil`, there is no Save as View.
     ///   - tokens: A ``FilterToken`` for each filter.
+    ///   - editor: The filter editor's content.
     public init(
-        onAdd: @escaping @MainActor () -> Void, onSave: (@MainActor () -> Void)? = nil,
-        @ViewBuilder tokens: () -> Tokens
+        hasFilters: Bool, isEditing: Binding<Bool>, onSave: (@MainActor () -> Void)? = nil,
+        @ViewBuilder tokens: () -> Tokens, @ViewBuilder editor: () -> Editor
     ) {
-        self.onAdd = onAdd
+        self.hasFilters = hasFilters
+        self.isEditing = isEditing
         self.onSave = onSave
         self.tokens = tokens()
+        self.editor = editor()
     }
+
+    /// Whether Save as View shows: only once a filter token does.
+    static func showsSave(hasFilters: Bool, canSave: Bool) -> Bool { hasFilters && canSave }
 
     public var body: some View {
         HStack(spacing: Spacing.step6) {
             tokens
-            IconButton(.plus, .addFilter, size: .small, action: onAdd)
+            // The popover sits on a container that stays while the button changes, so the first token does not close it.
+            ZStack { addControl }
+                .popover(isPresented: isEditing, arrowEdge: .bottom) {
+                    editor.frame(width: PartSize.filterEditor)
+                }
             Spacer(minLength: 0)
-            if let onSave {
+            if let onSave, FilterRow.showsSave(hasFilters: hasFilters, canSave: true) {
                 CommandButton(.saveAsView, .plain, isSmall: true, minimumWidth: 0, action: onSave)
             }
         }
         .textStyle(.body)
         .padding(.bottom, Spacing.step12)
         .frame(height: PartSize.filterRow)
+    }
+
+    @ViewBuilder private var addControl: some View {
+        if hasFilters {
+            IconButton(.plus, .addFilter, size: .small) { isEditing.wrappedValue = true }
+        } else {
+            CommandButton(.plain, isSmall: true, minimumWidth: 0, action: { isEditing.wrappedValue = true }) {
+                Label(.addFilter, symbol: .plus)
+            }
+        }
     }
 }
 
@@ -218,16 +243,23 @@ struct TypeTabsGallery: View {
                 TypeTabs(tabs, selection: $shown, filterIsOn: true, onFilter: nothing) {
                     Button(Words.showAll.string, action: nothing)
                 }
-                FilterRow(onAdd: nothing, onSave: nothing) {
+                FilterRow(hasFilters: true, isEditing: .constant(false), onSave: nothing) {
                     FilterToken(label: Text(Words.filterTagged), value: Text(verbatim: "travel"), onRemove: nothing)
                     FilterToken(label: Text(Words.library), onRemove: nothing)
                     FilterToken(
                         label: Text(Words.filterSource), value: Text(verbatim: "Marfa Browser"), onRemove: nothing)
+                } editor: {
+                    EmptyView()
                 }
             }
             .frame(width: 640)
             TypeTabs(tabs, selection: $other, onFilter: nothing)
                 .frame(width: 640)
+            FilterRow(hasFilters: false, isEditing: .constant(false), onSave: nothing) {
+            } editor: {
+                EmptyView()
+            }
+            .frame(width: 640)
             TypeTabs(Array(tabs.prefix(2)), selection: $shown)
                 .frame(width: 640)
         }
