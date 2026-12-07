@@ -1208,6 +1208,17 @@
         }
       }
     },
+    "shell.noServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marfa is not connected, so its Bin cannot be read."
+          }
+        }
+      }
+    },
     "shell.trashInvalid": {
       "extractionState": "manual",
       "localizations": {

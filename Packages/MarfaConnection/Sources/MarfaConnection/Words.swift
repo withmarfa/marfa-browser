@@ -98,6 +98,7 @@ enum Words: String, CaseIterable, Sendable {
     case saveTooLarge = "save.tooLarge"
 
     // MARK: shell
+    case shellNoServer = "shell.noServer"
     case shellTrashInvalid = "shell.trashInvalid"
 
     // MARK: signOut
