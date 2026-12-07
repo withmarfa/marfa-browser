@@ -89,8 +89,8 @@ struct OwnerModelsTests {
 
         #expect(registered == 7)
         #expect(unsaved.count == registered)
-        models.unregisterDrafts()
-        #expect(unsaved.count == 0)
+        await models.unregisterDrafts().value
+        #expect(unsaved.count == 0, "Nothing was typed, so nothing stays.")
     }
 
     @Test func anOpenConnectorPageIsRegisteredAgainWhenYourMarfaReopens() async throws {

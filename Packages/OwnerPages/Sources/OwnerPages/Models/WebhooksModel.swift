@@ -192,7 +192,7 @@ public final class WebhooksModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("Webhook", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves a changed webhook, before the app quits, closes a window or signs out.
     ///

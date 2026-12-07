@@ -35,8 +35,9 @@ extension OwnerContext {
     ///
     /// It does nothing when the app lends no list.
     func register(_ name: String, holder: some OwnerDraftHolding) -> UnsavedText.Registration? {
-        unsaved?.register(name) { [weak holder] in
-            guard let holder, holder.hasUnsavedDraft else { return .nothingToSave }
+        // Held strongly: the draft must outlive its page until it is saved or reported.
+        unsaved?.register(name) {
+            guard holder.hasUnsavedDraft else { return .nothingToSave }
             if let failure = await holder.saveDraft() { return .failed(reason: failure.message(keepingDraft: true)) }
             return .kept
         }
@@ -47,17 +48,36 @@ extension OwnerContext {
 @MainActor
 struct DraftSlot {
     private var registration: UnsavedText.Registration?
+    /// The place given back last, which stays on the list while its draft is neither saved nor read in its report.
+    private var letGo: UnsavedText.Registration?
+    /// Whether the holder registered holds a draft.
+    private var hasDraft: @MainActor () -> Bool = { false }
 
     /// Registers `holder`.
     ///
-    /// Registering again while registered does nothing, so the list never holds it twice.
+    /// Registering again while registered does nothing, so the list never holds it twice. A place given back whose
+    /// draft is still on the list gives way to this one, because the page that shows the draft lists it again.
     mutating func register(_ name: String, holder: some OwnerDraftHolding, in context: OwnerContext) {
         guard registration == nil else { return }
+        if let letGo { context.unsaved?.unregister(letGo) }
+        letGo = nil
         registration = context.register(name, holder: holder)
+        hasDraft = { [weak holder] in holder?.hasUnsavedDraft ?? false }
     }
 
-    mutating func unregister(from context: OwnerContext) {
-        if let registration { context.unsaved?.unregister(registration) }
-        registration = nil
+    /// Gives the place back as the page goes: a draft is saved, or it stays on the list and is reported.
+    ///
+    /// The report carries no text, because a draft may hold a secret, and the draft stays in its model. With no draft,
+    /// the place is given back at once.
+    @discardableResult
+    mutating func unregister(from context: OwnerContext) -> Task<Void, Never>? {
+        guard let registration, let unsaved = context.unsaved else { return nil }
+        self.registration = nil
+        guard hasDraft() else {
+            unsaved.unregister(registration)
+            return nil
+        }
+        letGo = registration
+        return unsaved.letGo(registration)
     }
 }

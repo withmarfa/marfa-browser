@@ -149,7 +149,7 @@ public final class KeysModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("New key", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// A key is never made behind the owner's back, since its value would show to no one: before the app quits this
     /// answers that the key is not made, so the owner makes it or lets it go.

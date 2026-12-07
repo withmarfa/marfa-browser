@@ -163,7 +163,7 @@ public final class ConnectorModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("Connector \(plugin)", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves the settings and the mapping the owner changed, before the app quits, closes a window or signs out.
     public func saveDraft() async -> OwnerFailure? {

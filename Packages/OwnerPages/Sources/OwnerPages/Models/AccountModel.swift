@@ -97,7 +97,7 @@ public final class AccountModel: OwnerDraftHolding {
     /// Keeps the drafts safe: the app saves them before it quits.
     public func registerDrafts() { slot.register("Account", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves what the owner changed in the name, username and email.
     ///
