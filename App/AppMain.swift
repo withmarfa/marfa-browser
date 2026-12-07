@@ -33,7 +33,8 @@ struct AppMain: App {
                         .disabled(!updater.canCheckForUpdates)
                 }
             }
-            CommandGroup(after: .newItem) {
+            // After Close: the shell replaces the new-item group, so a command placed after it would not show.
+            CommandGroup(after: .saveItem) {
                 Button("Close Marfa") { Task { await root.disconnect() } }
                     .disabled(root.connection == nil)
             }
