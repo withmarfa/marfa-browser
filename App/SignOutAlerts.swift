@@ -20,10 +20,10 @@ enum SignOutAlerts {
     }
 
     /// Shows `notice` in an alert of its own.
-    static func tell(_ notice: String) {
+    static func tell(_ notice: SignOutPrompt.Notice) {
         let alert = NSAlert()
-        alert.messageText = SignOutPrompt.noticeTitle
-        alert.informativeText = notice
+        alert.messageText = notice.title
+        alert.informativeText = notice.message
         alert.addButton(withTitle: "OK")
         _ = alert.runModal()
     }

@@ -103,7 +103,9 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: signOut
     case signOutCopyClosed = "signOut.copyClosed"
     case signOutNoticeTitle = "signOut.noticeTitle"
+    case signOutReachedTitle = "signOut.reachedTitle"
     case signOutUnsentChanged = "signOut.unsentChanged"
+    case signOutUntitled = "signOut.untitled"
     case signOutWindowClosed = "signOut.windowClosed"
 
     // MARK: store
@@ -128,7 +130,8 @@ extension Words {
         "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
         "permission.notAllowed", "save.blockedGrant",
         "save.notHereYet", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
-        "save.tooLargeBy", "signOut.failureLine", "signOut.stillSignedIn", "signOut.textNotKept",
+        "save.tooLargeBy", "signOut.failureLine", "signOut.reachedMany", "signOut.reachedOne",
+        "signOut.stillSignedIn", "signOut.textNotKept",
     ]
 
     static func addressPlainHTTP(_ origin: String) -> String {
@@ -360,6 +363,29 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "signOut.failureLine", defaultValue: "\(name): \(reason)", bundle: bundle))
+    }
+
+    /// Names the discarded items that had already reached the Marfa, an untitled one as Untitled.
+    static func signOutReached(_ titles: [String]) -> String {
+        let names = titles.map { title in
+            let untitled = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return "\u{201C}\(untitled ? Words.signOutUntitled.string : title)\u{201D}"
+        }
+        let listed = names.formatted(.list(type: .and))
+        if names.count == 1 {
+            return String(
+                localized: LocalizedStringResource(
+                    "signOut.reachedOne",
+                    defaultValue:
+                        "\(listed) had already reached your Marfa, so Discard Changes did not remove it. If you do not want it, delete it in your Marfa.",
+                    bundle: bundle))
+        }
+        return String(
+            localized: LocalizedStringResource(
+                "signOut.reachedMany",
+                defaultValue:
+                    "\(listed) had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa.",
+                bundle: bundle))
     }
 
     static func signOutStillSignedIn(_ why: String) -> String {
