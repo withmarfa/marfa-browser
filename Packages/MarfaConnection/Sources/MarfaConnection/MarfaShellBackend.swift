@@ -15,7 +15,7 @@ protocol ServerItems {
     func trash(_ plan: DeletePlan) async throws
     /// The version the server holds each of `ids` in the Bin at, with no entry for one it does not hold there.
     ///
-    /// The server answers for the items named, so the Bin is not paged through, and whatever the copy holds or lags.
+    /// The server answers for the items named, so the Bin is not paged through and a copy that lags does not matter.
     func binVersions(of ids: [String]) async throws -> [String: Int64]
 }
 
