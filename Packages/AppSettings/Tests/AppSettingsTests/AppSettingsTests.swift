@@ -62,7 +62,8 @@ struct ScratchDefaults {
 
 @MainActor
 struct EditorSampleTests {
-    @Test func theStandardWidthIsTheDesignsReadingColumn() {
+    @Test func eachWidthIsOneOfTheDesignsPageWidths() {
+        #expect(EditorPageWidth.narrow.points == PageWidth.narrow.rawValue)
         #expect(EditorPageWidth.standard.points == PageWidth.reading.rawValue)
         #expect(EditorPageWidth.wide.points == PageWidth.sound.rawValue)
         let widths = EditorPageWidth.allCases.map(\.points)
