@@ -1,3 +1,4 @@
+import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
@@ -198,7 +199,7 @@ private struct Swatch: View {
             if let color = choice.color {
                 color
             } else {
-                Rectangle().fill(.tint)
+                Color(nsColor: .controlAccentColor)
             }
         case .wheel:
             AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .pink, .red], center: .center)
@@ -236,7 +237,8 @@ private struct SchemeTile: View {
         .frame(width: Metrics.schemeTile.width, height: Metrics.schemeTile.height)
         .clipShape(.rect(cornerRadius: Radius.row))
         .overlay {
-            RoundedRectangle(cornerRadius: Radius.row).strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
+            RoundedRectangle(cornerRadius: Radius.row)
+                .strokeBorder(DesignColor.lineStrong, lineWidth: Spacing.hairline)
         }
         .accessibilityHidden(true)
     }

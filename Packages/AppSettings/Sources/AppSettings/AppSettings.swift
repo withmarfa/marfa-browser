@@ -100,7 +100,7 @@ public struct AppSettingsView: View {
     }
 }
 
-/// Dims the window's minimise and zoom buttons: the settings window has one size and stays where it is.
+/// Dims the window's minimise and zoom buttons: the settings window has one size.
 private struct FixedWindow: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { Chrome() }
     func updateNSView(_ view: NSView, context: Context) {}

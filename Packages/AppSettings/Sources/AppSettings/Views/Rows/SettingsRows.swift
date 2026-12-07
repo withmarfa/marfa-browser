@@ -172,6 +172,7 @@ struct SettingsPopUp<Value: Hashable, Choices: View>: View {
         Picker(title, selection: $selection, content: choices)
             .labelsHidden()
             .pickerStyle(.menu)
+            .buttonSizing(.flexible)
             .frame(width: ControlWidth.choice)
     }
 }
