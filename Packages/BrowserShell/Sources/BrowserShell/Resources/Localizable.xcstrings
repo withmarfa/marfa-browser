@@ -562,13 +562,13 @@
         }
       }
     },
-    "It keeps these filters, the sort and the columns. Every app signed in to your Marfa sees it." : {
+    "It keeps these filters and the sort. Every app signed in to your Marfa sees it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It keeps these filters, the sort and the columns. Every app signed in to your Marfa sees it."
+            "value" : "It keeps these filters and the sort. Every app signed in to your Marfa sees it."
           }
         }
       }
@@ -650,13 +650,13 @@
         }
       }
     },
-    "Marfa saves the page as a bookmark, with a copy of the page." : {
+    "Marfa saves the address as a bookmark." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marfa saves the page as a bookmark, with a copy of the page."
+            "value" : "Marfa saves the address as a bookmark."
           }
         }
       }
@@ -2179,13 +2179,13 @@
         }
       }
     },
-    "Properties the new type has keep their values. The others stay in the item’s versions." : {
+    "The item keeps its properties, including any the new type doesn’t have." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Properties the new type has keep their values. The others stay in the item’s versions."
+            "value" : "The item keeps its properties, including any the new type doesn’t have."
           }
         }
       }

@@ -72,11 +72,11 @@ enum Words {
     static var addWebAddress: String { String(localized: "Add Web Address", bundle: .module) }
     static var saveAsViewMessage: String {
         String(
-            localized: "It keeps these filters, the sort and the columns. Every app signed in to your Marfa sees it.",
+            localized: "It keeps these filters and the sort. Every app signed in to your Marfa sees it.",
             bundle: .module)
     }
     static var addWebAddressMessage: String {
-        String(localized: "Marfa saves the page as a bookmark, with a copy of the page.", bundle: .module)
+        String(localized: "Marfa saves the address as a bookmark.", bundle: .module)
     }
     static var notAWebAddress: String {
         String(localized: "This isn’t a web address. It starts with http:// or https://.", bundle: .module)
@@ -85,7 +85,7 @@ enum Words {
     static var type: String { String(localized: "Type", bundle: .module) }
     static var changeTypeMessage: String {
         String(
-            localized: "Properties the new type has keep their values. The others stay in the item’s versions.",
+            localized: "The item keeps its properties, including any the new type doesn’t have.",
             bundle: .module)
     }
     static var nothingToSaveAsView: String {
