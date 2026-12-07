@@ -2201,17 +2201,6 @@
         }
       }
     },
-    "No collection is open." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No collection is open."
-          }
-        }
-      }
-    },
     "View deleted." : {
       "extractionState" : "manual",
       "localizations" : {

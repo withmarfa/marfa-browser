@@ -91,7 +91,6 @@ enum Words {
     static var nothingToSaveAsView: String {
         String(localized: "This page can’t be saved as a view.", bundle: .module)
     }
-    static var nothingToRename: String { String(localized: "No collection is open.", bundle: .module) }
     static var viewDeleted: String { String(localized: "View deleted.", bundle: .module) }
     static func required(_ field: String) -> String { String(localized: "\(field) (required)", bundle: .module) }
     static func fieldNeeded(_ field: String) -> String { String(localized: "\(field) is needed.", bundle: .module) }
