@@ -19,6 +19,8 @@ private final class FakeAccount: AccountControl {
     var exportFailure: String?
     /// While set, an export waits until the test opens the gate or the export is cancelled.
     var holdsExports = false
+    /// While set, a refresh waits until the test lets it go.
+    var holdsRefreshes = false
 
     private(set) var refreshed = 0
     private(set) var cleared = 0
@@ -26,8 +28,19 @@ private final class FakeAccount: AccountControl {
     private(set) var exportedTo: [URL] = []
     private(set) var exportsCancelled = 0
     private var gate: CheckedContinuation<Void, Never>?
+    private var heldRefreshes: [CheckedContinuation<Void, Never>] = []
 
-    func refresh() async { refreshed += 1 }
+    func refresh() async {
+        refreshed += 1
+        if holdsRefreshes { await withCheckedContinuation { heldRefreshes.append($0) } }
+    }
+
+    var refreshesHeld: Int { heldRefreshes.count }
+
+    func releaseFirstRefresh() {
+        guard !heldRefreshes.isEmpty else { return }
+        heldRefreshes.removeFirst().resume()
+    }
 
     func measureFiles() async throws(AccountFailure) -> FileSizes {
         if let measureFailure { throw AccountFailure(reason: measureFailure) }
@@ -152,6 +165,25 @@ struct AccountFilesTests {
         #expect(model.sizes == .unmeasured)
         #expect(!model.isMeasuring, "A copy that has not measured is not shown measuring for ever.")
         #expect(!model.isRefreshing)
+    }
+
+    @Test func aRefreshThatEndsWhileAnotherRunsLeavesTheSpinnerOn() async {
+        let fake = FakeAccount()
+        fake.holdsRefreshes = true
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        let first = Task { await model.refresh() }
+        #expect(await eventually { fake.refreshesHeld == 1 })
+        let second = Task { await model.refresh() }
+        #expect(await eventually { fake.refreshesHeld == 2 })
+
+        fake.releaseFirstRefresh()
+        await first.value
+        #expect(model.isRefreshing, "The first refresh to end cleared the spinner of the one still running.")
+
+        fake.releaseFirstRefresh()
+        await second.value
+        #expect(!model.isRefreshing)
+        #expect(!model.isMeasuring)
     }
 
     @Test func theSizesAreMeasuredAgainWhenTheFillEnds() async {
@@ -525,6 +557,31 @@ struct AccountScheduleTests {
 
         #expect(!model.folderMissing)
         #expect(fake.exportedTo.count == 1)
+    }
+
+    @Test func aFolderThatMovedIsFoundAndItsBookmarkIsRenewedWithItsScope() throws {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let folder = try folder()
+        let moved = folder.deletingLastPathComponent().appending(path: "Moved \(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: moved)
+        }
+        let bookmark = try #require(AccountModel.bookmark(for: folder))
+        try FileManager.default.moveItem(at: folder, to: moved)
+        scratch.defaults.set(bookmark, forKey: "settings.account.exportFolder")
+
+        let model = AccountModel(control: FakeAccount(), defaults: scratch.defaults)
+
+        #expect(model.folder?.standardizedFileURL.path == moved.standardizedFileURL.path)
+        let renewed = try #require(scratch.defaults.data(forKey: "settings.account.exportFolder"))
+        #expect(renewed != bookmark, "The bookmark of a folder that moved was not renewed.")
+        var stale = false
+        let resolved = try URL(
+            resolvingBookmarkData: renewed, options: .withSecurityScope, bookmarkDataIsStale: &stale)
+        #expect(resolved.standardizedFileURL.path == moved.standardizedFileURL.path)
+        #expect(!stale)
     }
 
     @Test func aFolderBookmarkComesBackAsTheSameFolder() throws {

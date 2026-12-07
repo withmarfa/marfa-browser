@@ -40,9 +40,9 @@ public final class AccountModel {
     /// The bytes of the files kept on this Mac, each `nil` until measured.
     public private(set) var sizes: FileSizes = .unmeasured
     /// Whether the files are being measured.
-    public private(set) var isMeasuring = false
+    public var isMeasuring: Bool { measuring > 0 }
     /// Whether the Marfa is being asked what only it can say, such as what a key holds.
-    public private(set) var isRefreshing = false
+    public var isRefreshing: Bool { refreshing > 0 }
     /// Why the sizes or the last Clear failed, until the next try.
     public private(set) var filesProblem: String?
     public private(set) var isClearing = false
@@ -65,6 +65,10 @@ public final class AccountModel {
     public private(set) var isAllowing = false
     /// Why the last Allow More failed, until the next try.
     public private(set) var allowProblem: String?
+
+    /// The refreshes and measures under way, which can overlap when the account changes during one.
+    private var refreshing = 0
+    private var measuring = 0
 
     @ObservationIgnored private let control: any AccountControl
     @ObservationIgnored private let defaults: UserDefaults
@@ -112,9 +116,9 @@ public final class AccountModel {
     /// Asks the Marfa what only it knows, then measures the files.
     public func refresh() async {
         refreshFolder()
-        isRefreshing = true
+        refreshing += 1
         await control.refresh()
-        isRefreshing = false
+        refreshing -= 1
         await measure()
     }
 
@@ -134,8 +138,8 @@ public final class AccountModel {
             sizes = .unmeasured
             return
         }
-        isMeasuring = true
-        defer { isMeasuring = false }
+        measuring += 1
+        defer { measuring -= 1 }
         do {
             sizes = try await control.measureFiles()
             filesProblem = nil
@@ -339,12 +343,23 @@ public final class AccountModel {
 
     /// Finds the chosen folder from its bookmark, and keeps a fresh bookmark when the folder moved.
     ///
-    /// The chosen time stays either way: a folder that can't be found shows as a problem until it can.
+    /// The chosen time stays either way: a folder that can't be found shows as a problem until it can. A fresh
+    /// bookmark replaces the old one only when it keeps the security scope, so a sandboxed build can still reach the
+    /// folder after the next launch.
     private func refreshFolder() {
         var stale = false
         let found = defaults.data(forKey: Key.folder).flatMap { Self.resolve($0, isStale: &stale) }
         if found != folder { folder = found }
-        if stale, let found, let renewed = Self.bookmark(for: found) { defaults.set(renewed, forKey: Key.folder) }
+        if stale, let found, let renewed = Self.renewedBookmark(for: found) {
+            defaults.set(renewed, forKey: Key.folder)
+        }
+    }
+
+    /// A security-scoped bookmark for a folder resolved from a stale one, made while the folder is reachable.
+    static func renewedBookmark(for folder: URL) -> Data? {
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+        return try? folder.bookmarkData(options: .withSecurityScope)
     }
 
     // MARK: Sign-in
