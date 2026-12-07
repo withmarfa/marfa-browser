@@ -13,7 +13,7 @@ struct AppMain: App {
     @State private var root = AppRoot()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: BrowserWindows.sceneID) {
             ContentView(root: root)
                 .appearance(of: root.preferences)
                 .onAppear {

@@ -26,6 +26,8 @@ final class FakeRegistrar: HotKeyRegistering {
     private(set) var resumeCount = 0
     /// Shortcuts another app takes while the registrar is suspended.
     var takenWhileSuspended: Set<CommandShortcut> = []
+    /// What the Mac answers for a shortcut another app took while suspended.
+    var refusalWhileSuspended: HotKeyRefusal = .heldByAnotherApp
 
     var isSuspended: Bool { suspendCount > resumeCount }
     var heldShortcuts: [CommandShortcut] { held.values.map(\.shortcut) }
@@ -40,12 +42,12 @@ final class FakeRegistrar: HotKeyRegistering {
         held = [:]
     }
 
-    func resume() -> [HotKeyToken] {
+    func resume() -> [HotKeyToken: HotKeyRefusal] {
         resumeCount += 1
-        var lost: [HotKeyToken] = []
+        var lost: [HotKeyToken: HotKeyRefusal] = [:]
         for (token, entry) in suspended {
             if takenWhileSuspended.contains(entry.shortcut) {
-                lost.append(token)
+                lost[token] = refusalWhileSuspended
             } else {
                 held[token] = entry
             }
@@ -560,6 +562,82 @@ struct AnywhereShortcutTests {
         #expect(second.shortcut(for: .showApp) == hotKey)
     }
 
+    @Test func aChoiceLostOnResumeKeepsTheMacsRealReasonAndIsAskedForAtTheNextResume() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        anywhere.activate()
+        anywhere.set(hotKey, for: .showApp)
+        anywhere.suspend()
+        registrar.takenWhileSuspended = [hotKey]
+        registrar.refusalWhileSuspended = .unavailable
+        anywhere.resume()
+        #expect(anywhere.shortcut(for: .showApp) == nil)
+        #expect(anywhere.refusals[.showApp] == .unavailable)
+        #expect(anywhere.choice(for: .showApp) == hotKey)
+        // Still held by another app at the next resume, so it stays refused and kept.
+        registrar.refused[hotKey] = .heldByAnotherApp
+        anywhere.suspend()
+        anywhere.resume()
+        #expect(anywhere.refusals[.showApp] == .heldByAnotherApp)
+        // Let go by then: the next resume gives it back and clears the line.
+        registrar.refused[hotKey] = nil
+        registrar.takenWhileSuspended = []
+        anywhere.suspend()
+        anywhere.resume()
+        #expect(anywhere.shortcut(for: .showApp) == hotKey)
+        #expect(anywhere.refusals[.showApp] == nil)
+        #expect(registrar.heldShortcuts == [hotKey])
+    }
+
+    @Test func aChoiceRefusedAtLaunchIsAskedForAgainOnResume() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        make(scratch, FakeRegistrar()).set(hotKey, for: .showApp)
+        let registrar = FakeRegistrar()
+        registrar.refused[hotKey] = .heldByAnotherApp
+        let anywhere = make(scratch, registrar)
+        anywhere.activate()
+        #expect(anywhere.refusals[.showApp] == .heldByAnotherApp)
+        registrar.refused[hotKey] = nil
+        anywhere.suspend()
+        anywhere.resume()
+        #expect(anywhere.shortcut(for: .showApp) == hotKey)
+        #expect(anywhere.refusals[.showApp] == nil)
+    }
+
+    @Test func aChoiceSkippedForACommandIsRegisteredWhenTheCommandLetsGo() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let key = CommandShortcut("n")
+        make(scratch, FakeRegistrar()).set(key, for: .showApp)
+        let registrar = FakeRegistrar()
+        let store = makeStore(scratch, registrar: registrar)
+        store.activateAnywhere()
+        #expect(store.anywhere.shortcut(for: .showApp) == nil)
+        #expect(store.anywhere.refusals[.showApp] == .heldByACommand)
+        #expect(registrar.held.isEmpty)
+        store.set(CommandShortcut("j"), for: newItem)
+        #expect(store.anywhere.shortcut(for: .showApp) == key)
+        #expect(store.anywhere.refusals[.showApp] == nil)
+        #expect(registrar.heldShortcuts == [key])
+    }
+
+    @Test func retryingWaitsWhileAFieldRecordsAndForTheStart() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        make(scratch, FakeRegistrar()).set(hotKey, for: .showApp)
+        let registrar = FakeRegistrar()
+        let store = makeStore(scratch, registrar: registrar)
+        store.set(CommandShortcut("j"), for: newItem)
+        #expect(registrar.held.isEmpty)
+        store.activateAnywhere()
+        store.anywhere.suspend()
+        store.set(CommandShortcut("k"), for: newItem)
+        #expect(registrar.heldShortcuts.isEmpty)
+    }
+
     @Test func restoringDefaultsTakesEveryShortcutBack() {
         let scratch = ScratchDefaults()
         defer { scratch.remove() }
@@ -689,6 +767,26 @@ struct AnywhereRecordingTests {
         #expect(recording.store.shortcut(for: .anywhere(.showApp)) == nil)
         #expect(recording.store.shortcut(for: .anywhere(.searchItems)) == hotKey)
         #expect(registrar.heldShortcuts == [hotKey])
+    }
+
+    @Test func replacingFromAnActionWhoseChoiceWasRefusedAtLaunchKeepsItWhenTheMacRefusesTheNewHolder() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        make(scratch, FakeRegistrar()).store.anywhere.set(hotKey, for: .showApp)
+        let registrar = FakeRegistrar()
+        registrar.refused[hotKey] = .heldByAnotherApp
+        let recording = make(scratch, registrar)
+        recording.store.activateAnywhere()
+        #expect(recording.store.anywhere.refusals[.showApp] == .heldByAnotherApp)
+        let refusal = recording.store.replace(hotKey, on: .anywhere(.searchItems), takingFrom: .anywhere(.showApp))
+        #expect(refusal == .heldByAnotherApp)
+        #expect(recording.store.anywhere.choice(for: .showApp) == hotKey)
+        #expect(recording.store.anywhere.choice(for: .searchItems) == nil)
+        // The choice is still stored for the next launch.
+        let next = FakeRegistrar()
+        let again = makeStore(scratch, registrar: next)
+        again.activateAnywhere()
+        #expect(again.anywhere.shortcut(for: .showApp) == hotKey)
     }
 
     @Test func clearingAnActionTakesItsShortcutBack() {

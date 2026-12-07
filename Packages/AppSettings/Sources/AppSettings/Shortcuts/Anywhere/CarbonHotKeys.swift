@@ -63,16 +63,15 @@ public final class CarbonHotKeys: HotKeyRegistering {
         references = [:]
     }
 
-    public func resume() -> [HotKeyToken] {
-        var lost: [HotKeyToken] = []
+    public func resume() -> [HotKeyToken: HotKeyRefusal] {
+        var lost: [HotKeyToken: HotKeyRefusal] = [:]
         for (id, registration) in registrations where references[id] == nil {
-            if let reference = try? Self.registerWithMac(
-                code: registration.code, modifiers: registration.modifiers, id: id)
-            {
-                references[id] = reference
-            } else {
+            do {
+                references[id] = try Self.registerWithMac(
+                    code: registration.code, modifiers: registration.modifiers, id: id)
+            } catch {
                 registrations[id] = nil
-                lost.append(HotKeyToken(id))
+                lost[HotKeyToken(id)] = error
             }
         }
         return lost

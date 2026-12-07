@@ -12,38 +12,36 @@ extension AppRoot {
     private func perform(_ action: AnywhereShortcut) {
         switch action {
         case .showApp:
-            ShownWindow.bringForward()
+            ShownWindow.bringForward(browserWindows)
         case .searchItems:
-            ShownWindow.bringForward()
+            ShownWindow.bringForward(browserWindows)
             navigation.go(to: .search(""))
         }
     }
 }
 
-/// Brings the app's window in front of the app the person is in.
+/// Brings the app's browser window in front of the app the person is in.
 @MainActor
 private enum ShownWindow {
-    /// Brings the window forward, making one when the app has none.
+    /// Brings the browser window forward, opening one when there is none, even when only Settings or an item window is
+    /// open.
     ///
     /// `NSApp.activate()` is only a request, which the system grants when the app in front has yielded to this one, and
     /// no other app will have. The system's own request to open the app, the one a Dock click makes, is not subject to
-    /// that, and it also makes a window when the app has none.
-    static func bringForward() {
-        if let window = NSApp.orderedWindows.first(where: isBrowserWindow)
-            ?? NSApp.windows.first(where: isBrowserWindow)
-        {
+    /// that. It makes a window only when none is visible, so it is asked for only when another window is, and a new
+    /// browser window is opened by the scene's own action.
+    static func bringForward(_ windows: BrowserWindows) {
+        if let window = windows.window(ordered: NSApp.orderedWindows) {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
+        } else {
+            windows.open()
         }
         NSApp.activate()
+        guard NSApp.windows.contains(where: \.isVisible) else { return }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         configuration.addsToRecentItems = false
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
-    }
-
-    /// A window of the browser, not the settings window or a panel.
-    private static func isBrowserWindow(_ window: NSWindow) -> Bool {
-        window.canBecomeMain && !(window is NSPanel) && window.identifier?.rawValue.contains("Settings") != true
     }
 }

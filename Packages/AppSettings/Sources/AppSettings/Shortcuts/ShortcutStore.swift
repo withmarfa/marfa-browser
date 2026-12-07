@@ -173,6 +173,7 @@ public final class ShortcutStore {
             overrides[command.id] = .some(shortcut)
         }
         save()
+        anywhere.retryChoices()
     }
 
     /// Gives `shortcut` to `command` and takes it from the command that holds it, which is left with none.
@@ -186,11 +187,27 @@ public final class ShortcutStore {
     /// When the Mac refuses it for an action that works in any app, the holder gets its shortcut back.
     @discardableResult
     func replace(_ shortcut: CommandShortcut, on slot: Slot, takingFrom holder: Slot) -> HotKeyRefusal? {
-        let before = self.shortcut(for: holder)
+        let before = choice(of: holder)
         assign(nil, to: holder)
         let refusal = assign(shortcut, to: slot)
-        if refusal != nil { assign(before, to: holder) }
+        if refusal != nil { restore(before, to: holder) }
         return refusal
+    }
+
+    /// What a slot's holder had chosen, even when the Mac did not accept it at launch.
+    private func choice(of slot: Slot) -> CommandShortcut? {
+        switch slot {
+        case .command(let command): shortcut(for: command)
+        case .anywhere(let action): anywhere.choice(for: action)
+        }
+    }
+
+    /// Gives a slot back what it had, keeping an action's choice that the Mac refuses.
+    private func restore(_ shortcut: CommandShortcut?, to slot: Slot) {
+        switch slot {
+        case .command(let command): set(shortcut, for: command)
+        case .anywhere(let action): anywhere.restore(shortcut, for: action)
+        }
     }
 
     /// Gives a slot this shortcut, or none, and says why the Mac refused it for an action that works in any app.
@@ -209,8 +226,9 @@ public final class ShortcutStore {
     ///
     /// An action whose choice a command now holds is left out and says so in its row.
     public func activateAnywhere() {
-        anywhere.activate { shortcut in
-            catalog.commands.contains { self.shortcut(for: $0) == shortcut }
+        anywhere.activate { [weak self] shortcut in
+            guard let self else { return false }
+            return catalog.commands.contains { self.shortcut(for: $0) == shortcut }
         }
     }
 

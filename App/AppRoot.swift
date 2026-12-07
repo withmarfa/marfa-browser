@@ -37,6 +37,8 @@ final class AppRoot {
     /// window or signs out.
     let unsavedText = UnsavedText()
     let navigation = NavigationHub()
+    /// The browser windows that are open, and how to open one.
+    let browserWindows = BrowserWindows()
     let preferences: AppPreferences
     /// Every command of the app: the foundation's and each package's.
     let commands = CommandCatalog(
