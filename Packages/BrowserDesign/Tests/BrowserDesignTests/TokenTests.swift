@@ -35,6 +35,15 @@ import Testing
         #expect(ShadowToken.tip.ringColor(in: .dark) == Color.black.opacity(0.2))
     }
 
+    @Test func aPartMovesEightTowardItsEdgeUnlessReduceMotionIsOn() {
+        #expect(Motion.offset(from: .bottom, reduceMotion: false) == CGSize(width: 0, height: 8))
+        #expect(Motion.offset(from: .top, reduceMotion: false) == CGSize(width: 0, height: -8))
+        #expect(Motion.offset(from: .trailing, reduceMotion: false) == CGSize(width: 8, height: 0))
+        for edge in Edge.allCases {
+            #expect(Motion.offset(from: edge, reduceMotion: true) == .zero)
+        }
+    }
+
     private func resolved(_ color: NSColor, in appearance: NSAppearance.Name) -> NSColor? {
         var result: NSColor?
         NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
