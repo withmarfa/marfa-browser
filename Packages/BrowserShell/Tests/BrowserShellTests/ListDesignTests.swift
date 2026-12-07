@@ -277,7 +277,8 @@ struct TimeOfDayTests {
     @Test func theTimeOfDayIsTwentyFourHour() {
         let calendar = Calendar(identifier: .gregorian)
         let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 15, minute: 7)) ?? .now
-        #expect(ShellDates.timeOfDay(date, calendar: calendar) == "15:07")
+        #expect(ShellDates.timeOfDay(date, calendar: calendar, locale: Locale(identifier: "en_GB")) == "15:07")
+        #expect(ShellDates.timeOfDay(date, calendar: calendar, locale: Locale(identifier: "en_US")) == "3:07\u{202F}PM")
     }
 }
 

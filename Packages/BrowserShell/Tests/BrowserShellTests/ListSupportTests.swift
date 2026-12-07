@@ -299,21 +299,32 @@ struct ShellDatesTests {
         return formatter.date(from: text)!
     }
 
+    private let british = Locale(identifier: "en_GB")
+
+    @Test func datesFollowTheRegion() {
+        let now = date("2026-12-06T18:00:00Z")
+        let american = Locale(identifier: "en_US")
+        let german = Locale(identifier: "de_DE")
+        #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar, locale: american) == "2:05\u{202F}PM")
+        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar, locale: american) == "Mar 2")
+        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar, locale: german) == "2. März")
+    }
+
     @Test func todayShowsTheTimeOn24Hours() {
         let now = date("2026-12-06T18:00:00Z")
-        #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar) == "14:05")
+        #expect(ShellDates.when(date("2026-12-06T14:05:00Z"), now: now, calendar: calendar, locale: british) == "14:05")
     }
 
     @Test func theBinNamesTodayAndGivesTheDateForOtherDays() {
         let now = date("2026-12-06T18:00:00Z")
-        #expect(ShellDates.deleted(date("2026-12-06T08:02:00Z"), now: now, calendar: calendar) == "Today, 08:02")
-        #expect(ShellDates.deleted(date("2026-11-28T08:02:00Z"), now: now, calendar: calendar) == "28 Nov")
+        #expect(ShellDates.deleted(date("2026-12-06T08:02:00Z"), now: now, calendar: calendar, locale: british) == "Today, 08:02")
+        #expect(ShellDates.deleted(date("2026-11-28T08:02:00Z"), now: now, calendar: calendar, locale: british) == "28 Nov")
     }
 
     @Test func yesterdayThisYearAndEarlierEachReadDifferently() {
         let now = date("2026-12-06T18:00:00Z")
-        #expect(ShellDates.when(date("2026-12-05T09:00:00Z"), now: now, calendar: calendar) == "Yesterday")
-        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar) == "2 Mar")
-        #expect(ShellDates.when(date("2025-03-02T09:00:00Z"), now: now, calendar: calendar) == "2 Mar 2025")
+        #expect(ShellDates.when(date("2026-12-05T09:00:00Z"), now: now, calendar: calendar, locale: british) == "Yesterday")
+        #expect(ShellDates.when(date("2026-03-02T09:00:00Z"), now: now, calendar: calendar, locale: british) == "2 Mar")
+        #expect(ShellDates.when(date("2025-03-02T09:00:00Z"), now: now, calendar: calendar, locale: british) == "2 Mar 2025")
     }
 }
