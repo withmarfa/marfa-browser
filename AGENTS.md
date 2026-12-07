@@ -97,8 +97,9 @@ These protect a person's text. Every change is held to them.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
-  reports, and never write a second path to the server. Every write the app makes is sent through `CopyKeeping` in
-  `MarfaConnection`, and `Scripts/lint.sh` fails on a `drain()` anywhere else.
+  reports, and never write a second path to the server. Every write the app makes goes through `CopyKeeping` in
+  `MarfaConnection`, which the package's `CopyDriver` answers, and `Scripts/lint.sh` fails on a `drain()` or `hydrate()`
+  in the app's own code.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 

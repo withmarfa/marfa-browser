@@ -13,21 +13,30 @@ private let instance = "0b8a1c2e-5d3f-4a6b-9c7d-1e2f3a4b5c6d"
 
 @MainActor
 struct SignOutTests {
-    private func open(
-        _ fake: FakeCopy, keeper: RecordingKeeper = RecordingKeeper(), batches: [[String]] = []
-    ) async -> Connection {
+    private func open(_ fake: FakeCopy) async -> Connection {
+        await open { _ in fake.copy }
+    }
+
+    private func open(_ copy: @escaping @Sendable (URL) async throws -> WorkingCopy) async -> Connection {
         let services = Connection.Services(
             describe: { _ in
                 InstanceDescription(
                     name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
             },
-            openCopy: { _, _ in fake.copy }, keeper: { _ in keeper },
-            queue: { BatchQueue(inner: $0.queue, batches: batches) })
+            openCopy: { store, _ in try await copy(store) })
         let stores = StoreLocation(
             root: FileManager.default.temporaryDirectory.appending(path: "signout-tests-\(UUID().uuidString)"))
         let connection = Connection(address: address, method: .key("a-key"), stores: stores, services: services)
         await connection.open()
         return connection
+    }
+
+    /// How many writes the person discarded, when the sign-out happened.
+    ///
+    /// A stand-in copy has no store on disk, and the driver counts the writes kept in the store once the copy has
+    /// closed, so `kept` is 0 here; ``keptWritesAreCountedInTheStoreOnDisk()`` checks `kept` with a real store.
+    private func discarded(_ result: SignOutResult) -> Int? {
+        if case .signedOut(_, let discarded) = result { discarded } else { nil }
     }
 
     private func unsentFake() async throws -> FakeCopy {
@@ -127,7 +136,7 @@ struct SignOutTests {
             return .kept
         }
         let result = await connection.signOut(flushing: text) { _ in .keepCopy }
-        #expect(result == .signedOut(kept: 1, discarded: 0))
+        #expect(discarded(result) == 0)
         #expect(flushes == 2)
     }
 
@@ -169,40 +178,50 @@ struct SignOutTests {
         let fake = try await unsentFake()
         let connection = await open(fake)
         let result = await connection.signOut(flushing: UnsavedText()) { _ in .keepCopy }
-        #expect(result == .signedOut(kept: 1, discarded: 0))
+        #expect(discarded(result) == 0)
         #expect(fake.writes.count == 1)
+        #expect(fake.writes.allSatisfy { $0.verdict == nil })
         #expect(!isOpen(connection))
     }
 
-    /// A kept write that a send carried while the question was on screen is told before the sign-out finishes.
-    ///
-    /// The send can be one the browser window started, which ends while the person reads the question.
-    @Test func aKeptWriteSentWhileThePersonChoseIsToldBeforeTheSignOut() async throws {
+    @Test func keptWritesAreCountedInTheStoreOnDisk() async throws {
+        let connection = await open { store in
+            let copy = try await WorkingCopy.open(store: store)
+            _ = try await copy.items.create(Draft(type: "core.note", properties: ["title": .string("Kept")]))
+            return copy
+        }
+        guard isOpen(connection) else {
+            Issue.record("The copy did not open: \(connection.state).")
+            return
+        }
+        var asked: SignOutQuestion?
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            asked = question
+            return .keepCopy
+        }
+        #expect(asked?.writes.count == 1)
+        #expect(result == .signedOut(kept: 1, discarded: 0))
+    }
+
+    /// A kept write that a send carried while the question was on screen reached the Marfa, so nothing is left to ask
+    /// about and the sign-out goes on.
+    @Test func aKeptWriteSentWhileThePersonChoseLeavesNothingToAskAbout() async throws {
         let fake = try await unsentFake()
         let connection = await open(fake)
-        var questions: [SignOutQuestion] = []
-        let result = await connection.signOut(flushing: UnsavedText()) { question in
-            questions.append(question)
-            guard questions.count == 1 else { return .signOut }
+        var questions = 0
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in
+            questions += 1
             fake.verdict = { _ in .accepted }
             _ = try? await fake.copy.queue.drain()
             return .keepCopy
         }
-        #expect(questions.count == 2)
-        let again = try #require(questions.last)
-        #expect(again.writes.isEmpty)
-        #expect(again.sentWhileKept == 1)
-        #expect(again.title == "Some changes reached your Marfa")
-        #expect(
-            again.message
-                == "One change you chose to keep on this Mac reached your Marfa while this Mac was signing out.")
-        #expect(again.choices == [.signOut, .stay])
+        #expect(questions == 1)
         #expect(result == .signedOut(kept: 0, discarded: 0))
         #expect(!isOpen(connection))
     }
 
-    /// Discard Changes keeps the writes it does not take out, and one of those sent while the person chose is told too.
-    @Test func aWriteADiscardKeptThatWasSentWhileThePersonChoseIsTold() async throws {
+    /// A write a discard kept that was sent while the person chose reached the Marfa, so the sign-out goes on.
+    @Test func aWriteADiscardKeptThatWasSentWhileThePersonChoseLeavesNothingToAskAbout() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
         fake.verdict = { _ in .refused(Refusal(reason: "validation_error")) }
         _ = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
@@ -213,34 +232,91 @@ struct SignOutTests {
         var questions: [SignOutQuestion] = []
         let result = await connection.signOut(flushing: UnsavedText()) { question in
             questions.append(question)
-            guard questions.count == 1 else { return .signOut }
             fake.verdict = { _ in .accepted }
             _ = try? await fake.copy.queue.drain()
             return .discard
         }
         #expect(questions.first?.discards.map(\.itemID) == ["a"])
-        #expect(questions.count == 2)
-        let again = try #require(questions.last)
-        #expect(again.writes.isEmpty)
-        #expect(again.sentInstead == 0)
-        #expect(again.sentWhileKept == 1)
-        #expect(
-            again.message
-                == "Discarding changed what is left on this Mac. One change you chose to keep on this Mac reached your "
-                + "Marfa while this Mac was signing out.")
+        #expect(questions.count == 1)
         #expect(result == .signedOut(kept: 0, discarded: 1))
+    }
+
+    /// After Keep on This Mac, a write that stands differently is asked about again; Send Now then sends and asks again
+    /// about what is left, rather than signing out with it.
+    @Test func keepingThenSendingFirstAsksAgainAboutWhatIsLeft() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        var questions: [SignOutQuestion] = []
+        let result = await connection.signOut(flushing: UnsavedText()) { question in
+            questions.append(question)
+            switch questions.count {
+            case 1:
+                // The Marfa refuses the write while the person chooses.
+                fake.verdict = { _ in .refused(Refusal(reason: "validation_error")) }
+                _ = try? await fake.copy.queue.drain()
+                return .keepCopy
+            case 2: return .sendFirst
+            default: return .keepCopy
+            }
+        }
+        #expect(questions.count == 3)
+        #expect(questions[1].writes.first?.standing == .refused)
+        #expect(questions[2].writes.first?.standing == .refused)
+        #expect(questions[2].choices == [.keepCopy, .discard, .stay])
+        #expect(discarded(result) == 0)
+        #expect(fake.writes.count == 1)
+    }
+
+    @Test func aSaveMadeWhileThePersonChoosesIsHeldWithItsTextAndOneMadeByTheTextSaveIsWritten() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        let driver = try #require(connection.opened?.driver)
+        let documents = MarfaDocuments(copy: fake.copy, keeper: driver, patience: .milliseconds(200))
+        let text = UnsavedText()
+        var flushOutcomes: [SaveOutcome] = []
+        _ = text.register("Note") { @MainActor in
+            guard flushOutcomes.isEmpty else { return .kept }
+            let outcome = try? await documents.document(for: "a").save(DocumentEdit(body: "from the field"), readAt: 1)
+            flushOutcomes.append(outcome ?? .queued)
+            return .kept
+        }
+        var asideOutcome: SaveOutcome?
+        let result = await connection.signOut(flushing: text) { _ in
+            asideOutcome = try? await documents.document(for: "a").save(DocumentEdit(title: "typed aside"), readAt: 1)
+            return .stay
+        }
+        #expect(result == .stayedSignedIn(.chose))
+        #expect(flushOutcomes.count == 1)
+        #expect(fake.writes.contains { $0.body["properties"]?.object?["body"]?.string == "from the field" })
+        guard case .held(let unsent)? = asideOutcome else {
+            Issue.record("The save made while the person chose was \(String(describing: asideOutcome)).")
+            return
+        }
+        #expect(unsent.edit == DocumentEdit(title: "typed aside"))
+        #expect(!fake.writes.contains { $0.body["properties"]?.object?["title"]?.string == "typed aside" })
+    }
+
+    @Test func stayingSignedInLeavesTheDriverTakingAndSendingWrites() async throws {
+        let fake = try await unsentFake()
+        let connection = await open(fake)
+        let driver = try #require(connection.opened?.driver)
+        let result = await connection.signOut(flushing: UnsavedText()) { _ in .stay }
+        #expect(result == .stayedSignedIn(.chose))
+        fake.verdict = { _ in .accepted }
+        _ = try await driver.updateAsRead("a", Edit(properties: ["body": .string("after")], baseVersion: 1))
+        let counts = await driver.sendNow()
+        #expect(counts == .none)
+        #expect(isOpen(connection))
     }
 
     @Test func sendingFirstAsksAgainAboutWhatIsLeft() async throws {
         let fake = try await unsentFake()
-        let keeper = RecordingKeeper()
-        let connection = await open(fake, keeper: keeper)
+        let connection = await open(fake)
         var rounds: [Int] = []
         let result = await connection.signOut(flushing: UnsavedText()) { question in
             rounds.append(question.writes.count)
             return rounds.count == 1 ? .sendFirst : .stay
         }
-        #expect(keeper.sends == 1)
         #expect(rounds == [1, 1])
         #expect(result == .stayedSignedIn(.chose))
     }
@@ -321,7 +397,8 @@ struct SignOutTests {
         }
 
         #expect(asked?.choices == [.sendFirst, .keepCopy, .discard, .stay])
-        #expect(result == .signedOut(kept: 1, discarded: 1))
+        #expect(discarded(result) == 1)
+        #expect(asked?.discards.map(\.itemID) == ["a"])
     }
 
     /// A copy holding an item made on this Mac whose create the Marfa set aside, and an edit of that item, which waits
@@ -443,39 +520,30 @@ struct SignOutTests {
         #expect(isOpen(connection))
     }
 
-    @Test func aDiscardedWriteSentBeforeTheQueueIsReadAgainIsToldAndNothingIsLeftToKeep() async throws {
-        let (fake, create, _) = try await heldCreateWithEdit()
-        let created = try #require(try await fake.copy.queue.all().first { $0.id == create }?.itemId)
-        fake.landedCreates = [created]
-        fake.verdict = { _ in .accepted }
-        let services = Connection.Services(
-            describe: { _ in
-                InstanceDescription(
-                    name: "Home", version: "0.0.1", instanceId: instance, contract: 1, features: [])
-            },
-            openCopy: { _, _ in fake.copy }, keeper: { _ in RecordingKeeper() },
-            queue: { SendingAfterWithdrawQueue(inner: $0.queue) })
-        let stores = StoreLocation(
-            root: FileManager.default.temporaryDirectory.appending(path: "signout-tests-\(UUID().uuidString)"))
-        let connection = Connection(address: address, method: .key("a-key"), stores: stores, services: services)
-        await connection.open()
-        var questions: [SignOutQuestion] = []
-        let result = await connection.signOut(flushing: UnsavedText()) { question in
-            questions.append(question)
-            return questions.count == 1 ? .discard : .signOut
-        }
-        #expect(questions.count == 2)
-        let again = try #require(questions.last)
-        #expect(again.writes.isEmpty)
-        #expect(again.sentInstead == 1)
-        #expect(again.title == "Some changes reached your Marfa")
+    @Test func aDiscardedWriteTheMarfaTookFirstIsToldAndNothingIsLeftToKeep() {
+        let question = SignOutQuestion(CopyDriver.SignOutQuestion(writes: [], retry: .changed, sentInstead: 1))
+        #expect(question.writes.isEmpty)
+        #expect(question.sentInstead == 1)
+        #expect(question.title == "Some changes reached your Marfa")
         #expect(
-            again.message
+            question.message
                 == "Discarding changed what is left on this Mac. One change you chose to discard reached your Marfa "
                 + "before this Mac could discard it.")
-        #expect(again.choices == [.signOut, .stay])
-        #expect(result == .signedOut(kept: 0, discarded: 1))
-        #expect(!isOpen(connection))
+        #expect(question.choices == [.signOut, .stay])
+        #expect(question.decision(for: .signOut) == .keepStore)
+    }
+
+    @Test func eachChoiceIsTheDriversDecision() {
+        let question = SignOutQuestion(writes: [
+            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
+            HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
+        ])
+        #expect(question.decision(for: .sendFirst) == .sendFirst)
+        #expect(question.decision(for: .keepCopy) == .keepStore)
+        #expect(question.decision(for: .discard) == .discard(["w2"]))
+        #expect(question.decision(for: .stay) == .cancel)
+        let retried = SignOutQuestion(CopyDriver.SignOutQuestion(writes: [], retry: .nothingDiscarded))
+        #expect(retried.retry == .nothingDiscarded)
     }
 
     @Test func aWriteThatWaitsOnAWriteThatNeedsAPermissionAndOnOneSetAsideIsDiscarded() throws {
@@ -497,31 +565,6 @@ struct SignOutTests {
         #expect(Set(question.discards.map(\.id)) == ["held", "link"])
         let words = "Discard Changes removes 2 changes that will not be sent and keeps the other one"
         #expect(question.message.contains(words))
-    }
-
-    /// A copy with two writes to rows of items `a` and `b`, which the Marfa answered as `verdict` says, and which the
-    /// queue treats as one batch, as it does a row write's.
-    private func batchedFake(_ verdict: Verdict) async throws -> (fake: FakeCopy, batch: [String]) {
-        let fake = Fixtures.fake([Fixtures.item("a", title: "A"), Fixtures.item("b", title: "B")])
-        fake.verdict = { _ in verdict }
-        let first = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
-        let second = try await fake.copy.items.update("b", Edit(properties: ["title": .string("y")], baseVersion: 1))
-        _ = try await fake.copy.queue.drain()
-        return (fake, [first.id, second.id])
-    }
-
-    @Test func discardingARefusedBatchTakesItOnceAndSignsOut() async throws {
-        let (fake, batch) = try await batchedFake(.refused(Refusal(reason: "validation_error")))
-        let connection = await open(fake, batches: [batch])
-        let result = await connection.signOut(flushing: UnsavedText()) { _ in .discard }
-        #expect(result == .signedOut(kept: 0, discarded: 2))
-    }
-
-    @Test func withdrawingABatchSetAsideTakesItOnceAndSignsOut() async throws {
-        let (fake, batch) = try await batchedFake(.blocked(reason: .keySpent))
-        let connection = await open(fake, batches: [batch])
-        let result = await connection.signOut(flushing: UnsavedText()) { _ in .discard }
-        #expect(result == .signedOut(kept: 0, discarded: 2))
     }
 
     @Test func aWriteRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
@@ -676,50 +719,5 @@ struct PermissionsTests {
         #expect(connection.permissions.isShort)
         #expect(connection.permissions.grants(.keysManage) == false)
         await connection.close()
-    }
-}
-
-/// The stand-in's queue, with the writes of each batch withdrawn and discarded together, as the copy does a row write's
-/// batch; a later call for a member already gone throws `queued_write_not_found`, as the copy does.
-private struct BatchQueue: QueueEditing {
-    let inner: Queue
-    let batches: [[String]]
-
-    func all() async throws -> [QueuedWrite] {
-        try await inner.all()
-    }
-
-    func withdraw(_ id: String) async throws -> [String] {
-        guard let batch = batches.first(where: { $0.contains(id) }) else { return try await inner.withdraw(id) }
-        var withdrawn: [String] = []
-        for member in batch { withdrawn += try await inner.withdraw(member) }
-        return withdrawn
-    }
-
-    func discard(_ id: String) async throws -> Bool {
-        guard let batch = batches.first(where: { $0.contains(id) }) else { return try await inner.discard(id) }
-        var discarded = false
-        for member in batch where try await inner.discard(member) { discarded = true }
-        return discarded
-    }
-}
-
-/// The stand-in's queue, sent once straight after each withdraw, as the package may send on its own between a withdraw
-/// and the next read.
-private struct SendingAfterWithdrawQueue: QueueEditing {
-    let inner: Queue
-
-    func all() async throws -> [QueuedWrite] {
-        try await inner.all()
-    }
-
-    func withdraw(_ id: String) async throws -> [String] {
-        let withdrawn = try await inner.withdraw(id)
-        _ = try await inner.drain()
-        return withdrawn
-    }
-
-    func discard(_ id: String) async throws -> Bool {
-        try await inner.discard(id)
     }
 }

@@ -49,8 +49,8 @@ struct CopyServerItems: ServerItems {
 
 /// What the browser window asks of one open Marfa beyond listings, answered by its working copy.
 ///
-/// Every write it makes to the copy is sent through the data layer's keeper, as the editor's are, so a change made in the
-/// browser reaches the Marfa without waiting for a save, a sign-out or Sync Now.
+/// Every write it makes goes through the data layer's keeper, as the editor's do, which sends it a moment later, so a
+/// change made in the browser reaches the Marfa without waiting for a save, a sign-out or Sync Now.
 @MainActor
 public final class MarfaShellBackend: ShellBackend {
     /// The most items one preview names, which Marfa allows.
@@ -93,32 +93,6 @@ public final class MarfaShellBackend: ShellBackend {
         details = data.details
         self.server = server ?? CopyServerItems(items: data.copy.items)
         self.reads = reads ?? CopyReadCalls(copy: data.copy)
-    }
-
-    /// The send ``sendWrites()`` started, while it runs.
-    private var sending: Task<Void, Never>?
-    /// Whether a write came in while ``sending`` ran, so it sends once more when it ends.
-    private var sendAgain = false
-
-    /// Asks the keeper to send what was just written to the copy, without holding up the caller.
-    ///
-    /// At most one such send runs, and writes made meanwhile start one more when it ends. The core sends one queue at a
-    /// time, and each send that waits for it holds a thread of the package's own, which reading the copy also needs.
-    /// The write is already kept in the copy's queue, so a send that cannot reach the Marfa, or that does not happen
-    /// because the adapter has gone, loses nothing.
-    private func sendWrites() {
-        guard sending == nil else {
-            sendAgain = true
-            return
-        }
-        let keeper = keeper
-        sending = Task { [weak self] in
-            repeat {
-                self?.sendAgain = false
-                await keeper.sendWrites()
-            } while self?.sendAgain == true
-            self?.sending = nil
-        }
     }
 
     // MARK: ItemCatalog
@@ -184,21 +158,22 @@ public final class MarfaShellBackend: ShellBackend {
                 failures.append(.init(id: id, reason: Self.reason(error)))
             }
         }
-        if failures.count < ids.count { sendWrites() }
         return BatchResult(failures: failures)
     }
 
     private func apply(_ action: ItemAction, to id: String) async throws {
-        switch action {
-        case .setTier(let tier):
-            guard let item = try await copy.items.get(id) else { throw ItemMissing() }
-            _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
-        case .archive: _ = try await copy.items.transition(id, to: .archived)
-        case .unarchive: _ = try await copy.items.transition(id, to: .active)
-        case .moveToBin: _ = try await copy.items.delete(id)
-        case .restore: _ = try await copy.items.restore(id)
-        case .addTag(let name): _ = try await copy.tags.add(name, to: id)
-        case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
+        try await keeper.write { copy in
+            switch action {
+            case .setTier(let tier):
+                guard let item = try await copy.items.get(id) else { throw ItemMissing() }
+                _ = try await copy.items.update(id, Edit(baseVersion: item.version, tier: tier))
+            case .archive: _ = try await copy.items.transition(id, to: .archived)
+            case .unarchive: _ = try await copy.items.transition(id, to: .active)
+            case .moveToBin: _ = try await copy.items.delete(id)
+            case .restore: _ = try await copy.items.restore(id)
+            case .addTag(let name): _ = try await copy.tags.add(name, to: id)
+            case .removeTag(let name): _ = try await copy.tags.remove(name, from: id)
+            }
         }
     }
 
@@ -313,7 +288,7 @@ public final class MarfaShellBackend: ShellBackend {
                 sent = true
                 plan = nil
                 // A write the keeper could not send stays waiting, and the next refusal names the items it holds.
-                await keeper.sendWrites()
+                await keeper.sendNow()
             } catch MarfaError.validation(code: "writes_waiting", _, let details, _) {
                 let held = current.map { Self.waitedOn($0, details: details) } ?? []
                 guard !held.isEmpty else {
@@ -502,15 +477,13 @@ public final class MarfaShellBackend: ShellBackend {
     }
 
     public func createItem(type: String, tier: Tier) async throws -> String {
-        let write = try await copy.items.create(Draft(type: type, tier: tier))
-        sendWrites()
+        let write = try await keeper.write { try await $0.items.create(Draft(type: type, tier: tier)) }
         guard let id = write.itemId else { throw ItemMissing() }
         return id
     }
 
     public func addFile(_ file: URL) async throws -> String {
-        let added = try await copy.items.addFile(file)
-        sendWrites()
+        let added = try await keeper.write { try await $0.items.addFile(file) }
         guard let id = added.item.itemId else { throw ItemMissing() }
         return id
     }

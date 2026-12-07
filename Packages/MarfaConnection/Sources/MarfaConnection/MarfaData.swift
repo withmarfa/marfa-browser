@@ -12,26 +12,25 @@ import Marfa
 public final class MarfaData: ItemListingSource {
     public let copy: WorkingCopy
     public let documents: MarfaDocuments
-    /// The copy's connection, when it last caught up, and its unsent and refused writes.
+    /// The copy's connection, when it last caught up, and its unsent, waiting and refused writes.
     public let sync: SyncStatus
     /// What the status popover reads: the first fill, and the writes the Marfa has not taken.
     public let changes: MarfaChanges
     /// The names of the sources that write items.
     public let sources: SourceNames
 
-    /// What sends the writes of ``copy``: every write the app makes, from the editor and from the browser window.
+    /// What keeps ``copy`` in step and sends every write the app makes, from the editor and from the browser window.
     let keeper: any CopyKeeping
     let details: RowDetails
 
     /// - Parameters:
+    ///   - keeper: What keeps `copy` in step: the connection's `CopyDriver` for it.
     ///   - server: The Marfa the copy talks to, for what the copy cannot answer, such as source names. `nil` shows a
     ///     source by its code.
-    ///   - keeper: What sends the writes of `copy`. The default makes the bare package calls.
     ///   - patience: How long a save waits for the Marfa before it reports the save as queued.
     public init(
-        copy: WorkingCopy, server: Server? = nil, keeper: (any CopyKeeping)? = nil, patience: Duration = .seconds(5)
+        copy: WorkingCopy, keeper: any CopyKeeping, server: Server? = nil, patience: Duration = .seconds(5)
     ) {
-        let keeper = keeper ?? PackageCopyKeeper(copy: copy)
         self.copy = copy
         self.keeper = keeper
         documents = MarfaDocuments(copy: copy, keeper: keeper, patience: patience)

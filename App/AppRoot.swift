@@ -136,12 +136,13 @@ final class AppRoot {
             composed = nil
             return nil
         }
-        return shell(for: connection, instance: opened.instance, copy: opened.copy)
+        return shell(for: connection, instance: opened.instance, driver: opened.driver)
     }
 
-    private func shell(for connection: Connection, instance: Connection.Instance, copy: WorkingCopy) -> Shell {
+    private func shell(for connection: Connection, instance: Connection.Instance, driver: CopyDriver) -> Shell {
+        let copy = driver.copy
         if let composed, composed.copy === copy { return composed.shell }
-        let data = MarfaData(copy: copy, server: connection.server)
+        let data = MarfaData(copy: copy, keeper: driver, server: connection.server)
         let documents = data.documents
         let unsavedText = unsavedText
         let shortcuts = shortcuts

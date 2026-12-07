@@ -31,10 +31,10 @@ esac
 
 swift format lint --strict --configuration "${configuration}" -r App Packages Scripts/release/*.swift
 
-# The keeper in MarfaConnection is the app's one path that sends the queue, until the package's sync driver replaces it.
-keeper="Packages/MarfaConnection/Sources/MarfaConnection/CopyKeeping.swift"
-if drains="$(grep -rn --include='*.swift' 'drain(' App Packages/*/Sources | grep -v "^${keeper}:")"; then
-  echo "lint.sh: only ${keeper} may send the queue; send through CopyKeeping instead:" >&2
+# The package's CopyDriver is the app's one path that sends the queue and fills the copy; the app reaches it through
+# CopyKeeping in MarfaConnection.
+if drains="$(grep -rnE --include='*.swift' '(drain|hydrate)\(' App Packages/*/Sources)"; then
+  echo "lint.sh: only the package's CopyDriver sends the queue or fills the copy; write through CopyKeeping instead:" >&2
   echo "${drains}" >&2
   exit 1
 fi

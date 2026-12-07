@@ -10,7 +10,7 @@ struct MarfaDocumentTests {
     private func documents(
         _ fake: FakeCopy, keeper: (any CopyKeeping)? = nil, patience: Duration = .seconds(5)
     ) -> MarfaDocuments {
-        MarfaDocuments(copy: fake.copy, keeper: keeper, patience: patience)
+        MarfaDocuments(copy: fake.copy, keeper: keeper ?? driver(fake), patience: patience)
     }
 
     @Test func readsTheTitleAndBodyByteForByte() async throws {
@@ -51,11 +51,42 @@ struct MarfaDocumentTests {
         #expect(write.body["properties"]?.object?.members.map(\.key) == ["body"])
     }
 
-    @Test func aSaveTheMarfaAcceptsCountsAsOneDrainAfterTheWrite() async throws {
+    @Test func aSaveIsWrittenThroughTheKeeperAndSentAtOnce() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
-        let keeper = RecordingKeeper()
+        let keeper = RecordingKeeper(copy: fake.copy)
         _ = try await documents(fake, keeper: keeper).document(for: "a").save(DocumentEdit(body: "x"), readAt: 1)
+        #expect(keeper.writes == 1)
         #expect(keeper.sends == 1)
+        #expect(fake.writes.count == 1)
+    }
+
+    @Test func aSaveTheDriverSendsReachesTheMarfaBeforeTheSaveAnswers() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let driver = driver(fake)
+        let outcome = try await documents(fake, keeper: driver).document(for: "a").save(
+            DocumentEdit(body: "x"), readAt: 1)
+        guard case .saved = outcome else {
+            Issue.record("The save was \(outcome), not saved.")
+            return
+        }
+        #expect(driver.counts == .none)
+        await driver.close()
+    }
+
+    @Test func aSaveMadeOnceTheCopyIsClosingIsHeldWithItsText() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let driver = driver(fake)
+        let document = documents(fake, keeper: driver).document(for: "a")
+        await driver.close()
+        let edit = DocumentEdit(body: "typed as the window closed")
+        let outcome = try await document.save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason.contains("signing out"))
+        #expect(fake.writes.isEmpty)
     }
 
     @Test func aSaveTheMarfaDoesNotAnswerYetIsQueuedAndSettlesLater() async throws {
@@ -365,7 +396,7 @@ struct MarfaDocumentTests {
 
     @Test func aSlowMarfaLeavesTheSaveQueuedAfterThePatience() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
-        let keeper = SlowKeeper()
+        let keeper = SlowKeeper(copy: fake.copy)
         let document = documents(fake, keeper: keeper, patience: .milliseconds(50)).document(for: "a")
         let outcome = try await document.save(DocumentEdit(body: "typed"), readAt: 1)
         #expect(outcome == .queued)
@@ -373,63 +404,60 @@ struct MarfaDocumentTests {
     }
 }
 
-/// A keeper whose drain does not end until told to.
-private final class SlowKeeper: CopyKeeping {
+/// A keeper that writes to its copy and does nothing more unless a subclass says what a send does.
+private class WritingKeeper: CopyKeeping, @unchecked Sendable {
+    let copy: WorkingCopy
+
+    init(copy: WorkingCopy) { self.copy = copy }
+
+    @concurrent func write<T: Sendable>(_ body: @concurrent @Sendable (WorkingCopy) async throws -> T) async throws -> T
+    {
+        try await body(copy)
+    }
+
+    @concurrent func sendNow() async -> SyncCounts {
+        await send()
+        return .none
+    }
+
+    @concurrent func send() async {}
+
+    var counts: SyncCounts { .none }
+    func countChanges() -> AsyncStream<SyncCounts> { AsyncStream { $0.finish() } }
+    @concurrent func catchUpNow() async -> Date? { nil }
+}
+
+/// A keeper whose send does not end until told to.
+private final class SlowKeeper: WritingKeeper, @unchecked Sendable {
     private let gate = AsyncStream<Void>.makeStream()
 
     func finish() { gate.continuation.finish() }
 
-    func hydrateIfNeeded(_ connection: CopyConnection) async {}
-
-    func sendWrites() async -> QueueCounts {
+    @concurrent override func send() async {
         for await _ in gate.stream {}
-        return .none
     }
-
-    func sendAgain(_ id: String) async -> QueueCounts { .none }
-    func counts() async -> QueueCounts { .none }
-    func catchUpNow() async -> Date? { nil }
 }
 
 /// A keeper that sends the queue, then lets another change of the item land, as a change made elsewhere would.
-private final class ThenChangedElsewhere: CopyKeeping {
-    private let copy: WorkingCopy
+private final class ThenChangedElsewhere: WritingKeeper, @unchecked Sendable {
     private let item: String
 
     init(copy: WorkingCopy, item: String) {
-        self.copy = copy
         self.item = item
+        super.init(copy: copy)
     }
 
-    func hydrateIfNeeded(_ connection: CopyConnection) async {}
-
-    func sendWrites() async -> QueueCounts {
+    @concurrent override func send() async {
         _ = try? await copy.queue.drain()
         let version = (try? await copy.items.get(item))?.version ?? 0
         _ = try? await copy.items.update(item, Edit(properties: ["title": .string("Elsewhere")], baseVersion: version))
         _ = try? await copy.queue.drain()
-        return .none
     }
-
-    func sendAgain(_ id: String) async -> QueueCounts { .none }
-    func counts() async -> QueueCounts { .none }
-    func catchUpNow() async -> Date? { nil }
 }
 
 /// A keeper whose send closes the copy, so the queue cannot be read afterwards.
-private final class ClosingKeeper: CopyKeeping {
-    private let copy: WorkingCopy
-
-    init(copy: WorkingCopy) { self.copy = copy }
-
-    func hydrateIfNeeded(_ connection: CopyConnection) async {}
-
-    func sendWrites() async -> QueueCounts {
+private final class ClosingKeeper: WritingKeeper, @unchecked Sendable {
+    @concurrent override func send() async {
         await copy.close()
-        return .none
     }
-
-    func sendAgain(_ id: String) async -> QueueCounts { .none }
-    func counts() async -> QueueCounts { .none }
-    func catchUpNow() async -> Date? { nil }
 }
