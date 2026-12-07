@@ -251,4 +251,5 @@ Hold every change to these. A violation is a defect, not a preference.
 - A release script prints names, never values, and the upload puts the appcast last.
 - Every action is pinned by commit SHA, and no workflow other than `pr-description.yml` runs on an edited description.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
-  that does not update the README in the same pull request.
+  that is not raised as an issue on withmarfa/docs in the same work. The README holds no feature list: Marfa's docs
+  describe what the app does.

@@ -496,6 +496,19 @@ class ReleaseNotesTests(unittest.TestCase):
         text = release_notes.notes(["fix(app): one thing (#1)", "fix(app): one thing (#2)"])
         self.assertEqual(text.count("One thing"), 1)
 
+    def test_a_full_release_reads_as_sections_with_no_numbers_names_or_internal_commits(self):
+        text = release_notes.notes([
+            "feat(shell): status popover with waiting and refused changes (#57)",
+            "fix(lists): keep the selection when the list changes (#59)",
+            "chore(deps): bump sparkle (#60)",
+            "Merge pull request #61 from withmarfa/s321",
+            "docs: describe the app",
+        ])
+        self.assertEqual(
+            text,
+            "### New\n- Status popover with waiting and refused changes\n\n### Fixed\n- Keep the selection when the list changes\n",
+        )
+
     def test_the_notes_read_as_html_in_the_appcast(self):
         html_text = appcast.notes_to_html(release_notes.notes(["feat(app): add <b> & \"quotes\" (#9)"]))
         self.assertEqual(html_text, "<h3>New</h3><ul><li>Add &lt;b&gt; &amp; &quot;quotes&quot;</li></ul>")
@@ -518,8 +531,22 @@ class ReleaseWorkflowTests(unittest.TestCase):
     def test_the_stable_download_is_replaced_only_by_the_newest_release(self):
         upload = self.text[self.text.index("- name: Upload to the downloads bucket"):self.text.index("\n  dry-run-appcast:")]
         guard = upload.index("newest.py")
-        self.assertLess(guard, upload.index('"$APP_PRODUCT.dmg"'))
-        self.assertLess(upload.index('"$APP_PRODUCT.dmg"'), upload.index("appcast.xml application/xml"))
+        self.assertLess(guard, upload.index('"$APP_DOWNLOAD_NAME.dmg"'))
+        self.assertLess(upload.index('"$APP_DOWNLOAD_NAME.dmg"'), upload.index("appcast.xml application/xml"))
+
+    def test_the_release_is_titled_with_the_app_name_and_version_on_create_and_on_rebuild(self):
+        step = self.text[self.text.index("- name: Create the GitHub release"):self.text.index("- name: Build the appcast")]
+        self.assertIn('title="$APP_DISPLAY_NAME ${TAG#v}"', step)
+        self.assertEqual(step.count('--title "$title"'), 2)
+
+    def test_the_disk_image_is_named_without_spaces_which_github_would_turn_into_dots(self):
+        self.assertIn('echo "file=${APP_DOWNLOAD_NAME}-${tag#v}.dmg"', self.text)
+        info = subprocess.run(
+            ["bash", str(HERE / "app-info.sh")], check=True, capture_output=True, text=True,
+        ).stdout.splitlines()
+        values = dict(line.split("=", 1) for line in info)
+        self.assertEqual(values["APP_DOWNLOAD_NAME"], values["APP_DISPLAY_NAME"].replace(" ", "-"))
+        self.assertNotIn(" ", values["APP_DOWNLOAD_NAME"])
 
     def test_a_pull_request_never_starts_it_and_a_dry_run_is_on_demand(self):
         triggers = self.text[self.text.index("\non:"):self.text.index("\nconcurrency:")]

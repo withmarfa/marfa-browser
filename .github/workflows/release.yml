@@ -2,7 +2,7 @@ name: Release
 
 # A `v*` tag publishes the app: a Developer ID signed, notarized and stapled app in a notarized, stapled disk image, a
 # Sparkle appcast and a GitHub release. A tag `vX.Y.Z-rcN` is a candidate: it goes to the `beta` channel of the appcast
-# and not to the stable download. The README's Releasing section says how to tag and how to check a release.
+# and not to the stable download. AGENTS.md's Releasing section says how it runs.
 # - `build` signs and notarizes, and holds the Apple identity and the Sparkle key; it has no write access to the
 #   repository and no access to the downloads bucket.
 # - `publish` creates the GitHub release and uploads to the bucket; it holds those, and no Apple identity. The disk
@@ -64,7 +64,7 @@ jobs:
         run: |
           if [ "$EVENT" = push ]; then tag="$REF_NAME"; else tag=v0.0.99-rc1; fi
           python3 Scripts/release/version.py "$tag" | tee -a "$GITHUB_OUTPUT"
-          echo "file=${APP_PRODUCT}-${tag#v}.dmg" >> "$GITHUB_OUTPUT"
+          echo "file=${APP_DOWNLOAD_NAME}-${tag#v}.dmg" >> "$GITHUB_OUTPUT"
           # The release notes list what a person notices since the tag before: for a candidate any tag, for a release
           # the last release, so the first release's notes are not the whole history.
           exclude=()
@@ -277,18 +277,19 @@ jobs:
           DOWNLOADS_URL: ${{ secrets.DOWNLOADS_URL }}
         run: bash Scripts/release/check-secrets.sh publish
 
-      # A rebuilt tag finds its release and replaces the disk image and the notes on it.
+      # A rebuilt tag finds its release and replaces the disk image, the title and the notes on it.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           dmg="$RUNNER_TEMP/artifacts/$FILE"
           notes="$RUNNER_TEMP/artifacts/notes.md"
+          title="$APP_DISPLAY_NAME ${TAG#v}"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$dmg" --clobber
-            gh release edit "$TAG" --notes-file "$notes"
+            gh release edit "$TAG" --title "$title" --notes-file "$notes"
           else
-            flags=(--verify-tag --notes-file "$notes")
+            flags=(--verify-tag --title "$title" --notes-file "$notes")
             if [ "$CANDIDATE" = true ]; then flags+=(--prerelease); fi
             gh release create "$TAG" "$dmg" "${flags[@]}"
           fi
@@ -321,8 +322,8 @@ jobs:
           # rebuilds its own files and leaves the stable one on the newest.
           if [ "$CANDIDATE" != true ]; then
             if [ "$(python3 Scripts/release/newest.py "$RUNNER_TEMP/live.xml" "$TAG")" = true ]; then
-              bash Scripts/release/upload-r2.sh "$dmg" "$APP_PRODUCT.dmg" application/x-apple-diskimage no-cache
-              bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}$APP_PRODUCT.dmg" "$dmg"
+              bash Scripts/release/upload-r2.sh "$dmg" "$APP_DOWNLOAD_NAME.dmg" application/x-apple-diskimage no-cache
+              bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}$APP_DOWNLOAD_NAME.dmg" "$dmg"
             else
               echo "A newer release is already in the feed, so the stable download stays on it."
             fi
