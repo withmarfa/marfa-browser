@@ -14,8 +14,7 @@ final class AppFileCache: FileCacheControl {
     }
 
     private var copy: WorkingCopy? {
-        guard case .open(_, let copy) = root.connection?.state else { return nil }
-        return copy
+        root.connection?.opened?.copy
     }
 
     var isAvailable: Bool { copy != nil }

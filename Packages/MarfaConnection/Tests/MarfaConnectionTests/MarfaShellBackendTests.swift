@@ -146,18 +146,19 @@ enum ShellFixtures {
     }
 }
 
-/// The adapter over a fake copy, a scripted server and a keeper that records each send.
+/// The adapter over a fake copy, a scripted server and a keeper that records each write and send.
 @MainActor
 struct Rig {
     let fake: FakeCopy
     let server = ScriptedServer()
     let reads = ScriptedReads()
-    let keeper = RecordingKeeper()
+    let keeper: RecordingKeeper
     let backend: MarfaShellBackend
 
     init(items: [Item] = [], edges: [Edge] = [], views: [SavedView] = []) throws {
         fake = WorkingCopy.fake(
             items: items, edges: edges, itemTypes: [ShellFixtures.note, ShellFixtures.image], views: views)
+        keeper = RecordingKeeper(copy: fake.copy)
         let data = MarfaData(copy: fake.copy, keeper: keeper)
         backend = MarfaShellBackend(
             instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), data: data,
@@ -573,102 +574,81 @@ struct ShellWriteSendingTests {
     ]
 
     @Test(arguments: actions)
-    func eachActionIsSentThroughTheKeeper(action: ItemAction, item: Item) async throws {
+    func eachActionIsWrittenThroughTheKeeper(action: ItemAction, item: Item) async throws {
         let rig = try Rig(items: [item])
         #expect(await rig.backend.apply(action, to: ["a"]).isComplete)
         #expect(rig.fake.writes.count == 1)
-        #expect(await eventually { rig.keeper.sends == 1 })
+        #expect(rig.keeper.writes == 1)
+        #expect(rig.keeper.sends == 0, "The driver sends a moment after a write; the adapter does not send.")
     }
 
-    @Test func anActionOnSeveralItemsIsSentOnce() async throws {
+    @Test func anActionOnSeveralItemsIsOneWriteCallThatQueuesOneWriteEach() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("b"), ShellFixtures.item("c")])
         #expect(await rig.backend.apply(.archive, to: ["a", "b", "c"]).isComplete)
-        #expect(await eventually { rig.keeper.sends == 1 })
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(rig.keeper.sends == 1)
+        #expect(rig.keeper.writes == 1)
+        #expect(rig.fake.writes.count == 3)
     }
 
-    @Test func anActionThatChangedNothingSendsNothing() async throws {
+    @Test func aFailureInsideTheOneWriteCallIsNamedAndTheOthersStillChange() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("c")])
+        let result = await rig.backend.apply(.archive, to: ["a", "missing", "c"])
+        #expect(result.failures.map(\.id) == ["missing"])
+        #expect(rig.keeper.writes == 1)
+        #expect(rig.fake.writes.count == 2)
+    }
+
+    @Test func anActionThatChangedNothingQueuesNothing() async throws {
         let rig = try Rig()
         #expect(await rig.backend.apply(.archive, to: ["missing"]).failures.map(\.id) == ["missing"])
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(rig.keeper.sends == 0)
+        #expect(rig.fake.writes.isEmpty)
     }
 
-    @Test func aNewItemIsSentThroughTheKeeper() async throws {
+    /// A keeper that is closing or signing out refuses the whole batch, and each item says so in the app's words.
+    @Test func aBatchTheKeeperRefusesNamesEveryItemInTheAppsWords() async throws {
+        let fake = WorkingCopy.fake(
+            items: [ShellFixtures.item("a"), ShellFixtures.item("b")], itemTypes: [ShellFixtures.note])
+        let driver = driver(fake)
+        let backend = MarfaShellBackend(
+            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
+            data: MarfaData(copy: fake.copy, keeper: driver))
+        await driver.close()
+        let result = await backend.apply(.archive, to: ["a", "b"])
+        #expect(result.failures.map(\.id) == ["a", "b"])
+        #expect(result.failures.allSatisfy { $0.reason == Words.copyClosed.string })
+        #expect(fake.writes.isEmpty)
+    }
+
+    @Test func aNewItemIsWrittenThroughTheKeeper() async throws {
         let rig = try Rig()
         _ = try await rig.backend.createItem(type: "core.note", tier: .feed)
-        #expect(await eventually { rig.keeper.sends == 1 })
+        #expect(rig.keeper.writes == 1)
+        #expect(rig.fake.writes.count == 1)
     }
 
-    /// Writes made while a send runs start one more send once it ends, not one each, and that send carries the last
-    /// of them.
-    @Test func writesWhileASendRunsAreSentOnceMore() async throws {
-        let rig = try Rig()
-        let gate = Gate()
-        rig.keeper.hold(until: gate)
-        let seen = SeenWrites()
-        rig.keeper.whenSending { [fake = rig.fake] in seen.counts.append(fake.writes.count) }
-
-        for _ in 0..<5 { _ = try await rig.backend.createItem(type: "core.note", tier: .feed) }
-        #expect(await eventually { rig.keeper.sends == 1 })
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(rig.keeper.sends == 1)
-
-        gate.open()
-        #expect(await eventually { rig.keeper.sends == 2 })
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(rig.keeper.sends == 2)
-        #expect(rig.keeper.mostRunning == 1)
-        #expect(seen.counts.last == 5)
+    /// The driver sends what the adapter wrote on its own, with no send of the adapter's.
+    @Test func theDriverSendsWhatTheAdapterWroteSoonAfter() async throws {
+        let fake = WorkingCopy.fake(items: [ShellFixtures.item("a")], itemTypes: [ShellFixtures.note])
+        let driver = driver(fake)
+        let backend = MarfaShellBackend(
+            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
+            data: MarfaData(copy: fake.copy, keeper: driver))
+        #expect(await backend.apply(.archive, to: ["a"]).isComplete)
+        #expect(driver.counts.unsent == 1)
+        #expect(await eventually { driver.counts.unsent == 0 })
+        #expect(fake.writes.allSatisfy { $0.verdict != nil })
+        await driver.close()
     }
 
-    /// A send still running holds neither the adapter nor anything that would fail once the adapter is gone.
-    @Test func aRunningSendDoesNotKeepTheAdapter() async throws {
-        var rig: Rig? = try Rig()
-        let keeper = try #require(rig?.keeper)
-        let gate = Gate()
-        keeper.hold(until: gate)
-        _ = try await rig?.backend.createItem(type: "core.note", tier: .feed)
-        #expect(await eventually { keeper.sends == 1 })
-        _ = try await rig?.backend.createItem(type: "core.note", tier: .feed)
-
-        weak let backend = rig?.backend
-        rig = nil
-        #expect(backend == nil)
-
-        gate.open()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(keeper.sends == 1)
-    }
-
-    /// A delete that the package refuses for a waiting write sends at once, even while another send runs.
-    @Test func aDeleteSendsWhileAnotherSendRuns() async throws {
-        let rig = try Rig(items: [ShellFixtures.item("a")])
-        let gate = Gate()
-        rig.keeper.hold(until: gate)
-        _ = try await rig.backend.createItem(type: "core.note", tier: .feed)
-        #expect(await eventually { rig.keeper.sends == 1 })
-        rig.server.waiting = ["a"]
-
-        let preview = try await rig.backend.deletePreview(of: ["a"]) { _ in }
-        let deleting = Task { await rig.backend.delete(preview) { _ in } }
-        #expect(await eventually { rig.keeper.sends == 2 })
-        gate.open()
-        #expect(await deleting.value.isComplete)
-    }
-
-    /// A write the copy refused asks for no send.
+    /// A write the copy refused is not counted as written.
     ///
-    /// The fake copy cannot add a file, so the send of a file that is added is shown by the live tests.
-    @Test func aFileTheCopyRefusedSendsNothing() async throws {
+    /// The fake copy cannot add a file, so a file that is added is shown by the live tests.
+    @Test func aFileTheCopyRefusedWritesNothing() async throws {
         let rig = try Rig()
         let file = FileManager.default.temporaryDirectory.appending(path: "shell-\(UUID().uuidString).txt")
         try Data("hello".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
         await #expect(throws: (any Error).self) { try await rig.backend.addFile(file) }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(rig.keeper.sends == 0)
+        #expect(rig.keeper.writes == 0)
     }
 
     @Test func aDeleteWithNoWaitingWriteSendsNothing() async throws {
@@ -677,10 +657,4 @@ struct ShellWriteSendingTests {
         #expect(await rig.backend.delete(preview) { _ in }.isComplete)
         #expect(rig.keeper.sends == 0)
     }
-}
-
-/// The number of writes the copy held each time a send began.
-@MainActor
-final class SeenWrites {
-    var counts: [Int] = []
 }

@@ -222,7 +222,7 @@ struct SignOutPromptTests {
                         name: "Home", version: "0.0.1", instanceId: "0b8a1c2e-5d3f-4a6b-9c7d-1e2f3a4b5c6d",
                         contract: 1, features: [])
                 },
-                openCopy: { _, _ in fake.copy }, keeper: { _ in RecordingKeeper() }))
+                openCopy: { _, _ in fake.copy }))
         await connection.open()
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let window = UUID()
@@ -237,6 +237,8 @@ struct SignOutPromptTests {
         let second = Task { await connection.signOut(flushing: UnsavedText(), deciding: prompt.ask) }
         #expect(await eventually { prompt.question != nil })
         prompt.answer(.keepCopy)
-        #expect(await second.value == .signedOut(kept: 1, discarded: 0))
+        // A stand-in copy has no store on disk, where the driver counts what is kept.
+        #expect(await second.value == .signedOut(kept: 0, discarded: 0))
+        #expect(connection.opened == nil)
     }
 }

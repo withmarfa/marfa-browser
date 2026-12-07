@@ -24,7 +24,7 @@ final class AppLinkContext: ItemLinkContext {
     }
 
     func holding(_ itemID: String) async -> LinkedItem {
-        guard case .open(_, let copy) = root.connection?.state else { return .notHeld }
+        guard let copy = root.connection?.opened?.copy else { return .notHeld }
         do {
             let found = try await copy.items.get([itemID], includingBin: true)
             if let item = found.rows.first { return .held(item.state) }

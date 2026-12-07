@@ -141,7 +141,11 @@ public protocol ChangeReading: AnyObject, Observable {
     /// Lets the change `id` go again and sends once, through the same path as every other write.
     ///
     /// It does nothing for a change whose ``HeldChange/canSendAgain`` is `false`.
-    func sendAgain(_ id: String) async
+    ///
+    /// - Returns: The words to tell the person when the copy refused because it is closing or signing out, and `nil`
+    ///   otherwise.
+    @discardableResult
+    func sendAgain(_ id: String) async -> String?
 }
 
 /// A Marfa with nothing to send: no change waits, none was refused and no fill runs.
@@ -155,5 +159,6 @@ public final class NoChanges: ChangeReading {
     public var lastCaughtUp: Date? { nil }
 
     public func heldChanges() async throws -> [HeldChange] { [] }
-    public func sendAgain(_ id: String) async {}
+    @discardableResult
+    public func sendAgain(_ id: String) async -> String? { nil }
 }
