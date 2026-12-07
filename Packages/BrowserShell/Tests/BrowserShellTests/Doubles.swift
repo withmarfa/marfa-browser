@@ -331,6 +331,23 @@ final class FakeBackend: ShellBackend {
 
     func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
 
+    var thumbnailList: [String: ItemThumbnail] = [:]
+    private(set) var thumbnailsAsked: [String] = []
+    /// How many items of each type the Marfa counts, or `nil` for a Marfa that cannot be reached.
+    var typeCountList: [String: Int]?
+    private(set) var typeCountsAsked: [ItemQuery] = []
+
+    func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
+        thumbnailsAsked.append(itemID)
+        return thumbnailList[itemID]
+    }
+
+    func typeCounts(for query: ItemQuery) async throws -> [String: Int] {
+        typeCountsAsked.append(query)
+        guard let typeCountList else { throw FakeFailure() }
+        return typeCountList
+    }
+
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? {
         detailAsked.append((itemID, properties))
         if detailFails { throw FakeFailure() }

@@ -240,16 +240,40 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
-        let types = ListHeaderRules.typeTabs(
-            model.types.filter { $0.id != BarPlace.collectionType }, itemCount: listing.count,
-            isNarrowed: model.narrowing.isNarrowed)
-        let shown = Array(types.prefix(Self.shownTypes))
-        let more = Array(types.dropFirst(Self.shownTypes))
+        let types = model.types.filter { $0.id != BarPlace.collectionType }
+        let counts = model.typeCounts.byType(in: model.types)
+        let chosen = model.narrowing.types.first
+        let tabTypes = ListHeaderRules.typeTabs(
+            types, itemCount: listing.count, isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: chosen)
+        let shown = Array(tabTypes.prefix(Self.shownTypes))
+        let more = Array(tabTypes.dropFirst(Self.shownTypes))
+        // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
+        let allCount = model.typeCounts.total ?? (chosen == nil ? listing.count : nil)
         let tabs =
-            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: isAll ? listing.count : nil)]
-            + shown.map {
-                TypeTab(id: $0.id, name: $0.plural, count: selection.wrappedValue == $0.id ? listing.count : nil)
+            [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
+            + shown.map { type in
+                TypeTab(
+                    id: type.id, name: type.plural,
+                    count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
             }
+        tabRow(tabs, more: more)
+            .task(id: CountKey(query: model.typeCountQuery, items: model.overview.count)) { await readCounts() }
+    }
+
+    private struct CountKey: Equatable {
+        let query: ItemQuery?
+        let items: Int
+    }
+
+    /// Reads the counts after a short wait, so a run of changes asks once.
+    private func readCounts() async {
+        guard let query = model.typeCountQuery else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        await model.typeCounts.load(query, from: model.backend)
+    }
+
+    @ViewBuilder private func tabRow(_ tabs: [TypeTab], more: [TypeEntry]) -> some View {
         if more.isEmpty {
             TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
         } else {
@@ -260,8 +284,6 @@ private struct TypeRow: View {
             }
         }
     }
-
-    private var isAll: Bool { model.narrowing.types.isEmpty }
 
     private var selection: Binding<String> {
         Binding(

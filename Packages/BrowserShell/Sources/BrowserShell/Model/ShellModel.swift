@@ -35,6 +35,8 @@ public final class ShellModel {
     let backend: any ShellBackend
     /// The pictures on the cards on screen.
     let cardPictures = CardPictures()
+    /// The counts on the type tabs.
+    let typeCounts = TypeCountModel()
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
     /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
@@ -285,6 +287,22 @@ public final class ShellModel {
             listing.change(to: query)
         } else {
             listing = services.listings.listing(for: query)
+        }
+    }
+
+    /// The query the type tabs count: the list shown with no type chosen, so each tab counts what it would list.
+    ///
+    /// It is `nil` where the place has no type tabs.
+    var typeCountQuery: ItemQuery? {
+        switch place {
+        case .allItems, .library, .feed, .tag:
+            var unchosen = narrowing
+            unchosen.choose(type: nil)
+            guard var query = PlaceQuery.query(for: place, narrowing: unchosen) else { return nil }
+            query.sort = nil
+            return query
+        default:
+            return nil
         }
     }
 

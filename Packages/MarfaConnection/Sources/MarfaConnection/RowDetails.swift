@@ -44,8 +44,8 @@ public final class SourceNames {
     }
 }
 
-/// What a list row needs beyond the item itself: its name as Marfa gives it, whether it has a thumbnail and how many
-/// children it has.
+/// What a list row needs beyond the item itself: its name and preview as Marfa gives them, whether it has a thumbnail
+/// and how many children it has.
 ///
 /// The copy answers these asynchronously and cheaply, for the rows a view asks for and no others. A row is drawn at
 /// once from the item, and this fills in what the copy adds, so a list never waits for it.
@@ -77,9 +77,11 @@ final class RowDetails {
         var name: String?
         var hasThumbnail: Bool
         var childCount: Int?
+        var preview: String?
     }
 
     static let batch = 100
+    static let collectionType = "core.collection"
     static let held = 2_000
 
     let copy: WorkingCopy
@@ -134,7 +136,7 @@ final class RowDetails {
             id: item.id, title: current?.name ?? item.title, type: item.type, tier: item.tier, state: item.state,
             sourceName: sources.name(of: item.source), created: created, updated: item.updatedDate ?? created,
             occurred: item.occurredDate ?? created, hasThumbnail: detail?.hasThumbnail ?? false,
-            childCount: detail?.childCount, tags: item.tags)
+            childCount: detail?.childCount, tags: item.tags, preview: current?.preview)
     }
 
     /// Finds out whether an update that asks to read everything changed the catalog.
@@ -180,8 +182,13 @@ final class RowDetails {
     private func read(_ items: [Item]) async {
         let asked = epoch
         let names = try? await copy.items.displays(of: items)
-        let counts = try? await copy.counts(of: items.map(\.id), .backref(edgeType: "parent-of"))
-        let totals = Dictionary((counts ?? []).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
+        let counts = try? await copy.counts(
+            of: items.filter { $0.type != Self.collectionType }.map(\.id), .backref(edgeType: "parent-of"))
+        // A collection holds its items through links to it, not as children.
+        let members = try? await copy.counts(
+            of: items.filter { $0.type == Self.collectionType }.map(\.id), .edge(edgeType: "in-collection"))
+        let totals = Dictionary(
+            ((counts ?? []) + (members ?? [])).map { ($0.id, $0.total) }, uniquingKeysWith: { first, _ in first })
         var read: [String: Detail] = [:]
         for (index, item) in items.enumerated() {
             let thumbnails = await thumbnailFields(of: item.type)
@@ -191,7 +198,7 @@ final class RowDetails {
             }
             read[item.id] = Detail(
                 stamp: Stamp(item), epoch: asked, name: names?[index].name ?? item.title, hasThumbnail: hasThumbnail,
-                childCount: totals[item.id])
+                childCount: totals[item.id], preview: names?[index].preview)
         }
         itemsRead += items.count
         if details.count + read.count > Self.held { details = [:] }
