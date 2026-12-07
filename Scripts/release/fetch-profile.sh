@@ -62,8 +62,9 @@ uuid=$(sed -n 2p "$work/profile.txt")
 security cms -D -i "$work/profile.provisioningprofile" >"$work/profile.plist"
 python3 "$(dirname "$0")/check_profile.py" "$work/profile.plist" "$APP_BUNDLE_ID" "$APPLE_TEAM_ID" "${KEYCHAIN_ACCESS_GROUP:-}"
 
-install_dir="$HOME/Library/MobileDevice/Provisioning Profiles"
+# A macOS profile ends in .provisionprofile; Xcode reads installed profiles from its UserData folder.
+install_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$install_dir"
-cp "$work/profile.provisioningprofile" "$install_dir/$uuid.provisioningprofile"
+cp "$work/profile.provisioningprofile" "$install_dir/$uuid.provisionprofile"
 echo "PROVISIONING_PROFILE_NAME=$name" >>"${GITHUB_ENV:-/dev/null}"
 echo "Installed the provisioning profile \"$name\"."

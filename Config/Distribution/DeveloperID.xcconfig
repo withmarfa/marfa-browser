@@ -12,3 +12,8 @@ CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release] = NO
 // The entitlements file. Local.xcconfig sets ENTITLEMENTS_NAME to KeychainAccessGroup, through Scripts/configure, when a
 // keychain access group is set.
 CODE_SIGN_ENTITLEMENTS = App/Entitlements/$(ENTITLEMENTS_NAME).entitlements
+
+// The profile a release signs with, which an app with a keychain access group needs. archive.sh names it through
+// RELEASE_PROVISIONING_PROFILE, because a profile set on the command line reaches every package target, and a package
+// target cannot take one. Empty means none.
+PROVISIONING_PROFILE_SPECIFIER = $(RELEASE_PROVISIONING_PROFILE)
