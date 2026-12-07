@@ -17,14 +17,15 @@ protocol ItemEditing: AnyObject {
 final class EditorSlot<Editor: ItemEditing> {
     private(set) var editor: Editor?
 
-    /// Stops the editor shown, then makes and starts the next, unless the task that asked was cancelled meanwhile.
+    /// Closes the editor shown, then makes and starts the next, unless the task that asked was cancelled meanwhile.
     ///
-    /// Another move can run while this one waits for a stop, so it stops whatever editor is shown once the wait ends,
-    /// until none is. A cancelled move stops only the editor it waited for: the callers of one stop go on in no set
-    /// order, so the editor shown after the wait can be one a newer move made.
+    /// Leaving an item closes its editor as a window close does, so the person is told at once of text it could not
+    /// save. Another move can run while this one waits for a close, so it closes whatever editor is shown once the wait
+    /// ends, until none is. A cancelled move closes only the editor it waited for: the callers of one close go on in no
+    /// set order, so the editor shown after the wait can be one a newer move made.
     func show(_ make: () -> Editor?) async {
         while let previous = editor {
-            await previous.stop()
+            await previous.close()
             if editor === previous { editor = nil }
             if Task.isCancelled { return }
         }

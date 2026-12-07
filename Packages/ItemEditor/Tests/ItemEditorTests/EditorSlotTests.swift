@@ -121,6 +121,7 @@ struct EditorSlotTests {
         #expect(first.stopped)
         #expect(second.stopped)
         #expect(slot.editor === third)
+        #expect(first.closes == 1, "Leaving an item closes its editor, which tells the person at once.")
     }
 
     @Test func clearingClosesTheEditorShown() async throws {
