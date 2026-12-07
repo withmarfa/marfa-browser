@@ -32,13 +32,9 @@ struct EditorSample: View {
     private static let lineRatio = TextStyle.reading.linePoints / TextStyle.reading.pointSize
 
     var body: some View {
-        GeometryReader { proxy in
-            PageSheet(width: proxy.size.width * width.share) {
-                passage
-            }
-            .frame(maxWidth: .infinity)
+        ShareOfWidth(share: width.share) {
+            PageSheet { passage }
         }
-        .frame(height: Self.height(for: size))
         .padding(Spacing.step8)
         .background(DesignColor.desk, in: .rect(cornerRadius: Radius.surface))
         .accessibilityElement(children: .combine)
@@ -50,25 +46,21 @@ struct EditorSample: View {
         return VStack(alignment: .leading, spacing: Spacing.step8) {
             Text(Words.sampleHeading)
                 .font(text(size: body * Self.headingSize).weight(.semibold))
+                .lineHeight(.exact(points: body * Self.headingSize * Self.lineRatio))
             Text(Words.sampleSentence)
                 .font(text(size: body))
-                .lineSpacing(body * (Self.lineRatio - 1))
+                .lineHeight(.exact(points: body * Self.lineRatio))
             Text(Words.sampleCode)
                 .font(code(size: body * Self.codeSize))
+                .lineHeight(.exact(points: body * Self.codeSize * Self.lineRatio))
                 .padding(.horizontal, Spacing.step6)
                 .padding(.vertical, Spacing.tight)
                 .background(DesignColor.desk, in: .rect(cornerRadius: Radius.row))
         }
+        .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(DesignColor.text)
         .padding(Spacing.textEdge)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    /// Room for the heading, three lines of text and the code at a size, with the page's margins.
-    private static func height(for size: Int) -> CGFloat {
-        let body = Double(size)
-        let lines = body * (headingSize * lineRatio + 3 * lineRatio + codeSize + 1.2)
-        return lines + 2 * Spacing.textEdge + 3 * Spacing.step8
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func text(size: Double) -> Font {
@@ -77,5 +69,25 @@ struct EditorSample: View {
 
     private func code(size: Double) -> Font {
         codeFont == AppPreferences.systemFont ? .system(size: size, design: .monospaced) : .custom(codeFont, size: size)
+    }
+}
+
+/// Gives its one child a share of the width it is offered and the height the child itself needs, centred.
+private struct ShareOfWidth: Layout {
+    let share: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let subview = subviews.first else { return .zero }
+        let room = proposal.width ?? subview.sizeThatFits(.unspecified).width
+        let size = subview.sizeThatFits(ProposedViewSize(width: room * share, height: nil))
+        return CGSize(width: room, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let subview = subviews.first else { return }
+        let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width * share, height: nil))
+        subview.place(
+            at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top,
+            proposal: ProposedViewSize(width: size.width, height: size.height))
     }
 }
