@@ -3,12 +3,11 @@
 #
 #   Scripts/check-build-warnings.sh <log> [<repository root>]
 #
-# Every `Package.swift` and `Config/Base.xcconfig` turn warnings into errors, and they do reach a local package, but
-# the compiler still prints a few diagnostics as plain warnings under them (three in `ItemPageView.swift`, for a
-# non-Sendable closure converted in a conditional expression, passed `Build and test`). This reads the log instead.
-# It counts a `warning:` that names a file under `App/` or `Packages/`, and ignores a package's own checkouts under
-# `.build/` and everything outside the repository, such as marfa-swift and Sparkle in the derived data's
-# `SourcePackages`.
+# Every `Package.swift` and `Config/Base.xcconfig` turn warnings into errors, but the compiler still prints a few
+# diagnostics as plain warnings under them, such as a non-Sendable closure converted in a conditional expression. This
+# reads the log instead. It counts a `warning:` that names a file under `App/` or `Packages/`, and ignores a package's
+# own checkouts under `.build/` and everything outside the repository, such as marfa-swift and Sparkle in the derived
+# data's `SourcePackages`.
 set -euo pipefail
 
 log="${1:?usage: check-build-warnings.sh <log> [<repository root>]}"
