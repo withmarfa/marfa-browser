@@ -17,10 +17,10 @@ public struct TypeTab: Identifiable, Sendable {
 
 /// The types above a list: their names with their counts, with More and Filter at the end.
 ///
-/// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 13 point,
-/// 8 after the name on its baseline, with 2 between types. The type shown is gray, in primary words; the others are quiet. The row
-/// never wraps: the screen puts the types that do not fit into `overflow`, which is the Mac's menu behind More. A
-/// type with no items is not shown.
+/// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 13 point
+/// and the quiet gray, 8 after the name on its baseline, with 2 between types. The type shown is gray, in primary
+/// words; the others are quiet. The row never wraps: the screen puts the types that do not fit into `overflow`, which
+/// is the Mac's menu behind More. A type with no items is not shown.
 public struct TypeTabs<Overflow: View>: View {
     private let tabs: [TypeTab]
     private let selection: Binding<TypeTab.ID>

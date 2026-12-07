@@ -57,7 +57,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
                     .truncationMode(.tail)
                     .foregroundStyle(DesignColor.textSecondary)
                 if isArchived {
-                    TierLabel(Text(Words.archived), style: .outline)
+                    TierLabel(Text(Words.archived), style: .outline).fixedSize()
                 }
             }
             Spacer(minLength: Spacing.step8)

@@ -144,8 +144,8 @@ public struct PanelPlace: View {
 
 /// A section of the panel: its name with its count, a button to add to it, then its body.
 ///
-/// A section sits above a hairline, with 16 above its name and its count 8 after it, in 13 point on the name's baseline. A section with nothing in it is not drawn, unless what
-/// is missing is worth saying in one quiet line.
+/// A section sits above a hairline, with 16 above its name and its count 8 after it, in 13 point on the name's
+/// baseline. A section with nothing in it is not drawn, unless what is missing is worth saying in one quiet line.
 public struct PanelSection<Content: View>: View {
     private let title: Words
     private let count: Int?

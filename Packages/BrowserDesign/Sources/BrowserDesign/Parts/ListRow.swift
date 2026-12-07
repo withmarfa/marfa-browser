@@ -64,7 +64,7 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
 /// A row's name: the name, then quiet words after it, a favourite's star, or how many it holds.
 ///
 /// "31 highlights" then "from Readwise" in the quiet gray is one name with its `detail`. The detail is cut first, then
-/// the name; a count is never cut.
+/// the name; a count is never cut. A count sits 8 after the name, on its baseline.
 public struct RowName: View {
     private let title: Text
     private let detail: Text?
@@ -87,17 +87,19 @@ public struct RowName: View {
 
     public var body: some View {
         HStack(spacing: Spacing.step6) {
-            HStack(spacing: Spacing.step4) {
-                title.lineLimit(1).truncationMode(.tail).layoutPriority(1)
-                if let detail {
-                    detail.lineLimit(1).truncationMode(.tail).foregroundStyle(DesignColor.textSecondary)
+            HStack(alignment: .lastTextBaseline, spacing: Spacing.step8) {
+                HStack(spacing: Spacing.step4) {
+                    title.lineLimit(1).truncationMode(.tail).layoutPriority(1)
+                    if let detail {
+                        detail.lineLimit(1).truncationMode(.tail).foregroundStyle(DesignColor.textSecondary)
+                    }
                 }
-            }
-            if let count {
-                Text(count, format: .number)
-                    .monospacedDigit()
-                    .foregroundStyle(DesignColor.textSecondary)
-                    .fixedSize()
+                if let count {
+                    Text(count, format: .number)
+                        .monospacedDigit()
+                        .foregroundStyle(DesignColor.textSecondary)
+                        .fixedSize()
+                }
             }
             if isFavourite {
                 SymbolIcon(.starFilled, size: IconSize.selectionClose)
