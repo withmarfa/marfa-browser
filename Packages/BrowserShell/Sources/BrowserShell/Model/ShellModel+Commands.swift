@@ -29,7 +29,8 @@ extension ShellModel {
         case .moveToBin: return hasTargets && (place != .bin || link.canAskServer)
         case .putBack: return hasTargets && place == .bin
         case .emptyBin: return place == .bin && link.canAskServer && overview.completeness == .complete
-        case .selectAllItems, .showAsList, .showAsGallery, .toggleArchived: return listing != nil
+        case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
+        case .toggleArchived: return listing != nil && place != .bin
         case .toggleInfo, .closeItem: return navigation.openItemID != nil
         case .newItem: return true
         default: return true
@@ -55,7 +56,7 @@ extension ShellModel {
         case .showAsGallery: display = .gallery
         case .toggleArchived:
             var changed = narrowing
-            changed.showArchived.toggle()
+            changed.archived = narrowing.archived == .show ? .hide : .show
             setNarrowing(changed)
         case .openItem:
             if let id = targets.first { open(id) }

@@ -71,7 +71,8 @@ struct ItemPageView: View {
         let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
         let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
         return ItemBar(
-            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), isFavourite: isFavourite ?? false,
+            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), archived: row.state == .archived,
+            isFavourite: isFavourite ?? false,
             panelIsShown: panelShown, onFavourite: isFavourite == nil ? nil : toggleStar,
             onPanel: togglePanel,
             onClose: besideList ? actions.close : nil
