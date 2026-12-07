@@ -68,7 +68,7 @@ public final class MarfaShellBackend: ShellBackend {
     public let instanceID: String
     private let address: URL
     let copy: WorkingCopy
-    private let keeper: any CopyKeeping
+    let keeper: any CopyKeeping
     private let details: RowDetails
     private let server: any ServerItems
     let reads: any CopyReads
@@ -524,7 +524,7 @@ public final class MarfaShellBackend: ShellBackend {
     /// The property of a file item that names the bytes it holds.
     private static let fileField = "blob_ref"
 
-    private struct ItemMissing: LocalizedError {
+    struct ItemMissing: LocalizedError {
         var errorDescription: String? { Words.deleteGone.string }
     }
 

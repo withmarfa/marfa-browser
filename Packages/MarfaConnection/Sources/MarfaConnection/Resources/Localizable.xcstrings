@@ -713,6 +713,61 @@
         }
       }
     },
+    "organise.addressInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That is not a web address."
+          }
+        }
+      }
+    },
+    "organise.fieldNotText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is needed for this type, and it cannot be typed here."
+          }
+        }
+      }
+    },
+    "organise.needsField": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is needed for this type."
+          }
+        }
+      }
+    },
+    "organise.tagInView": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tag with a quote or a backslash in its name cannot be kept in a view."
+          }
+        }
+      }
+    },
+    "organise.typeUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This type is not in your Marfa."
+          }
+        }
+      }
+    },
     "permission.auditRead": {
       "extractionState": "manual",
       "localizations": {
