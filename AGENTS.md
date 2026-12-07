@@ -98,8 +98,8 @@ These protect a person's text. Every change is held to them.
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
   reports, and never write a second path to the server. Every write the app queues goes through `CopyKeeping` in
-  `MarfaConnection`, which the package's `CopyDriver` answers; a trash or a purge is the copy's own call to the server,
-  not a queued write. `Scripts/lint.sh` fails on a `drain()` or `hydrate()` in the app's own code.
+  `MarfaConnection`, which the package's `CopyDriver` answers; a trash, a purge and a view's create or delete are the
+  copy's own calls to the server, not queued writes, so they fail offline. `Scripts/lint.sh` fails on a `drain()` or `hydrate()` in the app's own code.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 

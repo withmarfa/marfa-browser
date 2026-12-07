@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 
 extension BrowserCommand {
@@ -70,6 +71,20 @@ extension BrowserCommand {
         defaultShortcut: CommandShortcut("i"), menu: .view)
     public static let emptyBin = BrowserCommand(
         id: "bin.empty", title: String(localized: "Empty Bin", bundle: .module), menu: .none)
+    public static let saveAsView = BrowserCommand(
+        id: "view.save", title: DesignWords.saveAsViewCommand.string, menu: .view)
+    public static let deleteView = BrowserCommand(
+        id: "view.delete", title: DesignWords.deleteViewCommand.string, menu: .view)
+    public static let newCollection = BrowserCommand(
+        id: "collection.new", title: DesignWords.newCollectionCommand.string, menu: .file)
+    public static let renameCollection = BrowserCommand(
+        id: "collection.rename", title: String(localized: "Rename Collection…", bundle: .module), menu: .file)
+    public static let deleteCollection = BrowserCommand(
+        id: "collection.delete", title: String(localized: "Delete Collection…", bundle: .module), menu: .file)
+    public static let changeType = BrowserCommand(
+        id: "item.change-type", title: DesignWords.changeTypeCommand.string, menu: .file)
+    public static let addWebAddress = BrowserCommand(
+        id: "item.add-web-address", title: String(localized: "Add Web Address…", bundle: .module), menu: .file)
     public static let closeItem = BrowserCommand(
         id: "item.close", title: String(localized: "Close Item", bundle: .module),
         defaultShortcut: CommandShortcut("w", [.command, .shift]), menu: .none)
@@ -82,7 +97,8 @@ extension BrowserShell {
     public static let commands: [BrowserCommand] = [
         .commandList, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList, .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
-        .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem,
+        .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
+        .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,
     ]
 
     /// Whether the command's shortcut is live only while the list has focus.
@@ -95,6 +111,7 @@ extension BrowserShell {
     /// The commands that change items.
     static let itemChanges: [BrowserCommand] = [
         .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag, .moveToBin, .putBack, .emptyBin, .newItem,
+        .deleteView, .deleteCollection, .changeType, .addWebAddress, .newCollection,
     ]
 
     /// Whether a shortcut held down runs the command once, and not again for each repeat of the key.

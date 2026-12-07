@@ -40,7 +40,7 @@ public final class ShellModel {
 
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
-    private(set) var savedViews: [NamedItem] = []
+    var savedViews: [NamedItem] = []
     private(set) var tags: [TagUse] = []
 
     /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
@@ -88,7 +88,10 @@ public final class ShellModel {
     var sidebarVisible = false
     var infoPanelShown = false
     var commandListShown = false
-    var tagPromptShown = false
+    /// The small sheet that is open, if one is.
+    var nameSheet: NameSheetKind?
+    /// The item the Change Type sheet is open for, if it is.
+    var changeTypeTarget: ChangeTypeTarget?
     var confirmation: Confirmation?
     /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
     /// is dismissing can be dropped.
@@ -104,17 +107,17 @@ public final class ShellModel {
     /// held down.
     static let questionGrace: TimeInterval = 1
     /// Whether a delete is being read, asked about or made, so a second request does nothing.
-    @ObservationIgnored private var isDeleting = false
+    @ObservationIgnored var isDeleting = false
     /// How far a long delete has got, while one shows its progress.
-    private(set) var deleteProgress: DeleteProgress?
+    var deleteProgress: DeleteProgress?
     /// The delete being read or made, which Cancel stops.
-    @ObservationIgnored private var deleteTask: Task<Void, Never>?
+    @ObservationIgnored var deleteTask: Task<Void, Never>?
     private(set) var notice: ShellNotice?
     var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
     @ObservationIgnored private var narrowings: [Place: ListNarrowing] = [:]
-    @ObservationIgnored private var viewQueries: [String: ItemQuery] = [:]
+    @ObservationIgnored var viewQueries: [String: ItemQuery] = [:]
     @ObservationIgnored private var syncedPlace: Place?
     let defaults: UserDefaults
     let instanceID: String
@@ -138,6 +141,8 @@ public final class ShellModel {
             case moveToBin
             case purge
             case emptyBin
+            case deleteView
+            case deleteCollection
         }
 
         let id = UUID()
@@ -149,6 +154,8 @@ public final class ShellModel {
         var preview: DeletePreview?
         /// What a delete for good names, at the versions the person is shown.
         var purge: PurgePlan?
+        /// The name of the view or collection a delete names.
+        var name = ""
     }
 
     public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
@@ -486,7 +493,7 @@ public final class ShellModel {
         report(await backend.apply(action, to: ids), of: action, on: ids)
     }
 
-    private func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
+    func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
         let failed = Set(result.failures.map(\.id))
         let done = ids.filter { !failed.contains($0) }
         switch action {
@@ -535,13 +542,13 @@ public final class ShellModel {
     /// Whether a question is up that this request must not replace: one asked less than ``questionGrace`` ago.
     ///
     /// An older one never reached the screen or was lost on the way, and must not stop every delete after it.
-    private var isAsking: Bool {
+    var isAsking: Bool {
         guard let confirmation else { return false }
         return now().timeIntervalSince(confirmation.askedAt) < Self.questionGrace
     }
 
     /// Puts `question` to the person, once the progress sheet is gone when one is on screen.
-    private func ask(_ question: Confirmation) {
+    func ask(_ question: Confirmation) {
         var question = question
         question.askedAt = now()
         if progressSheetShown {
@@ -584,28 +591,45 @@ public final class ShellModel {
             isDeleting = false
             deleteProgress = nil
         }
-        guard link.canAskServer else {
-            ask(Confirmation(kind: .moveToBin, ids: ids))
-            return
-        }
         let preview: DeletePreview
-        do {
-            preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
-            try Task.checkCancellation()
-        } catch is CancellationError {
-            return
-        } catch let error where Self.isUnreachable(error) {
+        switch await readDelete(of: ids) {
+        case .read(let read): preview = read
+        case .unreachable:
             ask(Confirmation(kind: .moveToBin, ids: ids))
             return
-        } catch {
-            showProblem(Words.couldNotReadDelete(Words.reason(error)))
-            return
+        case .stopped: return
         }
         if preview.othersCount > 0 || preview.plans.count > 1 {
             ask(Confirmation(kind: .moveToBin, ids: ids, preview: preview))
         } else {
             deleteProgress = nil
             await delete(preview)
+        }
+    }
+
+    /// What reading a delete's preview came to.
+    enum DeleteReading {
+        case read(DeletePreview)
+        /// The Marfa cannot be reached, so what goes cannot be shown.
+        case unreachable
+        /// The read was stopped, or the server refused it and the person is told why.
+        case stopped
+    }
+
+    /// Asks the server what a delete of `ids` takes to the Bin, every item at every depth.
+    func readDelete(of ids: [String]) async -> DeleteReading {
+        guard link.canAskServer else { return .unreachable }
+        do {
+            let preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
+            try Task.checkCancellation()
+            return .read(preview)
+        } catch is CancellationError {
+            return .stopped
+        } catch let error where Self.isUnreachable(error) {
+            return .unreachable
+        } catch {
+            showProblem(Words.couldNotReadDelete(Words.reason(error)))
+            return .stopped
         }
     }
 
@@ -646,7 +670,7 @@ public final class ShellModel {
         return error.isOffline
     }
 
-    private func delete(_ preview: DeletePreview) async {
+    func delete(_ preview: DeletePreview) async {
         defer { deleteProgress = nil }
         let result =
             preview.named.isEmpty
@@ -680,6 +704,12 @@ public final class ShellModel {
             reportPurge(
                 BatchResult(failures: plan.refused + result.failures),
                 on: plan.items.map(\.id) + plan.refused.map(\.id))
+        case .deleteView:
+            guard let id = confirmation.ids.first else { return }
+            await deleteView(id)
+        case .deleteCollection:
+            guard let id = confirmation.ids.first else { return }
+            await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
             let result = await backend.emptyBin()
             if let first = result.failures.first {

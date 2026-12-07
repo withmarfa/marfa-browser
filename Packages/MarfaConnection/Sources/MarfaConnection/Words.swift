@@ -56,6 +56,12 @@ enum Words: String, CaseIterable, Sendable {
     case heldTitleReached = "held.titleReached"
     case heldWaitingOn = "held.waitingOn"
 
+    // MARK: organise
+    case organiseAddressInvalid = "organise.addressInvalid"
+    case organiseFilterGroups = "organise.filterGroups"
+    case organiseRenamedElsewhere = "organise.renamedElsewhere"
+    case organiseTypeUnknown = "organise.typeUnknown"
+
     // MARK: permission
     case permissionAuditRead = "permission.auditRead"
     case permissionBackupsManage = "permission.backupsManage"
@@ -121,7 +127,8 @@ extension Words {
         "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.changes", "held.discardKeeps", "held.discardRemoves",
         "held.forSignIn", "held.list", "held.permission", "held.waiting", "held.sentInstead",
-        "held.refused", "held.setAside", "held.behind", "permission.notAllowed", "save.blockedGrant",
+        "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
+        "permission.notAllowed", "save.blockedGrant",
         "save.notHereYet", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.reachedMany", "signOut.reachedOne",
         "signOut.stillSignedIn", "signOut.textNotKept",
@@ -338,6 +345,16 @@ extension Words {
                 defaultValue:
                     "This change is \(size), and your Marfa takes at most \(most) at once, so it was not saved.",
                 bundle: bundle))
+    }
+
+    // MARK: Changing a type
+
+    static func organiseNeedsField(_ label: String) -> String {
+        String(localized: LocalizedStringResource("organise.needsField", defaultValue: "\(label)", bundle: bundle))
+    }
+
+    static func organiseFieldNotText(_ label: String) -> String {
+        String(localized: LocalizedStringResource("organise.fieldNotText", defaultValue: "\(label)", bundle: bundle))
     }
 
     // MARK: Signing out

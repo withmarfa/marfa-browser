@@ -238,3 +238,159 @@ struct LiveServerTests {
         await keeper.driver.close()
     }
 }
+
+/// The small sheets' writes, against a test Marfa.
+///
+/// Each makes its own items, views and collections and removes them.
+@Suite(.enabled(if: Live.isConfigured), .serialized)
+@MainActor
+struct LiveOrganisingTests {
+    private static let types = ["core.collection", "core.bookmark", "core.note", "system.view"]
+
+    /// The view as a second copy, filled from the server, holds it, or `nil` where the server holds none.
+    private func serverView(_ id: String, _ live: Live) async throws -> SavedView? {
+        let folder = try Live.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let server = try Server(url: live.url, key: live.key)
+        let other = try await WorkingCopy.open(store: folder.appending(path: "store"), server: server)
+        _ = try await other.hydrate(types: ["system.view"], tier: .all)
+        return try await other.items.view(id)
+    }
+
+    @Test func eachSheetsWriteReachesTheMarfa() async throws {
+        let live = try #require(Live())
+        let folder = try Live.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let server = try Server(url: live.url, key: live.key)
+        let copy = try await WorkingCopy.open(store: folder.appending(path: "store"), server: server)
+        _ = try await copy.hydrate(
+            types: Self.types, tier: .all, edgeTypes: ["in-collection", "parent-of", "comments-on"])
+        let keeper = CountingKeeper(
+            CopyDriver(copy: copy, hydrating: CopyHydration(types: Self.types, tier: .all)))
+        let backend = MarfaShellBackend(
+            instanceID: "live", address: live.url, data: MarfaData(copy: copy, keeper: keeper, server: server))
+        var made: [String] = []
+        var viewIDs: [String] = []
+        var failure: (any Error)?
+        do {
+            try await exercise(live, copy, backend, keeper, made: &made, views: &viewIDs)
+        } catch {
+            failure = error
+        }
+        for view in viewIDs { try? await backend.deleteView(view) }
+        if !made.isEmpty, let preview = try? await backend.deletePreview(of: made, progress: { _ in }) {
+            _ = await backend.delete(preview) { _ in }
+        }
+        if !made.isEmpty { _ = await backend.purge(await backend.purgePlan(of: made)) }
+        await keeper.driver.close()
+        if let failure { throw failure }
+    }
+
+    private func exercise(
+        _ live: Live, _ copy: WorkingCopy, _ backend: MarfaShellBackend, _ keeper: CountingKeeper,
+        made: inout [String], views: inout [String]
+    ) async throws {
+        let tag = "s321-live-\(UUID().uuidString.prefix(8).lowercased())"
+
+        // Save as View, then Delete View.
+        var filters = ListFilters(types: ["core.note"], tier: .library, tags: [tag])
+        filters.states = [.active, .archived]
+        let query = ItemQuery(filters: filters, sort: Sort(field: .updatedAt, direction: .ascending))
+        let key = UUID().uuidString
+        let saved = try await backend.saveView(titled: "Live \(tag)", as: query, idempotencyKey: key)
+        views.append(saved.id)
+        #expect(try await backend.saveView(titled: "Live \(tag)", as: query, idempotencyKey: key).id == saved.id)
+        let onServer = try #require(try await serverView(saved.id, live))
+        #expect(onServer.settings.title == "Live \(tag)")
+        #expect(onServer.settings.query.types == ["core.note"])
+        #expect(onServer.settings.query.tier == .library)
+        #expect(onServer.settings.query.states == [.active, .archived])
+        #expect(onServer.settings.query.filter == "tags contains \"\(tag)\"")
+        #expect(onServer.settings.sort == [ViewSort(by: "updated_at", direction: .ascending)])
+        try await backend.deleteView(saved.id)
+        views = []
+        #expect(try await serverView(saved.id, live) == nil)
+
+        // Save as View on a tag page whose filters match any: the group stands beside the tag, not inside another.
+        var any = ListFilters(tags: [tag])
+        any.filter = "(tags contains \"\(tag)-a\" OR tags contains \"\(tag)-b\")"
+        let anyView = try await backend.saveView(
+            titled: "Live any \(tag)", as: ItemQuery(filters: any), idempotencyKey: UUID().uuidString)
+        views.append(anyView.id)
+        #expect(
+            try await serverView(anyView.id, live)?.settings.query.filter
+                == "(tags contains \"\(tag)-a\" OR tags contains \"\(tag)-b\") AND tags contains \"\(tag)\"")
+        try await backend.deleteView(anyView.id)
+        views = []
+
+        // New Collection and Rename Collection.
+        let trip = try await backend.createCollection(titled: "Live trip \(tag)")
+        made.append(trip)
+        #expect(
+            try await live.serverHolds(trip) {
+                $0.type == "core.collection" && $0.properties["title"]?.string == "Live trip \(tag)"
+            })
+        let opened = try await backend.basis(of: trip)
+        try await backend.renameCollection(trip, to: "Live Lisbon \(tag)", at: opened.version)
+        #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
+        // A second rename from the sheet opened before the first is refused, and the newer name stays.
+        let stale = await #expect(throws: (any Error).self) {
+            try await backend.renameCollection(trip, to: "Live stale \(tag)", at: opened.version)
+        }
+        #expect(stale?.localizedDescription == Words.organiseRenamedElsewhere.string)
+        while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
+        #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
+
+        // Delete Collection: the preview names every depth of `parent-of` and the comment on it, and its member stays.
+        let member = try await backend.createItem(type: "core.note", tier: .library)
+        made.append(member)
+        let nested = try await backend.createCollection(titled: "Live nested \(tag)")
+        made.append(nested)
+        let deeper = try await backend.createCollection(titled: "Live deeper \(tag)")
+        made.append(deeper)
+        let comment = try await backend.createItem(type: "core.note", tier: .library)
+        made.append(comment)
+        _ = try await keeper.write { copy in
+            _ = try await copy.edges.create(from: member, to: trip, type: "in-collection")
+            _ = try await copy.edges.create(from: trip, to: nested, type: "parent-of")
+            _ = try await copy.edges.create(from: nested, to: deeper, type: "parent-of")
+            _ = try await copy.edges.create(from: comment, to: trip, type: "comments-on")
+        }
+        // A write still queued would change the collection after the preview was read, which the server refuses.
+        while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
+        let preview = try await backend.deletePreview(of: [trip]) { _ in }
+        #expect(Set(preview.taken.map(\.id)) == [nested, deeper, comment])
+        #expect(preview.othersCount == 3)
+        #expect(preview.takenIsWhole && preview.countIsExact)
+        #expect(await backend.delete(preview) { _ in }.failures.map(\.reason) == [])
+        #expect(try await live.serverHolds(trip) { $0.state == .trashed })
+        #expect(try await live.serverHolds(member) { $0.state == .active })
+        #expect(try await live.serverHolds(nested) { $0.state == .trashed })
+        #expect(try await live.serverHolds(deeper) { $0.state == .trashed })
+        #expect(try await live.serverHolds(comment) { $0.state == .trashed })
+
+        // Add Web Address.
+        let address = try #require(URL(string: "https://example.com/\(tag)"))
+        let bookmark = try await backend.addWebAddress(address)
+        made.append(bookmark)
+        #expect(
+            try await live.serverHolds(bookmark) {
+                $0.type == "core.bookmark" && $0.properties["url"]?.string == address.absoluteString
+            })
+
+        // Change Type: a note with no title becomes a collection once it has one.
+        let plain = try await backend.createItem(type: "core.note", tier: .library)
+        made.append(plain)
+        let needed = try await backend.fieldsNeeded(by: "core.collection", for: plain)
+        #expect(needed.map(\.name) == ["title"])
+        await #expect(throws: (any Error).self) {
+            try await backend.changeType(of: plain, to: "core.collection", supplying: [:])
+        }
+        #expect(try await live.serverHolds(plain) { $0.type == "core.note" })
+        try await backend.changeType(of: plain, to: "core.collection", supplying: ["title": "Live changed \(tag)"])
+        #expect(
+            try await live.serverHolds(plain) {
+                $0.type == "core.collection" && $0.properties["title"]?.string == "Live changed \(tag)"
+            })
+    }
+}

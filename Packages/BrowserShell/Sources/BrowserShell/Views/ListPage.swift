@@ -314,9 +314,11 @@ private struct ListFilterRow: View {
     let model: ShellModel
     @State private var draft: FilterDraft?
 
+    private var saveAsView: @MainActor () -> Void { { model.perform(.saveAsView) } }
+
     var body: some View {
         let narrowing = model.narrowing
-        FilterRow(onAdd: { draft = FilterDraft(model.narrowing) }) {
+        FilterRow(onAdd: { draft = FilterDraft(model.narrowing) }, onSave: model.canSaveAsView ? saveAsView : nil) {
             if let tier = narrowing.tier {
                 FilterToken(value: Text(verbatim: RowText.tier(tier.tier) ?? "")) {
                     var changed = model.narrowing

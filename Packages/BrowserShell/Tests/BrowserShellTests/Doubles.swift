@@ -129,7 +129,7 @@ final class FakeBackend: ShellBackend {
     var messageGates: [String?: AsyncStream<Void>] = [:]
 
     func types() async -> [TypeEntry] { typeList }
-    func views() async -> [NamedItem] { [] }
+    func views() async -> [NamedItem] { viewList }
     func query(forView id: String) async -> ItemQuery? { nil }
     func tags() async -> [TagUse] { [] }
     func webURL(of itemID: String) -> URL? { nil }
@@ -212,6 +212,84 @@ final class FakeBackend: ShellBackend {
 
     func emptyBin() async -> BatchResult { BatchResult() }
 
+    // MARK: ItemOrganising
+
+    /// The saved views the backend lists.
+    var viewList: [NamedItem] = []
+    /// Why every organising write is refused, or `nil` to let it through.
+    var organiseRefusal: String?
+    var savedViews: [(title: String, query: ItemQuery, key: String)] = []
+    /// The idempotency key of each try at saving a view, refused ones included.
+    var viewKeys: [String] = []
+    var deletedViews: [String] = []
+    var collectionsMade: [String] = []
+    var renamedCollections: [(id: String, title: String, version: Int64)] = []
+    var addresses: [URL] = []
+    var changedTypes: [(id: String, type: String, fields: [String: String])] = []
+    /// What each type asks for, by the type's identifier.
+    var fieldsByType: [String: [RequiredField]] = [:]
+    /// What each item is, by its ID; an item missing here is read as a note at version 1 called by its ID.
+    var bases: [String: ItemBasis] = [:]
+    /// What reading an item's basis throws.
+    var basisError: (any Error)?
+    /// A gate every organising write waits at before it is made, for a test of a quit while one is under way.
+    var writeGate: AsyncStream<Void>?
+    /// How many organising writes have reached the gate.
+    private(set) var writesStarted = 0
+
+    private func refuse() async throws {
+        writesStarted += 1
+        if let writeGate { for await _ in writeGate { break } }
+        if let organiseRefusal { throw FakeRefusal(reason: organiseRefusal) }
+    }
+
+    func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {
+        viewKeys.append(idempotencyKey)
+        try await refuse()
+        savedViews.append((title, query, idempotencyKey))
+        let view = NamedItem(id: "view-\(savedViews.count)", title: title)
+        viewList.append(view)
+        return view
+    }
+
+    func deleteView(_ id: String) async throws {
+        try await refuse()
+        deletedViews.append(id)
+        viewList.removeAll { $0.id == id }
+    }
+
+    func createCollection(titled title: String) async throws -> String {
+        try await refuse()
+        collectionsMade.append(title)
+        return "collection-\(collectionsMade.count)"
+    }
+
+    func basis(of itemID: String) async throws -> ItemBasis {
+        if let basisError { throw basisError }
+        return bases[itemID] ?? ItemBasis(type: "core.note", title: itemID, version: 1)
+    }
+
+    func renameCollection(_ id: String, to title: String, at version: Int64) async throws {
+        try await refuse()
+        renamedCollections.append((id, title, version))
+    }
+
+    func addWebAddress(_ address: URL) async throws -> String {
+        try await refuse()
+        addresses.append(address)
+        return "bookmark-\(addresses.count)"
+    }
+
+    func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] {
+        try await refuse()
+        return fieldsByType[type] ?? []
+    }
+
+    func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {
+        try await refuse()
+        changedTypes.append((itemID, type, fields))
+    }
+
     func createItem(type: String, tier: Tier) async throws -> String {
         created.append(type)
         return "made-\(created.count)"
@@ -292,4 +370,10 @@ extension ItemRow {
             created: updated,
             updated: updated, occurred: updated)
     }
+}
+
+/// A write the backend refused, with the reason to show.
+struct FakeRefusal: LocalizedError {
+    let reason: String
+    var errorDescription: String? { reason }
 }

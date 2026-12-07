@@ -133,6 +133,17 @@
         }
       }
     },
+    "Add Web Address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Web Address"
+          }
+        }
+      }
+    },
     "Added %lld files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -316,6 +327,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Could not read this list"
+          }
+        }
+      }
+    },
+    "Create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
           }
         }
       }
@@ -529,6 +551,17 @@
         }
       }
     },
+    "It keeps these filters and the sort. Every app signed in to your Marfa sees it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It keeps these filters and the sort. Every app signed in to your Marfa sees it."
+          }
+        }
+      }
+    },
     "It was deleted somewhere else, so there is nothing to show here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -606,6 +639,17 @@
         }
       }
     },
+    "Marfa saves the address as a bookmark." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa saves the address as a bookmark."
+          }
+        }
+      }
+    },
     "Move to Feed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -639,6 +683,28 @@
         }
       }
     },
+    "Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "New Collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Collection"
+          }
+        }
+      }
+    },
     "New Item" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -668,6 +734,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No item has all of the types, tags and tier you chose."
+          }
+        }
+      }
+    },
+    "No item is selected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No item is selected."
           }
         }
       }
@@ -848,6 +925,17 @@
         }
       }
     },
+    "Rename Collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename Collection"
+          }
+        }
+      }
+    },
     "Revoked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -866,6 +954,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Run a command or go to a place"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
           }
         }
       }
@@ -1200,6 +1299,17 @@
         }
       }
     },
+    "This isn’t a web address. It starts with http:// or https://." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn’t a web address. It starts with http:// or https://."
+          }
+        }
+      }
+    },
     "Up to %lld other items also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1207,6 +1317,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up to %lld other items also go to the Bin."
+          }
+        }
+      }
+    },
+    "Web address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web address"
           }
         }
       }
@@ -2021,6 +2142,237 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude, ChatGPT and others, with what you approve."
+          }
+        }
+      }
+    },
+    "Change Type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Type"
+          }
+        }
+      }
+    },
+    "The item keeps its properties, including any the new type doesn’t have." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item keeps its properties, including any the new type doesn’t have."
+          }
+        }
+      }
+    },
+    "This page can’t be saved as a view." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page can’t be saved as a view."
+          }
+        }
+      }
+    },
+    "View deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View deleted."
+          }
+        }
+      }
+    },
+    "%@ (required)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (required)"
+          }
+        }
+      }
+    },
+    "%@ is needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is needed."
+          }
+        }
+      }
+    },
+    "Changed to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed to %@."
+          }
+        }
+      }
+    },
+    "The view was not deleted. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The view was not deleted. %@"
+          }
+        }
+      }
+    },
+    "Delete the view “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the view “%@”?"
+          }
+        }
+      }
+    },
+    "Delete this collection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this collection?"
+          }
+        }
+      }
+    },
+    "Delete this view?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this view?"
+          }
+        }
+      }
+    },
+    "Delete the collection “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the collection “%@”?"
+          }
+        }
+      }
+    },
+    "Delete View" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete View"
+          }
+        }
+      }
+    },
+    "Delete Collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Collection"
+          }
+        }
+      }
+    },
+    "It’s deleted for every app. Its items stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s deleted for every app. Its items stay."
+          }
+        }
+      }
+    },
+    "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown."
+          }
+        }
+      }
+    },
+    "Nothing else goes to the Bin with it. Its items stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing else goes to the Bin with it. Its items stay."
+          }
+        }
+      }
+    },
+    "Everything else in it stays." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything else in it stays."
+          }
+        }
+      }
+    },
+    "Rename Collection…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename Collection…"
+          }
+        }
+      }
+    },
+    "Delete Collection…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Collection…"
+          }
+        }
+      }
+    },
+    "Add Web Address…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Web Address…"
           }
         }
       }
