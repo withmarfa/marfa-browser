@@ -35,8 +35,9 @@ public struct MotionTransition: Transition {
 }
 
 extension Transition where Self == MotionTransition {
-    /// The window's motion for a part that comes from `edge`. Animate the change that shows it with
-    /// `motion(value:)`.
+    /// The window's motion for a part that comes from `edge`.
+    ///
+    /// Animate the change that shows the part with `motion(value:)`.
     public static func motion(from edge: Edge) -> MotionTransition { MotionTransition(edge: edge) }
 }
 
