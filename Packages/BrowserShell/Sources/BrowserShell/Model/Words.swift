@@ -499,6 +499,7 @@ enum Words {
     }
     static var itemInBin: String { String(localized: "This item is in the Bin.", bundle: .module) }
     static var putBack: String { String(localized: "Put Back", bundle: .module) }
+    static var closeMarfa: String { String(localized: "Close Marfa", bundle: .module) }
     static var closeItem: String { String(localized: "Close", bundle: .module) }
     static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }
 
