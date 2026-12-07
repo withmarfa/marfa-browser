@@ -4,7 +4,7 @@ import Marfa
 import UniformTypeIdentifiers
 
 /// The calls on items that the package's fake copy cannot make: the server's bin, a purge, a delete with its preview,
-/// and reading an item in the Bin by its ID.
+/// and asking the server which of some items are in the Bin.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor
@@ -13,13 +13,19 @@ protocol ServerItems {
     func purge(_ id: String, version: Int64?) async throws
     func previewTrash(ids: [String]) async throws -> DeletePlan
     func trash(_ plan: DeletePlan) async throws
-    /// The version the copy holds an item in the Bin at, or `nil` where it holds none.
-    func heldBinVersion(of id: String) async -> Int64?
+    /// The version the server holds each of `ids` in the Bin at, with no entry for one it does not hold there.
+    ///
+    /// The server answers for the items named, so the Bin is not paged through and a copy that lags does not matter.
+    func binVersions(of ids: [String]) async throws -> [String: Int64]
 }
 
 /// The server-only calls of a working copy.
 struct CopyServerItems: ServerItems {
     let items: Items
+    let server: Server?
+
+    /// The most values the server's filter takes in one `in` condition.
+    static let mostNamed = 50
 
     func bin(after cursor: String?, limit: Int) async throws -> BinPage {
         try await items.bin(after: cursor, limit: limit)
@@ -40,10 +46,25 @@ struct CopyServerItems: ServerItems {
         _ = try await items.trash(preview)
     }
 
-    func heldBinVersion(of id: String) async -> Int64? {
-        var filters = ListFilters(states: [.trashed])
-        filters.filter = "id eq \"\(id)\""
-        return try? await items.list(filters).rows.first?.version
+    func binVersions(of ids: [String]) async throws -> [String: Int64] {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        var versions: [String: Int64] = [:]
+        for start in stride(from: 0, to: ids.count, by: Self.mostNamed) {
+            let named = ids[start..<min(start + Self.mostNamed, ids.count)]
+            let list = named.map { "\"\(Self.escaped($0))\"" }.joined(separator: ", ")
+            let filters = ListFilters(states: [.trashed], filter: "id in [\(list)]", limit: UInt32(Self.mostNamed))
+            var cursor: String?
+            repeat {
+                let page = try await server.listItems(filters, after: cursor, includeHidden: true)
+                for item in page.items { versions[item.id] = item.version }
+                cursor = page.next
+            } while cursor != nil
+        }
+        return versions
+    }
+
+    private static func escaped(_ text: String) -> String {
+        text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
 }
 
@@ -91,7 +112,7 @@ public final class MarfaShellBackend: ShellBackend {
         copy = data.copy
         keeper = data.keeper
         details = data.details
-        self.server = server ?? CopyServerItems(items: data.copy.items)
+        self.server = server ?? CopyServerItems(items: data.copy.items, server: data.server)
         self.reads = reads ?? CopyReadCalls(copy: data.copy)
     }
 
@@ -274,6 +295,11 @@ public final class MarfaShellBackend: ShellBackend {
         var sent = false
         for _ in 0..<Self.attempts {
             guard !names.isEmpty else { return }
+            // Each request below is one the person can still stop, so Cancel is read before every one of them.
+            if Task.isCancelled {
+                run.fail(names, Self.stoppedReason)
+                return
+            }
             var current = plan
             do {
                 if current == nil {
@@ -287,6 +313,10 @@ public final class MarfaShellBackend: ShellBackend {
                     }
                 }
                 guard let current else { continue }
+                if Task.isCancelled {
+                    run.fail(names, Self.stoppedReason)
+                    return
+                }
                 try await server.trash(current)
                 run.binned.formUnion(current.named + current.takes.map(\.id))
                 return
@@ -333,10 +363,10 @@ public final class MarfaShellBackend: ShellBackend {
 
     /// The items of `ids` that can still be deleted, each previewed alone, and why each of the others cannot.
     ///
-    /// - Parameter binIsDone: Whether an item the Bin already holds is where the delete would put it, as when an earlier
-    ///   group took it, rather than a failure.
-    private func stillHere(_ ids: [String], binIsDone: Bool) async -> (here: [String], failures: [BatchResult.Failure])
-    {
+    /// - Parameters:
+    ///   - binIsDone: Whether an item the Bin already holds is where the delete would put it, as when an earlier group
+    ///     took it, rather than a failure.
+    func stillHere(_ ids: [String], binIsDone: Bool) async -> (here: [String], failures: [BatchResult.Failure]) {
         var here: [String] = []
         var failures: [BatchResult.Failure] = []
         for id in ids {
@@ -344,10 +374,14 @@ public final class MarfaShellBackend: ShellBackend {
                 _ = try await server.previewTrash(ids: [id])
                 here.append(id)
             } catch MarfaError.notFound {
-                if await isInBin(id) {
-                    if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
-                } else {
-                    failures.append(.init(id: id, reason: Self.goneReason))
+                do {
+                    if try await isInBin(id) {
+                        if !binIsDone { failures.append(.init(id: id, reason: Self.inBinReason)) }
+                    } else {
+                        failures.append(.init(id: id, reason: Self.goneReason))
+                    }
+                } catch {
+                    failures.append(.init(id: id, reason: Self.reason(error)))
                 }
             } catch {
                 failures.append(.init(id: id, reason: Self.reason(error)))
@@ -356,7 +390,9 @@ public final class MarfaShellBackend: ShellBackend {
         return (here, failures)
     }
 
-    private func isInBin(_ id: String) async -> Bool { await server.heldBinVersion(of: id) != nil }
+    private func isInBin(_ id: String) async throws -> Bool {
+        try await server.binVersions(of: [id])[id] != nil
+    }
 
     /// Whether the server refused a group for something about one of its items, such as one deleted elsewhere, rather
     /// than for the whole request.
@@ -400,38 +436,22 @@ public final class MarfaShellBackend: ShellBackend {
 
     private static var inBinReason: String { Words.deleteInBin.string }
 
-    /// Reads the version of each item as the Bin shows it now: the copy's for an item it holds, else the server's.
+    /// Reads the version of each item as the server's Bin holds it now, asking the server for the chosen items.
     ///
-    /// The Bin is the server's, and can hold an item the copy does not. Those are looked for in the server's bin, a page
-    /// at a time, and the reading stops when each is found.
+    /// The server answers for the items named, so the Bin is never paged through, whatever its size.
     public func purgePlan(of ids: [String]) async -> PurgePlan {
         var seen: Set<String> = []
         let asked = ids.filter { seen.insert($0).inserted }
-        var versions: [String: Int64] = [:]
-        var failed: [String: String] = [:]
-        var notHeld: Set<String> = []
-        for id in asked {
-            if let version = await server.heldBinVersion(of: id) { versions[id] = version } else { notHeld.insert(id) }
+        let versions: [String: Int64]
+        do {
+            versions = try await server.binVersions(of: asked)
+        } catch {
+            let reason = Self.reason(error)
+            return PurgePlan(items: [], refused: asked.map { .init(id: $0, reason: reason) })
         }
-
-        var cursor: String?
-        while !notHeld.isEmpty {
-            let page: BinPage
-            do {
-                page = try await server.bin(after: cursor, limit: Self.binPage)
-            } catch {
-                for id in notHeld { failed[id] = Self.reason(error) }
-                notHeld = []
-                break
-            }
-            for item in page.items where notHeld.remove(item.id) != nil { versions[item.id] = item.version }
-            guard let next = page.nextCursor else { break }
-            cursor = next
-        }
-        for id in notHeld { failed[id] = Self.notInBinReason }
         return PurgePlan(
             items: asked.compactMap { id in versions[id].map { .init(id: id, version: $0) } },
-            refused: asked.compactMap { id in failed[id].map { .init(id: id, reason: $0) } })
+            refused: asked.filter { versions[$0] == nil }.map { .init(id: $0, reason: Self.notInBinReason) })
     }
 
     /// Deletes for good each item `plan` names, at the version the person was shown.

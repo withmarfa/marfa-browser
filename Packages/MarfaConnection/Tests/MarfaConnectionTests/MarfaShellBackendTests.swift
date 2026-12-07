@@ -11,16 +11,15 @@ import Testing
 final class ScriptedServer: ServerItems {
     /// The bin's pages, each under the cursor that asks for it. `nil` asks for the first.
     var pages: [String?: BinPage] = [:]
-    /// The items the copy does not hold, which a purge with no version cannot name.
-    var notHeld: Set<String> = []
     var refusedPurges: Set<String> = []
-    /// The items the copy holds in the Bin, at their versions.
-    var heldInBin: [String: Int64] = [:]
-    /// The version the server holds each item in the bin at, where a test sets one.
+    /// The version the server holds each item in the bin at, for an item a test puts there.
+    ///
+    /// An item a trash moved is at 1.
     var binVersions: [String: Int64] = [:]
     var binFails = false
 
     private(set) var binReads: [String?] = []
+    private(set) var binAsked: [[String]] = []
     private(set) var purged: [Purge] = []
     private(set) var previewed: [[String]] = []
 
@@ -36,9 +35,6 @@ final class ScriptedServer: ServerItems {
     }
 
     func purge(_ id: String, version: Int64?) async throws {
-        if version == nil, notHeld.contains(id) {
-            throw MarfaError.notFound(code: "not_held", message: "The copy does not hold \(id).", server: nil)
-        }
         if let version, let current = binVersions[id], version != current {
             throw MarfaError.versionConflict(message: "\(id) is at version \(current).", server: nil)
         }
@@ -71,10 +67,19 @@ final class ScriptedServer: ServerItems {
 
     func previewTrash(ids: [String]) async throws -> DeletePlan {
         previewed.append(ids)
+        onPreview?()
         if offline { throw MarfaError.noConnection(message: "The server cannot be reached.") }
         if let previewFailure { throw previewFailure }
         return try plan(for: ids)
     }
+
+    /// Called when a trash is refused because the plan changed.
+    var onTrashRefused: (() -> Void)?
+    /// Called on every preview, before it answers.
+    var onPreview: (() -> Void)?
+
+    /// Puts items in the bin as another group or device did, which the copy does not show.
+    func binElsewhere(_ ids: [String]) { inBin.formUnion(ids) }
 
     func trash(_ plan: DeletePlan) async throws {
         let all = plan.named + plan.takes.map(\.id)
@@ -86,13 +91,21 @@ final class ScriptedServer: ServerItems {
                 server: nil)
         }
         guard try self.plan(for: plan.named) == plan else {
+            onTrashRefused?()
             throw MarfaError.trashPlanChanged(message: "The plan changed.", server: nil)
         }
         inBin.formUnion(all)
         trashed.append(plan.named)
     }
 
-    func heldBinVersion(of id: String) async -> Int64? { heldInBin[id] }
+    func binVersions(of ids: [String]) async throws -> [String: Int64] {
+        binAsked.append(ids)
+        if binFails { throw MarfaError.noConnection(message: "The server cannot be reached.") }
+        return Dictionary(
+            uniqueKeysWithValues: ids.compactMap { id in
+                (binVersions[id] ?? (inBin.contains(id) ? 1 : nil)).map { (id, $0) }
+            })
+    }
 
     /// What the keeper sending the queue does to the server.
     func keeperSent() {
@@ -412,6 +425,83 @@ struct LongDeleteTests {
     }
 }
 
+/// A delete that is cancelled inside a group, between the requests that group makes.
+@MainActor
+struct CancelWithinGroupTests {
+    @Test func aCancelAfterTheWaitingWritesAreSentMakesNoMoreRequestsForTheGroup() async throws {
+        let rig = try Rig()
+        rig.server.waiting = ["a"]
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        let previewed = rig.server.previewed.count
+        let task = Task { @MainActor in
+            rig.server.onSend = { withUnsafeCurrentTask { $0?.cancel() } }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(rig.keeper.sends == 1)
+        #expect(rig.server.previewed.count == previewed, "No preview follows the Cancel.")
+        #expect(rig.server.trashed.isEmpty)
+        #expect(result.failures.map(\.id) == ["a", "b"])
+    }
+
+    @Test func aCancelDuringAFreshPreviewSendsNoTrash() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        // The first trash is refused, so the group is previewed again, and Cancel comes while that preview runs.
+        rig.server.children = ["a": ["late"]]
+        let task = Task { @MainActor in
+            rig.server.onTrashRefused = {
+                rig.server.children = [:]
+                rig.server.onPreview = { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(rig.server.trashed.isEmpty)
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+    }
+
+    @Test func aCancelAfterAPlanChangedMakesNoMoreRequestsForTheGroup() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        // The server's plan moves on, so the first trash is refused and the group would be previewed again.
+        rig.server.children = ["a": ["late"]]
+        let previewed = rig.server.previewed.count
+        let task = Task { @MainActor in
+            rig.server.onTrashRefused = { withUnsafeCurrentTask { $0?.cancel() } }
+            return await rig.backend.delete(preview) { _ in }
+        }
+        let result = await task.value
+        #expect(rig.server.previewed.count == previewed)
+        #expect(rig.server.trashed.isEmpty)
+        #expect(Set(result.failures.map(\.id)) == ["a", "b"])
+    }
+}
+
+/// An item that is already in the Bin where a delete would put it.
+@MainActor
+struct AlreadyBinnedTests {
+    @Test func anItemTheServerAlreadyHoldsInTheBinIsNotReportedAsGoneWhileTheCopyLags() async throws {
+        let rig = try Rig()
+        let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
+        // Another group, or another device, binned "b"; the copy does not show it yet.
+        rig.server.binElsewhere(["b"])
+        let result = await rig.backend.delete(preview) { _ in }
+        #expect(result.failures == [])
+        #expect(rig.server.inBin == ["a", "b"])
+    }
+
+    @Test func aBinThatCannotBeReadIsNotReportedAsAGoneItem() async throws {
+        let rig = try Rig()
+        rig.server.binElsewhere(["b"])
+        rig.server.binFails = true
+        let sorted = await rig.backend.stillHere(["b"], binIsDone: true)
+        #expect(sorted.here == [])
+        #expect(sorted.failures.map(\.id) == ["b"])
+        #expect(sorted.failures.first?.reason != Words.deleteGone.string)
+    }
+}
+
 /// A delete the package refuses while a write to one of its items still waits to be sent.
 @MainActor
 struct WaitingWriteDeleteTests {
@@ -461,7 +551,6 @@ struct BinTests {
     @Test func emptyingTheBinPurgesEveryPageAtTheVersionTheServerGave() async throws {
         let rig = try Rig()
         rig.server.pages = [nil: page(["a", "b"], next: "c1"), "c1": page(["c"], version: 9)]
-        rig.server.notHeld = ["a", "b", "c"]
 
         let result = await rig.backend.emptyBin()
         #expect(result.isComplete)
@@ -490,37 +579,32 @@ struct BinTests {
         #expect(rig.server.purged.isEmpty)
     }
 
-    @Test func anItemTheCopyHoldsIsDeletedForGoodAtTheVersionShown() async throws {
+    @Test func anItemInTheBinIsDeletedForGoodAtTheVersionTheServerGives() async throws {
         let rig = try Rig()
-        rig.server.heldInBin = ["a": 3]
+        rig.server.binVersions = ["a": 3]
         let plan = await rig.backend.purgePlan(of: ["a"])
         #expect(plan.items == [.init(id: "a", version: 3)])
         #expect(plan.refused.isEmpty)
-        #expect(rig.server.binReads.isEmpty)
 
         #expect(await rig.backend.purge(plan).isComplete)
         #expect(rig.server.purged == [.init(id: "a", version: 3)])
     }
 
-    @Test func anItemTheCopyDoesNotHoldIsShownAtTheVersionInTheServersBin() async throws {
+    @Test func thePurgePreviewAsksForTheChosenItemsAndReadsNoPageOfTheBin() async throws {
         let rig = try Rig()
-        rig.server.notHeld = ["far"]
-        rig.server.pages = [nil: page(["x"], next: "c1"), "c1": page(["far"], version: 12, next: "c2")]
-        let plan = await rig.backend.purgePlan(of: ["far"])
-        #expect(plan.items == [.init(id: "far", version: 12)])
-        #expect(rig.server.binReads == [nil, "c1"])
-
-        #expect(await rig.backend.purge(plan).isComplete)
-        #expect(rig.server.purged == [.init(id: "far", version: 12)])
+        let ids = (0..<120).map { "i\($0)" }
+        rig.server.binVersions = Dictionary(uniqueKeysWithValues: ids.map { ($0, 12) })
+        let plan = await rig.backend.purgePlan(of: ids + ["i0"])
+        #expect(plan.items.map(\.id) == ids)
+        #expect(rig.server.binReads.isEmpty, "The Bin is not paged through.")
+        #expect(rig.server.binAsked == [ids])
     }
 
     @Test func anItemThatChangedAfterItWasShownIsNotDeletedForGoodAndSaysSo() async throws {
         let rig = try Rig()
-        rig.server.notHeld = ["far"]
-        rig.server.pages = [nil: page(["far"], version: 12)]
+        rig.server.binVersions = ["far": 12]
         let plan = await rig.backend.purgePlan(of: ["far"])
 
-        rig.server.pages = [nil: page(["far"], version: 13)]
         rig.server.binVersions = ["far": 13]
         let result = await rig.backend.purge(plan)
         #expect(result.failures.map(\.id) == ["far"])
@@ -530,12 +614,19 @@ struct BinTests {
 
     @Test func anItemThatIsNotInTheBinIsSetApartBeforeTheQuestion() async throws {
         let rig = try Rig()
-        rig.server.notHeld = ["gone"]
-        rig.server.pages = [nil: page(["x"])]
+        rig.server.binVersions = ["x": 1]
         let plan = await rig.backend.purgePlan(of: ["gone"])
         #expect(plan.items.isEmpty)
         #expect(plan.refused.map(\.id) == ["gone"])
         #expect(rig.server.purged.isEmpty)
+    }
+
+    @Test func aBinThatCannotBeReadRefusesEveryItemAndSaysWhy() async throws {
+        let rig = try Rig()
+        rig.server.binFails = true
+        let plan = await rig.backend.purgePlan(of: ["a", "b"])
+        #expect(plan.items.isEmpty)
+        #expect(plan.refused.map(\.id) == ["a", "b"])
     }
 }
 
