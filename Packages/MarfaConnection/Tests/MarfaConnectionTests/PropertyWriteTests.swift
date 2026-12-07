@@ -27,6 +27,16 @@ struct PropertyWriteTests {
         #expect(rig.keeper.writes == 1)
     }
 
+    @Test func aPropertyWrittenWhileTheCopyTakesANewSignInIsWrittenOnceItHasIt() async throws {
+        let rig = try rig()
+        rig.keeper.changeKey(forWrites: 3)
+        let answer = await rig.backend.setProperty("place", to: .string("Porto"), of: "a", readAt: 3)
+        #expect(answer == .saved, "A write the copy did not make was refused.")
+        #expect(rig.keeper.writes == 1)
+        let now = try #require(try await rig.fake.copy.items.get("a"))
+        #expect(now.properties["place"] == .string("Porto"))
+    }
+
     @Test func aClearTakesTheOnePropertyOut() async throws {
         let rig = try rig()
         #expect(await rig.backend.setProperty("place", to: nil, of: "a", readAt: 3) == .saved)

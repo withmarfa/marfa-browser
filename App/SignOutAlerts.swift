@@ -11,7 +11,7 @@ enum SignOutAlerts {
         alert.messageText = question.title
         alert.informativeText = question.message
         for choice in question.choices {
-            let button = alert.addButton(withTitle: choice.title)
+            let button = alert.addButton(withTitle: question.title(of: choice))
             if choice == .stay { button.keyEquivalent = "\u{1b}" }
             if choice == .discard { button.hasDestructiveAction = true }
         }

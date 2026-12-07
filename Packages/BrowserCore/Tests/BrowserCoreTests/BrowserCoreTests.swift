@@ -161,7 +161,7 @@ struct PreferencesTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let first = AppPreferences(defaults: defaults)
         #expect(first.theme == .system)
-        #expect(first.fileCacheLimit == .gigabytes(5))
+        #expect(first.fileCacheLimit == .automatic)
         first.theme = .dark
         first.itemOpening = .besideList
         first.fileCacheLimit = .unlimited
@@ -172,6 +172,10 @@ struct PreferencesTests {
         #expect(second.itemOpening == .besideList)
         #expect(second.fileCacheLimit == .unlimited)
         #expect(!second.showsFormattingBar)
+        for limit in FileCacheLimit.choices {
+            second.fileCacheLimit = limit
+            #expect(AppPreferences(defaults: defaults).fileCacheLimit == limit)
+        }
     }
 }
 

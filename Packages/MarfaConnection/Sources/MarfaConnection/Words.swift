@@ -5,6 +5,10 @@ import Foundation
 /// Each case is a key in the package's `Localizable.xcstrings`, which holds the words themselves. Words with a number or
 /// a name in them are the functions in the extension below.
 enum Words: String, CaseIterable, Sendable {
+    // MARK: account
+    case accountAllowMoreClosed = "account.allowMoreClosed"
+    case accountNoMarfa = "account.noMarfa"
+
     // MARK: address
     case addressEmpty = "address.empty"
     case addressNotAnAddress = "address.notAnAddress"
@@ -22,6 +26,7 @@ enum Words: String, CaseIterable, Sendable {
     case changeType = "change.type"
 
     // MARK: choice
+    case choiceCancel = "choice.cancel"
     case choiceDiscard = "choice.discard"
     case choiceKeepCopy = "choice.keepCopy"
     case choiceSendFirst = "choice.sendFirst"
@@ -52,6 +57,7 @@ enum Words: String, CaseIterable, Sendable {
     case heldKeptWillSend = "held.keptWillSend"
     case heldRetryChanged = "held.retryChanged"
     case heldRetryNothing = "held.retryNothing"
+    case heldThisMarfa = "held.thisMarfa"
     case heldTitleNotSent = "held.titleNotSent"
     case heldTitleReached = "held.titleReached"
     case heldWaitingOn = "held.waitingOn"
@@ -79,7 +85,6 @@ enum Words: String, CaseIterable, Sendable {
     case permissionKeysMint = "permission.keysMint"
     case permissionSchemaWrite = "permission.schemaWrite"
     case permissionSignInsManage = "permission.signInsManage"
-    case permissionSomeItems = "permission.someItems"
     case permissionWebhooksManage = "permission.webhooksManage"
 
     // MARK: save
@@ -97,6 +102,7 @@ enum Words: String, CaseIterable, Sendable {
     case saveInBin = "save.inBin"
     case saveKept = "save.kept"
     case saveKeptItsOwn = "save.keptItsOwn"
+    case saveKeyChanging = "save.keyChanging"
     case saveNoAnswer = "save.noAnswer"
     case saveTooLarge = "save.tooLarge"
 
@@ -105,6 +111,7 @@ enum Words: String, CaseIterable, Sendable {
     case shellTrashInvalid = "shell.trashInvalid"
 
     // MARK: signOut
+    case signOutAllowingMore = "signOut.allowingMore"
     case signOutCopyClosed = "signOut.copyClosed"
     case signOutNoticeTitle = "signOut.noticeTitle"
     case signOutReachedTitle = "signOut.reachedTitle"
@@ -130,9 +137,10 @@ extension Words {
         "address.plainHTTP", "connection.differentMarfa", "connection.firstOpen", "data.filter",
         "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.changes", "held.discardKeeps", "held.discardRemoves",
-        "held.forSignIn", "held.list", "held.permission", "held.waiting", "held.sentInstead",
+        "held.forSignIn", "held.list", "held.permission", "held.waiting", "held.sentInstead", "held.stayMany",
+        "held.stayOne", "held.titleWaiting",
         "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
-        "permission.notAllowed", "save.blockedGrant",
+        "save.blockedGrant",
         "save.notHereYet", "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
         "save.tooLargeBy", "signOut.failureLine", "signOut.reachedMany", "signOut.reachedOne",
         "signOut.stillSignedIn", "signOut.textNotKept",
@@ -250,6 +258,26 @@ extension Words {
                 bundle: bundle))
     }
 
+    static func heldStayMany(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "held.stayMany", defaultValue: "They stay on this Mac and send when you sign in to \(host) again.",
+                bundle: bundle))
+    }
+
+    static func heldStayOne(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "held.stayOne", defaultValue: "It stays on this Mac and sends when you sign in to \(host) again.",
+                bundle: bundle))
+    }
+
+    static func heldTitleWaiting(_ count: Int) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "held.titleWaiting", defaultValue: "Sign out with \(count) changes waiting to send?", bundle: bundle))
+    }
+
     static func heldWaiting(_ count: Int) -> String {
         String(
             localized: LocalizedStringResource(
@@ -289,15 +317,6 @@ extension Words {
     }
 
     // MARK: Permissions and saves
-
-    static func permissionNotAllowed(_ lacks: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "permission.notAllowed",
-                defaultValue:
-                    "This sign-in does not allow \(lacks). The pages that need it will not work until you sign in again and allow it.",
-                bundle: bundle))
-    }
 
     static func saveBlockedGrant(_ missing: String) -> String {
         String(

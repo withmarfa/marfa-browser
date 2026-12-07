@@ -18,9 +18,9 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | Path | What it holds |
 | --- | --- |
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
-| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `ChangeReading`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
+| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
-| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument` and `ShellBackend` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
+| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
 | `Packages/ItemEditor/` | The editor for an item's title and text, and the web page resource folder the editor loads. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
@@ -53,6 +53,9 @@ a dependency between two feature packages. When a package needs something from a
 - `UnsavedText`: the app-wide list of text fields that write Marfa data.
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
   Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.
+- `AccountControl`: what the Account settings read and do: the Marfa signed in to, its permissions and unsent
+  changes, the sizes of the files kept on this Mac, Clear, Allow More, Sign Out and an export. `MarfaAccount`
+  implements it.
 - `BrowserCommand`: the identifier, words, default shortcut and menu of a command. It is a struct of static values, so a
   package adds its own commands in an extension and lists them in its own `commands` array.
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.

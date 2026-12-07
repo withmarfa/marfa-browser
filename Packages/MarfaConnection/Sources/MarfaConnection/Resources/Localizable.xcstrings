@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "account.allowMoreClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac closed this Marfa while it took the new sign-in. Open it again to go on."
+          }
+        }
+      }
+    },
+    "account.noMarfa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Marfa isn’t open."
+          }
+        }
+      }
+    },
     "address.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -140,6 +162,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type"
+          }
+        }
+      }
+    },
+    "choice.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
@@ -657,6 +690,39 @@
         }
       }
     },
+    "held.stayMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They stay on this Mac and send when you sign in to %@ again."
+          }
+        }
+      }
+    },
+    "held.stayOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It stays on this Mac and sends when you sign in to %@ again."
+          }
+        }
+      }
+    },
+    "held.thisMarfa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this Marfa"
+          }
+        }
+      }
+    },
     "held.titleNotSent": {
       "extractionState": "manual",
       "localizations": {
@@ -675,6 +741,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some changes reached your Marfa"
+          }
+        }
+      }
+    },
+    "held.titleWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sign out with one change waiting to send?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sign out with %lld changes waiting to send?"
+                }
+              }
+            }
           }
         }
       }
@@ -911,17 +1000,6 @@
         }
       }
     },
-    "permission.notAllowed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This sign-in does not allow %@. The pages that need it will not work until you sign in again and allow it."
-          }
-        }
-      }
-    },
     "permission.schemaWrite": {
       "extractionState": "manual",
       "localizations": {
@@ -940,17 +1018,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "managing sign-ins"
-          }
-        }
-      }
-    },
-    "permission.someItems": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "access to some of your items and settings"
           }
         }
       }
@@ -1131,6 +1198,17 @@
         }
       }
     },
+    "save.keyChanging": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac is giving this Marfa your new sign-in, so it did not save this change yet."
+          }
+        }
+      }
+    },
     "save.noAnswer": {
       "extractionState": "manual",
       "localizations": {
@@ -1237,6 +1315,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "A trash names a preview the server gave."
+          }
+        }
+      }
+    },
+    "signOut.allowingMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are signing in again to allow more, so you are still signed in. Sign out once that ends."
           }
         }
       }

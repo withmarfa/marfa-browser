@@ -42,6 +42,8 @@ public final class Connection {
         public var setBudget: @Sendable (WorkingCopy, FileBudget) async throws -> Void
         /// Ends a sign-in at the Marfa and in the keychain.
         public var endSignIn: @Sendable (Authorization) async throws -> Void
+        /// Gives the open copy's driver a new sign-in.
+        public var useServer: @Sendable (CopyDriver, Server) async throws -> Void
 
         public init(
             describe: @escaping @Sendable (Server) async throws -> InstanceDescription,
@@ -49,12 +51,14 @@ public final class Connection {
             setBudget: @escaping @Sendable (WorkingCopy, FileBudget) async throws -> Void = { copy, budget in
                 _ = try await copy.blobs.setBudget(budget)
             },
-            endSignIn: @escaping @Sendable (Authorization) async throws -> Void = { _ = try await $0.signOut() }
+            endSignIn: @escaping @Sendable (Authorization) async throws -> Void = { _ = try await $0.signOut() },
+            useServer: @escaping @Sendable (CopyDriver, Server) async throws -> Void = { try await $0.use($1) }
         ) {
             self.describe = describe
             self.openCopy = openCopy
             self.setBudget = setBudget
             self.endSignIn = endSignIn
+            self.useServer = useServer
         }
 
         public static let live = Services(
@@ -78,6 +82,16 @@ public final class Connection {
     ///
     /// Unknown for a key.
     public private(set) var permissions = OwnerPermissions.unknown
+    /// The release the open Marfa runs, or `nil` until it has said.
+    public private(set) var version: String?
+    /// Whether Allow More is under way, from when its browser opens until the copy has the new sign-in.
+    public private(set) var isAllowingMore = false
+    /// Whether a sign-out is under way.
+    public private(set) var isSigningOut = false
+    /// Whether the connection signs in with a key rather than through the browser.
+    public var usesKey: Bool {
+        if case .key = method { true } else { false }
+    }
 
     private let method: SignInMethod
     private let stores: StoreLocation
@@ -160,6 +174,50 @@ public final class Connection {
         }
     }
 
+    /// Signs in again through the browser, so the owner can allow what the sign-in left out, and gives the open copy the
+    /// new sign-in.
+    ///
+    /// The copy stays open, with every write it holds. Closing the browser leaves everything as it was. Before the copy
+    /// takes the new sign-in every text field saves, so no save meets the change. When the copy is no longer open once
+    /// the browser returns, the new sign-in stays kept, as any sign-in does when the copy closes, and the copy uses it
+    /// when it opens again. When the copy closes while it takes the new sign-in, the connection says so. A key
+    /// connection, one with no copy open, or one signing out has nothing to do, and a sign-out is refused until this
+    /// ends.
+    ///
+    /// - Parameter text: Every text field that writes Marfa data.
+    public func allowMore(using session: WebAuthenticationSession, flushing text: UnsavedText) async throws {
+        try await allowMore(flushing: text) { authorization in try await authorization.signIn(using: session) }
+    }
+
+    func allowMore(
+        flushing text: UnsavedText, performing signIn: (Authorization) async throws -> Credential
+    ) async throws {
+        guard !isAllowingMore, !isSigningOut, case .open = state, let authorization = try authorization() else {
+            return
+        }
+        isAllowingMore = true
+        defer { isAllowingMore = false }
+        let credential: Credential
+        do {
+            credential = try await signIn(authorization)
+        } catch SignInError.canceled {
+            return
+        }
+        guard case .open(_, let driver) = state else { return }
+        // The browser kept the new sign-in, so it is what the Marfa is reached with from now on.
+        permissions = OwnerPermissions(credential: credential)
+        let server = try Server(url: address, credential: credential)
+        _ = await text.flushAll()
+        do {
+            try await services.useServer(driver, server)
+        } catch {
+            if await Self.isClosed(driver.copy) { closed(driver, failing: Words.accountAllowMoreClosed.string) }
+            throw error
+        }
+        guard case .open(_, let current) = state, current === driver else { return }
+        self.server = server
+    }
+
     /// Ends the sign-in, so the person has to sign in again, and drops no text or write without telling the person.
     ///
     /// The copy's driver runs the sign-out. Each round asks every text field to save, then reads the writes the Marfa
@@ -168,7 +226,7 @@ public final class Connection {
     /// send it asks again about what is left. After Keep on This Mac or a discard it runs one more round, and asks again
     /// when a write stands differently from what the person was told, or when the Marfa took a write the person chose to
     /// discard. A field that cannot keep its text stops the sign-out, and so does a choice to stay; either way the copy
-    /// stays open and its driver goes on sending.
+    /// stays open and its driver goes on sending. While Allow More is under way the person stays signed in.
     ///
     /// Then the copy closes, the connection stops saying a copy is open, and the sign-in ends. The copy's store stays on
     /// this Mac with what is left in it, which goes after the next sign-in to this Marfa.
@@ -180,6 +238,9 @@ public final class Connection {
         flushing text: UnsavedText,
         deciding decide: @MainActor @Sendable (_ question: SignOutQuestion) async -> UnsentChoice
     ) async -> SignOutResult {
+        guard !isAllowingMore else { return .stayedSignedIn(.failed(Words.signOutAllowingMore.string)) }
+        isSigningOut = true
+        defer { isSigningOut = false }
         guard case .open(let instance, let driver) = state else {
             let report = await text.flushAll()
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
@@ -204,7 +265,7 @@ public final class Connection {
                 },
                 deciding: { question in
                     await creates.settle(in: driver.copy)
-                    let asked = SignOutQuestion(question)
+                    let asked = SignOutQuestion(question, host: instance.address.host())
                     let choice = await decide(asked)
                     let decision = asked.decision(for: choice)
                     if case .discard(let ids) = decision {
@@ -247,6 +308,7 @@ public final class Connection {
 
     private func finishSignOut(kept: Int, discarded: Int, reached: [ReachedItem]) -> SignOutResult {
         permissions = .unknown
+        version = nil
         state = self.kept == nil ? .idle : .needsSignIn
         return .signedOut(kept: kept, discarded: discarded, reached: reached)
     }
@@ -367,6 +429,7 @@ public final class Connection {
         let store = try stores.store(forInstance: description.instanceId)
         let copy = try await services.openCopy(store, server)
         await applyFileCacheLimit(to: copy)
+        version = description.version
         try? stores.remember(.init(id: description.instanceId, name: description.name), at: address)
         state = .open(
             Instance(id: description.instanceId, name: description.name, address: address),
@@ -380,7 +443,12 @@ public final class Connection {
     private func applyFileCacheLimit(to copy: WorkingCopy) async {
         var applied: FileCacheLimit?
         while let limit = fileCacheLimit, limit != applied {
-            let budget = limit.bytes.map { FileBudget.bytes(bytes: UInt64(clamping: $0)) } ?? .keepAll
+            let budget: FileBudget =
+                switch limit {
+                case .automatic: .default
+                case .unlimited: .keepAll
+                case .gigabytes(let count): .bytes(bytes: UInt64(clamping: count) * 1_000_000_000)
+                }
             try? await services.setBudget(copy, budget)
             applied = limit
         }
@@ -399,9 +467,11 @@ public final class Connection {
         _ driver: CopyDriver, remembered: StoreLocation.KnownInstance, description: InstanceDescription
     ) async {
         guard case .open(let instance, let current) = state, current === driver else { return }
+        version = description.version
         if description.instanceId != remembered.id {
             try? stores.forget(address: address)
             server = nil
+            version = nil
             let host = address.host() ?? address.absoluteString
             state = .failed(Words.connectionDifferentMarfa(host))
             await driver.close()

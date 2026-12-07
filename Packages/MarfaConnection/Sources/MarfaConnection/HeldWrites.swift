@@ -122,22 +122,26 @@ public struct SignOutQuestion: Sendable, Hashable {
     public let retry: Retry?
     /// How many of the writes the person chose to discard the Marfa took before this Mac could discard them.
     public let sentInstead: Int
+    /// The host of the Marfa being signed out of, such as `mira.marfa.so`, or `nil` when it is not known.
+    public let host: String?
 
-    public init(writes: [HeldWrite], retry: Retry? = nil, sentInstead: Int = 0) {
+    public init(writes: [HeldWrite], retry: Retry? = nil, sentInstead: Int = 0, host: String? = nil) {
         self.writes = writes
         self.retry = retry
         self.sentInstead = sentInstead
+        self.host = host
     }
 
     /// The question the driver asks, in the app's terms.
-    init(_ question: CopyDriver.SignOutQuestion) {
+    init(_ question: CopyDriver.SignOutQuestion, host: String? = nil) {
         let retry: Retry? =
             switch question.retry {
             case .changed?: .changed
             case .nothingDiscarded?: .nothingDiscarded
             case nil: nil
             }
-        self.init(writes: HeldWrite.unsent(in: question.writes), retry: retry, sentInstead: question.sentInstead)
+        self.init(
+            writes: HeldWrite.unsent(in: question.writes), retry: retry, sentInstead: question.sentInstead, host: host)
     }
 
     /// What the driver does for `choice`.
@@ -148,6 +152,14 @@ public struct SignOutQuestion: Sendable, Hashable {
         case .discard: .discard(Set(discards.map(\.id)))
         case .stay: .cancel
         }
+    }
+
+    /// Whether every write is only waiting to be sent, the first time the question is asked.
+    ///
+    /// Signing out then loses nothing: each write stays on this Mac and goes after the next sign-in to this Marfa. So the
+    /// question is the short one, Sign Out or Cancel, with Send Now beside them while a write could go now.
+    public var isWaitingOnly: Bool {
+        retry == nil && sentInstead == 0 && !writes.isEmpty && writes.allSatisfy(\.standing.willSend)
     }
 
     /// The writes that will still be sent: now, or once the person signs in again.
@@ -191,9 +203,13 @@ public struct SignOutQuestion: Sendable, Hashable {
     /// The choices that apply, in the order to show them.
     ///
     /// Sending is offered only for writes that a send can carry, and discarding only for writes it can take out, and not
-    /// again straight after a discard that took out nothing. With no write left, the person signs out or stays.
+    /// again straight after a discard that took out nothing. With no write left, the person signs out or stays; with
+    /// every write still to send, the person signs out, sends now while a write could go, or stays.
     public var choices: [UnsentChoice] {
         guard !writes.isEmpty else { return [.signOut, .stay] }
+        if isWaitingOnly {
+            return writes.contains { $0.standing == .waiting } ? [.signOut, .sendFirst, .stay] : [.signOut, .stay]
+        }
         var choices: [UnsentChoice] = []
         if writes.contains(where: { $0.standing == .waiting }) { choices.append(.sendFirst) }
         choices.append(.keepCopy)
@@ -203,12 +219,22 @@ public struct SignOutQuestion: Sendable, Hashable {
     }
 
     public var title: String {
-        writes.isEmpty ? Words.heldTitleReached.string : Words.heldTitleNotSent.string
+        if isWaitingOnly { return Words.heldTitleWaiting(writes.count) }
+        return writes.isEmpty ? Words.heldTitleReached.string : Words.heldTitleNotSent.string
+    }
+
+    /// The title of the button for `choice`, which is Cancel in the short question.
+    public func title(of choice: UnsentChoice) -> String {
+        choice == .stay && isWaitingOnly ? Words.choiceCancel.string : choice.title
     }
 
     /// Why the question is asked again, which changes the person chose to discard or keep reached the Marfa, what each
     /// kind of unsent write is, then what Keep on This Mac and Discard Changes do with them.
     public var message: String {
+        if isWaitingOnly {
+            let host = host ?? Words.heldThisMarfa.string
+            return writes.count == 1 ? Words.heldStayOne(host) : Words.heldStayMany(host)
+        }
         var sentences: [String] = []
         switch retry {
         case .changed?: sentences.append(Words.heldRetryChanged.string)
@@ -292,7 +318,7 @@ public enum UnsentChoice: Sendable, Hashable {
     /// Take out the writes ``SignOutQuestion/discards`` names and keep the rest in the copy, then sign out, or ask again
     /// when what is left stands differently from what the question said.
     case discard
-    /// Sign out, offered when no write is left to keep or discard.
+    /// Sign out, offered when no write is left, or when every write is still to send and stays on this Mac.
     case signOut
     /// Do not sign out.
     case stay

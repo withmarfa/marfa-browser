@@ -1,0 +1,202 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaTesting
+import Testing
+
+@testable import MarfaConnection
+
+@MainActor
+struct MarfaAccountTests {
+    private static let address = URL(string: "https://mira.marfa.example")!
+
+    private func openConnection() async -> Connection {
+        let services = Connection.Services(
+            describe: { _ in
+                InstanceDescription(
+                    name: "Home", version: "0.0.133", instanceId: "4c1d2e3f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                    contract: 1, features: [])
+            },
+            openCopy: { _, _ in WorkingCopy.fake().copy },
+            setBudget: { _, _ in })
+        let connection = Connection(
+            address: Self.address, method: .key("a-key"),
+            stores: StoreLocation(
+                root: FileManager.default.temporaryDirectory.appending(path: "account-tests-\(UUID().uuidString)")),
+            services: services)
+        await connection.open()
+        return connection
+    }
+
+    private static let unreached = MarfaAccount.Calls(
+        username: { _ in
+            Issue.record("The account asked the Marfa for the username.")
+            return nil
+        },
+        keyPermissions: { _ in
+            Issue.record("The account asked the Marfa for the key's permissions.")
+            return []
+        },
+        export: { _, _ in Issue.record("The account exported.") })
+
+    @Test func withNoMarfaOpenThereIsNoAccount() async throws {
+        let account = MarfaAccount(
+            connection: { nil }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+        #expect(account.account == nil)
+        await account.refresh()
+        #expect(try await account.measureFiles() == .unmeasured)
+        #expect(try await account.clearOpenedFiles() == 0)
+    }
+
+    @Test func theAccountShowsTheAddressAndTheReleaseOfTheOpenMarfa() async throws {
+        let connection = await openConnection()
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+
+        let state = try #require(account.account)
+        #expect(state.host == "mira.marfa.example")
+        #expect(state.version == "0.0.133")
+        #expect(state.username == nil)
+        #expect(state.reach == .connecting)
+        #expect(state.unsent == 0)
+        #expect(state.permissions == nil, "A key's permissions are unknown until the Marfa says.")
+        await connection.close()
+    }
+
+    @Test func aCopyThatCannotReachItsMarfaAsksItNothing() async throws {
+        let connection = await openConnection()
+        let fake = WorkingCopy.fake()
+        let keeper = try #require(connection.opened?.driver)
+        let sync = SyncStatus(copy: fake.copy, keeper: keeper)
+        let account = MarfaAccount(
+            connection: { connection }, sync: { sync }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+
+        await account.refresh()
+
+        #expect(account.account?.reach != .reachable)
+        #expect(account.account?.username == nil)
+        await connection.close()
+    }
+
+    @Test func unsentChangesCountTheOnesTheMarfaDidNotTakeAsSignOutDoes() async throws {
+        let connection = await openConnection()
+        let fake = WorkingCopy.fake()
+        let keeper = RecordingKeeper(copy: fake.copy)
+        keeper.script(counts: SyncCounts(unsent: 2, waiting: 1, stuck: 3))
+        let sync = SyncStatus(copy: fake.copy, keeper: keeper)
+        let account = MarfaAccount(
+            connection: { connection }, sync: { sync }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+
+        let state = try #require(account.account)
+        #expect(state.unsent == 5)
+        #expect(state.stuck == 3)
+        await connection.close()
+    }
+
+    @Test func aCopyIsFillingWhileAFillRunsOrIsDue() {
+        #expect(MarfaAccount.isFilling(.needsHydration(nil), fill: nil))
+        #expect(!MarfaAccount.isFilling(.following, fill: nil))
+        #expect(!MarfaAccount.isFilling(.offline(MarfaError.closed(message: "gone")), fill: nil))
+    }
+
+    @Test func aSignInThatLacksItemAccessCountsOnlyPermissionsAndStillOffersMore() async throws {
+        let keychain = MemoryKeychain()
+        let loopback = URL(string: "http://127.0.0.1:9")!
+        let service = "com.example.account"
+        _ = try keychain.signIn(
+            to: loopback, service: service,
+            scopes: Array(OwnerAccess.scopes.dropFirst()) + OwnerAccess.permissions.map(\.rawValue))
+        let client = Authorization.Client.owner(name: "Test", redirect: AppKeychain.redirect(bundleIdentifier: service))
+        let connection = Connection(
+            address: loopback, method: .browser(client, keychain: keychain.keychain, service: service),
+            stores: StoreLocation(
+                root: FileManager.default.temporaryDirectory.appending(path: "account-tests-\(UUID().uuidString)")),
+            services: Connection.Services(
+                describe: { _ in
+                    InstanceDescription(
+                        name: "Home", version: "0.0.133", instanceId: "4c1d2e3f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                        contract: 1, features: [])
+                },
+                openCopy: { _, _ in WorkingCopy.fake().copy }, setBudget: { _, _ in }))
+        await connection.open()
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+
+        let permissions = try #require(account.account?.permissions)
+        #expect(permissions.held == permissions.total, "Every permission is held.")
+        #expect(permissions.notAllowed.isEmpty)
+        #expect(permissions.lacksItemAccess)
+        #expect(permissions.canAllowMore)
+        await connection.close()
+    }
+
+    @Test func exportingWithNoMarfaSaysWhy() async {
+        let account = MarfaAccount(
+            connection: { nil }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+        await #expect(throws: AccountFailure(reason: Words.accountNoMarfa.string)) {
+            try await account.exportEverything(to: FileManager.default.temporaryDirectory.appending(path: "x.tar"))
+        }
+    }
+
+    @Test func signingOutIsTheAppsOwnSignOut() async {
+        var signedOut = 0
+        let account = MarfaAccount(
+            connection: { nil }, sync: { nil }, signOut: { signedOut += 1 }, unsavedText: UnsavedText(),
+            calls: Self.unreached)
+        await account.signOut()
+        #expect(signedOut == 1)
+    }
+
+    @Test func aCacheTheCopyCannotReadSaysWhyRatherThanShowingNothing() async throws {
+        let connection = await openConnection()
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+
+        do {
+            _ = try await account.measureFiles()
+            Issue.record("The fake copy measured its cache.")
+        } catch {
+            #expect(!error.reason.isEmpty)
+        }
+        await connection.close()
+    }
+
+    @Test(arguments: [
+        (CopyConnection.following, AccountReach.reachable),
+        (.needsHydration(nil), .reachable),
+        (.connecting, .connecting),
+        (.local, .unreachable),
+        (.offline(MarfaError.closed(message: "gone")), .unreachable),
+        (.stopped(MarfaError.closed(message: "gone")), .unreachable),
+        (.keyRefused(MarfaError.closed(message: "gone")), .signInRefused),
+        (.closed, .unreachable),
+    ])
+    func eachSyncStateIsAReach(connection: CopyConnection, reach: AccountReach) {
+        #expect(MarfaAccount.reach(connection) == reach)
+    }
+
+    private func cache(held: UInt64?, attachments: UInt64?, partial: UInt64 = 0) -> FileCache {
+        FileCache(
+            setting: .default, budget: nil, held: held, heldUnreadable: nil, volumeUnreadable: false,
+            backupMarkFailure: nil,
+            attachments: attachments.map {
+                KeptAttachments(
+                    held: 1, heldBytes: $0, partialBytes: partial, notHeld: 0, notHeldBytes: 0, notHeldByReason: [])
+            })
+    }
+
+    @Test func openedFilesAreWhatTheCacheHoldsBeyondAttachments() {
+        let sizes = MarfaAccount.sizes(of: cache(held: 5_000, attachments: 1_200, partial: 300))
+        #expect(sizes.attachments == 1_200)
+        #expect(sizes.opened == 3_500)
+    }
+
+    @Test func openedFilesAreNeverBelowNothing() {
+        let sizes = MarfaAccount.sizes(of: cache(held: 1_000, attachments: 1_200))
+        #expect(sizes.opened == 0)
+    }
+
+    @Test func aCacheThatDoesNotKnowItsAttachmentsIsUnmeasured() {
+        #expect(MarfaAccount.sizes(of: cache(held: 5_000, attachments: nil)) == .unmeasured)
+    }
+}

@@ -16,11 +16,12 @@ public enum AppSettings {
 ///
 /// To add a pane, add a case here and its view to ``AppSettingsView/detail``.
 enum SettingsPane: String, CaseIterable, Hashable {
-    case general, appearance, editor, shortcuts
+    case general, account, appearance, editor, shortcuts
 
     var title: String {
         switch self {
         case .general: Words.general
+        case .account: Words.account
         case .appearance: Words.appearance
         case .editor: Words.editor
         case .shortcuts: Words.shortcuts
@@ -30,6 +31,7 @@ enum SettingsPane: String, CaseIterable, Hashable {
     var symbol: Symbol {
         switch self {
         case .general: .gear
+        case .account: .person
         case .appearance: .paintbrush
         case .editor: .edit
         case .shortcuts: .keyboard
@@ -44,7 +46,7 @@ enum SettingsPane: String, CaseIterable, Hashable {
 
 /// The settings window, opened with Command-comma.
 ///
-/// It holds the app's own settings and nothing of a Marfa. Its sidebar is the system's, with no button to hide it, and
+/// It holds the app's own settings, and Account, the one pane about the Marfa the app is signed in to. Its sidebar is the system's, with no button to hide it, and
 /// the window keeps one size for every pane, so a long pane scrolls. The window reopens on the pane last used.
 public struct AppSettingsView: View {
     @Bindable private var preferences: AppPreferences
@@ -52,19 +54,21 @@ public struct AppSettingsView: View {
     @Bindable private var icon: AppIconStore
     private let links: OpenLinksModel
     private let updates: (any UpdateControl)?
+    private let account: AccountModel
     @State private var pane: SettingsPane
 
     /// - Parameters:
     ///   - updates: The updater, or `nil` in a build that has none, which then shows no update controls.
     public init(
         preferences: AppPreferences, shortcuts: ShortcutStore, icon: AppIconStore, links: OpenLinksModel,
-        updates: (any UpdateControl)?
+        updates: (any UpdateControl)?, account: AccountModel
     ) {
         self.preferences = preferences
         self.shortcuts = shortcuts
         self.icon = icon
         self.links = links
         self.updates = updates
+        self.account = account
         _pane = State(initialValue: SettingsPane(stored: preferences.settingsPane))
     }
 
@@ -91,6 +95,7 @@ public struct AppSettingsView: View {
     @ViewBuilder private var detail: some View {
         switch pane {
         case .general: GeneralPane(preferences: preferences, links: links, updates: updates)
+        case .account: AccountPane(model: account, preferences: preferences)
         case .appearance: AppearancePane(preferences: preferences, icon: icon)
         case .editor: EditorPane(preferences: preferences)
         case .shortcuts: ShortcutsPane(store: shortcuts)
@@ -129,6 +134,26 @@ extension ItemOpening {
         case .fullPane: Words.fullPane
         case .besideList: Words.besideList
         case .ownWindow: Words.newWindow
+        }
+    }
+}
+
+extension FileCacheLimit {
+    var title: String {
+        switch self {
+        case .automatic: Words.automatic
+        case .unlimited: Words.noLimit
+        case .gigabytes(let count): Words.gigabytes(count)
+        }
+    }
+}
+
+extension ExportInterval {
+    var title: String {
+        switch self {
+        case .never: Words.never
+        case .daily: Words.everyDay
+        case .weekly: Words.everyWeek
         }
     }
 }

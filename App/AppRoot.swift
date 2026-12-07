@@ -47,10 +47,16 @@ final class AppRoot {
     let shortcuts: ShortcutStore
     let appIcon: AppIconStore
     let openLinks = OpenLinksModel()
-    @ObservationIgnored lazy var fileCache = FileCacheModel(control: AppFileCache(root: self))
+    /// The Account pane's model, which reads the open Marfa through the package and exports it on its schedule.
+    @ObservationIgnored private(set) lazy var account = AccountModel(
+        control: MarfaAccount(
+            connection: { [weak self] in self?.connection }, sync: { [weak self] in self?.shell?.sync },
+            signOut: { [weak self] in await self?.signOut() }, unsavedText: unsavedText),
+        defaults: defaults)
     @ObservationIgnored private let links: ItemLinkRouter
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
+    @ObservationIgnored private var exportSchedule: Task<Void, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -92,6 +98,8 @@ final class AppRoot {
         }
         #endif
         watchFileCacheLimit()
+        let account = account
+        exportSchedule = Task { await account.runSchedule() }
         Task.detached(priority: .utility) { MarfaShellBackend.removeLeftoverFiles() }
 
         links.context = AppLinkContext(root: self)
@@ -128,6 +136,8 @@ final class AppRoot {
         let backend: MarfaShellBackend
         /// The property changes that could not be saved, which every window of the Marfa lists.
         let setAside: SetAsideChanges
+        /// How the copy's sync stands, which the status popover and the Account pane show.
+        let sync: SyncStatus
     }
 
     /// The parts of the open Marfa's windows, once it is open, made once for each open copy.
@@ -159,7 +169,8 @@ final class AppRoot {
             shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
         let shell = Shell(
-            services: services, backend: backend, setAside: SetAsideChanges(editing: backend, unsaved: unsavedText))
+            services: services, backend: backend, setAside: SetAsideChanges(editing: backend, unsaved: unsavedText),
+            sync: data.sync)
         composed = (copy, shell)
         return shell
     }

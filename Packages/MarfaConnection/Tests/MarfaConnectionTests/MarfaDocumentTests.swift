@@ -415,6 +415,33 @@ struct MarfaDocumentTests {
             queuedAt: "2026-12-06T00:00:00Z")
     }
 
+    @Test func aSaveMadeWhileTheCopyTakesANewSignInIsQueuedOnceItHasIt() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let keeper = RecordingKeeper(copy: fake.copy)
+        keeper.changeKey(forWrites: 3)
+        let outcome = try await documents(fake, keeper: keeper).document(for: "a")
+            .save(DocumentEdit(body: "typed during Allow More"), readAt: 1)
+        if case .refused = outcome { Issue.record("A save the copy did not make was refused.") }
+        #expect(keeper.writes == 1)
+        #expect(keeper.sends == 1)
+    }
+
+    @Test func aSaveThatOutwaitsTheKeyChangeIsHeldWithItsText() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        let keeper = RecordingKeeper(copy: fake.copy)
+        keeper.changeKey(forWrites: .max)
+        let edit = DocumentEdit(body: "typed during Allow More")
+        let outcome = try await documents(fake, keeper: keeper, patience: .milliseconds(200)).document(for: "a")
+            .save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason == SaveWords.keyChanging)
+        #expect(keeper.writes == 0)
+    }
+
     @Test func aSlowMarfaLeavesTheSaveQueuedAfterThePatience() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         let keeper = SlowKeeper(copy: fake.copy)

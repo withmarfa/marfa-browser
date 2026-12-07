@@ -1,3 +1,4 @@
+import AppKit
 import AuthenticationServices
 import BrowserShell
 import Marfa
@@ -28,9 +29,12 @@ struct ContentView: View {
 
 /// Shows the question a sign-out waits on, and why a sign-out did not happen, when this window holds them.
 ///
-/// Closing the window that holds the question answers it as Cancel does.
-private struct SignOutDialog: ViewModifier {
+/// Closing the window that holds the question answers it as Cancel does. SwiftUI keeps the Settings window's view
+/// when the window closes, so there `readsWindowClose` reads the close from the window itself as well as from
+/// `onDisappear`.
+struct SignOutDialog: ViewModifier {
     let prompt: SignOutPrompt
+    var readsWindowClose = false
     @State private var window = UUID()
     @Environment(\.appearsActive) private var appearsActive
 
@@ -46,7 +50,10 @@ private struct SignOutDialog: ViewModifier {
                 presenting: prompt.question
             ) { question in
                 ForEach(question.choices, id: \.self) { choice in
-                    Button(choice.title, role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil) {
+                    Button(
+                        question.title(of: choice),
+                        role: choice == .stay ? .cancel : choice == .discard ? .destructive : nil
+                    ) {
                         prompt.answer(choice)
                     }
                 }
@@ -69,6 +76,39 @@ private struct SignOutDialog: ViewModifier {
                 if active { prompt.windowActivated(window) }
             }
             .onDisappear { prompt.windowClosed(window) }
+            .background {
+                if readsWindowClose { WindowCloseReader { [window] in prompt.windowClosed(window) } }
+            }
+    }
+}
+
+/// Calls `action` when the window that holds this view closes.
+private struct WindowCloseReader: NSViewRepresentable {
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> CloseView { CloseView() }
+
+    func updateNSView(_ view: CloseView, context: Context) { view.action = action }
+
+    final class CloseView: NSView {
+        var action: (() -> Void)?
+        private var observer: (any NSObjectProtocol)?
+
+        isolated deinit {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.action?() }
+            }
+        }
     }
 }
 
