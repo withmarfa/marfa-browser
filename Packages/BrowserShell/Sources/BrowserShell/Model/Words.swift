@@ -11,9 +11,8 @@ enum Words {
     static var library: String { String(localized: "Library", bundle: .module) }
     static var feed: String { String(localized: "Feed", bundle: .module) }
     static var bin: String { String(localized: "Bin", bundle: .module) }
-    static var types: String { String(localized: "Types", bundle: .module) }
-    static var views: String { String(localized: "Views", bundle: .module) }
     static var tags: String { String(localized: "Tags", bundle: .module) }
+    static var otherTypes: String { String(localized: "Other", bundle: .module) }
     static var places: String { String(localized: "Places", bundle: .module) }
     static var items: String { String(localized: "Items", bundle: .module) }
     static var item: String { String(localized: "Item", bundle: .module) }
@@ -342,6 +341,7 @@ enum Words {
     static var earlier: String { String(localized: "Earlier", bundle: .module) }
     static var source: String { String(localized: "Source", bundle: .module) }
     static var collections: String { String(localized: "Collections", bundle: .module) }
+    static var allFavourites: String { String(localized: "All Favorites", bundle: .module) }
     static var allCollections: String { String(localized: "All Collections", bundle: .module) }
     static var filterValue: String { String(localized: "Value", bundle: .module) }
 
@@ -465,6 +465,10 @@ enum Words {
     static var typeGroup: String { String(localized: "Type", bundle: .module) }
     static var viewGroup: String { String(localized: "View", bundle: .module) }
     static var tagGroup: String { String(localized: "Tag", bundle: .module) }
+    static var viewOrderNotApplied: String {
+        String(
+            localized: "This view's order could not be applied, so it is listed in the usual order.", bundle: .module)
+    }
     static var viewMissing: String { String(localized: "This view is no longer there.", bundle: .module) }
 
     // MARK: Files and links

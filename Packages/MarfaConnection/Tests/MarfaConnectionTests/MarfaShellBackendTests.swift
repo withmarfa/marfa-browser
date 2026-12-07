@@ -234,7 +234,7 @@ struct CatalogTests {
 struct SavedViewQueryTests {
     private func query(_ query: ViewQuery, sort: [ViewSort] = []) async throws -> ItemQuery {
         let view = SavedView(id: "v1", version: 1, settings: ViewSettings(title: "View", query: query, sort: sort))
-        return try #require(await Rig(views: [view]).backend.query(forView: "v1"))
+        return try #require(await Rig(views: [view]).backend.query(forView: "v1")).query
     }
 
     @Test func aViewThatNamesNoStatesListsActiveAndArchivedItems() async throws {
@@ -255,6 +255,22 @@ struct SavedViewQueryTests {
         #expect(carried.filters.filter == "tags eq \"x\"")
         #expect(carried.filters.beneath == "root")
         #expect(carried.sort == Sort(field: .updatedAt, direction: .ascending))
+    }
+
+    @Test func aViewSortedByAPropertyKeepsThatPropertyAndDirection() async throws {
+        let sorted = try await query(ViewQuery(), sort: [ViewSort(by: "properties.due", direction: .ascending)])
+        #expect(sorted.sort == Sort(field: .property(name: "due"), direction: .ascending))
+    }
+
+    @Test func aViewKeyThisAppCannotApplyListsInTheDefaultOrderAndSaysSo() async throws {
+        let view = SavedView(
+            id: "v1", version: 1,
+            settings: ViewSettings(
+                title: "View", query: ViewQuery(), sort: [ViewSort(by: "rank", direction: .ascending)]))
+        let backend = try Rig(views: [view]).backend
+        let read = try #require(await backend.query(forView: "v1"))
+        #expect(read.query.sort == nil)
+        #expect(read.orderApplied == false)
     }
 
     @Test func aViewOfBothTiersNarrowsToNeither() async throws {

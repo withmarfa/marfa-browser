@@ -8,15 +8,24 @@ import UniformTypeIdentifiers
 struct ListPage: View {
     let model: ShellModel
     @State private var filtersShown = false
+    /// Whether the spinner showed while the list was read, so the list fades in; a quick read swaps with no fade.
+    @State private var spinnerShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if let listing = model.listing {
                 ListContent(model: model, listing: listing, filtersShown: $filtersShown)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    PageColumn { PageTitle(Text(verbatim: WindowTitle.text(for: model))) }
+                    LoadingSpinner(onShow: { spinnerShown = true })
+                }
             }
         }
+        .transition(.opacity)
+        .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: model.listing == nil)
+        .onChange(of: model.listing == nil) { if !$1 { spinnerShown = false } }
         // The filter row moves the rows under it, whether the filter button or a filter being set shows it.
         .motion(value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
         // An inset, not a bar: the selection bar floats, so the rows around it keep no scroll edge effect.
@@ -43,19 +52,29 @@ private struct ListContent: View {
     let model: ShellModel
     let listing: any ItemListing
     @Binding var filtersShown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spinnerShown = false
 
     var body: some View {
-        if listing.count > 0 {
-            switch model.display {
-            case .list: ItemListView(model: model, listing: listing) { header }
-            case .gallery: GalleryView(model: model, listing: listing) { header }
-            }
-        } else {
-            VStack(spacing: 0) {
-                PageColumn { header }
-                emptyState
+        let hasRows = listing.count > 0
+        Group {
+            if hasRows {
+                switch model.display {
+                case .list: ItemListView(model: model, listing: listing) { header }
+                case .gallery: GalleryView(model: model, listing: listing) { header }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    PageColumn { header }
+                    emptyState
+                }
             }
         }
+        // The rows fade in only after the spinner was shown. A list that changes place clears and fills at once, with no
+        // fade, and Reduce Motion fades nothing.
+        .transition(.opacity)
+        .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: hasRows)
+        .onChange(of: hasRows) { if $1 { spinnerShown = false } }
     }
 
     private var header: some View {
@@ -68,7 +87,7 @@ private struct ListContent: View {
                 Text(Words.couldNotReadList), detail: Text(verbatim: Words.reason(error)),
                 actionTitle: Text(DesignWords.tryAgain), onAction: { Task { await listing.refresh() } })
         } else if listing.isLoading || listing.completeness == .partial {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            LoadingSpinner(onShow: { spinnerShown = true })
         } else if model.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.narrowing.isNarrowed {
@@ -260,14 +279,14 @@ private struct TypeRow: View {
 
     var body: some View {
         let types = model.types.filter { $0.id != BarPlace.collectionType }
-        let counts = model.typeCounts.byType(in: model.types)
+        let counts = model.tabCounts.byType(in: model.types)
         let chosen = model.narrowing.types.first
         let tabTypes = ListHeaderRules.typeTabs(
             types, itemCount: listing.count, isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: chosen)
         let shown = Array(tabTypes.prefix(Self.shownTypes))
         let more = Array(tabTypes.dropFirst(Self.shownTypes))
         // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
-        let allCount = model.typeCounts.total ?? (chosen == nil ? listing.count : nil)
+        let allCount = model.tabCounts.total ?? (chosen == nil ? listing.count : nil)
         let tabs =
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
             + shown.map { type in
@@ -286,7 +305,7 @@ private struct TypeRow: View {
 
     /// Reads the counts after a short wait, so a run of changes asks once.
     private func readCounts() async {
-        guard let query = model.typeCountQuery else { return }
+        guard let query = model.typeCountQuery, model.tabCounts !== model.sidebarCounts else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         await model.typeCounts.load(query, from: model.backend)

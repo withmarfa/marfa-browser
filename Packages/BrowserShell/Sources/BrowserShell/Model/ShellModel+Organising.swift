@@ -16,7 +16,7 @@ extension ShellModel {
 
     /// The query the list shows now, with the filters and the sort the person chose.
     var shownQuery: ItemQuery? {
-        PlaceQuery.query(for: place, narrowing: narrowing, view: viewID.flatMap { viewQueries[$0] })
+        PlaceQuery.query(for: place, narrowing: narrowing, view: viewID.flatMap { viewQueries[$0]?.query })
     }
 
     /// The name of the collection the page shows, or an empty string while it is read.

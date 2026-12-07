@@ -147,8 +147,8 @@ public struct ToolbarGround: Sendable, Equatable {
     ///
     /// The toolbar keeps the tint. A deep tint shows its background so that the words can turn white. With Reduce
     /// Transparency the background is shown and opaque, so the glass of the toolbar and the scroll edge effect
-    /// lie on the desk's color and not on the page. Increase Contrast changes nothing here: the design draws no
-    /// higher-contrast lines of its own, so the system's apply.
+    /// lie on the desk's color and not on the page. Increase Contrast changes nothing here: the system's own
+    /// edges apply, and the design's colors have values of their own for it.
     public static func resolve(tint: WindowTint, colorScheme: ColorScheme, reduceTransparency: Bool) -> ToolbarGround {
         let barScheme = tint.barColorScheme(in: colorScheme)
         return ToolbarGround(

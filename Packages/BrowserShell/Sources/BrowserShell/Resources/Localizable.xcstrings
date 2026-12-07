@@ -837,6 +837,17 @@
         }
       }
     },
+    "Other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
     "Place" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1398,6 +1409,17 @@
         }
       }
     },
+    "This view's order could not be applied, so it is listed in the usual order." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This view's order could not be applied, so it is listed in the usual order."
+          }
+        }
+      }
+    },
     "This view is no longer there." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1460,17 +1482,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Type"
-          }
-        }
-      }
-    },
-    "Types" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Types"
           }
         }
       }
@@ -1581,17 +1592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View"
-          }
-        }
-      }
-    },
-    "Views" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Views"
           }
         }
       }
@@ -1911,6 +1911,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ items"
+          }
+        }
+      }
+    },
+    "All Favorites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Favorites"
           }
         }
       }

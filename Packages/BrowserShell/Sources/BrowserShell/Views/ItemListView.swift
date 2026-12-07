@@ -249,7 +249,7 @@ private struct RowSlot: View {
     var body: some View {
         VStack(spacing: 0) {
             if let group = model.dayGroup(startingAt: index, in: listing) {
-                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0)
+                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0 && !columns.showsLabels)
             }
             if let row = listing.row(at: index) {
                 ItemRowView(model: model, row: row, index: index, columns: columns)
@@ -345,7 +345,11 @@ struct RowMenu: View {
             CommandItem(.openBesideTheList) { model.open(row.id, as: .besideList) }
             CommandItem(.openInNewWindow) { act(.openInNewWindow) }
             if model.typeNames.isFile(row.type) {
-                Button(BrowserCommand.quickLook.title) { act(.quickLook) }
+                Button {
+                    act(.quickLook)
+                } label: {
+                    Label(BrowserCommand.quickLook.title, systemImage: Symbol.quickLook.systemName)
+                }
             }
             Divider()
             CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
@@ -361,7 +365,7 @@ struct RowMenu: View {
             CommandItem(.addTag) { act(.addTag) }
             Divider()
             if let link = model.shareLink(of: row.id) {
-                ShareLink(item: link) { Text(Words.share) }
+                ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
             }
             CommandItem(.copyLink) { act(.copyLink) }
             Divider()

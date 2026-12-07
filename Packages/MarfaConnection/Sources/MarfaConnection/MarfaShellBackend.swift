@@ -140,7 +140,7 @@ public final class MarfaShellBackend: ShellBackend {
         return views.rows.filter { $0.state == .active }.map { NamedItem(id: $0.id, title: $0.settings.title) }
     }
 
-    public func query(forView id: String) async -> ItemQuery? {
+    public func query(forView id: String) async -> SavedViewQuery? {
         guard let view = try? await copy.items.view(id) else { return nil }
         let settings = view.settings
         // A view that names no states lists active and archived items. A list filter that names none lists only the
@@ -154,17 +154,23 @@ public final class MarfaShellBackend: ShellBackend {
         case .feed: filters.tier = .feed
         case .all, nil: break
         }
-        let sort = settings.sort.first.flatMap { sort -> Sort? in
-            let field: SortField
-            switch sort.by {
-            case "created_at": field = .createdAt
-            case "updated_at": field = .updatedAt
-            case "occurred_at": field = .occurredAt
-            default: return nil
-            }
-            return Sort(field: field, direction: sort.direction)
+        let sort = settings.sort.first.flatMap { Self.sort(by: $0.by, direction: $0.direction) }
+        return SavedViewQuery(
+            query: ItemQuery(filters: filters, sort: sort), orderApplied: settings.sort.isEmpty || sort != nil)
+    }
+
+    /// The sort a view's key names: a time field or `properties.<name>`, or `nil` for a key this app cannot apply.
+    static func sort(by key: String, direction: SortDirection) -> Sort? {
+        let field: SortField
+        switch key {
+        case "created_at": field = .createdAt
+        case "updated_at": field = .updatedAt
+        case "occurred_at": field = .occurredAt
+        case let key where key.hasPrefix("properties.") && key.count > "properties.".count:
+            field = .property(name: String(key.dropFirst("properties.".count)))
+        default: return nil
         }
-        return ItemQuery(filters: filters, sort: sort)
+        return Sort(field: field, direction: direction)
     }
 
     public func tags() async -> [TagUse] {

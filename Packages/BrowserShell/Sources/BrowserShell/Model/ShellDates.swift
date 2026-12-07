@@ -34,6 +34,28 @@ enum ShellDates {
         return String(localized: "Today, \(time)", bundle: .module)
     }
 
+    /// A day with no time, in the form of `locale`; the year follows for a day from an earlier year.
+    static func day(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        return format(date, sameYear ? "dMMM" : "dMMMy", calendar, locale)
+    }
+
+    /// The day and the time, as the panel shows them: `Today` or `Yesterday` or the date, then the time.
+    static func dayAndTime(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let time = format(date, "jmm", calendar, locale)
+        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.dayAndTime(ItemWords.today, time) }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
+            return ItemWords.dayAndTime(ItemWords.yesterday, time)
+        }
+        return ItemWords.dayAndTime(day(date, now: now, calendar: calendar, locale: locale), time)
+    }
+
     /// The time of day, for a row under the heading of its day.
     static func timeOfDay(
         _ date: Date, calendar: Calendar = .current, locale: Locale = .current

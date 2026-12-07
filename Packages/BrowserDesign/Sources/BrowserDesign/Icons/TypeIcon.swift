@@ -33,6 +33,22 @@ public enum TypeFamily: String, CaseIterable, Sendable {
         }
     }
 
+    /// The family's color for an image a menu draws, which a menu takes as it is made and not from a foreground style.
+    var nsColor: NSColor {
+        let asset: ColorAsset =
+            switch self {
+            case .gold: .typeGold
+            case .clay: .typeClay
+            case .leaf: .typeLeaf
+            case .teal: .typeTeal
+            case .sky: .typeSky
+            case .violet: .typeViolet
+            case .pink: .typePink
+            case .slate: .typeSlate
+            }
+        return NSColor(named: asset.rawValue, bundle: DesignResources.bundle) ?? .secondaryLabelColor
+    }
+
     /// The family's color as a quiet fill, for the preview of an item with no picture.
     public var fill: Color { color.opacity(Self.fillOpacity) }
 
@@ -140,5 +156,24 @@ public struct LucideIcon: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// A type's icon for the inside of a menu, which draws an image and nothing built on one.
+///
+/// It is the icon ``TypeIcon`` draws, 16 square, in the family's color or the quiet gray as Settings chooses.
+public struct MenuTypeIcon: View {
+    @Environment(\.typeIconStyle) private var style
+    private let icon: String?
+    private let family: TypeFamily
+
+    /// Creates a type's menu icon, from the same arguments as ``TypeIcon``.
+    public init(_ icon: String?, family: TypeFamily) {
+        self.icon = icon
+        self.family = family
+    }
+
+    public var body: some View {
+        Image(nsImage: Lucide.menuImage(icon ?? TypeIcon.fallback, tint: style == .color ? family.nsColor : nil))
     }
 }

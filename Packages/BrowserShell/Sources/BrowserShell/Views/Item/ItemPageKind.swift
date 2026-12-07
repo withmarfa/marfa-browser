@@ -123,34 +123,16 @@ enum ItemFacts {
         return facts
     }
 
-    /// A day with no time, in the form of `locale`; the year follows for a day from an earlier year.
+    /// A day with no time; the year follows for a day from an earlier year.
     static func day(_ date: Date, _ now: Date, _ calendar: Calendar, _ locale: Locale) -> String {
-        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        let short = style.day().month(.abbreviated)
-        return date.formatted(sameYear ? short : short.year())
+        ShellDates.day(date, now: now, calendar: calendar, locale: locale)
     }
 
     /// The same, as of now and here.
     static func when(_ date: Date) -> String { when(date, .now, .current, .current) }
 
     /// The day and the time in the order and form of `locale`.
-    ///
-    /// The year follows for a date from an earlier year.
     static func when(_ date: Date, _ now: Date, _ calendar: Calendar, _ locale: Locale) -> String {
-        func style() -> Date.FormatStyle {
-            Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        }
-        let time = date.formatted(style().hour().minute())
-        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.dayAndTime(ItemWords.today, time) }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-            calendar.isDate(date, inSameDayAs: yesterday)
-        {
-            return ItemWords.dayAndTime(ItemWords.yesterday, time)
-        }
-        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        let short = style().day().month(.abbreviated)
-        let day = date.formatted(sameYear ? short : short.year())
-        return ItemWords.dayAndTime(day, time)
+        ShellDates.dayAndTime(date, now: now, calendar: calendar, locale: locale)
     }
 }

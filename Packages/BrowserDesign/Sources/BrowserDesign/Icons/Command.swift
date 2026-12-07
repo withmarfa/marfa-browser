@@ -68,8 +68,7 @@ public enum Command: CaseIterable, Sendable {
         case .moveToLibrary: .library
         case .moveToFeed: .feed
         case .addTag: .tag
-        case .addLink: .link
-        case .copyLink: .copy
+        case .addLink, .copyLink: .link
         case .addToCollection, .newCollection, .collections: .collection
         case .changeType: .types
         case .showVersions: .history

@@ -10,35 +10,36 @@ import Testing
 ///
 ///     BROWSER_DESIGN_RENDER_DIR=/tmp/parts swift test --disable-keychain --filter GalleryRenderTests
 ///
-/// Each picture is drawn in a window that is never put on the screen. The glass style and the desk's reach under
-/// the bar are checked in Xcode's previews or in the app.
+/// Each part is drawn in light and dark, with and without Increase Contrast, in a window that is never put on the
+/// screen. The glass style and the desk's reach under the bar are checked in Xcode's previews or in the app.
+///
+/// The increased-contrast pictures use the high-contrast appearance, but the system applies a color set's
+/// high-contrast values only when the person turns the setting on, so the design's own colors keep their standard
+/// values in them. `TokenTests` checks those values from the catalog.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"] != nil))
 @MainActor struct GalleryRenderTests {
-    @Test(arguments: [ColorScheme.light, .dark])
-    func drawsEveryGallery(colorScheme: ColorScheme) throws {
+    @Test(arguments: [ColorScheme.light, .dark], [ColorSchemeContrast.standard, .increased])
+    func drawsEveryGallery(colorScheme: ColorScheme, contrast: ColorSchemeContrast) throws {
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = colorScheme == .dark ? "dark" : "light"
-        try write(DeskGallery(), to: folder.appending(path: "Desk-\(name).png"), in: colorScheme)
-        try write(BottomBarGallery(), to: folder.appending(path: "BottomBar-\(name).png"), in: colorScheme)
-        try write(SelectionBarGallery(), to: folder.appending(path: "SelectionBar-\(name).png"), in: colorScheme)
-        try write(OpeningRowGallery(), to: folder.appending(path: "OpeningRow-\(name).png"), in: colorScheme)
-        try write(PanelGallery(), to: folder.appending(path: "Panel-\(name).png"), in: colorScheme)
-        try write(
-            PanelPropertiesGallery(), to: folder.appending(path: "PanelProperties-\(name).png"), in: colorScheme)
-        try write(TagPickerGallery(), to: folder.appending(path: "TagPicker-\(name).png"), in: colorScheme)
-        try write(TokenGallery(), to: folder.appending(path: "Tokens-\(name).png"), in: colorScheme)
-        try write(ControlsGallery(), to: folder.appending(path: "Controls-\(name).png"), in: colorScheme)
-        try write(NoticeGallery(), to: folder.appending(path: "Notice-\(name).png"), in: colorScheme)
-        try write(ItemBarGallery(), to: folder.appending(path: "ItemBar-\(name).png"), in: colorScheme)
-        try write(TypeTabsGallery(), to: folder.appending(path: "TypeTabs-\(name).png"), in: colorScheme)
-        try write(PageTitleGallery(), to: folder.appending(path: "PageTitle-\(name).png"), in: colorScheme)
-        try write(StatusPopoverGallery(), to: folder.appending(path: "StatusPopover-\(name).png"), in: colorScheme)
-        try write(FilterEditorGallery(), to: folder.appending(path: "FilterEditor-\(name).png"), in: colorScheme)
-        try write(ListRowGallery(), to: folder.appending(path: "ListRow-\(name).png"), in: colorScheme)
-        try write(WaveformGallery(), to: folder.appending(path: "Waveform-\(name).png"), in: colorScheme)
-        try write(HomePartsGallery(), to: folder.appending(path: "HomeParts-\(name).png"), in: colorScheme)
+        let name = (colorScheme == .dark ? "dark" : "light") + (contrast == .increased ? "-increased-contrast" : "")
+        let galleries: [(String, AnyView)] = [
+            ("Desk", AnyView(DeskGallery())), ("BottomBar", AnyView(BottomBarGallery())),
+            ("SelectionBar", AnyView(SelectionBarGallery())), ("OpeningRow", AnyView(OpeningRowGallery())),
+            ("Panel", AnyView(PanelGallery())), ("PanelProperties", AnyView(PanelPropertiesGallery())),
+            ("TagPicker", AnyView(TagPickerGallery())), ("Tokens", AnyView(TokenGallery())),
+            ("Controls", AnyView(ControlsGallery())), ("Notice", AnyView(NoticeGallery())),
+            ("ItemBar", AnyView(ItemBarGallery())), ("TypeTabs", AnyView(TypeTabsGallery())),
+            ("PageTitle", AnyView(PageTitleGallery())), ("StatusPopover", AnyView(StatusPopoverGallery())),
+            ("FilterEditor", AnyView(FilterEditorGallery())), ("ListRow", AnyView(ListRowGallery())),
+            ("Waveform", AnyView(WaveformGallery())), ("HomeParts", AnyView(HomePartsGallery())),
+        ]
+        for (part, gallery) in galleries {
+            try write(
+                gallery, to: folder.appending(path: "\(part)-\(name).png"), in: colorScheme,
+                increasedContrast: contrast == .increased)
+        }
     }
 
     /// The floating parts as one glass container, with Reduce Transparency and Increase Contrast forced on.

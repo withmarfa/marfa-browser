@@ -38,7 +38,7 @@ struct ItemPageView: View {
         VStack(spacing: 0) {
             if let row = watcher.row {
                 bar(for: row)
-            } else if watcher.hasNotArrived {
+            } else if case .loading = status {
                 placeholderBar
             }
             page(status)
@@ -89,7 +89,7 @@ struct ItemPageView: View {
         } menu: {
             CommandItem(.copyLink, action: actions.copyLink)
             if let link = actions.shareLink {
-                ShareLink(item: link) { Text(Words.share) }
+                ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
             }
             if let openInWindow = actions.openInWindow {
                 CommandItem(.openInNewWindow, action: openInWindow)
@@ -147,7 +147,7 @@ struct ItemPageView: View {
             if watcher.hasNotArrived {
                 NotHereYet()
             } else {
-                ProgressView(Words.reading).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: Words.reading))
             }
         case .missing:
             ContentUnavailableView {
@@ -305,7 +305,7 @@ struct ItemFileHost<Editor: View>: View {
             case .editor:
                 editor
             case .reading:
-                ProgressView(ItemWords.readingFile).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             case .problem:
                 if inBin {
                     ViewerProblem(hint: ItemWords.fileShowsWhenPutBack)
