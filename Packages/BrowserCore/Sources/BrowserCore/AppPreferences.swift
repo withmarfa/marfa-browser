@@ -8,26 +8,31 @@ public enum AppTheme: String, Hashable, Sendable, CaseIterable {
     case dark
 }
 
-/// How much disk the copy may use for the files of items.
+/// How much disk the copy may use for the files of items opened from the Marfa.
 public enum FileCacheLimit: Hashable, Sendable {
+    /// As much as the copy judges right for the volume it is on.
+    case automatic
     case unlimited
     case gigabytes(Int)
 
     /// The sizes the settings window offers.
-    public static let choices: [FileCacheLimit] = [.gigabytes(1), .gigabytes(5), .gigabytes(20), .unlimited]
+    public static let choices: [FileCacheLimit] = [.automatic, .gigabytes(1), .gigabytes(5), .gigabytes(20), .unlimited]
 
-    /// The limit in bytes, or `nil` for no limit.
-    public var bytes: Int64? {
+    fileprivate var stored: Int {
         switch self {
-        case .unlimited: nil
-        case .gigabytes(let count): Int64(count) * 1_000_000_000
+        case .automatic: -1
+        case .unlimited: 0
+        case .gigabytes(let count): count
         }
     }
 
-    fileprivate var stored: Int { if case .gigabytes(let count) = self { count } else { 0 } }
-
     fileprivate init(stored: Int) {
-        self = stored > 0 ? .gigabytes(stored) : .unlimited
+        self =
+            switch stored {
+            case ..<0: .automatic
+            case 0: .unlimited
+            default: .gigabytes(stored)
+            }
     }
 }
 
@@ -180,7 +185,7 @@ public final class AppPreferences {
 
     public static let defaultTheme = AppTheme.system
     public static let defaultItemOpening = ItemOpening.fullPane
-    public static let defaultFileCacheLimit = FileCacheLimit.gigabytes(5)
+    public static let defaultFileCacheLimit = FileCacheLimit.automatic
     public static let defaultShowFormattingBar = true
     public static let defaultStartingPlace = StartingPlace.home
     public static let defaultWindowTint = TintChoice.sky
