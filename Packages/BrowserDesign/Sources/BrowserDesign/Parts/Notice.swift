@@ -28,7 +28,8 @@ public struct Notices<Content: View>: View {
     }
 }
 
-/// One notice: what happened, why it matters in the quiet gray, then at most one action and Dismiss.
+/// One notice: what happened, why it matters in the quiet gray, then at most one action, a small gray button as a
+/// settings row's is, and Dismiss.
 ///
 /// It is at least 38 high, with its words 12 in from the left and Dismiss 6 in from the right. The first part is one
 /// line and the detail is cut with an ellipsis, so the action and Dismiss never move. A notice with nothing to do
@@ -88,11 +89,7 @@ public struct Notice: View {
             }
             Spacer(minLength: 0)
             if let actionTitle, let onAction {
-                Button(action: onAction) { actionTitle.padding(.horizontal, Spacing.step6) }
-                    .buttonStyle(.borderless)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
-                    .foregroundStyle(.accentText)
+                CommandButton(isSmall: true, minimumWidth: 0, action: onAction) { actionTitle }
                     .layoutPriority(2)
             }
             if let onDismiss {

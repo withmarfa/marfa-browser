@@ -149,7 +149,7 @@ struct ListHeader: View {
         case .bin:
             PageTitle(Text(DesignWords.bin), count: count) {
                 if listing.count > 0 {
-                    CommandButton(.emptyBin, .plain, isSmall: true, minimumWidth: 0) { model.requestEmptyBin() }
+                    CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) { model.requestEmptyBin() }
                 }
             }
         case .collection(let id):
@@ -171,10 +171,10 @@ struct ListHeader: View {
                     ItemTypeIcon(type: BarPlace.collectionType, names: model.typeNames, size: PartSize.titleIcon)
                 },
                 menu: {
-                    Button(DesignWords.copyLink.text) {
+                    CommandItem(.copyLink) {
                         if let link = model.shareLink(of: id) { Pasteboard.copy(link.absoluteString) }
                     }
-                    Button(DesignWords.moveToBin.text, role: .destructive) { model.requestDelete([id]) }
+                    CommandItem(.moveToBin) { model.requestDelete([id]) }
                 })
         default:
             PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count) {
@@ -492,16 +492,16 @@ struct ListSelectionBar: View {
     private var actions: [SelectionAction] {
         if model.place == .bin {
             return [
-                SelectionAction(.restore, symbol: .undo, showsWord: true) { model.perform(.putBack) },
-                SelectionAction(.delete, symbol: .bin, isDestructive: true) { model.perform(.moveToBin) },
+                SelectionAction(.restore, showsWord: true) { model.perform(.putBack) },
+                SelectionAction(.delete) { model.perform(.moveToBin) },
             ]
         }
         return [
-            SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) { model.perform(.keepInLibrary) },
-            SelectionAction(.addTagCommand, symbol: .tag) { model.perform(.addTag) },
-            SelectionAction(.moveToFeed, symbol: .feed) { model.perform(.moveToFeed) },
-            SelectionAction(.archive, symbol: .archive) { model.perform(.archive) },
-            SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) { model.perform(.moveToBin) },
+            SelectionAction(.moveToLibrary, showsWord: true) { model.perform(.keepInLibrary) },
+            SelectionAction(.addTag) { model.perform(.addTag) },
+            SelectionAction(.moveToFeed) { model.perform(.moveToFeed) },
+            SelectionAction(.archive) { model.perform(.archive) },
+            SelectionAction(.moveToBin) { model.perform(.moveToBin) },
         ]
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A page's title: Title 1 with its count on the same baseline, then the page's own controls at the right.
 ///
-/// The title starts 12 in, 24 under the page's top, with 12 below the row. A long title wraps, with its count after
+/// The title starts 12 in, 48 under the page's top, with 12 below the row. A long title wraps, with its count after
 /// it on the first line's baseline. `detail` is one quiet sentence under the title, such as the bin's rule.
 public struct PageTitle<Icon: View, Controls: View>: View {
     private let title: Text
@@ -63,7 +63,7 @@ public struct PageTitle<Icon: View, Controls: View>: View {
                 .frame(height: TextStyle.title1.linePoints)
         }
         .foregroundStyle(DesignColor.text)
-        .padding(.top, Spacing.step24)
+        .padding(.top, Spacing.step48)
         .padding(.leading, Spacing.textEdge)
         .padding(.bottom, Spacing.step12)
         .frame(minHeight: PartSize.titleRow, alignment: .center)
@@ -129,7 +129,7 @@ public struct PageCrumb: View {
 /// An open collection's heading: where it sits, its icon and name with how many it holds, its own controls, and its
 /// description.
 ///
-/// Under the crumb ("Collections, chevron, its name") is the title row: the collection's icon at 20, its name in Title 1
+/// Under the crumb ("Collections, chevron, its name"), with the title's own 48 between, is the title row: the collection's icon at 20, its name in Title 1
 /// with its count on the same baseline, then Favourite, More and Filter at the right. The description is in the
 /// collection's own words, in the reading style, 640 wide at most and 6 under the title row; with none, its line is
 /// not drawn. 20 clear follow, before what the collection holds.
@@ -210,7 +210,7 @@ struct PageTitleGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step24) {
             PageTitle(Text(Words.bin), detail: Text(Words.binKeeps(days: 60))) {
-                CommandButton(.emptyBin, action: nothing)
+                CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0, action: nothing)
             }
             PageTitle(Text(Words.collections), count: Text(verbatim: "4,812")) {
                 IconButton(.filter, .filter, action: nothing)

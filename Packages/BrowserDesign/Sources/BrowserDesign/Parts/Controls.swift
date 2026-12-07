@@ -140,8 +140,6 @@ public enum CommandKind: Sendable, CaseIterable {
     case main
     /// Words alone, in the quiet gray.
     case plain
-    /// Deleting: red words.
-    case destructive
 }
 
 /// A command: the system's capsule button, in the role the design gives it.
@@ -152,6 +150,7 @@ public enum CommandKind: Sendable, CaseIterable {
 /// for a button anywhere else, such as one in a popover.
 public struct CommandButton<Label: View>: View {
     private let kind: CommandKind
+    private let role: ButtonRole?
     private let isSmall: Bool
     private let minimumWidth: CGFloat
     private let action: @MainActor () -> Void
@@ -169,7 +168,16 @@ public struct CommandButton<Label: View>: View {
         _ kind: CommandKind = .standard, isSmall: Bool = false, minimumWidth: CGFloat = PartSize.textButtonMinimum,
         action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
     ) {
+        self.init(
+            kind, role: nil, isSmall: isSmall, minimumWidth: minimumWidth, action: action, label: label)
+    }
+
+    private init(
+        _ kind: CommandKind, role: ButtonRole?, isSmall: Bool, minimumWidth: CGFloat,
+        action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label
+    ) {
         self.kind = kind
+        self.role = role
         self.isSmall = isSmall
         self.minimumWidth = minimumWidth
         self.action = action
@@ -177,7 +185,7 @@ public struct CommandButton<Label: View>: View {
     }
 
     public var body: some View {
-        Button(role: kind == .destructive ? .destructive : nil, action: action) {
+        Button(role: role, action: action) {
             words
                 .lineLimit(1)
                 .frame(minWidth: minimumWidth)
@@ -192,14 +200,24 @@ extension CommandButton {
     /// The label in the colour the design gives its words, and in the system's own where it gives none.
     @ViewBuilder private var words: some View {
         switch kind {
-        case .plain: label.foregroundStyle(DesignColor.textSecondary)
-        case .destructive: label.foregroundStyle(DesignColor.destructive)
-        case .standard, .main: label
+        case .plain where role == nil: label.foregroundStyle(DesignColor.textSecondary)
+        case .plain, .standard, .main: label
         }
     }
 }
 
 extension CommandButton where Label == Text {
+    /// Creates a button for a command, in the role the command has: a destructive command takes the system's
+    /// destructive role.
+    public init(
+        command: Command, _ kind: CommandKind = .standard, isSmall: Bool = false,
+        minimumWidth: CGFloat = PartSize.textButtonMinimum, action: @escaping @MainActor () -> Void
+    ) {
+        self.init(
+            kind, role: command.role, isSmall: isSmall, minimumWidth: minimumWidth, action: action
+        ) { Text(command.words) }
+    }
+
     /// Creates a command from one of the app's standard words.
     public init(
         _ words: Words, _ kind: CommandKind = .standard, isSmall: Bool = false,
@@ -219,8 +237,6 @@ extension View {
             buttonStyle(.bordered)
         case .plain:
             buttonStyle(.borderless)
-        case .destructive:
-            buttonStyle(.bordered)
         }
     }
 }
@@ -326,7 +342,8 @@ struct ControlsGallery: View {
                 CommandButton(.done, .main, action: nothing)
                 CommandButton(.done, .main, action: nothing).disabled(true)
                 CommandButton(.cancel, action: nothing)
-                CommandButton(.delete, .destructive, action: nothing)
+                CommandButton(command: .delete, action: nothing)
+                CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0, action: nothing)
                 CommandButton(.cancel, .plain, action: nothing).disabled(true)
                 CommandButton(.tryAgain, isSmall: true, minimumWidth: 0, action: nothing)
             }

@@ -73,7 +73,7 @@ public struct FilterConditionRow<Field: Hashable, FieldOptions: View, Value: Vie
 ///
 /// It is 440 wide, 12 in, with its parts 8 apart. Show it with the system's own `popover`, which draws the ground,
 /// the corners and the shadow; this is its content. From two conditions a first line reads "Match All of these", with
-/// a pop-up for All or Any. With one condition, Remove is unavailable. At ten conditions, which is as many as a view
+/// a pop-up for All or Any, 26 high, on the same edge as the conditions. With one condition, Remove is unavailable. At ten conditions, which is as many as a view
 /// takes, Add Condition is unavailable. Changes apply as they are made, so there is no Apply button; when the popover
 /// closes, each condition is a token in the filter row.
 public struct FilterEditor<Condition: Identifiable, Row: View>: View {
@@ -123,8 +123,7 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
                     }
                     Text(Words.filterOfThese).foregroundStyle(DesignColor.textSecondary)
                 }
-                .frame(minHeight: PartSize.value)
-                .padding(.leading, Spacing.tight)
+                .frame(height: PartSize.value)
             }
             ForEach(conditions) { condition in
                 HStack(spacing: Spacing.step6) {

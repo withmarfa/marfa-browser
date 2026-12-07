@@ -29,9 +29,6 @@ public enum RowSize: Sendable, CaseIterable {
 
     /// The row's corner radius.
     public var radius: CGFloat { self == .list ? Radius.row : Radius.field }
-
-    /// How far a row inside another steps in, so that its mark sits under the name above it.
-    public var step: CGFloat { iconSize + spacing }
 }
 
 /// How a row is filled, because a row's state is a fill and never a line.
@@ -119,7 +116,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
-        .padding(.leading, size.edge + CGFloat(level) * size.step)
+        .padding(.leading, size.edge + CGFloat(level) * Spacing.nestedStep)
         .padding(.trailing, size.edge)
         .frame(height: size.height)
         .background(fill, in: .rect(cornerRadius: size.radius))
