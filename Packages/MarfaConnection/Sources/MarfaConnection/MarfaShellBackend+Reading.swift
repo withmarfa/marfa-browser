@@ -66,6 +66,12 @@ extension MarfaShellBackend {
             tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version)
     }
 
+    public func tags(of itemIDs: [String]) async throws -> [String: [String]] {
+        guard !itemIDs.isEmpty else { return [:] }
+        let items = try await copy.items.get(itemIDs).rows
+        return Dictionary(items.map { ($0.id, $0.tags) }, uniquingKeysWith: { first, _ in first })
+    }
+
     public func transcriptItem(of recordingID: String) async throws -> String? {
         let candidates = try await copy.edges.to(recordingID).filter { $0.edgeType == Edge.derivedFrom }.map(\.fromId)
         guard !candidates.isEmpty else { return nil }

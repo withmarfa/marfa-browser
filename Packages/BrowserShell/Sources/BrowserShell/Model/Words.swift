@@ -536,6 +536,33 @@ enum Words {
         }
     }
 
+    /// What a property's control says when every rewrite met a newer version of the item, though the property itself
+    /// did not change, and how the person tries again.
+    static func keptChanging(how: PropertyEditModel.Resend) -> String {
+        switch how {
+        case .typed:
+            String(localized: "This item kept changing while it was saved. Press Return to try again.", bundle: .module)
+        case .chosen:
+            String(localized: "This item kept changing while it was saved. Click Send Again.", bundle: .module)
+        case .setAside:
+            String(localized: "This item kept changing while it was saved. Click Try Again.", bundle: .module)
+        }
+    }
+
+    /// Under the heading of changes not taken, when they are only values set aside.
+    static var setAsideDetail: String {
+        String(
+            localized: "These values weren’t saved. Try Again saves one, and Copy Value keeps it elsewhere.",
+            bundle: .module)
+    }
+
+    /// Under the Add Tag sheet's picker, when too many items are selected to read which tags they carry.
+    static func tagsNotMarked(_ most: Int) -> String {
+        String(
+            localized: "Tags aren’t marked for more than \(most) items, so choosing a tag adds it to all of them.",
+            bundle: .module)
+    }
+
     /// A property of a named item, as a quit or a close names a value it could not save.
     static func propertyOfItem(_ label: String, _ item: String) -> String {
         String(localized: "\(label) in “\(item)”", bundle: .module)
@@ -547,6 +574,8 @@ enum Words {
     }
 
     static var copyValue: String { String(localized: "Copy Value", bundle: .module) }
+    /// The tag picker's field holding a name no tag has, as a quit names it when the tag cannot be made.
+    static var newTag: String { String(localized: "New tag", bundle: .module) }
     static var discard: String { String(localized: "Discard", bundle: .module) }
     static var addTime: String { String(localized: "Add Time", bundle: .module) }
     static var removeTime: String { String(localized: "Remove Time", bundle: .module) }

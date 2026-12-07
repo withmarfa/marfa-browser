@@ -92,6 +92,20 @@ extension ShellModel {
         }
     }
 
+    /// Does what the person chose from the More menu of a change set aside, which the row `rowID` stands for.
+    func act(on rowID: String, choice: String) async {
+        guard let id = StatusRows.setAsideID(of: rowID) else { return }
+        switch choice {
+        case StatusRows.Choice.tryAgain: await setAside.retry(id)
+        case StatusRows.Choice.copyValue:
+            if let text = setAside.copyText(of: id) { Pasteboard.copy(text) }
+        case StatusRows.Choice.discard: setAside.discard(id)
+        case StatusRows.Choice.open:
+            if let item = setAside.items.first(where: { $0.id == id }) { open(item.draft.itemID) }
+        default: break
+        }
+    }
+
     /// Puts the link of the one selected or open item on the pasteboard, as the app's link.
     func copyLink() {
         guard let id = targets.first, let url = appLink(of: id) else {
@@ -118,50 +132,53 @@ extension ShellModel {
     static let mostItemsReadForTags = 200
 
     /// The tag picker for the items of the Add Tag sheet, with the tags each of them carries.
+    ///
+    /// The tags of up to ``mostItemsReadForTags`` items are read together; for more, none is read or marked.
     func tagPickerModel(for target: TagSheetTarget) async -> TagPickerModel {
-        var carriers: [String: Int] = [:]
-        if target.ids.count <= Self.mostItemsReadForTags {
-            for id in target.ids {
-                guard let detail = try? await backend.detail(of: id, properties: []) else { continue }
-                for tag in Set(detail.tags) { carriers[tag, default: 0] += 1 }
+        let ids = target.ids
+        var carriers: [String: Set<String>] = [:]
+        if ids.count <= Self.mostItemsReadForTags, let read = try? await backend.tags(of: ids) {
+            for (id, tags) in read {
+                for tag in tags { carriers[tag, default: []].insert(id) }
             }
         }
-        let ids = target.ids
         return TagPickerModel(
-            carriers: carriers, of: ids.count, use: tags,
+            ids: ids, carriers: carriers, use: tags, unsaved: services.unsavedText,
             setTag: { [weak self] tag, on in
-                guard let self else { return nil }
+                guard let self else { return TagChange(kept: [], problem: nil) }
                 return on ? await self.addTag(tag, to: ids) : await self.removeTag(tag, from: ids)
             })
     }
 
     /// Adds a tag to `ids`, or to the targets, then reads the tags again.
     ///
-    /// A name Marfa would refuse is not sent. When no item takes the tag, it gives the reason and says nothing else,
-    /// for the picker that asked to show. When some do, it says so in a notice.
+    /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
     @discardableResult
-    func addTag(_ name: String, to ids: [String]? = nil) async -> String? {
+    func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
         let tag = TagName.cleaned(name)
-        guard !tag.isEmpty else { return nil }
-        if let problem = TagName.problem(with: tag) { return Words.tagProblem(problem) }
+        guard !tag.isEmpty else { return TagChange(kept: [], problem: nil) }
+        if let problem = TagName.problem(with: tag) { return TagChange(kept: [], problem: Words.tagProblem(problem)) }
         return await changeTag(.addTag(tag), on: ids ?? targets)
     }
 
     /// Takes a tag off `ids`, then reads the tags again.
     @discardableResult
-    func removeTag(_ name: String, from ids: [String]) async -> String? {
+    func removeTag(_ name: String, from ids: [String]) async -> TagChange {
         await changeTag(.removeTag(name), on: ids)
     }
 
-    private func changeTag(_ action: ItemAction, on ids: [String]) async -> String? {
-        guard !ids.isEmpty else { return Words.nothingSelected }
+    private func changeTag(_ action: ItemAction, on ids: [String]) async -> TagChange {
+        guard !ids.isEmpty else { return TagChange(kept: [], problem: Words.nothingSelected) }
         let result = await backend.apply(action, to: ids)
-        if let first = result.failures.first, result.failures.count == ids.count {
-            return Words.failure(first.reason, count: ids.count, of: ids.count)
+        let failed = Set(result.failures.map(\.id))
+        let kept = ids.filter { !failed.contains($0) }
+        let problem = result.failures.first.map {
+            Words.failure($0.reason, count: result.failures.count, of: ids.count)
         }
+        guard !kept.isEmpty else { return TagChange(kept: [], problem: problem) }
         report(result, of: action, on: ids)
         await refreshTags()
-        return nil
+        return TagChange(kept: kept, problem: problem)
     }
 
     /// The model of a small sheet, with what saving it does.

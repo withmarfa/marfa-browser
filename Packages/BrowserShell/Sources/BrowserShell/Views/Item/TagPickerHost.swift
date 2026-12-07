@@ -13,12 +13,14 @@ struct TagPickerHost: View {
         self.editing = editing
         _model = State(
             initialValue: TagPickerModel(
-                have: have, use: [], setTag: { tag, on in await editing.setTag(itemID, tag, on) }))
+                itemID: itemID, have: have, use: [], unsaved: editing.unsaved,
+                setTag: { tag, on in await editing.setTag(itemID, tag, on) }))
     }
 
     var body: some View {
         TagPickerHostView(model: model)
             .task { model.update(use: await editing.loadTags(), have: Array(model.have)) }
+            .onDisappear { model.disappear() }
     }
 }
 

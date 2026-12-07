@@ -123,12 +123,16 @@ final class FakeBackend: ShellBackend {
     /// Answers given in turn before ``propertyAnswer``.
     var propertyAnswers: [PropertyWrite] = []
     var propertiesSet: [(name: String, value: JSONValue?, itemID: String, version: Int64)] = []
+    /// A gate the next change to a property waits at, after it is logged and before it answers.
+    var holdNextProperty: AsyncStream<Void>?
     var tagList: [TagUse] = []
     var detail: ItemDetail?
     /// Details served for particular items, in place of `detail`.
     var details: [String: ItemDetail] = [:]
     var detailFails = false
     var detailAsked: [(id: String, properties: [String])] = []
+    /// The IDs each read of several items' tags asked for.
+    var tagsAsked: [[String]] = []
     var transcriptID: String?
     var messagePages: [String?: MessagePage] = [:]
     var messagesFail = false
@@ -318,6 +322,10 @@ final class FakeBackend: ShellBackend {
         -> PropertyWrite
     {
         propertiesSet.append((name, value, itemID, version))
+        if let gate = holdNextProperty {
+            holdNextProperty = nil
+            for await _ in gate { break }
+        }
         return propertyAnswers.isEmpty ? propertyAnswer : propertyAnswers.removeFirst()
     }
 
@@ -327,6 +335,13 @@ final class FakeBackend: ShellBackend {
         detailAsked.append((itemID, properties))
         if detailFails { throw FakeFailure() }
         return details[itemID] ?? detail
+    }
+
+    func tags(of itemIDs: [String]) async throws -> [String: [String]] {
+        tagsAsked.append(itemIDs)
+        if detailFails { throw FakeFailure() }
+        return Dictionary(
+            itemIDs.compactMap { id in (details[id] ?? detail).map { (id, $0.tags) } }, uniquingKeysWith: { a, _ in a })
     }
 
     func transcriptItem(of recordingID: String) async throws -> String? { transcriptID }

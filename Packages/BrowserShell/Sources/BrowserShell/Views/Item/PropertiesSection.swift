@@ -9,6 +9,7 @@ import SwiftUI
 /// value is shown only after Show Empty Properties, or while it is being changed.
 struct PropertiesSection: View {
     let itemID: String
+    let itemType: String
     let itemName: String
     let version: Int64
     let lineage: [String]
@@ -26,7 +27,8 @@ struct PropertiesSection: View {
         PanelProperties(count: filled.count, showsEmpty: hasEmpty ? $showsEmpty : nil) {
             ForEach(shown) { row in
                 PropertyRowView(
-                    itemID: itemID, itemName: itemName, version: version, lineage: lineage, row: row, model: model,
+                    itemID: itemID, itemType: itemType, itemName: itemName, version: version, lineage: lineage,
+                    row: row, model: model,
                     reload: reload)
             }
             // A property being changed stays drawn when the switch is off.
@@ -34,7 +36,8 @@ struct PropertiesSection: View {
                 let row = rows.first(where: { $0.name == draft.name && $0.text == nil })
             {
                 PropertyRowView(
-                    itemID: itemID, itemName: itemName, version: version, lineage: lineage, row: row, model: model,
+                    itemID: itemID, itemType: itemType, itemName: itemName, version: version, lineage: lineage,
+                    row: row, model: model,
                     reload: reload)
             }
         }
@@ -44,6 +47,7 @@ struct PropertiesSection: View {
 /// One property: its value as words, or the control while it is being changed.
 struct PropertyRowView: View {
     let itemID: String
+    let itemType: String
     let itemName: String
     let version: Int64
     let lineage: [String]
@@ -88,7 +92,8 @@ struct PropertyRowView: View {
         return {
             Task {
                 await model.begin(
-                    itemID: itemID, itemName: itemName, name: name, label: row.label, field: field, value: row.value,
+                    itemID: itemID, itemType: itemType, itemName: itemName, name: name, label: row.label, field: field,
+                    value: row.value,
                     version: version, words: { ItemProperties.display($0, of: name, for: lineage) }, saved: reload)
             }
         }
@@ -97,7 +102,7 @@ struct PropertyRowView: View {
 
 /// The system control for the kind of the property being changed.
 ///
-/// Return saves a typed value, Escape puts it back, and leaving the field saves it. A choice or a switch saves as soon
+/// Return saves a typed value, Escape puts it back, and leaving the field saves what the person changed. A choice or a switch saves as soon
 /// as it is changed, since nothing is left to finish; after a conflict, Send Again beside it writes it again. A date of
 /// a date-and-time field can be a day alone, with Add Time and Remove Time between the two.
 struct PropertyControl: View {
@@ -164,7 +169,7 @@ struct PropertyControl: View {
             if draft.field.kind.isTyped || isDate { isFocused = true }
         }
         .onChange(of: isFocused) { was, now in
-            if was, !now { Task { await model.commit() } }
+            if was, !now { Task { await model.flush() } }
         }
     }
 
@@ -209,25 +214,25 @@ struct PropertyControl: View {
 /// The value is shown as typed, so nothing typed is out of reach: Try Again saves it at the version now known, Copy
 /// Value puts it on the pasteboard, and Discard lets it go.
 struct SetAsideNotices: View {
-    let model: PropertyEditModel
+    let changes: SetAsideChanges
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
-            ForEach(model.setAside) { aside in
+            ForEach(changes.items) { aside in
                 Notices {
                     Notice(
                         Text(verbatim: Words.propertyNotSaved(aside.draft.label, aside.draft.itemName)),
                         detail: Text(verbatim: aside.problem), actionTitle: Text(DesignWords.tryAgain),
-                        onAction: { Task { await model.retry(aside.id) } })
+                        onAction: { Task { await changes.retry(aside.id) } })
                 }
                 HStack(spacing: Spacing.step8) {
-                    Text(verbatim: model.copyText(of: aside.draft))
+                    Text(verbatim: changes.copyText(of: aside.id) ?? "")
                         .lineLimit(2)
                         .textSelection(.enabled)
                         .foregroundStyle(DesignColor.textSecondary)
                     Spacer(minLength: 0)
-                    Button(Words.copyValue) { Pasteboard.copy(model.copyText(of: aside.draft)) }
-                    Button(Words.discard) { model.discard(aside.id) }
+                    Button(Words.copyValue) { Pasteboard.copy(changes.copyText(of: aside.id) ?? "") }
+                    Button(Words.discard) { changes.discard(aside.id) }
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.small)

@@ -188,12 +188,17 @@ import enum Marfa.ItemState
             close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
             openItem: { _ in },
             copyLink: {}, openInWindow: {}, moveToBin: {})
+        let unsaved = UnsavedText()
         let view = ItemPageHarness(
             watcher: watcher,
             context: ItemPageContext(
                 panes: panes, files: backend, reader: backend, types: types, actions: actions,
                 editing: PanelEditing(
-                    backend: backend, properties: PropertyEditModel(editing: backend, unsaved: UnsavedText()))),
+                    backend: backend,
+                    properties: PropertyEditModel(
+                        editing: backend, unsaved: unsaved,
+                        setAside: SetAsideChanges(editing: backend, unsaved: unsaved)),
+                    unsaved: unsaved)),
             beside: item.beside, panel: item.panel
         )
         .environment(\.deskWidth, item.desk ?? item.width)

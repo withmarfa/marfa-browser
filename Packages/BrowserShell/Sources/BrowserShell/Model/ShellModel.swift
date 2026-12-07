@@ -39,6 +39,8 @@ public final class ShellModel {
     let heldChanges: HeldChangeList
     /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
     let propertyEdits: PropertyEditModel
+    /// The Marfa's property changes that could not be saved after their control went, from every window.
+    let setAside: SetAsideChanges
 
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
@@ -164,11 +166,18 @@ public final class ShellModel {
         var name = ""
     }
 
-    public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
+    /// - Parameter setAside: The Marfa's changes set aside, which its other windows share; a new list where none is
+    ///   given.
+    public init(
+        services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges? = nil,
+        defaults: UserDefaults = .standard
+    ) {
         self.services = services
         self.backend = backend
         heldChanges = HeldChangeList(reading: services.changes)
-        propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText)
+        let setAside = setAside ?? SetAsideChanges(editing: backend, unsaved: services.unsavedText)
+        self.setAside = setAside
+        propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside)
         self.defaults = defaults
         instanceID = backend.instanceID
         overview = services.listings.listing(

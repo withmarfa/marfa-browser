@@ -60,6 +60,17 @@ struct ItemDetailTests {
         #expect(try await Rig().backend.detail(of: "nope", properties: []) == nil)
     }
 
+    @Test func theTagsOfSeveralItemsAreReadTogetherAndAMissingItemHasNone() async throws {
+        let rig = try Rig(items: [
+            ShellFixtures.item("a", title: "One", tags: ["later"]),
+            ShellFixtures.item("b", title: "Two", tags: ["favorite", "later"]),
+            ShellFixtures.item("c", title: "Three"),
+        ])
+        let tags = try await rig.backend.tags(of: ["a", "b", "c", "nope"])
+        #expect(tags == ["a": ["later"], "b": ["favorite", "later"], "c": []])
+        #expect(try await rig.backend.tags(of: []) == [:])
+    }
+
     @Test func linksAreGroupedByTheirKindAndDirection() async throws {
         let rig = try Rig(
             items: [

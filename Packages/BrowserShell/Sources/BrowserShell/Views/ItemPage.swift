@@ -15,7 +15,7 @@ struct ItemPage: View {
                     panes: model.services.panes, files: model.backend, reader: model.backend, types: model.typeNames,
                     actions: model.itemActions(for: watcher.itemID),
                     editing: PanelEditing(
-                        backend: model.backend, properties: model.propertyEdits,
+                        backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
                         tagsChanged: { [model] in await model.refreshTags() })),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
                 tagPickerShown: $model.panelTagPickerShown)
@@ -41,12 +41,17 @@ public struct ItemWindowView: View {
     @State private var propertyEdits: PropertyEditModel
     @Environment(\.dismiss) private var dismiss
 
-    public init(value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend) {
+    /// - Parameter setAside: The open Marfa's property changes set aside, which the main window lists, so a change
+    ///   this window sets aside is not lost with it.
+    public init(
+        value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges
+    ) {
         self.value = value
         self.services = services
         self.backend = backend
         _watcher = State(initialValue: ItemWatcher(itemID: value.itemID, source: services.listings))
-        _propertyEdits = State(initialValue: PropertyEditModel(editing: backend, unsaved: services.unsavedText))
+        _propertyEdits = State(
+            initialValue: PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside))
     }
 
     public var body: some View {
@@ -65,7 +70,8 @@ public struct ItemWindowView: View {
                     watcher: watcher,
                     context: ItemPageContext(
                         panes: services.panes, files: backend, reader: backend, types: types, actions: actions,
-                        editing: PanelEditing(backend: backend, properties: propertyEdits)),
+                        editing: PanelEditing(
+                            backend: backend, properties: propertyEdits, unsaved: services.unsavedText)),
                     besideList: false, panelShown: $panelShown, tagPickerShown: $tagPickerShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }

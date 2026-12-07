@@ -113,7 +113,7 @@ private struct ConnectionView: View {
             }
         case .open:
             if let shell = root.shell {
-                BrowserShellView(services: shell.services, backend: shell.backend)
+                BrowserShellView(services: shell.services, backend: shell.backend, setAside: shell.setAside)
             }
         case .failed(let message):
             ContentUnavailableView {

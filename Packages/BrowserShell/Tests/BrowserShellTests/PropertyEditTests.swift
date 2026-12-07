@@ -15,9 +15,12 @@ struct PropertyEditTests {
         let saved = Counter()
 
         init() {
+            let calendar = Calendar(identifier: .gregorian)
+            let locale = Locale(identifier: "en_GB")
             model = PropertyEditModel(
-                editing: backend, unsaved: unsaved, calendar: .init(identifier: .gregorian),
-                locale: Locale(identifier: "en_GB"))
+                editing: backend, unsaved: unsaved,
+                setAside: SetAsideChanges(editing: backend, unsaved: unsaved, calendar: calendar, locale: locale),
+                calendar: calendar, locale: locale)
         }
 
         func open(
@@ -27,7 +30,8 @@ struct PropertyEditTests {
         ) async {
             let saved = saved
             await model.begin(
-                itemID: item, itemName: item == "a" ? "Trip" : "Notes", name: name, label: name.capitalized,
+                itemID: item, itemType: "core.note", itemName: item == "a" ? "Trip" : "Notes", name: name,
+                label: name.capitalized,
                 field: PropertyField(name: name, kind: kind, required: required), value: value, version: version,
                 words: { $0?.string }, saved: { saved.count += 1 })
         }
@@ -183,10 +187,11 @@ struct PropertyEditTests {
         let unsaved = UnsavedText()
         weak var gone: PropertyEditModel?
         do {
-            let model = PropertyEditModel(editing: backend, unsaved: unsaved)
+            let model = PropertyEditModel(
+                editing: backend, unsaved: unsaved, setAside: SetAsideChanges(editing: backend, unsaved: unsaved))
             gone = model
             await model.begin(
-                itemID: "a", itemName: "Trip", name: "place", label: "Place",
+                itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
                 field: PropertyField(name: "place", kind: .text),
                 value: .string("Lisbon"), version: 3, words: { $0?.string }, saved: {})
             model.set(.text("Porto"))
@@ -242,18 +247,18 @@ struct PropertyEditTests {
         rig.model.set(.text("Porto"))
         await rig.open("author", value: .string("Ana"), item: "b")
         #expect(rig.model.draft?.itemID == "b")
-        #expect(rig.model.setAside.count == 1)
-        #expect(rig.model.setAside.first?.draft.itemID == "a")
-        #expect(rig.model.setAside.first?.draft.entry == .text("Porto"))
-        #expect(rig.model.setAside.first?.problem.contains("No.") == true)
+        #expect(rig.model.setAside.items.count == 1)
+        #expect(rig.model.setAside.items.first?.draft.itemID == "a")
+        #expect(rig.model.setAside.items.first?.draft.entry == .text("Porto"))
+        #expect(rig.model.setAside.items.first?.problem.contains("No.") == true)
         #expect(rig.unsaved.count == 2)
         let report = await rig.unsaved.flushAll()
         #expect(report.failures.count == 1)
         #expect(report.failures.first?.name.contains("Trip") == true)
         rig.backend.propertyAnswer = .saved
-        let aside = rig.model.setAside[0]
-        #expect(await rig.model.retry(aside.id) == .kept)
-        #expect(rig.model.setAside.isEmpty)
+        let aside = rig.model.setAside.items[0]
+        #expect(await rig.model.setAside.retry(aside.id) == .kept)
+        #expect(rig.model.setAside.items.isEmpty)
         #expect(rig.backend.propertiesSet.last?.value == .string("Porto"))
     }
 
@@ -287,6 +292,96 @@ struct PropertyEditTests {
         #expect(rig.backend.propertiesSet.first?.value == .bool(true))
     }
 
+    /// An empty date shows today; Return writes today, because the property held nothing.
+    @Test func anEmptyDateTakesTheDayItShowsOnReturn() async {
+        let rig = Rig()
+        await rig.open("due", kind: .date, value: nil)
+        #expect(await rig.model.commit() == .kept)
+        let today = ItemDate.day(.now, calendar: Calendar(identifier: .gregorian))
+        #expect(rig.backend.propertiesSet.first?.value == .string(today))
+    }
+
+    @Test func anEmptySwitchSetToNoWritesFalse() async {
+        let rig = Rig()
+        await rig.open("indoors", kind: .boolean, value: nil)
+        rig.model.set(.flag(false))
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.first?.value == .bool(false))
+    }
+
+    /// An empty control opened and left untouched writes nothing, though it shows a value of its own.
+    @Test func anEmptyControlLeftUntouchedWritesNothing() async {
+        let rig = Rig()
+        await rig.open("due", kind: .date, value: nil)
+        await rig.model.leave()
+        await rig.open("indoors", kind: .boolean, value: nil)
+        #expect(await rig.unsaved.flushAll().canProceed)
+        #expect(rig.backend.propertiesSet.isEmpty)
+    }
+
+    /// Every rewrite met a newer version that left the property as it was: nothing changed it elsewhere.
+    @Test func anItemThatKeptChangingSaysSoAndNotThatThePropertyChanged() async {
+        let rig = Rig()
+        rig.backend.propertyAnswer = .newer(value: .string("Lisbon"), version: 9)
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        guard case .failed(let reason) = await rig.model.commit() else {
+            Issue.record("A save that never landed was reported as kept")
+            return
+        }
+        #expect(rig.backend.propertiesSet.count == 4)
+        #expect(!reason.contains("Changed elsewhere"))
+        #expect(rig.model.problem?.contains("Changed elsewhere") == false)
+        #expect(rig.model.draft?.entry == .text("Porto"))
+    }
+
+    /// Escape during a save, then another property: the old save's answer never reaches the new control.
+    @Test func aSaveLeftByEscapeDoesNotTouchTheNextProperty() async {
+        let rig = Rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextProperty = gate
+        // The held save answers last, so the second save takes the first answer.
+        rig.backend.propertyAnswers = [.saved, .newer(value: .string("Faro"), version: 6)]
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        let first = Task { await rig.model.commit() }
+        await waitUntil { rig.backend.propertiesSet.count == 1 }
+        rig.model.cancel()
+        await rig.open("author", value: .string("Ana"), version: 9)
+        rig.model.set(.text("Ben"))
+        let second = Task { await rig.model.commit() }
+        await waitUntil { rig.backend.propertiesSet.count == 2 }
+        open.yield()
+        open.finish()
+        _ = await first.value
+        #expect(await second.value == .kept)
+        #expect(rig.backend.propertiesSet.last?.name == "author")
+        #expect(rig.backend.propertiesSet.last?.value == .string("Ben"))
+        #expect(rig.backend.propertiesSet.last?.version == 9)
+        #expect(rig.model.problem == nil)
+    }
+
+    @Test func aStaleSaveDoesNotGiveTheNewDraftItsVersionOrProblem() async {
+        let rig = Rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextProperty = gate
+        rig.backend.propertyAnswers = [.newer(value: .string("Faro"), version: 6)]
+        await rig.open()
+        rig.model.set(.text("Porto"))
+        let first = Task { await rig.model.commit() }
+        await waitUntil { rig.backend.propertiesSet.count == 1 }
+        rig.model.cancel()
+        await rig.open("author", value: .string("Ana"), version: 9)
+        rig.model.set(.text("Ben"))
+        open.yield()
+        open.finish()
+        _ = await first.value
+        #expect(rig.model.draft?.name == "author")
+        #expect(rig.model.draft?.version == 9)
+        #expect(rig.model.draft?.entry == .text("Ben"))
+        #expect(rig.model.problem == nil)
+    }
+
     @Test func aChoiceWritesItsWord() async {
         let rig = Rig()
         let choices = [PropertyChoice(value: "low"), PropertyChoice(value: "high")]
@@ -295,6 +390,12 @@ struct PropertyEditTests {
         #expect(await rig.model.commit() == .kept)
         #expect(rig.backend.propertiesSet.first?.value == .string("high"))
     }
+}
+
+/// Lets the main actor run until `condition` holds, or gives up after many turns.
+@MainActor
+func waitUntil(_ condition: () -> Bool) async {
+    for _ in 0..<1000 where !condition() { await Task.yield() }
 }
 
 @MainActor
@@ -338,10 +439,11 @@ struct PropertyRowsTests {
 @MainActor
 struct TagPickerTests {
     private func model(
-        have: [String] = [], use: [TagUse] = [], answer: String? = nil, log: Log = Log()
+        have: [String] = [], use: [TagUse] = [], answer: String? = nil, log: Log = Log(),
+        unsaved: UnsavedText = UnsavedText()
     ) -> TagPickerModel {
         TagPickerModel(
-            have: have, use: use,
+            itemID: "a", have: have, use: use, unsaved: unsaved,
             setTag: { tag, on in
                 log.calls.append("\(on ? "+" : "-")\(tag)")
                 return answer
@@ -452,6 +554,36 @@ struct TagPickerTests {
         await model.choose(TagPickerRow(id: "travel", kind: .tag(name: "travel", count: 61, mark: .off)))
         #expect(model.have.isEmpty)
         #expect(model.problem?.contains("The Marfa cannot be reached.") == true)
+    }
+
+    /// A name typed that no tag has is a new tag not yet made: a quit makes it, or stops with why it cannot.
+    @Test func aNewTagTypedIsMadeByAQuit() async {
+        let unsaved = UnsavedText()
+        let log = Log()
+        let model = model(use: use, log: log, unsaved: unsaved)
+        model.query = "trav"
+        #expect(unsaved.count == 1)
+        model.query = "travel"
+        #expect(unsaved.count == 0)
+        model.query = "azulejos"
+        #expect(await unsaved.flushAll().canProceed)
+        #expect(log.calls == ["+azulejos"])
+        #expect(model.query == "")
+        #expect(unsaved.count == 0)
+    }
+
+    @Test func aNewTagThatCannotBeMadeHoldsAQuitBack() async {
+        let unsaved = UnsavedText()
+        let model = model(use: use, answer: "No.", unsaved: unsaved)
+        model.query = "azulejos"
+        let report = await unsaved.flushAll()
+        #expect(!report.canProceed)
+        #expect(report.failures.first?.reason == "No.")
+        #expect(model.query == "azulejos")
+        model.query = ".."
+        #expect(await unsaved.flushAll().failures.first?.reason == Words.tagProblem(.dotSegment))
+        model.disappear()
+        #expect(unsaved.count == 0)
     }
 
     @Test func aTagTooLongForMarfaIsNotOfferedAndSaysWhy() {

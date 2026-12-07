@@ -40,11 +40,12 @@ import Testing
     /// Add Tag for three items, one of which carries a tag, with a few letters typed.
     private func drawAddTag(folder: URL, name: String, colorScheme: ColorScheme) async throws {
         let model = TagPickerModel(
-            carriers: ["lisbon-2027": 1], of: 3,
-            use: [TagUse(name: "lisbon-2027", count: 23), TagUse(name: "lisbon", count: 4)], setTag: { _, _ in nil })
+            ids: ["a", "b", "c"], carriers: ["lisbon-2027": ["a"]],
+            use: [TagUse(name: "lisbon-2027", count: 23), TagUse(name: "lisbon", count: 4)], unsaved: UnsavedText(),
+            setTag: { _, _ in TagChange(kept: [], problem: nil) })
         model.query = "lis"
         try await render(
-            TagSheetForm(model: model, count: 3, done: {}).clipShape(.rect(cornerRadius: Radius.float))
+            TagSheetForm(model: model, count: 3, note: nil, done: {}).clipShape(.rect(cornerRadius: Radius.float))
                 .shadow(color: .black.opacity(0.18), radius: 24, y: 8),
             page: "N10-Add-Tag", folder: folder, name: name, colorScheme: colorScheme)
     }

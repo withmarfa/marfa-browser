@@ -30,8 +30,8 @@ struct ItemPanelContents: View {
             PanelPlace(choice) { picked in setTier(picked == .library ? .library : .feed) }
         }
         PanelFacts(Self.pairs(ItemFacts.of(row) + fileFacts))
-        if let editing, !editing.properties.setAside.isEmpty {
-            SetAsideNotices(model: editing.properties)
+        if let editing, !editing.properties.setAside.items.isEmpty {
+            SetAsideNotices(changes: editing.properties.setAside)
         }
         if let detail {
             properties(detail)
@@ -48,7 +48,8 @@ struct ItemPanelContents: View {
             for: lineage, properties: detail.properties, fields: types.entry(row.type)?.fields ?? [])
         if !rows.isEmpty {
             PropertiesSection(
-                itemID: row.id, itemName: RowText.name(row), version: detail.version, lineage: lineage, rows: rows,
+                itemID: row.id, itemType: row.type, itemName: RowText.name(row), version: detail.version,
+                lineage: lineage, rows: rows,
                 model: editing?.properties, reload: reload)
         }
     }

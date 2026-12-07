@@ -260,6 +260,7 @@ final class RenderBackend: ShellBackend {
     func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? { nil }
+    func tags(of itemIDs: [String]) async throws -> [String: [String]] { [:] }
     func setProperty(_ name: String, to value: JSONValue?, of itemID: String, readAt version: Int64) async
         -> PropertyWrite
     { .saved }

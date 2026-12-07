@@ -2651,6 +2651,72 @@
           }
         }
       }
+    },
+    "This item kept changing while it was saved. Press Return to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item kept changing while it was saved. Press Return to try again."
+          }
+        }
+      }
+    },
+    "This item kept changing while it was saved. Click Send Again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item kept changing while it was saved. Click Send Again."
+          }
+        }
+      }
+    },
+    "This item kept changing while it was saved. Click Try Again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item kept changing while it was saved. Click Try Again."
+          }
+        }
+      }
+    },
+    "These values weren’t saved. Try Again saves one, and Copy Value keeps it elsewhere." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These values weren’t saved. Try Again saves one, and Copy Value keeps it elsewhere."
+          }
+        }
+      }
+    },
+    "Tags aren’t marked for more than %lld items, so choosing a tag adds it to all of them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags aren’t marked for more than %lld items, so choosing a tag adds it to all of them."
+          }
+        }
+      }
+    },
+    "New tag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New tag"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

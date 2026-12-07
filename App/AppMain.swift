@@ -37,8 +37,10 @@ struct AppMain: App {
         }
         WindowGroup(for: ItemWindowValue.self) { $value in
             if let value, let shell = root.shell {
-                ItemWindowView(value: value, services: shell.services, backend: shell.backend)
-                    .preferredColorScheme(root.preferences.theme.colorScheme)
+                ItemWindowView(
+                    value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
+                )
+                .preferredColorScheme(root.preferences.theme.colorScheme)
             } else {
                 ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
             }

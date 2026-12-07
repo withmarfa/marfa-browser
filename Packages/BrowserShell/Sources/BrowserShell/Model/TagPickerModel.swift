@@ -9,11 +9,22 @@ struct TagSheetTarget: Identifiable, Hashable {
     let ids: [String]
 }
 
+/// What became of adding a tag to the picker's items or taking it off.
+struct TagChange {
+    /// The items that took the change.
+    var kept: [String]
+    /// Why some or all of the items did not, in words, or `nil` where all did.
+    var problem: String?
+}
+
 /// What the tag picker offers for one item or several, and what choosing a row does.
 ///
 /// It searches the tags in use, as the copy counts them, offering those that start with what was typed, so nothing
 /// reads a list of items. The favourite tag is left out: the star owns it. For several items, a tag some of them carry
 /// is marked as such, and choosing it gives it to all of them.
+///
+/// A name typed that no tag has is a tag to be made, so the field registers with ``UnsavedText`` while it holds one: a
+/// quit, a close or a sign-out makes the tag on the picker's items first, and stops if it cannot.
 @MainActor
 @Observable
 final class TagPickerModel {
@@ -25,18 +36,21 @@ final class TagPickerModel {
     var query = "" {
         didSet {
             if query != oldValue { highlight = nil }
+            register()
         }
     }
     /// Why the last change was not kept, in words.
     private(set) var problem: String?
     private(set) var showsAll = false
-    /// How many of the items carry each tag.
-    private var carriers: [String: Int]
-    /// How many items the picker tags.
-    private let total: Int
+    /// The items that carry each tag.
+    private var carriers: [String: Set<String>]
+    /// The items the picker tags.
+    private let ids: [String]
     private var use: [TagUse]
     private var highlight: String?
-    @ObservationIgnored private let setTag: @MainActor (String, Bool) async -> String?
+    @ObservationIgnored private let setTag: @MainActor (String, Bool) async -> TagChange
+    @ObservationIgnored private let unsaved: UnsavedText
+    @ObservationIgnored private var registration: UnsavedText.Registration?
 
     /// A picker for one item.
     ///
@@ -45,25 +59,37 @@ final class TagPickerModel {
     ///   - use: The tags in use in the Marfa, with how many items carry each.
     ///   - setTag: Adds a tag to the item (`true`) or takes it off (`false`). It answers `nil` when that worked, or the
     ///     reason in words when it did not.
-    convenience init(have: [String], use: [TagUse], setTag: @escaping @MainActor (String, Bool) async -> String?) {
-        self.init(
-            carriers: Dictionary(have.map { ($0, 1) }, uniquingKeysWith: { a, _ in a }), of: 1, use: use, setTag: setTag
-        )
-    }
-
-    /// A picker for `total` items, of which `carriers` says how many carry each tag; `setTag` changes all of them.
-    init(
-        carriers: [String: Int], of total: Int, use: [TagUse],
+    convenience init(
+        itemID: String, have: [String], use: [TagUse], unsaved: UnsavedText,
         setTag: @escaping @MainActor (String, Bool) async -> String?
     ) {
-        self.carriers = carriers.filter { $0.value > 0 }
-        self.total = max(total, 1)
+        self.init(
+            ids: [itemID], carriers: Dictionary(have.map { ($0, [itemID]) }, uniquingKeysWith: { a, _ in a }), use: use,
+            unsaved: unsaved,
+            setTag: { tag, on in
+                let reason = await setTag(tag, on)
+                return TagChange(kept: reason == nil ? [itemID] : [], problem: reason)
+            })
+    }
+
+    /// A picker for the items `ids`, of which `carriers` says which carry each tag; `setTag` changes all of them.
+    init(
+        ids: [String], carriers: [String: Set<String>], use: [TagUse], unsaved: UnsavedText,
+        setTag: @escaping @MainActor (String, Bool) async -> TagChange
+    ) {
+        self.ids = ids
+        let known = Set(ids)
+        self.carriers = carriers.mapValues { $0.intersection(known) }.filter { !$0.value.isEmpty }
         self.use = use
+        self.unsaved = unsaved
         self.setTag = setTag
     }
 
+    /// How many items the picker tags.
+    private var total: Int { max(ids.count, 1) }
+
     /// The tags every item carries now.
-    var have: Set<String> { Set(carriers.filter { $0.value >= total }.keys) }
+    var have: Set<String> { Set(carriers.filter { $0.value.count >= total }.keys) }
 
     /// The name the person typed, without the spaces around it.
     var typedName: String { TagName.cleaned(query) }
@@ -131,34 +157,73 @@ final class TagPickerModel {
     /// Takes in the tags in use after they were read again, and the tags the one item carries.
     func update(use: [TagUse], have: [String]) {
         self.use = use
-        carriers = Dictionary(have.map { ($0, total) }, uniquingKeysWith: { a, _ in a })
+        let all = Set(ids)
+        carriers = Dictionary(have.map { ($0, all) }, uniquingKeysWith: { a, _ in a })
+        register()
     }
 
     /// Takes in the tags in use after they were read again.
     func update(use: [TagUse]) {
         self.use = use
+        register()
+    }
+
+    /// Takes the field off the list of text fields, as the picker goes.
+    func disappear() {
+        if let registration { unsaved.unregister(registration) }
+        registration = nil
     }
 
     @discardableResult
     private func set(_ name: String, on: Bool) async -> Bool {
         problem = nil
-        if let reason = await setTag(name, on) {
-            problem = Words.notAccepted(reason)
+        return take(await setTag(name, on), of: name, on: on)
+    }
+
+    /// Takes in what became of a change, marking the tag on the items that took it; `false` where none did.
+    private func take(_ change: TagChange, of name: String, on: Bool) -> Bool {
+        guard !change.kept.isEmpty else {
+            problem = change.problem.map(Words.notAccepted)
             return false
         }
-        let before = carriers[name] ?? 0
-        let change = on ? total - before : -before
-        carriers[name] = on ? total : nil
+        problem = change.problem
+        let before = carriers[name] ?? []
+        let kept = Set(change.kept)
+        let after = on ? before.union(kept) : before.subtracting(kept)
+        carriers[name] = after.isEmpty ? nil : after
+        let moved = after.count - before.count
         if let index = use.firstIndex(where: { $0.name == name }) {
-            use[index].count = use[index].count.map { max($0 + change, 0) }
+            use[index].count = use[index].count.map { max($0 + moved, 0) }
         } else if on {
-            use.append(TagUse(name: name, count: change))
+            use.append(TagUse(name: name, count: moved))
         }
         return true
     }
 
+    /// Registers the field while it holds a name no tag has, and takes it off when it does not.
+    private func register() {
+        let name = typedName
+        let isNew = !name.isEmpty && !ordered.contains { $0.name == name }
+        if isNew, registration == nil {
+            registration = unsaved.register(Words.newTag) { [weak self] in await self?.flush() ?? .nothingToSave }
+        } else if !isNew {
+            disappear()
+        }
+    }
+
+    /// Makes the tag typed on the picker's items, because the app is about to quit, close the window or sign out.
+    private func flush() async -> FlushOutcome {
+        let name = typedName
+        guard !name.isEmpty, !ordered.contains(where: { $0.name == name }) else { return .nothingToSave }
+        if let problem = TagName.problem(with: name) { return .failed(reason: Words.tagProblem(problem)) }
+        let change = await setTag(name, true)
+        guard take(change, of: name, on: true) else { return .failed(reason: change.problem ?? "") }
+        query = ""
+        return .kept
+    }
+
     private func mark(of name: String) -> TagMark {
-        let count = carriers[name] ?? 0
+        let count = carriers[name]?.count ?? 0
         return count >= total ? .on : count > 0 ? .some : .off
     }
 
