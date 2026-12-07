@@ -70,8 +70,9 @@ enum NameSheetKind: Hashable, Identifiable {
         return self != .addWebAddress || Self.isWebAddress(text)
     }
 
-    /// Why a line the person has typed cannot be saved yet, or `nil`. An empty field has no reason: its button is
-    /// unavailable.
+    /// Why a line the person has typed cannot be saved yet, or `nil`.
+    ///
+    /// An empty field has no reason: its button is unavailable.
     func problem(with text: String) -> String? {
         let text = Self.cleaned(text)
         guard self == .addWebAddress, !text.isEmpty, !Self.isWebAddress(text) else { return nil }
@@ -122,7 +123,9 @@ final class NameSheetModel {
     /// What to say under the field: why the last save failed, or why the text cannot be saved.
     var message: String? { failure ?? kind.problem(with: text) }
 
-    /// Adds the sheet to the list of text fields that write Marfa data. Does nothing while it is on the list.
+    /// Adds the sheet to the list of text fields that write Marfa data.
+    ///
+    /// It does nothing while the sheet is on the list.
     func appear() {
         guard registration == nil else { return }
         registration = unsaved.register(kind.title) { [weak self] in await self?.flush() ?? .nothingToSave }

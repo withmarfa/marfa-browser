@@ -28,7 +28,8 @@ import Testing
             ("N12-Add-Tag", .addTag(count: 3), "lisbon"),
         ]
         for (page, kind, text) in sheets {
-            try await draw(page, kind: kind, text: text, failure: false, folder: folder, name: name, colorScheme: colorScheme)
+            try await draw(
+                page, kind: kind, text: text, failure: false, folder: folder, name: name, colorScheme: colorScheme)
         }
         try await draw(
             "N12-Add-Tag-Failed", kind: .addTag(count: 3), text: "lisbon", failure: true, folder: folder, name: name,
