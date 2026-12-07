@@ -219,20 +219,34 @@ final class AppRoot {
     /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
     /// Setting `quitting` first keeps that dialog away, once the editor has drawn again with it.
     ///
-    /// `terminate(_:)` runs from a timer, never inside the job that asked: a Command-Q in the editor's page arrives
-    /// inside WebKit's handling of a message, where the page's answer to the flush can never come, and from a main-actor
-    /// task the delegate's reply could never run. A timer fires after the run loop has drawn, from the loop itself.
-    /// `terminate(_:)` returns only when the app did not quit. A quit asked for while one is under way does nothing.
-    func quit() {
+    /// The quit is decided before `terminate(_:)`, in a task of its own, so nothing waits inside the job that asked: a
+    /// Command-Q in the editor's page arrives inside WebKit's handling of a message, where the page's answer to the
+    /// flush can never come. And `terminate(_:)` is called only to quit: after Don't Quit, AppKit's wait for the
+    /// delegate's later reply never ended, and it took every quit after it.
+    ///
+    /// `terminate(_:)` runs from a timer set once the run loop is about to wait, after the windows have drawn with
+    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a window's dialog.
+    /// A quit asked for while one is under way does nothing.
+    func quit(_ delegate: AppDelegate) {
         guard unsavedText.quitStarted() else { return }
         let unsavedText = unsavedText
-        let terminate = Timer(timeInterval: 0, repeats: false) { _ in
-            MainActor.assumeIsolated {
-                NSApp.terminate(nil)
-                unsavedText.quitStopped()
+        Task {
+            guard await delegate.decideQuit() else { return }
+            delegate.quitDecided = true
+            let drawn = CFRunLoopObserverCreateWithHandler(
+                nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max
+            ) { _, _ in
+                let terminate = Timer(timeInterval: 0, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        NSApp.terminate(nil)
+                        delegate.quitDecided = false
+                        unsavedText.quitStopped()
+                    }
+                }
+                RunLoop.main.add(terminate, forMode: .common)
             }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), drawn, .commonModes)
         }
-        RunLoop.main.add(terminate, forMode: .common)
     }
 
     /// Clears the note about text that could not be kept, once the person has read it.

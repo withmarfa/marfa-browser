@@ -38,7 +38,7 @@ struct AppMain: App {
                 catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides),
                 closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } })
             CommandGroup(replacing: .appTermination) {
-                Button("Quit \(Self.appName)") { root.quit() }
+                Button("Quit \(Self.appName)") { root.quit(delegate) }
                     .keyboardShortcut("q")
             }
         }
@@ -81,19 +81,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's sign-outs, which a quit stops before the text fields save, set when the first window appears.
     var signOuts: SignOutRunner?
 
+    /// Set while the Quit command quits, once it has flushed and the person chose to quit, so AppKit's ask quits at once.
+    var quitDecided = false
+
+    /// Asks whether to quit, for a quit from the Dock or a logout.
+    ///
+    /// The Quit command decides first (``decideQuit()``), so it quits at once.
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
-        guard let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else { return .terminateNow }
+        guard !quitDecided, let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else {
+            return .terminateNow
+        }
         Task { @MainActor in
-            let report = await signOuts.flush(unsavedText)
-            let quits = report.canProceed || Self.confirmQuit(report)
-            if !quits {
-                unsavedText.quitStopped()
-            } else if !report.canProceed {
-                unsavedText.wentAhead()
-            }
-            application.reply(toApplicationShouldTerminate: quits)
+            application.reply(toApplicationShouldTerminate: await decideQuit())
         }
         return .terminateLater
+    }
+
+    /// Stops the sign-outs and flushes the text fields, and when one cannot keep its text, asks whether to quit anyway.
+    ///
+    /// Don't Quit ends the quit. Quit Anyway acknowledges what the alert listed, so no window asks again.
+    func decideQuit() async -> Bool {
+        guard let unsavedText, let signOuts else { return true }
+        let report = await signOuts.flush(unsavedText)
+        let quits = report.canProceed || Self.confirmQuit(report)
+        if !quits {
+            unsavedText.quitStopped()
+        } else if !report.canProceed {
+            unsavedText.wentAhead()
+        }
+        return quits
     }
 
     /// Tells the person which text could not be kept, and asks whether to quit anyway.
