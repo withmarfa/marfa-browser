@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "ItemEditor", targets: ["ItemEditor"])
     ],
     dependencies: [
-        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.129"),
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.133"),
         .package(path: "../BrowserCore"),
     ],
     targets: [
