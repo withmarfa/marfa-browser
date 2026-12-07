@@ -136,6 +136,8 @@ public enum PartSize {
     public static let chevron: CGFloat = 10
     /// The panel, floating or fixed.
     public static let panel: CGFloat = 300
+    /// The desk's width from which the panel sits fixed beside the page and not over it.
+    public static let wideDesk: CGFloat = 1600
     /// The panel's foot.
     public static let panelFoot: CGFloat = 40
     /// The list, folded to a column beside an open item.
@@ -196,6 +198,18 @@ public enum PartSize {
     public static let emptyLift: CGFloat = 60
     /// The room under an empty Marfa's list of ways, which lifts it above the middle.
     public static let waysLift: CGFloat = 96
+    /// The band a recording's waveform is drawn in.
+    public static let waveform: CGFloat = 72
+    /// One bar of the waveform.
+    public static let waveBar: CGFloat = 3
+    /// The space between two bars of the waveform.
+    public static let waveGap: CGFloat = 2
+    /// The least height of a waveform's bar, for a quiet moment.
+    public static let waveFloor: CGFloat = 4
+    /// The scrubber of a recording in the bottom bar.
+    public static let scrubber: CGFloat = 300
+    /// A video's picture, width to height, until the file says its own.
+    public static let videoRatio: CGFloat = 16.0 / 9.0
     /// A card's preview, width to height.
     public static let cardRatio: CGFloat = 4.0 / 3.0
     /// The cards across a gallery.
@@ -214,6 +228,8 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case list = 1080
     /// The column an item's text is read in.
     case reading = 640
+    /// A recording's page: its title, its waveform and its transcript.
+    case sound = 800
     /// A page of settings in Your Marfa.
     case settings = 720
     /// A page with a table in Your Marfa.

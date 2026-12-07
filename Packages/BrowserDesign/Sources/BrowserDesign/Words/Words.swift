@@ -240,6 +240,7 @@ public enum Words: String, CaseIterable, Sendable {
     case page = "bar.page"
     case paragraphStyle = "bar.paragraphStyle"
     case play = "bar.play"
+    case position = "bar.position"
     case previousPage = "bar.previousPage"
     case speed = "bar.speed"
     case strikethrough = "bar.strikethrough"
