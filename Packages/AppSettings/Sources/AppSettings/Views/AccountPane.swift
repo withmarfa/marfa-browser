@@ -1,6 +1,7 @@
 import AppKit
 import AuthenticationServices
 import BrowserCore
+import BrowserDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,18 +12,20 @@ struct AccountPane: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     var body: some View {
-        Form {
+        SettingsPage {
             if let account = model.account {
                 marfa(account)
                 files
-                copy(account)
+                copy
             } else {
-                Section {
-                    Text(Words.notOpen).foregroundStyle(.secondary)
+                SettingsSection {
+                    Text(Words.notOpen)
+                        .textStyle(.body)
+                        .foregroundStyle(DesignColor.textSecondary)
+                        .settingsRow()
                 }
             }
         }
-        .formStyle(.grouped)
         .task { await model.refresh() }
         .onChange(of: model.account) { old, new in
             Task { await model.accountChanged(from: old, to: new) }
@@ -41,11 +44,11 @@ struct AccountPane: View {
 
     // MARK: Marfa
 
-    @ViewBuilder private func marfa(_ account: AccountState) -> some View {
-        Section(Words.marfa) {
+    private func marfa(_ account: AccountState) -> some View {
+        SettingsSection(title: Words.marfa) {
             SettingsRow(title: Words.address, note: addressLine(account)) {
-                HStack(spacing: 8) {
-                    Text(account.host).foregroundStyle(.secondary)
+                HStack(spacing: Spacing.step8) {
+                    SettingsValue(account.host)
                     Button(Words.signOut) { Task { await model.signOut() } }
                         .disabled(model.isAllowing || account.isAllowingMore)
                 }
@@ -54,15 +57,12 @@ struct AccountPane: View {
                 title: Words.permissions, note: model.allowProblem ?? permissionsLine(account.permissions),
                 isError: model.allowProblem != nil
             ) {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.step8) {
                     if let permissions = account.permissions {
-                        Text(
+                        SettingsValue(
                             permissions.held == permissions.total
                                 ? Words.allPermissions(permissions.total)
-                                : Words.somePermissions(permissions.held, of: permissions.total)
-                        )
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                                : Words.somePermissions(permissions.held, of: permissions.total))
                         if permissions.canAllowMore {
                             Button(Words.allowMore) {
                                 Task { await model.allowMore(using: webAuthenticationSession) }
@@ -76,9 +76,7 @@ struct AccountPane: View {
                 }
             }
             SettingsRow(title: Words.unsentChanges, note: unsentLine(account)) {
-                Text(account.unsent > 0 ? Words.changes(account.unsent) : Words.noChanges)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                SettingsValue(account.unsent > 0 ? Words.changes(account.unsent) : Words.noChanges)
             }
         }
     }
@@ -124,38 +122,29 @@ struct AccountPane: View {
     // MARK: Downloaded Files
 
     private var files: some View {
-        Section {
-            SettingsRow(title: Words.keepOpenedFiles) {
-                Picker(Words.keepOpenedFiles, selection: $preferences.fileCacheLimit) {
-                    ForEach(FileCacheLimit.choices, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: ControlWidth.popUp)
-            }
+        SettingsSection(title: Words.downloadedFiles, caption: Words.downloadedFilesNote) {
+            SettingsPopUpRow(
+                title: Words.keepOpenedFiles, selection: $preferences.fileCacheLimit, choices: FileCacheLimit.choices,
+                name: \.title)
             SettingsRow(title: Words.attachments) {
                 Size(bytes: model.sizes.attachments, isMeasuring: model.isMeasuring)
             }
             SettingsRow(title: Words.openedFiles, note: model.filesProblem, isError: model.filesProblem != nil) {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.step8) {
                     Size(bytes: model.sizes.opened, isMeasuring: model.isMeasuring)
                     Button(Words.clear) { Task { await model.clear() } }
                         .disabled(model.isClearing || model.sizes.opened == nil)
                 }
             }
-        } header: {
-            Text(Words.downloadedFiles)
-        } footer: {
-            Text(Words.downloadedFilesNote).font(.callout).foregroundStyle(.secondary)
         }
     }
 
     // MARK: This Mac's Copy
 
-    @ViewBuilder private func copy(_ account: AccountState) -> some View {
-        Section {
+    private var copy: some View {
+        SettingsSection(title: Words.thisMacsCopy, caption: Words.thisMacsCopyNote) {
             SettingsRow(title: Words.exportEverything, note: exportLine, isError: exportFailed) {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.step8) {
                     if model.export == .running || model.export == .waiting {
                         Spinner(label: Words.exporting)
                         Button(Words.cancel) { model.cancelExport() }
@@ -168,46 +157,36 @@ struct AccountPane: View {
                     }
                 }
             }
-            LabeledContent {
-                HStack(spacing: 8) {
+            SettingsRow(
+                title: Words.exportAutomatically, note: scheduleLine, isError: scheduleFailed,
+                cutsNoteInMiddle: !scheduleFailed
+            ) {
+                HStack(spacing: Spacing.step8) {
                     if model.isExportingAutomatically {
                         Spinner(label: Words.exporting)
                         Button(Words.cancel) { model.cancelAutomaticExport() }
                     }
-                    Picker(
-                        Words.exportAutomatically,
+                    SettingsPopUp(
+                        title: Words.exportAutomatically,
                         selection: Binding(
                             get: { model.interval },
                             set: { interval in Task { await model.choose(interval, chooseFolder: chooseFolder) } })
                     ) {
                         ForEach(ExportInterval.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: ControlWidth.popUp)
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Words.exportAutomatically)
-                    if let problem = model.scheduleProblem {
-                        Text(problem).font(.callout).foregroundStyle(.red)
-                    } else if model.folderMissing {
-                        Text(Words.folderMissing).font(.callout).foregroundStyle(.red)
-                    } else if model.interval != .never, let folder = model.folder {
-                        Text(folder.path(percentEncoded: false))
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
                 }
             }
-            .settingsRow()
-        } header: {
-            Text(Words.thisMacsCopy)
-        } footer: {
-            Text(Words.thisMacsCopyNote).font(.callout).foregroundStyle(.secondary)
         }
+    }
+
+    private var scheduleFailed: Bool { model.scheduleProblem != nil || model.folderMissing }
+
+    /// Why exports on their own stopped, or the folder they go to.
+    private var scheduleLine: String? {
+        if let problem = model.scheduleProblem { return problem }
+        if model.folderMissing { return Words.folderMissing }
+        guard model.interval != .never, let folder = model.folder else { return nil }
+        return folder.path(percentEncoded: false)
     }
 
     private var exportFailed: Bool {
@@ -254,9 +233,7 @@ private struct Size: View {
 
     var body: some View {
         if let bytes {
-            Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+            SettingsValue(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
                 .contentTransition(.numericText())
                 .animation(.default, value: bytes)
         } else if isMeasuring {

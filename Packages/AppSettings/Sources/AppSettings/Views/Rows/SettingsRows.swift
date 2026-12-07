@@ -86,10 +86,13 @@ extension View {
 
 /// A row with a name, an optional line under it that wraps, and its control ending ``Spacing/textEdge`` in from the
 /// group's edge.
+///
+/// A line that names a file or folder is cut in the middle instead of wrapping, with `cutsNoteInMiddle`.
 struct SettingsRow<Control: View>: View {
     let title: String
     var note: String?
     var isError = false
+    var cutsNoteInMiddle = false
     @ViewBuilder let control: () -> Control
 
     var body: some View {
@@ -102,6 +105,8 @@ struct SettingsRow<Control: View>: View {
                     Text(note)
                         .textStyle(.callout)
                         .foregroundStyle(isError ? DesignColor.needsYou : DesignColor.textSecondary)
+                        .lineLimit(cutsNoteInMiddle ? 1 : nil)
+                        .truncationMode(.middle)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
