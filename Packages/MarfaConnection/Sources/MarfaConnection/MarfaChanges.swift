@@ -80,18 +80,27 @@ public final class MarfaChanges: ChangeReading {
     ///
     /// The release is a write through the keeper, which sends it soon after and refuses it while the copy closes or
     /// signs out. The counts follow from the keeper's stream.
-    public func sendAgain(_ id: String) async {
+    ///
+    /// - Returns: The words to tell the person when the copy refused the release because it is closing or signing
+    ///   out, and `nil` otherwise.
+    @discardableResult
+    public func sendAgain(_ id: String) async -> String? {
         guard let write = (try? await copy.queue.all())?.first(where: { $0.id == id }),
             Self.canSendAgain(write.verdict)
-        else { return }
+        else { return nil }
         let verdict = write.verdict
-        _ = try? await keeper.write { copy in
-            switch verdict {
-            case .blocked(let reason, _)?: _ = try await copy.queue.release(id, ifBlockedFor: reason)
-            case .dead?: _ = try await copy.queue.release(id)
-            default: break
+        do {
+            try await keeper.write { copy in
+                switch verdict {
+                case .blocked(let reason, _)?: _ = try await copy.queue.release(id, ifBlockedFor: reason)
+                case .dead?: _ = try await copy.queue.release(id)
+                default: break
+                }
             }
-        }
+        } catch MarfaError.closed {
+            return Words.copyClosed.string
+        } catch {}
+        return nil
     }
 
     /// What the copy holds of an item that a change is to.

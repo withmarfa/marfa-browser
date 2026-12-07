@@ -207,8 +207,10 @@ public final class Connection {
         } catch let error as TextNotKept {
             return .stayedSignedIn(.textNotKept(error.report))
         } catch {
-            if await Self.isClosed(driver.copy) { closed(driver, failing: error) }
-            return .stayedSignedIn(.failed(Self.reason(for: error)))
+            guard await Self.isClosed(driver.copy) else { return .stayedSignedIn(.failed(Self.reason(for: error))) }
+            let reason = Self.signOutReason(for: error)
+            closed(driver, failing: reason)
+            return .stayedSignedIn(.failed(reason))
         }
         switch result {
         case .signedOut(let unsent, let discarded, let removed):
@@ -217,9 +219,9 @@ public final class Connection {
         case .canceled:
             return .stayedSignedIn(.chose)
         case .unsentChanged:
-            closed(driver)
-            state = .idle
-            return .stayedSignedIn(.failed(Words.signOutUnsentChanged.string))
+            let reason = Words.signOutUnsentChanged.string
+            closed(driver, failing: reason)
+            return .stayedSignedIn(.failed(reason))
         }
     }
 
@@ -254,12 +256,15 @@ public final class Connection {
     }
 
     /// Forgets `driver` once its copy has closed, if it is still the open one.
-    private func closed(_ driver: CopyDriver, failing error: (any Error)? = nil) {
+    ///
+    /// With `reason` the connection fails with those words, which keeps the window from opening the copy again at once;
+    /// without, it goes idle.
+    private func closed(_ driver: CopyDriver, failing reason: String? = nil) {
         guard case .open(_, let current) = state, current === driver else { return }
         verifying?.cancel()
         verifying = nil
         server = nil
-        if let error { fail(error) } else { state = .idle }
+        if let reason { state = .failed(reason) } else { state = .idle }
     }
 
     /// Sets how much the copy's cache of fetched files may hold: on the open copy now, which trims it at once, and each
@@ -302,6 +307,13 @@ public final class Connection {
         } else {
             state = .failed(Self.reason(for: error))
         }
+    }
+
+    /// The words for a sign-out that failed once its copy had closed: a closed copy says so in sign-out words, not in
+    /// those of a write that was refused.
+    private nonisolated static func signOutReason(for error: any Error) -> String {
+        if case MarfaError.closed = error { return Words.signOutCopyClosed.string }
+        return reason(for: error)
     }
 
     /// The words to show the person for `error`: the package's own for its errors, which a bare `localizedDescription`

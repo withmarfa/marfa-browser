@@ -5,17 +5,22 @@ import Foundation
 ///
 /// While a sign-out runs, its driver refuses every save but those its own flush makes. So before a quit or a disconnect
 /// saves the text fields, ``flush(_:)`` answers the open question Stay Signed In, and every question asked after it,
-/// and waits for the sign-out to return. Then the copy takes the saves again.
+/// and waits for the sign-out to return, for no longer than `patience`. Then the copy takes the saves again, and a save
+/// it still refuses comes back held, which the quit's report offers to quit anyway.
 @MainActor
 public final class SignOutRunner {
     private let prompt: SignOutPrompt
     private var running: Task<SignOutResult, Never>?
     /// Whether a quit or a disconnect has said to stay signed in, so a question asked again is not shown.
     private var staying = false
+    private let patience: Duration
 
-    /// - Parameter prompt: Shows the sign-out's question and takes the person's answer.
-    public init(prompt: SignOutPrompt) {
+    /// - Parameters:
+    ///   - prompt: Shows the sign-out's question and takes the person's answer.
+    ///   - patience: How long ``flush(_:)`` waits for a running sign-out to return.
+    public init(prompt: SignOutPrompt, patience: Duration = UnsavedText.patience) {
         self.prompt = prompt
+        self.patience = patience
     }
 
     /// Whether a sign-out is running.
@@ -43,13 +48,53 @@ public final class SignOutRunner {
         return result
     }
 
-    /// Stays signed in if a sign-out is running, waits for it to return, then asks every text field to save.
+    /// Stays signed in if a sign-out is running, waits for it to return or for `patience` to pass, then asks every text
+    /// field to save.
+    ///
+    /// A sign-out can run a long time, such as sending a long queue or ending the sign-in at the Marfa. It goes on
+    /// running when the wait ends.
     public func flush(_ text: UnsavedText) async -> FlushReport {
         if let running {
             staying = true
             prompt.answer(.stay)
-            _ = await running.value
+            await Self.wait(for: running, limit: patience)
         }
         return await text.flushAll()
+    }
+
+    /// Returns when `task` has finished or `limit` has passed, whichever is first.
+    private static func wait(for task: Task<SignOutResult, Never>, limit: Duration) async {
+        let race = Race()
+        await withCheckedContinuation { continuation in
+            race.start(continuation)
+            Task { @MainActor in
+                _ = await task.value
+                race.finish()
+            }
+            race.timer = Task { @MainActor in
+                try? await Task.sleep(for: limit)
+                race.finish()
+            }
+        }
+        race.timer?.cancel()
+    }
+}
+
+/// Resumes one wait, once, for whichever of two events comes first.
+@MainActor
+private final class Race {
+    private var waiting: CheckedContinuation<Void, Never>?
+    private var finished = false
+    var timer: Task<Void, Never>?
+
+    func start(_ continuation: CheckedContinuation<Void, Never>) {
+        waiting = continuation
+    }
+
+    func finish() {
+        guard !finished else { return }
+        finished = true
+        waiting?.resume()
+        waiting = nil
     }
 }

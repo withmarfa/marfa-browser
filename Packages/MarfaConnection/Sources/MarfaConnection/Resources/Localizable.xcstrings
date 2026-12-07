@@ -1153,6 +1153,17 @@
         }
       }
     },
+    "signOut.copyClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac closed this Marfa while signing out, so you are still signed in. Open it again to sign out."
+          }
+        }
+      }
+    },
     "signOut.failureLine": {
       "extractionState": "manual",
       "localizations": {
