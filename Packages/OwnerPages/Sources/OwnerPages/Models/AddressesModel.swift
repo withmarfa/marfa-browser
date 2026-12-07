@@ -55,7 +55,7 @@ public final class AddressesModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("Addresses", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Answers that an address change is not made, before the app quits.
     ///

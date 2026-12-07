@@ -408,6 +408,50 @@
         }
       }
     },
+    "The Text in “%@” Is Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Text in “%@” Is Saved"
+          }
+        }
+      }
+    },
+    "The Text Is Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Text Is Saved"
+          }
+        }
+      }
+    },
+    "It finished saving after the window closed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It finished saving after the window closed."
+          }
+        }
+      }
+    },
+    "Some Text Isn’t Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Text Isn’t Saved"
+          }
+        }
+      }
+    },
     "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.": {
       "extractionState": "manual",
       "localizations": {

@@ -50,7 +50,7 @@ final class PropertyEditModel {
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private var registration: UnsavedText.Registration?
     /// The save under way, with the draft it saves.
-    @ObservationIgnored private var inFlight: (draft: UUID, task: Task<FlushOutcome, Never>)?
+    @ObservationIgnored private var inFlight: (draft: UUID, task: Task<PropertySaving.Attempt, Never>)?
 
     init(
         editing: any ItemPropertyEditing, unsaved: UnsavedText, setAside: SetAsideChanges,
@@ -127,9 +127,21 @@ final class PropertyEditModel {
     }
 
     /// Saves what is open because its item is no longer shown, and sets it aside with why where it cannot be kept.
+    ///
+    /// It waits no longer than ``UnsavedText`` waits for a quit. A save still under way then is set aside as it
+    /// stands, and settles the change set aside when it answers, so nothing is written twice.
     func leave() async {
         guard draft != nil else { return }
-        guard case .failed = await flush(), let left = draft else { return }
+        let saving = Task { await self.flush() }
+        guard let outcome = await unsaved.withinPatience(saving) else {
+            if let left = draft {
+                let attempt = inFlight?.draft == left.id ? inFlight?.task : nil
+                setAside.add(left, problem: Words.didNotFinishInTime, saving: attempt)
+            }
+            finish()
+            return
+        }
+        guard case .failed = outcome, let left = draft else { return }
         setAside.add(left, problem: problem ?? "")
         finish()
     }
@@ -148,14 +160,15 @@ final class PropertyEditModel {
 
     private func run(clearing: Bool) async -> FlushOutcome {
         guard let start = draft else { return .nothingToSave }
-        if let inFlight, inFlight.draft == start.id { return await inFlight.task.value }
+        if let inFlight, inFlight.draft == start.id { return await inFlight.task.value.outcome }
         let how: Resend = start.field.kind.isTyped || start.entry.hasTime != nil ? .typed : .chosen
-        let task = Task { () -> FlushOutcome in
-            let attempt = await self.saving.save(start, clearing: clearing, how: how)
-            return self.settle(attempt, from: start)
+        let task = Task { () -> PropertySaving.Attempt in
+            var attempt = await self.saving.save(start, clearing: clearing, how: how)
+            attempt.outcome = self.settle(attempt, from: start)
+            return attempt
         }
         inFlight = (start.id, task)
-        let outcome = await task.value
+        let outcome = await task.value.outcome
         if inFlight?.draft == start.id { inFlight = nil }
         if case .kept = outcome, draft?.id != start.id { await start.saved() }
         return outcome

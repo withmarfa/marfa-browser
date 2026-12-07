@@ -70,12 +70,12 @@ struct NameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func theSheetIsOnTheListOfUnsavedTextWhileItIsOpen() {
+    @Test func theSheetIsOnTheListOfUnsavedTextWhileItIsOpen() async {
         let (rig, sheet) = collectionSheet()
         #expect(rig.model.services.unsavedText.count == 1)
         sheet.appear()
         #expect(rig.model.services.unsavedText.count == 1)
-        sheet.disappear()
+        await sheet.disappear()?.value
         #expect(rig.model.services.unsavedText.count == 0)
     }
 

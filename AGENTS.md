@@ -18,7 +18,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | Path | What it holds |
 | --- | --- |
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
-| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
+| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
@@ -51,7 +51,11 @@ a dependency between two feature packages. When a package needs something from a
   item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and
   panel make. `MarfaShellBackend` implements it.
 - `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is
-  quitting, which any field that asks before its window closes reads.
+  quitting, which any field that asks before its window closes reads. `letGo` saves a field whose view went and hands
+  what it cannot keep to `tellNotKept`.
+- `UnkeptTextReport`: what a field could not keep as it went, with the text or the files that hold it. `ItemEditor`'s
+  `UnkeptTextReports` shows every package's reports, so a feature package reports through `UnsavedText` and depends on
+  no other.
 - `ChangeReading`: what the status popover reads of the copy's sync: the first catch-up, the counts and the changes the
   Marfa has not taken, with Send Again where a second send can clear them. `MarfaChanges` implements it.
 - `AccountControl`: what the Account settings read and do: the Marfa signed in to, its permissions and unsent
@@ -129,13 +133,27 @@ a dependency between two feature packages. When a package needs something from a
   buttons, or chooses Quit Anyway in a quit's alert that listed it: until then it is registered with `UnsavedText`, and
   a quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does not ask again; text
   that could not go to a file never counts as kept.
+- Every other text field does the same as its view goes (a window closes, a sheet or popover goes, a page changes): it
+  calls `UnsavedText.letGo`, which saves what the field holds within the list's time limit. A field that cannot keep its
+  text stays registered and is reported at once through `UnkeptTextReports`, with the text it held and Copy Text, and
+  stays listed by a quit, a sign-out or Close Marfa until the person reads the report. A save that lands after the time
+  limit takes the field off the list and takes its report back: a report on screen then says the text is saved, and one
+  not on screen goes. A field that may hold a secret, such as an owner page's draft, is reported without its text. A
+  sheet's save holds the backend and the values it writes, never the window's model, because it can run after the
+  window has gone. A property whose page goes is set aside in `SetAsideChanges` instead of reported, and a save still
+  under way after the time limit settles it when it answers.
+- Only what holds nothing to keep lets go without a save: Cancel (or Escape) on a sheet, Escape on a property's control,
+  Discard on a set-aside change, an owner page with no draft, and the tag picker. Text typed into the tag picker is a
+  search, not data, so the picker going, or Done on the Add Tag sheet, keeps none of it. The picker registers only while
+  a tag write the person chose (Add as New Tag or a row) is under way, so a quit, a sign-out or the picker going waits
+  for that write or reports it, and never sends it again.
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
   refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
   `.dialogPreventsAppTermination(false)`, and the command list `.presentationPreventsAppTermination(false)`. A quit ends
   such a dialog without running a button, as a dismissal does. A report's alert is only hidden
   (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and shows again when the quit stops
   (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete progress sheet still refuse a quit:
-  closing them unregisters their fields without saving, or leaves a delete under way. SwiftUI shows a window's
+  a sheet that goes saves its fields as it goes, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
   so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
   calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply
@@ -199,10 +217,12 @@ These protect a person's text. Every change is held to them.
   keeps it. The person types it again.
 - **An item's Markdown is held byte for byte** and is never rewritten unless the person edits it. Do not normalize line
   endings, trim whitespace, change the Unicode form or re-serialize the text on read, display, copy or save.
-- **Every text field that writes Marfa data registers with `UnsavedText`** when it appears and unregisters when it goes.
-  The app flushes the list before it quits and before it signs out, and stops if a field cannot keep its text. A window
-  close goes ahead: its fields save as they go, and the person is told at once of text that could not be saved. A text
-  field that does not register loses its text on quit.
+- **Every text field that writes Marfa data registers with `UnsavedText`** when it appears. The app flushes the list
+  before it quits and before it signs out, and stops if a field cannot keep its text. A window close goes ahead: when a
+  field's view goes, the field saves what it holds before it lets go (`UnsavedText.letGo`), never simply unregisters. A
+  field that cannot keep its text stays registered, the person is told at once (`UnkeptTextReports`), and a later quit,
+  sign-out or Close Marfa lists it until the person reads that report. Only what holds nothing to keep lets go without
+  a save, as the editor's rules list. A text field that does not register loses its text on quit.
 - **Lists read pages through `ItemListing`.** A list holds the IDs and reads the rows on screen and a margin around them.
   Nothing reads a whole list to count it, filter it or find an item.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares

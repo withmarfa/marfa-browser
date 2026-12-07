@@ -306,8 +306,9 @@ struct WebhooksModelTests {
         #expect(!report.canProceed)
         #expect(scripted.writes.isEmpty)
         #expect(webhooks.newDraft.url == "https://example.com/new")
-        webhooks.unregisterDrafts()
-        #expect(unsaved.count == 0)
+        await webhooks.unregisterDrafts()?.value
+        #expect(scripted.writes.isEmpty, "The page going makes nothing either.")
+        #expect(unsaved.count == 1, "The page went, but the draft is not dropped.")
     }
 
     @Test func theAppsOwnWebhooksAreRecognisedByClientIDNotByName() async throws {

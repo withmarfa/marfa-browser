@@ -65,7 +65,7 @@ public final class SourcesModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("Source name", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     public func saveDraft() async -> OwnerFailure? {
         guard hasUnsavedDraft else { return nil }

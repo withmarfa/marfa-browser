@@ -345,7 +345,7 @@ public final class TypesModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves every changed word of every type.
     ///

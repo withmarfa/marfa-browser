@@ -23,8 +23,10 @@ struct TagChange {
 /// reads a list of items. The favourite tag is left out: the star owns it. For several items, a tag some of them carry
 /// is marked as such, and choosing it gives it to all of them.
 ///
-/// A name typed that no tag has is a tag to be made, so the field registers with ``UnsavedText`` while it holds one: a
-/// quit, a close or a sign-out makes the tag on the picker's items first, and stops if it cannot.
+/// What is typed is a search, not Marfa data: a picker that goes, with its popover, sheet or window, keeps nothing of
+/// it. A tag is added or taken off only when the person chooses a row, such as Add as New Tag. While that write is under
+/// way the picker registers it with ``UnsavedText``, so a quit or a sign-out waits for it and a picker that goes reports
+/// it if it fails. The write is sent once: every flush waits for the same one.
 @MainActor
 @Observable
 final class TagPickerModel {
@@ -34,10 +36,7 @@ final class TagPickerModel {
     static let newID = "tag-picker.new"
 
     var query = "" {
-        didSet {
-            if query != oldValue { highlight = nil }
-            register()
-        }
+        didSet { if query != oldValue { highlight = nil } }
     }
     /// Why the last change was not kept, in words.
     private(set) var problem: String?
@@ -50,7 +49,8 @@ final class TagPickerModel {
     private var highlight: String?
     @ObservationIgnored private let setTag: @MainActor (String, Bool) async -> TagChange
     @ObservationIgnored private let unsaved: UnsavedText
-    @ObservationIgnored private var registration: UnsavedText.Registration?
+    /// The tag writes under way, each with the tag's name and its place in ``UnsavedText``.
+    @ObservationIgnored private var writing: [UUID: (name: String, registration: UnsavedText.Registration)] = [:]
 
     /// A picker for one item.
     ///
@@ -159,25 +159,46 @@ final class TagPickerModel {
         self.use = use
         let all = Set(ids)
         carriers = Dictionary(have.map { ($0, all) }, uniquingKeysWith: { a, _ in a })
-        register()
     }
 
     /// Takes in the tags in use after they were read again.
     func update(use: [TagUse]) {
         self.use = use
-        register()
     }
 
-    /// Takes the field off the list of text fields, as the picker goes.
-    func disappear() {
-        if let registration { unsaved.unregister(registration) }
-        registration = nil
+    /// The picker went: what was typed goes with it, and a tag write under way is let go, so a failure is reported
+    /// with the tag's name and stays on the list.
+    @discardableResult
+    func disappear() -> Task<Void, Never>? {
+        guard !writing.isEmpty else { return nil }
+        let going = writing.values
+        writing = [:]
+        let tasks = going.map { write in unsaved.letGo(write.registration, text: { write.name }) }
+        return Task {
+            for task in tasks { await task.value }
+        }
     }
 
+    /// Adds the tag or takes it off, registered with ``UnsavedText`` until the answer comes.
     @discardableResult
     private func set(_ name: String, on: Bool) async -> Bool {
         problem = nil
-        return take(await setTag(name, on), of: name, on: on)
+        let task = Task { await setTag(name, on) }
+        let id = UUID()
+        let registration = unsaved.register(on ? Words.addingTag(name) : Words.removingTag(name)) {
+            Self.outcome(await task.value)
+        }
+        writing[id] = (name, registration)
+        let change = await task.value
+        // A picker that went let the write go, and the list keeps it until it is kept or the person reads its report.
+        if writing.removeValue(forKey: id) != nil { unsaved.unregister(registration) }
+        return take(change, of: name, on: on)
+    }
+
+    /// What a tag write did, for a quit or a picker that went: any item that did not take it is a failure.
+    private static func outcome(_ change: TagChange) -> FlushOutcome {
+        if let problem = change.problem { return .failed(reason: problem) }
+        return change.kept.isEmpty ? .failed(reason: Words.tagNotChanged) : .kept
     }
 
     /// Takes in what became of a change, marking the tag on the items that took it; `false` where none did.
@@ -198,28 +219,6 @@ final class TagPickerModel {
             use.append(TagUse(name: name, count: moved))
         }
         return true
-    }
-
-    /// Registers the field while it holds a name no tag has, and takes it off when it does not.
-    private func register() {
-        let name = typedName
-        let isNew = !name.isEmpty && !ordered.contains { $0.name == name }
-        if isNew, registration == nil {
-            registration = unsaved.register(Words.newTag) { [weak self] in await self?.flush() ?? .nothingToSave }
-        } else if !isNew {
-            disappear()
-        }
-    }
-
-    /// Makes the tag typed on the picker's items, because the app is about to quit, close the window or sign out.
-    private func flush() async -> FlushOutcome {
-        let name = typedName
-        guard !name.isEmpty, !ordered.contains(where: { $0.name == name }) else { return .nothingToSave }
-        if let problem = TagName.problem(with: name) { return .failed(reason: Words.tagProblem(problem)) }
-        let change = await setTag(name, true)
-        guard take(change, of: name, on: true) else { return .failed(reason: change.problem ?? "") }
-        query = ""
-        return .kept
     }
 
     private func mark(of name: String) -> TagMark {

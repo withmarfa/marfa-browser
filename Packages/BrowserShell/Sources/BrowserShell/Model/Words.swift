@@ -628,8 +628,20 @@ enum Words {
     }
 
     static var copyValue: String { String(localized: "Copy Value", bundle: .module) }
-    /// The tag picker's field holding a name no tag has, as a quit names it when the tag cannot be made.
-    static var newTag: String { String(localized: "New tag", bundle: .module) }
+    /// Why a value is set aside when its page went before its save answered.
+    static var didNotFinishInTime: String {
+        String(localized: "It didn’t finish saving in time. Click Try Again.", bundle: .module)
+    }
+    /// A tag write under way, as a quit or a report names it when the tag cannot be added.
+    static func addingTag(_ name: String) -> String {
+        String(localized: "Adding the tag “\(name)”", bundle: .module)
+    }
+    /// A tag write under way, as a quit or a report names it when the tag cannot be taken off.
+    static func removingTag(_ name: String) -> String {
+        String(localized: "Removing the tag “\(name)”", bundle: .module)
+    }
+    /// Why a tag write changed no item, when Marfa gave no reason.
+    static var tagNotChanged: String { String(localized: "No item took the change.", bundle: .module) }
     static var discard: String { String(localized: "Discard", bundle: .module) }
     static var addTime: String { String(localized: "Add Time", bundle: .module) }
     static var removeTime: String { String(localized: "Remove Time", bundle: .module) }

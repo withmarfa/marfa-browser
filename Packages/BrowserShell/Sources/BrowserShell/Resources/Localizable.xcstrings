@@ -2806,13 +2806,46 @@
         }
       }
     },
-    "New tag" : {
+    "It didn’t finish saving in time. Click Try Again." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New tag"
+            "value" : "It didn’t finish saving in time. Click Try Again."
+          }
+        }
+      }
+    },
+    "Adding the tag “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding the tag “%@”"
+          }
+        }
+      }
+    },
+    "Removing the tag “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing the tag “%@”"
+          }
+        }
+      }
+    },
+    "No item took the change." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No item took the change."
           }
         }
       }

@@ -82,12 +82,18 @@ public final class OwnerModels {
     }
 
     /// Takes every model off the app's list, when the Marfa's pages go.
-    public func unregisterDrafts() {
-        for holder in draftHolders { holder.unregister() }
-        for page in connectors.openPages { page.unregisterDrafts() }
+    ///
+    /// Each draft is saved as they go. One that cannot be saved stays on the list and is reported, so a quit or a
+    /// sign-out still asks about it, until the pages return and list it again. The task ends when every save has
+    /// answered or the list's time limit has passed.
+    @discardableResult
+    public func unregisterDrafts() -> Task<Void, Never> {
+        let saves =
+            draftHolders.compactMap { $0.unregister() } + connectors.openPages.compactMap { $0.unregisterDrafts() }
+        return Task { for save in saves { await save.value } }
     }
 
-    private var draftHolders: [(register: () -> Void, unregister: () -> Void)] {
+    private var draftHolders: [(register: () -> Void, unregister: () -> Task<Void, Never>?)] {
         [
             (account.registerDrafts, account.unregisterDrafts), (keys.registerDrafts, keys.unregisterDrafts),
             (sources.registerDrafts, sources.unregisterDrafts), (webhooks.registerDrafts, webhooks.unregisterDrafts),

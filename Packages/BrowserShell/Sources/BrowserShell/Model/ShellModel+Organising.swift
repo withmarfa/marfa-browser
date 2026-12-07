@@ -29,25 +29,54 @@ extension ShellModel {
 
     // MARK: Writes the sheets make
 
-    /// Saves the list as a view and opens it, or gives the reason it could not.
+    /// What saving a small sheet does: it writes the cleaned text under the idempotency key through the backend, and
+    /// gives the reason when it could not.
     ///
-    /// A retry under the same `key` answers the view the first try made, if the first answer was lost.
-    func saveAsView(titled title: String, key: String) async -> String? {
-        guard let query = shownQuery else { return Words.nothingToSaveAsView }
-        do {
-            let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
-            savedViews = await backend.views()
-            go(to: .view(view.id))
-            return nil
-        } catch {
-            return Words.reason(error)
+    /// A sheet can save after its window and this model have gone, so the write holds the backend and the values it
+    /// needs, and only what the window shows afterwards, such as the place it goes to, waits on this model.
+    func nameSheetSave(for kind: NameSheetKind) -> @MainActor (String, String) async -> String? {
+        let backend = backend
+        switch kind {
+        case .saveAsView:
+            // A retry under the same key answers the view the first try made, if the first answer was lost.
+            let query = shownQuery
+            return { [weak self] title, key in
+                guard let query else { return Words.nothingToSaveAsView }
+                return await Self.attempt {
+                    let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
+                    guard let self else { return }
+                    self.savedViews = await backend.views()
+                    self.go(to: .view(view.id))
+                }
+            }
+        case .newCollection:
+            return { [weak self] title, _ in
+                await Self.attempt {
+                    let id = try await backend.createCollection(titled: title)
+                    self?.go(to: .collection(id))
+                }
+            }
+        case .renameCollection(let id, _, let version):
+            // The rename is made only if nothing renamed the collection since `version`.
+            return { title, _ in
+                await Self.attempt { try await backend.renameCollection(id, to: title, at: version) }
+            }
+        case .addWebAddress:
+            return { [weak self] text, _ in
+                guard let address = URL(string: text) else { return Words.notAWebAddress }
+                return await Self.attempt {
+                    let id = try await backend.addWebAddress(address)
+                    guard let self else { return }
+                    self.open(id, as: self.services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
+                }
+            }
         }
     }
 
-    func createCollection(titled title: String) async -> String? {
+    /// Runs a write, and gives the reason it failed in words, or `nil` when it worked.
+    private static func attempt(_ write: @MainActor () async throws -> Void) async -> String? {
         do {
-            let id = try await backend.createCollection(titled: title)
-            go(to: .collection(id))
+            try await write()
             return nil
         } catch {
             return Words.reason(error)
@@ -66,28 +95,6 @@ extension ShellModel {
         }
     }
 
-    /// Renames the collection if nothing renamed it since `version`, or gives the reason it could not.
-    func renameCollection(_ id: String, to title: String, at version: Int64) async -> String? {
-        do {
-            try await backend.renameCollection(id, to: title, at: version)
-            return nil
-        } catch {
-            return Words.reason(error)
-        }
-    }
-
-    /// Saves the address as a bookmark and opens it, or gives the reason it could not.
-    func addWebAddress(_ text: String) async -> String? {
-        guard let address = URL(string: text) else { return Words.notAWebAddress }
-        do {
-            let id = try await backend.addWebAddress(address)
-            open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
-            return nil
-        } catch {
-            return Words.reason(error)
-        }
-    }
-
     // MARK: Change Type
 
     /// The model of the Change Type sheet for the item, with every type the person may make.
@@ -97,18 +104,15 @@ extension ShellModel {
             types: types.filter(\.creatable), every: types, unsaved: services.unsavedText,
             current: { [backend] in try await backend.basis(of: itemID).type },
             read: { [backend] type in try await backend.fieldsNeeded(by: type, for: itemID) },
-            save: { [weak self] type, fields in await self?.changeType(of: itemID, to: type, supplying: fields) },
+            // The sheet can change the type after its window has gone, so the write holds the backend.
+            save: { [weak self, backend] type, fields in
+                await Self.attempt {
+                    try await backend.changeType(of: itemID, to: type, supplying: fields)
+                    guard let self else { return }
+                    self.showNotice(Words.typeChanged(to: TypeNames(self.types).label(type)))
+                }
+            },
             close: { [weak self] in self?.changeTypeTarget = nil })
-    }
-
-    private func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async -> String? {
-        do {
-            try await backend.changeType(of: itemID, to: type, supplying: fields)
-            showNotice(Words.typeChanged(to: TypeNames(types).label(type)))
-            return nil
-        } catch {
-            return Words.reason(error)
-        }
     }
 
     // MARK: Deleting a view or a collection

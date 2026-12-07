@@ -4,33 +4,20 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Text an editor could not save when it closed, for the person to read at once.
-public struct UnkeptTextReport: Identifiable, Hashable, Sendable {
-    public let id: UUID
-    /// The item's title, or Untitled.
-    public var item: String
-    /// Each field that could not keep its text, with the reason and where the text is now.
-    public var failures: [FlushReport.Failure]
-    /// The files that hold the text, for Show in Finder.
-    public var files: [URL]
-
-    public init(id: UUID = UUID(), item: String, failures: [FlushReport.Failure], files: [URL]) {
-        self.id = id
-        self.item = item
-        self.failures = failures
-        self.files = files
-    }
-
+extension UnkeptTextReport {
     var title: String {
-        String(localized: "Some Text in “\(item)” Isn’t Saved", bundle: .module)
+        guard let item else { return String(localized: "Some Text Isn’t Saved", bundle: .module) }
+        return String(localized: "Some Text in “\(item)” Isn’t Saved", bundle: .module)
     }
 
     var message: String {
-        failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+        let reasons = failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+        guard let text else { return reasons }
+        return reasons + "\n\n" + text
     }
 }
 
-/// The reports of text that editors could not save as they closed, and the browser window that shows them.
+/// The reports of text that editors and other text fields could not keep as they went, and the window that shows them.
 ///
 /// Each window says when it appears, becomes active and closes. A report shows in the window active last when it came,
 /// and stays there while that window is open. When that window closes, its reports move to the window active last, or
@@ -67,9 +54,12 @@ public final class UnkeptTextReports {
     private var pinned: UUID?
     /// What each waiting report registered with `UnsavedText`.
     @ObservationIgnored private var registrations: [UUID: [UnsavedText.Registration]] = [:]
+    /// The reports on screen whose text a late save kept.
+    private var saved: Set<UUID> = []
 
     /// - Parameters:
-    ///   - unsavedText: Where a report waits to be read, so a quit or a sign-out asks about it.
+    ///   - unsavedText: Where a report waits to be read, so a quit or a sign-out asks about it. A text field that goes
+    ///     without keeping its text (`UnsavedText.letGo`) is reported here too.
     ///   - standalone: Shows a report in an alert of its own, when no window is open. It returns once the person has
     ///     read it.
     public init(
@@ -78,13 +68,20 @@ public final class UnkeptTextReports {
     ) {
         self.unsavedText = unsavedText
         self.standalone = standalone
+        unsavedText?.tellNotKept = { [weak self] in self?.tell($0) }
     }
 
     /// Shows `report` in the window active last, or in an alert of its own when no window is open.
     public func tell(_ report: UnkeptTextReport) {
+        if saved.contains(report.id), holder == nil {
+            // Its text is saved: with no window left to show that in, there is nothing to tell.
+            read(report.id)
+            return
+        }
         guard let window = holder else {
             standalone(report)
             release(report.id)
+            for field in report.fields { unsavedText?.unregister(field) }
             return
         }
         pinned = window
@@ -92,17 +89,29 @@ public final class UnkeptTextReports {
         hold(report)
     }
 
-    /// Registers `report` with `UnsavedText`, one field for each of its failures, until the person reads it.
+    /// Keeps `report` registered with `UnsavedText` until the person reads it: through the fields it stands for, which
+    /// are still registered, or else one place of its own for each of its failures.
     private func hold(_ report: UnkeptTextReport) {
         guard let unsavedText, registrations[report.id] == nil else { return }
+        let id = report.id
+        if !report.fields.isEmpty {
+            registrations[id] = report.fields
+            for field in report.fields {
+                unsavedText.observe(
+                    field, wentAhead: { [weak self] in self?.read(id) },
+                    quitStopped: { [weak self] in self?.showAgain() },
+                    kept: { [weak self] in self?.fieldKept(in: id) })
+            }
+            return
+        }
         let failures =
             report.failures.isEmpty
-            ? [FlushReport.Failure(name: report.item, reason: report.title)]
-            : report.failures.map {
-                FlushReport.Failure(
-                    name: String(localized: "\($0.name) in “\(report.item)”", bundle: .module), reason: $0.reason)
+            ? [FlushReport.Failure(name: report.item ?? report.title, reason: report.title)]
+            : report.failures.map { failure in
+                guard let item = report.item else { return failure }
+                return FlushReport.Failure(
+                    name: String(localized: "\(failure.name) in “\(item)”", bundle: .module), reason: failure.reason)
             }
-        let id = report.id
         registrations[id] = failures.map { failure in
             unsavedText.register(
                 failure.name, flush: { .failed(reason: failure.reason) },
@@ -113,6 +122,38 @@ public final class UnkeptTextReports {
 
     private func release(_ id: UUID) {
         for registration in registrations.removeValue(forKey: id) ?? [] { unsavedText?.unregister(registration) }
+    }
+
+    /// Whether every field the report stood for was saved after it came, so it now says the text is saved.
+    public func isSaved(_ id: UUID) -> Bool { saved.contains(id) }
+
+    /// The report's title: that text is not saved, or that it is, once a late save kept it.
+    public func title(of report: UnkeptTextReport) -> String {
+        guard isSaved(report.id) else { return report.title }
+        guard let item = report.item else { return String(localized: "The Text Is Saved", bundle: .module) }
+        return String(localized: "The Text in “\(item)” Is Saved", bundle: .module)
+    }
+
+    /// The report's message, which holds no text to copy once a late save kept it.
+    public func message(of report: UnkeptTextReport) -> String {
+        guard isSaved(report.id) else { return report.message }
+        return String(localized: "It finished saving after the window closed.", bundle: .module)
+    }
+
+    /// A field the report `id` stands for was kept by a save that landed after the report came.
+    ///
+    /// Once every such field is kept, a report on screen says the text is saved, so it does not vanish while the person
+    /// reads it, and a report not on screen goes.
+    private func fieldKept(in id: UUID) {
+        guard let unsavedText, let report = waiting.first(where: { $0.id == id }),
+            !report.fields.contains(where: unsavedText.holds)
+        else { return }
+        registrations[id] = nil
+        if shown?.id == id {
+            saved.insert(id)
+        } else {
+            read(id)
+        }
     }
 
     /// Clears the report showing, once the person has read it.
@@ -127,6 +168,7 @@ public final class UnkeptTextReports {
     private func read(_ id: UUID) {
         guard waiting.contains(where: { $0.id == id }) else { return }
         waiting.removeAll { $0.id == id }
+        saved.remove(id)
         release(id)
         if hiddenByQuit == id { hiddenByQuit = nil }
         if waiting.isEmpty { pinned = nil }
@@ -170,7 +212,8 @@ public final class UnkeptTextReports {
         for report in moving { tell(report) }
     }
 
-    /// Shows `report` in an alert of its own, with Show in Finder when files hold the text.
+    /// Shows `report` in an alert of its own, with Show in Finder when files hold the text, or Copy Text when the report
+    /// holds it.
     public static func alert(_ report: UnkeptTextReport) {
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -179,15 +222,27 @@ public final class UnkeptTextReports {
         alert.addButton(withTitle: String(localized: "OK", bundle: .module))
         if !report.files.isEmpty {
             alert.addButton(withTitle: String(localized: "Show in Finder", bundle: .module))
+        } else if report.text != nil {
+            alert.addButton(withTitle: String(localized: "Copy Text", bundle: .module))
         }
-        if alert.runModal() == .alertSecondButtonReturn {
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        reachText(of: report)
+    }
+
+    /// Shows the files that hold the report's text, or puts the text it holds on the pasteboard.
+    static func reachText(of report: UnkeptTextReport) {
+        if !report.files.isEmpty {
             NSWorkspace.shared.activateFileViewerSelecting(report.files)
+        } else if let text = report.text {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
         }
     }
 }
 
 extension View {
-    /// Shows the reports of text that editors could not save as they closed, when this window holds them.
+    /// Shows the reports of text that editors and other text fields could not keep as they went, when this window holds
+    /// them.
     ///
     /// The app puts this on each window that can show an editor, so a report shows where the person is working.
     public func unkeptTextReports(_ reports: UnkeptTextReports) -> some View {
@@ -204,7 +259,7 @@ private struct UnkeptTextAlert: ViewModifier {
         let shown = reports.holder == window ? reports.shown : nil
         content
             .alert(
-                shown?.title ?? "",
+                shown.map(reports.title(of:)) ?? "",
                 // Only a button reads the report. A quit sets this false after taking the alert away; after a button
                 // the report has gone already, and hiding it does nothing.
                 isPresented: Binding(
@@ -213,14 +268,21 @@ private struct UnkeptTextAlert: ViewModifier {
                 presenting: shown
             ) { report in
                 Button(String(localized: "OK", bundle: .module)) { reports.dismiss(report.id) }
-                if !report.files.isEmpty {
+                if reports.isSaved(report.id) {
+                    // The text is saved: there is nothing to reach.
+                } else if !report.files.isEmpty {
                     Button(String(localized: "Show in Finder", bundle: .module)) {
                         reports.dismiss(report.id)
-                        NSWorkspace.shared.activateFileViewerSelecting(report.files)
+                        UnkeptTextReports.reachText(of: report)
+                    }
+                } else if report.text != nil {
+                    Button(String(localized: "Copy Text", bundle: .module)) {
+                        reports.dismiss(report.id)
+                        UnkeptTextReports.reachText(of: report)
                     }
                 }
             } message: { report in
-                Text(report.message)
+                Text(reports.message(of: report))
             }
             // With two buttons the alert would refuse a quit without a word. It lets the quit's alert ask instead.
             .dialogPreventsAppTermination(false)

@@ -181,7 +181,7 @@ public final class SettingsModel: OwnerDraftHolding {
 
     public func registerDrafts() { slot.register("Write rules", holder: self, in: context) }
 
-    public func unregisterDrafts() { slot.unregister(from: context) }
+    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves the write rules the owner edited, sent with the revision they were read at.
     ///
