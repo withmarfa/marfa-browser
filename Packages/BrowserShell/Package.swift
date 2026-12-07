@@ -38,7 +38,6 @@ let package = Package(
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),
-                .product(name: "BrowserDesign", package: "BrowserDesign"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),

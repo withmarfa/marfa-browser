@@ -84,6 +84,7 @@ private struct CardSlot: View {
         Group {
             if let row = listing.row(at: index) {
                 ShellCard(model: model, row: row, index: index, selectable: true)
+                    .id(row.id)
             } else {
                 Color.clear.aspectRatio(PartSize.cardRatio, contentMode: .fit)
             }
@@ -97,6 +98,11 @@ private struct CardSlot: View {
 ///
 /// A card in a list selects on a click and opens on a double click; a card on Home opens on a click.
 struct ShellCard: View {
+    private struct PictureKey: Equatable {
+        let id: String
+        let updated: Date
+    }
+
     let model: ShellModel
     let row: ItemRow
     let index: Int?
@@ -118,7 +124,7 @@ struct ShellCard: View {
             if let source = RowText.source(row) { Text(verbatim: source) }
             Text(verbatim: ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))
         }
-        .task(id: row.updated) { await readPicture() }
+        .task(id: PictureKey(id: row.id, updated: row.updated)) { await readPicture() }
         .contentShape(.rect)
         .onTapGesture(count: 2) { open() }
         .onTapGesture {
@@ -131,6 +137,7 @@ struct ShellCard: View {
 
     /// Shows the item's own picture on its card when it is a picture, once its file has been read and cut down.
     private func readPicture() async {
+        picture = nil
         guard CardPictures.showsPicture(type: row.type, in: model.typeNames) else { return }
         picture = model.cardPictures.cached(for: row)
         if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }

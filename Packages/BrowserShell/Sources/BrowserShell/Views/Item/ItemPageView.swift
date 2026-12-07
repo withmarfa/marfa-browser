@@ -207,7 +207,6 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { pageWidth = $0 })
             .floatingPanel {
                 if isShown, !isFixed {
                     Panel { panel }
@@ -216,6 +215,8 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
             .fixedPanel(isPresented: Binding(get: { isShown && isFixed }, set: { if isFixed { isShown = $0 } })) {
                 panel
             }
+            // Measured outside the inspector, so the width does not shrink when the fixed panel opens.
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { pageWidth = $0 })
     }
 }
 

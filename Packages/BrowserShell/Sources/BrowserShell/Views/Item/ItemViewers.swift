@@ -346,16 +346,17 @@ final class Playback {
             MainActor.assumeIsolated { self?.tick(time) }
         }
         status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            MainActor.assumeIsolated {
+            let didFail = item.status == .failed
+            let seconds = item.duration.seconds
+            Task { @MainActor in
                 guard let self else { return }
-                if item.status == .failed { self.failed = true }
-                let seconds = item.duration.seconds
+                if didFail { self.failed = true }
                 if seconds.isFinite { self.duration = seconds }
             }
         }
         size = item.observe(\.presentationSize, options: [.initial, .new]) { [weak self] item, _ in
-            MainActor.assumeIsolated {
-                let size = item.presentationSize
+            let size = item.presentationSize
+            Task { @MainActor in
                 self?.aspect = size.width > 0 && size.height > 0 ? Double(size.width / size.height) : nil
             }
         }
@@ -426,6 +427,7 @@ struct PlayBar: View {
     let playback: Playback
     @State private var isFolded = false
     @State private var scrubbed: Double?
+    @State private var isDragging = false
     private static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
     var body: some View {
@@ -458,12 +460,23 @@ struct PlayBar: View {
         }
     }
 
-    /// The system's slider, which seeks when it is let go and shows the time it is held at while it is dragged.
+    /// The system's slider, which seeks when a drag is let go or at once on a key press, and shows the time it is held at while it is dragged.
     private var scrubber: some View {
         Slider(
-            value: Binding(get: { scrubbed ?? playback.time }, set: { scrubbed = $0 }),
+            value: Binding(
+                get: { scrubbed ?? playback.time },
+                set: { value in
+                    // A change with no drag under it, such as an arrow key, seeks at once.
+                    if isDragging {
+                        scrubbed = value
+                    } else {
+                        scrubbed = nil
+                        playback.seek(to: value)
+                    }
+                }),
             in: 0...max(playback.duration, 1)
         ) { isEditing in
+            isDragging = isEditing
             if !isEditing, let target = scrubbed {
                 playback.seek(to: target)
                 scrubbed = nil
