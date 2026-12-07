@@ -10,14 +10,19 @@ built. There is no release to download yet.
 ## What the browser window does
 
 The window has a bar and an optional sidebar. The bar holds **Back** and **Forward**, the four places (Home, Items,
-Views and Collections), the window's search field, the Marfa's status when it is offline or catching up, **Display**,
-**New** and **Your Marfa**. Items holds every other list: All Items, the Library, the Feed, a type, a tag and the Bin.
-When the window is too narrow for the bar, macOS moves what does not fit into the bar's overflow menu. The sidebar lists
-the same places, the types, tags, saved views and collections. **Back** and **Forward** walk through the places and items
-you opened.
+Views and Collections), the window's search field, the Marfa's status when it is offline or catching up or when changes
+wait or were refused, **Display**, **New** and **Your Marfa**. Items holds every other list: All Items, the Library, the
+Feed, a type, a tag and the Bin. When the window is too narrow for the bar, macOS moves what does not fit into the bar's
+overflow menu. The sidebar lists the same places, the types, tags, saved views and collections. **Back** and **Forward**
+walk through the places and items you opened.
 
 - **Home:** your favourites (the first twelve), the newest items in the Library, the Feed and All Items, each with
-  **Show All**, and how many items the Marfa holds. A Marfa with no items yet shows the ways to bring items in instead.
+  **Show All**, and the Marfa's address and how many items it holds. A Marfa with no items yet shows the ways to bring
+  items in instead.
+- **Status:** the status button opens a popover with how far the first catch-up has come, the changes waiting to send
+  and the changes your Marfa refused, each with its item and the reason. A refused change keeps its text on this Mac: its
+  menu offers **Open Item**, **Copy Text** (its title and text, exactly as written) and, where the app set the change
+  aside, **Send Again**.
 
 - **Lists:** each place is a List or a Gallery. A list draws only the rows on screen, so a Marfa of tens of thousands of
   items scrolls without reading them all. The tabs over a list narrow it to one type. **Filter** adds conditions on the
