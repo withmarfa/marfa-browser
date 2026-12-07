@@ -39,6 +39,10 @@ public final class AccountModel {
 
     /// The bytes of the files kept on this Mac, each `nil` until measured.
     public private(set) var sizes: FileSizes = .unmeasured
+    /// The items and bytes of the copy's store, or `nil` until measured and when the read failed.
+    public private(set) var copySize: CopySize?
+    /// Whether the copy's store is being measured.
+    public var isMeasuringCopy: Bool { measuringCopy > 0 }
     /// Whether the files are being measured.
     public var isMeasuring: Bool { measuring > 0 }
     /// Whether the Marfa is being asked what only it can say, such as what a key holds.
@@ -69,6 +73,7 @@ public final class AccountModel {
     /// The refreshes and measures under way, which can overlap when the account changes during one.
     private var refreshing = 0
     private var measuring = 0
+    private var measuringCopy = 0
 
     @ObservationIgnored private let control: any AccountControl
     @ObservationIgnored private let defaults: UserDefaults
@@ -119,7 +124,9 @@ public final class AccountModel {
         refreshing += 1
         await control.refresh()
         refreshing -= 1
-        await measure()
+        async let files: Void = measure()
+        async let store: Void = measureCopy()
+        _ = await (files, store)
     }
 
     /// Acts on a change of the account: asks the Marfa again once it can be reached, and measures again once a fill
@@ -128,7 +135,9 @@ public final class AccountModel {
         if new?.reach == .reachable, old?.reach != .reachable {
             await refresh()
         } else if old?.isFilling == true, new?.isFilling == false {
-            await measure()
+            async let files: Void = measure()
+            async let store: Void = measureCopy()
+            _ = await (files, store)
         }
     }
 
@@ -146,6 +155,21 @@ public final class AccountModel {
         } catch {
             sizes = .unmeasured
             filesProblem = error.reason
+        }
+    }
+
+    /// Measures the copy's store, and leaves no size when it can't be read.
+    public func measureCopy() async {
+        guard account != nil else {
+            copySize = nil
+            return
+        }
+        measuringCopy += 1
+        defer { measuringCopy -= 1 }
+        do {
+            copySize = try await control.measureCopy()
+        } catch {
+            copySize = nil
         }
     }
 
@@ -172,10 +196,12 @@ public final class AccountModel {
             _ = try await control.clearOpenedFiles()
         } catch {
             await measure()
+            await measureCopy()
             filesProblem = error.reason
             return
         }
         await measure()
+        await measureCopy()
     }
 
     // MARK: Export
@@ -206,6 +232,7 @@ public final class AccountModel {
                 export = Task.isCancelled ? .idle : .failed(error.reason)
             }
             exporting = nil
+            await measureCopy()
         }
     }
 
@@ -313,6 +340,7 @@ public final class AccountModel {
             }
             isExportingAutomatically = false
             automatic = nil
+            await measureCopy()
         }
         automatic = task
         await task.value

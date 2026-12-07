@@ -75,6 +75,10 @@ public final class Connection {
     public var opened: (instance: Instance, copy: WorkingCopy, driver: CopyDriver)? {
         if case .open(let instance, let driver) = state { (instance, driver.copy, driver) } else { nil }
     }
+    /// The store file of the open copy, or `nil` while none is open.
+    public var openedStore: URL? {
+        opened.flatMap { try? stores.store(forInstance: $0.instance.id) }
+    }
     /// The server the open copy talks to, for the calls that need the Marfa itself, such as an owner's pages. `nil`
     /// while no copy is open.
     public private(set) var server: Server?

@@ -158,6 +158,7 @@ public final class MarfaShellBackend: ShellBackend {
         switch key {
         case "created_at": field = .createdAt
         case "updated_at": field = .updatedAt
+        case "last_activity_at": field = .lastActivityAt
         case "occurred_at": field = .occurredAt
         case let key where key.hasPrefix("properties.") && key.count > "properties.".count:
             field = .property(name: String(key.dropFirst("properties.".count)))

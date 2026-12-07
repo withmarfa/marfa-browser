@@ -14,6 +14,9 @@ private final class FakeAccount: AccountControl {
     var account: AccountState? = AccountState(
         host: "mira.marfa.so", username: "mira", version: "0.0.133", reach: .reachable)
     var sizes = FileSizes(attachments: 640_000_000, opened: 1_200_000_000)
+    var copy = CopySize(items: 4_812, bytes: 312_000_000)
+    var copyFailure: String?
+    private(set) var copiesMeasured = 0
     var measureFailure: String?
     var clearFailure: String?
     var exportFailure: String?
@@ -45,6 +48,12 @@ private final class FakeAccount: AccountControl {
     func measureFiles() async throws(AccountFailure) -> FileSizes {
         if let measureFailure { throw AccountFailure(reason: measureFailure) }
         return sizes
+    }
+
+    func measureCopy() async throws(AccountFailure) -> CopySize {
+        copiesMeasured += 1
+        if let copyFailure { throw AccountFailure(reason: copyFailure) }
+        return copy
     }
 
     func clearOpenedFiles() async throws(AccountFailure) -> Int64 {
@@ -99,6 +108,59 @@ struct AccountFilesTests {
         await model.refresh()
         #expect(fake.refreshed == 1)
         #expect(model.sizes == FileSizes(attachments: 640_000_000, opened: 1_200_000_000))
+    }
+
+    @Test func theCopyIsUnmeasuredUntilItIsMeasuredAndThenShowsItsItemsAndBytes() async {
+        let fake = FakeAccount()
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        #expect(model.copySize == nil, "A size not yet measured is unknown, never zero.")
+        #expect(!model.isMeasuringCopy)
+
+        await model.refresh()
+
+        #expect(model.copySize == CopySize(items: 4_812, bytes: 312_000_000))
+        #expect(!model.isMeasuringCopy)
+    }
+
+    @Test func aCopyThatCannotBeReadShowsNoSizeRatherThanAWrongOne() async {
+        let fake = FakeAccount()
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        await model.measureCopy()
+        #expect(model.copySize != nil)
+
+        fake.copyFailure = "The copy can’t be read."
+        await model.measureCopy()
+
+        #expect(model.copySize == nil)
+        #expect(!model.isMeasuringCopy)
+    }
+
+    @Test func theCopyIsMeasuredAgainAfterClear() async {
+        let fake = FakeAccount()
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        await model.measureCopy()
+        fake.copy = CopySize(items: 4_812, bytes: 300_000_000)
+
+        await model.clearNow()
+
+        #expect(model.copySize?.bytes == 300_000_000)
+        #expect(fake.copiesMeasured == 2)
+    }
+
+    @Test func withNoMarfaOpenTheCopyIsNotMeasured() async {
+        let fake = FakeAccount()
+        let model = AccountModel(control: fake, defaults: ScratchDefaults().defaults)
+        await model.measureCopy()
+        fake.account = nil
+
+        await model.measureCopy()
+
+        #expect(model.copySize == nil)
+        #expect(fake.copiesMeasured == 1)
+    }
+
+    @Test func theSpaceUsedNoteWritesTheItemCountWithItsSeparator() {
+        #expect(Words.spaceUsedNote(items: 4_812) == "4,812 items, with their text and properties.")
     }
 
     @Test func clearingOnlineActsAtOnceAndTheFigureFollows() async {
@@ -247,6 +309,7 @@ struct AccountExportTests {
 
         #expect(model.export == .finished(destination))
         #expect(fake.exportedTo == [destination])
+        #expect(fake.copiesMeasured == 1, "The copy is measured again after an export.")
     }
 
     @Test func cancellingAnExportStopsItAndReturnsTheRowToExport() async {

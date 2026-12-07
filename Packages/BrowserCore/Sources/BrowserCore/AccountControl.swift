@@ -23,6 +23,11 @@ public protocol AccountControl: AnyObject, Observable {
     /// Measures the files the copy keeps on this Mac.
     func measureFiles() async throws(AccountFailure) -> FileSizes
 
+    /// Measures the copy's own store: how many items it holds and the bytes its store takes on this Mac.
+    ///
+    /// The files the copy fetched are not counted: ``measureFiles()`` answers for them.
+    func measureCopy() async throws(AccountFailure) -> CopySize
+
     /// Removes the opened files the Marfa can send again, and answers how many bytes went.
     ///
     /// Attachments kept for offline use, files waiting to be sent and files part fetched all stay.
@@ -147,6 +152,19 @@ public struct FileSizes: Sendable, Hashable {
 
     /// Nothing measured yet.
     public static let unmeasured = FileSizes(attachments: nil, opened: nil)
+}
+
+/// What the copy's store holds and takes on this Mac.
+public struct CopySize: Sendable, Hashable {
+    /// How many items the copy holds.
+    public var items: Int
+    /// The bytes of the store, without the files the copy fetched.
+    public var bytes: Int64
+
+    public init(items: Int, bytes: Int64) {
+        self.items = items
+        self.bytes = bytes
+    }
 }
 
 /// Why an account action did not happen, in words for the person.

@@ -48,6 +48,41 @@ struct MarfaAccountTests {
         #expect(try await account.clearOpenedFiles() == 0)
     }
 
+    @Test func theCopyIsMeasuredAtTheStoreOfTheOpenMarfa() async throws {
+        let connection = await openConnection()
+        let store = try #require(connection.openedStore)
+        #expect(store.lastPathComponent == "store.sqlite")
+        #expect(store.deletingLastPathComponent().lastPathComponent == "4c1d2e3f-5a6b-4c7d-8e9f-0a1b2c3d4e5f")
+        let asked = Asked()
+        var calls = Self.unreached
+        calls.storeSize = { url in
+            await asked.record(url)
+            return 312_000_000
+        }
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: calls)
+
+        let size = try await account.measureCopy()
+        #expect(size.bytes == 312_000_000)
+        #expect(await asked.urls == [store])
+    }
+
+    @Test func aStoreThatCannotBeReadFailsRatherThanMeasuringZero() async throws {
+        let connection = await openConnection()
+        var calls = Self.unreached
+        calls.storeSize = { _ in throw MarfaError.store(message: "unreadable") }
+        let account = MarfaAccount(
+            connection: { connection }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: calls)
+
+        await #expect(throws: AccountFailure.self) { try await account.measureCopy() }
+    }
+
+    @Test func withNoMarfaOpenTheCopyCannotBeMeasured() async {
+        let account = MarfaAccount(
+            connection: { nil }, sync: { nil }, signOut: {}, unsavedText: UnsavedText(), calls: Self.unreached)
+        await #expect(throws: AccountFailure.self) { try await account.measureCopy() }
+    }
+
     @Test func theAccountShowsTheAddressAndTheReleaseOfTheOpenMarfa() async throws {
         let connection = await openConnection()
         let account = MarfaAccount(
@@ -199,4 +234,9 @@ struct MarfaAccountTests {
     @Test func aCacheThatDoesNotKnowItsAttachmentsIsUnmeasured() {
         #expect(MarfaAccount.sizes(of: cache(held: 5_000, attachments: nil)) == .unmeasured)
     }
+}
+
+private actor Asked {
+    private(set) var urls: [URL] = []
+    func record(_ url: URL) { urls.append(url) }
 }

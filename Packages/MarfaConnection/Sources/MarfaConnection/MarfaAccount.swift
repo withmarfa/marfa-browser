@@ -22,15 +22,19 @@ public final class MarfaAccount: AccountControl {
         public var keyPermissions: @Sendable (Server) async throws -> [String]
         /// Writes everything the Marfa holds to the file, moving it into place once whole.
         public var export: @Sendable (Server, URL) async throws -> Void
+        /// The bytes the store file at the URL takes on disk.
+        public var storeSize: @Sendable (URL) async throws -> Int64
 
         public init(
             username: @escaping @Sendable (Server) async throws -> String?,
             keyPermissions: @escaping @Sendable (Server) async throws -> [String],
-            export: @escaping @Sendable (Server, URL) async throws -> Void
+            export: @escaping @Sendable (Server, URL) async throws -> Void,
+            storeSize: @escaping @Sendable (URL) async throws -> Int64 = { try await WorkingCopy.sizeOnDisk(of: $0) }
         ) {
             self.username = username
             self.keyPermissions = keyPermissions
             self.export = export
+            self.storeSize = storeSize
         }
 
         public static let live = Calls(
@@ -110,6 +114,19 @@ public final class MarfaAccount: AccountControl {
         }
         if cache.held == nil, let reason = cache.heldUnreadable { throw AccountFailure(reason: reason) }
         return Self.sizes(of: cache)
+    }
+
+    public func measureCopy() async throws(AccountFailure) -> CopySize {
+        guard let connection = connection(), let copy = connection.opened?.copy, let store = connection.openedStore
+        else {
+            throw AccountFailure(reason: Words.accountNoMarfa.string)
+        }
+        do {
+            let items = try await copy.status().items
+            return CopySize(items: Int(clamping: items), bytes: try await calls.storeSize(store))
+        } catch {
+            throw AccountFailure(reason: Connection.reason(for: error))
+        }
     }
 
     public func clearOpenedFiles() async throws(AccountFailure) -> Int64 {
