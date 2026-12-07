@@ -22,6 +22,18 @@ enum ShellDates {
         return format(date, "d MMM y", calendar, locale)
     }
 
+    /// When an item went to the Bin: the day and the time for today, and the date for any other day.
+    static func deleted(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current,
+        locale: Locale = Locale(identifier: "en_GB")
+    ) -> String {
+        guard calendar.isDate(date, inSameDayAs: now) else {
+            return when(date, now: now, calendar: calendar, locale: locale)
+        }
+        let time = format(date, "HH:mm", calendar, locale)
+        return String(localized: "Today, \(time)", bundle: .module)
+    }
+
     /// The time of day, for a row under the heading of its day.
     static func timeOfDay(
         _ date: Date, calendar: Calendar = .current, locale: Locale = Locale(identifier: "en_GB")

@@ -198,7 +198,7 @@ struct RowColumns {
                     }
                 case .count:
                     if let count = row.childCount { Text(count, format: .number) }
-                case .deleted: Text(verbatim: time(row.updated))
+                case .deleted: Text(verbatim: ShellDates.deleted(row.updated, now: now))
                 case .time: Text(verbatim: time(RowText.date(of: row, sort: sort)))
                 }
             }

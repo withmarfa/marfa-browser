@@ -39,6 +39,7 @@ struct ItemPageView: View {
             }
             page(status)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
         .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
             guard let row = watcher.row, let basis = detailBasis else { return }

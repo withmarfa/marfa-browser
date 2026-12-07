@@ -20,23 +20,28 @@ struct HomeView: View {
             }
             .frame(maxHeight: .infinity)
         } else {
-            ScrollView {
-                PageColumn {
-                    VStack(alignment: .leading, spacing: Spacing.pageSection) {
-                        PageTitle(Text(DesignWords.home))
-                        attention()
-                        HomeFavourites(model: model)
-                        HomeLibrary(model: model)
-                        HStack(alignment: .top, spacing: Spacing.pageSection) {
-                            HomeList(
-                                model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
-                            HomeList(
-                                model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
+            VStack(spacing: 0) {
+                ScrollView {
+                    PageColumn {
+                        VStack(alignment: .leading, spacing: Spacing.pageSection) {
+                            PageTitle(Text(DesignWords.home))
+                            attention()
+                            HomeFavourites(model: model)
+                            HomeLibrary(model: model)
+                            HStack(alignment: .top, spacing: Spacing.pageSection) {
+                                HomeList(
+                                    model: model, listing: model.homeFeed, title: Text(DesignWords.feed),
+                                    place: .feed)
+                                HomeList(
+                                    model: model, listing: model.overview, title: Text(Words.allItems),
+                                    place: .allItems)
+                            }
                         }
-                        HomeFooter(model: model)
                     }
+                    .padding(.bottom, Spacing.step24)
                 }
-                .padding(.bottom, Spacing.step24)
+                // The line stays at the foot of the window, as the design has it.
+                PageColumn { HomeFooter(model: model) }
             }
         }
     }
