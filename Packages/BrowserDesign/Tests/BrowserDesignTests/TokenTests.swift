@@ -35,13 +35,20 @@ import Testing
         #expect(ShadowToken.tip.ringColor(in: .dark) == Color.black.opacity(0.2))
     }
 
-    @Test func aPartMovesEightTowardItsEdgeUnlessReduceMotionIsOn() {
-        #expect(Motion.offset(from: .bottom, reduceMotion: false) == CGSize(width: 0, height: 8))
-        #expect(Motion.offset(from: .top, reduceMotion: false) == CGSize(width: 0, height: -8))
-        #expect(Motion.offset(from: .trailing, reduceMotion: false) == CGSize(width: 8, height: 0))
-        for edge in Edge.allCases {
-            #expect(Motion.offset(from: edge, reduceMotion: true) == .zero)
-        }
+    @Test func aPartMovesEightTowardItsEdge() {
+        #expect(Motion.offset(from: .bottom) == CGSize(width: 0, height: 8))
+        #expect(Motion.offset(from: .top) == CGSize(width: 0, height: -8))
+        #expect(Motion.offset(from: .trailing) == CGSize(width: 8, height: 0))
+    }
+
+    @Test func reduceMotionChangesTheLayoutAtOnce() {
+        #expect(Motion.animation(reduceMotion: true) == nil)
+        #expect(Motion.animation(reduceMotion: false) == Motion.animation)
+    }
+
+    @Test func aSheetsCornerFollowsTheWindowsButNeverFallsUnderASurface() {
+        #expect(Radius.sheet == max(Radius.windowCorner - Spacing.sheetInset, Radius.surface))
+        #expect(Radius.sheet >= Radius.surface)
     }
 
     private func resolved(_ color: NSColor, in appearance: NSAppearance.Name) -> NSColor? {

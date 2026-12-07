@@ -21,9 +21,11 @@ struct ShellWindow: View {
             GlassEffectContainer {
                 PageView(model: model, homeAttention: homeAttention)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        NoticeBar(model: model).motion(value: model.notice)
+                        NoticeBar(model: model)
                     }
             }
+            // The notice moves the page's inset, so the page and the notice move together.
+            .motion(value: model.notice)
             .navigationTitle(WindowTitle.text(for: model))
             .toolbar { ShellToolbar(model: model) }
         }
