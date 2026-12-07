@@ -67,7 +67,7 @@ jobs:
           python3 Scripts/release/version.py "$tag" | tee -a "$GITHUB_OUTPUT"
           echo "file=${APP_DOWNLOAD_NAME}-${tag#v}.dmg" >> "$GITHUB_OUTPUT"
           # The release notes list what a person notices since the tag before: for a candidate any tag, for a release
-          # the last release, so the first release's notes are not the whole history.
+          # the last release. With no tag before, the notes are first-release.md, which says what the app does.
           exclude=()
           if [[ "$tag" != *-rc* ]]; then exclude=(--exclude '*-rc*'); fi
           previous=$(git describe --tags --abbrev=0 --match 'v*' ${exclude[@]+"${exclude[@]}"} "HEAD^" 2>/dev/null || true)

@@ -517,6 +517,19 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(html_text, "<h3>New</h3><ul><li>Add &lt;b&gt; &amp; &quot;quotes&quot;</li></ul>")
 
 
+    def test_a_first_release_says_what_the_app_does(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "notes.md"
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(release_notes.main(["release_notes.py", "", "HEAD", str(output)]), 0)
+            text = output.read_text()
+        self.assertEqual(text, release_notes.FIRST_RELEASE.read_text())
+        self.assertIn("### What you can do\n- ", text)
+        html_text = appcast.notes_to_html(text)
+        self.assertTrue(html_text.startswith("<p>The first release of Marfa Browser"))
+        self.assertIn("<h3>What you can do</h3><ul><li>", html_text)
+
+
 class PublishedAddressTests(unittest.TestCase):
     """A disk image's address is made from its bytes, and verify-public.sh asks for exactly that address."""
 

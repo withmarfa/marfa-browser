@@ -5,8 +5,8 @@ what Marfa is and how to use it, see the [Marfa docs](https://docs.marfa.so).
 
 ## Download
 
-There is no release yet. When there is one, you can download it from the
-[latest release](https://github.com/withmarfa/marfa-browser/releases/latest) page, and the app then updates itself with
+Download the disk image from the [latest release](https://github.com/withmarfa/marfa-browser/releases/latest), open
+it, and drag Marfa Browser to your Applications folder. The app then updates itself with
 [Sparkle](https://sparkle-project.org).
 
 ## Requirements
