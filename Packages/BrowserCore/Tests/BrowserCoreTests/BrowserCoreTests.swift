@@ -274,7 +274,8 @@ struct TypeCountsTests {
 
     @Test func aLoopInTheCatalogDoesNotHangTheSum() {
         let loop = [
-            TypeEntry(id: "a", label: "A", plural: "As", parent: "b"), TypeEntry(id: "b", label: "B", plural: "Bs", parent: "a"),
+            TypeEntry(id: "a", label: "A", plural: "As", parent: "b"),
+            TypeEntry(id: "b", label: "B", plural: "Bs", parent: "a"),
         ]
         #expect(TypeCounts.including(subtypes: ["a": 1], in: loop) == ["a": 1, "b": 1])
     }

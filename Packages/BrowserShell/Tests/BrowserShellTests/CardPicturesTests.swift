@@ -46,7 +46,9 @@ struct CardPicturesTests {
         return row
     }
 
-    private func notAPicture() -> ItemThumbnail { ItemThumbnail(mimeType: "image/png", bytes: Data("not a picture".utf8)) }
+    private func notAPicture() -> ItemThumbnail {
+        ItemThumbnail(mimeType: "image/png", bytes: Data("not a picture".utf8))
+    }
 
     private func aPicture() throws -> ItemThumbnail {
         let image = NSImage(size: NSSize(width: 960, height: 600), flipped: false) { rect in

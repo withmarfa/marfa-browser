@@ -52,14 +52,14 @@ final class CardExcerpts {
         let task = Task { [weak self, gather] in
             try? await Task.sleep(for: gather)
             guard let self else { return }
-            await self.drain(previews)
+            await self.readWanted(previews)
             self.reading = nil
         }
         reading = task
         return task
     }
 
-    private func drain(_ previews: any ItemPreviewing) async {
+    private func readWanted(_ previews: any ItemPreviewing) async {
         while !wanted.isEmpty {
             let asked = Array(wanted.prefix(Self.batch))
             for (id, _) in asked { wanted[id] = nil }

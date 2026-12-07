@@ -79,7 +79,11 @@ struct TypeCountReadTests {
         var withFilter = ListFilters(tags: ["a"])
         withFilter.filter = try FilterExpression(
             join: .all,
-            conditions: [.condition(FilterCondition(field: .edge(type: "in-collection", direction: .outbound), operator: .eq, value: .text("c")))]
+            conditions: [
+                .condition(
+                    FilterCondition(
+                        field: .edge(type: "in-collection", direction: .outbound), operator: .eq, value: .text("c")))
+            ]
         ).encoded()
         let both = try FilterExpression(decoding: try #require(MarfaShellBackend.statsFilters(for: withFilter).filter))
         #expect(both.conditions.count == 2)
