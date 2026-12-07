@@ -174,8 +174,6 @@ public enum BarButtonRole: Sendable {
     case plain
     /// The main control, such as play: a gray circle at rest.
     case main
-    /// The bin and deleting: red.
-    case destructive
 }
 
 /// An icon alone in the bottom bar: bare, 32 round, with its name as its tip.
@@ -183,6 +181,7 @@ public struct BarButton: View {
     private let symbol: Symbol
     private let name: Words
     private let role: BarButtonRole
+    private let isDestructive: Bool
     private let isOn: Bool
     private let iconSize: CGFloat
     private let action: @MainActor () -> Void
@@ -203,13 +202,29 @@ public struct BarButton: View {
         self.symbol = symbol
         self.name = name
         self.role = role
+        self.isDestructive = false
         self.isOn = isOn
         self.iconSize = iconSize
         self.action = action
     }
 
+    /// Creates a button for a command, with its symbol, its name and its role.
+    ///
+    /// A destructive command is its symbol bare and red, with no fill, even under the pointer.
+    public init(
+        _ command: Command, iconSize: CGFloat = 15, action: @escaping @MainActor () -> Void
+    ) {
+        self.symbol = command.symbol
+        self.name = command.words
+        self.role = .plain
+        self.isDestructive = command.isDestructive
+        self.isOn = false
+        self.iconSize = iconSize
+        self.action = action
+    }
+
     public var body: some View {
-        Button(action: action) {
+        Button(role: isDestructive ? .destructive : nil, action: action) {
             SymbolIcon(symbol, size: iconSize)
         }
         .buttonStyle(BarIconButtonStyle(role: role, isOn: isOn))
@@ -223,17 +238,14 @@ public struct BarButton: View {
 public struct BarWordButton: View {
     private let symbol: Symbol?
     private let name: Words
-    private let isDestructive: Bool
     private let isOn: Bool
     private let action: @MainActor () -> Void
 
     public init(
-        _ name: Words, symbol: Symbol? = nil, isDestructive: Bool = false, isOn: Bool = false,
-        action: @escaping @MainActor () -> Void
+        _ name: Words, symbol: Symbol? = nil, isOn: Bool = false, action: @escaping @MainActor () -> Void
     ) {
         self.symbol = symbol
         self.name = name
-        self.isDestructive = isDestructive
         self.isOn = isOn
         self.action = action
     }
@@ -247,7 +259,7 @@ public struct BarWordButton: View {
                 Text(name)
             }
         }
-        .buttonStyle(BarWordButtonStyle(isDestructive: isDestructive, isOn: isOn))
+        .buttonStyle(BarWordButtonStyle(isOn: isOn))
     }
 }
 
@@ -336,17 +348,20 @@ public struct BarIconButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
+        let isDestructive = configuration.role == .destructive
         let side = isFolded ? PartSize.smallControl : PartSize.bottomBarButton
         configuration.label
-            .foregroundStyle(role == .destructive ? DesignColor.destructive : DesignColor.text)
+            .foregroundStyle(isDestructive ? DesignColor.destructive : DesignColor.text)
             .frame(width: side, height: side)
-            .background(fill(isPressed: configuration.isPressed), in: Circle())
+            .background(fill(isPressed: configuration.isPressed, isDestructive: isDestructive), in: Circle())
             .padding(.horizontal, role == .main && !isFolded ? Spacing.tight : 0)
             .contentShape(Circle())
             .opacity(isEnabled ? 1 : 0.3)
     }
 
-    private func fill(isPressed: Bool) -> Color {
+    /// A destructive command is never filled, not even while it is pressed.
+    private func fill(isPressed: Bool, isDestructive: Bool) -> Color {
+        if isDestructive { return .clear }
         if isOn || isPressed { return DesignColor.current }
         return role == .main && !isFolded ? DesignColor.controlFill : .clear
     }
@@ -355,17 +370,15 @@ public struct BarIconButtonStyle: ButtonStyle {
 /// The look of the one action on a bottom bar that carries its word.
 public struct BarWordButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
-    private let isDestructive: Bool
     private let isOn: Bool
 
-    public init(isDestructive: Bool = false, isOn: Bool = false) {
-        self.isDestructive = isDestructive
+    public init(isOn: Bool = false) {
         self.isOn = isOn
     }
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(isDestructive ? DesignColor.destructive : DesignColor.text)
+            .foregroundStyle(DesignColor.text)
             .padding(.leading, Spacing.related)
             .padding(.trailing, Spacing.step12)
             .frame(height: PartSize.bottomBarButton)

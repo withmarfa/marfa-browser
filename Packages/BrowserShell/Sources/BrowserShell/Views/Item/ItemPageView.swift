@@ -78,27 +78,27 @@ struct ItemPageView: View {
         ) {
             TypeIcon(look.icon, family: look.family)
         } menu: {
-            Button(DesignWords.copyLink.string, action: actions.copyLink)
+            CommandItem(.copyLink, action: actions.copyLink)
             if let link = actions.shareLink {
                 ShareLink(item: link) { Text(Words.share) }
             }
             if let openInWindow = actions.openInWindow {
-                Button(DesignWords.openInNewWindow.string, action: openInWindow)
+                CommandItem(.openInNewWindow, action: openInWindow)
             }
             Divider()
             if row.tier == .feed {
-                Button(DesignWords.moveToLibrary.string) { actions.setTier(.library) }
+                CommandItem(.moveToLibrary) { actions.setTier(.library) }
             } else if row.tier == .library {
-                Button(DesignWords.moveToFeed.string) { actions.setTier(.feed) }
+                CommandItem(.moveToFeed) { actions.setTier(.feed) }
             }
             if row.state == .archived {
-                Button(ItemWords.unarchive) { actions.setArchived(false) }
+                CommandItem(.unarchive) { actions.setArchived(false) }
             } else if row.state == .active {
-                Button(DesignWords.archive.string) { actions.setArchived(true) }
+                CommandItem(.archive) { actions.setArchived(true) }
             }
             if let moveToBin = actions.moveToBin, row.state != .trashed {
                 Divider()
-                Button(DesignWords.moveToBin.string, role: .destructive, action: moveToBin)
+                CommandItem(.moveToBin, action: moveToBin)
             }
         }
     }
@@ -126,7 +126,7 @@ struct ItemPageView: View {
         ) {
             TypeIcon(nil, family: .of(type: "", ancestors: []))
         } menu: {
-            Button(DesignWords.copyLink.string, action: context.actions.copyLink)
+            CommandItem(.copyLink, action: context.actions.copyLink)
         }
     }
 

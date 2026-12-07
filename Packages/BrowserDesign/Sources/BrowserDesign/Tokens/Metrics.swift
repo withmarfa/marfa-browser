@@ -19,6 +19,9 @@ public enum Spacing {
     /// Above a page's title.
     public static let step48: CGFloat = 48
 
+    /// How far a row inside another steps in, in every list, menu, dialog and the sidebar.
+    public static let nestedStep: CGFloat = step24
+
     /// The one text edge: on a page of rows, a title, a heading, a row's words, a table's cells and a caption start
     /// this far in from the group's edge, and controls end this far in from the other.
     public static let textEdge: CGFloat = step12

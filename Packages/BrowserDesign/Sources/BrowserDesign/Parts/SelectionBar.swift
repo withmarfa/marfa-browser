@@ -1,28 +1,21 @@
 import SwiftUI
 
-/// One action in the selection bar.
+/// One action in the selection bar: a command, which gives its word, its symbol and its role.
 public struct SelectionAction: Identifiable {
-    /// The action's name, which is its word, its tip and its identity in the bar.
-    public var name: Words
-    /// The action's icon.
-    public var symbol: Symbol
-    /// Whether the action carries its word on a filled capsule, which at most one action in a bar does.
+    /// The action's command.
+    public var command: Command
+    /// Whether the action carries its word on a filled capsule.
+    ///
+    /// At most one action in a bar does. A destructive action never does: it is its symbol alone.
     public var showsWord: Bool
-    /// Whether the action is the bin or deleting, drawn red with no word.
-    public var isDestructive: Bool
     /// What the action does to the selected items.
     public var action: @MainActor () -> Void
 
-    public var id: Words { name }
+    public var id: Command { command }
 
-    public init(
-        _ name: Words, symbol: Symbol, showsWord: Bool = false, isDestructive: Bool = false,
-        action: @escaping @MainActor () -> Void
-    ) {
-        self.name = name
-        self.symbol = symbol
-        self.showsWord = showsWord
-        self.isDestructive = isDestructive
+    public init(_ command: Command, showsWord: Bool = false, action: @escaping @MainActor () -> Void) {
+        self.command = command
+        self.showsWord = showsWord && !command.isDestructive
         self.action = action
     }
 }
@@ -58,15 +51,10 @@ public struct SelectionBar: View {
             BarRule()
             ForEach(actions) { action in
                 if action.showsWord && showsWords {
-                    BarWordButton(
-                        action.name, symbol: action.symbol, isDestructive: action.isDestructive,
-                        action: action.action
-                    )
-                    .padding(.trailing, Spacing.step4)
+                    BarWordButton(action.command.words, symbol: action.command.symbol, action: action.action)
+                        .padding(.trailing, Spacing.step4)
                 } else {
-                    BarButton(
-                        action.symbol, action.name, role: action.isDestructive ? .destructive : .plain,
-                        action: action.action)
+                    BarButton(action.command, action: action.action)
                 }
             }
             BarRule()
@@ -82,33 +70,33 @@ struct SelectionBarGallery: View {
             SelectionBar(
                 count: 3,
                 actions: [
-                    SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) {},
-                    SelectionAction(.addTagCommand, symbol: .tag) {},
-                    SelectionAction(.addToCollection, symbol: .collection) {},
-                    SelectionAction(.archive, symbol: .archive) {},
-                    SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) {},
+                    SelectionAction(.moveToLibrary, showsWord: true) {},
+                    SelectionAction(.addTag) {},
+                    SelectionAction(.addToCollection) {},
+                    SelectionAction(.archive) {},
+                    SelectionAction(.moveToBin) {},
                 ],
                 onDeselect: {})
             SelectionBar(
                 count: 4812,
                 actions: [
-                    SelectionAction(.moveToFeed, symbol: .feed, showsWord: true) {},
-                    SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) {},
+                    SelectionAction(.moveToFeed, showsWord: true) {},
+                    SelectionAction(.moveToBin) {},
                 ],
                 onDeselect: {})
             SelectionBar(
                 count: 1,
                 actions: [
-                    SelectionAction(.restore, symbol: .undo, showsWord: true) {},
-                    SelectionAction(.delete, symbol: .bin, isDestructive: true) {},
+                    SelectionAction(.restore, showsWord: true) {},
+                    SelectionAction(.delete) {},
                 ],
                 onDeselect: {})
             SelectionBar(
                 count: 3,
                 actions: [
-                    SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) {},
-                    SelectionAction(.archive, symbol: .archive) {},
-                    SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) {},
+                    SelectionAction(.moveToLibrary, showsWord: true) {},
+                    SelectionAction(.archive) {},
+                    SelectionAction(.moveToBin) {},
                 ],
                 onDeselect: {}
             )

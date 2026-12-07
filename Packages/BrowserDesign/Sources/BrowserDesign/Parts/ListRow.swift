@@ -44,7 +44,7 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
-        .padding(.leading, RowSize.list.edge + CGFloat(level) * RowSize.list.step)
+        .padding(.leading, RowSize.list.edge + CGFloat(level) * Spacing.nestedStep)
         .padding(.trailing, RowSize.list.edge)
         .frame(height: RowHeight.list)
         .background(fill, in: .rect(cornerRadius: Radius.row))

@@ -102,8 +102,8 @@ struct GlassPartsGallery: View {
                 SelectionBar(
                     count: 3,
                     actions: [
-                        SelectionAction(.moveToLibrary, symbol: .library, showsWord: true) {},
-                        SelectionAction(.moveToBin, symbol: .bin, isDestructive: true) {},
+                        SelectionAction(.moveToLibrary, showsWord: true) {},
+                        SelectionAction(.moveToBin) {},
                     ],
                     onDeselect: {})
             }

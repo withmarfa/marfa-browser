@@ -305,38 +305,40 @@ struct RowMenu: View {
 
     var body: some View {
         if row.state == .trashed {
-            Button(DesignWords.restore.text) { act(.putBack) }
+            CommandItem(.restore) { act(.putBack) }
             Divider()
-            Button(DesignWords.delete.text, role: .destructive) { act(.moveToBin) }
+            CommandItem(.delete) { act(.moveToBin) }
         } else {
-            Button(DesignWords.open.text) { act(.openItem) }
-            Button(DesignWords.openBesideTheList.text) { model.open(row.id, as: .besideList) }
-            Button(DesignWords.openInNewWindow.text) { act(.openInNewWindow) }
+            CommandItem(.open) { act(.openItem) }
+            CommandItem(.openBesideTheList) { model.open(row.id, as: .besideList) }
+            CommandItem(.openInNewWindow) { act(.openInNewWindow) }
             if model.typeNames.isFile(row.type) {
                 Button(BrowserCommand.quickLook.title) { act(.quickLook) }
             }
             Divider()
-            Button(isFavourite ? DesignWords.removeFromFavourites.text : DesignWords.addToFavourites.text) {
+            CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
                 let change: ItemAction =
                     isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag)
                 Task { await model.apply(change, to: targets) }
             }
             if row.tier == .feed {
-                Button(DesignWords.moveToLibrary.text) { act(.keepInLibrary) }
+                CommandItem(.moveToLibrary) { act(.keepInLibrary) }
             } else {
-                Button(DesignWords.moveToFeed.text) { act(.moveToFeed) }
+                CommandItem(.moveToFeed) { act(.moveToFeed) }
             }
-            Button(DesignWords.addTagCommand.text) { act(.addTag) }
+            CommandItem(.addTag) { act(.addTag) }
             Divider()
             if let link = model.shareLink(of: row.id) {
                 ShareLink(item: link) { Text(Words.share) }
             }
-            Button(DesignWords.copyLink.text) { act(.copyLink) }
+            CommandItem(.copyLink) { act(.copyLink) }
             Divider()
-            Button(row.state == .archived ? BrowserCommand.unarchive.title : DesignWords.archive.string) {
-                act(row.state == .archived ? .unarchive : .archive)
+            if row.state == .archived {
+                CommandItem(.unarchive) { act(.unarchive) }
+            } else {
+                CommandItem(.archive) { act(.archive) }
             }
-            Button(DesignWords.moveToBin.text, role: .destructive) { act(.moveToBin) }
+            CommandItem(.moveToBin) { act(.moveToBin) }
         }
     }
 

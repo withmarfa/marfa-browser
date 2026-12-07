@@ -15,7 +15,6 @@ enum ItemWords {
     static var source: String { String(localized: "Source", bundle: .module) }
     static var today: String { String(localized: "Today", bundle: .module) }
     static var yesterday: String { String(localized: "Yesterday", bundle: .module) }
-    static var unarchive: String { String(localized: "Unarchive", bundle: .module) }
     static var fileShowsWhenPutBack: String {
         String(localized: "The file shows once the item is put back.", bundle: .module)
     }

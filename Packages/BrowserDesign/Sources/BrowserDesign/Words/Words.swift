@@ -88,6 +88,7 @@ public enum Words: String, CaseIterable, Sendable {
     case open = "menu.open"
     case openBesideTheList = "menu.openBesideTheList"
     case openInNewWindow = "menu.openInNewWindow"
+    case quickAdd = "menu.quickAdd"
     case removeFromFavourites = "menu.removeFromFavourites"
     case renameCommand = "menu.rename"
     case saveAsViewCommand = "menu.saveAsView"
@@ -99,6 +100,7 @@ public enum Words: String, CaseIterable, Sendable {
     case showVersions = "menu.showVersions"
     case sortBy = "menu.sortBy"
     case syncNow = "menu.syncNow"
+    case unarchive = "menu.unarchive"
 
     // MARK: Menu headings and the Display menu
 
