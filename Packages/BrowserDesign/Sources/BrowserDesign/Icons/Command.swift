@@ -10,7 +10,7 @@ public enum Command: CaseIterable, Sendable {
     case addToFavourites, removeFromFavourites
     case moveToLibrary, moveToFeed
     case addTag, addLink, copyLink, addToCollection, changeType
-    case showVersions, archive, restore
+    case showVersions, archive, unarchive, restore
     case moveToBin, delete, deleteView, remove, emptyBin
     case newItem, quickAdd, newCollection, addFiles
     case home, items, views, collections, bin, yourMarfa
@@ -33,6 +33,7 @@ public enum Command: CaseIterable, Sendable {
         case .changeType: .changeTypeCommand
         case .showVersions: .showVersions
         case .archive: .archive
+        case .unarchive: .unarchive
         case .restore: .restore
         case .moveToBin: .moveToBin
         case .delete: .delete
@@ -72,7 +73,7 @@ public enum Command: CaseIterable, Sendable {
         case .addToCollection, .newCollection, .collections: .collection
         case .changeType: .types
         case .showVersions: .history
-        case .archive: .archive
+        case .archive, .unarchive: .archive
         case .restore: .undo
         case .moveToBin, .delete, .deleteView, .remove, .emptyBin, .bin: .bin
         case .newItem: .plus

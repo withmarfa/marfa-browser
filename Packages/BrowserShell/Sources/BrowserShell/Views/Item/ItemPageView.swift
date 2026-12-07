@@ -92,11 +92,7 @@ struct ItemPageView: View {
                 CommandItem(.moveToFeed) { actions.setTier(.feed) }
             }
             if row.state == .archived {
-                Button {
-                    actions.setArchived(false)
-                } label: {
-                    Label(ItemWords.unarchive, systemImage: Command.archive.symbol.systemName)
-                }
+                CommandItem(.unarchive) { actions.setArchived(false) }
             } else if row.state == .active {
                 CommandItem(.archive) { actions.setArchived(true) }
             }

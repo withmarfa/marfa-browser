@@ -112,15 +112,15 @@ struct ListHeader: View {
     /// A collection and a type carry their icon and a chevron that goes up to the list of its kind.
     @ViewBuilder private var foldedTop: some View {
         let title = Text(verbatim: foldedName)
-        if let parent = ListHeaderRules.parent(of: model.place) {
-            FoldedHeading(
-                title: title, count: count, type: foldedType, names: model.typeNames, filterIsOn: showsFilters,
-                canFilter: canFilter, onUp: { model.go(to: parent) }, onFilter: toggleFilters)
-        } else {
-            PageTitle(title, count: count) {
-                if canFilter { IconButton(.filter, .filter, isOn: showsFilters, action: toggleFilters) }
-            }
-        }
+        FoldedHeading(
+            title: title, count: count, type: foldedType, names: model.typeNames, filterIsOn: showsFilters,
+            canFilter: canFilter, onUp: goUp, onFilter: toggleFilters)
+    }
+
+    /// Goes up to the list of the place's kind, or is nil where the place has no parent.
+    private var goUp: (@MainActor () -> Void)? {
+        guard let parent = ListHeaderRules.parent(of: model.place) else { return nil }
+        return { model.go(to: parent) }
     }
 
     /// The name of the place, which for a collection is the collection's own name.
@@ -186,7 +186,9 @@ struct ListHeader: View {
     }
 }
 
-/// A folded collection's or type's heading: its icon, its name and count with a chevron that goes up, then Filter.
+/// A folded list's heading: its name and count, then Filter.
+///
+/// A collection and a type also carry their icon and a chevron that goes up; a list with no parent has only its name.
 private struct FoldedHeading: View {
     let title: Text
     let count: Text
@@ -194,20 +196,28 @@ private struct FoldedHeading: View {
     let names: TypeNames
     let filterIsOn: Bool
     let canFilter: Bool
-    let onUp: @MainActor () -> Void
+    let onUp: (@MainActor () -> Void)?
     let onFilter: @MainActor () -> Void
+
+    @ViewBuilder private var name: some View {
+        title.textStyle(.headline).lineLimit(1).truncationMode(.tail)
+        count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+    }
 
     var body: some View {
         HStack(spacing: Spacing.related) {
-            Button(action: onUp) {
-                HStack(spacing: Spacing.step6) {
-                    ItemTypeIcon(type: type, names: names, size: PartSize.icon)
-                    title.textStyle(.headline).lineLimit(1).truncationMode(.tail)
-                    count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
-                    SymbolIcon(.chevronDown, size: IconSize.crumbChevron).foregroundStyle(DesignColor.textTertiary)
+            if let onUp {
+                Button(action: onUp) {
+                    HStack(spacing: Spacing.step6) {
+                        ItemTypeIcon(type: type, names: names, size: PartSize.icon)
+                        name
+                        SymbolIcon(.chevronDown, size: IconSize.crumbChevron).foregroundStyle(DesignColor.textTertiary)
+                    }
                 }
+                .buttonStyle(.plain)
+            } else {
+                HStack(spacing: Spacing.step6) { name }
             }
-            .buttonStyle(.plain)
             Spacer(minLength: Spacing.step8)
             if canFilter { IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter) }
         }

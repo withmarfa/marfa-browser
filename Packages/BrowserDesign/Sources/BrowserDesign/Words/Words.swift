@@ -100,6 +100,7 @@ public enum Words: String, CaseIterable, Sendable {
     case showVersions = "menu.showVersions"
     case sortBy = "menu.sortBy"
     case syncNow = "menu.syncNow"
+    case unarchive = "menu.unarchive"
 
     // MARK: Menu headings and the Display menu
 

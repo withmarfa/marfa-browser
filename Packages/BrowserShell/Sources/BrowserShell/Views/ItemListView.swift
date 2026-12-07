@@ -333,12 +333,10 @@ struct RowMenu: View {
             }
             CommandItem(.copyLink) { act(.copyLink) }
             Divider()
-            Button {
-                act(row.state == .archived ? .unarchive : .archive)
-            } label: {
-                Label(
-                    row.state == .archived ? BrowserCommand.unarchive.title : DesignWords.archive.string,
-                    systemImage: Command.archive.symbol.systemName)
+            if row.state == .archived {
+                CommandItem(.unarchive) { act(.unarchive) }
+            } else {
+                CommandItem(.archive) { act(.archive) }
             }
             CommandItem(.moveToBin) { act(.moveToBin) }
         }
