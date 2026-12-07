@@ -30,9 +30,9 @@ struct SyncStatusTests {
     @Test func itShowsTheCountsTheKeeperPublishesWithoutAskingForThem() async throws {
         let (status, _, keeper) = status()
         keeper.script(counts: SyncCounts(unsent: 3, waiting: 1, stuck: 2))
-        #expect(await eventually { status.unsent == 3 && status.waiting == 1 && status.refused == 2 })
+        #expect(await eventually { status.counts == SyncCounts(unsent: 3, waiting: 1, stuck: 2) })
         keeper.script(counts: .none)
-        #expect(await eventually { status.unsent == 0 && status.waiting == 0 && status.refused == 0 })
+        #expect(await eventually { status.counts == .none })
         #expect(keeper.sends == 0)
     }
 
@@ -41,8 +41,7 @@ struct SyncStatusTests {
         let keeper = RecordingKeeper(copy: fake.copy)
         keeper.script(counts: SyncCounts(unsent: 1, waiting: 0, stuck: 1))
         let status = SyncStatus(copy: fake.copy, keeper: keeper)
-        #expect(status.unsent == 1)
-        #expect(status.refused == 1)
+        #expect(status.counts == SyncCounts(unsent: 1, waiting: 0, stuck: 1))
     }
 
     @Test func catchUpNowLeavesSendingAndCatchingUpToTheKeeper() async throws {
@@ -74,7 +73,7 @@ struct SyncStatusTests {
         let counts = await driver.sendNow()
         #expect(counts.unsent == 1)
         #expect(counts.stuck == 1)
-        #expect(await eventually { status.unsent == 1 && status.refused == 1 })
+        #expect(await eventually { status.counts.unsent == 1 && status.counts.stuck == 1 })
         await driver.close()
     }
 }

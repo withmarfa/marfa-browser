@@ -2,8 +2,8 @@ import Foundation
 import Marfa
 import Observation
 
-/// What the shell shows of the copy's sync with its Marfa: the connection, when the copy last caught up, and how many
-/// writes are unsent, waiting or refused.
+/// What the shell shows of the copy's sync with its Marfa: the connection, when the copy last caught up, and the
+/// keeper's counts of the writes the Marfa has not taken.
 ///
 /// Every value is read from the package: the connection and the fill from the copy's updates, and the counts from the
 /// keeper's stream. Nothing here keeps a queue, a clock or a retry of its own.
@@ -16,17 +16,11 @@ public final class SyncStatus {
     public private(set) var lastCaughtUp: Date?
     /// How far a fill has got, while one runs.
     public private(set) var fill: FillProgress?
-    /// The writes the Marfa has not taken, those waiting behind another, and the ones it refused.
+    /// The keeper's counts, in the package's terms: `unsent` writes have no answer yet, `waiting` ones are the unsent
+    /// writes held behind another write, and `stuck` ones the Marfa refused or blocked, or that are dead.
     public private(set) var counts = SyncCounts.none
     /// Whether ``catchUpNow()`` is running.
     public private(set) var isCatchingUp = false
-
-    /// Writes the Marfa has not answered yet, ``waiting`` ones included.
-    public var unsent: Int { counts.unsent }
-    /// The unsent writes held behind another write, which go once that one is answered.
-    public var waiting: Int { counts.waiting }
-    /// Writes the Marfa refused or could not take, which are not sent again until the person acts.
-    public var refused: Int { counts.stuck }
 
     private let keeper: any CopyKeeping
     @ObservationIgnored private var follow: Task<Void, Never>?

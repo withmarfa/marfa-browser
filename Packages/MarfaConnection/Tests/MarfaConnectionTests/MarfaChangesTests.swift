@@ -115,33 +115,38 @@ struct MarfaChangesTests {
         #expect(held[0].queuedAt == ISO8601DateFormatter().date(from: "2026-01-01T00:00:00Z"))
     }
 
-    private func staleTapRig(verdict: Verdict?) async throws -> (MarfaChanges, RecordingKeeper, String) {
+    private func staleTapRig(verdict: Verdict?) async throws -> (MarfaChanges, RecordingKeeper, String, FakeCopy) {
         let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
         fake.verdict = { _ in verdict }
         let queued = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
         _ = try await fake.copy.queue.drain()
-        let keeper = RecordingKeeper()
+        let keeper = RecordingKeeper(copy: fake.copy)
         let sync = SyncStatus(copy: fake.copy, keeper: keeper)
-        return (MarfaChanges(copy: fake.copy, keeper: keeper, sync: sync), keeper, queued.id)
+        return (MarfaChanges(copy: fake.copy, keeper: keeper, sync: sync), keeper, queued.id, fake)
     }
 
     /// A tap on a row the queue has since answered, or one that cannot go again, releases nothing and sends nothing.
     @Test func aStaleSendAgainTapDoesNothing() async throws {
         for verdict in [Verdict.accepted, .refused(Refusal(reason: "x")), .blocked(reason: .credentialRefused)] {
-            let (changes, keeper, id) = try await staleTapRig(verdict: verdict)
+            let (changes, keeper, id, _) = try await staleTapRig(verdict: verdict)
             await changes.sendAgain(id)
-            #expect(keeper.sentAgain.isEmpty)
+            #expect(keeper.writes == 0)
             #expect(keeper.sends == 0)
         }
-        let (changes, keeper, _) = try await staleTapRig(verdict: .refused(Refusal(reason: "x")))
+        let (changes, keeper, _, _) = try await staleTapRig(verdict: .refused(Refusal(reason: "x")))
         await changes.sendAgain("gone")
-        #expect(keeper.sentAgain.isEmpty)
+        #expect(keeper.writes == 0)
     }
 
-    @Test func sendAgainGoesForAWriteTheCopySetAside() async throws {
-        let (changes, keeper, id) = try await staleTapRig(verdict: .blocked(reason: .keySpent))
+    /// Send Again releases the write in one write through the keeper, which sends it; the app sends nothing itself.
+    @Test func sendAgainReleasesAWriteTheCopySetAsideThroughTheKeeper() async throws {
+        let (changes, keeper, id, fake) = try await staleTapRig(verdict: .blocked(reason: .keySpent))
+        fake.verdict = { _ in nil }
         await changes.sendAgain(id)
-        #expect(keeper.sentAgain == [id])
+        #expect(keeper.writes == 1)
+        #expect(keeper.sends == 0)
+        let released = try await fake.copy.queue.all().first { $0.id == id }
+        #expect(released?.verdict == nil)
     }
 
     private struct LookupFailed: Error {}
@@ -152,7 +157,7 @@ struct MarfaChangesTests {
         fake.verdict = { _ in .refused(Refusal(reason: "x")) }
         _ = try await fake.copy.items.update("a", Edit(properties: ["body": .string("x")], baseVersion: 1))
         _ = try await fake.copy.queue.drain()
-        let keeper = RecordingKeeper()
+        let keeper = RecordingKeeper(copy: fake.copy)
         let reading = MarfaChanges(
             copy: fake.copy, keeper: keeper, sync: SyncStatus(copy: fake.copy, keeper: keeper),
             readItems: { _ in throw LookupFailed() })
