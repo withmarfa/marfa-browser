@@ -4,8 +4,6 @@ import Foundation
 
 /// What a small sheet asks for: one line of text, for one thing to be named or added.
 enum NameSheetKind: Hashable, Identifiable {
-    /// A tag for the selected items.
-    case addTag(count: Int)
     case saveAsView
     case newCollection
     /// A new name for the collection `id`, which starts as the name it has at `version`, the version it renames.
@@ -17,7 +15,6 @@ enum NameSheetKind: Hashable, Identifiable {
 
     var title: String {
         switch self {
-        case .addTag: Words.addTag
         case .saveAsView: DesignWords.saveAsView.string
         case .newCollection: Words.newCollection
         case .renameCollection: Words.renameCollection
@@ -27,7 +24,6 @@ enum NameSheetKind: Hashable, Identifiable {
 
     var message: String? {
         switch self {
-        case .addTag(let count): Words.addTagTitle(count: count)
         case .saveAsView: Words.saveAsViewMessage
         case .addWebAddress: Words.addWebAddressMessage
         case .newCollection, .renameCollection: nil
@@ -36,7 +32,6 @@ enum NameSheetKind: Hashable, Identifiable {
 
     var placeholder: String {
         switch self {
-        case .addTag: Words.tagName
         case .saveAsView, .newCollection, .renameCollection: Words.name
         case .addWebAddress: Words.webAddress
         }
@@ -45,7 +40,6 @@ enum NameSheetKind: Hashable, Identifiable {
     /// The words of the main button.
     var mainButton: String {
         switch self {
-        case .addTag: Words.addTag
         case .saveAsView: Words.save
         case .newCollection: Words.create
         case .renameCollection: DesignWords.rename.string

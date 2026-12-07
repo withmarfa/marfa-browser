@@ -17,7 +17,8 @@ struct ItemPage: View {
                     editing: PanelEditing(
                         backend: model.backend, properties: model.propertyEdits,
                         tagsChanged: { [model] in await model.refreshTags() })),
-                besideList: model.isItemBesideList, panelShown: $model.infoPanelShown)
+                besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
+                tagPickerShown: $model.panelTagPickerShown)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -33,6 +34,7 @@ public struct ItemWindowView: View {
     private let backend: any ShellBackend
     @State private var watcher: ItemWatcher
     @State private var panelShown = false
+    @State private var tagPickerShown = false
     @State private var types: TypeNames?
     @State private var notice: String?
     /// The property the panel is changing, kept by the window so a value outlives the page it was typed on.
@@ -64,7 +66,7 @@ public struct ItemWindowView: View {
                     context: ItemPageContext(
                         panes: services.panes, files: backend, reader: backend, types: types, actions: actions,
                         editing: PanelEditing(backend: backend, properties: propertyEdits)),
-                    besideList: false, panelShown: $panelShown
+                    besideList: false, panelShown: $panelShown, tagPickerShown: $tagPickerShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
             } else {

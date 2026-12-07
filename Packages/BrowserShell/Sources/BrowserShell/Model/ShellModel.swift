@@ -92,6 +92,10 @@ public final class ShellModel {
     var commandListShown = false
     /// The small sheet that is open, if one is.
     var nameSheet: NameSheetKind?
+    /// The items the Add Tag sheet's tag picker changes, while it is open.
+    var tagSheet: TagSheetTarget?
+    /// Whether the open item's panel shows its tag picker.
+    var panelTagPickerShown = false
     /// The item the Change Type sheet is open for, if it is.
     var changeTypeTarget: ChangeTypeTarget?
     var confirmation: Confirmation?
@@ -238,6 +242,7 @@ public final class ShellModel {
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
             infoPanelShown = false
+            panelTagPickerShown = false
             if case .search(let text) = place { search(text) } else { cancelSearch() }
             syncHome(place == .home)
             if case .collection(let id) = place {
@@ -252,6 +257,7 @@ public final class ShellModel {
         if watcher?.itemID != openID {
             watcher = openID.map { ItemWatcher(itemID: $0, source: services.listings) }
             infoPanelShown = false
+            panelTagPickerShown = false
         }
     }
 

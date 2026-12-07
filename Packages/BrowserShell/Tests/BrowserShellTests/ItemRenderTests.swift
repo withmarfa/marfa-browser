@@ -263,6 +263,8 @@ private struct ItemPageHarness: View {
     }
 
     var body: some View {
-        ItemPageView(watcher: watcher, context: context, besideList: beside, panelShown: $panel)
+        ItemPageView(
+            watcher: watcher, context: context, besideList: beside, panelShown: $panel, tagPickerShown: .constant(false)
+        )
     }
 }

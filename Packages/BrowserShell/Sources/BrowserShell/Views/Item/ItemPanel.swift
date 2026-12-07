@@ -22,7 +22,8 @@ struct ItemPanelContents: View {
     let editing: PanelEditing?
     /// Reads the item again after a change made here.
     let reload: @MainActor () async -> Void
-    @State private var pickerShown = false
+    /// Whether the tag picker shows, which Add Tag also sets.
+    @Binding var pickerShown: Bool
 
     var body: some View {
         if let choice = placeChoice {

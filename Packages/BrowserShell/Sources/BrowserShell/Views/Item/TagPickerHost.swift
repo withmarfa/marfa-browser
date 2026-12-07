@@ -17,6 +17,17 @@ struct TagPickerHost: View {
     }
 
     var body: some View {
+        TagPickerHostView(model: model)
+            .task { model.update(use: await editing.loadTags(), have: Array(model.have)) }
+    }
+}
+
+/// The tag picker part over its model.
+struct TagPickerHostView: View {
+    let model: TagPickerModel
+
+    var body: some View {
+        @Bindable var model = model
         TagPicker(
             placeholder: Text(verbatim: Words.searchOrAddTag), query: $model.query, rows: model.rows,
             highlighted: model.highlighted, newWords: { Text(verbatim: Words.addAsNewTag($0)) },
@@ -25,6 +36,5 @@ struct TagPickerHost: View {
             onChoose: { row in Task { await model.choose(row) } }, onMove: { model.move($0) },
             onReturn: { Task { await model.returnKey() } }
         )
-        .task { model.update(use: await editing.loadTags(), have: Array(model.have)) }
     }
 }

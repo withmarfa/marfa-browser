@@ -28,16 +28,25 @@ import Testing
             ),
             ("N12-Add-Web-Address", .addWebAddress, "https://www.timeout.com/lisbon"),
             ("N12-Add-Web-Address-Wrong", .addWebAddress, "timeout.com"),
-            ("N12-Add-Tag", .addTag(count: 3), "lisbon"),
         ]
         for (page, kind, text) in sheets {
             try await draw(
                 page, kind: kind, text: text, failure: false, folder: folder, name: name, colorScheme: colorScheme)
         }
         try await drawChangeType(folder: folder, name: name, colorScheme: colorScheme)
-        try await draw(
-            "N12-Add-Tag-Failed", kind: .addTag(count: 3), text: "lisbon", failure: true, folder: folder, name: name,
-            colorScheme: colorScheme)
+        try await drawAddTag(folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// Add Tag for three items, one of which carries a tag, with a few letters typed.
+    private func drawAddTag(folder: URL, name: String, colorScheme: ColorScheme) async throws {
+        let model = TagPickerModel(
+            carriers: ["lisbon-2027": 1], of: 3,
+            use: [TagUse(name: "lisbon-2027", count: 23), TagUse(name: "lisbon", count: 4)], setTag: { _, _ in nil })
+        model.query = "lis"
+        try await render(
+            TagSheetForm(model: model, count: 3, done: {}).clipShape(.rect(cornerRadius: Radius.float))
+                .shadow(color: .black.opacity(0.18), radius: 24, y: 8),
+            page: "N10-Add-Tag", folder: folder, name: name, colorScheme: colorScheme)
     }
 
     /// Change Type with a type that requires a field, which is empty, as the board draws it.
@@ -98,7 +107,7 @@ private struct SheetRenderView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        NameSheetForm(model: model, suggestions: [], focused: $focused)
+        NameSheetForm(model: model, focused: $focused)
             .clipShape(.rect(cornerRadius: Radius.float))
             .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
     }

@@ -1112,17 +1112,6 @@
         }
       }
     },
-    "Tag name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tag name"
-          }
-        }
-      }
-    },
     "Tagged %@." : {
       "extractionState" : "manual",
       "localizations" : {

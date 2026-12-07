@@ -73,7 +73,7 @@ extension ShellModel {
         case .moveToFeed: Task { await apply(.setTier(.feed), to: targets) }
         case .archive: Task { await apply(.archive, to: targets) }
         case .unarchive: Task { await apply(.unarchive, to: targets) }
-        case .addTag: nameSheet = .addTag(count: targets.count)
+        case .addTag: openTagPicker()
         case .moveToBin: requestDelete(targets)
         case .putBack: Task { await apply(.restore, to: targets) }
         case .selectAllItems: selectAll()
@@ -102,21 +102,64 @@ extension ShellModel {
         showNotice(Words.linkCopied)
     }
 
-    /// Adds a tag to the targets, then reads the tags again.
-    ///
-    /// When no item takes the tag, it gives the reason and says nothing else, for the sheet that asked to show. When some
-    /// do, it says so in a notice.
-    @discardableResult
-    func addTag(_ name: String) async -> String? {
-        let tag = NameSheetKind.cleaned(name)
-        guard !tag.isEmpty else { return nil }
+    /// Opens the tag picker: in the open item's panel where the open item is what the command changes, else in a sheet
+    /// for the selected items.
+    func openTagPicker() {
         let ids = targets
+        if let open = navigation.openItemID, ids == [open] {
+            infoPanelShown = true
+            panelTagPickerShown = true
+        } else if !ids.isEmpty {
+            tagSheet = TagSheetTarget(ids: ids)
+        }
+    }
+
+    /// The most items whose tags are read to mark which tags they carry; for more, no tag is marked.
+    static let mostItemsReadForTags = 200
+
+    /// The tag picker for the items of the Add Tag sheet, with the tags each of them carries.
+    func tagPickerModel(for target: TagSheetTarget) async -> TagPickerModel {
+        var carriers: [String: Int] = [:]
+        if target.ids.count <= Self.mostItemsReadForTags {
+            for id in target.ids {
+                guard let detail = try? await backend.detail(of: id, properties: []) else { continue }
+                for tag in Set(detail.tags) { carriers[tag, default: 0] += 1 }
+            }
+        }
+        let ids = target.ids
+        return TagPickerModel(
+            carriers: carriers, of: ids.count, use: tags,
+            setTag: { [weak self] tag, on in
+                guard let self else { return nil }
+                return on ? await self.addTag(tag, to: ids) : await self.removeTag(tag, from: ids)
+            })
+    }
+
+    /// Adds a tag to `ids`, or to the targets, then reads the tags again.
+    ///
+    /// A name Marfa would refuse is not sent. When no item takes the tag, it gives the reason and says nothing else,
+    /// for the picker that asked to show. When some do, it says so in a notice.
+    @discardableResult
+    func addTag(_ name: String, to ids: [String]? = nil) async -> String? {
+        let tag = TagName.cleaned(name)
+        guard !tag.isEmpty else { return nil }
+        if let problem = TagName.problem(with: tag) { return Words.tagProblem(problem) }
+        return await changeTag(.addTag(tag), on: ids ?? targets)
+    }
+
+    /// Takes a tag off `ids`, then reads the tags again.
+    @discardableResult
+    func removeTag(_ name: String, from ids: [String]) async -> String? {
+        await changeTag(.removeTag(name), on: ids)
+    }
+
+    private func changeTag(_ action: ItemAction, on ids: [String]) async -> String? {
         guard !ids.isEmpty else { return Words.nothingSelected }
-        let result = await backend.apply(.addTag(tag), to: ids)
+        let result = await backend.apply(action, to: ids)
         if let first = result.failures.first, result.failures.count == ids.count {
             return Words.failure(first.reason, count: ids.count, of: ids.count)
         }
-        report(result, of: .addTag(tag), on: ids)
+        report(result, of: action, on: ids)
         await refreshTags()
         return nil
     }
@@ -125,7 +168,6 @@ extension ShellModel {
     func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
         let save: @MainActor (String, String) async -> String?
         switch kind {
-        case .addTag: save = { [weak self] text, _ in await self?.addTag(text) }
         case .saveAsView: save = { [weak self] text, key in await self?.saveAsView(titled: text, key: key) }
         case .newCollection: save = { [weak self] text, _ in await self?.createCollection(titled: text) }
         case .renameCollection(let id, _, let version):

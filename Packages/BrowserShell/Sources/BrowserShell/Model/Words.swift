@@ -59,7 +59,6 @@ enum Words {
     // MARK: Selection and actions
     static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
     static var addTag: String { String(localized: "Add Tag", bundle: .module) }
-    static var tagName: String { String(localized: "Tag name", bundle: .module) }
     static var nothingSelected: String { String(localized: "No item is selected.", bundle: .module) }
 
     // MARK: Small sheets

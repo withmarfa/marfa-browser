@@ -125,6 +125,8 @@ final class FakeBackend: ShellBackend {
     var propertiesSet: [(name: String, value: JSONValue?, itemID: String, version: Int64)] = []
     var tagList: [TagUse] = []
     var detail: ItemDetail?
+    /// Details served for particular items, in place of `detail`.
+    var details: [String: ItemDetail] = [:]
     var detailFails = false
     var detailAsked: [(id: String, properties: [String])] = []
     var transcriptID: String?
@@ -324,7 +326,7 @@ final class FakeBackend: ShellBackend {
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail? {
         detailAsked.append((itemID, properties))
         if detailFails { throw FakeFailure() }
-        return detail
+        return details[itemID] ?? detail
     }
 
     func transcriptItem(of recordingID: String) async throws -> String? { transcriptID }

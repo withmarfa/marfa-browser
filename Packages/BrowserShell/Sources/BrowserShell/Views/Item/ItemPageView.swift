@@ -27,6 +27,8 @@ struct ItemPageView: View {
     /// Whether the item sits beside the list, where the item can be closed.
     let besideList: Bool
     @Binding var panelShown: Bool
+    /// Whether the panel shows its tag picker.
+    @Binding var tagPickerShown: Bool
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
     @State private var favourite = FavouriteToggle()
@@ -197,7 +199,7 @@ struct ItemPageView: View {
                 openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
                 reload: { [detail, reader = context.reader] in
                     await detail.reload(from: reader)
-                })
+                }, pickerShown: $tagPickerShown)
         }
     }
 }
