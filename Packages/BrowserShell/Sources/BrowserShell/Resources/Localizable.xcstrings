@@ -188,17 +188,6 @@
         }
       }
     },
-    "Archived" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archived"
-          }
-        }
-      }
-    },
     "Archived." : {
       "extractionState" : "manual",
       "localizations" : {

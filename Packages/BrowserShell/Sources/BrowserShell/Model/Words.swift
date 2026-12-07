@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 
@@ -348,7 +349,7 @@ enum Words {
     static func stateName(_ state: ItemState) -> String {
         switch state {
         case .active: ""
-        case .archived: String(localized: "Archived", bundle: .module)
+        case .archived: DesignWords.archived.string
         case .trashed: String(localized: "In Bin", bundle: .module)
         case .revoked: String(localized: "Revoked", bundle: .module)
         }
