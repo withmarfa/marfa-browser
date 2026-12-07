@@ -261,8 +261,17 @@ public enum Radius {
     public static let field: CGFloat = 7
     /// A list row, a card's preview, advice and a tip.
     public static let row: CGFloat = 8
-    /// The least a sheet's corner takes (it follows the window's corners), a settings group and notices.
+    /// A settings group, notices, and the least a sheet's corner takes.
     public static let surface: CGFloat = 10
     /// The panel and popovers.
     public static let float: CGFloat = 12
+    /// The corner of a macOS 27 window with a toolbar.
+    ///
+    /// Apple publishes no value: the macOS 27.2 SDK (`NSView.cornerConfiguration`) and WWDC26 session 289, "Modernize
+    /// your AppKit app", give none. This is measured from Marfa Browser's windows on Atlas (about 14 to 18 points), and
+    /// is to be confirmed there.
+    public static let windowCorner: CGFloat = 16
+    /// A sheet's corner: the window's less the sheet's inset, so the two curves share a center, and never under
+    /// `surface`. It is the same wherever the sheet sits, so two sheets side by side match.
+    public static let sheet: CGFloat = max(windowCorner - Spacing.sheetInset, surface)
 }
