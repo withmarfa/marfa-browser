@@ -1,16 +1,18 @@
 import AppKit
-import BrowserCore
 
 /// The font families on this Mac that an item's text can be set in, and what a stored choice means when a family is
 /// gone.
-struct FontCatalogue: Hashable, Sendable {
+///
+/// The Editor settings offer these families, and the editor draws an item's text in the one they resolve to, so a
+/// family that is no longer installed falls back in the same way in both.
+public struct FontCatalogue: Hashable, Sendable {
     /// Every family a person can choose for text, by name.
-    let families: [String]
+    public let families: [String]
     /// The families with a fixed-width face, for code.
-    let monospaced: [String]
+    public let monospaced: [String]
 
     /// The families installed now, read once for the life of the app.
-    static let installed: FontCatalogue = {
+    public static let installed: FontCatalogue = {
         let manager = NSFontManager.shared
         let all = manager.availableFontFamilies.filter { !$0.hasPrefix(".") && drawsLatin($0) }
         let fixed = all.filter { family in
@@ -29,7 +31,7 @@ struct FontCatalogue: Hashable, Sendable {
         return CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1) && glyph != 0
     }
 
-    init(families: [String], monospaced: [String]) {
+    public init(families: [String], monospaced: [String]) {
         self.families = families.sorted(by: Self.inOrder)
         self.monospaced = monospaced.sorted(by: Self.inOrder)
     }
@@ -39,18 +41,18 @@ struct FontCatalogue: Hashable, Sendable {
     }
 
     /// The font choices for text: the Mac's own, then each family.
-    var textChoices: [String] { [AppPreferences.systemFont] + families }
+    public var textChoices: [String] { [AppPreferences.systemFont] + families }
 
     /// The font choices for code: SF Mono, then each monospaced family.
-    var codeChoices: [String] { [AppPreferences.systemFont] + monospaced }
+    public var codeChoices: [String] { [AppPreferences.systemFont] + monospaced }
 
     /// The text font to draw: the stored family, or the Mac's own when it is not installed.
-    func textFont(_ stored: String) -> String {
+    public func textFont(_ stored: String) -> String {
         families.contains(stored) ? stored : AppPreferences.systemFont
     }
 
     /// The code font to draw: the stored family, or SF Mono when it is not installed.
-    func codeFont(_ stored: String) -> String {
+    public func codeFont(_ stored: String) -> String {
         monospaced.contains(stored) ? stored : AppPreferences.systemFont
     }
 }
