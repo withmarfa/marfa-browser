@@ -713,6 +713,72 @@
         }
       }
     },
+    "organise.addressInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That is not a web address."
+          }
+        }
+      }
+    },
+    "organise.fieldNotText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is needed for this type, and it cannot be typed here."
+          }
+        }
+      }
+    },
+    "organise.filterGroups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These filters can’t be saved with a tag, because a filter that joins groups with OR can’t hold another condition."
+          }
+        }
+      }
+    },
+    "organise.needsField": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is needed for this type."
+          }
+        }
+      }
+    },
+    "organise.renamedElsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This collection changed somewhere else after you opened Rename, so the new name wasn’t saved. Close the sheet and rename it again."
+          }
+        }
+      }
+    },
+    "organise.typeUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This type is not in your Marfa."
+          }
+        }
+      }
+    },
     "permission.auditRead": {
       "extractionState": "manual",
       "localizations": {

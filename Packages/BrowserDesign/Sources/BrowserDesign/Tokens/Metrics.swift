@@ -27,6 +27,8 @@ public enum Spacing {
     public static let textEdge: CGFloat = step12
     /// How far a sheet sits in from the window's sides and foot, and from the sheet beside it.
     public static let sheetInset: CGFloat = step8
+    /// How far a dialog's words and buttons sit in from its edge, and between its body and its buttons.
+    public static let dialogInset: CGFloat = 20
     /// A page's side margin.
     public static let pageMargin: CGFloat = step24
     /// Between the sections of a page in Your Marfa.
@@ -161,6 +163,8 @@ public enum PartSize {
     public static let filterRow: CGFloat = 40
     /// The status popover.
     public static let statusPopover: CGFloat = 340
+    /// A dialog or a small sheet.
+    public static let dialog: CGFloat = 440
     /// The filter editor.
     public static let filterEditor: CGFloat = 440
     /// The pop-up that says what a condition filters on.

@@ -134,9 +134,10 @@ enum ShellFixtures {
 
     static func item(
         _ id: String, title: String? = nil, body: String? = nil, type: String = "core.note",
-        state: ItemState = .active, tier: Tier? = .library, version: Int64 = 1, tags: [String] = []
+        state: ItemState = .active, tier: Tier? = .library, version: Int64 = 1, tags: [String] = [],
+        extra: JSONObject = [:]
     ) -> Item {
-        var properties: JSONObject = [:]
+        var properties: JSONObject = extra
         if let title { properties["title"] = .string(title) }
         if let body { properties["body"] = .string(body) }
         return Item(
