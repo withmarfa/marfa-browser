@@ -54,7 +54,7 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
 
     private var fill: AnyShapeStyle {
         switch highlight {
-        case .selected: AnyShapeStyle(.accentTint)
+        case .selected: AnyShapeStyle(.selectionFill)
         case .current: AnyShapeStyle(DesignColor.current)
         case .none: AnyShapeStyle(isHovered ? DesignColor.hover : .clear)
         }

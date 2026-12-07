@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Testing
 
@@ -322,5 +323,30 @@ struct RowColumnsTests {
         let rig = Rig(place: .library)
         rig.model.setLayout(rig.model.layout.toggling(.tier).toggling(.type))
         #expect(RowColumns(model: rig.model).shown == [.source, .time])
+    }
+
+    @Test func columnsLeaveByRoomSourceThenTypeThenTier() {
+        let all: [RowColumns.Column] = [.type, .source, .tier, .time]
+        func kept(_ width: CGFloat) -> [RowColumns.Column] { RowColumns.fitting(all, rowWidth: width) }
+        #expect(kept(1200) == all)
+        // The name's 320 plus the icon, the edges, the gaps and the columns: 850 with all four, 676 without Source,
+        // 538 without Type.
+        #expect(kept(850) == all)
+        #expect(kept(849) == [.type, .tier, .time])
+        #expect(kept(676) == [.type, .tier, .time])
+        #expect(kept(675) == [.tier, .time])
+        #expect(kept(538) == [.tier, .time])
+        #expect(kept(537) == [.time])
+        #expect(RowColumns.nameRoom(kept(300), rowWidth: 300) < PartSize.nameMinimum)
+        for width in stride(from: CGFloat(300), through: 1200, by: 25) {
+            let shown = kept(width)
+            #expect(shown.last == .time)
+            #expect(shown.count == 1 || RowColumns.nameRoom(shown, rowWidth: width) >= PartSize.nameMinimum)
+        }
+    }
+
+    @Test func theBinAndCollectionsKeepTheirOwnColumns() {
+        #expect(RowColumns.fitting([.type, .deleted], rowWidth: 400) == [.deleted])
+        #expect(RowColumns.fitting([.count, .time], rowWidth: 300) == [.count, .time])
     }
 }

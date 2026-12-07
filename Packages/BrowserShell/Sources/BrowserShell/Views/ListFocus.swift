@@ -48,3 +48,20 @@ private struct WindowProbe: NSViewRepresentable {
     func makeNSView(context: Context) -> View { view }
     func updateNSView(_ nsView: View, context: Context) {}
 }
+
+/// Makes a card or row that opens on a click reachable with the Tab key (with Full Keyboard Access) and open on Return
+/// or Space, with the system's focus ring.
+struct OpensFromKeyboard: ViewModifier {
+    let isOn: Bool
+    let open: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .focusable(isOn)
+            .onKeyPress(keys: [.return, .space]) { _ in
+                guard isOn else { return .ignored }
+                open()
+                return .handled
+            }
+    }
+}

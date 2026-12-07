@@ -9,6 +9,7 @@ struct GalleryView<Header: View>: View {
     let listing: any ItemListing
     @ViewBuilder let header: Header
     @FocusState private var focused: Bool
+    @Environment(\.appearsActive) private var appearsActive
 
     private var columns: [GridItem] {
         let column = GridItem(.flexible(), spacing: Spacing.pageMargin, alignment: .top)
@@ -44,6 +45,7 @@ struct GalleryView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused)
             .accessibilityLabel(Words.itemList)
+            .environment(\.selectionIsActive, appearsActive && focused)
         }
     }
 }
@@ -133,6 +135,7 @@ struct ShellCard: View {
             model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
         }
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0) }
+        .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
     }
 
     /// Shows the item's own picture on its card when it is a picture, once its file has been read and cut down.

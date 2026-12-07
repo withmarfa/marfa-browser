@@ -19,8 +19,9 @@ public struct TypeTab: Identifiable, Sendable {
 ///
 /// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 13 point
 /// and the quiet gray, 8 after the name on its baseline, with 2 between types. The type shown is gray, in primary
-/// words; the others are quiet. The row never wraps: the screen puts the types that do not fit into `overflow`, which
-/// is the Mac's menu behind More. A type with no items is not shown.
+/// words; the others are quiet. With the keyboard, Tab reaches the row and the left and right arrows move between
+/// types; Return or Space chooses the one that has focus. The row never wraps: the screen puts the types that do not
+/// fit into `overflow`, which is the Mac's menu behind More. A type with no items is not shown.
 public struct TypeTabs<Overflow: View>: View {
     private let tabs: [TypeTab]
     private let selection: Binding<TypeTab.ID>
@@ -50,6 +51,13 @@ public struct TypeTabs<Overflow: View>: View {
         self.overflow = overflow()
     }
 
+    /// The tab an arrow key moves to from `id`, or `nil` at either end of the row.
+    static func neighbour(of id: TypeTab.ID, in ids: [TypeTab.ID], by delta: Int) -> TypeTab.ID? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        let target = index + delta
+        return ids.indices.contains(target) ? ids[target] : nil
+    }
+
     public var body: some View {
         HStack(spacing: Spacing.tight) {
             ForEach(tabs) { tab in
@@ -67,6 +75,14 @@ public struct TypeTabs<Overflow: View>: View {
                 }
                 .buttonStyle(TypeTabStyle(isShown: selection.wrappedValue == tab.id))
                 .accessibilityAddTraits(selection.wrappedValue == tab.id ? .isSelected : [])
+                .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                    let delta = press.key == .rightArrow ? 1 : -1
+                    guard let next = TypeTabs.neighbour(of: tab.id, in: tabs.map(\.id), by: delta) else {
+                        return .handled
+                    }
+                    selection.wrappedValue = next
+                    return .handled
+                }
             }
             if let overflow {
                 IconMenu(.more, moreName) { overflow }

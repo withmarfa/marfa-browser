@@ -151,6 +151,8 @@ public enum PartSize {
     public static let tagPicker: CGFloat = 260
     /// The most the tag picker's rows are tall before they scroll.
     public static let tagPickerRows: CGFloat = 240
+    /// The least width an item's name has in a list row before any column but the time is shown.
+    public static let nameMinimum: CGFloat = 320
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
     /// Home's sidebar.

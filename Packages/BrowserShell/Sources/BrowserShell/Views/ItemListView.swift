@@ -14,9 +14,11 @@ struct ItemListView<Header: View>: View {
     let listing: any ItemListing
     @ViewBuilder let header: Header
     @FocusState private var focused: Bool
+    @Environment(\.appearsActive) private var appearsActive
+    @State private var rowWidth: CGFloat?
 
     var body: some View {
-        let columns = RowColumns(model: model)
+        let columns = RowColumns(model: model, rowWidth: rowWidth)
         ScrollViewReader { proxy in
             ScrollView {
                 PageColumn {
@@ -33,6 +35,9 @@ struct ItemListView<Header: View>: View {
                 }
                 .padding(.bottom, Spacing.step48)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                rowWidth = min($0 - 2 * Spacing.pageMargin, PageWidth.list.rawValue)
+            }
             .focusable()
             .focused($focused)
             .focusedValue(\.shellListHasFocus, true)
@@ -46,6 +51,7 @@ struct ItemListView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused)
             .accessibilityLabel(Words.itemList)
+            .environment(\.selectionIsActive, appearsActive && focused)
         }
     }
 }
@@ -111,7 +117,7 @@ struct RowColumns {
         case time
     }
 
-    let shown: [Column]
+    private(set) var shown: [Column]
     let sort: SortChoice
 
     let showsLabels: Bool
@@ -121,7 +127,10 @@ struct RowColumns {
 
     var isCompact: Bool { shown == [.time] }
 
-    init(model: ShellModel) {
+    /// - Parameters:
+    ///   - model: What the shell shows.
+    ///   - rowWidth: The width of a row, or `nil` before it is known, when every column the place shows is kept.
+    init(model: ShellModel, rowWidth: CGFloat? = nil) {
         sort = model.narrowing.sort
         isGrouped = model.layout.groupsByDay
         now = model.now()
@@ -141,8 +150,26 @@ struct RowColumns {
             }
             shown = chosen + [.time]
         }
+        if let rowWidth, !model.isItemBesideList { shown = Self.fitting(shown, rowWidth: rowWidth) }
         // The Bin always names its columns, because its two dates look alike.
         showsLabels = shown != [.time] && (model.layout.showsColumnLabels || model.place == .bin)
+    }
+
+    /// How much room the name has in a row `rowWidth` wide that shows `columns`.
+    static func nameRoom(_ columns: [Column], rowWidth: CGFloat) -> CGFloat {
+        let gaps = RowSize.list.spacing * CGFloat(1 + columns.count)
+        let fixed = 2 * RowSize.list.edge + PartSize.icon + gaps
+        return rowWidth - fixed - columns.reduce(0) { $0 + width($1) }
+    }
+
+    /// The columns that fit a row `rowWidth` wide: while the name has less than `PartSize.nameMinimum`, Source goes
+    /// first, then Type, then the tier. The time and the Bin's and collections' own columns stay.
+    static func fitting(_ columns: [Column], rowWidth: CGFloat) -> [Column] {
+        var kept = columns
+        for column in [Column.source, .type, .tier] where nameRoom(kept, rowWidth: rowWidth) < PartSize.nameMinimum {
+            kept.removeAll { $0 == column }
+        }
+        return kept
     }
 
     static func width(_ column: Column) -> CGFloat {

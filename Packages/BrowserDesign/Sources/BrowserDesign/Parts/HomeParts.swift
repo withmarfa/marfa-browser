@@ -131,6 +131,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
     private let title: Text
     private let excerpt: Text?
     private let fill: Color?
+    @Environment(\.selectionIsActive) private var selectionIsActive
     private let isSelected: Bool
     private let preview: Preview
     private let icon: Icon
@@ -179,6 +180,10 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    private var selectionStyle: AnyShapeStyle {
+        selectionIsActive ? AnyShapeStyle(.tint) : AnyShapeStyle(DesignColor.textSecondary)
+    }
+
     private var face: some View {
         Color.clear
             .aspectRatio(PartSize.cardRatio, contentMode: .fit)
@@ -203,7 +208,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Radius.row)
                         .inset(by: -Spacing.tight)
-                        .strokeBorder(.tint, lineWidth: Spacing.tight)
+                        .strokeBorder(selectionStyle, lineWidth: Spacing.tight)
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -221,7 +226,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
                     SymbolIcon(.check, size: IconSize.mark)
                         .foregroundStyle(DesignColor.onAccent)
                         .frame(width: PartSize.cardTick, height: PartSize.cardTick)
-                        .background(.tint, in: .circle)
+                        .background(selectionStyle, in: .circle)
                         .padding(Spacing.step8)
                 }
             }
