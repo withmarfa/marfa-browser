@@ -54,7 +54,7 @@ private struct SignOutDialog: ViewModifier {
                 Text(question.message)
             }
             .alert(
-                SignOutPrompt.noticeTitle,
+                prompt.notice?.title ?? "",
                 isPresented: Binding(
                     get: { holds && prompt.question == nil && prompt.notice != nil },
                     set: { if !$0 { prompt.dismissNotice() } }),
@@ -62,7 +62,7 @@ private struct SignOutDialog: ViewModifier {
             ) { _ in
                 Button("OK") {}
             } message: { notice in
-                Text(notice)
+                Text(notice.message)
             }
             .onAppear { prompt.windowAppeared(window) }
             .onChange(of: appearsActive) { _, active in

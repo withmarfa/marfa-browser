@@ -43,6 +43,7 @@ struct ItemPageView: View {
             }
             page(status)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
         // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
         .onChange(of: watcher.itemID) { [edits = context.editing.properties] in Task { await edits.leave() } }

@@ -316,10 +316,24 @@ public enum SignOutResult: Sendable, Hashable {
     /// `kept` is counted in the store once the copy has closed.
     ///
     /// A create the copy set aside whose earlier send reached the Marfa leaves the copy as accepted when discarded, and
-    /// is counted in `discarded` although the Marfa keeps it.
-    case signedOut(kept: Int, discarded: Int)
+    /// is counted in `discarded` although the Marfa keeps it. `reached` names each such item, so the person can be told
+    /// it stays on their Marfa.
+    case signedOut(kept: Int, discarded: Int, reached: [ReachedItem] = [])
     /// Still signed in.
     case stayedSignedIn(StayReason)
+}
+
+/// An item made on this Mac whose create the person chose to discard, though it had already reached the Marfa, so it
+/// is still there.
+public struct ReachedItem: Sendable, Hashable {
+    public let id: String
+    /// The item's title, empty when it has none.
+    public let title: String
+
+    public init(id: String, title: String) {
+        self.id = id
+        self.title = title
+    }
 }
 
 /// Why a sign-out did not happen.
