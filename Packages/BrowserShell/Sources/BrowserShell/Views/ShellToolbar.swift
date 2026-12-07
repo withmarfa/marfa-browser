@@ -3,9 +3,14 @@ import BrowserDesign
 import Marfa
 import SwiftUI
 
-/// The window's bar: back and forward, the four places, then the status, Display, New and Your Marfa.
+/// The window's bar: back and forward and the four places, then one group for each function.
 ///
-/// Search is the window's own field, which the system puts in the bar. Every button is also a menu command.
+/// The groups are the status, Display or the open item's buttons, New, and Your Marfa. A fixed spacer follows each
+/// group, inside the group's own condition, so each group has its own background and a hidden group leaves no gap.
+///
+/// The bar shows no title, because the places and the page already name where the browser is. Search is the window's
+/// own field, which the system puts in the bar. When the bar runs out of room, Display and New fold into its overflow
+/// menu before the places do. Every button is also a menu command.
 struct ShellToolbar: ToolbarContent {
     let model: ShellModel
 
@@ -21,18 +26,33 @@ struct ShellToolbar: ToolbarContent {
         ToolbarItem(placement: .navigation) {
             PlacePicker(model: model)
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            if model.heldChanges.showsButton(status: SyncStatus(model: model), setAside: model.setAside.items.count) {
+        .visibilityPriority(.high)
+        if model.heldChanges.showsButton(status: SyncStatus(model: model), setAside: model.setAside.items.count) {
+            ToolbarItem(placement: .primaryAction) {
                 StatusButton(model: model)
             }
-            if model.navigation.openItemID != nil {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        if model.navigation.openItemID != nil {
+            ToolbarItemGroup(placement: .primaryAction) {
                 ItemShareButtons(model: model)
                 Button(Words.properties, systemImage: Symbol.info.systemName) { model.perform(.toggleInfo) }
                     .help(Words.properties)
-            } else if model.listing != nil || model.place == .home {
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        } else if model.listing != nil || model.place == .home {
+            ToolbarItem(placement: .primaryAction) {
                 DisplayMenu(model: model)
             }
+            .visibilityPriority(.low)
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        ToolbarItem(placement: .primaryAction) {
             NewItemMenu(model: model)
+        }
+        .visibilityPriority(.low)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
             Button {
                 model.go(to: .yourMarfa(.overview))
             } label: {

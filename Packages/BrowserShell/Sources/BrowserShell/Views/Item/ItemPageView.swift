@@ -220,9 +220,13 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .floatingPanel {
-                if isShown, !isFixed {
-                    Panel { panel }
+                ZStack {
+                    if isShown, !isFixed {
+                        Panel { panel }.transition(.motion(from: .trailing))
+                    }
                 }
+                // Only turning the panel on or off moves it; crossing the wide desk's width swaps it at once.
+                .motion(value: isShown)
             }
             .fixedPanel(isPresented: Binding(get: { isShown && isFixed }, set: { if isFixed { isShown = $0 } })) {
                 panel

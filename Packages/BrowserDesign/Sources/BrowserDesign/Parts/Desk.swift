@@ -62,11 +62,12 @@ public struct PageSheet<Content: View>: View {
         content
             .frame(minWidth: width, maxWidth: width ?? .infinity, maxHeight: .infinity)
             .background(DesignColor.sheet)
-            .clipShape(.rect(cornerRadius: Radius.surface))
+            .clipShape(.rect(cornerRadius: Radius.sheet))
             .overlay {
-                RoundedRectangle(cornerRadius: Radius.surface + 1)
-                    .inset(by: -1)
-                    .strokeBorder(DesignColor.line, lineWidth: 1)
+                // The hairline sits just outside the sheet, so its curve is drawn one line further out.
+                RoundedRectangle(cornerRadius: Radius.sheet + Spacing.hairline)
+                    .inset(by: -Spacing.hairline)
+                    .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
                     .allowsHitTesting(false)
             }
     }

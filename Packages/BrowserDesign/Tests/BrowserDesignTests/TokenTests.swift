@@ -35,6 +35,22 @@ import Testing
         #expect(ShadowToken.tip.ringColor(in: .dark) == Color.black.opacity(0.2))
     }
 
+    @Test func aPartMovesEightTowardItsEdge() {
+        #expect(Motion.offset(from: .bottom) == CGSize(width: 0, height: 8))
+        #expect(Motion.offset(from: .top) == CGSize(width: 0, height: -8))
+        #expect(Motion.offset(from: .trailing) == CGSize(width: 8, height: 0))
+    }
+
+    @Test func reduceMotionChangesTheLayoutAtOnce() {
+        #expect(Motion.animation(reduceMotion: true) == nil)
+        #expect(Motion.animation(reduceMotion: false) == Motion.animation)
+    }
+
+    @Test func aSheetsCornerFollowsTheWindowsButNeverFallsUnderASurface() {
+        #expect(Radius.sheet == max(Radius.windowCorner - Spacing.sheetInset, Radius.surface))
+        #expect(Radius.sheet >= Radius.surface)
+    }
+
     private func resolved(_ color: NSColor, in appearance: NSAppearance.Name) -> NSColor? {
         var result: NSColor?
         NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {

@@ -17,15 +17,25 @@ struct ListPage: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .safeAreaBar(edge: .bottom) {
-            if !model.selection.isEmpty, model.listing != nil {
-                ListSelectionBar(model: model)
-                    .padding(.bottom, Spacing.step16)
-                    .frame(maxWidth: .infinity)
+        // The filter row moves the rows under it, whether the filter button or a filter being set shows it.
+        .motion(value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
+        // An inset, not a bar: the selection bar floats, so the rows around it keep no scroll edge effect.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if showsSelectionBar {
+                    ListSelectionBar(model: model)
+                        .padding(.bottom, Spacing.step16)
+                        .frame(maxWidth: .infinity)
+                        .transition(.motion(from: .bottom))
+                }
             }
         }
+        // The selection bar moves the page's inset, so the rows move with it.
+        .motion(value: showsSelectionBar)
         .onChange(of: model.place) { filtersShown = false }
     }
+
+    private var showsSelectionBar: Bool { !model.selection.isEmpty && model.listing != nil }
 }
 
 /// The list, or what stands in its place while it is empty, loading or failed.
@@ -84,16 +94,25 @@ struct ListHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             top
-            if showsFilters { ListFilterRow(model: model) }
+            if showsFilters {
+                ListFilterRow(model: model).transition(.motion(from: .top))
+            }
         }
     }
 
-    private var canFilter: Bool {
-        if case .view = model.place { return false }
-        return model.place != .bin
+    /// Whether the filter row shows: where the place can be filtered, while the button shows it or a filter is set.
+    @MainActor static func showsFilters(model: ShellModel, filtersShown: Bool) -> Bool {
+        canFilter(model.place) && (filtersShown || model.narrowing.hasFilters)
     }
 
-    private var showsFilters: Bool { canFilter && (filtersShown || model.narrowing.hasFilters) }
+    private static func canFilter(_ place: Place) -> Bool {
+        if case .view = place { return false }
+        return place != .bin
+    }
+
+    private var canFilter: Bool { Self.canFilter(model.place) }
+
+    private var showsFilters: Bool { Self.showsFilters(model: model, filtersShown: filtersShown) }
 
     private var count: Text { Text(listing.count, format: .number) }
 
