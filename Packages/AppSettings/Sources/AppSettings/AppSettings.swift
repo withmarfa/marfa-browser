@@ -1,4 +1,6 @@
+import AppKit
 import BrowserCore
+import BrowserDesign
 import ItemLinks
 import SwiftUI
 
@@ -10,73 +12,103 @@ public enum AppSettings {
     public static let commands: [BrowserCommand] = []
 }
 
-/// The settings window, opened with Command-comma.
+/// A pane of the settings window, in the order the sidebar lists them.
 ///
-/// It holds the app's own settings and nothing of a Marfa. Its panes are General, Appearance, Editor and Shortcuts.
-public struct AppSettingsView: View {
-    private enum Pane: CaseIterable, Hashable {
-        case general, appearance, editor, shortcuts
+/// To add a pane, add a case here and its view to ``AppSettingsView/detail``.
+enum SettingsPane: String, CaseIterable, Hashable {
+    case general, appearance, editor, shortcuts
 
-        var title: String {
-            switch self {
-            case .general: Words.general
-            case .appearance: Words.appearance
-            case .editor: Words.editor
-            case .shortcuts: Words.shortcuts
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .general: "gearshape"
-            case .appearance: "paintbrush"
-            case .editor: "textformat"
-            case .shortcuts: "keyboard"
-            }
+    var title: String {
+        switch self {
+        case .general: Words.general
+        case .appearance: Words.appearance
+        case .editor: Words.editor
+        case .shortcuts: Words.shortcuts
         }
     }
 
+    var symbol: Symbol {
+        switch self {
+        case .general: .gear
+        case .appearance: .paintbrush
+        case .editor: .edit
+        case .shortcuts: .keyboard
+        }
+    }
+
+    /// The pane stored under `name`, or General when there is none or the name is not a pane's.
+    init(stored name: String?) {
+        self = name.flatMap(Self.init(rawValue:)) ?? .general
+    }
+}
+
+/// The settings window, opened with Command-comma.
+///
+/// It holds the app's own settings and nothing of a Marfa. Its sidebar is the system's, with no button to hide it, and
+/// the window keeps one size for every pane, so a long pane scrolls. The window reopens on the pane last used.
+public struct AppSettingsView: View {
     @Bindable private var preferences: AppPreferences
     private let shortcuts: ShortcutStore
     @Bindable private var icon: AppIconStore
     private let links: OpenLinksModel
     private let updates: (any UpdateControl)?
-    private let files: FileCacheModel
-    @State private var pane = Pane.general
+    @State private var pane: SettingsPane
 
     /// - Parameters:
     ///   - updates: The updater, or `nil` in a build that has none, which then shows no update controls.
     public init(
         preferences: AppPreferences, shortcuts: ShortcutStore, icon: AppIconStore, links: OpenLinksModel,
-        updates: (any UpdateControl)?, files: FileCacheModel
+        updates: (any UpdateControl)?
     ) {
         self.preferences = preferences
         self.shortcuts = shortcuts
         self.icon = icon
         self.links = links
         self.updates = updates
-        self.files = files
+        _pane = State(initialValue: SettingsPane(stored: preferences.settingsPane))
     }
 
     public var body: some View {
-        NavigationSplitView {
-            List(Pane.allCases, id: \.self, selection: $pane) { pane in
-                Label(pane.title, systemImage: pane.symbol)
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            List(SettingsPane.allCases, id: \.self, selection: $pane) { pane in
+                Label {
+                    Text(pane.title)
+                } icon: {
+                    Image(symbol: pane.symbol)
+                }
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 220)
+            .navigationSplitViewColumnWidth(PartSize.sectionList)
+            .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
                 .navigationTitle(pane.title)
         }
         .frame(width: Metrics.windowWidth, height: Metrics.windowHeight)
+        .background(FixedWindow())
+        .onChange(of: pane) { _, pane in preferences.settingsPane = pane.rawValue }
     }
 
     @ViewBuilder private var detail: some View {
         switch pane {
-        case .general: GeneralPane(preferences: preferences, links: links, updates: updates, files: files)
+        case .general: GeneralPane(preferences: preferences, links: links, updates: updates)
         case .appearance: AppearancePane(preferences: preferences, icon: icon)
         case .editor: EditorPane(preferences: preferences)
         case .shortcuts: ShortcutsPane(store: shortcuts)
+        }
+    }
+}
+
+/// Dims the window's minimise and zoom buttons: the settings window has one size.
+private struct FixedWindow: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Chrome() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Chrome: NSView {
+        override func viewDidMoveToWindow() {
+            guard let window else { return }
+            window.styleMask.remove([.miniaturizable, .resizable])
+            window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
         }
     }
 }
@@ -97,15 +129,6 @@ extension ItemOpening {
         case .fullPane: Words.fullPane
         case .besideList: Words.besideList
         case .ownWindow: Words.newWindow
-        }
-    }
-}
-
-extension FileCacheLimit {
-    var title: String {
-        switch self {
-        case .unlimited: Words.noLimit
-        case .gigabytes(let count): Words.gigabytes(count)
         }
     }
 }

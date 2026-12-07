@@ -145,7 +145,7 @@ Writing section of Apple's Human Interface Guidelines.
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
   `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page shows the floating `Panel`
   below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
-- **What Settings sets:** the `windowTint`, `interfaceStyle` and `typeIconStyle` environment values.
+- **What Settings sets:** the `windowTint`, `interfaceStyle`, `typeIconStyle` and `appAccent` environment values.
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
 `swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the browser

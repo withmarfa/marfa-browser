@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import BrowserDesign
 import SwiftUI
 
 extension CommandShortcut {
@@ -108,7 +109,7 @@ struct ShortcutField: View {
         }
         .buttonStyle(.bordered)
         .tint(isRecording ? Color.accentColor : nil)
-        .frame(width: ControlWidth.popUp)
+        .frame(width: ControlWidth.choice)
         .overlay(alignment: .trailing) {
             if showsClear {
                 Button(action: clear) {

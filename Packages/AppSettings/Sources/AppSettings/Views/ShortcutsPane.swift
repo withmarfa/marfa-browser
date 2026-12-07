@@ -16,9 +16,9 @@ struct ShortcutsPane: View {
     private var store: ShortcutStore { recording.store }
 
     var body: some View {
-        Form {
+        SettingsPage {
             ForEach(store.sections) { section in
-                Section(section.title) {
+                SettingsSection(title: section.title) {
                     ForEach(section.commands) { command in
                         SettingsRow(title: command.title) {
                             ShortcutField(
@@ -33,13 +33,12 @@ struct ShortcutsPane: View {
                     }
                 }
             }
-            Section {
+            SettingsSection {
                 Button(Words.restoreDefaults) { confirmsRestore = true }
                     .disabled(!store.hasChanges)
                     .settingsRow()
             }
         }
-        .formStyle(.grouped)
         .alert(Words.restoreTitle, isPresented: $confirmsRestore) {
             Button(Words.restoreDefaults) { store.restoreDefaults() }
             Button(Words.cancel, role: .cancel) {}

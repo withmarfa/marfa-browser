@@ -31,6 +31,130 @@ public enum FileCacheLimit: Hashable, Sendable {
     }
 }
 
+/// Where a new main window opens.
+public enum StartingPlace: String, Hashable, Sendable, CaseIterable {
+    /// The start page.
+    case home
+    /// The last place a main window showed.
+    case whereYouLeftOff
+    /// Every item.
+    case items
+
+    /// The place a new window opens on.
+    ///
+    /// - Parameter lastPlace: The last place a main window showed, or `nil` when none has been stored yet, which opens
+    ///   on Home.
+    public func place(lastPlace: Place?) -> Place {
+        switch self {
+        case .home: .home
+        case .whereYouLeftOff: lastPlace ?? .home
+        case .items: .allItems
+        }
+    }
+}
+
+/// A color as sRGB components from 0 to 1, for a choice that the settings window keeps and the design draws.
+public struct ColourValue: Hashable, Sendable {
+    public var red: Double
+    public var green: Double
+    public var blue: Double
+
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// The color as the six hexadecimal digits it is stored as.
+    var stored: String {
+        func byte(_ component: Double) -> Int { Int((min(max(component, 0), 1) * 255).rounded()) }
+        return String(format: "%02x%02x%02x", byte(red), byte(green), byte(blue))
+    }
+
+    init?(stored: String) {
+        guard stored.count == 6, let value = UInt32(stored, radix: 16) else { return nil }
+        self.init(
+            red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255)
+    }
+}
+
+/// The window's tint: the Mac's own gray, one of five, or a color of the person's own.
+public enum TintChoice: Hashable, Sendable {
+    case system, sky, navy, sand, sage, rose
+    case custom(ColourValue)
+
+    /// The tints with a name, in the order the settings window shows them.
+    public static let presets: [TintChoice] = [.system, .sky, .navy, .sand, .sage, .rose]
+
+    fileprivate var stored: String {
+        switch self {
+        case .system: "system"
+        case .sky: "sky"
+        case .navy: "navy"
+        case .sand: "sand"
+        case .sage: "sage"
+        case .rose: "rose"
+        case .custom(let value): "custom:\(value.stored)"
+        }
+    }
+
+    fileprivate init?(stored: String) {
+        if let preset = Self.presets.first(where: { $0.stored == stored }) {
+            self = preset
+        } else if stored.hasPrefix("custom:"), let value = ColourValue(stored: String(stored.dropFirst(7))) {
+            self = .custom(value)
+        } else {
+            return nil
+        }
+    }
+}
+
+/// The app's accent color: the Mac's own, one of the Mac's seven, or a color of the person's own.
+public enum AccentChoice: Hashable, Sendable {
+    /// The accent in System Settings.
+    case system
+    case purple, pink, red, orange, yellow, green, graphite
+    case custom(ColourValue)
+
+    /// The accents with a name, in the order the settings window shows them.
+    public static let presets: [AccentChoice] = [.system, .purple, .pink, .red, .orange, .yellow, .green, .graphite]
+
+    fileprivate var stored: String {
+        switch self {
+        case .system: "system"
+        case .purple: "purple"
+        case .pink: "pink"
+        case .red: "red"
+        case .orange: "orange"
+        case .yellow: "yellow"
+        case .green: "green"
+        case .graphite: "graphite"
+        case .custom(let value): "custom:\(value.stored)"
+        }
+    }
+
+    fileprivate init?(stored: String) {
+        if let preset = Self.presets.first(where: { $0.stored == stored }) {
+            self = preset
+        } else if stored.hasPrefix("custom:"), let value = ColourValue(stored: String(stored.dropFirst(7))) {
+            self = .custom(value)
+        } else {
+            return nil
+        }
+    }
+}
+
+/// How the floating parts are drawn: solid or Liquid Glass.
+public enum InterfaceStyleChoice: String, Hashable, Sendable, CaseIterable {
+    case classic, glass
+}
+
+/// Whether a type's icon is drawn in its family's color or in gray.
+public enum TypeIconChoice: String, Hashable, Sendable, CaseIterable {
+    case colour, grey
+}
+
 /// The app's own settings, kept in `UserDefaults`.
 ///
 /// The shell reads them and the settings window writes them.  A setting about a Marfa belongs to that Marfa and is not
@@ -44,12 +168,25 @@ public final class AppPreferences {
         public static let itemOpening = "preferences.itemOpening"
         public static let fileCacheLimit = "preferences.fileCacheLimit"
         public static let showFormattingBar = "preferences.showFormattingBar"
+        public static let startingPlace = "preferences.startingPlace"
+        /// The key of the last place shown in one Marfa, kept per Marfa because a place names that Marfa's own things.
+        public static func lastPlace(_ instanceID: String) -> String { "preferences.lastPlace.\(instanceID)" }
+        public static let settingsPane = "preferences.settingsPane"
+        public static let windowTint = "preferences.windowTint"
+        public static let accent = "preferences.accent"
+        public static let interfaceStyle = "preferences.interfaceStyle"
+        public static let typeIconStyle = "preferences.typeIconStyle"
     }
 
     public static let defaultTheme = AppTheme.system
     public static let defaultItemOpening = ItemOpening.fullPane
     public static let defaultFileCacheLimit = FileCacheLimit.gigabytes(5)
     public static let defaultShowFormattingBar = true
+    public static let defaultStartingPlace = StartingPlace.home
+    public static let defaultWindowTint = TintChoice.sky
+    public static let defaultAccent = AccentChoice.system
+    public static let defaultInterfaceStyle = InterfaceStyleChoice.classic
+    public static let defaultTypeIconStyle = TypeIconChoice.colour
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -63,6 +200,19 @@ public final class AppPreferences {
             ? FileCacheLimit(stored: defaults.integer(forKey: Key.fileCacheLimit)) : Self.defaultFileCacheLimit
         showsFormattingBar =
             defaults.object(forKey: Key.showFormattingBar) as? Bool ?? Self.defaultShowFormattingBar
+        startingPlace =
+            defaults.string(forKey: Key.startingPlace).flatMap(StartingPlace.init(rawValue:))
+            ?? Self.defaultStartingPlace
+        settingsPane = defaults.string(forKey: Key.settingsPane)
+        windowTint =
+            defaults.string(forKey: Key.windowTint).flatMap(TintChoice.init(stored:)) ?? Self.defaultWindowTint
+        accent = defaults.string(forKey: Key.accent).flatMap(AccentChoice.init(stored:)) ?? Self.defaultAccent
+        interfaceStyle =
+            defaults.string(forKey: Key.interfaceStyle).flatMap(InterfaceStyleChoice.init(rawValue:))
+            ?? Self.defaultInterfaceStyle
+        typeIconStyle =
+            defaults.string(forKey: Key.typeIconStyle).flatMap(TypeIconChoice.init(rawValue:))
+            ?? Self.defaultTypeIconStyle
     }
 
     public var theme: AppTheme {
@@ -81,5 +231,47 @@ public final class AppPreferences {
     /// Whether the editor shows its formatting bar under the text of an item.
     public var showsFormattingBar: Bool {
         didSet { defaults.set(showsFormattingBar, forKey: Key.showFormattingBar) }
+    }
+
+    /// Where a new main window opens.
+    public var startingPlace: StartingPlace {
+        didSet { defaults.set(startingPlace.rawValue, forKey: Key.startingPlace) }
+    }
+
+    /// The last place a window showed in a Marfa, which Where You Left Off opens on, or `nil` before one is kept.
+    ///
+    /// A tag, a collection, a view or a type belongs to one Marfa, so each Marfa keeps its own.
+    public func lastPlace(in instanceID: String) -> Place? {
+        defaults.data(forKey: Key.lastPlace(instanceID)).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
+    }
+
+    public func setLastPlace(_ place: Place?, in instanceID: String) {
+        defaults.set(place.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.lastPlace(instanceID))
+    }
+
+    /// The pane the settings window was last on, by the name its package gives it, or `nil` before one is stored.
+    public var settingsPane: String? {
+        didSet { defaults.set(settingsPane, forKey: Key.settingsPane) }
+    }
+
+    public var windowTint: TintChoice {
+        didSet { defaults.set(windowTint.stored, forKey: Key.windowTint) }
+    }
+
+    public var accent: AccentChoice {
+        didSet { defaults.set(accent.stored, forKey: Key.accent) }
+    }
+
+    public var interfaceStyle: InterfaceStyleChoice {
+        didSet { defaults.set(interfaceStyle.rawValue, forKey: Key.interfaceStyle) }
+    }
+
+    public var typeIconStyle: TypeIconChoice {
+        didSet { defaults.set(typeIconStyle.rawValue, forKey: Key.typeIconStyle) }
+    }
+
+    /// The place a new main window of a Marfa opens on, from the person's choice.
+    public func startPlace(in instanceID: String) -> Place {
+        startingPlace.place(lastPlace: lastPlace(in: instanceID))
     }
 }

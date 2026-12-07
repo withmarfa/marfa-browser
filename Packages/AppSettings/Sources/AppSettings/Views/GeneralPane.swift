@@ -1,19 +1,20 @@
 import BrowserCore
+import BrowserDesign
 import ItemLinks
 import SwiftUI
 
+/// The app's version and updates, and how it opens.
 struct GeneralPane: View {
     @Bindable var preferences: AppPreferences
     let links: OpenLinksModel
     let updates: (any UpdateControl)?
-    let files: FileCacheModel
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage {
+            SettingsSection {
                 SettingsRow(title: AppVersion.line(), note: updates?.availableVersion.map { Words.versionReady($0) }) {
                     if let updates {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Spacing.step8) {
                             Button(Words.checkForUpdates) { updates.checkForUpdates() }
                                 .disabled(!updates.canCheckForUpdates)
                             if updates.availableVersion != nil {
@@ -25,68 +26,28 @@ struct GeneralPane: View {
                     }
                 }
                 if let updates {
-                    Toggle(
-                        Words.updateAutomatically,
-                        isOn: Binding {
-                            updates.checksAutomatically
-                        } set: {
-                            updates.checksAutomatically = $0
-                        }
-                    )
-                    .settingsRow()
-                    Toggle(
-                        isOn: Binding {
-                            updates.betaVersions
-                        } set: {
-                            updates.betaVersions = $0
-                        }
-                    ) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Words.betaVersions)
-                            Text(Words.betaVersionsNote).font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                    .settingsRow()
+                    SettingsToggleRow(title: Words.updateAutomatically, isOn: checksAutomatically(updates))
+                    SettingsToggleRow(
+                        title: Words.betaVersions, note: Words.betaVersionsNote, isOn: betaVersions(updates))
                 }
             }
-            Section(Words.opening) {
-                SettingsRow(title: Words.openAnItem) {
-                    Picker(Words.openAnItem, selection: $preferences.itemOpening) {
-                        ForEach(ItemOpening.choices, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: ControlWidth.popUp)
-                }
+            SettingsSection(title: Words.opening) {
+                SettingsPopUpRow(
+                    title: Words.startWith, selection: $preferences.startingPlace, choices: StartingPlace.allCases,
+                    name: \.title)
+                SettingsPopUpRow(
+                    title: Words.openAnItem, selection: $preferences.itemOpening, choices: ItemOpening.choices,
+                    name: \.title)
                 OpenLinksRow(model: links)
             }
-            Section(Words.storage) {
-                SettingsRow(
-                    title: Words.openedFiles,
-                    note: files.problem ?? (files.isAvailable ? Words.openedFilesNote : Words.openedFilesClosed),
-                    isError: files.problem != nil
-                ) {
-                    HStack(spacing: 8) {
-                        if let held = files.heldText { Text(held).foregroundStyle(.secondary) }
-                        Button(Words.clear) { Task { await files.clear() } }
-                            .disabled(!files.isAvailable || files.isBusy)
-                    }
-                }
-                SettingsRow(title: Words.keepUpTo) {
-                    Picker(Words.keepUpTo, selection: $preferences.fileCacheLimit) {
-                        ForEach(FileCacheLimit.choices, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: ControlWidth.popUp)
-                }
-            }
         }
-        .formStyle(.grouped)
-        .task { await files.refresh() }
-        // The app gives the open Marfa each new limit, which trims the cache, so this reads the size it leaves.
-        .onChange(of: preferences.fileCacheLimit) {
-            Task { await files.refresh() }
-        }
+    }
+
+    private func checksAutomatically(_ updates: any UpdateControl) -> Binding<Bool> {
+        Binding(get: { updates.checksAutomatically }, set: { updates.checksAutomatically = $0 })
+    }
+
+    private func betaVersions(_ updates: any UpdateControl) -> Binding<Bool> {
+        Binding(get: { updates.betaVersions }, set: { updates.betaVersions = $0 })
     }
 }

@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Testing
 
@@ -8,8 +9,30 @@ struct AppSettingsTests {
     @Test func everyChoiceHasWordsToShow() {
         #expect(AppTheme.allCases.allSatisfy { !$0.title.isEmpty })
         #expect(ItemOpening.choices.allSatisfy { !$0.title.isEmpty })
-        #expect(FileCacheLimit.choices.allSatisfy { !$0.title.isEmpty })
         #expect(AppIconChoice.allCases.allSatisfy { !$0.title.isEmpty })
+    }
+
+    @Test func everyAppearanceChoiceHasWordsAndAMeaningForTheDesign() {
+        #expect(TintChoice.presets.allSatisfy { !$0.name.isEmpty && !$0.summary.isEmpty })
+        #expect(AccentChoice.presets.allSatisfy { !$0.name.isEmpty })
+        #expect(InterfaceStyleChoice.allCases.allSatisfy { !$0.title.isEmpty })
+        #expect(TypeIconChoice.allCases.allSatisfy { !$0.title.isEmpty })
+        #expect(StartingPlace.allCases.allSatisfy { !$0.title.isEmpty })
+        #expect(TintChoice.presets.map(\.windowTint) == WindowTint.presets)
+        #expect(AccentChoice.system.color == nil)
+        #expect(AccentChoice.orange.color != nil)
+    }
+
+    @Test func aCustomColourReachesTheDesignUnchanged() {
+        let value = ColourValue(red: 0.25, green: 0.5, blue: 0.75)
+        #expect(TintChoice.custom(value).windowTint == .custom(.init(red: 0.25, green: 0.5, blue: 0.75)))
+    }
+
+    @Test func theSettingsReopenOnTheLastPaneAndFallBackToGeneral() {
+        #expect(SettingsPane(stored: "appearance") == .appearance)
+        #expect(SettingsPane(stored: nil) == .general)
+        #expect(SettingsPane(stored: "retired") == .general)
+        #expect(SettingsPane.allCases.allSatisfy { SettingsPane(stored: $0.rawValue) == $0 })
     }
 
     @Test func theVersionLineNamesTheAppAndItsVersion() {

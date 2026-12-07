@@ -9,6 +9,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../BrowserCore"),
+        .package(path: "../BrowserDesign"),
         .package(path: "../ItemLinks"),
     ],
     targets: [
@@ -16,6 +17,7 @@ let package = Package(
             name: "AppSettings",
             dependencies: [
                 .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "BrowserDesign", package: "BrowserDesign"),
                 .product(name: "ItemLinks", package: "ItemLinks"),
             ],
             resources: [.process("Resources")],
@@ -30,6 +32,7 @@ let package = Package(
             name: "AppSettingsTests",
             dependencies: [
                 "AppSettings", .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "BrowserDesign", package: "BrowserDesign"),
                 .product(name: "ItemLinks", package: "ItemLinks"),
             ],
             swiftSettings: [

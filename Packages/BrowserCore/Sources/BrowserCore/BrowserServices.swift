@@ -58,6 +58,14 @@ public final class NavigationHub {
         openItemID = nil
     }
 
+    /// Sets the place a window opens on, as no step of history, so a fresh window has nothing to go back to.
+    ///
+    /// It acts only on a hub that has not moved.
+    public func begin(at place: Place) {
+        guard !canGoBack, !canGoForward, openItemID == nil, openRequest == nil else { return }
+        self.place = place
+    }
+
     /// Shows an item in the page of the current place, or the list again with `nil`, as one step of the history.
     public func show(item itemID: String?) {
         guard itemID != openItemID else { return }

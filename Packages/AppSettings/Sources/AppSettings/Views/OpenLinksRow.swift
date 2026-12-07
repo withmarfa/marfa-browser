@@ -11,20 +11,12 @@ struct OpenLinksRow: View {
 
     var body: some View {
         SettingsRow(title: Words.openLinksIn, note: note, isError: model.refusal != nil) {
-            Picker(Words.openLinksIn, selection: selection) {
+            SettingsPopUp(title: Words.openLinksIn, selection: selection) {
                 if model.apps.isEmpty { Text(Words.noApp).tag(URL?.none) }
                 ForEach(model.apps) { app in
-                    Label {
-                        Text(app.title)
-                    } icon: {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path(percentEncoded: false)))
-                    }
-                    .tag(URL?.some(app.url))
+                    Text(app.title).tag(URL?.some(app.url))
                 }
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(width: ControlWidth.popUp)
             .disabled(model.isChanging || model.apps.isEmpty)
         }
         .onAppear { model.refresh() }

@@ -15,7 +15,7 @@ struct AppMain: App {
     var body: some Scene {
         WindowGroup {
             ContentView(root: root)
-                .preferredColorScheme(root.preferences.theme.colorScheme)
+                .appearance(of: root.preferences)
                 .onAppear {
                     delegate.unsavedText = root.unsavedText
                     delegate.signOuts = root.signOuts
@@ -42,7 +42,7 @@ struct AppMain: App {
                 ItemWindowView(
                     value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
                 )
-                .preferredColorScheme(root.preferences.theme.colorScheme)
+                .appearance(of: root.preferences)
             } else {
                 ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
             }
@@ -50,20 +50,9 @@ struct AppMain: App {
         Settings {
             AppSettingsView(
                 preferences: root.preferences, shortcuts: root.shortcuts, icon: root.appIcon, links: root.openLinks,
-                updates: root.updater, files: root.fileCache
+                updates: root.updater
             )
-            .preferredColorScheme(root.preferences.theme.colorScheme)
-        }
-    }
-}
-
-extension AppTheme {
-    /// The color scheme this theme forces, or `nil` to follow the system.
-    fileprivate var colorScheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
+            .appearance(of: root.preferences)
         }
     }
 }

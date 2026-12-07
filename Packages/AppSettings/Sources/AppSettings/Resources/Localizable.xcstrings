@@ -1,17 +1,6 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
-    "%lld GB" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld GB"
-          }
-        }
-      }
-    },
     "%@ already uses %@. If you replace it, %@ has no shortcut." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -111,17 +100,6 @@
         }
       }
     },
-    "Changes the icon in the Dock while Marfa Browser is open." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes the icon in the Dock while Marfa Browser is open."
-          }
-        }
-      }
-    },
     "Check for Updates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -133,13 +111,13 @@
         }
       }
     },
-    "Clear" : {
+    "Choose a colour of your own" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clear"
+            "value" : "Choose a colour of your own"
           }
         }
       }
@@ -298,24 +276,46 @@
         }
       }
     },
-    "Keep up to" : {
+    "Graphite" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep up to"
+            "value" : "Graphite"
           }
         }
       }
     },
-    "Kept on this Mac, so they open again at once." : {
+    "Green" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept on this Mac, so they open again at once."
+            "value" : "Green"
+          }
+        }
+      }
+    },
+    "Grey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grey"
+          }
+        }
+      }
+    },
+    "In the Dock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the Dock"
           }
         }
       }
@@ -386,17 +386,6 @@
         }
       }
     },
-    "No Limit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Limit"
-          }
-        }
-      }
-    },
     "No app on this Mac opens Marfa links yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -452,17 +441,6 @@
         }
       }
     },
-    "Open a Marfa to see its opened files." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open a Marfa to see its opened files."
-          }
-        }
-      }
-    },
     "Open an item" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -470,17 +448,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open an item"
-          }
-        }
-      }
-    },
-    "Opened files" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opened files"
           }
         }
       }
@@ -496,6 +463,17 @@
         }
       }
     },
+    "Orange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        }
+      }
+    },
     "Other" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -507,6 +485,28 @@
         }
       }
     },
+    "Pink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pink"
+          }
+        }
+      }
+    },
+    "Purple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purple"
+          }
+        }
+      }
+    },
     "Record Shortcut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -514,6 +514,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Record Shortcut"
+          }
+        }
+      }
+    },
+    "Red" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red"
           }
         }
       }
@@ -617,13 +628,24 @@
         }
       }
     },
-    "Storage" : {
+    "Start with" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Storage"
+            "value" : "Start with"
+          }
+        }
+      }
+    },
+    "System: the Mac’s own grey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System: the Mac’s own grey"
           }
         }
       }
@@ -635,6 +657,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Mac uses %@ to %@. Choose another shortcut."
+          }
+        }
+      }
+    },
+    "The Mac’s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac’s"
           }
         }
       }
@@ -668,6 +701,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Theme"
+          }
+        }
+      }
+    },
+    "Type icons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type icons"
           }
         }
       }
@@ -723,6 +767,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View"
+          }
+        }
+      }
+    },
+    "Where You Left Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where You Left Off"
           }
         }
       }
@@ -877,6 +932,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "undo"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow"
+          }
+        }
+      }
+    },
+    "Your own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own"
           }
         }
       }

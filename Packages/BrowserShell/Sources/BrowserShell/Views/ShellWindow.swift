@@ -42,6 +42,7 @@ struct ShellWindow: View {
             model.search(text)
         }
         .onChange(of: model.place) { _, place in
+            model.rememberPlace()
             if case .search(let text) = place {
                 if text != searchText, !text.isEmpty { searchText = text }
             } else {
@@ -73,6 +74,7 @@ struct ShellWindow: View {
             Task { await model.addFiles(files) }
             return true
         }
+        .task { await model.openStartPlace() }
         .task { await model.loadCatalog() }
         .task { model.sync() }
         .task { await model.keepSidebarCounts() }

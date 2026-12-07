@@ -1,5 +1,8 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
+
+typealias DesignWords = BrowserDesign.Words
 
 /// Every word the settings window shows, in one place so the String Catalog and the code stay in step.
 enum Words {
@@ -67,23 +70,28 @@ enum Words {
     static var noLinkApps: String { String(localized: "No app on this Mac opens Marfa links yet.", bundle: .module) }
     static var noApp: String { String(localized: "None", bundle: .module) }
     static var couldNotChange: String { String(localized: "Couldn’t change it.", bundle: .module) }
-    static var storage: String { String(localized: "Storage", bundle: .module) }
-    static var openedFiles: String { String(localized: "Opened files", bundle: .module) }
-    static var openedFilesNote: String {
-        String(localized: "Kept on this Mac, so they open again at once.", bundle: .module)
-    }
-    static var openedFilesClosed: String { String(localized: "Open a Marfa to see its opened files.", bundle: .module) }
-    static var clear: String { String(localized: "Clear", bundle: .module) }
-    static var keepUpTo: String { String(localized: "Keep up to", bundle: .module) }
     static var theme: String { String(localized: "Theme", bundle: .module) }
     static var colourScheme: String { String(localized: "Colour scheme", bundle: .module) }
     static var themeAuto: String { String(localized: "Auto", bundle: .module) }
     static var themeLight: String { String(localized: "Light", bundle: .module) }
     static var themeDark: String { String(localized: "Dark", bundle: .module) }
     static var appIcon: String { String(localized: "App icon", bundle: .module) }
-    static var appIconNote: String {
-        String(localized: "Changes the icon in the Dock while Marfa Browser is open.", bundle: .module)
-    }
+    static var startWith: String { String(localized: "Start with", bundle: .module) }
+    static var whereYouLeftOff: String { String(localized: "Where You Left Off", bundle: .module) }
+    static var typeIcons: String { String(localized: "Type icons", bundle: .module) }
+    static var iconsGrey: String { String(localized: "Grey", bundle: .module) }
+    static var accentSystem: String { String(localized: "The Mac’s", bundle: .module) }
+    static var accentPurple: String { String(localized: "Purple", bundle: .module) }
+    static var accentPink: String { String(localized: "Pink", bundle: .module) }
+    static var accentRed: String { String(localized: "Red", bundle: .module) }
+    static var accentOrange: String { String(localized: "Orange", bundle: .module) }
+    static var accentYellow: String { String(localized: "Yellow", bundle: .module) }
+    static var accentGreen: String { String(localized: "Green", bundle: .module) }
+    static var accentGraphite: String { String(localized: "Graphite", bundle: .module) }
+    static var yourOwnColour: String { String(localized: "Your own", bundle: .module) }
+    static var chooseYourOwn: String { String(localized: "Choose a colour of your own", bundle: .module) }
+    static var inTheDock: String { String(localized: "In the Dock", bundle: .module) }
+    static var tintSystemTip: String { String(localized: "System: the Mac’s own grey", bundle: .module) }
     static var formatting: String { String(localized: "Formatting", bundle: .module) }
     static var showFormattingBar: String { String(localized: "Show the formatting bar", bundle: .module) }
     static var showFormattingBarNote: String {
@@ -92,7 +100,6 @@ enum Words {
     static var besideList: String { String(localized: "Beside the List", bundle: .module) }
     static var fullPane: String { String(localized: "Full Pane", bundle: .module) }
     static var newWindow: String { String(localized: "New Window", bundle: .module) }
-    static var noLimit: String { String(localized: "No Limit", bundle: .module) }
 
     static func versionReady(_ version: String) -> String {
         String(localized: "Version \(version) is ready to install.", bundle: .module)
@@ -110,9 +117,6 @@ enum Words {
     }
     static func changeRefused(keeping kept: String) -> String {
         String(localized: "Couldn’t change it. Links still open in \(kept).", bundle: .module)
-    }
-    static func gigabytes(_ count: Int) -> String {
-        String(localized: "\(count) GB", bundle: .module)
     }
 
     static func menuTitle(_ menu: MenuName) -> String {
