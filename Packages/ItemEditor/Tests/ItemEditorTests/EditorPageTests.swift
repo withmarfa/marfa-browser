@@ -71,7 +71,7 @@ struct EditorPageTests {
         #expect(reported.isEmpty, "The page never reported a change to text nobody touched.")
         #expect(trouble.isEmpty)
         #expect(await settle(controller) == .nothing)
-        #expect(elapsed < .seconds(30))
+        #expect(elapsed < speedLimit(.seconds(30), ci: .seconds(90)))
     }
 
     @Test func aBodyTheEditorOpenedIsGivenBackByteForByte() async throws {

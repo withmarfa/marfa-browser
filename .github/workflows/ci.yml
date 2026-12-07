@@ -165,6 +165,9 @@ jobs:
       # but the compiler prints a few diagnostics as plain warnings under that setting, so the next step reads the log.
       - name: Build Debug and run the tests
         id: build
+        # xcodebuild passes a TEST_RUNNER_ variable to the tests without its prefix: the speed guards read `CI`.
+        env:
+          TEST_RUNNER_CI: "true"
         run: |
           set -o pipefail
           xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \

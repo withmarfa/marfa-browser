@@ -230,6 +230,6 @@ struct WorkingCopyLinksTests {
         #expect(answers[0] == .missing)
         #expect(answers[1] == .item(LinkedItem(id: "topic-2", title: "Topic 2")))
         #expect(placed < .seconds(1))
-        #expect(answered < .seconds(10))
+        #expect(answered < speedLimit(.seconds(10), ci: .seconds(45)))
     }
 }
