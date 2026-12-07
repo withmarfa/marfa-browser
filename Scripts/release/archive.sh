@@ -25,7 +25,8 @@ case "$mode" in
       "OTHER_CODE_SIGN_FLAGS=--keychain $SIGNING_KEYCHAIN --timestamp" ENABLE_HARDENED_RUNTIME=YES
     )
     if [ -n "${PROVISIONING_PROFILE_NAME:-}" ]; then
-      signing+=("PROVISIONING_PROFILE_SPECIFIER=$PROVISIONING_PROFILE_NAME")
+      # Only the app target reads this (Config/Distribution/DeveloperID.xcconfig): a package target refuses a profile.
+      signing+=("RELEASE_PROVISIONING_PROFILE=$PROVISIONING_PROFILE_NAME")
     fi
     ;;
   adhoc)
