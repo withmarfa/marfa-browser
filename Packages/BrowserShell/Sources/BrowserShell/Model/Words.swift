@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 
@@ -36,7 +37,6 @@ enum Words {
     static var date: String { String(localized: "Date", bundle: .module) }
     static var newestFirst: String { String(localized: "Newest first", bundle: .module) }
     static var oldestFirst: String { String(localized: "Oldest first", bundle: .module) }
-    static var showArchived: String { String(localized: "Show archived items", bundle: .module) }
     static var newItem: String { String(localized: "New Item", bundle: .module) }
     static var commandList: String { String(localized: "Command List", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
@@ -438,7 +438,7 @@ enum Words {
     static func stateName(_ state: ItemState) -> String {
         switch state {
         case .active: ""
-        case .archived: String(localized: "Archived", bundle: .module)
+        case .archived: DesignWords.archived.string
         case .trashed: String(localized: "In Bin", bundle: .module)
         case .revoked: String(localized: "Revoked", bundle: .module)
         }

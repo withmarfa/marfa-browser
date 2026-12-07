@@ -326,7 +326,13 @@ struct DisplayMenu: View {
                 Toggle(isOn: layout(\.groupsByDay)) { Label(DesignWords.groupByDay, symbol: .recent) }
             }
             if choices.showsArchived {
-                Toggle(isOn: archived) { Label(DesignWords.showArchived, symbol: .archive) }
+                Picker(selection: archived) {
+                    Text(DesignWords.archivedHide).tag(ArchivedItems.hide)
+                    Text(DesignWords.archivedShow).tag(ArchivedItems.show)
+                    Text(DesignWords.archivedOnly).tag(ArchivedItems.only)
+                } label: {
+                    Label(DesignWords.archivedItems, symbol: .archive)
+                }
             }
         } label: {
             Label(DesignWords.display, symbol: .display)
@@ -351,12 +357,12 @@ struct DisplayMenu: View {
             })
     }
 
-    private var archived: Binding<Bool> {
+    private var archived: Binding<ArchivedItems> {
         Binding(
-            get: { model.narrowing.showArchived },
+            get: { model.narrowing.archived },
             set: {
                 var changed = model.narrowing
-                changed.showArchived = $0
+                changed.archived = $0
                 model.setNarrowing(changed)
             })
     }

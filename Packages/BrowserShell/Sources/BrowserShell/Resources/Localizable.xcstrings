@@ -199,17 +199,6 @@
         }
       }
     },
-    "Archived" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archived"
-          }
-        }
-      }
-    },
     "Archived." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1053,17 +1042,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show Properties"
-          }
-        }
-      }
-    },
-    "Show archived items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show archived items"
           }
         }
       }

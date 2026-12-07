@@ -3,11 +3,13 @@ import SwiftUI
 /// An item's own bar, 48 high at the top of its page: what it is at the left and its own commands at the right.
 ///
 /// It is 12 in at each side. At the left are the type's icon and, 8 after it, the type's name in the quiet gray; a
-/// file shows its file name instead, cut with an ellipsis before the buttons, which never move. At the right, 4
+/// file shows its file name instead, cut with an ellipsis before the buttons, which never move. An archived item has
+/// Archived after its type, as a ``TierLabel`` in an outline, 8 after the name. At the right, 4
 /// apart, are Favourite (a star, filled and gold for a favourite), More (the Mac's menu), Show or Hide Panel, and,
 /// when the item is open beside the list, Close. The bar has no title, because the title is on the page.
 public struct ItemBar<Lead: View, MoreMenu: View>: View {
     private let name: Text
+    private let isArchived: Bool
     private let isFavourite: Bool
     private let panelIsShown: Bool
     private let onFavourite: (@MainActor () -> Void)?
@@ -20,6 +22,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     ///
     /// - Parameters:
     ///   - name: The type's name, or a file's name. An item with no type's name takes ``Words/file``.
+    ///   - archived: Whether the item is archived, which shows Archived as a tier after the type.
     ///   - isFavourite: Whether the item is a favourite.
     ///   - panelIsShown: Whether the panel is shown.
     ///   - onFavourite: Adds the item to the favourites, or removes it. With `nil`, there is no star, for a page
@@ -29,11 +32,13 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     ///   - lead: The type's icon, 16 square.
     ///   - menu: The items of the More menu.
     public init(
-        name: Text, isFavourite: Bool, panelIsShown: Bool, onFavourite: (@MainActor () -> Void)?,
-        onPanel: @escaping @MainActor () -> Void, onClose: (@MainActor () -> Void)? = nil,
+        name: Text, archived: Bool = false, isFavourite: Bool, panelIsShown: Bool,
+        onFavourite: (@MainActor () -> Void)?, onPanel: @escaping @MainActor () -> Void,
+        onClose: (@MainActor () -> Void)? = nil,
         @ViewBuilder lead: () -> Lead, @ViewBuilder menu: () -> MoreMenu
     ) {
         self.name = name
+        self.isArchived = archived
         self.isFavourite = isFavourite
         self.panelIsShown = panelIsShown
         self.onFavourite = onFavourite
@@ -51,6 +56,9 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .foregroundStyle(DesignColor.textSecondary)
+                if isArchived {
+                    TierLabel(Text(Words.archived), style: .outline).fixedSize()
+                }
             }
             Spacer(minLength: Spacing.step8)
             if let onFavourite {
@@ -77,6 +85,7 @@ struct ItemBarGallery: View {
             bar(name: Text(verbatim: "Note"), isFavourite: false, panelIsShown: false, onClose: nil)
             bar(name: Text(verbatim: "Bookmark"), isFavourite: true, panelIsShown: true, onClose: nothing)
             bar(name: Text(Words.file), isFavourite: false, panelIsShown: true, onClose: nothing)
+            bar(name: Text(verbatim: "Note"), archived: true, isFavourite: false, panelIsShown: false, onClose: nil)
             bar(
                 name: Text(verbatim: "Sintra by train, the long way round with every stop written down.pdf"),
                 isFavourite: false, panelIsShown: false, onClose: nothing
@@ -88,11 +97,12 @@ struct ItemBarGallery: View {
         .background(DesignColor.sheet)
     }
 
-    private func bar(name: Text, isFavourite: Bool, panelIsShown: Bool, onClose: (@MainActor () -> Void)?)
-        -> some View
-    {
+    private func bar(
+        name: Text, archived: Bool = false, isFavourite: Bool, panelIsShown: Bool, onClose: (@MainActor () -> Void)?
+    ) -> some View {
         ItemBar(
-            name: name, isFavourite: isFavourite, panelIsShown: panelIsShown, onFavourite: nothing, onPanel: nothing,
+            name: name, archived: archived, isFavourite: isFavourite, panelIsShown: panelIsShown, onFavourite: nothing,
+            onPanel: nothing,
             onClose: onClose
         ) {
             TypeIcon("lucide:sticky-note", family: .gold)
