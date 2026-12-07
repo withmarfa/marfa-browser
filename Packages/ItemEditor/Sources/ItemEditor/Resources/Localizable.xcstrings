@@ -408,6 +408,17 @@
         }
       }
     },
+    "Some Text Isn’t Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Text Isn’t Saved"
+          }
+        }
+      }
+    },
     "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.": {
       "extractionState": "manual",
       "localizations": {
