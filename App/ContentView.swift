@@ -1,3 +1,4 @@
+import AppKit
 import AuthenticationServices
 import BrowserShell
 import Marfa
@@ -28,7 +29,8 @@ struct ContentView: View {
 
 /// Shows the question a sign-out waits on, and why a sign-out did not happen, when this window holds them.
 ///
-/// Closing the window that holds the question answers it as Cancel does.
+/// Closing the window that holds the question answers it as Cancel does. SwiftUI keeps the Settings window's view
+/// when the window closes, so the close is read from the window itself as well as from `onDisappear`.
 struct SignOutDialog: ViewModifier {
     let prompt: SignOutPrompt
     @State private var window = UUID()
@@ -72,6 +74,33 @@ struct SignOutDialog: ViewModifier {
                 if active { prompt.windowActivated(window) }
             }
             .onDisappear { prompt.windowClosed(window) }
+            .background(WindowCloseReader { [window] in prompt.windowClosed(window) })
+    }
+}
+
+/// Calls `action` when the window that holds this view closes.
+private struct WindowCloseReader: NSViewRepresentable {
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> CloseView { CloseView() }
+
+    func updateNSView(_ view: CloseView, context: Context) { view.action = action }
+
+    final class CloseView: NSView {
+        var action: (() -> Void)?
+        private var observer: (any NSObjectProtocol)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.action?() }
+            }
+        }
     }
 }
 
