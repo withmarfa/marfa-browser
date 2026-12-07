@@ -163,17 +163,10 @@ public enum TypeIconChoice: String, Hashable, Sendable, CaseIterable {
 }
 
 /// How wide the column of an item's text is while it is read and edited.
+///
+/// The design says how many points each is.
 public enum EditorPageWidth: String, Hashable, Sendable, CaseIterable {
     case narrow, standard, wide
-
-    /// The column's width in points, not counting its side margins.
-    public var points: Double {
-        switch self {
-        case .narrow: 540
-        case .standard: 640
-        case .wide: 800
-        }
-    }
 }
 
 /// The app's own settings, kept in `UserDefaults`.
@@ -330,8 +323,10 @@ public final class AppPreferences {
 
     /// The font family of an item's text, or ``systemFont``.
     ///
-    /// The name is kept as chosen, even when the family is no longer on this Mac: the settings window and the editor
-    /// check it against the Mac's families and draw the default when it is missing.
+    /// The name is kept as chosen, even when the family is no longer on this Mac. The editor must resolve it through
+    /// `FontCatalogue` (a family that is not installed falls back to the default) before it writes any CSS, quote and
+    /// escape the family, and map ``systemFont`` to `-apple-system` for text and to `ui-monospace` for code, each with a
+    /// generic fallback (`sans-serif`, `monospace`).
     public var editorFont: String {
         didSet { defaults.set(editorFont, forKey: Key.editorFont) }
     }

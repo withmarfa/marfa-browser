@@ -239,6 +239,8 @@ public enum PartSize {
 
 /// The widths of a page's column, not counting its side margins.
 public enum PageWidth: CGFloat, CaseIterable, Sendable {
+    /// The narrowest column an item's text can be set in.
+    case narrow = 540
     /// A list or Home.
     case list = 1080
     /// The column an item's text is read in.

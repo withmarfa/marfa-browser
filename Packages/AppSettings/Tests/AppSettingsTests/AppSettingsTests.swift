@@ -83,8 +83,21 @@ struct FontCatalogueTests {
         #expect(installed.monospaced.allSatisfy { installed.families.contains($0) })
     }
 
+    @Test func familiesThatCannotDrawLatinTextAreNotOffered() {
+        let installed = FontCatalogue.installed
+        #expect(installed.families.contains("Helvetica Neue"))
+        #expect(installed.monospaced.contains("Menlo"))
+        for name in ["Symbol", "Zapf Dingbats", "Apple Color Emoji"] {
+            #expect(!installed.families.contains(name))
+        }
+    }
+
     @Test func theStandardWidthIsTheDesignsReadingColumn() {
-        #expect(EditorPageWidth.standard.points == Double(PageWidth.reading.rawValue))
+        #expect(EditorPageWidth.standard.points == PageWidth.reading.rawValue)
+        #expect(EditorPageWidth.wide.points == PageWidth.sound.rawValue)
+        let widths = EditorPageWidth.allCases.map(\.points)
+        #expect(widths == widths.sorted() && Set(widths).count == widths.count)
+        #expect(EditorPageWidth.wide.share == 1 && EditorPageWidth.narrow.share < EditorPageWidth.standard.share)
         #expect(EditorPageWidth.allCases.allSatisfy { !$0.title.isEmpty })
         #expect(AppPreferences.defaultEditorTextSize == Int(TextStyle.reading.pointSize))
     }

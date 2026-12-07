@@ -12,13 +12,22 @@ struct FontCatalogue: Hashable, Sendable {
     /// The families installed now, read once for the life of the app.
     static let installed: FontCatalogue = {
         let manager = NSFontManager.shared
-        let all = manager.availableFontFamilies.filter { !$0.hasPrefix(".") }
-        let fixed = manager.availableFonts.compactMap { name -> String? in
-            guard let font = NSFont(name: name, size: 12), font.isFixedPitch else { return nil }
-            return font.familyName
+        let all = manager.availableFontFamilies.filter { !$0.hasPrefix(".") && drawsLatin($0) }
+        let fixed = all.filter { family in
+            (manager.availableMembers(ofFontFamily: family) ?? []).contains {
+                (($0[3] as? Int) ?? 0) & Int(NSFontTraitMask.fixedPitchFontMask.rawValue) != 0
+            }
         }
-        return FontCatalogue(families: all, monospaced: Array(Set(fixed)).sorted(by: Self.inOrder))
+        return FontCatalogue(families: all, monospaced: fixed)
     }()
+
+    /// Whether the family's regular face has a glyph for a Latin letter, so it can set text a person writes.
+    private static func drawsLatin(_ family: String) -> Bool {
+        let font = CTFontCreateWithName(family as CFString, 12, nil)
+        var glyph = CGGlyph()
+        var letter = UniChar(UnicodeScalar("A").value)
+        return CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1) && glyph != 0
+    }
 
     init(families: [String], monospaced: [String]) {
         self.families = families.sorted(by: Self.inOrder)

@@ -303,9 +303,7 @@ struct EditorPreferencesTests {
         #expect(AppPreferences.editorTextSizes.contains(AppPreferences.defaultEditorTextSize))
         #expect(AppPreferences.editorTextSizes == AppPreferences.editorTextSizes.sorted())
         #expect(Set(AppPreferences.editorTextSizes).count == AppPreferences.editorTextSizes.count)
-        let widths = EditorPageWidth.allCases.map(\.points)
-        #expect(widths == widths.sorted() && Set(widths).count == widths.count)
-        #expect(EditorPageWidth.standard.points == 640)
+        #expect(EditorPageWidth.allCases.map(\.rawValue) == ["narrow", "standard", "wide"])
     }
 }
 
