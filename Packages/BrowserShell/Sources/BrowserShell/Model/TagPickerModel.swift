@@ -1,0 +1,150 @@
+import BrowserCore
+import BrowserDesign
+import Foundation
+import Observation
+
+/// What the tag picker offers for one item, and what choosing a row does.
+///
+/// It searches the tags in use that the shell already holds, so nothing reads a list of items. The favourite tag is
+/// left out: the star owns it.
+@MainActor
+@Observable
+final class TagPickerModel {
+    /// How many tags are offered before the person asks for all of them.
+    static let shownAtFirst = 8
+    /// The longest a tag can be, as Marfa limits it.
+    static let longestName = 128
+    static let showAllID = "tag-picker.show-all"
+    static let newID = "tag-picker.new"
+
+    var query = "" {
+        didSet {
+            if query != oldValue { highlight = nil }
+        }
+    }
+    /// Why the last change was not kept, in words.
+    private(set) var problem: String?
+    private(set) var showsAll = false
+    /// The tags the item carries now.
+    private(set) var have: Set<String>
+    private var use: [TagUse]
+    private var highlight: String?
+    @ObservationIgnored private let setTag: @MainActor (String, Bool) async -> String?
+
+    /// - Parameters:
+    ///   - have: The tags the item carries.
+    ///   - use: The tags in use in the Marfa, with how many items carry each.
+    ///   - setTag: Adds a tag to the item (`true`) or takes it off (`false`). It answers `nil` when that worked, or the
+    ///     reason in words when it did not.
+    init(have: [String], use: [TagUse], setTag: @escaping @MainActor (String, Bool) async -> String?) {
+        self.have = Set(have)
+        self.use = use
+        self.setTag = setTag
+    }
+
+    /// The name the person typed, without the spaces around it.
+    var typedName: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The rows to draw, in order: tags the item has, then the most used, then Show All Tags, then the new tag.
+    var rows: [TagPickerRow] {
+        let name = typedName
+        var matches = ordered.filter { matches($0.name, name) }
+        let isCut = name.isEmpty && !showsAll && matches.count > Self.shownAtFirst
+        if isCut { matches = Array(matches.prefix(Self.shownAtFirst)) }
+        var rows = matches.map { tag in
+            TagPickerRow(
+                id: tag.name, kind: .tag(name: tag.name, count: tag.count, mark: have.contains(tag.name) ? .on : .off))
+        }
+        if isCut { rows.append(TagPickerRow(id: Self.showAllID, kind: .showAll)) }
+        if canCreate(name) { rows.append(TagPickerRow(id: Self.newID, kind: .new(name: name))) }
+        return rows
+    }
+
+    /// The ID of the row that Return chooses: the one the arrows moved to, else the first tag not yet on the item, else
+    /// the new tag.
+    var highlighted: String? {
+        let rows = rows
+        if let highlight, rows.contains(where: { $0.id == highlight }) { return highlight }
+        let first = rows.first { row in
+            if case .tag(_, _, .off) = row.kind { return true }
+            return false
+        }
+        return (first ?? rows.first { $0.id == Self.newID })?.id
+    }
+
+    func move(_ step: Int) {
+        let ids = rows.map(\.id)
+        guard !ids.isEmpty else { return }
+        let now = highlighted.flatMap { ids.firstIndex(of: $0) } ?? (step > 0 ? -1 : ids.count)
+        highlight = ids[min(max(now + step, 0), ids.count - 1)]
+    }
+
+    /// Chooses a row: a tag the item has is taken off, one it has not is added, the new tag is made and added.
+    func choose(_ row: TagPickerRow) async {
+        switch row.kind {
+        case .showAll:
+            showsAll = true
+        case .new(let name):
+            if await set(name, on: true) { query = "" }
+        case .tag(let name, _, let mark):
+            await set(name, on: mark != .on)
+        }
+    }
+
+    /// Return: chooses the highlighted row.
+    func returnKey() async {
+        guard let id = highlighted, let row = rows.first(where: { $0.id == id }) else { return }
+        await choose(row)
+    }
+
+    /// Takes in the tags in use after they were read again, and the tags the item carries.
+    func update(use: [TagUse], have: [String]) {
+        self.use = use
+        self.have = Set(have)
+    }
+
+    @discardableResult
+    private func set(_ name: String, on: Bool) async -> Bool {
+        problem = nil
+        if let reason = await setTag(name, on) {
+            problem = Words.notAccepted(reason)
+            return false
+        }
+        if on {
+            have.insert(name)
+            if let index = use.firstIndex(where: { $0.name == name }) {
+                use[index].count = use[index].count.map { $0 + 1 }
+            } else {
+                use.append(TagUse(name: name, count: 1))
+            }
+        } else {
+            have.remove(name)
+            if let index = use.firstIndex(where: { $0.name == name }) {
+                use[index].count = use[index].count.map { max($0 - 1, 0) }
+            }
+        }
+        return true
+    }
+
+    /// The tags the item carries first, then the most used by count and name; the favourite tag is never listed.
+    private var ordered: [TagUse] {
+        var all = use.filter { $0.name != ItemDetail.favouriteTag }
+        let known = Set(all.map(\.name))
+        all += have.subtracting(known).filter { $0 != ItemDetail.favouriteTag }.map { TagUse(name: $0, count: nil) }
+        return all.sorted { a, b in
+            let aHas = have.contains(a.name), bHas = have.contains(b.name)
+            if aHas != bHas { return aHas }
+            if (a.count ?? 0) != (b.count ?? 0) { return (a.count ?? 0) > (b.count ?? 0) }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+
+    private func matches(_ tag: String, _ name: String) -> Bool {
+        name.isEmpty || tag.range(of: name, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    private func canCreate(_ name: String) -> Bool {
+        !name.isEmpty && name.count <= Self.longestName && name != ItemDetail.favouriteTag
+            && !ordered.contains { $0.name == name }
+    }
+}

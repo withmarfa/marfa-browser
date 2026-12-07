@@ -13,7 +13,10 @@ struct ItemPage: View {
                 watcher: watcher,
                 context: ItemPageContext(
                     panes: model.services.panes, files: model.backend, reader: model.backend, types: model.typeNames,
-                    actions: model.itemActions(for: watcher.itemID)),
+                    actions: model.itemActions(for: watcher.itemID),
+                    editing: PanelEditing(
+                        backend: model.backend, unsaved: model.services.unsavedText,
+                        tagsChanged: { [model] in await model.refreshTags() })),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,7 +59,8 @@ public struct ItemWindowView: View {
                 ItemPageView(
                     watcher: watcher,
                     context: ItemPageContext(
-                        panes: services.panes, files: backend, reader: backend, types: types, actions: actions),
+                        panes: services.panes, files: backend, reader: backend, types: types, actions: actions,
+                        editing: PanelEditing(backend: backend, unsaved: services.unsavedText)),
                     besideList: false, panelShown: $panelShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }

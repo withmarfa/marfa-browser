@@ -41,6 +41,7 @@ public struct TagPicker: View {
     private let highlighted: String?
     private let newWords: @MainActor (String) -> Text
     private let showAllWords: Text
+    private let problem: Text?
     private let onChoose: @MainActor (TagPickerRow) -> Void
     private let onMove: @MainActor (Int) -> Void
     private let onReturn: @MainActor () -> Void
@@ -55,12 +56,13 @@ public struct TagPicker: View {
     ///   - highlighted: The ID of the row that Return chooses.
     ///   - newWords: The words of the row that makes a new tag, for the tag's name.
     ///   - showAllWords: The words of the row that lists every tag.
+    ///   - problem: Why the last change was not kept, under the rows.
     ///   - onChoose: Adds a tag, takes it off, makes it, or lists every tag.
     ///   - onMove: Moves the highlight by one up or down.
     ///   - onReturn: Chooses the highlighted row.
     public init(
         placeholder: Text, query: Binding<String>, rows: [TagPickerRow], highlighted: String?,
-        newWords: @escaping @MainActor (String) -> Text, showAllWords: Text,
+        newWords: @escaping @MainActor (String) -> Text, showAllWords: Text, problem: Text? = nil,
         onChoose: @escaping @MainActor (TagPickerRow) -> Void, onMove: @escaping @MainActor (Int) -> Void,
         onReturn: @escaping @MainActor () -> Void
     ) {
@@ -70,6 +72,7 @@ public struct TagPicker: View {
         self.highlighted = highlighted
         self.newWords = newWords
         self.showAllWords = showAllWords
+        self.problem = problem
         self.onChoose = onChoose
         self.onMove = onMove
         self.onReturn = onReturn
@@ -117,6 +120,14 @@ public struct TagPicker: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: PartSize.tagPickerRows)
+            if let problem {
+                problem
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.destructive)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.step8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(Spacing.step8)
         .frame(width: PartSize.tagPicker)

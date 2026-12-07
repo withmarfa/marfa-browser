@@ -190,7 +190,9 @@ import enum Marfa.ItemState
             copyLink: {}, openInWindow: {}, moveToBin: {})
         let view = ItemPageHarness(
             watcher: watcher,
-            context: ItemPageContext(panes: panes, files: backend, reader: backend, types: types, actions: actions),
+            context: ItemPageContext(
+                panes: panes, files: backend, reader: backend, types: types, actions: actions,
+                editing: PanelEditing(backend: backend, unsaved: UnsavedText())),
             beside: item.beside, panel: item.panel
         )
         .environment(\.deskWidth, item.desk ?? item.width)

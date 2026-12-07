@@ -12,6 +12,8 @@ struct ItemPageContext {
     let reader: any ItemReading
     let types: TypeNames
     let actions: ItemPageActions
+    /// What changes the item's properties and tags.
+    let editing: PanelEditing
 }
 
 /// The open item: its bar, its page and its panel.
@@ -28,6 +30,16 @@ struct ItemPageView: View {
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
     @State private var favourite = FavouriteToggle()
+    @State private var propertyModel: PropertyEditModel
+
+    init(watcher: ItemWatcher, context: ItemPageContext, besideList: Bool, panelShown: Binding<Bool>) {
+        self.watcher = watcher
+        self.context = context
+        self.besideList = besideList
+        _panelShown = panelShown
+        _propertyModel = State(
+            initialValue: PropertyEditModel(editing: context.editing.properties, unsaved: context.editing.unsaved))
+    }
 
     var body: some View {
         let status = watcher.status
@@ -189,7 +201,10 @@ struct ItemPageView: View {
             ItemPanelContents(
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
                 detail: read, fileFacts: facts, setTier: context.actions.setTier,
-                openItem: context.actions.openItem)
+                openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
+                propertyModel: propertyModel, reload: { [detail, reader = context.reader] in
+                    await detail.reload(from: reader)
+                })
         }
     }
 }

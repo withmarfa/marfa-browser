@@ -499,4 +499,43 @@ enum Words {
     static var waitingDetail: String {
         String(localized: "They are kept on this Mac and go when Marfa can take them.", bundle: .module)
     }
+
+    // MARK: Changing a property and picking a tag
+    static var searchOrAddTag: String { String(localized: "Search or add a tag", bundle: .module) }
+    static var showAllTags: String { String(localized: "Show All Tags", bundle: .module) }
+    static var noValue: String { String(localized: "Add", bundle: .module) }
+
+    static func addAsNewTag(_ name: String) -> String {
+        String(localized: "Add “\(name)” as a New Tag", bundle: .module)
+    }
+
+    static func notAccepted(_ reason: String) -> String {
+        String(localized: "Not accepted: \(reason)", bundle: .module)
+    }
+
+    /// What the control says when the item changed under it: the value it holds now, or that it holds none.
+    static func changedElsewhere(_ now: String?) -> String {
+        guard let now else {
+            return String(
+                localized: "Changed elsewhere and now has no value. Press Return to replace it, or Esc to leave it.",
+                bundle: .module)
+        }
+        return String(
+            localized: "Changed elsewhere to “\(now)”. Press Return to replace it, or Esc to leave it.",
+            bundle: .module)
+    }
+
+    static func requiredProperty(_ label: String) -> String {
+        String(localized: "\(label) is required, so it cannot be left empty.", bundle: .module)
+    }
+
+    static func entryProblem(_ problem: any Error) -> String {
+        switch problem as? PropertyEntryProblem {
+        case .notANumber: String(localized: "Enter a number.", bundle: .module)
+        case .notWhole: String(localized: "Enter a whole number.", bundle: .module)
+        case .notAnAddress: String(localized: "Enter a full web address, such as https://example.com.", bundle: .module)
+        case .notAnEmail: String(localized: "Enter an email address.", bundle: .module)
+        case nil: String(localized: "This value cannot be used.", bundle: .module)
+        }
+    }
 }

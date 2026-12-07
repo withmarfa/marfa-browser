@@ -18,31 +18,72 @@ struct ItemPanelContents: View {
     let setTier: (Tier) -> Void
     /// Opens a linked item, or `nil` where this page cannot.
     let openItem: (@MainActor @Sendable (String) -> Void)?
+    /// What changes the item's properties and tags, or `nil` where the panel only shows them, as in the Bin.
+    let editing: PanelEditing?
+    let propertyModel: PropertyEditModel
+    /// Reads the item again after a change made here.
+    let reload: @MainActor () async -> Void
+    @State private var pickerShown = false
 
     var body: some View {
         if let choice = placeChoice {
             PanelPlace(choice) { picked in setTier(picked == .library ? .library : .feed) }
         }
         PanelFacts(Self.pairs(ItemFacts.of(row) + fileFacts))
-        let properties = Self.properties(lineage: lineage, detail: detail)
-        if !properties.isEmpty {
-            PanelSection(DesignWords.properties, count: properties.count) { PanelFacts(Self.pairs(properties)) }
-        }
         if let detail {
+            properties(detail)
             if !detail.headings.isEmpty {
                 PanelSection(DesignWords.outline, count: detail.headings.count) { Outline(detail.headings) }
             }
-            let groups = Self.linkGroups(detail.links, types: types)
-            if !groups.isEmpty {
-                let isCounted = detail.links.allSatisfy(\.moreIsCounted)
-                let count = detail.links.reduce(0) { $0 + $1.items.count + $1.more }
-                PanelSection(DesignWords.links, count: isCounted ? count : nil) {
-                    PanelLinks(groups, onOpen: openItem)
+            links(detail)
+            tags(detail)
+        }
+    }
+
+    @ViewBuilder private func properties(_ detail: ItemDetail) -> some View {
+        let rows = ItemProperties.rows(
+            for: lineage, properties: detail.properties, fields: types.entry(row.type)?.fields ?? [])
+        if !rows.isEmpty {
+            PropertiesSection(
+                itemID: row.id, version: detail.version, lineage: lineage, rows: rows,
+                model: editing == nil ? nil : propertyModel, reload: reload)
+        }
+    }
+
+    @ViewBuilder private func links(_ detail: ItemDetail) -> some View {
+        let groups = Self.linkGroups(detail.links, types: types)
+        if !groups.isEmpty {
+            let isCounted = detail.links.allSatisfy(\.moreIsCounted)
+            let count = detail.links.reduce(0) { $0 + $1.items.count + $1.more }
+            PanelSection(DesignWords.links, count: isCounted ? count : nil) {
+                PanelLinks(groups, onOpen: openItem)
+            }
+        }
+    }
+
+    /// Opens the picker, or `nil` where tags cannot be changed.
+    private var addTag: (@MainActor () -> Void)? {
+        guard editing != nil else { return nil }
+        let picker = $pickerShown
+        return { picker.wrappedValue = true }
+    }
+
+    @ViewBuilder private func picker(for detail: ItemDetail) -> some View {
+        if let editing {
+            TagPickerHost(itemID: row.id, editing: editing, have: detail.tags)
+        }
+    }
+
+    /// Tags are drawn with none too, where they can be added, so the button that opens the picker is there.
+    @ViewBuilder private func tags(_ detail: ItemDetail) -> some View {
+        if !detail.shownTags.isEmpty || editing != nil {
+            let add = addTag
+            let shown = detail.shownTags
+            let section = PanelSection(DesignWords.tags, onAdd: add) { Tags(shown) }
+            section
+                .popover(isPresented: $pickerShown, attachmentAnchor: .point(.topTrailing)) {
+                    picker(for: detail)
                 }
-            }
-            if !detail.shownTags.isEmpty {
-                PanelSection(DesignWords.tags) { Tags(detail.shownTags) }
-            }
         }
     }
 
@@ -52,12 +93,6 @@ struct ItemPanelContents: View {
         case .feed: .feed
         default: nil
         }
-    }
-
-    /// The facts of the type's own properties, once the item has been read.
-    static func properties(lineage: [String], detail: ItemDetail?) -> [ItemFact] {
-        guard let detail else { return [] }
-        return ItemProperties.facts(for: lineage, properties: detail.properties)
     }
 
     static func pairs(_ facts: [ItemFact]) -> [(label: Text, value: Text)] {
