@@ -111,17 +111,6 @@
         }
       }
     },
-    "Changes the icon in the Dock while Marfa Browser is open." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes the icon in the Dock while Marfa Browser is open."
-          }
-        }
-      }
-    },
     "Check for Updates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,6 +118,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check for Updates"
+          }
+        }
+      }
+    },
+    "Choose a colour of your own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a colour of your own"
           }
         }
       }
@@ -294,6 +294,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go"
+          }
+        }
+      }
+    },
+    "Graphite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graphite"
+          }
+        }
+      }
+    },
+    "Green" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green"
+          }
+        }
+      }
+    },
+    "Grey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grey"
+          }
+        }
+      }
+    },
+    "In the Dock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the Dock"
           }
         }
       }
@@ -496,6 +540,17 @@
         }
       }
     },
+    "Orange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        }
+      }
+    },
     "Other" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -507,6 +562,28 @@
         }
       }
     },
+    "Pink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pink"
+          }
+        }
+      }
+    },
+    "Purple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purple"
+          }
+        }
+      }
+    },
     "Record Shortcut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -514,6 +591,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Record Shortcut"
+          }
+        }
+      }
+    },
+    "Red" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red"
           }
         }
       }
@@ -617,6 +705,17 @@
         }
       }
     },
+    "Start with" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start with"
+          }
+        }
+      }
+    },
     "Storage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -628,6 +727,17 @@
         }
       }
     },
+    "System: the Mac’s own grey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System: the Mac’s own grey"
+          }
+        }
+      }
+    },
     "The Mac uses %@ to %@. Choose another shortcut." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -635,6 +745,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Mac uses %@ to %@. Choose another shortcut."
+          }
+        }
+      }
+    },
+    "The Mac’s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac’s"
           }
         }
       }
@@ -668,6 +789,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Theme"
+          }
+        }
+      }
+    },
+    "Type icons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type icons"
           }
         }
       }
@@ -723,6 +855,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View"
+          }
+        }
+      }
+    },
+    "Where You Left Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where You Left Off"
           }
         }
       }
@@ -877,6 +1020,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "undo"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow"
+          }
+        }
+      }
+    },
+    "Your own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own"
           }
         }
       }

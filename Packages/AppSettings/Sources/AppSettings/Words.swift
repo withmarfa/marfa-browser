@@ -1,5 +1,8 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
+
+typealias DesignWords = BrowserDesign.Words
 
 /// Every word the settings window shows, in one place so the String Catalog and the code stay in step.
 enum Words {
@@ -81,9 +84,22 @@ enum Words {
     static var themeLight: String { String(localized: "Light", bundle: .module) }
     static var themeDark: String { String(localized: "Dark", bundle: .module) }
     static var appIcon: String { String(localized: "App icon", bundle: .module) }
-    static var appIconNote: String {
-        String(localized: "Changes the icon in the Dock while Marfa Browser is open.", bundle: .module)
-    }
+    static var startWith: String { String(localized: "Start with", bundle: .module) }
+    static var whereYouLeftOff: String { String(localized: "Where You Left Off", bundle: .module) }
+    static var typeIcons: String { String(localized: "Type icons", bundle: .module) }
+    static var iconsGrey: String { String(localized: "Grey", bundle: .module) }
+    static var accentSystem: String { String(localized: "The Mac’s", bundle: .module) }
+    static var accentPurple: String { String(localized: "Purple", bundle: .module) }
+    static var accentPink: String { String(localized: "Pink", bundle: .module) }
+    static var accentRed: String { String(localized: "Red", bundle: .module) }
+    static var accentOrange: String { String(localized: "Orange", bundle: .module) }
+    static var accentYellow: String { String(localized: "Yellow", bundle: .module) }
+    static var accentGreen: String { String(localized: "Green", bundle: .module) }
+    static var accentGraphite: String { String(localized: "Graphite", bundle: .module) }
+    static var yourOwnColour: String { String(localized: "Your own", bundle: .module) }
+    static var chooseYourOwn: String { String(localized: "Choose a colour of your own", bundle: .module) }
+    static var inTheDock: String { String(localized: "In the Dock", bundle: .module) }
+    static var tintSystemTip: String { String(localized: "System: the Mac’s own grey", bundle: .module) }
     static var formatting: String { String(localized: "Formatting", bundle: .module) }
     static var showFormattingBar: String { String(localized: "Show the formatting bar", bundle: .module) }
     static var showFormattingBarNote: String {

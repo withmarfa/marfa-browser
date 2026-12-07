@@ -5,17 +5,12 @@ struct EditorPane: View {
     @Bindable var preferences: AppPreferences
 
     var body: some View {
-        Form {
-            Section(Words.formatting) {
-                Toggle(isOn: $preferences.showsFormattingBar) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Words.showFormattingBar)
-                        Text(Words.showFormattingBarNote).font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-                .settingsRow()
+        SettingsPage {
+            SettingsSection(title: Words.formatting) {
+                SettingsToggleRow(
+                    title: Words.showFormattingBar, note: Words.showFormattingBarNote,
+                    isOn: $preferences.showsFormattingBar)
             }
         }
-        .formStyle(.grouped)
     }
 }

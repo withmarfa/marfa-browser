@@ -463,3 +463,53 @@ struct StatesTests {
         #expect(rig.backend.applied.last?.1 == ["b"])
     }
 }
+
+@MainActor
+struct StartPlaceTests {
+    @Test func aNewWindowOpensOnTheStartingChoice() {
+        let rig = Rig(place: .home)
+        rig.preferences.startingPlace = .items
+        rig.model.openStartPlace()
+        #expect(rig.hub.place == .allItems)
+    }
+
+    @Test func homeLeavesTheWindowWhereItIs() {
+        let rig = Rig(place: .home)
+        rig.model.openStartPlace()
+        #expect(rig.hub.place == .home)
+        #expect(!rig.hub.canGoBack)
+    }
+
+    @Test func whereYouLeftOffOpensOnTheLastPlaceShown() {
+        let rig = Rig(place: .home)
+        rig.preferences.startingPlace = .whereYouLeftOff
+        rig.preferences.lastPlace = .type("core.note")
+        rig.model.openStartPlace()
+        #expect(rig.hub.place == .type("core.note"))
+    }
+
+    @Test func whereYouLeftOffWithNothingStoredOpensOnHome() {
+        let rig = Rig(place: .home)
+        rig.preferences.startingPlace = .whereYouLeftOff
+        rig.model.openStartPlace()
+        #expect(rig.hub.place == .home)
+    }
+
+    @Test func aWindowThatOpensAfterTheBrowserHasMovedShowsWhereItIs() {
+        let rig = Rig(place: .home)
+        rig.preferences.startingPlace = .items
+        rig.hub.go(to: .bin)
+        rig.model.openStartPlace()
+        #expect(rig.hub.place == .bin)
+    }
+
+    @Test func thePlaceShownIsKeptButASearchIsNot() {
+        let rig = Rig(place: .home)
+        rig.hub.go(to: .feed)
+        rig.model.rememberPlace()
+        #expect(rig.preferences.lastPlace == .feed)
+        rig.hub.go(to: .search("lisbon"))
+        rig.model.rememberPlace()
+        #expect(rig.preferences.lastPlace == .feed)
+    }
+}

@@ -77,6 +77,21 @@ public enum WindowTint: Hashable, Sendable, Codable {
         }
     }
 
+    /// The tint's swatch in Settings, or `nil` for the system's, which is drawn as a split between two grays.
+    ///
+    /// A swatch is stronger than the desk color it stands for, so that it reads at 18 points.
+    public var swatchColor: Color? {
+        switch self {
+        case .system: nil
+        case .sky: RGB(red: 0xA9 / 255, green: 0xC6 / 255, blue: 0xF0 / 255).color
+        case .navy: RGB(red: 0x22 / 255, green: 0x39 / 255, blue: 0x5D / 255).color
+        case .sand: RGB(red: 0xDC / 255, green: 0xCD / 255, blue: 0xAE / 255).color
+        case .sage: RGB(red: 0xA9 / 255, green: 0xCB / 255, blue: 0xAE / 255).color
+        case .rose: RGB(red: 0xE6 / 255, green: 0xB4 / 255, blue: 0xBA / 255).color
+        case .custom(let rgb): rgb.color
+        }
+    }
+
     /// The color scheme the bar on the desk draws its words in, when it is not the window's own.
     ///
     /// Navy in light is deep enough that the bar's words turn white. A color of the person's own turns them white

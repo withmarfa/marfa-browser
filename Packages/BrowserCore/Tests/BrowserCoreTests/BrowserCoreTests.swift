@@ -151,6 +151,81 @@ struct PreferencesTests {
     }
 }
 
+@MainActor
+struct AppearancePreferencesTests {
+    private func scratch() throws -> (UserDefaults, () -> Void) {
+        let suite = "BrowserCoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        return (defaults, { defaults.removePersistentDomain(forName: suite) })
+    }
+
+    @Test func choicesStartAtTheirDefaults() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.windowTint == .sky)
+        #expect(preferences.accent == .system)
+        #expect(preferences.interfaceStyle == .classic)
+        #expect(preferences.typeIconStyle == .colour)
+        #expect(preferences.startingPlace == .home)
+        #expect(preferences.lastPlace == nil)
+        #expect(preferences.settingsPane == nil)
+    }
+
+    @Test func choicesPersist() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        let first = AppPreferences(defaults: defaults)
+        first.windowTint = .custom(ColourValue(red: 0x5B / 255, green: 0x3A / 255, blue: 0x5E / 255))
+        first.accent = .orange
+        first.interfaceStyle = .glass
+        first.typeIconStyle = .grey
+        first.startingPlace = .whereYouLeftOff
+        first.lastPlace = .type("core.note")
+        first.settingsPane = "appearance"
+        let second = AppPreferences(defaults: defaults)
+        #expect(second.windowTint == first.windowTint)
+        #expect(second.accent == .orange)
+        #expect(second.interfaceStyle == .glass)
+        #expect(second.typeIconStyle == .grey)
+        #expect(second.startingPlace == .whereYouLeftOff)
+        #expect(second.lastPlace == .type("core.note"))
+        #expect(second.settingsPane == "appearance")
+        second.accent = .custom(ColourValue(red: 1, green: 0, blue: 0))
+        #expect(AppPreferences(defaults: defaults).accent == .custom(ColourValue(red: 1, green: 0, blue: 0)))
+    }
+
+    @Test func aStoredValueNobodyKnowsFallsBackToTheDefault() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        defaults.set("mauve", forKey: AppPreferences.Key.windowTint)
+        defaults.set("custom:zzzzzz", forKey: AppPreferences.Key.accent)
+        defaults.set("frosted", forKey: AppPreferences.Key.interfaceStyle)
+        defaults.set("rainbow", forKey: AppPreferences.Key.typeIconStyle)
+        defaults.set("anywhere", forKey: AppPreferences.Key.startingPlace)
+        defaults.set(Data("not a place".utf8), forKey: AppPreferences.Key.lastPlace)
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.windowTint == .sky)
+        #expect(preferences.accent == .system)
+        #expect(preferences.interfaceStyle == .classic)
+        #expect(preferences.typeIconStyle == .colour)
+        #expect(preferences.startingPlace == .home)
+        #expect(preferences.lastPlace == nil)
+    }
+}
+
+struct StartingPlaceTests {
+    @Test func eachChoiceOpensOnItsOwnPlace() {
+        #expect(StartingPlace.home.place(lastPlace: .bin) == .home)
+        #expect(StartingPlace.items.place(lastPlace: .bin) == .allItems)
+        #expect(StartingPlace.whereYouLeftOff.place(lastPlace: .bin) == .bin)
+    }
+
+    @Test func whereYouLeftOffWithNothingStoredOpensOnHome() {
+        #expect(StartingPlace.whereYouLeftOff.place(lastPlace: nil) == .home)
+    }
+}
+
 struct PlaceTests {
     @Test func aPlaceSurvivesEncoding() throws {
         let places: [Place] = [.home, .type("note"), .yourMarfa(.signIns), .search("a b")]
