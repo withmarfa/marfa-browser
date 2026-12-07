@@ -6,7 +6,7 @@ import Marfa
 ///
 /// Every closure goes through the paths the shell already has to the data layer.
 struct ItemPageActions {
-    var close: @MainActor @Sendable () -> Void
+    var close: () -> Void
     var putBack: @MainActor @Sendable () -> Void
     var setTier: @MainActor @Sendable (Tier) -> Void
     var setArchived: @MainActor @Sendable (Bool) -> Void
