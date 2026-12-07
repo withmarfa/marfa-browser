@@ -26,6 +26,7 @@ import enum Marfa.ItemState
         /// The desk's width where it is not the page's own, for a page drawn without its desk.
         var desk: CGFloat?
         var inBin = false
+        var archived = false
         var notHere = false
         var detail: ItemDetail?
         var transcript: String?
@@ -119,6 +120,7 @@ import enum Marfa.ItemState
             ]),
         Case(name: "N2-not-here", type: "core.note", notHere: true),
         Case(name: "bin-note", type: "core.note", inBin: true),
+        Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
 
     @Test(arguments: [ColorScheme.light, .dark])
@@ -146,7 +148,8 @@ import enum Marfa.ItemState
         if !item.notHere {
             source.world = [
                 .make(
-                    "item", title: "Sintra by train", type: item.type, state: item.inBin ? .trashed : .active,
+                    "item", title: "Sintra by train", type: item.type,
+                    state: item.inBin ? .trashed : item.archived ? .archived : .active,
                     updated: .now)
             ]
         }

@@ -17,8 +17,8 @@ public struct TypeTab: Identifiable, Sendable {
 
 /// The types above a list: their names with their counts, with More and Filter at the end.
 ///
-/// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 12 point,
-/// 6 after the name, with 2 between types. The type shown is gray, in primary words; the others are quiet. The row
+/// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 13 point,
+/// 8 after the name on its baseline, with 2 between types. The type shown is gray, in primary words; the others are quiet. The row
 /// never wraps: the screen puts the types that do not fit into `overflow`, which is the Mac's menu behind More. A
 /// type with no items is not shown.
 public struct TypeTabs<Overflow: View>: View {
@@ -56,12 +56,12 @@ public struct TypeTabs<Overflow: View>: View {
                 Button {
                     selection.wrappedValue = tab.id
                 } label: {
-                    HStack(spacing: Spacing.step6) {
+                    HStack(alignment: .lastTextBaseline, spacing: Spacing.step8) {
                         Text(verbatim: tab.name)
                         if let count = tab.count {
                             Text(count, format: .number)
-                                .textStyle(.callout)
                                 .monospacedDigit()
+                                .foregroundStyle(DesignColor.textSecondary)
                         }
                     }
                 }

@@ -147,38 +147,58 @@ extension ListCell where Content == Text {
     }
 }
 
-/// Library or Feed, as a small label: gray for Library, the accent tint for Feed.
+/// Library or Feed, as a small label: gray for Library, the accent tint for Feed, and an outline with no fill for an
+/// archived item, which shows Archived in the tier's place.
 public struct TierLabel: View {
+    /// Which of the tier's looks the label takes.
+    public enum Style: Sendable {
+        case library
+        case feed
+        case outline
+    }
+
     private let name: Text
-    private let isFeed: Bool
+    private let style: Style
 
     /// Creates a label.
     ///
     /// - Parameters:
-    ///   - name: The tier's name.
-    ///   - isFeed: Whether the item is in the Feed, which takes the accent.
-    public init(_ name: Text, isFeed: Bool) {
+    ///   - name: The tier's name, or Archived.
+    ///   - style: The look: Library's gray, Feed's accent, or the outline of an archived item.
+    public init(_ name: Text, style: Style) {
         self.name = name
-        self.isFeed = isFeed
+        self.style = style
     }
 
     public var body: some View {
         name
             .textStyle(.callout)
             .lineLimit(1)
-            .foregroundStyle(isFeed ? AnyShapeStyle(.accentText) : AnyShapeStyle(DesignColor.textSecondary))
+            .foregroundStyle(style == .feed ? AnyShapeStyle(.accentText) : AnyShapeStyle(DesignColor.textSecondary))
             .padding(.horizontal, Spacing.tagInset)
             .frame(height: PartSize.label)
-            .background(
-                isFeed ? AnyShapeStyle(.accentTint) : AnyShapeStyle(DesignColor.controlFill),
-                in: .rect(cornerRadius: Radius.label))
+            .background(fill, in: .rect(cornerRadius: Radius.label))
+            .overlay {
+                if style == .outline {
+                    RoundedRectangle(cornerRadius: Radius.label)
+                        .strokeBorder(DesignColor.lineStrong, lineWidth: Spacing.hairline)
+                }
+            }
+    }
+
+    private var fill: AnyShapeStyle {
+        switch style {
+        case .library: AnyShapeStyle(DesignColor.controlFill)
+        case .feed: AnyShapeStyle(.accentTint)
+        case .outline: AnyShapeStyle(.clear)
+        }
     }
 }
 
 /// A group heading over rows, such as Today or In Progress, in the quiet gray.
 ///
 /// It is 36 high with its words 8 above the first row under it; the first group of a list is 28 high. A view grouped
-/// by status shows how many the group holds, 6 after its name.
+/// by status shows how many the group holds, in 12 point, 8 after its name.
 public struct GroupHeading: View {
     private let title: Text
     private let count: Int?
@@ -197,7 +217,7 @@ public struct GroupHeading: View {
     }
 
     public var body: some View {
-        HStack(alignment: .lastTextBaseline, spacing: Spacing.step6) {
+        HStack(alignment: .lastTextBaseline, spacing: Spacing.step8) {
             title.lineLimit(1)
             if let count {
                 Text(count, format: .number).monospacedDigit()
@@ -311,6 +331,7 @@ struct ListRowGallery: View {
             GroupHeading(Text(verbatim: "Today"), isFirst: true)
             row("Lisbon in May: what we decided", "Note", "Marfa Browser", false, "09:14", highlight: .none)
             row("Tram 28: the full route", "Bookmark", "Raindrop.io", true, "18:52", highlight: .selected)
+            archivedRow
             GroupHeading(Text(verbatim: "In Progress"), count: 3)
             ListRow(highlight: .current) {
                 SymbolIcon(.taskInProgress)
@@ -339,6 +360,19 @@ struct ListRowGallery: View {
         .background(DesignColor.sheet)
     }
 
+    private var archivedRow: some View {
+        ListRow {
+            TypeIcon(nil, family: .of(type: "core.note"))
+        } name: {
+            RowName(Text(verbatim: "Old flat listings, Rua da Rosa"))
+        } columns: {
+            ListCell(Text(verbatim: "Bookmark"), width: ColumnWidth.type)
+            ListCell(Text(verbatim: "Raindrop.io"), width: ColumnWidth.source)
+            ListCell(width: ColumnWidth.tier) { TierLabel(Text(Words.archived), style: .outline) }
+            ListCell(Text(verbatim: "08:40"), width: ColumnWidth.time, alignment: .trailing)
+        }
+    }
+
     private func row(
         _ title: String, _ type: String, _ source: String, _ feed: Bool, _ time: String, highlight: RowHighlight
     ) -> some View {
@@ -350,7 +384,7 @@ struct ListRowGallery: View {
             ListCell(Text(verbatim: type), width: ColumnWidth.type)
             ListCell(Text(verbatim: source), width: ColumnWidth.source)
             ListCell(width: ColumnWidth.tier) {
-                TierLabel(feed ? Text(Words.feed) : Text(Words.library), isFeed: feed)
+                TierLabel(feed ? Text(Words.feed) : Text(Words.library), style: feed ? .feed : .library)
             }
             ListCell(Text(verbatim: time), width: ColumnWidth.time, alignment: .trailing)
         }

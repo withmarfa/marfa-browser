@@ -193,8 +193,8 @@ struct RowColumns {
                 case .type: Text(verbatim: names.label(row.type))
                 case .source: Text(verbatim: RowText.source(row) ?? "")
                 case .tier:
-                    if let name = RowText.tier(row.tier) {
-                        TierLabel(Text(verbatim: name), isFeed: row.tier == .feed)
+                    if let label = RowText.tierLabel(row) {
+                        TierLabel(Text(verbatim: label.name), style: label.style)
                     }
                 case .count:
                     if let count = row.childCount { Text(count, format: .number) }
@@ -245,8 +245,8 @@ struct ItemRowView: View {
         } name: {
             HStack(spacing: Spacing.step8) {
                 RowName(Text(verbatim: RowText.name(row)))
-                if row.state != .active, model.place != .bin {
-                    TierLabel(Text(verbatim: Words.stateName(row.state)), isFeed: false)
+                if !columns.shown.contains(.tier), row.state != .active, model.place != .bin {
+                    TierLabel(Text(verbatim: Words.stateName(row.state)), style: .outline)
                 }
             }
         } columns: {

@@ -20,6 +20,25 @@ public enum SortChoice: String, Hashable, Sendable, CaseIterable, Codable {
     }
 }
 
+/// Whether a list holds archived items, by the words of the Display menu's Archived Items submenu.
+public enum ArchivedItems: String, Hashable, Sendable, CaseIterable, Codable {
+    /// The list holds active items only, which is what Marfa lists by default.
+    case hide
+    /// The list holds active and archived items together.
+    case show
+    /// The list holds archived items only.
+    case only
+
+    /// The states a list asks Marfa for, or `nil` to leave Marfa's default of active items.
+    var states: Set<ItemState>? {
+        switch self {
+        case .hide: nil
+        case .show: [.active, .archived]
+        case .only: [.archived]
+        }
+    }
+}
+
 /// What a person chose to narrow and order the list of a place.
 public struct ListNarrowing: Hashable, Sendable, Codable {
     /// The most types a list is narrowed by at once, which Marfa allows.
@@ -34,7 +53,7 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     public var tags: [String]
     public var sort: SortChoice
     public var ascending: Bool
-    public var showArchived: Bool
+    public var archived: ArchivedItems
     /// The filters beyond the types, the tier and the tags, from the filter editor.
     public var conditions: [FilterCondition] = []
     /// Whether an item needs to meet only one of ``conditions``, as opposed to all of them.
@@ -42,14 +61,14 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
 
     public init(
         types: [String] = [], tier: TierChoice? = nil, tags: [String] = [], sort: SortChoice = .created,
-        ascending: Bool = false, showArchived: Bool = false
+        ascending: Bool = false, archived: ArchivedItems = .hide
     ) {
         self.types = Array(types.prefix(Self.mostTypes))
         self.tier = tier
         self.tags = tags
         self.sort = sort
         self.ascending = ascending
-        self.showArchived = showArchived
+        self.archived = archived
     }
 
     /// Adds the type to the narrowing, or takes it out when it is there.
@@ -79,7 +98,7 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
 
     /// The same order and archive choice with nothing narrowing, which is what a place starts with.
     public var cleared: ListNarrowing {
-        ListNarrowing(sort: sort, ascending: ascending, showArchived: showArchived)
+        ListNarrowing(sort: sort, ascending: ascending, archived: archived)
     }
 }
 
@@ -108,9 +127,14 @@ public enum PlaceQuery {
         case .home, .search, .yourMarfa:
             return nil
         case .view:
-            // The view says which states it lists. Showing archived items adds them and takes nothing away.
+            // The view says which states it lists. Showing archived items adds them and takes nothing away; only
+            // archived items lists those alone.
             guard var query = view else { return nil }
-            if narrowing.showArchived { query.filters.states = (query.filters.states ?? [.active]).union([.archived]) }
+            switch narrowing.archived {
+            case .hide: break
+            case .show: query.filters.states = (query.filters.states ?? [.active]).union([.archived])
+            case .only: query.filters.states = [.archived]
+            }
             return query
         case .bin:
             return ItemQuery(
@@ -139,7 +163,7 @@ public enum PlaceQuery {
         if !types.isEmpty { filters.types = Set(types) }
         filters.tier = tier
         filters.tags = tags.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-        if narrowing.showArchived { filters.states = [.active, .archived] }
+        filters.states = narrowing.archived.states
         return ItemQuery(filters: filters, sort: sort(narrowing, in: place))
     }
 

@@ -55,7 +55,7 @@ extension ShellModel {
         case .showAsGallery: display = .gallery
         case .toggleArchived:
             var changed = narrowing
-            changed.showArchived.toggle()
+            changed.archived = narrowing.archived == .show ? .hide : .show
             setNarrowing(changed)
         case .openItem:
             if let id = targets.first { open(id) }

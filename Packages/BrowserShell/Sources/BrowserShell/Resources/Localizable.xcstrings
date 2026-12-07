@@ -958,17 +958,6 @@
         }
       }
     },
-    "Show archived items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show archived items"
-          }
-        }
-      }
-    },
     "Show everything here" : {
       "extractionState" : "manual",
       "localizations" : {

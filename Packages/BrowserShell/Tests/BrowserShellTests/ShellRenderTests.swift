@@ -40,6 +40,16 @@ import enum Marfa.Tier
             narrowing.tier = .feed
             $0.setNarrowing(narrowing)
         }
+        try await draw("N11-Archived", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
+            var narrowing = $0.narrowing
+            narrowing.archived = .show
+            $0.setNarrowing(narrowing)
+        }
+        try await draw("N11-Archived-Only", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
+            var narrowing = $0.narrowing
+            narrowing.archived = .only
+            $0.setNarrowing(narrowing)
+        }
         try await draw("K03-Gallery", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
             $0.display = .gallery
             $0.selection.select(only: "a2", at: 2)
@@ -155,6 +165,9 @@ enum RenderWorld {
         row("a9", "Why small tools last", "core.bookmark", .feed, "RSS", 80),
         row("c1", "Reading list", "core.collection", .library, nil, 90, children: 14),
         row("c2", "Lisbon trip", "core.collection", .library, nil, 100, children: 9),
+        row("r0", "Old flat listings, Rua da Rosa", "core.bookmark", .library, "Raindrop.io", 1.5, state: .archived),
+        row(
+            "r1", "Questions for the old letting agent", "core.note", .library, "Marfa Browser", 3, state: .archived),
         row("t0", "Old meeting notes", "core.note", .library, nil, 200, state: .trashed),
         row("t1", "screenshot 2026-11-02.png", "core.file", .feed, nil, 300, state: .trashed),
     ]

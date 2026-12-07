@@ -138,13 +138,13 @@ enum Fixtures {
     static func item(
         _ id: String, title: String? = nil, body: String? = nil, version: Int64 = 1, tier: Tier? = .library,
         tags: [String] = [], source: String = "marfa", updated: String = "2026-01-03T03:04:05Z",
-        extra: JSONObject = [:], unreadable: String? = nil
+        extra: JSONObject = [:], unreadable: String? = nil, state: ItemState = .active
     ) -> Item {
         var properties: JSONObject = extra
         if let title { properties["title"] = .string(title) }
         if let body { properties["body"] = .string(body) }
         return Item(
-            id: id, type: "core.note", properties: properties, state: .active, tier: tier, version: version,
+            id: id, type: "core.note", properties: properties, state: state, tier: tier, version: version,
             schemaVersion: 1, source: source, sourceId: nil, occurredAt: "2026-01-02T03:04:05Z",
             createdAt: "2026-01-02T03:04:05Z", updatedAt: updated, tags: tags, title: title, body: body,
             unreadableProperties: unreadable)
