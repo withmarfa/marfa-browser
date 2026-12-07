@@ -2,7 +2,8 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// The Change Type sheet: a pop-up of types, and a line for each field the chosen type requires that the item lacks.
+/// The Change Type sheet: a pop-up of types that opens on the item's own, and a line for each field the chosen type
+/// requires that the item lacks.
 ///
 /// It registers its text with `UnsavedText` while it is open.
 struct ChangeTypeSheet: View {
@@ -28,7 +29,7 @@ struct ChangeTypeForm: View {
             Text(Words.changeType), message: Text(Words.changeTypeMessage),
             content: {
                 PopUp(Text(Words.type), selection: $model.selected, width: .full) {
-                    ForEach(model.types) { type in
+                    ForEach(model.choices) { type in
                         Text(type.label).tag(type.id)
                     }
                 }

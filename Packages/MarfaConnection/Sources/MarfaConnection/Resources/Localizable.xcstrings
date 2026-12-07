@@ -735,6 +735,17 @@
         }
       }
     },
+    "organise.filterGroups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These filters can’t be saved with a tag, because a filter that joins groups with OR can’t hold another condition."
+          }
+        }
+      }
+    },
     "organise.needsField": {
       "extractionState": "manual",
       "localizations": {
@@ -746,13 +757,13 @@
         }
       }
     },
-    "organise.tagInView": {
+    "organise.renamedElsewhere": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A tag with a quote or a backslash in its name cannot be kept in a view."
+            "value": "This collection changed somewhere else after you opened Rename, so the new name wasn’t saved. Close the sheet and rename it again."
           }
         }
       }

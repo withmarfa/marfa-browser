@@ -2322,68 +2322,35 @@
         }
       }
     },
-    "Its items stay. The collections in it go to the Bin with it." : {
+    "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its items stay. The collections in it go to the Bin with it."
+            "value" : "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown."
           }
         }
       }
     },
-    "It has no items." : {
+    "Nothing else goes to the Bin with it. Its items stay." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It has no items."
+            "value" : "Nothing else goes to the Bin with it. Its items stay."
           }
         }
       }
     },
-    "Its 1 item stays." : {
+    "Everything else in it stays." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its 1 item stays."
-          }
-        }
-      }
-    },
-    "Its %@ items stay." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Its %@ items stay."
-          }
-        }
-      }
-    },
-    "The collection in it goes to the Bin with it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The collection in it goes to the Bin with it."
-          }
-        }
-      }
-    },
-    "The %@ collections in it go to the Bin with it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The %@ collections in it go to the Bin with it."
+            "value" : "Everything else in it stays."
           }
         }
       }

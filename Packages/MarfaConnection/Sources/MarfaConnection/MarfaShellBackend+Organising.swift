@@ -12,9 +12,9 @@ extension MarfaShellBackend {
     // MARK: Views
 
     /// Saves the list as a view through the copy's view door, which the package sends at once and never queues.
-    public func saveView(titled title: String, as query: ItemQuery) async throws -> NamedItem {
+    public func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {
         let settings = try Self.viewSettings(titled: title, from: query)
-        let view = try await keeper.write { try await $0.createView(settings) }
+        let view = try await keeper.write { try await $0.createView(settings, idempotencyKey: idempotencyKey) }
         return NamedItem(id: view.id, title: view.settings.title)
     }
 
@@ -25,24 +25,15 @@ extension MarfaShellBackend {
     /// The view a list's filters and sort make.
     ///
     /// A list narrowed to no state shows active items, where a view that names none shows active and archived, so the
-    /// states are always spelled out. Tags go into the filter, which a view has no other place for.
+    /// states are always spelled out. Tags go into the filter, which a view has no other place for
+    /// (``viewFilter(_:tags:)``).
     nonisolated static func viewSettings(titled title: String, from query: ItemQuery) throws -> ViewSettings {
         let filters = query.filters
         var states: [ItemState] = []
         let named = filters.allStates ? [.active, .archived] : (filters.states ?? [.active])
         for state in [ItemState.active, .archived] where named.contains(state) { states.append(state) }
 
-        var conditions: [String] = []
-        for tag in filters.tags {
-            guard !tag.contains(where: { $0 == "\"" || $0 == "\\" || $0.isNewline }) else {
-                throw OrganiseRefusal(reason: Words.organiseTagInView.string)
-            }
-            conditions.append("tags contains \"\(tag)\"")
-        }
-        var filter = filters.filter.flatMap { $0.isEmpty ? nil : $0 }
-        if !conditions.isEmpty {
-            filter = ([filter.map { "(\($0))" }].compactMap { $0 } + conditions).joined(separator: " AND ")
-        }
+        let filter = try viewFilter(filters.filter.flatMap { $0.isEmpty ? nil : $0 }, tags: filters.tags)
 
         let tier: SliceTier? =
             switch filters.tier {
@@ -69,6 +60,37 @@ extension MarfaShellBackend {
             sort: sort)
     }
 
+    /// The list's filter with a condition for each tag, all joined by `AND`.
+    ///
+    /// A filter joined by `AND`, or one group, takes the tags beside its own conditions; a filter joined by `OR` becomes
+    /// one group. A filter can hold no group inside a group, so one joined by `OR` that already holds a group is refused.
+    nonisolated static func viewFilter(_ filter: String?, tags: [String]) throws -> String? {
+        guard !tags.isEmpty else { return filter }
+        var expression = FilterExpression(join: .all, conditions: [])
+        do {
+            if let filter {
+                let own = try FilterExpression(decoding: filter)
+                switch own.join {
+                case .all:
+                    expression.conditions = own.conditions
+                case .any:
+                    if own.conditions.contains(where: { if case .group = $0 { true } else { false } }) {
+                        throw OrganiseRefusal(reason: Words.organiseFilterGroups.string)
+                    }
+                    expression.conditions = [.group(own)]
+                }
+            }
+            expression.conditions += tags.map {
+                .condition(FilterCondition(field: .tags, operator: .contains, value: .text($0)))
+            }
+            return try expression.encoded()
+        } catch let refusal as OrganiseRefusal {
+            throw refusal
+        } catch {
+            throw OrganiseRefusal(reason: Connection.reason(for: error))
+        }
+    }
+
     // MARK: Collections
 
     public func createCollection(titled title: String) async throws -> String {
@@ -79,24 +101,21 @@ extension MarfaShellBackend {
         return id
     }
 
-    public func renameCollection(_ id: String, to title: String) async throws {
-        try await keeper.write { copy in
-            guard let item = try await copy.items.get(id) else { throw ItemMissing() }
-            _ = try await copy.items.update(
-                id, Edit(properties: ["title": .string(title)], baseVersion: item.version))
-        }
+    public func basis(of itemID: String) async throws -> ItemBasis {
+        guard let item = try await copy.items.get(itemID) else { throw ItemMissing() }
+        return ItemBasis(type: item.type, title: item.title ?? "", version: item.version)
     }
 
-    /// Counts the members from the copy's list of IDs, which reads no row, and the nested collections from the
-    /// collection's own `parent-of` edges, which the copy holds whatever edge types it hydrated whole.
-    public func contents(ofCollection id: String) async -> CollectionContents? {
-        guard !id.contains(where: { $0 == "\"" || $0 == "\\" }) else { return nil }
-        let members = ListFilters(states: [.active, .archived], filter: "edge[in-collection] eq \"\(id)\"")
-        guard let items = try? await copy.items.listIDs(members), let edges = try? await copy.edges.from(id) else {
-            return nil
+    /// Renames the collection only at the version the person saw, so a name given elsewhere since is never overwritten.
+    public func renameCollection(_ id: String, to title: String, at version: Int64) async throws {
+        do {
+            try await keeper.write { copy in
+                _ = try await copy.items.update(
+                    id, Edit(properties: ["title": .string(title)], baseVersion: version, exact: true))
+            }
+        } catch MarfaError.versionConflict {
+            throw OrganiseRefusal(reason: Words.organiseRenamedElsewhere.string)
         }
-        let nested = edges.filter { $0.edgeType == "parent-of" }.count
-        return CollectionContents(items: items.rows.count, collections: nested)
     }
 
     // MARK: Web addresses
@@ -122,7 +141,7 @@ extension MarfaShellBackend {
         }
         guard let item = try await copy.items.get(itemID) else { throw ItemMissing() }
         return target.fields.filter { $0.required && !Self.holds(item, $0.name) }.map {
-            RequiredField(name: $0.name, label: $0.label, isText: $0.type == "string")
+            RequiredField(name: $0.name, label: $0.label, isText: Self.textKinds.contains($0.type))
         }
     }
 
@@ -149,6 +168,9 @@ extension MarfaShellBackend {
         default: true
         }
     }
+
+    /// The kinds of field a line of text fills.
+    nonisolated static let textKinds: Set<String> = ["string", "url", "email"]
 
     static let collectionType = "core.collection"
     static let bookmarkType = "core.bookmark"

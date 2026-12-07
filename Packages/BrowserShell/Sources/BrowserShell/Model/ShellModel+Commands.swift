@@ -82,8 +82,8 @@ extension ShellModel {
         case .saveAsView: nameSheet = .saveAsView
         case .deleteView: requestDeleteView()
         case .newCollection: nameSheet = .newCollection
-        case .renameCollection: nameSheet = .renameCollection(current: collectionName)
-        case .deleteCollection: Task { await requestDeleteCollection() }
+        case .renameCollection: Task { await openRenameCollection() }
+        case .deleteCollection: requestDeleteCollection()
         case .changeType:
             if let id = targets.first { changeTypeTarget = ChangeTypeTarget(itemID: id) }
         case .addWebAddress: nameSheet = .addWebAddress
@@ -122,13 +122,14 @@ extension ShellModel {
 
     /// The model of a small sheet, with what saving it does.
     func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
-        let save: @MainActor (String) async -> String?
+        let save: @MainActor (String, String) async -> String?
         switch kind {
-        case .addTag: save = { [weak self] in await self?.addTag($0) }
-        case .saveAsView: save = { [weak self] in await self?.saveAsView(titled: $0) }
-        case .newCollection: save = { [weak self] in await self?.createCollection(titled: $0) }
-        case .renameCollection: save = { [weak self] in await self?.renameCollection(to: $0) }
-        case .addWebAddress: save = { [weak self] in await self?.addWebAddress($0) }
+        case .addTag: save = { [weak self] text, _ in await self?.addTag(text) }
+        case .saveAsView: save = { [weak self] text, key in await self?.saveAsView(titled: text, key: key) }
+        case .newCollection: save = { [weak self] text, _ in await self?.createCollection(titled: text) }
+        case .renameCollection(let id, _, let version):
+            save = { [weak self] text, _ in await self?.renameCollection(id, to: text, at: version) }
+        case .addWebAddress: save = { [weak self] text, _ in await self?.addWebAddress(text) }
         }
         return NameSheetModel(kind, unsaved: services.unsavedText, save: save) { [weak self] in self?.nameSheet = nil }
     }

@@ -58,7 +58,8 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: organise
     case organiseAddressInvalid = "organise.addressInvalid"
-    case organiseTagInView = "organise.tagInView"
+    case organiseFilterGroups = "organise.filterGroups"
+    case organiseRenamedElsewhere = "organise.renamedElsewhere"
     case organiseTypeUnknown = "organise.typeUnknown"
 
     // MARK: permission

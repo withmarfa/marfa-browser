@@ -109,9 +109,9 @@ public final class ShellModel {
     /// Whether a delete is being read, asked about or made, so a second request does nothing.
     @ObservationIgnored var isDeleting = false
     /// How far a long delete has got, while one shows its progress.
-    private(set) var deleteProgress: DeleteProgress?
+    var deleteProgress: DeleteProgress?
     /// The delete being read or made, which Cancel stops.
-    @ObservationIgnored private var deleteTask: Task<Void, Never>?
+    @ObservationIgnored var deleteTask: Task<Void, Never>?
     private(set) var notice: ShellNotice?
     var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -156,8 +156,6 @@ public final class ShellModel {
         var purge: PurgePlan?
         /// The name of the view or collection a delete names.
         var name = ""
-        /// What the collection a delete names holds, or `nil` where the copy could not say.
-        var contents: CollectionContents?
     }
 
     public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
@@ -544,7 +542,7 @@ public final class ShellModel {
     /// Whether a question is up that this request must not replace: one asked less than ``questionGrace`` ago.
     ///
     /// An older one never reached the screen or was lost on the way, and must not stop every delete after it.
-    private var isAsking: Bool {
+    var isAsking: Bool {
         guard let confirmation else { return false }
         return now().timeIntervalSince(confirmation.askedAt) < Self.questionGrace
     }
@@ -593,28 +591,45 @@ public final class ShellModel {
             isDeleting = false
             deleteProgress = nil
         }
-        guard link.canAskServer else {
-            ask(Confirmation(kind: .moveToBin, ids: ids))
-            return
-        }
         let preview: DeletePreview
-        do {
-            preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
-            try Task.checkCancellation()
-        } catch is CancellationError {
-            return
-        } catch let error where Self.isUnreachable(error) {
+        switch await readDelete(of: ids) {
+        case .read(let read): preview = read
+        case .unreachable:
             ask(Confirmation(kind: .moveToBin, ids: ids))
             return
-        } catch {
-            showProblem(Words.couldNotReadDelete(Words.reason(error)))
-            return
+        case .stopped: return
         }
         if preview.othersCount > 0 || preview.plans.count > 1 {
             ask(Confirmation(kind: .moveToBin, ids: ids, preview: preview))
         } else {
             deleteProgress = nil
             await delete(preview)
+        }
+    }
+
+    /// What reading a delete's preview came to.
+    enum DeleteReading {
+        case read(DeletePreview)
+        /// The Marfa cannot be reached, so what goes cannot be shown.
+        case unreachable
+        /// The read was stopped, or the server refused it and the person is told why.
+        case stopped
+    }
+
+    /// Asks the server what a delete of `ids` takes to the Bin, every item at every depth.
+    func readDelete(of ids: [String]) async -> DeleteReading {
+        guard link.canAskServer else { return .unreachable }
+        do {
+            let preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
+            try Task.checkCancellation()
+            return .read(preview)
+        } catch is CancellationError {
+            return .stopped
+        } catch let error where Self.isUnreachable(error) {
+            return .unreachable
+        } catch {
+            showProblem(Words.couldNotReadDelete(Words.reason(error)))
+            return .stopped
         }
     }
 
@@ -694,7 +709,7 @@ public final class ShellModel {
             await deleteView(id)
         case .deleteCollection:
             guard let id = confirmation.ids.first else { return }
-            await deleteCollection(id)
+            await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
             let result = await backend.emptyBin()
             if let first = result.failures.first {

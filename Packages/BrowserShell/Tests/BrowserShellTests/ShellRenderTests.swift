@@ -227,17 +227,17 @@ final class RenderBackend: ShellBackend {
     func emptyBin() async -> BatchResult { BatchResult() }
     func createItem(type: String, tier: Tier) async throws -> String { "" }
     func addFile(_ file: URL) async throws -> String { "" }
-    func saveView(titled title: String, as query: ItemQuery) async throws -> NamedItem {
-        try await base.saveView(titled: title, as: query)
+    func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {
+        try await base.saveView(titled: title, as: query, idempotencyKey: idempotencyKey)
     }
     func deleteView(_ id: String) async throws { try await base.deleteView(id) }
     func createCollection(titled title: String) async throws -> String {
         try await base.createCollection(titled: title)
     }
-    func renameCollection(_ id: String, to title: String) async throws {
-        try await base.renameCollection(id, to: title)
+    func basis(of itemID: String) async throws -> ItemBasis { try await base.basis(of: itemID) }
+    func renameCollection(_ id: String, to title: String, at version: Int64) async throws {
+        try await base.renameCollection(id, to: title, at: version)
     }
-    func contents(ofCollection id: String) async -> CollectionContents? { nil }
     func addWebAddress(_ address: URL) async throws -> String { try await base.addWebAddress(address) }
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] { [] }
     func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}

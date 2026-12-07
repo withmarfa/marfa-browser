@@ -263,7 +263,8 @@ struct LiveOrganisingTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let server = try Server(url: live.url, key: live.key)
         let copy = try await WorkingCopy.open(store: folder.appending(path: "store"), server: server)
-        _ = try await copy.hydrate(types: Self.types, tier: .all, edgeTypes: ["in-collection", "parent-of"])
+        _ = try await copy.hydrate(
+            types: Self.types, tier: .all, edgeTypes: ["in-collection", "parent-of", "comments-on"])
         let keeper = CountingKeeper(
             CopyDriver(copy: copy, hydrating: CopyHydration(types: Self.types, tier: .all)))
         let backend = MarfaShellBackend(
@@ -294,10 +295,11 @@ struct LiveOrganisingTests {
         // Save as View, then Delete View.
         var filters = ListFilters(types: ["core.note"], tier: .library, tags: [tag])
         filters.states = [.active, .archived]
-        let saved = try await backend.saveView(
-            titled: "Live \(tag)",
-            as: ItemQuery(filters: filters, sort: Sort(field: .updatedAt, direction: .ascending)))
+        let query = ItemQuery(filters: filters, sort: Sort(field: .updatedAt, direction: .ascending))
+        let key = UUID().uuidString
+        let saved = try await backend.saveView(titled: "Live \(tag)", as: query, idempotencyKey: key)
         views.append(saved.id)
+        #expect(try await backend.saveView(titled: "Live \(tag)", as: query, idempotencyKey: key).id == saved.id)
         let onServer = try #require(try await serverView(saved.id, live))
         #expect(onServer.settings.title == "Live \(tag)")
         #expect(onServer.settings.query.types == ["core.note"])
@@ -309,6 +311,18 @@ struct LiveOrganisingTests {
         views = []
         #expect(try await serverView(saved.id, live) == nil)
 
+        // Save as View on a tag page whose filters match any: the group stands beside the tag, not inside another.
+        var any = ListFilters(tags: [tag])
+        any.filter = "(tags contains \"\(tag)-a\" OR tags contains \"\(tag)-b\")"
+        let anyView = try await backend.saveView(
+            titled: "Live any \(tag)", as: ItemQuery(filters: any), idempotencyKey: UUID().uuidString)
+        views.append(anyView.id)
+        #expect(
+            try await serverView(anyView.id, live)?.settings.query.filter
+                == "(tags contains \"\(tag)-a\" OR tags contains \"\(tag)-b\") AND tags contains \"\(tag)\"")
+        try await backend.deleteView(anyView.id)
+        views = []
+
         // New Collection and Rename Collection.
         let trip = try await backend.createCollection(titled: "Live trip \(tag)")
         made.append(trip)
@@ -316,29 +330,44 @@ struct LiveOrganisingTests {
             try await live.serverHolds(trip) {
                 $0.type == "core.collection" && $0.properties["title"]?.string == "Live trip \(tag)"
             })
-        try await backend.renameCollection(trip, to: "Live Lisbon \(tag)")
+        let opened = try await backend.basis(of: trip)
+        try await backend.renameCollection(trip, to: "Live Lisbon \(tag)", at: opened.version)
         #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
-        #expect(await backend.contents(ofCollection: trip) == CollectionContents(items: 0, collections: 0))
+        // A second rename from the sheet opened before the first is refused, and the newer name stays.
+        let stale = await #expect(throws: (any Error).self) {
+            try await backend.renameCollection(trip, to: "Live stale \(tag)", at: opened.version)
+        }
+        #expect(stale?.localizedDescription == Words.organiseRenamedElsewhere.string)
+        while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
+        #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
 
-        // Delete Collection: its nested collection goes with it (`parent-of` cascades) and its member stays.
+        // Delete Collection: the preview names every depth of `parent-of` and the comment on it, and its member stays.
         let member = try await backend.createItem(type: "core.note", tier: .library)
         made.append(member)
         let nested = try await backend.createCollection(titled: "Live nested \(tag)")
         made.append(nested)
+        let deeper = try await backend.createCollection(titled: "Live deeper \(tag)")
+        made.append(deeper)
+        let comment = try await backend.createItem(type: "core.note", tier: .library)
+        made.append(comment)
         _ = try await keeper.write { copy in
             _ = try await copy.edges.create(from: member, to: trip, type: "in-collection")
             _ = try await copy.edges.create(from: trip, to: nested, type: "parent-of")
+            _ = try await copy.edges.create(from: nested, to: deeper, type: "parent-of")
+            _ = try await copy.edges.create(from: comment, to: trip, type: "comments-on")
         }
-        #expect(await backend.contents(ofCollection: trip) == CollectionContents(items: 1, collections: 1))
         // A write still queued would change the collection after the preview was read, which the server refuses.
         while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
         let preview = try await backend.deletePreview(of: [trip]) { _ in }
-        #expect(preview.taken.map(\.id) == [nested])
-        #expect(preview.othersCount == 1)
+        #expect(Set(preview.taken.map(\.id)) == [nested, deeper, comment])
+        #expect(preview.othersCount == 3)
+        #expect(preview.takenIsWhole && preview.countIsExact)
         #expect(await backend.delete(preview) { _ in }.failures.map(\.reason) == [])
         #expect(try await live.serverHolds(trip) { $0.state == .trashed })
         #expect(try await live.serverHolds(member) { $0.state == .active })
         #expect(try await live.serverHolds(nested) { $0.state == .trashed })
+        #expect(try await live.serverHolds(deeper) { $0.state == .trashed })
+        #expect(try await live.serverHolds(comment) { $0.state == .trashed })
 
         // Add Web Address.
         let address = try #require(URL(string: "https://example.com/\(tag)"))

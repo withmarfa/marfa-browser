@@ -22,7 +22,10 @@ import Testing
         let sheets: [(String, NameSheetKind, String)] = [
             ("N12-Save-As-View", .saveAsView, "Trip tasks"),
             ("N12-New-Collection", .newCollection, ""),
-            ("N12-Rename-Collection", .renameCollection(current: "Lisbon, May 2027"), "Lisbon, May 2027"),
+            (
+                "N12-Rename-Collection", .renameCollection(id: "c1", current: "Lisbon, May 2027", version: 1),
+                "Lisbon, May 2027"
+            ),
             ("N12-Add-Web-Address", .addWebAddress, "https://www.timeout.com/lisbon"),
             ("N12-Add-Web-Address-Wrong", .addWebAddress, "timeout.com"),
             ("N12-Add-Tag", .addTag(count: 3), "lisbon"),
@@ -42,8 +45,11 @@ import Testing
         let plant = TypeEntry(id: "app.plant", label: "Plant", plural: "Plants")
         let model = ChangeTypeModel(
             types: [plant, TypeEntry(id: "core.note", label: "Note", plural: "Notes")], unsaved: UnsavedText(),
-            read: { _ in [RequiredField(name: "species", label: "Species")] }, save: { _, _ in nil }, close: {})
+            current: { "core.note" }, read: { _ in [RequiredField(name: "species", label: "Species")] },
+            save: { _, _ in nil }, close: {})
         model.appear()
+        for _ in 0..<200 where model.isReading || model.current == nil { try await Task.sleep(for: .milliseconds(10)) }
+        model.selected = plant.id
         for _ in 0..<200 where model.isReading { try await Task.sleep(for: .milliseconds(10)) }
         try await render(
             ChangeTypeForm(model: model).clipShape(.rect(cornerRadius: Radius.float))
@@ -79,7 +85,7 @@ import Testing
         colorScheme: ColorScheme
     ) async throws {
         let model = NameSheetModel(
-            kind, unsaved: UnsavedText(), save: { _ in failure ? "Marfa can’t be reached." : nil }, close: {})
+            kind, unsaved: UnsavedText(), save: { _, _ in failure ? "Marfa can’t be reached." : nil }, close: {})
         model.text = text
         if failure { await model.submit() }
         try await render(

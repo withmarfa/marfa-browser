@@ -32,7 +32,10 @@ struct NameSheetTests {
             #expect(!kind.accepts("  \n "))
         }
         #expect(NameSheetKind.newCollection.accepts("Lisbon, May 2027"))
-        #expect(NameSheetKind.renameCollection(current: "Reading").startingText == "Reading")
+        let rename = NameSheetKind.renameCollection(id: "c1", current: "Reading", version: 2)
+        #expect(rename.startingText == "Reading")
+        #expect(!rename.accepts(" Reading "))
+        #expect(rename.accepts("Reading list"))
         #expect(NameSheetKind.newCollection.startingText.isEmpty)
     }
 
@@ -127,7 +130,7 @@ struct NameSheetTests {
 
     @Test func aWebAddressThatIsNotOneStopsAQuit() async {
         let unsaved = UnsavedText()
-        let sheet = NameSheetModel(.addWebAddress, unsaved: unsaved, save: { _ in nil }, close: {})
+        let sheet = NameSheetModel(.addWebAddress, unsaved: unsaved, save: { _, _ in nil }, close: {})
         sheet.appear()
         sheet.text = "timeout.com"
         let report = await unsaved.flushAll()

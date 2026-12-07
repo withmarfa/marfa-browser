@@ -9,12 +9,17 @@ struct ChangeTypeTarget: Identifiable, Hashable {
 
 /// The Change Type sheet's choices, from the moment it opens to the moment it saves or is cancelled.
 ///
-/// The typed values are a Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is
-/// open, as the name sheets do. A change Marfa refuses leaves the sheet open with what was typed and the reason.
+/// The sheet opens on the item's own type, and the change can be made once another is chosen. The typed values are a
+/// Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is open, as the name sheets
+/// do, and a quit waits for a change under way. A change Marfa refuses leaves the sheet open with what was typed and the
+/// reason.
 @MainActor
 @Observable
 final class ChangeTypeModel {
+    /// The types the item can be changed to.
     let types: [TypeEntry]
+    /// The identifier of the item's own type, or `nil` until it is read.
+    private(set) var current: String?
     /// The identifier of the type chosen.
     var selected: String {
         didSet { if selected != oldValue { loadFields() } }
@@ -27,6 +32,9 @@ final class ChangeTypeModel {
     private(set) var isSaving = false
     private(set) var isReading = false
 
+    /// Every type the Marfa knows, which names the item's own type where the item cannot be changed back to it.
+    @ObservationIgnored private let every: [TypeEntry]
+    @ObservationIgnored private let readCurrent: @MainActor () async throws -> String
     @ObservationIgnored private let read: @MainActor (String) async throws -> [RequiredField]
     /// Changes the type with the values, and gives the reason when it could not.
     @ObservationIgnored private let save: @MainActor (String, [String: String]) async -> String?
@@ -34,17 +42,30 @@ final class ChangeTypeModel {
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private var registration: UnsavedText.Registration?
     @ObservationIgnored private var reading: Task<Void, Never>?
+    /// The change under way, which a quit waits for.
+    @ObservationIgnored private var saving: Task<String?, Never>?
 
     init(
-        types: [TypeEntry], unsaved: UnsavedText, read: @escaping @MainActor (String) async throws -> [RequiredField],
+        types: [TypeEntry], every: [TypeEntry] = [], unsaved: UnsavedText,
+        current: @escaping @MainActor () async throws -> String,
+        read: @escaping @MainActor (String) async throws -> [RequiredField],
         save: @escaping @MainActor (String, [String: String]) async -> String?, close: @escaping @MainActor () -> Void
     ) {
         self.types = types
+        self.every = every
         self.unsaved = unsaved
+        readCurrent = current
         self.read = read
         self.save = save
         self.close = close
-        selected = types.first?.id ?? ""
+        selected = ""
+    }
+
+    /// The types in the pop-up: the item's own first where it is not one of ``types``, so the pop-up can show it.
+    var choices: [TypeEntry] {
+        guard let current, !types.contains(where: { $0.id == current }) else { return types }
+        let own = every.first { $0.id == current } ?? TypeEntry(id: current, label: current, plural: current)
+        return [own] + types
     }
 
     /// The fields to type: the required ones a line can hold.
@@ -56,24 +77,27 @@ final class ChangeTypeModel {
     /// The first field to type that is still empty.
     private var missing: RequiredField? { fields.first { Self.cleaned(values[$0.name] ?? "").isEmpty } }
 
-    /// Whether the main button is available.
+    /// Whether the main button is available: a type other than the item's own is chosen, and every line is filled.
     ///
     /// A required field that is not text does not hold it back: asking Marfa gives its reason, which the sheet shows.
-    var canSubmit: Bool { !selected.isEmpty && !isSaving && !isReading && missing == nil }
+    var canSubmit: Bool {
+        current != nil && !selected.isEmpty && selected != current && !isSaving && !isReading && missing == nil
+    }
 
     /// What to say under the fields: why the last change failed.
     var message: String? { failure }
 
-    /// Reads the fields the first type needs, and puts the sheet on the list of text that writes Marfa data.
+    /// Reads the item's own type and chooses it, and puts the sheet on the list of text that writes Marfa data.
     func appear() {
         if registration == nil {
             registration = unsaved.register(Words.changeType) { [weak self] in await self?.flush() ?? .nothingToSave }
         }
-        if needed.isEmpty, reading == nil { loadFields() }
+        if current == nil, reading == nil { loadCurrent() }
     }
 
     func disappear() {
         reading?.cancel()
+        reading = nil
         if let registration { unsaved.unregister(registration) }
         registration = nil
     }
@@ -90,9 +114,31 @@ final class ChangeTypeModel {
         finish()
     }
 
+    private func loadCurrent() {
+        isReading = true
+        failure = nil
+        reading = Task {
+            do {
+                let type = try await readCurrent()
+                guard !Task.isCancelled else { return }
+                current = type
+                isReading = false
+                selected = type
+            } catch {
+                guard !Task.isCancelled else { return }
+                isReading = false
+                failure = Words.reason(error)
+            }
+        }
+    }
+
     private func loadFields() {
         reading?.cancel()
-        guard !selected.isEmpty else { return }
+        guard !selected.isEmpty, selected != current else {
+            needed = []
+            isReading = false
+            return
+        }
         let type = selected
         isReading = true
         failure = nil
@@ -112,21 +158,31 @@ final class ChangeTypeModel {
     }
 
     /// Saves what is typed because the app is about to quit, close the window or sign out.
+    ///
+    /// A change under way is waited for, and its failure stops the quit.
     private func flush() async -> FlushOutcome {
+        if let saving { return await saving.value.map { .failed(reason: $0) } ?? .kept }
         guard hasText else { return .nothingToSave }
         if let missing { return .failed(reason: Words.fieldNeeded(missing.label)) }
-        if isSaving { return .kept }
-        if let reason = await write() { return .failed(reason: reason) }
-        finish()
-        return .kept
+        guard let reason = await write() else {
+            finish()
+            return .kept
+        }
+        failure = reason
+        return .failed(reason: reason)
     }
 
     private func write() async -> String? {
         isSaving = true
         failure = nil
-        defer { isSaving = false }
+        let type = selected
         let typed = values.mapValues(Self.cleaned)
-        return await save(selected, typed)
+        let task = Task { await save(type, typed) }
+        saving = task
+        let reason = await task.value
+        saving = nil
+        isSaving = false
+        return reason
     }
 
     private func finish() {

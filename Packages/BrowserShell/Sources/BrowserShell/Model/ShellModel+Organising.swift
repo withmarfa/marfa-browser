@@ -30,10 +30,12 @@ extension ShellModel {
     // MARK: Writes the sheets make
 
     /// Saves the list as a view and opens it, or gives the reason it could not.
-    func saveAsView(titled title: String) async -> String? {
+    ///
+    /// A retry under the same `key` answers the view the first try made, if the first answer was lost.
+    func saveAsView(titled title: String, key: String) async -> String? {
         guard let query = shownQuery else { return Words.nothingToSaveAsView }
         do {
-            let view = try await backend.saveView(titled: title, as: query)
+            let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
             savedViews = await backend.views()
             go(to: .view(view.id))
             return nil
@@ -52,10 +54,22 @@ extension ShellModel {
         }
     }
 
-    func renameCollection(to title: String) async -> String? {
-        guard let id = collectionID else { return Words.nothingToRename }
+    /// Opens Rename Collection with the name and version the copy holds now, which the rename is made against.
+    func openRenameCollection() async {
+        guard let id = collectionID else { return }
         do {
-            try await backend.renameCollection(id, to: title)
+            let basis = try await backend.basis(of: id)
+            guard collectionID == id else { return }
+            nameSheet = .renameCollection(id: id, current: basis.title, version: basis.version)
+        } catch {
+            showProblem(Words.reason(error))
+        }
+    }
+
+    /// Renames the collection if nothing renamed it since `version`, or gives the reason it could not.
+    func renameCollection(_ id: String, to title: String, at version: Int64) async -> String? {
+        do {
+            try await backend.renameCollection(id, to: title, at: version)
             return nil
         } catch {
             return Words.reason(error)
@@ -80,7 +94,8 @@ extension ShellModel {
     func changeTypeModel(for target: ChangeTypeTarget) -> ChangeTypeModel {
         let itemID = target.itemID
         return ChangeTypeModel(
-            types: types.filter(\.creatable), unsaved: services.unsavedText,
+            types: types.filter(\.creatable), every: types, unsaved: services.unsavedText,
+            current: { [backend] in try await backend.basis(of: itemID).type },
             read: { [backend] type in try await backend.fieldsNeeded(by: type, for: itemID) },
             save: { [weak self] type, fields in await self?.changeType(of: itemID, to: type, supplying: fields) },
             close: { [weak self] in self?.changeTypeTarget = nil })
@@ -105,11 +120,34 @@ extension ShellModel {
         ask(Confirmation(kind: .deleteView, ids: [id], name: name))
     }
 
-    /// Asks before a collection goes to the Bin, saying what stays and what goes with it.
-    func requestDeleteCollection() async {
-        guard let id = collectionID else { return }
-        let contents = await backend.contents(ofCollection: id)
-        ask(Confirmation(kind: .deleteCollection, ids: [id], name: collectionName, contents: contents))
+    /// Starts Delete Collection, unless another delete is being read, asked about or made.
+    func requestDeleteCollection() {
+        guard let id = collectionID, !isDeleting, !isAsking else { return }
+        isDeleting = true
+        deleteTask = Task { await prepareDeleteCollection(id) }
+    }
+
+    /// Reads what deleting the collection takes to the Bin, and asks the person with all of it named.
+    ///
+    /// Where the Marfa cannot be reached, the person is told that what goes cannot be shown, and asked. Where the server
+    /// refuses to say for any other reason, the person is told why, and nothing is deleted.
+    func prepareDeleteCollection(_ id: String) async {
+        isDeleting = true
+        defer {
+            isDeleting = false
+            deleteProgress = nil
+        }
+        let name = collectionName
+        switch await readDelete(of: [id]) {
+        case .read(let preview) where preview.named.isEmpty:
+            await delete(preview)
+        case .read(let preview):
+            ask(Confirmation(kind: .deleteCollection, ids: [id], preview: preview, name: name))
+        case .unreachable:
+            ask(Confirmation(kind: .deleteCollection, ids: [id], name: name))
+        case .stopped:
+            break
+        }
     }
 
     func deleteView(_ id: String) async {
@@ -123,14 +161,17 @@ extension ShellModel {
         }
     }
 
-    /// Moves the collection to the Bin with the collections nested in it, as the server reads it now.
+    /// Moves the collection to the Bin with what the person was shown would go with it, and leaves its page.
     ///
-    /// Its items stay. Where the server cannot be asked, the collection alone is moved and the server decides the rest.
-    func deleteCollection(_ id: String) async {
+    /// The server refuses the delete when more or less would go than the preview read. Where the Marfa could not be
+    /// reached to read one, the collection alone is queued and the server takes the rest when it arrives.
+    func deleteCollection(_ id: String, as preview: DeletePreview?) async {
         isDeleting = true
         defer { isDeleting = false }
-        if link.canAskServer, let preview = try? await backend.deletePreview(of: [id], progress: { _ in }) {
-            await delete(preview)
+        if let preview {
+            let task = Task { await delete(preview) }
+            deleteTask = task
+            await task.value
         } else {
             await apply(.moveToBin, to: [id])
         }

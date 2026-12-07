@@ -216,7 +216,12 @@ enum Words {
     static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
         case .deleteView: String(localized: "It’s deleted for every app. Its items stay.", bundle: .module)
-        case .deleteCollection: collectionTakes(confirmation.contents)
+        case .deleteCollection:
+            [
+                collectionTakes(confirmation.preview, names: names),
+                refusedNote(confirmation.preview?.refused ?? []),
+                String(localized: "Restore brings back all of it.", bundle: .module),
+            ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
             String(localized: "Everything in the Bin is deleted permanently. You can’t undo this.", bundle: .module)
         case .purge:
@@ -235,26 +240,34 @@ enum Words {
         }
     }
 
-    /// What stays and what goes when a collection is deleted: its items stay, and the collections nested in it go too.
-    static func collectionTakes(_ contents: CollectionContents?) -> String {
-        guard let contents else {
+    /// What goes to the Bin with a collection, as the server's preview names it, and that the rest of it stays.
+    ///
+    /// Without a preview, because the Marfa cannot be reached, it says so and claims nothing.
+    static func collectionTakes(_ preview: DeletePreview?, names: TypeNames) -> String {
+        guard let preview else {
             return String(
-                localized: "Its items stay. The collections in it go to the Bin with it.", bundle: .module)
+                localized: "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown.",
+                bundle: .module)
         }
-        let stays =
-            switch contents.items {
-            case 0: String(localized: "It has no items.", bundle: .module)
-            case 1: String(localized: "Its 1 item stays.", bundle: .module)
-            case let count: String(localized: "Its \(count.formatted()) items stay.", bundle: .module)
-            }
-        let goes: String? =
-            switch contents.collections {
-            case 0: nil
-            case 1: String(localized: "The collection in it goes to the Bin with it.", bundle: .module)
-            case let count:
-                String(localized: "The \(count.formatted()) collections in it go to the Bin with it.", bundle: .module)
-            }
-        return [stays, goes].compactMap { $0 }.joined(separator: " ")
+        let count = preview.othersCount
+        if count == 0 {
+            return String(localized: "Nothing else goes to the Bin with it. Its items stay.", bundle: .module)
+        }
+        let goes: String
+        if preview.takenIsWhole, preview.countIsExact, let list = takenList(preview.taken, names: names) {
+            goes =
+                count == 1
+                ? String(localized: "\(list) also goes to the Bin.", bundle: .module)
+                : String(localized: "\(list) also go to the Bin.", bundle: .module)
+        } else if !preview.countIsExact {
+            goes = String(localized: "Up to \(count) other items also go to the Bin.", bundle: .module)
+        } else {
+            goes =
+                count == 1
+                ? String(localized: "1 other item also goes to the Bin.", bundle: .module)
+                : String(localized: "\(count) other items also go to the Bin.", bundle: .module)
+        }
+        return goes + " " + String(localized: "Everything else in it stays.", bundle: .module)
     }
 
     /// How many of the items asked for cannot be deleted, and the first reason.

@@ -8,8 +8,8 @@ enum NameSheetKind: Hashable, Identifiable {
     case addTag(count: Int)
     case saveAsView
     case newCollection
-    /// A new name for a collection, which starts as the name it has.
-    case renameCollection(current: String)
+    /// A new name for the collection `id`, which starts as the name it has at `version`, the version it renames.
+    case renameCollection(id: String, current: String, version: Int64)
     /// A page Marfa saves as a bookmark.
     case addWebAddress
 
@@ -55,7 +55,7 @@ enum NameSheetKind: Hashable, Identifiable {
 
     /// The text the field holds when the sheet opens.
     var startingText: String {
-        if case .renameCollection(let current) = self { current } else { "" }
+        if case .renameCollection(_, let current, _) = self { current } else { "" }
     }
 
     /// What the field holds, without the spaces and line breaks around it.
@@ -63,11 +63,17 @@ enum NameSheetKind: Hashable, Identifiable {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Whether the text is ready to save: there is something in it, and a web address is one.
+    /// Whether the text is ready to save: there is something in it that differs from the starting text, and a web
+    /// address is one.
     func accepts(_ text: String) -> Bool {
         let text = Self.cleaned(text)
-        guard !text.isEmpty else { return false }
+        guard !text.isEmpty, isChanged(text) else { return false }
         return self != .addWebAddress || Self.isWebAddress(text)
+    }
+
+    /// Whether the text says something the starting text does not, so there is something to save.
+    func isChanged(_ text: String) -> Bool {
+        Self.cleaned(text) != Self.cleaned(startingText)
     }
 
     /// Why a line the person has typed cannot be saved yet, or `nil`.
@@ -89,8 +95,9 @@ enum NameSheetKind: Hashable, Identifiable {
 /// A small sheet's text, from the moment it opens to the moment it saves or is cancelled.
 ///
 /// The text is a Marfa write that has not been made, so the sheet registers with ``UnsavedText`` while it is open: a
-/// quit, a window close or a sign-out saves it first, and stops if it cannot. Cancelling keeps nothing. A save that
-/// fails leaves the sheet open with what was typed and why it failed.
+/// quit, a window close or a sign-out saves it first, and stops if it cannot. A save already under way when they ask
+/// is waited for. Cancelling keeps nothing. A save that fails leaves the sheet open with what was typed and why it
+/// failed.
 @MainActor
 @Observable
 final class NameSheetModel {
@@ -100,14 +107,18 @@ final class NameSheetModel {
     private(set) var failure: String?
     private(set) var isSaving = false
 
-    /// Saves the cleaned text, and gives the reason when it could not.
-    @ObservationIgnored private let save: @MainActor (String) async -> String?
+    /// Saves the cleaned text under the idempotency key, and gives the reason when it could not.
+    @ObservationIgnored private let save: @MainActor (String, String) async -> String?
     @ObservationIgnored private let close: @MainActor () -> Void
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private var registration: UnsavedText.Registration?
+    /// The save under way, which a quit waits for.
+    @ObservationIgnored private var saving: Task<String?, Never>?
+    /// The text last sent and its idempotency key, which a retry of the same text sends again.
+    @ObservationIgnored private var sent: (text: String, key: String)?
 
     init(
-        _ kind: NameSheetKind, unsaved: UnsavedText, save: @escaping @MainActor (String) async -> String?,
+        _ kind: NameSheetKind, unsaved: UnsavedText, save: @escaping @MainActor (String, String) async -> String?,
         close: @escaping @MainActor () -> Void
     ) {
         self.kind = kind
@@ -151,20 +162,35 @@ final class NameSheetModel {
     }
 
     /// Saves what the field holds because the app is about to quit, close the window or sign out.
+    ///
+    /// A save under way is waited for, and its failure stops the quit.
     private func flush() async -> FlushOutcome {
-        guard !NameSheetKind.cleaned(text).isEmpty else { return .nothingToSave }
+        if let saving { return Self.outcome(await saving.value) }
+        guard !NameSheetKind.cleaned(text).isEmpty, kind.isChanged(text) else { return .nothingToSave }
         if let problem = kind.problem(with: text) { return .failed(reason: problem) }
-        if isSaving { return .kept }
-        if let reason = await write(NameSheetKind.cleaned(text)) { return .failed(reason: reason) }
-        finish()
-        return .kept
+        guard let reason = await write(NameSheetKind.cleaned(text)) else {
+            finish()
+            return .kept
+        }
+        failure = reason
+        return .failed(reason: reason)
+    }
+
+    private static func outcome(_ reason: String?) -> FlushOutcome {
+        reason.map { .failed(reason: $0) } ?? .kept
     }
 
     private func write(_ cleaned: String) async -> String? {
+        let key = (sent?.text == cleaned ? sent?.key : nil) ?? UUID().uuidString
+        sent = (cleaned, key)
         isSaving = true
         failure = nil
-        defer { isSaving = false }
-        return await save(cleaned)
+        let task = Task { await save(cleaned, key) }
+        saving = task
+        let reason = await task.value
+        saving = nil
+        isSaving = false
+        return reason
     }
 
     private func finish() {

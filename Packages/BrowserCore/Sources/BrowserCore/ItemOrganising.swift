@@ -7,7 +7,7 @@ public struct RequiredField: Hashable, Sendable, Identifiable {
     public var name: String
     /// The name to show, such as Species.
     public var label: String
-    /// Whether the field holds plain text, which the shell can ask for in a line.
+    /// Whether the field holds text the shell can ask for in a line: plain text, a web address or an email address.
     ///
     /// A field of another kind, such as a date or a file, cannot be asked for in a line, so a change that needs one is
     /// refused with the reason.
@@ -21,18 +21,17 @@ public struct RequiredField: Hashable, Sendable, Identifiable {
     }
 }
 
-/// What a collection holds.
-///
-/// A delete takes the nested collections, as `parent-of` cascades, and leaves the items, as `in-collection` orphans.
-public struct CollectionContents: Hashable, Sendable {
-    /// How many items are in the collection.
-    public var items: Int
-    /// How many collections are nested in it.
-    public var collections: Int
+/// What a change is made against: an item's type, title and version as they were read.
+public struct ItemBasis: Hashable, Sendable {
+    /// The identifier of the item's type, such as `core.note`.
+    public var type: String
+    public var title: String
+    public var version: Int64
 
-    public init(items: Int, collections: Int) {
-        self.items = items
-        self.collections = collections
+    public init(type: String, title: String, version: Int64) {
+        self.type = type
+        self.title = title
+        self.version = version
     }
 }
 
@@ -43,20 +42,21 @@ public struct CollectionContents: Hashable, Sendable {
 @MainActor
 public protocol ItemOrganising: AnyObject, Sendable {
     /// Saves `query` as a view called `title`, and returns it.
-    func saveView(titled title: String, as query: ItemQuery) async throws -> NamedItem
+    ///
+    /// A retry under the same `idempotencyKey` answers the view the first try made, so a lost answer makes no second
+    /// view.
+    func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem
     /// Deletes a view for good. The items it listed stay.
     func deleteView(_ id: String) async throws
 
     /// Makes a collection called `title` and returns its ID.
     func createCollection(titled title: String) async throws -> String
-    /// Gives a collection a new name.
-    func renameCollection(_ id: String, to title: String) async throws
-    /// What a collection holds now.
+    /// The type, title and version of an item as the copy holds it now.
+    func basis(of itemID: String) async throws -> ItemBasis
+    /// Gives a collection a new name, if it is still at `version`.
     ///
-    /// Deleting a collection moves it and the collections nested in it, at every depth, to the Bin. Its items stay.
-    ///
-    /// Returns `nil` where the copy cannot say, so the shell does not claim a count it does not have.
-    func contents(ofCollection id: String) async -> CollectionContents?
+    /// A collection changed since `version` is refused with the reason, and keeps the name it has.
+    func renameCollection(_ id: String, to title: String, at version: Int64) async throws
 
     /// Saves a web address as a new bookmark and returns its ID.
     func addWebAddress(_ address: URL) async throws -> String
