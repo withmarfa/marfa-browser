@@ -62,13 +62,20 @@ public struct PageSheet<Content: View>: View {
         content
             .frame(minWidth: width, maxWidth: width ?? .infinity, maxHeight: .infinity)
             .background(DesignColor.sheet)
-            .clipShape(.rect(cornerRadius: Radius.surface))
+            .clipShape(Self.shape(minimum: Radius.surface))
             .overlay {
-                RoundedRectangle(cornerRadius: Radius.surface + 1)
-                    .inset(by: -1)
-                    .strokeBorder(DesignColor.line, lineWidth: 1)
+                // The hairline sits just outside the sheet, so its curve is drawn half a line further out.
+                Self.shape(minimum: Radius.surface + Spacing.hairline / 2)
+                    .stroke(DesignColor.line, lineWidth: Spacing.hairline)
+                    .padding(-Spacing.hairline / 2)
                     .allowsHitTesting(false)
             }
+    }
+
+    /// The sheet's outline: every corner one radius, concentric with the window's corner, and never under `minimum`,
+    /// which is all a sheet gets where nothing around it has a rounded corner.
+    static func shape(minimum: CGFloat) -> ConcentricRectangle {
+        ConcentricRectangle(corners: .concentric(minimum: .fixed(minimum)), isUniform: true)
     }
 }
 
