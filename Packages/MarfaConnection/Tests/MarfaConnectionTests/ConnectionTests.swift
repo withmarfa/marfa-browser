@@ -665,7 +665,7 @@ struct SigningInTests {
         #expect(!connection.permissions.isShort)
     }
 
-    @Test func aCopyThatClosedWhileTheBrowserWasOpenEndsTheNewSignIn() async throws {
+    @Test func aCopyThatClosedWhileTheBrowserWasOpenKeepsTheNewSignIn() async throws {
         let keychain = MemoryKeychain()
         _ = try keychain.signIn(to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes)
         let used = Counter()
@@ -679,8 +679,13 @@ struct SigningInTests {
         }
 
         #expect(used.count == 0)
-        #expect(ended.count == 1)
-        #expect(try keptCredential(keychain) == nil, "The new sign-in outlived the copy it was for.")
+        #expect(ended.count == 0, "Closing the copy signed the person out.")
+        #expect(try keptCredential(keychain) != nil, "Closing the copy dropped the new sign-in.")
+        #expect(connection.opened == nil)
+        await connection.open()
+        #expect(connection.opened != nil)
+        #expect(!connection.permissions.isShort, "The copy opened again without the new sign-in.")
+        await connection.close()
     }
 
     @Test func signingOutWhileAllowingMoreStaysSignedIn() async throws {

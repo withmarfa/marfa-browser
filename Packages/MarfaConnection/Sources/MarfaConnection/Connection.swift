@@ -179,9 +179,10 @@ public final class Connection {
     ///
     /// The copy stays open, with every write it holds. Closing the browser leaves everything as it was. Before the copy
     /// takes the new sign-in every text field saves, so no save meets the change. When the copy is no longer open once
-    /// the browser returns, the new sign-in ends at once, so nothing outlives the copy. When the copy closes while it
-    /// takes the new sign-in, the connection says so. A key connection, one with no copy open, or one signing out has
-    /// nothing to do, and a sign-out is refused until this ends.
+    /// the browser returns, the new sign-in stays kept, as any sign-in does when the copy closes, and the copy uses it
+    /// when it opens again. When the copy closes while it takes the new sign-in, the connection says so. A key
+    /// connection, one with no copy open, or one signing out has nothing to do, and a sign-out is refused until this
+    /// ends.
     ///
     /// - Parameter text: Every text field that writes Marfa data.
     public func allowMore(using session: WebAuthenticationSession, flushing text: UnsavedText) async throws {
@@ -202,10 +203,7 @@ public final class Connection {
         } catch SignInError.canceled {
             return
         }
-        guard case .open(_, let driver) = state else {
-            try? await services.endSignIn(authorization)
-            return
-        }
+        guard case .open(_, let driver) = state else { return }
         // The browser kept the new sign-in, so it is what the Marfa is reached with from now on.
         permissions = OwnerPermissions(credential: credential)
         let server = try Server(url: address, credential: credential)
