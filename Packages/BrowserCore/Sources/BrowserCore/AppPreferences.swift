@@ -323,8 +323,8 @@ public final class AppPreferences {
 
     /// The font family of an item's text, or ``systemFont``.
     ///
-    /// The name is kept as chosen, even when the family is no longer on this Mac. The editor must resolve it through
-    /// `FontCatalogue` (a family that is not installed falls back to the default) before it writes any CSS, quote and
+    /// The name is kept as chosen, even when the family is no longer on this Mac. The editor must check it against the
+    /// families installed now (one that is missing falls back to ``systemFont``) before it writes any CSS, quote and
     /// escape the family, and map ``systemFont`` to `-apple-system` for text and to `ui-monospace` for code, each with a
     /// generic fallback (`sans-serif`, `monospace`).
     public var editorFont: String {

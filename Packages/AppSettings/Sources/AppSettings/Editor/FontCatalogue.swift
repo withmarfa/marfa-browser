@@ -6,7 +6,7 @@ import BrowserCore
 struct FontCatalogue: Hashable, Sendable {
     /// Every family a person can choose for text, by name.
     let families: [String]
-    /// The families whose fonts are all of one width, for code.
+    /// The families with a fixed-width face, for code.
     let monospaced: [String]
 
     /// The families installed now, read once for the life of the app.
@@ -21,7 +21,7 @@ struct FontCatalogue: Hashable, Sendable {
         return FontCatalogue(families: all, monospaced: fixed)
     }()
 
-    /// Whether the family's regular face has a glyph for a Latin letter, so it can set text a person writes.
+    /// Whether the family's default face has a glyph for a Latin letter, so it can set text a person writes.
     private static func drawsLatin(_ family: String) -> Bool {
         let font = CTFontCreateWithName(family as CFString, 12, nil)
         var glyph = CGGlyph()
