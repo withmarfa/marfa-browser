@@ -275,6 +275,8 @@ struct TagPickerTests {
         model.query = "rea"
         #expect(names(model) == ["reading"])
         #expect(model.rows.last?.kind == .new(name: "rea"))
+        model.query = "ding"
+        #expect(names(model).isEmpty)
         model.query = "reading"
         #expect(model.rows.allSatisfy { if case .new = $0.kind { false } else { true } })
     }

@@ -5,8 +5,8 @@ import Observation
 
 /// What the tag picker offers for one item, and what choosing a row does.
 ///
-/// It searches the tags in use that the shell already holds, so nothing reads a list of items. The favourite tag is
-/// left out: the star owns it.
+/// It searches the tags in use that the shell already holds, offering those that start with what was typed, so nothing
+/// reads a list of items. The favourite tag is left out: the star owns it.
 @MainActor
 @Observable
 final class TagPickerModel {
@@ -140,7 +140,7 @@ final class TagPickerModel {
     }
 
     private func matches(_ tag: String, _ name: String) -> Bool {
-        name.isEmpty || tag.range(of: name, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        name.isEmpty || tag.range(of: name, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil
     }
 
     private func canCreate(_ name: String) -> Bool {
