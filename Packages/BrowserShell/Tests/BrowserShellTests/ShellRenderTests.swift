@@ -106,6 +106,8 @@ import enum Marfa.Tier
         await rig.model.loadCatalog()
         rig.model.sync()
         change(rig.model)
+        // The made-up listing keeps its rows when its query changes, so a change of narrowing selects them again.
+        if let fake = rig.model.listing as? FakeListing { fake.rows = RenderWorld.select(fake.query, from: world) }
         if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
         try write(
             PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }),
