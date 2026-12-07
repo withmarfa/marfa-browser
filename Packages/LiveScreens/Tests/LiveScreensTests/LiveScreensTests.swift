@@ -65,6 +65,7 @@ import Testing
             let screens = Screens(world: world, folder: folder, name: name, scheme: scheme, note: note)
             try await screens.drawLists(overview: overview)
             try await screens.drawItems(pages)
+            try await screens.drawArchivedItem()
             try await screens.drawOffline()
         }
         try log.joined(separator: "\n").write(to: folder.appending(path: "log.txt"), atomically: true, encoding: .utf8)
@@ -114,7 +115,7 @@ struct World {
             navigation: NavigationHub(place: place), preferences: preferences,
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: PaneProviders(editor: { ItemEditor.pane(for: $0, documents: documents, unsavedText: unsaved) }),
-            shortcut: { $0.defaultShortcut })
+            instanceHost: connection.opened?.instance.address.host(), shortcut: { $0.defaultShortcut })
         return ShellModel(services: services, backend: backend, defaults: defaults)
     }
 
@@ -226,6 +227,36 @@ struct Screens {
         try await draw("K14-Collections", at: .type(BarPlace.collectionType))
         try await draw("K15-Bin", at: .bin)
         try await draw("N7-Empty-List", at: .tag("nothing-has-this-tag"))
+        try await draw(
+            "N11-Archived", at: .allItems,
+            change: { model in
+                var narrowing = model.narrowing
+                narrowing.archived = .show
+                model.setNarrowing(narrowing)
+            })
+        try await draw(
+            "N2-Not-Here-Yet", at: .allItems,
+            change: { $0.navigation.open("01a00000-0000-7000-8000-000000000000", as: .fullPane) })
+    }
+
+    /// The first archived item, drawn as an open page, or nothing where the Marfa holds none.
+    func drawArchivedItem() async throws {
+        let model = world.model(at: .allItems)
+        await model.loadCatalog()
+        var narrowing = model.narrowing
+        narrowing.archived = .only
+        model.setNarrowing(narrowing)
+        model.sync()
+        guard let listing = model.listing else { return }
+        listing.prefetch(0..<min(max(listing.count, 1), 20))
+        try await Task.sleep(for: .seconds(2))
+        guard let row = (0..<min(listing.count, 20)).compactMap({ listing.row(at: $0) }).first else {
+            note("no archived item in the Marfa for N11b")
+            return
+        }
+        try await draw(
+            "N11b-Archived-Item", at: .home, patience: 8,
+            change: { $0.navigation.open(row.id, as: .fullPane) }, after: { $0.infoPanelShown = true })
     }
 
     func drawItems(_ pages: [Picked]) async throws {

@@ -22,7 +22,7 @@ struct ShellToolbar: ToolbarContent {
             PlacePicker(model: model)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            if model.heldChanges.showsButton(status: SyncStatus(model: model)) {
+            if model.heldChanges.showsButton(status: SyncStatus(model: model), setAside: model.setAside.items.count) {
                 StatusButton(model: model)
             }
             if model.navigation.openItemID != nil {
@@ -180,18 +180,21 @@ struct StatusButton: View {
     var body: some View {
         let status = SyncStatus(model: model)
         let held = model.heldChanges.changes
+        let setAside = model.setAside.items.count
         Button {
             isShown.toggle()
         } label: {
             Label {
-                StatusRows.barName(status: status, held: held)
+                StatusRows.barName(status: status, held: held, setAside: setAside)
             } icon: {
-                Image(symbol: StatusRows.barShowsWarning(status: status, held: held) ? .warning : .sync)
+                Image(
+                    symbol: StatusRows.barShowsWarning(status: status, held: held, setAside: setAside)
+                        ? .warning : .sync)
             }
             .labelStyle(.titleAndIcon)
         }
         .foregroundStyle(DesignColor.textSecondary)
-        .help(StatusRows.barName(status: status, held: held))
+        .help(StatusRows.barName(status: status, held: held, setAside: setAside))
         .popover(isPresented: $isShown, arrowEdge: .bottom) {
             StatusPanel(model: model, status: status, held: held)
         }
@@ -209,14 +212,14 @@ struct StatusPanel: View {
 
     var body: some View {
         let names = model.typeNames
-        let refused = StatusRows.refused(held, names: names)
+        let refused = StatusRows.setAside(model.setAside, names: names) + StatusRows.refused(held, names: names)
         let waiting = StatusRows.waiting(held, names: names)
         let changes = model.services.changes
         StatusPopover(
             title: head.title, detail: head.detail,
             progress: StatusRows.progress(changes.catchUp),
             refusedHeading: refused.isEmpty ? nil : Text(DesignWords.changesNotAccepted(refused.count)),
-            refusedNote: refused.isEmpty || headSaysIt ? nil : Text(Words.refusedDetail),
+            refusedNote: refused.isEmpty || headSaysIt ? nil : Text(refusedNote),
             refused: refused,
             onRefused: { id, choice in perform(choice, on: id) },
             waitingHeading: waiting.isEmpty || head.isWaiting ? nil : Text(DesignWords.changesWaiting(waiting.count)),
@@ -227,7 +230,13 @@ struct StatusPanel: View {
             })
     }
 
-    private var tally: StatusRows.Tally { StatusRows.Tally(held) }
+    private var tally: StatusRows.Tally { StatusRows.Tally(held, setAside: model.setAside.items.count) }
+
+    /// What happens to the words of the changes not taken: the copy keeps a refused change's, and only this Mac's
+    /// windows hold a value set aside.
+    private var refusedNote: String {
+        StatusRows.Tally(held).refused > 0 ? Words.refusedDetail : Words.setAsideDetail
+    }
 
     /// Whether the head already carries the note on refused words, so the section does not repeat it.
     private var headSaysIt: Bool { status == nil && tally.refused > 0 }
@@ -235,7 +244,7 @@ struct StatusPanel: View {
     private var head: (title: Text, detail: Text, isWaiting: Bool) {
         if let status { return (status.title, status.detail, false) }
         if tally.refused > 0 {
-            return (Text(DesignWords.changesNotTaken(tally.refused)), Text(Words.refusedDetail), false)
+            return (Text(DesignWords.changesNotTaken(tally.refused)), Text(refusedNote), false)
         }
         return (Text(DesignWords.changesWaiting(tally.waiting)), Text(Words.waitingDetail), true)
     }
@@ -250,6 +259,10 @@ struct StatusPanel: View {
     }
 
     private func perform(_ choice: String, on id: String) {
+        if StatusRows.setAsideID(of: id) != nil {
+            Task { await model.act(on: id, choice: choice) }
+            return
+        }
         guard let change = held.first(where: { $0.id == id }) else { return }
         switch choice {
         case StatusRows.Choice.open:

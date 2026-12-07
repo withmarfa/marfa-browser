@@ -191,6 +191,7 @@ public final class Connection {
         } catch {
             return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
+        let creates = DiscardedCreates()
         let result: CopyDriver.SignOutResult
         do {
             // The sign-in ends here, not in the driver, so the copy it closed is not shown as open meanwhile.
@@ -199,10 +200,17 @@ public final class Connection {
                 savingTextWith: { @MainActor in
                     let report = await text.flushAll()
                     guard report.canProceed else { throw TextNotKept(report: report) }
+                    await creates.settle(in: driver.copy)
                 },
                 deciding: { question in
+                    await creates.settle(in: driver.copy)
                     let asked = SignOutQuestion(question)
-                    return asked.decision(for: await decide(asked))
+                    let choice = await decide(asked)
+                    let decision = asked.decision(for: choice)
+                    if case .discard(let ids) = decision {
+                        creates.expect(discarding: ids, from: question.writes)
+                    }
+                    return decision
                 })
         } catch let error as TextNotKept {
             return .stayedSignedIn(.textNotKept(error.report))
@@ -215,7 +223,7 @@ public final class Connection {
         switch result {
         case .signedOut(let unsent, let discarded, let removed):
             closed(driver)
-            return await endSignIn(kept: removed ? 0 : unsent, discarded: discarded)
+            return await endSignIn(kept: removed ? 0 : unsent, discarded: discarded, reached: creates.reached)
         case .canceled:
             return .stayedSignedIn(.chose)
         case .unsentChanged:
@@ -226,21 +234,21 @@ public final class Connection {
     }
 
     /// Ends the sign-in once no copy is open.
-    private func endSignIn(kept: Int, discarded: Int) async -> SignOutResult {
+    private func endSignIn(kept: Int, discarded: Int, reached: [ReachedItem] = []) async -> SignOutResult {
         state = .connecting
         do {
             if let authorization = try authorization() { try await services.endSignIn(authorization) }
-            return finishSignOut(kept: kept, discarded: discarded)
+            return finishSignOut(kept: kept, discarded: discarded, reached: reached)
         } catch {
             fail(error)
             return .stayedSignedIn(.failed(Self.reason(for: error)))
         }
     }
 
-    private func finishSignOut(kept: Int, discarded: Int) -> SignOutResult {
+    private func finishSignOut(kept: Int, discarded: Int, reached: [ReachedItem]) -> SignOutResult {
         permissions = .unknown
         state = self.kept == nil ? .idle : .needsSignIn
-        return .signedOut(kept: kept, discarded: discarded)
+        return .signedOut(kept: kept, discarded: discarded, reached: reached)
     }
 
     /// Whether `copy` has closed: a sign-out that fails once it has closed the copy leaves it closed.

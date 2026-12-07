@@ -25,6 +25,9 @@ import Testing
         try write(SelectionBarGallery(), to: folder.appending(path: "SelectionBar-\(name).png"), in: colorScheme)
         try write(OpeningRowGallery(), to: folder.appending(path: "OpeningRow-\(name).png"), in: colorScheme)
         try write(PanelGallery(), to: folder.appending(path: "Panel-\(name).png"), in: colorScheme)
+        try write(
+            PanelPropertiesGallery(), to: folder.appending(path: "PanelProperties-\(name).png"), in: colorScheme)
+        try write(TagPickerGallery(), to: folder.appending(path: "TagPicker-\(name).png"), in: colorScheme)
         try write(TokenGallery(), to: folder.appending(path: "Tokens-\(name).png"), in: colorScheme)
         try write(ControlsGallery(), to: folder.appending(path: "Controls-\(name).png"), in: colorScheme)
         try write(NoticeGallery(), to: folder.appending(path: "Notice-\(name).png"), in: colorScheme)

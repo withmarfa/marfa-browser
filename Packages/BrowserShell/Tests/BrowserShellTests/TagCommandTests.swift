@@ -1,0 +1,99 @@
+import BrowserCore
+import BrowserDesign
+import Foundation
+import Testing
+
+@testable import BrowserShell
+
+/// Add Tag opens the tag picker: the open item's, in its panel, or one for the selected items.
+@MainActor
+struct TagCommandTests {
+    @Test func addTagOnTheOpenItemOpensThePickerInItsPanel() {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.model.sync()
+        rig.model.open("a")
+        rig.model.perform(.addTag)
+        #expect(rig.model.infoPanelShown)
+        #expect(rig.model.panelTagPickerShown)
+        #expect(rig.model.tagSheet == nil)
+    }
+
+    @Test func addTagOnSeveralItemsOpensThePickerForThem() {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.model.sync()
+        rig.model.selectAll()
+        rig.model.perform(.addTag)
+        #expect(rig.model.tagSheet?.ids == ["a", "b"])
+        #expect(!rig.model.panelTagPickerShown)
+    }
+
+    /// A tag some of the items carry shows a dash; choosing it gives it to all, and choosing it again takes it off all.
+    @Test func aTagSomeOfTheItemsCarryIsMarkedAndChoosingItGivesItToAll() async throws {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.backend.details = ["a": ItemDetail(tags: ["travel"]), "b": ItemDetail()]
+        rig.model.sync()
+        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
+        picker.update(use: [TagUse(name: "travel", count: 3), TagUse(name: "reading", count: 2)])
+        let travel = try #require(picker.rows.first { $0.id == "travel" })
+        #expect(travel.kind == .tag(name: "travel", count: 3, mark: .some))
+        #expect(picker.highlighted == "travel")
+
+        await picker.choose(travel)
+        #expect(rig.backend.applied.last?.0 == .addTag("travel"))
+        #expect(rig.backend.applied.last?.1 == ["a", "b"])
+        let all = try #require(picker.rows.first { $0.id == "travel" })
+        #expect(all.kind == .tag(name: "travel", count: 4, mark: .on))
+
+        await picker.choose(all)
+        #expect(rig.backend.applied.last?.0 == .removeTag("travel"))
+        #expect(rig.backend.applied.last?.1 == ["a", "b"])
+        #expect(picker.rows.first { $0.id == "travel" }?.kind == .tag(name: "travel", count: 2, mark: .off))
+    }
+
+    /// The sheet reads every item's tags in one read of the copy, never an item panel per item.
+    @Test func theSheetReadsTheItemsTagsInOneRead() async {
+        let rig = Rig(world: [.make("a"), .make("b"), .make("c")])
+        rig.backend.details = ["a": ItemDetail(tags: ["travel"]), "b": ItemDetail(tags: ["travel"])]
+        rig.model.sync()
+        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b", "c"]))
+        picker.update(use: [TagUse(name: "travel", count: 2)])
+        #expect(rig.backend.detailAsked.isEmpty)
+        #expect(rig.backend.tagsAsked == [["a", "b", "c"]])
+        #expect(picker.rows.first?.kind == .tag(name: "travel", count: 2, mark: .some))
+    }
+
+    /// Where only some items take the tag, it is marked as on some of them, not all.
+    @Test func aTagSomeItemsRefusedIsMarkedAsOnSomeOfThem() async throws {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.backend.details = ["a": ItemDetail(), "b": ItemDetail()]
+        rig.backend.failing = ["b"]
+        rig.model.sync()
+        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
+        picker.update(use: [TagUse(name: "travel", count: 3)])
+        let travel = try #require(picker.rows.first { $0.id == "travel" })
+        await picker.choose(travel)
+        #expect(picker.rows.first { $0.id == "travel" }?.kind == .tag(name: "travel", count: 4, mark: .some))
+    }
+
+    /// Over the most items whose tags are read, nothing is read and the sheet says no tag is marked.
+    @Test func overTheMostItemsTheSheetSaysTagsAreNotMarked() async {
+        let rig = Rig()
+        let many = (0...ShellModel.mostItemsReadForTags).map { "item-\($0)" }
+        _ = await rig.model.tagPickerModel(for: TagSheetTarget(ids: many))
+        #expect(rig.backend.tagsAsked.isEmpty)
+        #expect(TagSheet.note(count: many.count) == Words.tagsNotMarked(ShellModel.mostItemsReadForTags))
+        #expect(TagSheet.note(count: ShellModel.mostItemsReadForTags) == nil)
+    }
+
+    /// The command's own tag write holds to the same name rule as the picker.
+    @Test func aTagMarfaWouldRefuseIsNotSent() async {
+        let rig = Rig(world: [.make("a")])
+        rig.model.sync()
+        rig.model.open("a")
+        #expect(await rig.model.addTag(" .. ", to: ["a"]).problem == Words.tagProblem(.dotSegment))
+        #expect(await rig.model.addTag(String(repeating: "a", count: TagName.longest + 1), to: ["a"]).problem != nil)
+        #expect(rig.backend.applied.isEmpty)
+        #expect(await rig.model.addTag("  later ", to: ["a"]).kept == ["a"])
+        #expect(rig.backend.applied.last?.0 == .addTag("later"))
+    }
+}

@@ -188,9 +188,17 @@ import enum Marfa.ItemState
             close: {}, putBack: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
             openItem: { _ in },
             copyLink: {}, openInWindow: {}, moveToBin: {})
+        let unsaved = UnsavedText()
         let view = ItemPageHarness(
             watcher: watcher,
-            context: ItemPageContext(panes: panes, files: backend, reader: backend, types: types, actions: actions),
+            context: ItemPageContext(
+                panes: panes, files: backend, reader: backend, types: types, actions: actions,
+                editing: PanelEditing(
+                    backend: backend,
+                    properties: PropertyEditModel(
+                        editing: backend, unsaved: unsaved,
+                        setAside: SetAsideChanges(editing: backend, unsaved: unsaved)),
+                    unsaved: unsaved)),
             beside: item.beside, panel: item.panel
         )
         .environment(\.deskWidth, item.desk ?? item.width)
@@ -260,6 +268,8 @@ private struct ItemPageHarness: View {
     }
 
     var body: some View {
-        ItemPageView(watcher: watcher, context: context, besideList: beside, panelShown: $panel)
+        ItemPageView(
+            watcher: watcher, context: context, besideList: beside, panelShown: $panel, tagPickerShown: .constant(false)
+        )
     }
 }

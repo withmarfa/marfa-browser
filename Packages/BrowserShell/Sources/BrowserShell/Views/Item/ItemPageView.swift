@@ -12,6 +12,8 @@ struct ItemPageContext {
     let reader: any ItemReading
     let types: TypeNames
     let actions: ItemPageActions
+    /// What changes the item's properties and tags.
+    let editing: PanelEditing
 }
 
 /// The open item: its bar, its page and its panel.
@@ -25,6 +27,8 @@ struct ItemPageView: View {
     /// Whether the item sits beside the list, where the item can be closed.
     let besideList: Bool
     @Binding var panelShown: Bool
+    /// Whether the panel shows its tag picker.
+    @Binding var tagPickerShown: Bool
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
     @State private var favourite = FavouriteToggle()
@@ -39,7 +43,11 @@ struct ItemPageView: View {
             }
             page(status)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
+        // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
+        .onChange(of: watcher.itemID) { [edits = context.editing.properties] in Task { await edits.leave() } }
+        .onDisappear { [edits = context.editing.properties] in Task { await edits.leave() } }
         .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
             guard let row = watcher.row, let basis = detailBasis else { return }
             let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
@@ -189,7 +197,10 @@ struct ItemPageView: View {
             ItemPanelContents(
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
                 detail: read, fileFacts: facts, setTier: context.actions.setTier,
-                openItem: context.actions.openItem)
+                openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
+                reload: { [detail, reader = context.reader] in
+                    await detail.reload(from: reader)
+                }, pickerShown: $tagPickerShown)
         }
     }
 }

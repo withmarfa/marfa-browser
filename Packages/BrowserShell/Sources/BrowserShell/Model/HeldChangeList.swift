@@ -38,9 +38,10 @@ final class HeldChangeList {
         }
     }
 
-    /// Whether the bar shows its button: with the link not fine, or for a change that needs the person or has waited.
-    func showsButton(status: SyncStatus?) -> Bool {
-        if status != nil { return true }
+    /// Whether the bar shows its button: with the link not fine, for `setAside` changes set aside, or for a change
+    /// that needs the person or has waited.
+    func showsButton(status: SyncStatus?, setAside: Int) -> Bool {
+        if status != nil || setAside > 0 { return true }
         guard !reading.counts.isNone else { return false }
         return StatusRows.showsButton(status: nil, held: changes, now: now)
     }

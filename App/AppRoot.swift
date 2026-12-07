@@ -126,6 +126,8 @@ final class AppRoot {
     struct Shell {
         let services: BrowserServices
         let backend: MarfaShellBackend
+        /// The property changes that could not be saved, which every window of the Marfa lists.
+        let setAside: SetAsideChanges
     }
 
     /// The parts of the open Marfa's windows, once it is open, made once for each open copy.
@@ -156,7 +158,8 @@ final class AppRoot {
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
-        let shell = Shell(services: services, backend: backend)
+        let shell = Shell(
+            services: services, backend: backend, setAside: SetAsideChanges(editing: backend, unsaved: unsavedText))
         composed = (copy, shell)
         return shell
     }
@@ -176,7 +179,8 @@ final class AppRoot {
     /// Signs out of the Marfa without dropping text or a change.
     ///
     /// The connection decides what to ask about changes the Marfa has not taken, and ``signOutPrompt`` shows it, takes
-    /// the person's choice and, when the app stays signed in for a reason the person did not choose, says why.
+    /// the person's choice and, when the app stays signed in for a reason the person did not choose, says why under
+    /// Not Signed Out. When it signs out but a discarded new item stays on the Marfa, it names the item under Signed Out.
     func signOut() async {
         guard let connection else { return }
         if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) { composed = nil }

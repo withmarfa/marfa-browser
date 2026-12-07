@@ -1112,17 +1112,6 @@
         }
       }
     },
-    "Tag name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tag name"
-          }
-        }
-      }
-    },
     "Tagged %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1603,6 +1592,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Views"
+          }
+        }
+      }
+    },
+    "Today, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today, %@"
           }
         }
       }
@@ -2373,6 +2373,358 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add Web Address…"
+          }
+        }
+      }
+    },
+    "Search or add a tag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search or add a tag"
+          }
+        }
+      }
+    },
+    "Show All Tags" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All Tags"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "Add “%@” as a New Tag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add “%@” as a New Tag"
+          }
+        }
+      }
+    },
+    "Not accepted: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not accepted: %@"
+          }
+        }
+      }
+    },
+    "Changed elsewhere and now has no value. Press Return to replace it, or Esc to leave it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere and now has no value. Press Return to replace it, or Esc to leave it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere to “%@”. Press Return to replace it, or Esc to leave it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere to “%@”. Press Return to replace it, or Esc to leave it."
+          }
+        }
+      }
+    },
+    "Enter a number." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a number."
+          }
+        }
+      }
+    },
+    "Enter a whole number." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a whole number."
+          }
+        }
+      }
+    },
+    "Enter a full web address, such as https://example.com." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a full web address, such as https://example.com."
+          }
+        }
+      }
+    },
+    "Enter an email address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an email address."
+          }
+        }
+      }
+    },
+    "This value cannot be used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This value cannot be used."
+          }
+        }
+      }
+    },
+    "%@ is required, so it cannot be left empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is required, so it cannot be left empty."
+          }
+        }
+      }
+    },
+    "%@ in “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in “%@”"
+          }
+        }
+      }
+    },
+    "%@ in “%@” was not saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in “%@” was not saved."
+          }
+        }
+      }
+    },
+    "A tag can be at most %lld characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tag can be at most %lld characters."
+          }
+        }
+      }
+    },
+    "A tag cannot be “.” or “..”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tag cannot be “.” or “..”."
+          }
+        }
+      }
+    },
+    "Add Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Time"
+          }
+        }
+      }
+    },
+    "Changed elsewhere and now has no value. Click Send Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere and now has no value. Click Send Again to replace it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere and now has no value. Click Try Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere and now has no value. Click Try Again to replace it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere to “%@”. Click Send Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere to “%@”. Click Send Again to replace it."
+          }
+        }
+      }
+    },
+    "Changed elsewhere to “%@”. Click Try Again to replace it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere to “%@”. Click Try Again to replace it."
+          }
+        }
+      }
+    },
+    "Copy Value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Value"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
+          }
+        }
+      }
+    },
+    "Remove Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Time"
+          }
+        }
+      }
+    },
+    "The star adds and removes this tag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The star adds and removes this tag."
+          }
+        }
+      }
+    },
+    "This item kept changing while it was saved. Press Return to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item kept changing while it was saved. Press Return to try again."
+          }
+        }
+      }
+    },
+    "This item kept changing while it was saved. Click Send Again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item kept changing while it was saved. Click Send Again."
+          }
+        }
+      }
+    },
+    "This item kept changing while it was saved. Click Try Again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item kept changing while it was saved. Click Try Again."
+          }
+        }
+      }
+    },
+    "These values weren’t saved. Try Again saves one, and Copy Value keeps it elsewhere." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These values weren’t saved. Try Again saves one, and Copy Value keeps it elsewhere."
+          }
+        }
+      }
+    },
+    "Tags aren’t marked for more than %lld items, so choosing a tag adds it to all of them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags aren’t marked for more than %lld items, so choosing a tag adds it to all of them."
+          }
+        }
+      }
+    },
+    "New tag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New tag"
           }
         }
       }

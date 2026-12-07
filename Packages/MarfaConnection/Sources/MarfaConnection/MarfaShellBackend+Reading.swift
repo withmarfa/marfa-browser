@@ -62,7 +62,14 @@ extension MarfaShellBackend {
         }
         let groups = try await linkGroups(targets.mapValues { Self.unique($0, without: itemID) })
         let headings = await Self.headings(of: item.body)
-        return ItemDetail(tags: item.tags, properties: properties, links: groups, headings: headings)
+        return ItemDetail(
+            tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version)
+    }
+
+    public func tags(of itemIDs: [String]) async throws -> [String: [String]] {
+        guard !itemIDs.isEmpty else { return [:] }
+        let items = try await copy.items.get(itemIDs).rows
+        return Dictionary(items.map { ($0.id, $0.tags) }, uniquingKeysWith: { first, _ in first })
     }
 
     public func transcriptItem(of recordingID: String) async throws -> String? {

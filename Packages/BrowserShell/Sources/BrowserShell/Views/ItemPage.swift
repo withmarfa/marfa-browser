@@ -13,8 +13,12 @@ struct ItemPage: View {
                 watcher: watcher,
                 context: ItemPageContext(
                     panes: model.services.panes, files: model.backend, reader: model.backend, types: model.typeNames,
-                    actions: model.itemActions(for: watcher.itemID)),
-                besideList: model.isItemBesideList, panelShown: $model.infoPanelShown)
+                    actions: model.itemActions(for: watcher.itemID),
+                    editing: PanelEditing(
+                        backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
+                        tagsChanged: { [model] in await model.refreshTags() })),
+                besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
+                tagPickerShown: $model.panelTagPickerShown)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -30,15 +34,24 @@ public struct ItemWindowView: View {
     private let backend: any ShellBackend
     @State private var watcher: ItemWatcher
     @State private var panelShown = false
+    @State private var tagPickerShown = false
     @State private var types: TypeNames?
     @State private var notice: String?
+    /// The property the panel is changing, kept by the window so a value outlives the page it was typed on.
+    @State private var propertyEdits: PropertyEditModel
     @Environment(\.dismiss) private var dismiss
 
-    public init(value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend) {
+    /// - Parameter setAside: The open Marfa's property changes set aside, which the main window lists, so a change
+    ///   this window sets aside is not lost with it.
+    public init(
+        value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges
+    ) {
         self.value = value
         self.services = services
         self.backend = backend
         _watcher = State(initialValue: ItemWatcher(itemID: value.itemID, source: services.listings))
+        _propertyEdits = State(
+            initialValue: PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside))
     }
 
     public var body: some View {
@@ -56,8 +69,10 @@ public struct ItemWindowView: View {
                 ItemPageView(
                     watcher: watcher,
                     context: ItemPageContext(
-                        panes: services.panes, files: backend, reader: backend, types: types, actions: actions),
-                    besideList: false, panelShown: $panelShown
+                        panes: services.panes, files: backend, reader: backend, types: types, actions: actions,
+                        editing: PanelEditing(
+                            backend: backend, properties: propertyEdits, unsaved: services.unsavedText)),
+                    besideList: false, panelShown: $panelShown, tagPickerShown: $tagPickerShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
             } else {

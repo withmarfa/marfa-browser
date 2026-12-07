@@ -123,7 +123,8 @@ public final class MarfaShellBackend: ShellBackend {
         return types.map { type in
             TypeEntry(
                 id: type.id, label: type.label ?? type.plural, plural: type.plural, parent: type.parent,
-                icon: type.icon, isFile: type.fields.contains { $0.name == Self.fileField }, creatable: type.creatable)
+                icon: type.icon, isFile: type.fields.contains { $0.name == Self.fileField }, creatable: type.creatable,
+                fields: type.fields.compactMap(PropertyField.init))
         }
     }
 
