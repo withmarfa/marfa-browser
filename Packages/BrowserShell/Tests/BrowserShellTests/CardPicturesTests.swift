@@ -20,7 +20,6 @@ private final class CountingThumbnails: ItemPreviewing {
         self.holds = holds
     }
 
-
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
         calls += 1
         inFlight += 1
