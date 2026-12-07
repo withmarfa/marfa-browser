@@ -60,6 +60,7 @@ public final class UnsavedText {
         var wentAhead: (@MainActor () -> Void)?
         var quitStopped: (@MainActor () -> Void)?
         var reported: (@MainActor () -> Void)?
+        var kept: (@MainActor () -> Void)?
         /// Whether the field's view went with text it had not kept, so it goes once a flush keeps the text.
         var wentAway = false
     }
@@ -147,9 +148,12 @@ public final class UnsavedText {
 
     /// Adds to what runs for a field when the person goes ahead anyway or a quit stops, such as a report that stands
     /// for the field.
+    ///
+    /// - Parameter kept: Runs when a field whose view went is kept by a later flush and goes from the list, such as a
+    ///   save that lands after its time ran out.
     public func observe(
         _ registration: Registration, wentAhead: (@MainActor () -> Void)? = nil,
-        quitStopped: (@MainActor () -> Void)? = nil
+        quitStopped: (@MainActor () -> Void)? = nil, kept: (@MainActor () -> Void)? = nil
     ) {
         guard var entry = entries[registration.id] else { return }
         if let wentAhead {
@@ -166,6 +170,13 @@ public final class UnsavedText {
                 quitStopped()
             }
         }
+        if let kept {
+            let earlier = entry.kept
+            entry.kept = {
+                earlier?()
+                kept()
+            }
+        }
         entries[registration.id] = entry
     }
 
@@ -175,7 +186,8 @@ public final class UnsavedText {
     /// A window close cannot wait for a save, so this runs after the view has gone. A field that cannot keep its text,
     /// or has not answered when the time runs out, stays registered, so a quit, a sign-out or closing the Marfa still
     /// asks about it, and the person is told at once through ``tellNotKept``. It goes when a later flush keeps its text,
-    /// even one that answers after its time ran out, or when the person reads the report.
+    /// even one that answers after its time ran out, which tells the report (``observe(_:wentAhead:quitStopped:kept:)``),
+    /// or when the person reads the report.
     ///
     /// A field the person cancelled on purpose holds nothing to keep: it unregisters instead.
     ///
@@ -259,9 +271,10 @@ public final class UnsavedText {
 
     /// Takes a field whose view went off the list once a flush keeps its text, whenever the answer comes.
     private func forgetIfKept(_ id: UUID, _ outcome: FlushOutcome) {
-        guard entries[id]?.wentAway == true else { return }
+        guard let entry = entries[id], entry.wentAway else { return }
         if case .failed = outcome { return }
         entries[id] = nil
+        entry.kept?()
     }
 }
 

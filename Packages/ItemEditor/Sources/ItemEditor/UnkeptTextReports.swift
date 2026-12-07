@@ -54,6 +54,8 @@ public final class UnkeptTextReports {
     private var pinned: UUID?
     /// What each waiting report registered with `UnsavedText`.
     @ObservationIgnored private var registrations: [UUID: [UnsavedText.Registration]] = [:]
+    /// The reports on screen whose text a late save kept.
+    private var saved: Set<UUID> = []
 
     /// - Parameters:
     ///   - unsavedText: Where a report waits to be read, so a quit or a sign-out asks about it. A text field that goes
@@ -71,6 +73,11 @@ public final class UnkeptTextReports {
 
     /// Shows `report` in the window active last, or in an alert of its own when no window is open.
     public func tell(_ report: UnkeptTextReport) {
+        if saved.contains(report.id), holder == nil {
+            // Its text is saved: with no window left to show that in, there is nothing to tell.
+            read(report.id)
+            return
+        }
         guard let window = holder else {
             standalone(report)
             release(report.id)
@@ -92,7 +99,8 @@ public final class UnkeptTextReports {
             for field in report.fields {
                 unsavedText.observe(
                     field, wentAhead: { [weak self] in self?.read(id) },
-                    quitStopped: { [weak self] in self?.showAgain() })
+                    quitStopped: { [weak self] in self?.showAgain() },
+                    kept: { [weak self] in self?.fieldKept(in: id) })
             }
             return
         }
@@ -116,6 +124,38 @@ public final class UnkeptTextReports {
         for registration in registrations.removeValue(forKey: id) ?? [] { unsavedText?.unregister(registration) }
     }
 
+    /// Whether every field the report stood for was saved after it came, so it now says the text is saved.
+    public func isSaved(_ id: UUID) -> Bool { saved.contains(id) }
+
+    /// The report's title: that text is not saved, or that it is, once a late save kept it.
+    public func title(of report: UnkeptTextReport) -> String {
+        guard isSaved(report.id) else { return report.title }
+        guard let item = report.item else { return String(localized: "The Text Is Saved", bundle: .module) }
+        return String(localized: "The Text in “\(item)” Is Saved", bundle: .module)
+    }
+
+    /// The report's message, which holds no text to copy once a late save kept it.
+    public func message(of report: UnkeptTextReport) -> String {
+        guard isSaved(report.id) else { return report.message }
+        return String(localized: "It finished saving after the window closed.", bundle: .module)
+    }
+
+    /// A field the report `id` stands for was kept by a save that landed after the report came.
+    ///
+    /// Once every such field is kept, a report on screen says the text is saved, so it does not vanish while the person
+    /// reads it, and a report not on screen goes.
+    private func fieldKept(in id: UUID) {
+        guard let unsavedText, let report = waiting.first(where: { $0.id == id }),
+            !report.fields.contains(where: unsavedText.holds)
+        else { return }
+        registrations[id] = nil
+        if shown?.id == id {
+            saved.insert(id)
+        } else {
+            read(id)
+        }
+    }
+
     /// Clears the report showing, once the person has read it.
     ///
     /// A dismissal meant for another report does nothing.
@@ -128,6 +168,7 @@ public final class UnkeptTextReports {
     private func read(_ id: UUID) {
         guard waiting.contains(where: { $0.id == id }) else { return }
         waiting.removeAll { $0.id == id }
+        saved.remove(id)
         release(id)
         if hiddenByQuit == id { hiddenByQuit = nil }
         if waiting.isEmpty { pinned = nil }
@@ -218,7 +259,7 @@ private struct UnkeptTextAlert: ViewModifier {
         let shown = reports.holder == window ? reports.shown : nil
         content
             .alert(
-                shown?.title ?? "",
+                shown.map(reports.title(of:)) ?? "",
                 // Only a button reads the report. A quit sets this false after taking the alert away; after a button
                 // the report has gone already, and hiding it does nothing.
                 isPresented: Binding(
@@ -227,7 +268,9 @@ private struct UnkeptTextAlert: ViewModifier {
                 presenting: shown
             ) { report in
                 Button(String(localized: "OK", bundle: .module)) { reports.dismiss(report.id) }
-                if !report.files.isEmpty {
+                if reports.isSaved(report.id) {
+                    // The text is saved: there is nothing to reach.
+                } else if !report.files.isEmpty {
                     Button(String(localized: "Show in Finder", bundle: .module)) {
                         reports.dismiss(report.id)
                         UnkeptTextReports.reachText(of: report)
@@ -239,7 +282,7 @@ private struct UnkeptTextAlert: ViewModifier {
                     }
                 }
             } message: { report in
-                Text(report.message)
+                Text(reports.message(of: report))
             }
             // With two buttons the alert would refuse a quit without a word. It lets the quit's alert ask instead.
             .dialogPreventsAppTermination(false)
