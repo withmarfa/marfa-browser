@@ -4,7 +4,8 @@ import Marfa
 import SwiftUI
 
 /// The window's bar: back and forward and the four places, then one group for each function: the status, Display or
-/// the open item's buttons, New, and Your Marfa.
+/// the open item's buttons, New, and Your Marfa. A fixed spacer follows each group, inside the group's own condition, so
+/// each group has its own background and a hidden group leaves no gap.
 ///
 /// The bar shows no title, because the places and the page already name where the browser is. Search is the window's
 /// own field, which the system puts in the bar. When the bar runs out of room, Display and New fold into its overflow
@@ -29,6 +30,7 @@ struct ShellToolbar: ToolbarContent {
             ToolbarItem(placement: .primaryAction) {
                 StatusButton(model: model)
             }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         if model.navigation.openItemID != nil {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -36,16 +38,19 @@ struct ShellToolbar: ToolbarContent {
                 Button(Words.properties, systemImage: Symbol.info.systemName) { model.perform(.toggleInfo) }
                     .help(Words.properties)
             }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
         } else if model.listing != nil || model.place == .home {
             ToolbarItem(placement: .primaryAction) {
                 DisplayMenu(model: model)
             }
             .visibilityPriority(.low)
+            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         ToolbarItem(placement: .primaryAction) {
             NewItemMenu(model: model)
         }
         .visibilityPriority(.low)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
             Button {
                 model.go(to: .yourMarfa(.overview))
