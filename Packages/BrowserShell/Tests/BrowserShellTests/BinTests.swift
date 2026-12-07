@@ -51,7 +51,23 @@ struct BinTests {
         let purged = try #require(rig.backend.purged.first)
         #expect(purged.items == [.init(id: "x", version: 4), .init(id: "y", version: 9)])
         #expect(!purged.items.contains { $0.id == "late" })
+        #expect(rig.model.notice?.text == Words.purged(count: 2), "The late item stays, so the Bin is not empty.")
+    }
+
+    @Test func aBinThatIsEmptyOnceReadAgainSaysSo() async throws {
+        let (rig, bin) = try onBin([far("x"), far("y")])
+        bin.onRefresh = { $0.rows = [] }
+        rig.model.requestEmptyBin()
+        await rig.model.confirm(try #require(rig.model.confirmation))
         #expect(rig.model.notice?.text == Words.binEmptied)
+    }
+
+    @Test func aSecondEmptyWhileTheQuestionIsUpAsksNothingNew() throws {
+        let (rig, _) = try onBin([far("x")])
+        rig.model.requestEmptyBin()
+        let asked = try #require(rig.model.confirmation)
+        rig.model.requestEmptyBin()
+        #expect(rig.model.confirmation?.id == asked.id)
     }
 
     @Test func aBinTheListHasNotReadToTheEndSaysTheRestStays() async throws {
@@ -62,6 +78,8 @@ struct BinTests {
         let asked = try #require(rig.model.confirmation)
         #expect(asked.binHasMore)
         #expect(asked.purge?.items.map(\.id) == ["x", "y", "z"])
+        #expect(Words.confirmTitle(asked) == "Delete the 3 items shown permanently?")
+        #expect(Words.confirmButton(asked) == "Delete")
         #expect(
             Words.confirmMessage(asked, names: rig.model.typeNames)
                 == "The 3 items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin. "
@@ -79,6 +97,8 @@ struct BinTests {
         #expect(
             Words.confirmMessage(asked, names: rig.model.typeNames)
                 == "The item in the Bin is deleted permanently. You can’t undo this.")
+        #expect(Words.confirmTitle(asked) == "Empty the Bin?")
+        #expect(Words.confirmButton(asked) == "Empty Bin")
     }
 
     @Test func anItemTheEmptyFindsChangedIsReportedAndTheRestGo() async throws {
@@ -131,8 +151,24 @@ struct BinTests {
         #expect(!watcher.hasNotArrived)
         #expect(watcher.row == row)
 
+        #expect(!rig.model.isEnabled(.openInNewWindow))
+        #expect(rig.model.itemActions(for: "far").openInWindow == nil)
+
         await rig.model.apply(.restore, to: ["far"])
         #expect(rig.backend.applied.last?.0 == .restore)
         #expect(rig.backend.applied.last?.1 == ["far"])
+    }
+
+    @Test func anItemInTheBinOpensInTheWindowThatKnowsItsRowWhateverTheSetting() throws {
+        let row = far("far")
+        let (rig, _) = try onBin([row])
+        rig.preferences.itemOpening = .ownWindow
+        rig.model.openRow(at: 0)
+        #expect(rig.model.pendingWindow == nil)
+        #expect(rig.model.watcher?.status == .inBin(row))
+
+        rig.model.go(to: .allItems)
+        rig.model.open("a", as: .ownWindow)
+        #expect(rig.model.pendingWindow?.itemID == "a")
     }
 }

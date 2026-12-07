@@ -386,6 +386,28 @@
         }
       }
     },
+    "Delete the %lld items shown permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the %lld items shown permanently?"
+          }
+        }
+      }
+    },
+    "Delete the item shown permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the item shown permanently?"
+          }
+        }
+      }
+    },
     "Delete this item?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1163,6 +1185,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Bin is empty."
+          }
+        }
+      }
+    },
+    "The Bin’s list doesn’t show the item anymore. Find it in the Bin and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Bin’s list doesn’t show the item anymore. Find it in the Bin and try again."
           }
         }
       }
@@ -2725,17 +2758,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New tag"
-          }
-        }
-      }
-    },
-    "The item is no longer in the Bin." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item is no longer in the Bin."
           }
         }
       }

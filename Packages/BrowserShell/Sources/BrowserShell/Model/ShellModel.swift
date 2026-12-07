@@ -482,8 +482,14 @@ public final class ShellModel {
 
     // MARK: Opening
 
+    /// Opens the item as `opening` or the person's setting says.
+    ///
+    /// An item in the Bin opens in this window, which knows the Bin's row of an item the copy does not hold.
     func open(_ id: String, as opening: ItemOpening? = nil) {
         switch opening ?? services.preferences.itemOpening {
+        case .ownWindow where place == .bin:
+            navigation.show(item: id)
+            sync()
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case .fullPane, .besideList:
@@ -814,8 +820,10 @@ public final class ShellModel {
     /// Only what the list has read is named, and the question counts it. Where the Bin holds more than the list has
     /// read, the question says those stay.
     func requestEmptyBin() {
+        guard !isDeleting, !isAsking else { return }
         let shown = binShown()
         guard !shown.isEmpty else { return }
+        heldConfirmation = nil
         ask(
             Confirmation(
                 kind: .emptyBin, ids: shown.map(\.id), purge: PurgePlan(items: shown),
@@ -849,15 +857,19 @@ public final class ShellModel {
             guard let id = confirmation.ids.first else { return }
             await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
-            guard let plan = confirmation.purge else { return }
+            guard let plan = confirmation.purge, !isDeleting else { return }
+            isDeleting = true
+            defer { isDeleting = false }
             let result = await backend.purge(plan)
-            if let first = result.failures.first {
-                showProblem(Words.failure(first.reason, count: result.failures.count, of: plan.items.count))
-            } else {
-                showNotice(confirmation.binHasMore ? Words.purged(count: plan.items.count) : Words.binEmptied)
-            }
             selection.clear()
             await refreshBin()
+            if let first = result.failures.first {
+                showProblem(Words.failure(first.reason, count: result.failures.count, of: plan.items.count))
+            } else if listing?.count == 0, listing?.hasMore == false {
+                showNotice(Words.binEmptied)
+            } else {
+                showNotice(Words.purged(count: plan.items.count))
+            }
         }
     }
 

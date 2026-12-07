@@ -66,7 +66,7 @@ public final class MarfaData: ItemListingSource {
                     try await Self.page(ofView: id, from: cursor, in: copy)
                 }
             case .bin:
-                return paged(query, following: .itemsAndQueue, showing: Self.binError) { [copy] query, cursor in
+                return paged(query, following: .bin, showing: Self.binError) { [copy] query, cursor in
                     let page = try await copy.items.bin(type: query.filters.types?.first, after: cursor)
                     return ItemPage(items: page.items, next: page.nextCursor)
                 }

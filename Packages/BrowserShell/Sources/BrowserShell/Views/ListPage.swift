@@ -190,6 +190,7 @@ struct ListHeader: View {
                     CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) {
                         model.requestEmptyBin()
                     }
+                    .disabled(!model.isEnabled(.emptyBin))
                 }
             }
         case .collection(let id):

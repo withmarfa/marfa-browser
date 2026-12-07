@@ -49,7 +49,10 @@ extension ShellModel {
 
     /// The actions for the open item `id`, whatever the list has selected.
     func itemActions(for id: String) -> ItemPageActions {
-        ItemPageActions(
+        // An item in the Bin stays in this window, which knows the Bin's row of an item the copy does not hold.
+        let openInWindow: (@MainActor @Sendable () -> Void)? =
+            place == .bin ? nil : { @MainActor [self] in open(id, as: .ownWindow) }
+        return ItemPageActions(
             close: { [self] in closeItem() },
             putBack: { [self] in Task { await apply(.restore, to: [id]) } },
             setTier: { [self] tier in Task { await apply(.setTier(tier), to: [id]) } },
@@ -64,7 +67,7 @@ extension ShellModel {
                 }
             },
             shareLink: shareLink(of: id),
-            openInWindow: { [self] in open(id, as: .ownWindow) },
+            openInWindow: openInWindow,
             moveToBin: { [self] in requestDelete([id]) }
         )
     }

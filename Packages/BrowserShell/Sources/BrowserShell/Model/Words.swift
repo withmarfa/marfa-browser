@@ -181,7 +181,12 @@ enum Words {
     }
 
     static var binEmptied: String { String(localized: "The Bin is empty.", bundle: .module) }
-    static var notShownInBin: String { String(localized: "The item is no longer in the Bin.", bundle: .module) }
+    /// Why an item the Bin's list no longer shows, such as one a read pushed past the pages read, is not deleted.
+    static var notShownInBin: String {
+        String(
+            localized: "The Bin’s list doesn’t show the item anymore. Find it in the Bin and try again.",
+            bundle: .module)
+    }
 
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
@@ -198,7 +203,15 @@ enum Words {
             } else {
                 String(localized: "Delete this collection?", bundle: .module)
             }
-        case .emptyBin: String(localized: "Empty the Bin?", bundle: .module)
+        case .emptyBin:
+            if confirmation?.binHasMore != true {
+                String(localized: "Empty the Bin?", bundle: .module)
+            } else if confirmation?.ids.count == 1 {
+                String(localized: "Delete the item shown permanently?", bundle: .module)
+            } else {
+                String(
+                    localized: "Delete the \(confirmation?.ids.count ?? 0) items shown permanently?", bundle: .module)
+            }
         case .purge:
             (confirmation?.ids.count ?? 1) == 1
                 ? String(localized: "Delete this item permanently?", bundle: .module)
@@ -208,6 +221,12 @@ enum Words {
                 ? String(localized: "Delete this item?", bundle: .module)
                 : String(localized: "Delete \(confirmation?.ids.count ?? 0) items?", bundle: .module)
         }
+    }
+
+    /// The question's button, which empties the Bin only where the list shows all of it.
+    static func confirmButton(_ confirmation: ShellModel.Confirmation) -> String {
+        confirmation.kind == .emptyBin && confirmation.binHasMore
+            ? String(localized: "Delete", bundle: .module) : confirmButton(confirmation.kind)
     }
 
     static func confirmButton(_ kind: ShellModel.Confirmation.Kind) -> String {

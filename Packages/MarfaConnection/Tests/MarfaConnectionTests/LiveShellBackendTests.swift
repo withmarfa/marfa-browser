@@ -14,8 +14,7 @@ import Testing
 /// children as well, name items made for the test: `MARFA_LIVE_PARENT`, and its children in `MARFA_LIVE_CHILDREN`,
 /// separated by commas. Naming 19 or more other items in `MARFA_LIVE_FILLERS` runs the delete of all of them at once
 /// instead, so the children fall in a later group than their parent. Those tests delete the named items for good.
-/// The Bin test deletes for good only the items it makes, unless `MARFA_LIVE_EMPTY_BIN` is `1`: then it empties the
-/// Bin as the window does, deleting every item it shows, so set it only for a test instance.
+/// The Bin test deletes for good only the items it makes, and reads the Bin only until it has seen them.
 /// `xcodebuild` passes a variable to the tests when its name starts with `TEST_RUNNER_`.
 struct Live {
     let url: URL
@@ -23,7 +22,6 @@ struct Live {
     let parent: String?
     let children: [String]
     let fillers: [String]
-    let emptiesBin: Bool
 
     init?() {
         let environment = ProcessInfo.processInfo.environment
@@ -35,7 +33,6 @@ struct Live {
         parent = environment["MARFA_LIVE_PARENT"].flatMap { $0.isEmpty ? nil : $0 }
         children = (environment["MARFA_LIVE_CHILDREN"] ?? "").split(separator: ",").map(String.init)
         fillers = (environment["MARFA_LIVE_FILLERS"] ?? "").split(separator: ",").map(String.init)
-        emptiesBin = environment["MARFA_LIVE_EMPTY_BIN"] == "1"
     }
 
     static var isConfigured: Bool { Live() != nil }
@@ -556,10 +553,10 @@ struct LivePropertyTests {
 @Suite(.enabled(if: Live.isConfigured), .serialized)
 @MainActor
 struct LiveBinTests {
-    /// Empty Bin deletes the items the list showed, at the versions it showed, and an item binned later stays.
+    /// Deleting for good the Bin items the list showed, at the versions shown, leaves an item binned later.
     ///
-    /// Put Back restores an item the copy does not hold. The notes it makes are deleted for good, even when a step
-    /// fails.
+    /// It names only the notes it made, never the rest of the Bin. Put Back restores an item the copy does not hold.
+    /// The notes it makes are deleted for good, even when a step fails.
     @Test func emptyingTheBinDeletesWhatWasShownAndAnItemBinnedLaterStays() async throws {
         let live = try #require(Live())
         let folder = try Live.folder()
@@ -578,24 +575,22 @@ struct LiveBinTests {
             }
 
             let listing = data.listing(for: .bin)
-            let read = try await live.eventually(timeout: .seconds(60)) { () -> Bool? in
+            // The Bin lists the newest first, so the test's own items are on the first pages; it reads no further.
+            let read = try await live.eventually(timeout: .seconds(60)) { () -> [PurgePlan.Item]? in
                 if listing.isLoading { return nil }
-                if listing.hasMore {
-                    listing.prefetch(0..<listing.count)
-                    return nil
+                let loaded = (0..<listing.count).compactMap { index -> PurgePlan.Item? in
+                    guard let id = listing.id(at: index), let version = listing.version(at: index) else { return nil }
+                    return PurgePlan.Item(id: id, version: version)
                 }
-                return true
+                let own = loaded.filter { made.contains($0.id) }
+                if own.count == made.count || !listing.hasMore { return own }
+                listing.prefetch(0..<listing.count)
+                return nil
             }
-            #expect(read == true)
             #expect(listing.error == nil)
-            let all = (0..<listing.count).compactMap { index -> PurgePlan.Item? in
-                guard let id = listing.id(at: index), let version = listing.version(at: index) else { return nil }
-                return PurgePlan.Item(id: id, version: version)
-            }
-            #expect(Set(made).isSubset(of: Set(all.map(\.id))))
-            #expect(made.allSatisfy { id in listing.row(at: all.firstIndex { $0.id == id } ?? -1) != nil })
+            let shown = try #require(read)
+            #expect(Set(shown.map(\.id)) == Set(made))
             #expect(try await copy.items.get(made[0]) == nil, "The copy holds no item in the Bin.")
-            let shown = live.emptiesBin ? all : all.filter { made.contains($0.id) }
 
             let late = try await live.serverNote(titled: "\(tag) late")
             made.append(late)

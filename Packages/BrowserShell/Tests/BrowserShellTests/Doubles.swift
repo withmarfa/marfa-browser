@@ -66,7 +66,10 @@ final class FakeListing: ItemListing {
         self.query = query
     }
 
-    func refresh() async {}
+    /// What reading the list again changes, such as the rows a delete took.
+    @ObservationIgnored var onRefresh: (@MainActor (FakeListing) -> Void)?
+
+    func refresh() async { onRefresh?(self) }
 }
 
 /// A source that makes a ``FakeListing`` for each query and keeps it, so a test reaches the listing the shell made.

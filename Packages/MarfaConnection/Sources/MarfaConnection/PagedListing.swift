@@ -27,8 +27,9 @@ final class PagedListing: ItemListing {
         case nothing
         /// The items, their links and the saved views, which a saved view lists from.
         case items
-        /// The items and the queue of writes: a restore or a delete changes the queue first, and the Bin once it is sent.
-        case itemsAndQueue
+        /// What can change the Bin: a row it shows, an item that went to the Bin or left the copy, and a trash, delete
+        /// or restore waiting in the queue or just sent. An edit to an item out of the Bin reads nothing.
+        case bin
     }
 
     private(set) var query: ItemQuery
@@ -46,12 +47,19 @@ final class PagedListing: ItemListing {
     @ObservationIgnored private var paging = false
     @ObservationIgnored private var follow: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    /// Whether the queue held a trash, delete or restore when last looked at, so the change that sends it reads again.
+    @ObservationIgnored private var binWritesWaiting = false
+    private let copy: WorkingCopy
     private let reader: Reader
     private let details: RowDetails
     private let showing: @Sendable (any Error) -> any Error
     private let following: Following
 
     static let margin = 25
+    /// How long the Bin's list waits for more changes before it reads again, so a run of them costs one read.
+    static let settle = Duration.milliseconds(300)
+    private static let binWrites: Set<WriteKind> = [.deleteItem, .trashNamedItem, .restoreItem]
 
     /// - Parameters:
     ///   - following: Which changes in the copy read the pages again.
@@ -61,6 +69,7 @@ final class PagedListing: ItemListing {
         showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) }, reader: @escaping Reader
     ) {
         self.query = query
+        self.copy = copy
         self.details = details
         self.reader = reader
         self.showing = showing
@@ -78,6 +87,7 @@ final class PagedListing: ItemListing {
     isolated deinit {
         follow?.cancel()
         loading?.cancel()
+        settling?.cancel()
     }
 
     func id(at index: Int) -> String? {
@@ -117,14 +127,48 @@ final class PagedListing: ItemListing {
             reread(keeping: items.count)
         case .parts(let parts):
             let rows = parts.rows
-            let itemsChanged = !rows.items.isEmpty || !rows.removedItems.isEmpty
-            let changed =
-                switch following {
-                case .nothing: false
-                case .items: itemsChanged || !rows.edges.isEmpty || !rows.removedEdges.isEmpty || parts.views
-                case .itemsAndQueue: itemsChanged || parts.queue
-                }
-            if changed { reread(keeping: items.count) }
+            switch following {
+            case .nothing: return
+            case .items:
+                let changed =
+                    !rows.items.isEmpty || !rows.removedItems.isEmpty || !rows.edges.isEmpty
+                    || !rows.removedEdges.isEmpty || parts.views
+                if changed { reread(keeping: items.count) }
+            case .bin:
+                let shown = !rows.removedItems.isEmpty || rows.items.contains(where: shows)
+                if shown { settle() }
+                guard !rows.items.isEmpty || parts.queue else { return }
+                // The queue is looked at even when a shown row changed, so the change that sends the write reads again.
+                Task { if await binMayHaveChanged(shown ? [] : rows.items, queue: parts.queue) { settle() } }
+            }
+        }
+    }
+
+    private func shows(_ id: String) -> Bool {
+        items.contains { $0.id == id }
+    }
+
+    /// Whether a changed item is now in the Bin, which the copy reads as nil, or the queue holds or just sent a trash,
+    /// delete or restore.
+    private func binMayHaveChanged(_ changed: [String], queue: Bool) async -> Bool {
+        for id in changed {
+            // A read that fails says nothing about the Bin.
+            guard let held = try? await copy.items.get(id) as Item?? else { continue }
+            if held == nil { return true }
+        }
+        guard queue, let writes = try? await copy.queue.all() else { return false }
+        let waiting = writes.contains { Self.binWrites.contains($0.kind) }
+        defer { binWritesWaiting = waiting }
+        return waiting || binWritesWaiting
+    }
+
+    /// Reads again once no change has come for ``settle``.
+    private func settle() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: Self.settle)
+            guard !Task.isCancelled, let self else { return }
+            reread(keeping: items.count)
         }
     }
 

@@ -271,6 +271,45 @@ struct MarfaDataTests {
         #expect(listing.count == 0)
     }
 
+    @Test func theBinsListReadsAgainOnlyForChangesThatCanMoveTheBinAndOnceForARun() async throws {
+        let (_, fake, _) = data([Fixtures.item("a", title: "A")])
+        let reads = Mutex(0)
+        let listing = PagedListing(
+            copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
+            following: .bin
+        ) { _, _ in
+            reads.withLock { $0 += 1 }
+            return ItemPage(items: [Fixtures.item("x", title: "X", state: .trashed)])
+        }
+        #expect(await eventually { listing.count == 1 })
+        // The copy's opening update reads once more; the count starts after it.
+        try await Task.sleep(for: PagedListing.settle * 2)
+        #expect(await eventually { !listing.isLoading })
+        let first = reads.withLock { $0 }
+
+        // An edit to an item out of the Bin, as the editor saves it.
+        for _ in 0..<5 {
+            fake.sendUpdate(
+                CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: ["a"]), queue: true)), connection: .following))
+        }
+        try await Task.sleep(for: PagedListing.settle * 3)
+        #expect(reads.withLock { $0 } == first)
+
+        // A run of changes to a row the Bin shows, as an empty of the Bin makes.
+        for _ in 0..<5 {
+            fake.sendUpdate(
+                CopyUpdate(reread: .parts(.init(rows: ChangedRows(removedItems: ["x"]))), connection: .following))
+        }
+        #expect(await eventually { reads.withLock { $0 } == first + 1 })
+        try await Task.sleep(for: PagedListing.settle * 3)
+        #expect(reads.withLock { $0 } == first + 1)
+
+        // A restore by id of an item the copy does not hold changes only the queue.
+        _ = try await fake.copy.items.restore("far")
+        fake.sendUpdate(CopyUpdate(reread: .parts(.init(queue: true)), connection: .following))
+        #expect(await eventually { reads.withLock { $0 } == first + 2 })
+    }
+
     // MARK: When the Marfa is away
 
     @Test func aCopyWhoseMarfaIsAbsentStillListsAndReads() async throws {

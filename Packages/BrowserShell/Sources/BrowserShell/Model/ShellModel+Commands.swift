@@ -20,7 +20,7 @@ extension ShellModel {
         case .back: return navigation.canGoBack
         case .forward: return navigation.canGoForward
         case .openItem: return single
-        case .openInNewWindow: return single
+        case .openInNewWindow: return single && place != .bin
         case .quickLook: return single
         case .copyLink: return single
         case .keepInLibrary, .moveToFeed, .addTag: return hasTargets && place != .bin
