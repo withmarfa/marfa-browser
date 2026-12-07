@@ -125,8 +125,8 @@ public struct FavouriteTiles<Content: View>: View {
 /// An item as a card in a gallery: a preview 4 by 3, its name on two lines at most, and quiet facts under it.
 ///
 /// The preview shows the item's picture when it has one, its first words when it is text, or the fill of its type. A
-/// badge at its top left carries the type's icon. A selected card has a ring in the accent round its preview and a tick
-/// at its top right.
+/// badge at its top left carries the type's icon. A selected card has a ring round its preview and a tick at its top
+/// right, in the accent while the list has the keyboard in the key window (`selectionIsActive`) and gray otherwise.
 public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
     private let title: Text
     private let excerpt: Text?
