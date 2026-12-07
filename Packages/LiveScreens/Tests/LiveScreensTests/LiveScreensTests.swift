@@ -219,6 +219,12 @@ struct Screens {
                     if let id = model.listing?.id(at: index) { model.selection.toggle(id, at: index) }
                 }
             })
+        for (frame, type) in [
+            ("K03h-Highlights", "core.highlight"), ("K03i-Pictures", "core.file.image"), ("K03n-Notes", "core.note"),
+        ]
+        where world.types.contains(where: { $0.id == type }) {
+            try await draw(frame, at: .type(type), change: { $0.display = .gallery })
+        }
         if let view = await world.backend.views().first {
             try await draw("K13-View", at: .view(view.id))
         } else {
