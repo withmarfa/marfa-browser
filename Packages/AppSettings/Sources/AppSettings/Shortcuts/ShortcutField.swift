@@ -21,6 +21,17 @@ extension CommandShortcut {
 }
 
 extension NSEvent {
+    /// The modifiers held when the event happened.
+    fileprivate var heldModifiers: CommandModifiers {
+        let flags = modifierFlags.intersection(.deviceIndependentFlagsMask)
+        var held: CommandModifiers = []
+        if flags.contains(.command) { held.insert(.command) }
+        if flags.contains(.shift) { held.insert(.shift) }
+        if flags.contains(.option) { held.insert(.option) }
+        if flags.contains(.control) { held.insert(.control) }
+        return held
+    }
+
     /// A press of Escape.
     fileprivate var isEscape: Bool { type == .keyDown && keyCode == 53 }
 
@@ -31,8 +42,10 @@ extension NSEvent {
     }
 }
 
-/// Takes the next key presses of the window ahead of its menus, which would otherwise answer a key such as Command-N
-/// before a field could read it.
+/// Takes the next key presses of the window ahead of its menus.
+///
+/// A menu would otherwise answer a key such as Command-N before a field could read it. A change of the modifiers held
+/// is shown to the handler but passes on.
 @MainActor
 private final class KeyMonitor {
     private var token: Any?
@@ -42,7 +55,7 @@ private final class KeyMonitor {
     /// It answers whether it took the event, which then goes no further.
     func start(_ handler: @escaping (NSEvent) -> Bool) {
         stop()
-        token = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
+        token = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .flagsChanged]) { event in
             MainActor.assumeIsolated { handler(event) } ? nil : event
         }
     }
@@ -58,8 +71,13 @@ private final class KeyMonitor {
 enum RecordingKeys {
     /// Acts on `event` and answers whether it was taken, so that it goes no further.
     static func respond(
-        to event: NSEvent, stop: () -> Void, clear: () -> Void, record: (CommandShortcut) -> Void
+        to event: NSEvent, stop: () -> Void, clear: () -> Void, record: (CommandShortcut) -> Void,
+        modifiers: (CommandModifiers) -> Void = { _ in }
     ) -> Bool {
+        if event.type == .flagsChanged {
+            modifiers(event.heldModifiers)
+            return false
+        }
         if event.type == .leftMouseDown {
             // Stopping and then passing the click on would let it reach the field's own button, which starts again.
             stop()
@@ -78,25 +96,36 @@ enum RecordingKeys {
 
 /// A field that records a shortcut: the keys in the middle, a button to clear them at its end.
 ///
-/// The system has no shortcut recorder, so this takes key presses itself while it is recording. Escape stops, Delete
-/// clears, and a click anywhere stops it and goes no further.
+/// The system has no shortcut recorder, so this takes key presses itself while it is recording. While it records it
+/// has the accent ring and shows the modifiers held. Escape stops, Delete clears, and a click anywhere stops it and goes
+/// no further. The clear button shows only while the pointer is on the row (`isRowHovered`) or the keyboard is on the
+/// field.
 struct ShortcutField: View {
     let title: String
     let keys: String?
     let isRecording: Bool
+    var isRowHovered = false
     let start: () -> Void
     let stop: () -> Void
     let record: (CommandShortcut) -> Void
     let clear: () -> Void
     @State private var monitor = KeyMonitor()
+    @State private var held: CommandModifiers = []
+    @FocusState private var focus: Part?
 
-    private var showsClear: Bool { keys != nil && !isRecording }
+    private enum Part { case field, clear }
+
+    private var showsClear: Bool { keys != nil && !isRecording && (isRowHovered || focus != nil) }
 
     var body: some View {
         Button(action: start) {
             Group {
                 if isRecording {
-                    Text(Words.typeShortcut).foregroundStyle(.secondary)
+                    if held.isEmpty {
+                        Text(Words.typeShortcut).foregroundStyle(.secondary)
+                    } else {
+                        Text(ShortcutRules.display(modifiers: held))
+                    }
                 } else if let keys {
                     Text(keys)
                 } else {
@@ -105,10 +134,14 @@ struct ShortcutField: View {
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, showsClear ? 18 : 0)
+            .padding(.horizontal, keys != nil && !isRecording ? 18 : 0)
         }
         .buttonStyle(.bordered)
-        .tint(isRecording ? Color.accentColor : nil)
+        .focused($focus, equals: .field)
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.input)
+                .strokeBorder(.tint, lineWidth: isRecording ? 2 : 0)
+        }
         .frame(width: ControlWidth.choice)
         .overlay(alignment: .trailing) {
             if showsClear {
@@ -119,6 +152,7 @@ struct ShortcutField: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .focused($focus, equals: .clear)
                 .accessibilityLabel(Words.clearShortcut)
             }
         }
@@ -126,9 +160,11 @@ struct ShortcutField: View {
         .accessibilityLabel(title)
         .accessibilityValue(keys ?? "")
         .onChange(of: isRecording, initial: true) { _, recording in
+            held = []
             if recording {
                 monitor.start { event in
-                    RecordingKeys.respond(to: event, stop: stop, clear: clear, record: record)
+                    RecordingKeys.respond(
+                        to: event, stop: stop, clear: clear, record: record, modifiers: { held = $0 })
                 }
             } else {
                 monitor.stop()

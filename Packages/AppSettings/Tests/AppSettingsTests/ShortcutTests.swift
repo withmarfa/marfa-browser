@@ -13,10 +13,41 @@ private let search = BrowserCommand(
     id: "a.search", title: "Search", defaultShortcut: CommandShortcut("f", [.command, .shift]), menu: .go)
 private let loose = BrowserCommand(id: "a.loose", title: "Loose")
 
+/// Registers nothing on the Mac: it keeps the shortcuts it was given, and refuses the ones a test says another app holds.
 @MainActor
-private func makeStore(_ scratch: ScratchDefaults) -> ShortcutStore {
+final class FakeRegistrar: HotKeyRegistering {
+    var refused: [CommandShortcut: HotKeyRefusal] = [:]
+    private(set) var held: [HotKeyToken: (shortcut: CommandShortcut, handler: @MainActor () -> Void)] = [:]
+    private var next: UInt32 = 1
+
+    var heldShortcuts: [CommandShortcut] { held.values.map(\.shortcut) }
+
+    func register(_ shortcut: CommandShortcut, handler: @escaping @MainActor () -> Void) throws(HotKeyRefusal)
+        -> HotKeyToken
+    {
+        if let refusal = refused[shortcut] { throw refusal }
+        if held.values.contains(where: { $0.shortcut == shortcut }) { throw .heldByAnotherApp }
+        let token = HotKeyToken(next)
+        next += 1
+        held[token] = (shortcut, handler)
+        return token
+    }
+
+    func unregister(_ token: HotKeyToken) {
+        held[token] = nil
+    }
+
+    /// Presses a held shortcut.
+    func press(_ shortcut: CommandShortcut) {
+        held.values.first { $0.shortcut == shortcut }?.handler()
+    }
+}
+
+@MainActor
+private func makeStore(_ scratch: ScratchDefaults, registrar: FakeRegistrar = FakeRegistrar()) -> ShortcutStore {
     ShortcutStore(
-        catalog: CommandCatalog([newItem, open, bare, search, loose], [.settings]), defaults: scratch.defaults)
+        catalog: CommandCatalog([newItem, open, bare, search, loose], [.settings]), defaults: scratch.defaults,
+        registrar: registrar)
 }
 
 struct ShortcutRulesTests {
@@ -42,6 +73,10 @@ struct ShortcutRulesTests {
         #expect(ShortcutRules.display(CommandShortcut("\u{7F}")) == "⌘⌫")
         #expect(ShortcutRules.display(CommandShortcut("o", [.command, .option])) == "⌥⌘O")
         #expect(ShortcutRules.display(CommandShortcut("c", [.control, .command])) == "⌃⌘C")
+        #expect(ShortcutRules.display(CommandShortcut("c", .control)) == "⌃C")
+        #expect(!ShortcutRules.display(CommandShortcut("c", .control)).contains("^"))
+        #expect(ShortcutRules.display(modifiers: [.command, .control, .shift, .option]) == "⌃⌥⇧⌘")
+        #expect(ShortcutRules.display(modifiers: []) == "")
         #expect(ShortcutRules.display(CommandShortcut("\u{F704}", [])) == "F1")
         #expect(ShortcutRules.display(CommandShortcut("\u{F702}", .command)) == "⌘←")
     }
@@ -147,7 +182,7 @@ struct ShortcutStoreTests {
         let scratch = ScratchDefaults()
         defer { scratch.remove() }
         let store = makeStore(scratch)
-        #expect(store.verdict(of: CommandShortcut("o"), for: newItem) == .taken(by: open))
+        #expect(store.verdict(of: CommandShortcut("o"), for: newItem) == .taken(by: .command(open)))
         #expect(store.verdict(of: CommandShortcut("o"), for: open) == .free)
         #expect(store.verdict(of: CommandShortcut("k"), for: newItem) == .free)
     }
@@ -158,7 +193,7 @@ struct ShortcutStoreTests {
         let store = makeStore(scratch)
         store.set(CommandShortcut("j"), for: open)
         #expect(store.verdict(of: CommandShortcut("o"), for: newItem) == .free)
-        #expect(store.verdict(of: CommandShortcut("j"), for: newItem) == .taken(by: open))
+        #expect(store.verdict(of: CommandShortcut("j"), for: newItem) == .taken(by: .command(open)))
     }
 
     @Test func aShortcutTheMacKeepsIsReserved() {
@@ -238,7 +273,7 @@ struct ShortcutRecordingTests {
         let recording = make(scratch)
         recording.start(newItem)
         recording.record(CommandShortcut("o"), for: newItem)
-        #expect(recording.notice == .replace(CommandShortcut("o"), on: newItem, holder: open))
+        #expect(recording.notice == .replace(CommandShortcut("o"), on: .command(newItem), holder: .command(open)))
         #expect(recording.notice?.title == Words.replaceTitle)
         #expect(recording.notice?.message == Words.replaceMessage(holder: "Open", keys: "⌘O"))
         #expect(recording.store.shortcut(for: newItem) == CommandShortcut("n"))
@@ -261,16 +296,33 @@ struct ShortcutRecordingTests {
         #expect(!recording.store.hasChanges)
     }
 
-    @Test func aShortcutTheMacKeepsIsRefusedAndNothingChanges() {
+    @Test func aShortcutTheMacKeepsGetsNoAlertAndTheFieldGoesOnRecording() {
         let scratch = ScratchDefaults()
         defer { scratch.remove() }
         let recording = make(scratch)
+        recording.start(newItem)
         recording.record(CommandShortcut("q"), for: newItem)
-        #expect(recording.notice == .reserved(CommandShortcut("q"), purpose: ReservedShortcut.quit.purpose))
-        #expect(recording.notice?.title == Words.reservedTitle(keys: "⌘Q"))
+        #expect(recording.notice == nil)
+        #expect(recording.isRecording(newItem))
+        #expect(
+            recording.line(for: .command(newItem))
+                == .init(text: "The Mac uses ⌘Q to quit an app.", isError: false))
         #expect(!recording.store.hasChanges)
-        recording.confirmReplace()
-        #expect(!recording.store.hasChanges)
+        recording.record(CommandShortcut("j", [.command, .option]), for: newItem)
+        #expect(recording.line(for: .command(newItem)) == nil)
+        #expect(!recording.isRecording(newItem))
+        #expect(recording.store.shortcut(for: newItem) == CommandShortcut("j", [.command, .option]))
+    }
+
+    @Test func escapeAfterAReservedKeyLeavesTheShortcutAndTheLineGone() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let recording = make(scratch)
+        recording.start(newItem)
+        recording.record(CommandShortcut("q"), for: newItem)
+        recording.stop()
+        #expect(recording.line(for: .command(newItem)) == nil)
+        #expect(recording.store.shortcut(for: newItem) == CommandShortcut("n"))
     }
 
     @Test func aQuestionHoldsOffAnyOtherRecordingUntilItIsAnswered() {
@@ -344,5 +396,306 @@ struct RecordingKeysTests {
         #expect(RecordingKeys.respond(to: try key(51), stop: { stops += 1 }, clear: { clears += 1 }, record: { _ in }))
         #expect(stops == 1)
         #expect(clears == 1)
+    }
+}
+
+@MainActor
+struct ShortcutFilterTests {
+    @Test func theSearchFieldFiltersByNameAndByKeysAsYouType() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let store = makeStore(scratch)
+        #expect(store.sections(matching: "").flatMap(\.commands).count == 5)
+        #expect(store.sections(matching: "  ").flatMap(\.commands).count == 5)
+        #expect(store.sections(matching: "sear").flatMap(\.commands) == [search])
+        #expect(store.sections(matching: "SEAR").flatMap(\.commands) == [search])
+        #expect(store.sections(matching: "⇧⌘F").flatMap(\.commands) == [search])
+        #expect(store.sections(matching: "⌘ O").flatMap(\.commands) == [open])
+        #expect(store.sections(matching: "nothing like it").isEmpty)
+        #expect(store.sections(matching: "sear").map(\.menu) == [.go])
+    }
+
+    @Test func theAnywhereActionsAreFilteredToo() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let store = makeStore(scratch)
+        #expect(store.actions(matching: "") == [.showApp, .searchItems])
+        #expect(store.actions(matching: "show") == [.showApp])
+        #expect(store.actions(matching: "zzz").isEmpty)
+        store.anywhere.set(CommandShortcut("k", [.command, .option]), for: .searchItems)
+        #expect(store.actions(matching: "⌥⌘K") == [.searchItems])
+    }
+}
+
+@MainActor
+struct AnywhereShortcutTests {
+    private func make(_ scratch: ScratchDefaults, _ registrar: FakeRegistrar) -> AnywhereShortcuts {
+        AnywhereShortcuts(registrar: registrar, defaults: scratch.defaults)
+    }
+
+    private let hotKey = CommandShortcut("m", [.command, .option])
+
+    @Test func everyActionIsOffUntilSet() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        anywhere.activate()
+        #expect(AnywhereShortcut.allCases.allSatisfy { anywhere.shortcut(for: $0) == nil })
+        #expect(registrar.held.isEmpty)
+        #expect(!anywhere.hasChanges)
+    }
+
+    @Test func aSetShortcutIsRegisteredAndPressingItRunsTheAction() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        var performed: [AnywhereShortcut] = []
+        anywhere.perform = { performed.append($0) }
+        #expect(anywhere.set(hotKey, for: .showApp) == nil)
+        #expect(anywhere.shortcut(for: .showApp) == hotKey)
+        #expect(registrar.heldShortcuts == [hotKey])
+        registrar.press(hotKey)
+        #expect(performed == [.showApp])
+    }
+
+    @Test func changingOrClearingTakesTheOldShortcutBack() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        anywhere.set(hotKey, for: .showApp)
+        let other = CommandShortcut("j", [.command, .option])
+        anywhere.set(other, for: .showApp)
+        #expect(registrar.heldShortcuts == [other])
+        anywhere.set(nil, for: .showApp)
+        #expect(registrar.held.isEmpty)
+        #expect(anywhere.shortcut(for: .showApp) == nil)
+        #expect(!anywhere.hasChanges)
+        #expect(make(scratch, FakeRegistrar()).hasChanges == false)
+    }
+
+    @Test func aShortcutAnotherAppHoldsIsRefusedAndLeavesTheFieldEmpty() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        registrar.refused[hotKey] = .heldByAnotherApp
+        let anywhere = make(scratch, registrar)
+        anywhere.set(CommandShortcut("j", [.command, .option]), for: .showApp)
+        #expect(anywhere.set(hotKey, for: .showApp) == .heldByAnotherApp)
+        #expect(anywhere.shortcut(for: .showApp) == nil)
+        #expect(anywhere.refusals[.showApp] == .heldByAnotherApp)
+        #expect(registrar.held.isEmpty)
+        // A refused choice is not kept, so the next launch does not try it.
+        let next = FakeRegistrar()
+        let again = make(scratch, next)
+        again.activate()
+        #expect(next.held.isEmpty)
+        // A later success clears the refusal.
+        registrar.refused[hotKey] = nil
+        #expect(anywhere.set(hotKey, for: .showApp) == nil)
+        #expect(anywhere.refusals[.showApp] == nil)
+    }
+
+    @Test func choicesAreKeptOnThisMacAndRegisteredAgainAtLaunch() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        make(scratch, FakeRegistrar()).set(hotKey, for: .searchItems)
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        #expect(anywhere.shortcut(for: .searchItems) == nil)
+        anywhere.activate()
+        #expect(anywhere.shortcut(for: .searchItems) == hotKey)
+        #expect(registrar.heldShortcuts == [hotKey])
+    }
+
+    @Test func aChoiceAnotherAppHoldsAtLaunchStaysChosenAndIsTriedAtTheNextLaunch() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        make(scratch, FakeRegistrar()).set(hotKey, for: .showApp)
+        let busy = FakeRegistrar()
+        busy.refused[hotKey] = .heldByAnotherApp
+        let first = make(scratch, busy)
+        first.activate()
+        #expect(first.shortcut(for: .showApp) == nil)
+        #expect(first.refusals[.showApp] == .heldByAnotherApp)
+        let free = FakeRegistrar()
+        let second = make(scratch, free)
+        second.activate()
+        #expect(second.shortcut(for: .showApp) == hotKey)
+    }
+
+    @Test func restoringDefaultsTakesEveryShortcutBack() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let store = makeStore(scratch, registrar: registrar)
+        store.anywhere.set(hotKey, for: .showApp)
+        store.set(CommandShortcut("j"), for: newItem)
+        #expect(store.hasChanges)
+        store.restoreDefaults()
+        #expect(registrar.held.isEmpty)
+        #expect(store.anywhere.shortcut(for: .showApp) == nil)
+        #expect(store.shortcut(for: newItem) == CommandShortcut("n"))
+        #expect(!store.hasChanges)
+    }
+
+    @Test func storedChoicesThatCannotBeReadAreIgnored() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        scratch.defaults.set(Data("not json".utf8), forKey: AnywhereShortcuts.storageKey)
+        let registrar = FakeRegistrar()
+        make(scratch, registrar).activate()
+        #expect(registrar.held.isEmpty)
+    }
+}
+
+@MainActor
+struct AnywhereRecordingTests {
+    private let hotKey = CommandShortcut("m", [.command, .option])
+
+    private func make(_ scratch: ScratchDefaults, _ registrar: FakeRegistrar) -> ShortcutRecording {
+        ShortcutRecording(store: makeStore(scratch, registrar: registrar))
+    }
+
+    @Test func recordingAFreeKeySetsTheActionsShortcut() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let recording = make(scratch, registrar)
+        recording.start(.anywhere(.showApp))
+        recording.record(hotKey, for: .anywhere(.showApp))
+        #expect(!recording.isRecording(.anywhere(.showApp)))
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == hotKey)
+        #expect(registrar.heldShortcuts == [hotKey])
+    }
+
+    @Test func aKeyAnotherAppHoldsShowsTheNeedsYouLineAndLeavesTheFieldEmpty() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        registrar.refused[hotKey] = .heldByAnotherApp
+        let recording = make(scratch, registrar)
+        recording.start(.anywhere(.showApp))
+        recording.record(hotKey, for: .anywhere(.showApp))
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == nil)
+        #expect(
+            recording.line(for: .anywhere(.showApp)) == .init(text: "Another app uses this shortcut.", isError: true))
+        #expect(!recording.isRecording(.anywhere(.showApp)))
+        // The line stays until the Mac accepts another shortcut.
+        recording.start(.anywhere(.showApp))
+        registrar.refused[hotKey] = nil
+        recording.record(hotKey, for: .anywhere(.showApp))
+        #expect(recording.line(for: .anywhere(.showApp)) == nil)
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == hotKey)
+    }
+
+    @Test func aKeyTheMacKeepsInItsOwnListGivesAQuietLineAndKeepsRecording() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        registrar.refused[hotKey] = .keptByTheMac
+        let recording = make(scratch, registrar)
+        recording.start(.anywhere(.searchItems))
+        recording.record(hotKey, for: .anywhere(.searchItems))
+        #expect(recording.notice == nil)
+        #expect(recording.isRecording(.anywhere(.searchItems)))
+        #expect(recording.line(for: .anywhere(.searchItems))?.isError == false)
+        #expect(recording.store.shortcut(for: .anywhere(.searchItems)) == nil)
+    }
+
+    @Test func aReservedKeyIsRefusedForAnActionWithoutTouchingTheMac() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let recording = make(scratch, registrar)
+        recording.start(.anywhere(.showApp))
+        recording.record(CommandShortcut("q"), for: .anywhere(.showApp))
+        #expect(recording.line(for: .anywhere(.showApp))?.text == "The Mac uses ⌘Q to quit an app.")
+        #expect(registrar.held.isEmpty)
+    }
+
+    @Test func aKeyACommandHoldsAsksAndReplacingLeavesTheCommandWithNone() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let recording = make(scratch, registrar)
+        recording.record(CommandShortcut("o"), for: .anywhere(.showApp))
+        #expect(recording.notice == .replace(CommandShortcut("o"), on: .anywhere(.showApp), holder: .command(open)))
+        #expect(registrar.held.isEmpty)
+        recording.confirmReplace()
+        #expect(recording.store.shortcut(for: open) == nil)
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == CommandShortcut("o"))
+    }
+
+    @Test func aCommandCannotTakeAKeyAnActionHoldsWithoutAsking() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let recording = make(scratch, registrar)
+        recording.record(hotKey, for: .anywhere(.showApp))
+        recording.record(hotKey, for: newItem)
+        #expect(recording.notice == .replace(hotKey, on: .command(newItem), holder: .anywhere(.showApp)))
+        recording.confirmReplace()
+        #expect(registrar.held.isEmpty)
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == nil)
+        #expect(recording.store.shortcut(for: newItem) == hotKey)
+    }
+
+    @Test func replacingAnActionsKeyWithAnotherActionMovesItAcrossWithoutAClash() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let recording = make(scratch, registrar)
+        recording.record(hotKey, for: .anywhere(.showApp))
+        recording.record(hotKey, for: .anywhere(.searchItems))
+        #expect(recording.notice != nil)
+        recording.confirmReplace()
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == nil)
+        #expect(recording.store.shortcut(for: .anywhere(.searchItems)) == hotKey)
+        #expect(registrar.heldShortcuts == [hotKey])
+    }
+
+    @Test func clearingAnActionTakesItsShortcutBack() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let recording = make(scratch, registrar)
+        recording.record(hotKey, for: .anywhere(.showApp))
+        recording.clear(.anywhere(.showApp))
+        #expect(registrar.held.isEmpty)
+        #expect(recording.store.shortcut(for: .anywhere(.showApp)) == nil)
+    }
+}
+
+@MainActor
+struct HeldModifiersTests {
+    @Test func aChangeOfModifiersIsShownAndPassesOn() throws {
+        var shown: [CommandModifiers] = []
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: [.control, .option], timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+                keyCode: 59))
+        let taken = RecordingKeys.respond(
+            to: event, stop: {}, clear: {}, record: { _ in }, modifiers: { shown.append($0) })
+        #expect(shown == [[.control, .option]])
+        #expect(!taken)
+    }
+}
+
+@MainActor
+struct KeyCodeTests {
+    @Test func keysWithNoLetterHaveTheirOwnCodes() {
+        #expect(KeyCodes.code(for: " ") == 49)
+        #expect(KeyCodes.code(for: "\u{F704}") == 122)
+        #expect(KeyCodes.code(for: "\u{F70F}") == 111)
+        #expect(KeyCodes.code(for: "\u{F702}") == 123)
+    }
+
+    @Test func aLetterOnTheKeyboardInUseHasACode() {
+        #expect(KeyCodes.code(for: "m") != nil)
+        #expect(KeyCodes.code(for: "\u{1F600}") == nil)
     }
 }

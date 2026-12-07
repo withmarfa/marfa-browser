@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "Another app uses this shortcut." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app uses this shortcut."
+          }
+        }
+      }
+    },
+    "Anywhere on This Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere on This Mac"
+          }
+        }
+      }
+    },
+    "Every command goes back to its own shortcut, and the shortcuts for use in any app are cleared." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every command goes back to its own shortcut, and the shortcuts for use in any app are cleared."
+          }
+        }
+      }
+    },
     "%lld changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31,17 +64,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ already uses %@. If you replace it, %@ has no shortcut."
-          }
-        }
-      }
-    },
-    "%@ can’t be used" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ can’t be used"
           }
         }
       }
@@ -442,17 +464,6 @@
         }
       }
     },
-    "Every command goes back to its own shortcut." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every command goes back to its own shortcut."
-          }
-        }
-      }
-    },
     "Every Day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -794,6 +805,17 @@
         }
       }
     },
+    "No Results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Results"
+          }
+        }
+      }
+    },
     "None" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -801,6 +823,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "None"
+          }
+        }
+      }
+    },
+    "Off until you set one. They work in any app while Marfa Browser is open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off until you set one. They work in any app while Marfa Browser is open."
           }
         }
       }
@@ -1003,6 +1036,17 @@
         }
       }
     },
+    "Search Items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Items"
+          }
+        }
+      }
+    },
     "Shortcuts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1021,6 +1065,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show in Finder"
+          }
+        }
+      }
+    },
+    "Show Marfa Browser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Marfa Browser"
           }
         }
       }
@@ -1113,13 +1168,35 @@
         }
       }
     },
-    "The Mac uses %@ to %@. Choose another shortcut." : {
+    "The Mac keeps this shortcut for itself." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac uses %@ to %@. Choose another shortcut."
+            "value" : "The Mac keeps this shortcut for itself."
+          }
+        }
+      }
+    },
+    "The Mac uses %@ for a shortcut of its own." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac uses %@ for a shortcut of its own."
+          }
+        }
+      }
+    },
+    "The Mac uses %@ to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac uses %@ to %@."
           }
         }
       }
@@ -1197,6 +1274,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Mac’s Copy"
+          }
+        }
+      }
+    },
+    "This shortcut can’t be used in other apps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This shortcut can’t be used in other apps."
           }
         }
       }

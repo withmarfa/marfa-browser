@@ -104,6 +104,7 @@ final class AppRoot {
 
         links.context = AppLinkContext(root: self)
         appIcon.applyChoice()
+        startAnywhereShortcuts()
         #if !DEBUG
         // A Debug build never offers to take `marfa://` links from the installed app.
         links.defaultOffer.offerOnFirstLaunch()

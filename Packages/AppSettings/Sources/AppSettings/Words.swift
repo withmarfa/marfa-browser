@@ -40,13 +40,24 @@ enum Words {
     static var recordShortcut: String { String(localized: "Record Shortcut", bundle: .module) }
     static var typeShortcut: String { String(localized: "Type Shortcut", bundle: .module) }
     static var clearShortcut: String { String(localized: "Clear Shortcut", bundle: .module) }
+    static var anywhereTitle: String { String(localized: "Anywhere on This Mac", bundle: .module) }
+    static var anywhereNote: String {
+        String(
+            localized: "Off until you set one. They work in any app while Marfa Browser is open.", bundle: .module)
+    }
+    static var anywhereShowApp: String { String(localized: "Show Marfa Browser", bundle: .module) }
+    static var anywhereSearchItems: String { String(localized: "Search Items", bundle: .module) }
+    static var anotherAppUses: String { String(localized: "Another app uses this shortcut.", bundle: .module) }
+    static var noResults: String { String(localized: "No Results", bundle: .module) }
     static var replace: String { String(localized: "Replace", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }
     static var ok: String { String(localized: "OK", bundle: .module) }
     static var restoreDefaults: String { String(localized: "Restore Defaults", bundle: .module) }
     static var restoreTitle: String { String(localized: "Restore the default shortcuts?", bundle: .module) }
     static var restoreMessage: String {
-        String(localized: "Every command goes back to its own shortcut.", bundle: .module)
+        String(
+            localized: "Every command goes back to its own shortcut, and the shortcuts for use in any app are cleared.",
+            bundle: .module)
     }
     static var checkForUpdates: String { String(localized: "Check for Updates", bundle: .module) }
     static var update: String { String(localized: "Update", bundle: .module) }
@@ -182,11 +193,18 @@ enum Words {
     static func versionReady(_ version: String) -> String {
         String(localized: "Version \(version) is ready to install.", bundle: .module)
     }
-    static func reservedTitle(keys: String) -> String {
-        String(localized: "\(keys) can’t be used", bundle: .module)
+    static func reservedLine(keys: String, purpose: String) -> String {
+        String(localized: "The Mac uses \(keys) to \(purpose).", bundle: .module)
     }
-    static func reservedMessage(keys: String, purpose: String) -> String {
-        String(localized: "The Mac uses \(keys) to \(purpose). Choose another shortcut.", bundle: .module)
+    static func systemKeptLine(keys: String) -> String {
+        String(localized: "The Mac uses \(keys) for a shortcut of its own.", bundle: .module)
+    }
+    static func refusalText(_ refusal: HotKeyRefusal) -> String {
+        switch refusal {
+        case .heldByAnotherApp: anotherAppUses
+        case .keptByTheMac: String(localized: "The Mac keeps this shortcut for itself.", bundle: .module)
+        case .unavailable: String(localized: "This shortcut can’t be used in other apps.", bundle: .module)
+        }
     }
     static func replaceMessage(holder: String, keys: String) -> String {
         String(

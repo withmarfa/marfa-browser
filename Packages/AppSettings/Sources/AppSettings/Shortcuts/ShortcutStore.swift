@@ -16,8 +16,28 @@ public final class ShortcutStore {
         case free
         /// The Mac keeps it for itself, so no command may take it.
         case reserved(purpose: String)
-        /// Another command holds it now.
-        case taken(by: BrowserCommand)
+        /// Another command or an action that works in any app holds it now.
+        case taken(by: Slot)
+    }
+
+    /// Something that can have a shortcut: a command of the menus, or an action that works in any app.
+    public enum Slot: Hashable, Sendable {
+        case command(BrowserCommand)
+        case anywhere(AnywhereShortcut)
+
+        public var id: String {
+            switch self {
+            case .command(let command): command.id
+            case .anywhere(let action): action.id
+            }
+        }
+
+        public var title: String {
+            switch self {
+            case .command(let command): command.title
+            case .anywhere(let action): action.title
+            }
+        }
     }
 
     /// The key the choices are stored under.
@@ -28,11 +48,18 @@ public final class ShortcutStore {
     /// The person's own choices.
     public private(set) var overrides: [String: CommandShortcut?]
 
+    /// The actions that work in any app.
+    public let anywhere: AnywhereShortcuts
+
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(catalog: CommandCatalog, defaults: UserDefaults = .standard) {
+    public init(
+        catalog: CommandCatalog, defaults: UserDefaults = .standard,
+        registrar: any HotKeyRegistering = CarbonHotKeys()
+    ) {
         self.catalog = catalog
         self.defaults = defaults
+        anywhere = AnywhereShortcuts(registrar: registrar, defaults: defaults)
         overrides = Self.load(from: defaults)
     }
 
@@ -50,6 +77,33 @@ public final class ShortcutStore {
             let inMenu = commands.filter { $0.menu == menu }
             return inMenu.isEmpty ? nil : MenuSection(menu: menu, commands: inMenu)
         }
+    }
+
+    /// The menus' sections with only the commands whose name or keys hold `query`, as the search field filters.
+    ///
+    /// An empty query keeps every command.
+    public func sections(matching query: String) -> [MenuSection] {
+        sections.compactMap { section in
+            let kept = section.commands.filter { matches(query, title: $0.title, shortcut: shortcut(for: $0)) }
+            return kept.isEmpty ? nil : MenuSection(menu: section.menu, commands: kept)
+        }
+    }
+
+    /// The actions that work in any app whose name or keys hold `query`.
+    public func actions(matching query: String) -> [AnywhereShortcut] {
+        AnywhereShortcut.allCases.filter {
+            matches(query, title: $0.title, shortcut: anywhere.shortcut(for: $0))
+        }
+    }
+
+    private func matches(_ query: String, title: String, shortcut: CommandShortcut?) -> Bool {
+        let wanted = query.filter { !$0.isWhitespace }
+        guard !wanted.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        let name = title.filter { !$0.isWhitespace }
+        if name.range(of: wanted, options: options) != nil { return true }
+        guard let shortcut else { return false }
+        return ShortcutRules.display(shortcut).range(of: wanted, options: options) != nil
     }
 
     /// The commands of one menu.
@@ -76,14 +130,35 @@ public final class ShortcutStore {
     }
 
     /// Whether any command's shortcut differs from its default.
-    public var hasChanges: Bool { !overrides.isEmpty }
+    public var hasChanges: Bool { !overrides.isEmpty || anywhere.hasChanges }
+
+    /// The shortcut a slot has now.
+    public func shortcut(for slot: Slot) -> CommandShortcut? {
+        switch slot {
+        case .command(let command): shortcut(for: command)
+        case .anywhere(let action): anywhere.shortcut(for: action)
+        }
+    }
 
     /// What giving `shortcut` to `command` would do.
     public func verdict(of shortcut: CommandShortcut, for command: BrowserCommand) -> Verdict {
+        verdict(of: shortcut, for: .command(command))
+    }
+
+    /// What giving `shortcut` to `slot` would do.
+    ///
+    /// An action that works in any app takes the key from the menus even in this app, so it counts against commands
+    /// as a command counts against it.
+    public func verdict(of shortcut: CommandShortcut, for slot: Slot) -> Verdict {
         if let reserved = ReservedShortcut.holding(shortcut) { return .reserved(purpose: reserved.purpose) }
-        if let holder = catalog.commands.first(where: { $0.id != command.id && self.shortcut(for: $0) == shortcut }) {
-            return .taken(by: holder)
+        if let holder = catalog.commands.first(where: {
+            Slot.command($0) != slot && self.shortcut(for: $0) == shortcut
+        }) {
+            return .taken(by: .command(holder))
         }
+        var own: AnywhereShortcut?
+        if case .anywhere(let action) = slot { own = action }
+        if let holder = anywhere.holder(of: shortcut, excluding: own) { return .taken(by: .anywhere(holder)) }
         return .free
     }
 
@@ -106,39 +181,56 @@ public final class ShortcutStore {
         set(shortcut, for: command)
     }
 
-    /// Gives every command its default shortcut back.
+    /// Gives `shortcut` to a slot and takes it from the slot that holds it, which is left with none.
+    ///
+    /// When the Mac refuses it for an action that works in any app, the holder gets its shortcut back.
+    @discardableResult
+    func replace(_ shortcut: CommandShortcut, on slot: Slot, takingFrom holder: Slot) -> HotKeyRefusal? {
+        let before = self.shortcut(for: holder)
+        assign(nil, to: holder)
+        let refusal = assign(shortcut, to: slot)
+        if refusal != nil { assign(before, to: holder) }
+        return refusal
+    }
+
+    /// Gives a slot this shortcut, or none, and says why the Mac refused it for an action that works in any app.
+    @discardableResult
+    func assign(_ shortcut: CommandShortcut?, to slot: Slot) -> HotKeyRefusal? {
+        switch slot {
+        case .command(let command):
+            set(shortcut, for: command)
+            return nil
+        case .anywhere(let action):
+            return anywhere.set(shortcut, for: action)
+        }
+    }
+
+    /// Gives every command its default shortcut back, and every action that works in any app none.
     public func restoreDefaults() {
         overrides = [:]
         save()
+        anywhere.restoreDefaults()
     }
 
     // MARK: Storage
 
-    private struct Stored: Codable {
-        var key: String?
-        var modifiers: Int
-    }
-
     private static func load(from defaults: UserDefaults) -> [String: CommandShortcut?] {
         guard let data = defaults.data(forKey: storageKey),
-            let stored = try? JSONDecoder().decode([String: Stored].self, from: data)
+            let stored = try? JSONDecoder().decode([String: StoredShortcut].self, from: data)
         else { return [:] }
         var loaded: [String: CommandShortcut?] = [:]
         for (id, entry) in stored {
-            guard let key = entry.key else {
+            if entry.key == nil {
                 loaded[id] = .some(nil)
-                continue
+            } else if let shortcut = entry.shortcut {
+                loaded[id] = .some(shortcut)
             }
-            guard key.count == 1, let character = key.first else { continue }
-            loaded[id] = .some(CommandShortcut(character, CommandModifiers(rawValue: entry.modifiers)))
         }
         return loaded
     }
 
     private func save() {
-        let stored = overrides.mapValues { shortcut in
-            Stored(key: shortcut.map { String($0.key) }, modifiers: shortcut?.modifiers.rawValue ?? 0)
-        }
+        let stored = overrides.mapValues { StoredShortcut($0) }
         guard let data = try? JSONEncoder().encode(stored) else { return }
         defaults.set(data, forKey: Self.storageKey)
     }
