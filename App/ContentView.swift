@@ -30,9 +30,11 @@ struct ContentView: View {
 /// Shows the question a sign-out waits on, and why a sign-out did not happen, when this window holds them.
 ///
 /// Closing the window that holds the question answers it as Cancel does. SwiftUI keeps the Settings window's view
-/// when the window closes, so the close is read from the window itself as well as from `onDisappear`.
+/// when the window closes, so there `readsWindowClose` reads the close from the window itself as well as from
+/// `onDisappear`.
 struct SignOutDialog: ViewModifier {
     let prompt: SignOutPrompt
+    var readsWindowClose = false
     @State private var window = UUID()
     @Environment(\.appearsActive) private var appearsActive
 
@@ -74,7 +76,9 @@ struct SignOutDialog: ViewModifier {
                 if active { prompt.windowActivated(window) }
             }
             .onDisappear { prompt.windowClosed(window) }
-            .background(WindowCloseReader { [window] in prompt.windowClosed(window) })
+            .background {
+                if readsWindowClose { WindowCloseReader { [window] in prompt.windowClosed(window) } }
+            }
     }
 }
 
@@ -89,6 +93,10 @@ private struct WindowCloseReader: NSViewRepresentable {
     final class CloseView: NSView {
         var action: (() -> Void)?
         private var observer: (any NSObjectProtocol)?
+
+        isolated deinit {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()

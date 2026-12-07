@@ -53,7 +53,7 @@ struct AppMain: App {
                 updates: root.updater, account: root.account
             )
             .appearance(of: root.preferences)
-            .modifier(SignOutDialog(prompt: root.signOutPrompt))
+            .modifier(SignOutDialog(prompt: root.signOutPrompt, readsWindowClose: true))
         }
     }
 }
