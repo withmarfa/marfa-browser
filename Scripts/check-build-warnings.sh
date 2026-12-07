@@ -16,7 +16,7 @@ root="${2:-$(cd "$(dirname "$0")/.." && pwd)}"
 found="$(
   awk -v root="${root}" '
     index($0, root "/App/") == 1 || index($0, root "/Packages/") == 1 {
-      if (index($0, "/.build/") == 0 && $0 ~ /:[0-9]+:[0-9]+: warning: /) print
+      if (index($0, "/.build/") == 0 && $0 ~ /: warning: /) print
     }
   ' "${log}" | sort -u
 )"

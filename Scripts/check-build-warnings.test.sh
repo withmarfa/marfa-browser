@@ -47,4 +47,9 @@ check "a source line that quotes a warning passes" "$(verdict '    |  `- warning
 check "an error line passes this check" "$(verdict '/r/repo/Packages/Core/A.swift:1:2: error: x')" pass
 check "a sibling folder with the same prefix passes" "$(verdict '/r/repo-other/Packages/Core/A.swift:1:2: warning: x')" pass
 
+check "a resource tool warning with no line fails" "$(verdict '/r/repo/App/Assets.xcassets: warning: The image set has an unassigned child')" "fail 1"
+check "a string catalog warning fails" \
+  "$(verdict '/r/repo/Packages/BrowserDesign/Sources/BrowserDesign/Resources/Localizable.xcstrings: warning: x')" "fail 1"
+check "a path with spaces fails" "$(verdict '/r/repo/Packages/Core/My File.swift:1:2: warning: x')" "fail 1"
+
 exit "${failed}"
