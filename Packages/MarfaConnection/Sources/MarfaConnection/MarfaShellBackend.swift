@@ -154,17 +154,27 @@ public final class MarfaShellBackend: ShellBackend {
         case .feed: filters.tier = .feed
         case .all, nil: break
         }
-        let sort = settings.sort.first.flatMap { sort -> Sort? in
-            let field: SortField
-            switch sort.by {
-            case "created_at": field = .createdAt
-            case "updated_at": field = .updatedAt
-            case "occurred_at": field = .occurredAt
-            default: return nil
-            }
-            return Sort(field: field, direction: sort.direction)
-        }
+        let sort = settings.sort.first.flatMap { Self.sort(by: $0.by, direction: $0.direction) }
         return ItemQuery(filters: filters, sort: sort)
+    }
+
+    /// The sort a view's key names: a time field or `properties.<name>`, or `nil` for a key this app cannot apply.
+    static func sort(by key: String, direction: SortDirection) -> Sort? {
+        let field: SortField
+        switch key {
+        case "created_at": field = .createdAt
+        case "updated_at": field = .updatedAt
+        case "occurred_at": field = .occurredAt
+        case let key where key.hasPrefix("properties.") && key.count > "properties.".count:
+            field = .property(name: String(key.dropFirst("properties.".count)))
+        default: return nil
+        }
+        return Sort(field: field, direction: direction)
+    }
+
+    public func viewOrderIsKept(_ id: String) async -> Bool {
+        guard let first = try? await copy.items.view(id)?.settings.sort.first else { return true }
+        return Self.sort(by: first.by, direction: first.direction) != nil
     }
 
     public func tags() async -> [TagUse] {

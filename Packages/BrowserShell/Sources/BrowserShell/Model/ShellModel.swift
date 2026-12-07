@@ -329,6 +329,7 @@ public final class ShellModel {
                 return
             }
             viewQueries[id] = query
+            if !(await backend.viewOrderIsKept(id)) { showNotice(Words.viewOrderNotApplied) }
             if navigation.place == .view(id) { updateListing() }
         }
     }

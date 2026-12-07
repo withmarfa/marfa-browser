@@ -1409,6 +1409,17 @@
         }
       }
     },
+    "This view's order could not be applied, so it is listed in the usual order." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This view's order could not be applied, so it is listed in the usual order."
+          }
+        }
+      }
+    },
     "This view is no longer there." : {
       "extractionState" : "manual",
       "localizations" : {

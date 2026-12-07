@@ -37,6 +37,6 @@ public protocol CopyKeeping: Sendable {
 extension CopyDriver: CopyKeeping {}
 
 extension CopyHydration {
-    /// What the app fills a copy with: every type, in every tier.
-    public static let everything = CopyHydration(types: ["*"], tier: .all)
+    /// What the app fills a copy with: every type, in every tier, and the saved views, which `*` leaves out as hidden.
+    public static let everything = CopyHydration(types: ["*", "system.view"], tier: .all)
 }

@@ -464,6 +464,10 @@ enum Words {
     static var typeGroup: String { String(localized: "Type", bundle: .module) }
     static var viewGroup: String { String(localized: "View", bundle: .module) }
     static var tagGroup: String { String(localized: "Tag", bundle: .module) }
+    static var viewOrderNotApplied: String {
+        String(
+            localized: "This view's order could not be applied, so it is listed in the usual order.", bundle: .module)
+    }
     static var viewMissing: String { String(localized: "This view is no longer there.", bundle: .module) }
 
     // MARK: Files and links

@@ -259,6 +259,10 @@ public struct BatchResult: Hashable, Sendable {
     public var isComplete: Bool { failures.isEmpty }
 }
 
+extension ItemCatalog {
+    public func viewOrderIsKept(_ id: String) async -> Bool { true }
+}
+
 /// Reads what the shell offers to narrow by and to go to.
 @MainActor
 public protocol ItemCatalog: AnyObject, Sendable {
@@ -271,6 +275,8 @@ public protocol ItemCatalog: AnyObject, Sendable {
     func views() async -> [NamedItem]
     /// The query a saved view selects and orders by, or `nil` where the copy cannot answer it.
     func query(forView id: String) async -> ItemQuery?
+    /// Whether the view's order is one the shell applies; where it is not, the view lists in the default order.
+    func viewOrderIsKept(_ id: String) async -> Bool
     /// The tags in use.
     func tags() async -> [TagUse]
     /// An item's address on the web, `<address>/i/<item id>` as the Marfa's `web_url` is made, or `nil` where it cannot be made.

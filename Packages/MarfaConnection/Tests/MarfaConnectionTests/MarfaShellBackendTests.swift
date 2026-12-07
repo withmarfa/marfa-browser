@@ -257,6 +257,22 @@ struct SavedViewQueryTests {
         #expect(carried.sort == Sort(field: .updatedAt, direction: .ascending))
     }
 
+    @Test func aViewSortedByAPropertyKeepsThatPropertyAndDirection() async throws {
+        let sorted = try await query(ViewQuery(), sort: [ViewSort(by: "properties.due", direction: .ascending)])
+        #expect(sorted.sort == Sort(field: .property(name: "due"), direction: .ascending))
+    }
+
+    @Test func aViewKeyThisAppCannotApplyListsInTheDefaultOrderAndSaysSo() async throws {
+        let view = SavedView(
+            id: "v1", version: 1,
+            settings: ViewSettings(
+                title: "View", query: ViewQuery(), sort: [ViewSort(by: "rank", direction: .ascending)]))
+        let backend = try Rig(views: [view]).backend
+        #expect(try #require(await backend.query(forView: "v1")).sort == nil)
+        #expect(await backend.viewOrderIsKept("v1") == false)
+        #expect(try await Rig().backend.viewOrderIsKept("missing"))
+    }
+
     @Test func aViewOfBothTiersNarrowsToNeither() async throws {
         #expect(try await query(ViewQuery(tier: .all)).filters.tier == nil)
         #expect(try await query(ViewQuery()).filters.types == nil)
@@ -759,5 +775,12 @@ struct ShellWriteSendingTests {
         let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
         #expect(await rig.backend.delete(preview) { _ in }.isComplete)
         #expect(rig.keeper.sends == 0)
+    }
+}
+
+struct CopyFillTests {
+    @Test func theFillNamesTheHiddenSavedViewTypeBesideEveryOrdinaryOne() {
+        #expect(CopyHydration.everything.types == ["*", "system.view"])
+        #expect(CopyHydration.everything.tier == .all)
     }
 }
