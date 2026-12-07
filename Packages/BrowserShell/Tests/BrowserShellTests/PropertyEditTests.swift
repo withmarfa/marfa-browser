@@ -21,7 +21,8 @@ struct PropertyEditTests {
         }
 
         func open(
-            _ name: String = "place", kind: PropertyKind = .text, required: Bool = false, value: JSONValue? = .string("Lisbon"),
+            _ name: String = "place", kind: PropertyKind = .text, required: Bool = false,
+            value: JSONValue? = .string("Lisbon"),
             version: Int64 = 3, item: String = "a"
         ) async {
             let saved = saved
@@ -237,10 +238,12 @@ struct TagPickerTests {
     private func model(
         have: [String] = [], use: [TagUse] = [], answer: String? = nil, log: Log = Log()
     ) -> TagPickerModel {
-        TagPickerModel(have: have, use: use, setTag: { tag, on in
-            log.calls.append("\(on ? "+" : "-")\(tag)")
-            return answer
-        })
+        TagPickerModel(
+            have: have, use: use,
+            setTag: { tag, on in
+                log.calls.append("\(on ? "+" : "-")\(tag)")
+                return answer
+            })
     }
 
     @MainActor final class Log {

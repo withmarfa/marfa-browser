@@ -51,12 +51,12 @@ struct PropertyRowView: View {
         if let model, let draft = model.draft(of: itemID, row.name) {
             PanelPropertyRow(
                 Text(verbatim: row.label), problem: model.problem.map { Text(verbatim: $0) },
-                onClear: { Task { await model.clear() } }, canClear: !draft.field.required
-            ) {
-                PropertyControl(model: model, draft: draft) { choice in
-                    ItemProperties.choiceWords(choice, of: row.name, for: lineage)
-                }
-            }
+                onClear: { Task { await model.clear() } }, canClear: !draft.field.required,
+                value: {
+                    PropertyControl(
+                        model: model, draft: draft,
+                        choiceWords: { ItemProperties.choiceWords($0, of: row.name, for: lineage) })
+                })
         } else {
             PanelPropertyRow(Text(verbatim: row.label)) {
                 PanelPropertyValue(valueWords, onEdit: edit)
@@ -139,7 +139,11 @@ struct PropertyControl: View {
             return .handled
         }
         .onExitCommand { model.cancel() }
-        .onAppear { if draft.field.kind.isTyped || draft.field.kind == .date || draft.field.kind == .dateTime { isFocused = true } }
+        .onAppear {
+            if draft.field.kind.isTyped || draft.field.kind == .date || draft.field.kind == .dateTime {
+                isFocused = true
+            }
+        }
         .onChange(of: isFocused) { was, now in
             if was, !now { Task { await model.commit() } }
         }

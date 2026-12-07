@@ -7,7 +7,9 @@ struct PanelEditing {
     let unsaved: UnsavedText
     /// The tags in use.
     let loadTags: @MainActor () async -> [TagUse]
-    /// Adds a tag to an item or takes it off. It answers `nil` when that worked, or why it did not.
+    /// Adds a tag to an item or takes it off.
+    ///
+    /// It answers `nil` when that worked, or why it did not.
     let setTag: @MainActor (_ itemID: String, _ tag: String, _ on: Bool) async -> String?
 
     /// Edits through `backend`; `tagsChanged` runs after a tag was added or taken off.

@@ -202,7 +202,8 @@ struct ItemPageView: View {
                 row: row, lineage: ItemPageKind.lineage(of: row.type, in: context.types), types: context.types,
                 detail: read, fileFacts: facts, setTier: context.actions.setTier,
                 openItem: context.actions.openItem, editing: row.state == .trashed ? nil : context.editing,
-                propertyModel: propertyModel, reload: { [detail, reader = context.reader] in
+                propertyModel: propertyModel,
+                reload: { [detail, reader = context.reader] in
                     await detail.reload(from: reader)
                 })
         }

@@ -1,5 +1,5 @@
-import BrowserDesign
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 
@@ -145,7 +145,8 @@ enum ItemProperties {
             let label = field.label()
             switch field.form {
             case .emails, .phones, .postalAddresses:
-                for fact in facts(for: lineage, properties: properties.only(field.name), now: now, calendar: calendar, locale: locale)
+                for fact in facts(
+                    for: lineage, properties: properties.only(field.name), now: now, calendar: calendar, locale: locale)
                 where fact.label == label {
                     rows.append(
                         Row(

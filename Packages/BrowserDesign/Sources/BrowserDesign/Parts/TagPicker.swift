@@ -101,7 +101,9 @@ public struct TagPicker: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
-                        if row.kind == .showAll || isNew(row), rows.first?.id != row.id { Divider().padding(.vertical, Spacing.step4) }
+                        if row.kind == .showAll || isNew(row), rows.first?.id != row.id {
+                            Divider().padding(.vertical, Spacing.step4)
+                        }
                         Button {
                             onChoose(row)
                         } label: {

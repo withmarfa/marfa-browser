@@ -132,7 +132,8 @@ final class TagPickerModel {
         let known = Set(all.map(\.name))
         all += have.subtracting(known).filter { $0 != ItemDetail.favouriteTag }.map { TagUse(name: $0, count: nil) }
         return all.sorted { a, b in
-            let aHas = have.contains(a.name), bHas = have.contains(b.name)
+            let aHas = have.contains(a.name)
+            let bHas = have.contains(b.name)
             if aHas != bHas { return aHas }
             if (a.count ?? 0) != (b.count ?? 0) { return (a.count ?? 0) > (b.count ?? 0) }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending

@@ -2,10 +2,10 @@ import BrowserCore
 import Foundation
 import Observation
 
-import enum Marfa.JSONValue
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
 import enum Marfa.ItemState
+import enum Marfa.JSONValue
 import enum Marfa.MarfaError
 import struct Marfa.SearchExcerpt
 import enum Marfa.Tier
