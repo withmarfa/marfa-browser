@@ -129,10 +129,10 @@ public struct PageCrumb: View {
 /// An open collection's heading: where it sits, its icon and name with how many it holds, its own controls, and its
 /// description.
 ///
-/// Under the crumb ("Collections, chevron, its name"), with the title's own 48 between, is the title row: the collection's icon at 20, its name in Title 1
-/// with its count on the same baseline, then Favourite, More and Filter at the right. The description is in the
-/// collection's own words, in the reading style, 640 wide at most and 6 under the title row; with none, its line is
-/// not drawn. 20 clear follow, before what the collection holds.
+/// Under the crumb ("Collections, chevron, its name"), with 48 between, is the title row: the collection's icon at 20,
+/// its name in Title 1 with its count on the same baseline, then Favourite, More and Filter at the right. The
+/// description is in the collection's own words, in the reading style, 640 wide at most and 6 under the title row; with
+/// none, its line is not drawn. 20 clear follow, before what the collection holds.
 public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
     private let parent: Text
     private let title: Text

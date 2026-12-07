@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Every command the app shows in more than one place, with its one name, symbol and role.
 ///
-/// A menu, the selection bar and any other part that draws a command takes its symbol and role from here, so the command
-/// looks the same everywhere. A destructive command takes the system's destructive role, which each part draws; it is
+/// A menu, the selection bar and any other part that draws a command takes its symbol and role from here, so the
+/// command looks the same everywhere. A destructive command takes the system's destructive role, which each part draws; it is
 /// never a color of the part's own. A destructive command's symbol is the bin's.
 public enum Command: CaseIterable, Sendable {
     case open, openBesideTheList, openInNewWindow
