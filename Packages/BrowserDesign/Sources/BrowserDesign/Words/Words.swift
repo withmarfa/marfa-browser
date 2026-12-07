@@ -94,7 +94,6 @@ public enum Words: String, CaseIterable, Sendable {
     case settingsCommand = "menu.settings"
     case showArchived = "menu.showArchived"
     case showColumnLabels = "menu.showColumnLabels"
-    case showCopy = "menu.showCopy"
     case showPanel = "menu.showPanel"
     case showSidebar = "menu.showSidebar"
     case showVersions = "menu.showVersions"
