@@ -56,6 +56,9 @@ enum Words: String, CaseIterable, Sendable {
     case heldTitleReached = "held.titleReached"
     case heldWaitingOn = "held.waitingOn"
 
+    // MARK: network
+    case networkUnreachable = "network.unreachable"
+
     // MARK: organise
     case organiseAddressInvalid = "organise.addressInvalid"
     case organiseFilterGroups = "organise.filterGroups"

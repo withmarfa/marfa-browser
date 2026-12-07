@@ -312,13 +312,13 @@ private struct ViewRow: View {
 /// The list's filters as tokens, with + to open the filter editor.
 private struct ListFilterRow: View {
     let model: ShellModel
-    @State private var draft: FilterDraft?
+    @State private var isEditing = false
 
     private var saveAsView: @MainActor () -> Void { { model.perform(.saveAsView) } }
 
     var body: some View {
         let narrowing = model.narrowing
-        FilterRow(onAdd: { draft = FilterDraft(model.narrowing) }, onSave: model.canSaveAsView ? saveAsView : nil) {
+        FilterRow(onAdd: { isEditing = true }, onSave: model.canSaveAsView ? saveAsView : nil) {
             if let tier = narrowing.tier {
                 FilterToken(value: Text(verbatim: RowText.tier(tier.tier) ?? "")) {
                     var changed = model.narrowing
@@ -345,24 +345,10 @@ private struct ListFilterRow: View {
                 }
             }
         }
-        .popover(item: $draft.asIdentified, arrowEdge: .bottom) { _ in
-            ListFilterEditor(model: model, draft: Binding($draft) ?? .constant(FilterDraft(model.narrowing)))
+        .popover(isPresented: $isEditing, arrowEdge: .bottom) {
+            ListFilterEditor(model: model)
         }
     }
-}
-
-extension Optional where Wrapped == FilterDraft {
-    /// The draft as a value a popover can be shown for.
-    fileprivate var asIdentified: IdentifiedDraft? {
-        get { map(IdentifiedDraft.init) }
-        set { self = newValue?.draft }
-    }
-}
-
-/// A draft with an identity, for the popover that edits it.
-private struct IdentifiedDraft: Identifiable {
-    var draft: FilterDraft
-    var id: Int { 0 }
 }
 
 /// The values a filter's field can take, and their names.
@@ -396,8 +382,13 @@ extension FilterDraft {
 
 private struct ListFilterEditor: View {
     let model: ShellModel
-    @Binding var draft: FilterDraft
+    @State private var draft: FilterDraft
     @State private var typing: Task<Void, Never>?
+
+    init(model: ShellModel) {
+        self.model = model
+        _draft = State(initialValue: FilterDraft(model.narrowing))
+    }
 
     var body: some View {
         FilterEditor(

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Testing
 
@@ -21,6 +22,36 @@ import Testing
     @Test func aViewTakesTenConditionsAtMost() {
         #expect(FilterEditor<Condition, EmptyView>.canAdd(count: 9))
         #expect(!FilterEditor<Condition, EmptyView>.canAdd(count: 10))
+    }
+
+    @Test func theTagPickerGivesItsRowsTheirOwnHeightUpToTheMost() {
+        let tags = (0..<3).map { TagPickerRow(id: "t\($0)", kind: .tag(name: "t\($0)", count: nil, mark: .off)) }
+        #expect(TagPicker.rowsHeight([]) == 0)
+        #expect(TagPicker.rowsHeight(tags) == 3 * RowHeight.small)
+        let withNew = tags + [TagPickerRow(id: "new", kind: .new(name: "x"))]
+        #expect(TagPicker.rowsHeight(withNew) == 4 * RowHeight.small + Spacing.step8 + 1)
+        let many = (0..<40).map { TagPickerRow(id: "m\($0)", kind: .tag(name: "m", count: nil, mark: .off)) }
+        #expect(TagPicker.rowsHeight(many) == PartSize.tagPickerRows)
+    }
+
+    @Test func theTagPickerSizedByItsContentShowsItsRows() {
+        let rows = [
+            TagPickerRow(id: "a", kind: .tag(name: "travel", count: 3, mark: .off)),
+            TagPickerRow(id: "new", kind: .new(name: "azulejos")),
+        ]
+        let picker = TagPicker(
+            placeholder: Text(verbatim: "Search"), query: .constant("azulejos"), rows: rows, highlighted: nil,
+            newWords: { Text(verbatim: "Add \($0)") }, showAllWords: Text(verbatim: "All"), onChoose: { _ in },
+            onMove: { _ in }, onReturn: {})
+        let bare = TagPicker(
+            placeholder: Text(verbatim: "Search"), query: .constant(""), rows: [], highlighted: nil,
+            newWords: { Text(verbatim: "Add \($0)") }, showAllWords: Text(verbatim: "All"), onChoose: { _ in },
+            onMove: { _ in }, onReturn: {})
+        // A popover asks for the least height its content takes, so the content is measured with no height offered.
+        let offered = CGSize(width: PartSize.tagPicker, height: 0)
+        let withRows = NSHostingController(rootView: picker).sizeThatFits(in: offered).height
+        let withoutRows = NSHostingController(rootView: bare).sizeThatFits(in: offered).height
+        #expect(withRows >= withoutRows + 2 * RowHeight.small)
     }
 
     @Test func everyOperatorIsAWordAndNeverASymbol() {

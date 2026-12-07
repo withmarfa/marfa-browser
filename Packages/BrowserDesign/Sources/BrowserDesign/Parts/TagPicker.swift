@@ -101,7 +101,7 @@ public struct TagPicker: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
-                        if row.kind == .showAll || isNew(row), rows.first?.id != row.id {
+                        if row.kind == .showAll || Self.isNew(row), rows.first?.id != row.id {
                             Divider().padding(.vertical, Spacing.step4)
                         }
                         Button {
@@ -121,7 +121,7 @@ public struct TagPicker: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: PartSize.tagPickerRows)
+            .frame(height: Self.rowsHeight(rows))
             if let problem {
                 problem
                     .textStyle(.callout)
@@ -136,7 +136,16 @@ public struct TagPicker: View {
         .onAppear { isFocused = true }
     }
 
-    private func isNew(_ row: TagPickerRow) -> Bool {
+    /// The height of the rows: their own, up to the most the picker shows before it scrolls.
+    ///
+    /// A scroll view has no height of its own in a popover sized by its content, so the rows are given theirs.
+    static func rowsHeight(_ rows: [TagPickerRow]) -> CGFloat {
+        let dividers = rows.dropFirst().filter { $0.kind == .showAll || isNew($0) }.count
+        let natural = CGFloat(rows.count) * RowHeight.small + CGFloat(dividers) * (Spacing.step8 + 1)
+        return min(natural, PartSize.tagPickerRows)
+    }
+
+    private static func isNew(_ row: TagPickerRow) -> Bool {
         if case .new = row.kind { true } else { false }
     }
 

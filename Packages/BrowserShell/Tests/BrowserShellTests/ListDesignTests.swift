@@ -82,6 +82,16 @@ struct FilterDraftTests {
         #expect(!draft.applied(to: ListNarrowing()).matchesAny)
     }
 
+    @Test func anAddedConditionStaysInTheDraftUntilItHasAValue() {
+        var draft = FilterDraft(ListNarrowing())
+        draft.add()
+        #expect(draft.conditions.count == 1)
+        #expect(draft.applied(to: ListNarrowing()).tags.isEmpty)
+        draft.conditions[0].value = "travel"
+        #expect(draft.conditions.count == 1)
+        #expect(draft.applied(to: ListNarrowing()).tags == ["travel"])
+    }
+
     @Test func tenConditionsIsTheMost() {
         var draft = FilterDraft(ListNarrowing())
         for _ in 0..<12 { draft.add() }
