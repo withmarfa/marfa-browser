@@ -243,6 +243,72 @@ struct AppearancePreferencesTests {
     }
 }
 
+@MainActor
+struct EditorPreferencesTests {
+    private func scratch() throws -> (UserDefaults, () -> Void) {
+        let suite = "BrowserCoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        return (defaults, { defaults.removePersistentDomain(forName: suite) })
+    }
+
+    @Test func textChoicesStartAtTheirDefaults() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.editorFont == AppPreferences.systemFont)
+        #expect(preferences.editorCodeFont == AppPreferences.systemFont)
+        #expect(preferences.editorTextSize == 15)
+        #expect(preferences.editorPageWidth == .standard)
+        #expect(preferences.checksSpelling)
+        #expect(!preferences.usesSmartQuotes)
+        #expect(preferences.continuesLists)
+    }
+
+    @Test func textChoicesPersist() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        let first = AppPreferences(defaults: defaults)
+        first.editorFont = "Charter"
+        first.editorCodeFont = "Menlo"
+        first.editorTextSize = 18
+        first.editorPageWidth = .wide
+        first.checksSpelling = false
+        first.usesSmartQuotes = true
+        first.continuesLists = false
+        let second = AppPreferences(defaults: defaults)
+        #expect(second.editorFont == "Charter")
+        #expect(second.editorCodeFont == "Menlo")
+        #expect(second.editorTextSize == 18)
+        #expect(second.editorPageWidth == .wide)
+        #expect(!second.checksSpelling)
+        #expect(second.usesSmartQuotes)
+        #expect(!second.continuesLists)
+    }
+
+    @Test func aStoredValueNobodyKnowsFallsBackToTheDefault() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        defaults.set("  ", forKey: AppPreferences.Key.editorFont)
+        defaults.set(7, forKey: AppPreferences.Key.editorTextSize)
+        defaults.set("huge", forKey: AppPreferences.Key.editorPageWidth)
+        defaults.set("yes", forKey: AppPreferences.Key.checksSpelling)
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.editorFont == AppPreferences.systemFont)
+        #expect(preferences.editorTextSize == 15)
+        #expect(preferences.editorPageWidth == .standard)
+        #expect(preferences.checksSpelling)
+    }
+
+    @Test func everySizeAndWidthIsOfferedOnceInOrder() {
+        #expect(AppPreferences.editorTextSizes.contains(AppPreferences.defaultEditorTextSize))
+        #expect(AppPreferences.editorTextSizes == AppPreferences.editorTextSizes.sorted())
+        #expect(Set(AppPreferences.editorTextSizes).count == AppPreferences.editorTextSizes.count)
+        let widths = EditorPageWidth.allCases.map(\.points)
+        #expect(widths == widths.sorted() && Set(widths).count == widths.count)
+        #expect(EditorPageWidth.standard.points == 640)
+    }
+}
+
 struct StartingPlaceTests {
     @Test func eachChoiceOpensOnItsOwnPlace() {
         #expect(StartingPlace.home.place(lastPlace: .bin) == .home)

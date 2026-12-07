@@ -59,3 +59,33 @@ struct ScratchDefaults {
 
     func remove() { defaults.removePersistentDomain(forName: name) }
 }
+
+@MainActor
+struct FontCatalogueTests {
+    private let catalogue = FontCatalogue(families: ["Zapfino", "Charter", "Menlo"], monospaced: ["Menlo"])
+
+    @Test func theMacsOwnFontComesFirstThenTheFamiliesInOrder() {
+        #expect(catalogue.textChoices == [AppPreferences.systemFont, "Charter", "Menlo", "Zapfino"])
+        #expect(catalogue.codeChoices == [AppPreferences.systemFont, "Menlo"])
+    }
+
+    @Test func aFamilyThatIsNotInstalledShowsTheDefault() {
+        #expect(catalogue.textFont("Charter") == "Charter")
+        #expect(catalogue.textFont("Gone Sans") == AppPreferences.systemFont)
+        #expect(catalogue.codeFont("Menlo") == "Menlo")
+        #expect(catalogue.codeFont("Charter") == AppPreferences.systemFont)
+    }
+
+    @Test func thisMacOffersItsOwnFontsForTextAndCode() {
+        let installed = FontCatalogue.installed
+        #expect(!installed.families.isEmpty)
+        #expect(!installed.monospaced.isEmpty)
+        #expect(installed.monospaced.allSatisfy { installed.families.contains($0) })
+    }
+
+    @Test func theStandardWidthIsTheDesignsReadingColumn() {
+        #expect(EditorPageWidth.standard.points == Double(PageWidth.reading.rawValue))
+        #expect(EditorPageWidth.allCases.allSatisfy { !$0.title.isEmpty })
+        #expect(AppPreferences.defaultEditorTextSize == Int(TextStyle.reading.pointSize))
+    }
+}

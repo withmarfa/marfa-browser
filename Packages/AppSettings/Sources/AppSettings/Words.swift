@@ -149,6 +149,32 @@ enum Words {
     static var showFormattingBarNote: String {
         String(localized: "While you edit an item’s text. You can hide it at any time.", bundle: .module)
     }
+    static var text: String { String(localized: "Text", bundle: .module) }
+    static var textNote: String {
+        String(localized: "For an item’s text, while you read it and while you edit it.", bundle: .module)
+    }
+    static var font: String { String(localized: "Font", bundle: .module) }
+    static var codeFont: String { String(localized: "Code font", bundle: .module) }
+    static var textSize: String { String(localized: "Text size", bundle: .module) }
+    static var pageWidth: String { String(localized: "Page width", bundle: .module) }
+    static var system: String { String(localized: "System", bundle: .module) }
+    static var sfMono: String { String(localized: "SF Mono", bundle: .module) }
+    static var narrow: String { String(localized: "Narrow", bundle: .module) }
+    static var standard: String { String(localized: "Standard", bundle: .module) }
+    static var wide: String { String(localized: "Wide", bundle: .module) }
+    static var typing: String { String(localized: "Typing", bundle: .module) }
+    static var checkSpelling: String { String(localized: "Check spelling while typing", bundle: .module) }
+    static var smartQuotes: String { String(localized: "Use smart quotes and dashes", bundle: .module) }
+    static var continueLists: String { String(localized: "Continue lists on Return", bundle: .module) }
+    static var sample: String { String(localized: "Sample", bundle: .module) }
+    static var sampleHeading: String { String(localized: "A heading", bundle: .module) }
+    static var sampleSentence: String {
+        String(
+            localized: "This is how a sentence of your text reads, with the font, size and width you choose.",
+            bundle: .module)
+    }
+    static var sampleCode: String { String(localized: "let code = \"in a code font\"", bundle: .module) }
+    static func points(_ size: Int) -> String { String(localized: "\(size) pt", bundle: .module) }
     static var besideList: String { String(localized: "Beside the List", bundle: .module) }
     static var fullPane: String { String(localized: "Full Pane", bundle: .module) }
     static var newWindow: String { String(localized: "New Window", bundle: .module) }
