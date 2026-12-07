@@ -4,7 +4,8 @@ import SwiftUI
 ///
 /// The row is 36 high, 12 in at each side, with its parts 10 apart and corners of 8. The name takes the room the columns
 /// leave, on one line, cut with an ellipsis. The row's state is a fill: the hover fill under the pointer, the accent tint
-/// when selected, and the current fill for the open item. The row draws only: the list it is in clicks, selects and opens
+/// when selected (the current fill instead while the list does not have the keyboard in the key window), and the
+/// current fill for the open item. The row draws only: the list it is in clicks, selects and opens
 /// it. A row inside another (a collection's, or what went to the bin with an item) is drawn `level` steps in.
 public struct ListRow<Lead: View, Name: View, Columns: View>: View {
     @State private var isHovered = false
@@ -54,7 +55,7 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
 
     private var fill: AnyShapeStyle {
         switch highlight {
-        case .selected: AnyShapeStyle(.accentTint)
+        case .selected: AnyShapeStyle(.selectionFill)
         case .current: AnyShapeStyle(DesignColor.current)
         case .none: AnyShapeStyle(isHovered ? DesignColor.hover : .clear)
         }

@@ -125,12 +125,13 @@ public struct FavouriteTiles<Content: View>: View {
 /// An item as a card in a gallery: a preview 4 by 3, its name on two lines at most, and quiet facts under it.
 ///
 /// The preview shows the item's picture when it has one, its first words when it is text, or the fill of its type. A
-/// badge at its top left carries the type's icon. A selected card has a ring in the accent round its preview and a tick
-/// at its top right.
+/// badge at its top left carries the type's icon. A selected card has a ring round its preview and a tick at its top
+/// right, in the accent while the list has the keyboard in the key window (`selectionIsActive`) and gray otherwise.
 public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
     private let title: Text
     private let excerpt: Text?
     private let fill: Color?
+    @Environment(\.selectionIsActive) private var selectionIsActive
     private let isSelected: Bool
     private let preview: Preview
     private let icon: Icon
@@ -179,6 +180,10 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    private var selectionStyle: AnyShapeStyle {
+        selectionIsActive ? AnyShapeStyle(.tint) : AnyShapeStyle(DesignColor.textSecondary)
+    }
+
     private var face: some View {
         Color.clear
             .aspectRatio(PartSize.cardRatio, contentMode: .fit)
@@ -203,7 +208,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Radius.row)
                         .inset(by: -Spacing.tight)
-                        .strokeBorder(.tint, lineWidth: Spacing.tight)
+                        .strokeBorder(selectionStyle, lineWidth: Spacing.tight)
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -219,9 +224,9 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     SymbolIcon(.check, size: IconSize.mark)
-                        .foregroundStyle(DesignColor.onAccent)
+                        .foregroundStyle(selectionIsActive ? DesignColor.onAccent : DesignColor.sheet)
                         .frame(width: PartSize.cardTick, height: PartSize.cardTick)
-                        .background(.tint, in: .circle)
+                        .background(selectionStyle, in: .circle)
                         .padding(Spacing.step8)
                 }
             }

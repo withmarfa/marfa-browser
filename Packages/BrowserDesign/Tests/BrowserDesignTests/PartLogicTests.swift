@@ -24,6 +24,15 @@ import Testing
         #expect(!FilterEditor<Condition, EmptyView>.canAdd(count: 10))
     }
 
+    @Test func arrowsMoveBetweenTypeTabsAndStopAtTheEnds() {
+        let ids = ["all", "notes", "files"]
+        #expect(TypeTabs<EmptyView>.neighbour(of: "all", in: ids, by: 1) == "notes")
+        #expect(TypeTabs<EmptyView>.neighbour(of: "files", in: ids, by: -1) == "notes")
+        #expect(TypeTabs<EmptyView>.neighbour(of: "all", in: ids, by: -1) == nil)
+        #expect(TypeTabs<EmptyView>.neighbour(of: "files", in: ids, by: 1) == nil)
+        #expect(TypeTabs<EmptyView>.neighbour(of: "gone", in: ids, by: 1) == nil)
+    }
+
     @Test func theTagPickerGivesItsRowsTheirOwnHeightUpToTheMost() {
         let tags = (0..<3).map { TagPickerRow(id: "t\($0)", kind: .tag(name: "t\($0)", count: nil, mark: .off)) }
         #expect(TagPicker.rowsHeight([]) == 0)

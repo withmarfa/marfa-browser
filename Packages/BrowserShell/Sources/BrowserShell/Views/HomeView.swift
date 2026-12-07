@@ -124,6 +124,7 @@ private struct HomeList: View {
                             }
                             .contentShape(.rect)
                             .onTapGesture { model.open(row.id) }
+                            .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id) })
                             .contextMenu { RowMenu(model: model, row: row, index: index) }
                         } else {
                             Color.clear.frame(height: RowHeight.list)

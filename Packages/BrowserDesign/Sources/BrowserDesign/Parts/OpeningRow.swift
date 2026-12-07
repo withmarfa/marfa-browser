@@ -174,7 +174,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
 
     private var fill: AnyShapeStyle {
         switch highlight {
-        case .selected: AnyShapeStyle(.accentTint)
+        case .selected: AnyShapeStyle(.selectionFill)
         case .current: AnyShapeStyle(DesignColor.current)
         case .none: AnyShapeStyle(showsChevron ?? isHovered ? DesignColor.hover : .clear)
         }

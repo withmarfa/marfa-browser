@@ -83,11 +83,11 @@ struct ItemPanelContents: View {
         if !detail.shownTags.isEmpty || editing != nil {
             let add = addTag
             let shown = detail.shownTags
-            let section = PanelSection(DesignWords.tags, onAdd: add) { Tags(shown) }
-            section
-                .popover(isPresented: $pickerShown, attachmentAnchor: .point(.topTrailing)) {
-                    picker(for: detail)
-                }
+            PanelSection(DesignWords.tags, onAdd: add, isAddShown: $pickerShown) {
+                picker(for: detail)
+            } content: {
+                Tags(shown)
+            }
         }
     }
 

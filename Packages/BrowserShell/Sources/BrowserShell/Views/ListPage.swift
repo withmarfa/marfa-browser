@@ -340,7 +340,9 @@ private struct ListFilterRow: View {
 
     var body: some View {
         let narrowing = model.narrowing
-        FilterRow(onAdd: { isEditing = true }, onSave: model.canSaveAsView ? saveAsView : nil) {
+        FilterRow(
+            hasFilters: narrowing.hasFilters, isEditing: $isEditing, onSave: model.canSaveAsView ? saveAsView : nil
+        ) {
             if let tier = narrowing.tier {
                 FilterToken(value: Text(verbatim: RowText.tier(tier.tier) ?? "")) {
                     var changed = model.narrowing
@@ -366,8 +368,7 @@ private struct ListFilterRow: View {
                     model.setNarrowing(changed)
                 }
             }
-        }
-        .popover(isPresented: $isEditing, arrowEdge: .bottom) {
+        } editor: {
             ListFilterEditor(model: model)
         }
     }

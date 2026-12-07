@@ -128,6 +128,31 @@ extension ShapeStyle where Self == AccentTintStyle {
     public static var accentTint: AccentTintStyle { AccentTintStyle() }
 }
 
+/// How a selected row is filled: the accent tint while its list has the keyboard in the front window, and
+/// ``DesignColor/current`` otherwise, as Finder and Mail draw an unfocused selection in gray.
+///
+/// It follows the `selectionIsActive` environment value.
+public struct SelectionFillStyle: ShapeStyle {
+    public init() {}
+
+    public func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        environment.selectionIsActive
+            ? AnyShapeStyle(AccentTintStyle()) : AnyShapeStyle(DesignColor.current)
+    }
+}
+
+extension ShapeStyle where Self == SelectionFillStyle {
+    /// The fill of a selected row.
+    public static var selectionFill: SelectionFillStyle { SelectionFillStyle() }
+}
+
+extension EnvironmentValues {
+    /// Whether the list a selection is in has the keyboard in the key window.
+    ///
+    /// The selection is drawn in the accent only then. Set it where a list is drawn; it is `true` where nothing sets it.
+    @Entry public var selectionIsActive: Bool = true
+}
+
 extension ShapeStyle where Self == AccentTextStyle {
     /// The accent as text.
     public static var accentText: AccentTextStyle { AccentTextStyle() }
