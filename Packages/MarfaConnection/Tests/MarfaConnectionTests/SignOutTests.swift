@@ -748,6 +748,10 @@ struct SignOutTests {
         let driver = try #require(connection.opened?.driver)
         let changes = MarfaChanges(copy: fake.copy, keeper: driver, sync: SyncStatus(copy: fake.copy, keeper: driver))
         let id = try #require(try await fake.copy.queue.all().first?.id)
+        // The driver releases a write blocked on a spent key once, then sends it again; let that settle first, so the
+        // sign-out does not start while the write has no verdict.
+        _ = await driver.sendNow()
+        #expect(try await fake.copy.queue.all().first?.verdict == .blocked(reason: .keySpent))
         var told: String??
         _ = await connection.signOut(flushing: UnsavedText()) { _ in
             told = .some(await changes.sendAgain(id))
