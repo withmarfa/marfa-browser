@@ -243,6 +243,7 @@ struct PageTitleGallery: View {
             }
         }
         .frame(width: 720, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(Spacing.step24)
         .background(DesignColor.sheet)
     }

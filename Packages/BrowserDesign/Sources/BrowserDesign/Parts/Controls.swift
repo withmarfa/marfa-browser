@@ -199,9 +199,12 @@ public struct CommandButton<Label: View>: View {
 extension CommandButton {
     /// The label in the colour the design gives its words, and in the system's own where it gives none.
     @ViewBuilder private var words: some View {
+        // The Mac draws a button's destructive role in red only inside menus and alerts, so a command button draws
+        // the role's red itself.
         switch kind {
-        case .plain where role == nil: label.foregroundStyle(DesignColor.textSecondary)
-        case .plain, .standard, .main: label
+        case _ where role == .destructive: label.foregroundStyle(DesignColor.destructive)
+        case .plain: label.foregroundStyle(DesignColor.textSecondary)
+        case .standard, .main: label
         }
     }
 }

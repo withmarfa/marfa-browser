@@ -149,7 +149,9 @@ struct ListHeader: View {
         case .bin:
             PageTitle(Text(DesignWords.bin), count: count) {
                 if listing.count > 0 {
-                    CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) { model.requestEmptyBin() }
+                    CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) {
+                        model.requestEmptyBin()
+                    }
                 }
             }
         case .collection(let id):
