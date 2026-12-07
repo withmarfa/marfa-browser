@@ -90,40 +90,52 @@ a dependency between two feature packages. When a package needs something from a
   not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
 - An item in the Bin has nothing to edit, so the item page shows no editor for an item opened there
   (`ItemPageView.showsEditor`). An item moved to the Bin while its editor is open keeps that editor, which holds what
-  was typed and says it can't be saved, as for an item deleted elsewhere.
+  was typed and says it can't be saved, as for an item deleted elsewhere. When the item is put back, the editor saves
+  that text to it, lets its file go and takes the notice down.
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
   that editor's earlier file for the field, and that file is removed once the field's text is saved. A notice names the
-  file that holds its text now, never one that was removed. A flush answers "kept" only when a file holds exactly the
-  text as it is now and the person has been told, which only a flush whose report the person sees (a quit, a sign-out,
-  or the report after an editor closes) does.
-- Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent. Flushing one field
-  never cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
-  already holds is still saved. Text that could not be saved goes to a file, and its field stays registered with
-  `UnsavedText` after its editor goes, until a flush whose report the person sees has said where the text is. So does
-  text that leaving puts in a file, such as text held for a copy or a late report the Marfa refuses, since the notice
-  that names the file closes with the editor. A stopped session sends nothing: it no longer hears of newer versions, so
-  a save from it could write over text saved since. A move to another item that is cancelled while the editor leaves
-  makes no editor, and stops none that a newer move made.
+  file that holds its text now, never one that was removed.
+- **Text not kept has one rule.** `EditorSession.unkeptText` is the one list of text the Marfa does not hold: each
+  piece has its field, its text, why it is not kept (`reason`, which never says where the text is) and the file that
+  holds it byte for byte as it is now, if one does. The close dialog, every flush and the report after a close read
+  this list. A piece is acknowledged only when the person answers something that named it and its file: Close in the
+  dialog (only the pieces that dialog showed, `CloseQuestion`), Quit Anyway (`UnsavedText.wentAhead()`, which reaches
+  `EditorSession.quitConfirmed()`, for the pieces the quit's flush named), OK or Show in Finder on a report, or Dismiss
+  on the notice that names it. A notice that only shows acknowledges nothing. Text that changes, or goes to a new file,
+  after it was acknowledged needs a new answer, and text in no file is never acknowledged. `hasTextNotKept` is true
+  while some piece is not acknowledged. While the editor shows, a flush the person sees fails for every piece not
+  acknowledged, naming the item, the field, the reason and the file, so after Don't Quit the next quit asks again. That
+  flush counts as having told the person, so a session that stops afterwards does not report the same text again, but
+  it is not an acknowledgement.
+- Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent, then reports at once
+  what it could not save, as a window close does (`EditorSlot.show` closes the editor). Flushing one field never
+  cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
+  already holds is still saved. Text that could not be saved goes to a file, and a field whose text the person has
+  neither acknowledged nor been told of stays registered with `UnsavedText` after its editor goes, until a flush whose
+  report the person sees names it. So does text that leaving puts in a file, such as text held for a copy or a late
+  report the Marfa refuses, since the notice that names the file closes with the editor. A stopped session sends
+  nothing: it no longer hears of newer versions, so a save from it could write over text saved since. A move to another
+  item that is cancelled while the editor leaves makes no editor, and closes none that a newer move made.
 - Every window close goes ahead, and never waits for a save: SwiftUI cannot make a close wait for async work. When the
   editor's pane goes, such as when its window closes, the editor saves as it does when leaving an item
   (`EditorModel.close()`), and the save finishes after the window has gone. Text that cannot be saved goes to a file,
   and the person is told at once: `EditorSession.reportAfterClosing()` flushes the fields it left registered as a report
   the person sees, and `UnkeptTextReports` shows the report in the window active last (a browser window or an item
-  window), or in an alert of its own when no window is open. The alert names the item, the field and the file, and
-  offers Show in Finder. A report moves to another window, or to an alert of its own, when the window that shows it
-  closes, so it is never lost. That window may be minimised, on another Space or hidden, so a report counts as read
-  only when the person dismisses it with one of its buttons: until then it is registered with `UnsavedText`, and a
-  quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does not ask again; text that
-  could not go to a file never counts as told.
-- A window whose editor holds text known not to be in the Marfa asks before it closes, with SwiftUI's
-  `dismissalConfirmationDialog` (`EditorSession.hasTextNotKept`): text refused or held, text a save could not send, text
-  typed since a save became a copy, text typed into a deleted item, and text only in a file whose notice is still
-  showing. The dialog names only files that hold the text byte for byte as it is now, the same check Close makes; text
-  typed since its file was written is said to go to a file when the window closes, and the report then names it. Cancel
-  keeps the window open; Close closes it, and text a file holds as it is now counts as told, so closing does not report
-  it again. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the close. That is safe:
-  when it is stale, such as text refused after that render, the close goes ahead and the report after the close tells
-  the person. On macOS the dialog also shows when code dismisses the window, not only when the person closes it.
+  window), or in an alert of its own when no window is open. The alert names the item, the field, why and the file, and
+  offers Show in Finder. It never says the text is still in the editor, since the editor has gone. A report moves to
+  another window, or to an alert of its own, when the window that shows it closes, so it is never lost. That window may
+  be minimised, on another Space or hidden, so a report counts as read only when the person dismisses it with one of its
+  buttons: until then it is registered with `UnsavedText`, and a quit, a sign-out or closing the Marfa asks and lists
+  it. Once it is read, the next quit does not ask again; text that could not go to a file never counts as kept.
+- A window whose editor holds text not acknowledged asks before it closes, with SwiftUI's `dismissalConfirmationDialog`
+  (`EditorSession.closeQuestion`). The view takes the question once for each render and gives the same question to the
+  message and to Close, so Close acknowledges only what the message named. The message names only files that hold the
+  text byte for byte as it is now; text in no such file is said to go to a file when the window closes, and the report
+  then names it. Anything that changed or went to a new file while the dialog was up is reported after the close.
+  Cancel keeps the window open. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the
+  close. That is safe: when it is stale, such as text refused after that render, the close goes ahead and the report
+  after the close tells the person. On macOS the dialog also shows when code dismisses the window, not only when the
+  person closes it.
 - Text typed while an earlier save of it waits in the queue goes to the queue too, on the version both were read at:
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
