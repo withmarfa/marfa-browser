@@ -213,7 +213,7 @@ struct MarkdownHeadingsTests {
         #expect(!ItemDetail(tags: ["later"]).isFavourite)
     }
 
-    @Test func theHeadingsOfAFiveMegabyteTextWithNoneAreFoundInUnderASecond() {
+    @Test func theHeadingsOfAFiveMegabyteTextWithNoneAreFoundInLinearTime() {
         let line = "Some ordinary words in a line of text, with `code` and a #tag, and a # not at the start.\n"
         let text = String(repeating: line, count: 5 * 1024 * 1024 / line.utf8.count + 1) + "# The end\n"
         #expect(text.utf8.count >= 5 * 1024 * 1024)
@@ -221,6 +221,7 @@ struct MarkdownHeadingsTests {
         let time = ContinuousClock().measure { headings = MarkdownHeadings.of(text) }
         print("MarkdownHeadings.of on \(text.utf8.count) bytes took \(time)")
         #expect(headings == ["The end"])
-        #expect(time < .seconds(1))
+        // About 0.25 s on a MacBook and 1.3 s on a CI runner in Debug; a parse that is not linear takes minutes.
+        #expect(time < .seconds(5))
     }
 }
