@@ -32,6 +32,8 @@ struct ItemPageView: View {
     @State private var detail = ItemDetailModel()
     @State private var fileFacts = ItemFileFactsModel()
     @State private var favourite = FavouriteToggle()
+    /// The item whose editor this page has shown.
+    @State private var editorOpenFor: String?
 
     var body: some View {
         let status = watcher.status
@@ -163,19 +165,31 @@ struct ItemPageView: View {
             }
         case .present(let row), .inBin(let row):
             let inBin: Bool = if case .inBin = status { true } else { false }
+            let itemID = watcher.itemID
             VStack(spacing: 0) {
                 if case .inBin = status { binNote }
-                // One editor for both states, so moving the item to the Bin or back keeps the editor that is open.
                 ItemFileHost(
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
                     holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
                     inBin: inBin, files: context.files, reader: context.reader, facts: fileFacts,
                     openItem: context.actions.openItem
                 ) {
-                    context.panes.editor(watcher.itemID).id(watcher.itemID)
+                    // One editor for both states, so an item moved to the Bin while open keeps its editor and the
+                    // text typed into it.
+                    if Self.showsEditor(for: itemID, inBin: inBin, editorOpenFor: editorOpenFor) {
+                        context.panes.editor(itemID).id(itemID).onAppear { editorOpenFor = itemID }
+                    }
                 }
             }
         }
+    }
+
+    /// Whether the page shows the editor for `itemID`.
+    ///
+    /// An item in the Bin has nothing to edit, so one opened there gets no editor. An item moved to the Bin while its
+    /// editor is open keeps that editor, which holds what the person typed and says the text can't be saved.
+    static func showsEditor(for itemID: String, inBin: Bool, editorOpenFor: String?) -> Bool {
+        !inBin || editorOpenFor == itemID
     }
 
     private var binNote: some View {

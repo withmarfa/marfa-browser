@@ -171,4 +171,11 @@ struct BinTests {
         rig.model.open("a", as: .ownWindow)
         #expect(rig.model.pendingWindow?.itemID == "a")
     }
+
+    @Test func anItemOpenedInTheBinHasNoEditorAndOneMovedThereWhileOpenKeepsIt() {
+        #expect(!ItemPageView.showsEditor(for: "far", inBin: true, editorOpenFor: nil))
+        #expect(!ItemPageView.showsEditor(for: "far", inBin: true, editorOpenFor: "other"))
+        #expect(ItemPageView.showsEditor(for: "far", inBin: true, editorOpenFor: "far"))
+        #expect(ItemPageView.showsEditor(for: "a", inBin: false, editorOpenFor: nil))
+    }
 }
