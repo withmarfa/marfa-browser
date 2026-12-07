@@ -123,11 +123,10 @@ import enum Marfa.Tier
         }
         let lists = [model.listing, model.homeLibrary].compactMap { $0 }
         let rows = lists.flatMap { listing in (0..<min(listing.count, 60)).compactMap { listing.row(at: $0) } }
-        await withTaskGroup(of: Void.self) { group in
-            for row in rows {
-                group.addTask { @MainActor in _ = await model.cardExcerpts.excerpt(for: row, from: model.backend) }
-            }
-        }
+        let backend = model.backend
+        let excerpts = model.cardExcerpts
+        let tasks = rows.map { row in Task { await excerpts.excerpt(for: row, from: backend) } }
+        for task in tasks { _ = await task.value }
     }
 
     private func write(

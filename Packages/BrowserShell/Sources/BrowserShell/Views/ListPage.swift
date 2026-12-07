@@ -248,7 +248,7 @@ private struct TypeRow: View {
         let more = Array(types.dropFirst(Self.shownTypes))
         let tabs =
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: model.typeCounts.total)]
-            + shown.map { TypeTab(id: $0.id, name: $0.plural, count: counts.map { counts in counts[$0.id] ?? 0 }) }
+            + shown.map { type in TypeTab(id: type.id, name: type.plural, count: counts.map { $0[type.id] ?? 0 }) }
         tabRow(tabs, more: more)
             .task(id: CountKey(query: model.typeCountQuery, items: model.overview.count)) { await readCounts() }
     }

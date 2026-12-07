@@ -72,9 +72,11 @@ struct CardExcerptsTests {
         let ids = (0..<(CardExcerpts.batch * 2 + 5)).map { "i\($0)" }
         for id in ids { backend.excerptList[id] = id }
         let excerpts = CardExcerpts(settle: .zero, gather: .milliseconds(30))
-        await withTaskGroup(of: Void.self) { group in
-            for id in ids { group.addTask { @MainActor in _ = await excerpts.excerpt(for: self.row(id), from: backend) } }
+        let tasks = ids.map { id in
+            let card = row(id)
+            return Task { await excerpts.excerpt(for: card, from: backend) }
         }
+        for task in tasks { _ = await task.value }
         #expect(backend.excerptsAsked.count == 3)
         #expect(backend.excerptsAsked.allSatisfy { $0.count <= CardExcerpts.batch })
         #expect(Set(backend.excerptsAsked.flatMap { $0 }) == Set(ids))
