@@ -100,6 +100,44 @@ struct ListHeader: View {
     private func toggleFilters() { filtersShown = !showsFilters }
 
     @ViewBuilder private var top: some View {
+        if ListHeaderRules.foldsToTitle(model.place, besideItem: model.isItemBesideList) {
+            foldedTop
+        } else {
+            tabbedTop
+        }
+    }
+
+    /// The header of a list folded beside an item: its compact title with its count, and the filter button.
+    ///
+    /// A collection and a type carry their icon and a chevron that goes up to the list of its kind.
+    @ViewBuilder private var foldedTop: some View {
+        let title = Text(verbatim: foldedName)
+        if let parent = ListHeaderRules.parent(of: model.place) {
+            FoldedHeading(
+                title: title, count: count, type: foldedType, names: model.typeNames, filterIsOn: showsFilters,
+                canFilter: canFilter, onUp: { model.go(to: parent) }, onFilter: toggleFilters)
+        } else {
+            PageTitle(title, count: count) {
+                if canFilter { IconButton(.filter, .filter, isOn: showsFilters, action: toggleFilters) }
+            }
+        }
+    }
+
+    /// The name of the place, which for a collection is the collection's own name.
+    private var foldedName: String {
+        if case .collection = model.place, let name = model.placeItem?.row(at: 0).map(RowText.name), !name.isEmpty {
+            return name
+        }
+        return WindowTitle.text(for: model)
+    }
+
+    /// The item type whose icon leads a folded heading.
+    private var foldedType: String {
+        if case .type(let id) = model.place { return id }
+        return BarPlace.collectionType
+    }
+
+    @ViewBuilder private var tabbedTop: some View {
         switch model.place {
         case .allItems:
             TypeRow(model: model, listing: listing, filterIsOn: showsFilters, onFilter: toggleFilters)
@@ -116,7 +154,8 @@ struct ListHeader: View {
             }
         case .collection(let id):
             CollectionHeading(
-                Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""), count: count,
+                Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""),
+                count: Text(verbatim: Words.itemCount(listing.count)),
                 isFavourite: model.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
                 onFavourite: {
@@ -145,6 +184,39 @@ struct ListHeader: View {
     }
 }
 
+/// A folded collection's or type's heading: its icon, its name and count with a chevron that goes up, then Filter.
+private struct FoldedHeading: View {
+    let title: Text
+    let count: Text
+    let type: String
+    let names: TypeNames
+    let filterIsOn: Bool
+    let canFilter: Bool
+    let onUp: @MainActor () -> Void
+    let onFilter: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.related) {
+            Button(action: onUp) {
+                HStack(spacing: Spacing.step6) {
+                    ItemTypeIcon(type: type, names: names, size: PartSize.icon)
+                    title.textStyle(.headline).lineLimit(1).truncationMode(.tail)
+                    count.textStyle(.body).monospacedDigit().foregroundStyle(DesignColor.textSecondary).fixedSize()
+                    SymbolIcon(.chevronDown, size: IconSize.crumbChevron).foregroundStyle(DesignColor.textTertiary)
+                }
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: Spacing.step8)
+            if canFilter { IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter) }
+        }
+        .foregroundStyle(DesignColor.text)
+        .padding(.top, Spacing.step24)
+        .padding(.leading, Spacing.textEdge)
+        .padding(.bottom, Spacing.step12)
+        .frame(minHeight: PartSize.titleRow, alignment: .center)
+    }
+}
+
 /// The type tabs above a list: All, then each type, with the types that do not fit behind More.
 private struct TypeRow: View {
     static let shownTypes = 6
@@ -156,7 +228,9 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
-        let types = model.types.filter { $0.id != BarPlace.collectionType }
+        let types = ListHeaderRules.typeTabs(
+            model.types.filter { $0.id != BarPlace.collectionType }, itemCount: listing.count,
+            isNarrowed: model.narrowing.isNarrowed)
         let shown = Array(types.prefix(Self.shownTypes))
         let more = Array(types.dropFirst(Self.shownTypes))
         let tabs =

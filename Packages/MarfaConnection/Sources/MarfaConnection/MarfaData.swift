@@ -14,6 +14,8 @@ public final class MarfaData: ItemListingSource {
     public let documents: MarfaDocuments
     /// The copy's connection, when it last caught up, and its unsent and refused writes.
     public let sync: SyncStatus
+    /// What the status popover reads: the first fill, and the writes the Marfa has not taken.
+    public let changes: MarfaChanges
     /// The names of the sources that write items.
     public let sources: SourceNames
 
@@ -34,6 +36,7 @@ public final class MarfaData: ItemListingSource {
         self.keeper = keeper
         documents = MarfaDocuments(copy: copy, keeper: keeper, patience: patience)
         sync = SyncStatus(copy: copy, keeper: keeper)
+        changes = MarfaChanges(copy: copy, keeper: keeper, sync: sync)
         let load: SourceNames.Load? = server.map { server in
             { @Sendable () async throws -> [ItemSource] in try await server.sources() }
         }

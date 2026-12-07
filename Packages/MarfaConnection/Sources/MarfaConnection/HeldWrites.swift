@@ -15,7 +15,7 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
         case needsPermission(MissingGrant)
         /// The Marfa refused it, so it is not sent again.
         case refused
-        /// The copy set it aside, so it is not sent again unless it is released, which this app does not do.
+        /// The copy set it aside, so it is not sent again unless the person releases it with Send Again.
         case held
         /// It cannot go without the write `id`, which will not be sent, so it will not be sent either.
         case waitingOn(String)

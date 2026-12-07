@@ -1420,6 +1420,61 @@
         }
       }
     },
+    "Open Item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Item"
+          }
+        }
+      }
+    },
+    "Copy Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Text"
+          }
+        }
+      }
+    },
+    "Marfa has not taken this change." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa has not taken this change."
+          }
+        }
+      }
+    },
+    "Your words stay on this Mac. Copy Text keeps them elsewhere: signing out asks before it discards them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your words stay on this Mac. Copy Text keeps them elsewhere: signing out asks before it discards them."
+          }
+        }
+      }
+    },
+    "They are kept on this Mac and go when Marfa can take them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are kept on this Mac and go when Marfa can take them."
+          }
+        }
+      }
+    },
     "Untitled" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -66,6 +66,7 @@ struct ShellWindow: View {
         }
         .task { await model.loadCatalog() }
         .task { model.sync() }
+        .task { await model.heldChanges.run() }
         .onChange(of: model.navigation.place) { model.sync() }
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }

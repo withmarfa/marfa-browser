@@ -386,6 +386,7 @@ private final class SlowKeeper: CopyKeeping {
         return .none
     }
 
+    func sendAgain(_ id: String) async -> QueueCounts { .none }
     func counts() async -> QueueCounts { .none }
     func catchUpNow() async -> Date? { nil }
 }
@@ -410,6 +411,7 @@ private final class ThenChangedElsewhere: CopyKeeping {
         return .none
     }
 
+    func sendAgain(_ id: String) async -> QueueCounts { .none }
     func counts() async -> QueueCounts { .none }
     func catchUpNow() async -> Date? { nil }
 }
@@ -427,6 +429,7 @@ private final class ClosingKeeper: CopyKeeping {
         return .none
     }
 
+    func sendAgain(_ id: String) async -> QueueCounts { .none }
     func counts() async -> QueueCounts { .none }
     func catchUpNow() async -> Date? { nil }
 }

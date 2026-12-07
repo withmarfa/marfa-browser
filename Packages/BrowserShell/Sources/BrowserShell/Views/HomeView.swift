@@ -14,9 +14,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: Spacing.pageSection) {
                     PageTitle(Text(DesignWords.home))
                     EmptyMarfaView(model: model)
-                    StatusLine {
-                        Text(verbatim: Words.itemCount(model.overview.count))
-                    }
+                    HomeFooter(model: model)
                 }
                 .padding(.bottom, Spacing.step24)
             }
@@ -35,9 +33,7 @@ struct HomeView: View {
                             HomeList(
                                 model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
                         }
-                        StatusLine {
-                            Text(verbatim: Words.itemCount(model.overview.count))
-                        }
+                        HomeFooter(model: model)
                     }
                 }
                 .padding(.bottom, Spacing.step24)
@@ -133,5 +129,21 @@ private struct HomeList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// The line at the foot of Home: the Marfa's address and how many items it holds.
+///
+/// Its size and when it was last backed up are owner reads the shell does not make, so they are not here.
+private struct HomeFooter: View {
+    let model: ShellModel
+
+    var body: some View {
+        StatusLine {
+            if let host = model.services.instanceHost {
+                Text(verbatim: host)
+            }
+            Text(verbatim: Words.itemCount(model.overview.count))
+        }
     }
 }

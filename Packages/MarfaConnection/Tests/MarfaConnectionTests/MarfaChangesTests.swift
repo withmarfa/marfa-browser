@@ -1,0 +1,165 @@
+import BrowserCore
+import Foundation
+import Marfa
+import MarfaTesting
+import Testing
+
+@testable import MarfaConnection
+
+@MainActor
+struct MarfaChangesTests {
+    private func write(
+        _ id: String, _ kind: WriteKind = .updateItem, item: String? = "a", verdict: Verdict? = nil,
+        body: JSONObject = [:]
+    ) -> QueuedWrite {
+        QueuedWrite(
+            id: id, kind: kind, itemId: item, idempotencyKey: "k\(id)", verdict: verdict, body: body,
+            queuedAt: "2026-01-01T00:00:00Z")
+    }
+
+    private func changes(_ queue: [QueuedWrite]) -> [HeldChange] {
+        MarfaChanges.changes(
+            of: HeldWrite.unsent(in: queue), in: queue,
+            items: ["a": .init(title: "Plan", type: "core.note")],
+            fields: ["core.note": .init(title: "title", body: "body")])
+    }
+
+    @Test func aWriteWithNoAnswerIsWaitingWithNoReasonAndNoText() {
+        let held = changes([write("w", body: ["properties": .object(["body": .string("x")])])])
+        #expect(held.count == 1)
+        #expect(held[0].standing == .waiting)
+        #expect(held[0].reason == nil)
+        #expect(held[0].text == nil)
+        #expect(held[0].itemTitle == "Plan")
+        #expect(held[0].what == Words.changeText.string)
+    }
+
+    @Test func aRefusedWriteKeepsItsTextByteForByteAndGivesItsReason() {
+        let text = "  Line one\r\n\tcafe\u{301}  \n"
+        let refusal = Refusal(reason: "invalid", message: "The title is too long.")
+        let held = changes([
+            write(
+                "w", verdict: .refused(refusal),
+                body: ["properties": .object(["title": .string("T"), "body": .string(text)])])
+        ])
+        #expect(held[0].standing == .refused)
+        #expect(held[0].reason == HeldReasons.why(refusal))
+        #expect(held[0].text == KeptText(title: "T", body: text))
+        #expect(!held[0].canSendAgain)
+    }
+
+    @Test func onlyAWriteTheCopySetAsideCanGoAgain() {
+        #expect(MarfaChanges.canSendAgain(.dead))
+        #expect(MarfaChanges.canSendAgain(.blocked(reason: .keySpent)))
+        #expect(!MarfaChanges.canSendAgain(.blocked(reason: .credentialRefused)))
+        #expect(!MarfaChanges.canSendAgain(.blocked(reason: .serverRestored)))
+        #expect(!MarfaChanges.canSendAgain(.blocked(reason: .instanceChanged)))
+        #expect(!MarfaChanges.canSendAgain(.refused(Refusal(reason: "x"))))
+        #expect(!MarfaChanges.canSendAgain(nil))
+    }
+
+    @Test func eachKindIsNamedByAWord() {
+        #expect(MarfaChanges.what(of: write("w", .createItem)) == Words.changeNew.string)
+        #expect(MarfaChanges.what(of: write("w", .addTag)) == Words.changeTag.string)
+        #expect(MarfaChanges.what(of: write("w", .trashNamedItem)) == Words.changeBin.string)
+    }
+
+    @Test func combinedTextJoinsTitleAndBodyWithABlankLine() {
+        #expect(KeptText(title: "T", body: "B\n").combined == "T\n\nB\n")
+        #expect(KeptText(body: "B").combined == "B")
+        #expect(KeptText().combined == nil)
+    }
+
+    /// A create the copy no longer holds as an item: its type is in the write, and its words sit in that type's own
+    /// fields.
+    @Test func aRefusedCreateKeepsItsTextForATypeWhoseTextFieldIsNotBody() {
+        let refusal = Refusal(reason: "invalid", message: "No.")
+        let queue = [
+            write(
+                "c", .createItem, item: "n", verdict: .refused(refusal),
+                body: [
+                    "type": .string("app.recipe"),
+                    "properties": .object(["name": .string("Soup"), "method": .string("  Boil.\r\n")]),
+                ])
+        ]
+        let held = MarfaChanges.changes(
+            of: HeldWrite.unsent(in: queue), in: queue, items: [:],
+            fields: ["app.recipe": .init(title: "name", body: "method")])
+        #expect(held[0].text == KeptText(title: "Soup", body: "  Boil.\r\n"))
+        #expect(held[0].itemType == "app.recipe")
+        #expect(held[0].itemTitle == "Soup")
+        #expect(!held[0].canOpen)
+    }
+
+    @Test func aRefusedEditOfAnItemInTheCopyCanOpenIt() {
+        let queue = [
+            write(
+                "w", verdict: .refused(Refusal(reason: "x")),
+                body: ["properties": .object(["body": .string("mine")])])
+        ]
+        let held = changes(queue)
+        #expect(held[0].canOpen)
+        #expect(held[0].text == KeptText(body: "mine"))
+    }
+
+    @Test func aWriteBlockedAfterAServerRestoreOrAnInstanceChangeCannotOpenOrGoAgain() {
+        for reason in [BlockedReason.serverRestored, .instanceChanged] {
+            let held = changes([write("w", verdict: .blocked(reason: reason))])
+            #expect(!held[0].canSendAgain)
+            #expect(!held[0].canOpen)
+        }
+    }
+
+    @Test func aChangeRecordsWhenItWasQueued() {
+        let held = changes([write("w")])
+        #expect(held[0].queuedAt == ISO8601DateFormatter().date(from: "2026-01-01T00:00:00Z"))
+    }
+
+    private func staleTapRig(verdict: Verdict?) async throws -> (MarfaChanges, RecordingKeeper, String) {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
+        fake.verdict = { _ in verdict }
+        let queued = try await fake.copy.items.update("a", Edit(properties: ["title": .string("x")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        let keeper = RecordingKeeper()
+        let sync = SyncStatus(copy: fake.copy, keeper: keeper)
+        return (MarfaChanges(copy: fake.copy, keeper: keeper, sync: sync), keeper, queued.id)
+    }
+
+    /// A tap on a row the queue has since answered, or one that cannot go again, releases nothing and sends nothing.
+    @Test func aStaleSendAgainTapDoesNothing() async throws {
+        for verdict in [Verdict.accepted, .refused(Refusal(reason: "x")), .blocked(reason: .credentialRefused)] {
+            let (changes, keeper, id) = try await staleTapRig(verdict: verdict)
+            await changes.sendAgain(id)
+            #expect(keeper.sentAgain.isEmpty)
+            #expect(keeper.sends == 0)
+        }
+        let (changes, keeper, _) = try await staleTapRig(verdict: .refused(Refusal(reason: "x")))
+        await changes.sendAgain("gone")
+        #expect(keeper.sentAgain.isEmpty)
+    }
+
+    @Test func sendAgainGoesForAWriteTheCopySetAside() async throws {
+        let (changes, keeper, id) = try await staleTapRig(verdict: .blocked(reason: .keySpent))
+        await changes.sendAgain(id)
+        #expect(keeper.sentAgain == [id])
+    }
+
+    private struct LookupFailed: Error {}
+
+    /// Names are a courtesy: a lookup that fails leaves the changes in the list, with no name.
+    @Test func aFailedNameLookupDoesNotHideTheHeldChanges() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", title: "A")])
+        fake.verdict = { _ in .refused(Refusal(reason: "x")) }
+        _ = try await fake.copy.items.update("a", Edit(properties: ["body": .string("x")], baseVersion: 1))
+        _ = try await fake.copy.queue.drain()
+        let keeper = RecordingKeeper()
+        let reading = MarfaChanges(
+            copy: fake.copy, keeper: keeper, sync: SyncStatus(copy: fake.copy, keeper: keeper),
+            readItems: { _ in throw LookupFailed() })
+        let held = try await reading.heldChanges()
+        #expect(held.count == 1)
+        #expect(held[0].standing == .refused)
+        #expect(held[0].itemTitle == nil)
+        #expect(held[0].text == KeptText(body: "x"))
+    }
+}

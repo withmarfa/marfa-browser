@@ -33,6 +33,8 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 public final class ShellModel {
     let services: BrowserServices
     let backend: any ShellBackend
+    /// The changes the Marfa has not taken, for the bar's status and its popover.
+    let heldChanges: HeldChangeList
 
     // What the Marfa offers to narrow by and go to.
     private(set) var types: [TypeEntry] = []
@@ -150,6 +152,7 @@ public final class ShellModel {
     public init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
         self.services = services
         self.backend = backend
+        heldChanges = HeldChangeList(reading: services.changes)
         self.defaults = defaults
         instanceID = backend.instanceID
         overview = services.listings.listing(

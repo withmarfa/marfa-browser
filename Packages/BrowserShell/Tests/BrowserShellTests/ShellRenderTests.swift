@@ -241,13 +241,13 @@ final class RenderBackend: ShellBackend {
 struct RenderRig {
     let model: ShellModel
 
-    init(world: [ItemRow], place: Place) {
+    init(world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil) {
         let defaults = UserDefaults(suiteName: "shell-render-\(UUID().uuidString)") ?? .standard
         let services = BrowserServices(
             listings: RenderSource(world: world), documents: NoDocuments(), unsavedText: UnsavedText(),
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
-            shortcut: { $0.defaultShortcut })
+            changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })
         model = ShellModel(services: services, backend: RenderBackend(), defaults: defaults)
     }
 }
