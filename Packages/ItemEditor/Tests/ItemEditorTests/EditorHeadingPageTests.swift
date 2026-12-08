@@ -32,7 +32,7 @@ struct EditorHeadingPageTests {
         func settle() async -> Bool {
             let controller = controller
             guard await eventually(timeout: .seconds(30), { controller.headingPlace.isDrawn }) else { return false }
-            return await controller.handOver() == .nothing
+            return await controller.loaded(timeout: .seconds(30)) == .nothing
         }
 
         @discardableResult

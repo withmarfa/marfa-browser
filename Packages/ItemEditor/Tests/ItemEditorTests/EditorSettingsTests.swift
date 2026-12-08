@@ -98,7 +98,7 @@ struct EditorSettingsTests {
         preferences.usesSmartQuotes = true
         preferences.continuesLists = false
         #expect(await page(model, has: "--inkkit-font-size", "22px"))
-        #expect(await model.controller.handOver() == .nothing, "No setting changes the item's text.")
+        #expect(await model.controller.loaded() == .nothing, "No setting changes the item's text.")
         #expect(document.saves.isEmpty)
     }
 
@@ -146,7 +146,7 @@ struct EditorSettingsTests {
         model.controller.webView.appearance = NSAppearance(named: .darkAqua)
         #expect(await markBackground(model, becomes: "rgba(48, 209, 88, 0.38)"))
 
-        #expect(await model.controller.handOver() == .nothing, "A highlight's colour never changes the item's text.")
+        #expect(await model.controller.loaded() == .nothing, "A highlight's colour never changes the item's text.")
         #expect(document.saves.isEmpty)
     }
 
