@@ -331,7 +331,8 @@ public struct BarValue: View {
 /// Put a `Toggle` in it for each choice, on for the one chosen, so the menu ticks it. The system does not say when a
 /// menu is open, so the value has no open state.
 ///
-/// Given every value it can show, it is as wide as the widest of them, so the bar does not move as the value changes.
+/// Given every value it can show, it is as wide as the widest of them with its chevrons, so the bar does not move as
+/// the value changes. The chevrons follow the value's words, and the room a shorter value leaves is after them.
 public struct BarMenuValue<Choices: View>: View {
     private let value: Text
     private let values: [Text]
@@ -356,15 +357,11 @@ public struct BarMenuValue<Choices: View>: View {
         Menu {
             choices
         } label: {
-            HStack(spacing: Spacing.step6) {
-                ZStack(alignment: .leading) {
-                    ForEach(values.indices, id: \.self) { index in
-                        values[index].hidden()
-                    }
-                    value
+            ZStack(alignment: .leading) {
+                ForEach(values.indices, id: \.self) { index in
+                    Self.label(values[index]).hidden()
                 }
-                SymbolIcon(.chevronUpDown, size: IconSize.crumbChevron)
-                    .foregroundStyle(DesignColor.textSecondary)
+                Self.label(value)
             }
         }
         .menuStyle(.button)
@@ -374,6 +371,14 @@ public struct BarMenuValue<Choices: View>: View {
         .help(name)
         .accessibilityLabel(name)
         .accessibilityValue(value)
+    }
+
+    static func label(_ value: Text) -> some View {
+        HStack(spacing: Spacing.step6) {
+            value
+            SymbolIcon(.chevronUpDown, size: IconSize.crumbChevron)
+                .foregroundStyle(DesignColor.textSecondary)
+        }
     }
 }
 

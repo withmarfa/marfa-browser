@@ -145,4 +145,40 @@ import Testing
         }
         #expect(Set(widths).count == 1)
     }
+
+    @Test func aBarMenuValuesChevronsFollowItsWords() throws {
+        let names = ["Body", "Title", "Heading", "Subheading"]
+        func drawn(_ name: String) throws -> (width: CGFloat, inkEnd: CGFloat) {
+            let host = NSHostingView(
+                rootView: BarMenuValue(
+                    Text(verbatim: name), values: names.map { Text(verbatim: $0) }, name: Text(verbatim: "Style")
+                ) { EmptyView() })
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+            var inkEnd = 0
+            for x in 0..<bitmap.pixelsWide {
+                for y in 0..<bitmap.pixelsHigh where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 {
+                    inkEnd = x + 1
+                    break
+                }
+            }
+            return (host.bounds.width, CGFloat(inkEnd) / scale)
+        }
+        func labelWidth(_ name: String) -> CGFloat {
+            NSHostingController(rootView: BarMenuValue<EmptyView>.label(Text(verbatim: name)))
+                .sizeThatFits(in: CGSize(width: 1_000, height: 100)).width
+        }
+        let short = try drawn("Body")
+        let long = try drawn("Subheading")
+        #expect(short.width == long.width)
+        // The chevrons end where the words and chevrons of each value end, after the value's inset.
+        #expect(abs(short.inkEnd - (Spacing.related + labelWidth("Body"))) <= 2)
+        #expect(abs(long.inkEnd - (Spacing.related + labelWidth("Subheading"))) <= 2)
+        #expect(long.inkEnd - short.inkEnd >= labelWidth("Subheading") - labelWidth("Body") - 2)
+    }
 }
