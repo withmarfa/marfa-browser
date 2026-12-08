@@ -276,8 +276,8 @@ Writing section of Apple's Human Interface Guidelines.
 `BrowserDesign` holds the design system, and a screen takes these from it:
 
 - **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
-  `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken` and `Motion` (the one duration, curve and
-  distance for a part that comes and goes). Write no color and no number on a screen that a token covers. The accent is
+  `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one
+  duration, curve and distance for a part that comes and goes). Write no color and no number on a screen that a token covers. The accent is
   the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
@@ -304,8 +304,9 @@ Writing section of Apple's Human Interface Guidelines.
   design's own, drawn on the `Desk` as `BarRow`: the window keeps no toolbar, its content takes the window's top, and
   `windowButtons(centredIn:room:)` moves the window's buttons into the bar with AppKit. The Native bar is the system's
   toolbar with no background, its items the same controls, over a page that fills the window. Every slot on either bar
-  is always there, and a control with nothing to do is dimmed (`barFade()`), so nothing on the bar moves on its own.
-  The main window has no sidebar.
+  is always there, and a control with nothing to do is dimmed (`barFade()`; an `IconButton` fades itself), so nothing
+  on the bar moves on its own. The main window has no sidebar, and never joins a window tab group, where AppKit's tab
+  bar would cover the Standard bar (`BrowserWindows.add(_:)`).
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
 `swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the
