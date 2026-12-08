@@ -705,17 +705,6 @@
         }
       }
     },
-    "Newest first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Newest first"
-          }
-        }
-      }
-    },
     "No item has all of the types, tags and tier you chose." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -778,17 +767,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline. Changes are kept and sent when your Marfa can be reached."
-          }
-        }
-      }
-    },
-    "Oldest first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oldest first"
           }
         }
       }

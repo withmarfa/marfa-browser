@@ -58,6 +58,14 @@ import enum Marfa.Tier
         }
         try await draw("K13-View", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw(
+            "K02-Items-Last-Activity", at: .allItems, folder: folder, name: name, colorScheme: colorScheme
+        ) {
+            var narrowing = $0.narrowing
+            narrowing.sort = .lastActivity
+            $0.setNarrowing(narrowing)
+            $0.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
+        }
+        try await draw(
             "K14-Collections", at: .type(BarPlace.collectionType), folder: folder, name: name,
             colorScheme: colorScheme)
         try await draw("K15-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme) {
@@ -66,6 +74,67 @@ import enum Marfa.Tier
         try await draw(
             "A09-Empty-Home", at: .home, world: [], folder: folder, name: name, colorScheme: colorScheme)
         try await draw("N7-Empty-List", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// Home in a window too short for it, where the page scrolls above the line at its foot.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsAShortWindow(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let short = NSSize(width: 900, height: 450)
+        try await draw("K01-Home-Short", at: .home, folder: folder, name: name, colorScheme: colorScheme, size: short)
+        try await draw(
+            "A09-Empty-Home-Short", at: .home, world: [], folder: folder, name: name, colorScheme: colorScheme,
+            size: short)
+    }
+
+    /// A list while it holds no row: narrowed to nothing, loading, failed, and an empty Bin and Marfa.
+    ///
+    /// The spinner of a long read does not draw in a window that is never shown.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheStatesOfAList(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        try await draw(
+            "L02-Nothing-Matches", at: .allItems, folder: folder, name: name, colorScheme: colorScheme
+        ) {
+            var narrowing = $0.narrowing
+            narrowing.tags = ["database"]
+            $0.setNarrowing(narrowing)
+        }
+        try await draw("L02-Loading", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme) {
+            ($0.listing as? FakeListing)?.isLoading = true
+        }
+        try await draw(
+            "L02-View-Loading", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme,
+            readsView: false)
+        try await draw("L02-Failed", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme) {
+            ($0.listing as? FakeListing)?.error = RenderFailure()
+        }
+        try await draw(
+            "L02-Empty-Bin", at: .bin, world: RenderWorld.rows.filter { $0.state != .trashed }, folder: folder,
+            name: name, colorScheme: colorScheme)
+        try await draw(
+            "L02-Empty-Marfa-List", at: .allItems, world: [], folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// A view, a collection and the Bin in a narrow window.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsNarrowPlaces(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let narrow = NSSize(width: 820, height: 600)
+        try await draw("K13n-View", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme, size: narrow)
+        try await draw(
+            "A01n-Collection", at: .collection("c1"), folder: folder, name: name, colorScheme: colorScheme,
+            size: narrow)
+        try await draw("K15n-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme, size: narrow)
     }
 
     /// A list in a narrow window, where the columns give way to the name.
@@ -190,11 +259,16 @@ import enum Marfa.Tier
     private func draw(
         _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
         colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, tint: WindowTint = .sky,
-        change: (ShellModel) -> Void = { _ in }
+        readsView: Bool = true, change: (ShellModel) -> Void = { _ in }
     ) async throws {
-        let rig = RenderRig(world: world, place: place)
+        let rig = RenderRig(world: world, place: place, readsViews: readsView)
         await rig.model.loadCatalog()
         rig.model.sync()
+        // A view's query is read after the place opens, so the picture waits for it as the window does.
+        if readsView, case .view = place {
+            for _ in 0..<1_000 where rig.model.listing == nil { await Task.yield() }
+            try #require(rig.model.listing != nil)
+        }
         change(rig.model)
         // The made-up listing keeps its rows when its query changes, so a change of narrowing selects them again.
         if let fake = rig.model.listing as? FakeListing { fake.rows = RenderWorld.select(fake.query, from: world) }
@@ -233,6 +307,10 @@ import enum Marfa.Tier
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
     }
+}
+
+private struct RenderFailure: LocalizedError {
+    var errorDescription: String? { "The copy could not be read: the disk is full." }
 }
 
 /// The made-up Marfa the pages are drawn from.
@@ -354,12 +432,19 @@ final class RenderSource: ItemListingSource {
 final class RenderBackend: ShellBackend {
     let base = FakeBackend()
     var instanceID: String { "render" }
+    private let readsViews: Bool
+
+    init(readsViews: Bool = true) { self.readsViews = readsViews }
 
     func types() async -> [TypeEntry] { RenderWorld.types }
     func views() async -> [NamedItem] {
         [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
     }
-    func query(forView id: String) async -> SavedViewQuery? { SavedViewQuery(query: ItemQuery()) }
+    func query(forView id: String) async -> SavedViewQuery? {
+        // A view whose query never arrives, for the picture of one still being read.
+        if !readsViews { try? await Task.sleep(for: .seconds(60)) }
+        return SavedViewQuery(query: ItemQuery())
+    }
     func tags() async -> [TagUse] { [TagUse(name: "lisbon", count: 4)] }
     func webURL(of itemID: String) -> URL? { nil }
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult { BatchResult() }
@@ -409,13 +494,17 @@ final class RenderBackend: ShellBackend {
 struct RenderRig {
     let model: ShellModel
 
-    init(world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil) {
+    init(
+        world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil,
+        readsViews: Bool = true
+    ) {
         let defaults = UserDefaults(suiteName: "shell-render-\(UUID().uuidString)") ?? .standard
         let services = BrowserServices(
             listings: RenderSource(world: world), documents: NoDocuments(), unsavedText: UnsavedText(),
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
             changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })
-        model = ShellModel(services: services, backend: RenderBackend(), defaults: defaults)
+        model = ShellModel(
+            services: services, backend: RenderBackend(readsViews: readsViews), defaults: defaults)
     }
 }

@@ -6,6 +6,8 @@ import Testing
 import enum Marfa.ItemState
 import struct Marfa.ListFilters
 import struct Marfa.Sort
+import enum Marfa.SortDirection
+import enum Marfa.SortField
 import enum Marfa.Tier
 
 @testable import BrowserShell
@@ -118,6 +120,58 @@ struct PlaceQueryTests {
         let narrowing = ListNarrowing(sort: .edited, ascending: true)
         let sort = PlaceQuery.query(for: .allItems, narrowing: narrowing)?.sort
         #expect(sort == Sort(field: .updatedAt, direction: .ascending))
+    }
+
+    @Test func lastActivitySortsByTheFieldMarfaKeepsForIt() {
+        let narrowing = ListNarrowing(sort: .lastActivity)
+        #expect(
+            PlaceQuery.query(for: .type("core.conversation"), narrowing: narrowing)?.sort
+                == Sort(field: .lastActivityAt, direction: .descending))
+    }
+
+    @Test(arguments: [Place.allItems, .library, .feed, .tag("a"), .type("core.note"), .collection("c")])
+    func aListWithNoOrderChosenIsNewestMadeFirst(place: Place) {
+        #expect(
+            PlaceQuery.query(for: place, narrowing: ListNarrowing())?.sort
+                == Sort(field: .createdAt, direction: .descending))
+        #expect(PlaceQuery.order(for: place, narrowing: ListNarrowing()) == .created)
+    }
+
+    @Test func aViewKeepsItsOwnOrderUntilOneIsChosen() {
+        let view = ItemQuery(sort: Sort(field: .updatedAt, direction: .ascending))
+        let own = PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: view)
+        #expect(own?.sort == view.sort)
+        #expect(PlaceQuery.order(for: .view("v"), narrowing: ListNarrowing(), view: view) == .edited)
+
+        let narrowing = ListNarrowing(sort: .lastActivity)
+        let chosen = PlaceQuery.query(for: .view("v"), narrowing: narrowing, view: view)
+        #expect(chosen?.sort == Sort(field: .lastActivityAt, direction: .descending))
+        #expect(PlaceQuery.order(for: .view("v"), narrowing: narrowing, view: view) == .lastActivity)
+    }
+
+    @Test func aViewThatNamesNoOrderReadsAsNewestMadeFirst() {
+        #expect(PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: ItemQuery())?.sort == nil)
+        #expect(PlaceQuery.order(for: .view("v"), narrowing: ListNarrowing(), view: ItemQuery()) == .created)
+    }
+
+    @Test func aViewOrderedByAPropertyNamesNoOrder() {
+        let view = ItemQuery(sort: Sort(field: .property(name: "due"), direction: .ascending))
+        #expect(PlaceQuery.order(for: .view("v"), narrowing: ListNarrowing(), view: view) == nil)
+        #expect(PlaceQuery.query(for: .view("v"), narrowing: ListNarrowing(), view: view)?.sort == view.sort)
+    }
+
+    @Test func aStoredNarrowingKeepsItsSort() throws {
+        let stored =
+            #"{"types":[],"tags":[],"sort":"edited","ascending":false,"archived":"hide","#
+            + #""conditions":[],"matchesAny":false}"#
+        let narrowing = try JSONDecoder().decode(ListNarrowing.self, from: Data(stored.utf8))
+        #expect(narrowing.sort == .edited)
+    }
+
+    @Test func aStoredNarrowingWithNoSortTakesThePlacesOwnOrder() throws {
+        let stored = #"{"types":[],"tags":[],"ascending":false,"archived":"hide","conditions":[],"matchesAny":false}"#
+        let narrowing = try JSONDecoder().decode(ListNarrowing.self, from: Data(stored.utf8))
+        #expect(narrowing.sort == nil)
     }
 
     @Test func atMostTenTypesNarrowAList() {
@@ -329,5 +383,99 @@ struct ShellDatesTests {
         #expect(when("2026-12-05T09:00:00Z") == "Yesterday")
         #expect(when("2026-03-02T09:00:00Z") == "2 Mar")
         #expect(when("2025-03-02T09:00:00Z") == "2 Mar 2025")
+    }
+}
+
+@MainActor
+struct ViewOrderTests {
+    private let day = Date(timeIntervalSince1970: 1_790_000_000)
+
+    /// A model at a saved view whose query has been read, with one row made days before it was last active.
+    private func rig(sortedBy field: SortField, direction: SortDirection = .descending) -> (Rig, FakeListing) {
+        let rig = Rig(place: .view("v1"))
+        rig.model.viewQueries["v1"] = SavedViewQuery(query: ItemQuery(sort: Sort(field: field, direction: direction)))
+        rig.model.sync()
+        let row = ItemRow(
+            id: "c", title: "Planning", type: "core.conversation", tier: .library, state: .active, sourceName: nil,
+            created: day.addingTimeInterval(-864_000), updated: day.addingTimeInterval(-864_000),
+            occurred: day.addingTimeInterval(-864_000), lastActivity: day)
+        rig.model.now = { day }
+        return (rig, FakeListing(rows: [row]))
+    }
+
+    @Test func aViewSortedByLastActivityShowsAndGroupsByIt() {
+        let (rig, listing) = rig(sortedBy: .lastActivityAt)
+        #expect(rig.model.listOrder == .lastActivity)
+        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == .today)
+        #expect(RowColumns(model: rig.model).sort == .lastActivity)
+    }
+
+    @Test func aViewSortedByAPropertyShowsNoDateAndNoDayHeading() {
+        let (rig, listing) = rig(sortedBy: .property(name: "due"))
+        #expect(rig.model.listOrder == nil)
+        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == nil)
+        #expect(!RowColumns(model: rig.model).shown.contains(.time))
+    }
+
+    @Test func choosingAnOrderInAViewReordersTheListAndWritesNothingToTheView() throws {
+        let (rig, _) = rig(sortedBy: .createdAt)
+        let saved = rig.model.viewQueries["v1"]
+        var narrowing = rig.model.narrowing
+        narrowing.sort = .lastActivity
+        rig.model.setNarrowing(narrowing)
+        #expect(rig.model.listing?.query.sort == Sort(field: .lastActivityAt, direction: .descending))
+        #expect(rig.model.viewQueries["v1"] == saved)
+        #expect(rig.backend.viewKeys.isEmpty)
+        #expect(rig.backend.deletedViews.isEmpty)
+    }
+
+    @Test func chooseViewOrderAfterASortBringsBackTheViewsOrderAndDirection() {
+        let (rig, _) = rig(sortedBy: .property(name: "due"), direction: .ascending)
+        let own = Sort(field: .property(name: "due"), direction: .ascending)
+        #expect(rig.model.listing?.query.sort == own)
+        rig.model.chooseSort(.edited)
+        #expect(rig.model.listing?.query.sort == Sort(field: .updatedAt, direction: .descending))
+        #expect(rig.model.sortSelection == .edited)
+        rig.model.chooseSort(nil)
+        #expect(rig.model.listing?.query.sort == own)
+        #expect(rig.model.sortSelection == nil)
+    }
+
+    @Test func choosingTheTickedSortOfAnAscendingViewDoesNotReverseIt() {
+        let (rig, _) = rig(sortedBy: .createdAt, direction: .ascending)
+        let own = Sort(field: .createdAt, direction: .ascending)
+        // Until a sort is chosen the view's own order is the one ticked, so Created is not.
+        #expect(rig.model.sortSelection == nil)
+        #expect(rig.model.listing?.query.sort == own)
+        rig.model.chooseSort(rig.model.sortSelection)
+        #expect(rig.model.listing?.query.sort == own)
+        rig.model.chooseSort(.created)
+        let newest = Sort(field: .createdAt, direction: .descending)
+        #expect(rig.model.listing?.query.sort == newest)
+        // Now Created is ticked, and choosing it again changes nothing.
+        #expect(rig.model.sortSelection == .created)
+        rig.model.chooseSort(rig.model.sortSelection)
+        #expect(rig.model.listing?.query.sort == newest)
+        #expect(rig.model.narrowing.ascending == false)
+    }
+
+    @Test func aPropertySortedViewTicksTheViewsOrder() {
+        let (rig, _) = rig(sortedBy: .property(name: "due"))
+        #expect(rig.model.sortSelection == nil)
+        #expect(DisplayChoices(model: rig.model).showsViewOrder)
+    }
+
+    @Test func onlyASavedViewOffersTheViewsOrder() {
+        for place: Place in [.home, .allItems, .library, .feed, .type("core.note"), .tag("a"), .bin] {
+            #expect(!DisplayChoices(model: Rig(place: place).model).showsViewOrder)
+        }
+        #expect(DisplayChoices(model: Rig(place: .view("v1")).model).showsViewOrder)
+    }
+
+    @Test func elsewhereTheTickFollowsTheListsOrder() {
+        let rig = Rig(place: .library)
+        #expect(rig.model.sortSelection == .created)
+        rig.model.chooseSort(.edited)
+        #expect(rig.model.sortSelection == .edited)
     }
 }

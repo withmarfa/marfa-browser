@@ -33,8 +33,6 @@ enum Words {
     static var created: String { String(localized: "Created", bundle: .module) }
     static var edited: String { String(localized: "Edited", bundle: .module) }
     static var date: String { String(localized: "Date", bundle: .module) }
-    static var newestFirst: String { String(localized: "Newest first", bundle: .module) }
-    static var oldestFirst: String { String(localized: "Oldest first", bundle: .module) }
     static var newItem: String { String(localized: "New Item", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
     static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
@@ -413,6 +411,7 @@ enum Words {
         case .created: created
         case .edited: edited
         case .date: date
+        case .lastActivity: DesignWords.sortLastActivity.string
         }
     }
 

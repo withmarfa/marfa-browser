@@ -7,6 +7,8 @@ struct DisplayChoices: Equatable {
     let showsLayout: Bool
     /// Whether the order can be chosen, which the Bin fixes to when items were deleted, so its day headings hold.
     let showsOrder: Bool
+    /// Whether the order menu starts with a saved view's own order, which only a saved view has.
+    let showsViewOrder: Bool
     /// Whether the columns can be chosen, which they cannot where the page fixes its own or draws cards.
     let showsColumns: Bool
     let showsGrouping: Bool
@@ -17,6 +19,7 @@ struct DisplayChoices: Equatable {
         let isList = model.place != .home
         showsLayout = isList
         showsOrder = isList && model.place != .bin
+        showsViewOrder = showsOrder && { if case .view = model.place { true } else { false } }()
         showsGrouping = isList
         showsArchived = isList && model.place != .bin
         showsColumns =

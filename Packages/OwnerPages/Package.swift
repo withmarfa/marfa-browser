@@ -11,6 +11,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.133"),
         .package(path: "../BrowserCore"),
+        .package(path: "../BrowserDesign"),
     ],
     targets: [
         .target(
@@ -20,6 +21,7 @@ let package = Package(
                 .product(name: "MarfaIcons", package: "marfa-swift"),
                 .product(name: "MarfaTypes", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
+                .product(name: "BrowserDesign", package: "BrowserDesign"),
             ],
             resources: [.process("Resources")],
             swiftSettings: [

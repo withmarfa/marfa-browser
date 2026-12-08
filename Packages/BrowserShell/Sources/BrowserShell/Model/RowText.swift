@@ -86,6 +86,7 @@ enum RowText {
         case .created: row.created
         case .edited: row.updated
         case .date: row.occurred
+        case .lastActivity: row.lastActivity
         }
     }
 }

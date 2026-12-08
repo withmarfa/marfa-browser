@@ -10,12 +10,21 @@ public enum SortChoice: String, Hashable, Sendable, CaseIterable, Codable {
     case edited
     /// The item's own date, which is its creation time when it has none.
     case date
+    /// When the item or one of its rows, such as a conversation's message, last changed.
+    case lastActivity
+
+    /// The choice that orders by `field`, or `nil` for a field the Display menu cannot name, such as a property.
+    init?(_ field: SortField) {
+        guard let choice = Self.allCases.first(where: { $0.field == field }) else { return nil }
+        self = choice
+    }
 
     var field: SortField {
         switch self {
         case .created: .createdAt
         case .edited: .updatedAt
         case .date: .occurredAt
+        case .lastActivity: .lastActivityAt
         }
     }
 }
@@ -51,7 +60,8 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     /// The tier chosen, or `nil` for both.
     public var tier: TierChoice?
     public var tags: [String]
-    public var sort: SortChoice
+    /// The order chosen, or `nil` for the place's own: a saved view's order, and otherwise newest made first.
+    public var sort: SortChoice?
     public var ascending: Bool
     public var archived: ArchivedItems
     /// The filters beyond the types, the tier and the tags, from the filter editor.
@@ -60,7 +70,7 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     public var matchesAny = false
 
     public init(
-        types: [String] = [], tier: TierChoice? = nil, tags: [String] = [], sort: SortChoice = .created,
+        types: [String] = [], tier: TierChoice? = nil, tags: [String] = [], sort: SortChoice? = nil,
         ascending: Bool = false, archived: ArchivedItems = .hide
     ) {
         self.types = Array(types.prefix(Self.mostTypes))
@@ -128,8 +138,10 @@ public enum PlaceQuery {
             return nil
         case .view:
             // The view says which states it lists. Showing archived items adds them and takes nothing away; only
-            // archived items lists those alone.
+            // archived items lists those alone. Its order holds until the person chooses one, and the saved view is
+            // not changed either way.
             guard var query = view else { return nil }
+            if narrowing.sort != nil { query.sort = sort(narrowing, in: place) }
             switch narrowing.archived {
             case .hide: break
             case .show: query.filters.states = (query.filters.states ?? [.active]).union([.archived])
@@ -168,8 +180,22 @@ public enum PlaceQuery {
     }
 
     private static func sort(_ narrowing: ListNarrowing, in place: Place) -> Sort? {
-        if place == .bin, narrowing.sort == .created, !narrowing.ascending { return nil }
-        return Sort(field: narrowing.sort.field, direction: narrowing.ascending ? .ascending : .descending)
+        let choice = narrowing.sort ?? .created
+        if place == .bin, choice == .created, !narrowing.ascending { return nil }
+        return Sort(field: choice.field, direction: narrowing.ascending ? .ascending : .descending)
+    }
+
+    /// The order a list is in, as the Display menu names it, or `nil` for a saved view ordered by something it cannot
+    /// name.
+    ///
+    /// - Parameters:
+    ///   - narrowing: What the person chose to narrow and order the list by.
+    ///   - view: The query a saved view selects, for ``Place/view(_:)``.
+    public static func order(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> SortChoice? {
+        if let chosen = narrowing.sort { return chosen }
+        // A view that names no order lists newest made first, as every other list does.
+        if case .view = place, let field = view?.sort?.field { return SortChoice(field) }
+        return .created
     }
 
     /// The query that selects one item only when it carries `tag`, in any state, or `nil` where the ID cannot be named.
@@ -206,5 +232,30 @@ enum FilterText {
         let quoted = values.compactMap(Self.quoted)
         guard !quoted.isEmpty, quoted.count == values.count else { return nil }
         return "[" + quoted.joined(separator: ", ") + "]"
+    }
+}
+
+extension ShellModel {
+    /// The order the list shown is in, which its date column, its day headings and the Display menu's tick follow.
+    var listOrder: SortChoice? {
+        var view: ItemQuery?
+        if case .view(let id) = place { view = viewQueries[id]?.query }
+        return PlaceQuery.order(for: place, narrowing: narrowing, view: view)
+    }
+
+    /// The entry the Sort By menu ticks: in a saved view the view's own order (`nil`) until the person chooses one of
+    /// the four, and everywhere else the order the list is in.
+    var sortSelection: SortChoice? {
+        if case .view = place { return narrowing.sort }
+        return listOrder
+    }
+
+    /// Chooses an entry of the Sort By menu. `nil` returns a saved view to its own order and direction; one of the four
+    /// orders newest first, whatever direction the view saves, so choosing the ticked entry changes nothing.
+    func chooseSort(_ choice: SortChoice?) {
+        var changed = narrowing
+        changed.sort = choice
+        changed.ascending = false
+        setNarrowing(changed)
     }
 }

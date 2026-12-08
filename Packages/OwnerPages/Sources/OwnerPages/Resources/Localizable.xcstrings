@@ -595,6 +595,17 @@
         }
       }
     },
+    "The %@ page is being built." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %@ page is being built."
+          }
+        }
+      }
+    },
     "The Marfa answered in a way this app could not read." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1164,6 +1175,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You haven’t allowed this yet: it needs “%@”."
+          }
+        }
+      }
+    },
+    "Your Marfa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa"
           }
         }
       }

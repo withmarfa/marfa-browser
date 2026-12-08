@@ -118,9 +118,12 @@ struct RowColumns {
     }
 
     private(set) var shown: [Column]
-    let sort: SortChoice
+    /// The order the list is in, or `nil` for one that no date of the item follows, which shows no date.
+    let sort: SortChoice?
 
     let showsLabels: Bool
+    /// The date column's width, which is wider where it has the label Last Activity to hold.
+    let timeWidth: CGFloat
     /// Whether rows sit under the heading of their day, so the date column need say only the time.
     private let isGrouped: Bool
     private let now: Date
@@ -131,8 +134,8 @@ struct RowColumns {
     ///   - model: What the shell shows.
     ///   - rowWidth: The width of a row, or `nil` before it is known, when every column the place shows is kept.
     init(model: ShellModel, rowWidth: CGFloat? = nil) {
-        sort = model.narrowing.sort
-        isGrouped = model.layout.groupsByDay
+        sort = model.listOrder
+        isGrouped = model.layout.groupsByDay && sort != nil
         now = model.now()
         if model.isItemBesideList {
             shown = [.time]
@@ -150,25 +153,32 @@ struct RowColumns {
             }
             shown = chosen + [.time]
         }
-        if let rowWidth, !model.isItemBesideList { shown = Self.fitting(shown, rowWidth: rowWidth) }
+        if sort == nil { shown.removeAll { $0 == .time } }
+        let labelsLastActivity =
+            sort == .lastActivity && model.layout.showsColumnLabels && !model.isItemBesideList
+        timeWidth = labelsLastActivity ? ColumnWidth.date : ColumnWidth.time
+        if let rowWidth, !model.isItemBesideList {
+            shown = Self.fitting(shown, rowWidth: rowWidth, timeWidth: timeWidth)
+        }
         // The Bin always names its columns, because its two dates look alike.
-        showsLabels = shown != [.time] && (model.layout.showsColumnLabels || model.place == .bin)
+        showsLabels = !shown.isEmpty && shown != [.time] && (model.layout.showsColumnLabels || model.place == .bin)
     }
 
     /// How much room the name has in a row `rowWidth` wide that shows `columns`.
-    static func nameRoom(_ columns: [Column], rowWidth: CGFloat) -> CGFloat {
+    static func nameRoom(_ columns: [Column], rowWidth: CGFloat, timeWidth: CGFloat = ColumnWidth.time) -> CGFloat {
         let gaps = RowSize.list.spacing * CGFloat(1 + columns.count)
         let fixed = 2 * RowSize.list.edge + PartSize.icon + gaps
-        return rowWidth - fixed - columns.reduce(0) { $0 + width($1) }
+        return rowWidth - fixed - columns.reduce(0) { $0 + ($1 == .time ? timeWidth : width($1)) }
     }
 
     /// The columns that fit a row `rowWidth` wide.
     ///
     /// While the name has less than `PartSize.nameMinimum`, Source goes first, then Type, then the tier. The time and
     /// the Bin's and collections' own columns stay.
-    static func fitting(_ columns: [Column], rowWidth: CGFloat) -> [Column] {
+    static func fitting(_ columns: [Column], rowWidth: CGFloat, timeWidth: CGFloat = ColumnWidth.time) -> [Column] {
         var kept = columns
-        for column in [Column.source, .type, .tier] where nameRoom(kept, rowWidth: rowWidth) < PartSize.nameMinimum {
+        for column in [Column.source, .type, .tier]
+        where nameRoom(kept, rowWidth: rowWidth, timeWidth: timeWidth) < PartSize.nameMinimum {
             kept.removeAll { $0 == column }
         }
         return kept
@@ -185,6 +195,10 @@ struct RowColumns {
         }
     }
 
+    private func width(of column: Column) -> CGFloat {
+        column == .time ? timeWidth : Self.width(column)
+    }
+
     static func alignment(_ column: Column) -> Alignment {
         switch column {
         case .count, .time: .trailing
@@ -195,14 +209,15 @@ struct RowColumns {
     /// The labels over the columns.
     @ViewBuilder var labels: some View {
         ForEach(shown, id: \.self) { column in
-            ListCell(width: Self.width(column), alignment: Self.alignment(column)) {
+            ListCell(width: width(of: column), alignment: Self.alignment(column)) {
                 switch column {
                 case .type: Text(verbatim: Words.columnName(.type))
                 case .source: Text(verbatim: Words.columnName(.source))
                 case .tier: Text(DesignWords.columnTier)
                 case .count: Text(verbatim: Words.items)
                 case .deleted: Text(DesignWords.columnDeleted)
-                case .time: Text(verbatim: Words.dateColumn(sort))
+                case .time:
+                    if let sort { Text(verbatim: Words.dateColumn(sort)) }
                 }
             }
         }
@@ -217,7 +232,7 @@ struct RowColumns {
     /// The row's columns.
     @ViewBuilder func cells(_ row: ItemRow, names: TypeNames) -> some View {
         ForEach(shown, id: \.self) { column in
-            ListCell(width: Self.width(column), alignment: Self.alignment(column)) {
+            ListCell(width: width(of: column), alignment: Self.alignment(column)) {
                 switch column {
                 case .type: Text(verbatim: names.label(row.type))
                 case .source: Text(verbatim: RowText.source(row) ?? "")
@@ -228,7 +243,8 @@ struct RowColumns {
                 case .count:
                     if let count = row.childCount { Text(count, format: .number) }
                 case .deleted: Text(verbatim: ShellDates.deleted(row.updated, now: now))
-                case .time: Text(verbatim: time(RowText.date(of: row, sort: sort)))
+                case .time:
+                    if let sort { Text(verbatim: time(RowText.date(of: row, sort: sort))) }
                 }
             }
         }

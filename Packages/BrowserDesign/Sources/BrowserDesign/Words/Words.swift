@@ -129,6 +129,8 @@ public enum Words: String, CaseIterable, Sendable {
     case sortCreated = "sort.created"
     case sortDate = "sort.date"
     case sortEdited = "sort.edited"
+    case sortLastActivity = "sort.lastActivity"
+    case sortViewOrder = "sort.viewOrder"
 
     case groupCollection = "group.collection"
     case groupDue = "group.due"
