@@ -159,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else {
             return .terminateNow
         }
+        guard unsavedText.quitStarted() else { return .terminateCancel }
         Task { @MainActor in
             application.reply(toApplicationShouldTerminate: await decideQuit())
         }
