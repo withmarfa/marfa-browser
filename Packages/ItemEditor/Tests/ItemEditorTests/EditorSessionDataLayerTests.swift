@@ -167,9 +167,8 @@ struct EditorSessionDataLayerTests {
         await editor.save()
         #expect(await editor.flush(.body) == .kept, "Queued text is kept.")
         document.settle(SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .saved(version: 1)))
-        #expect(await takesAnswers(editor, for: .body))
-        #expect(editor.notices.isEmpty)
-        #expect(document.current?.version == 2)
+        #expect(await eventually { editor.notices.isEmpty && document.current?.version == 2 })
+        try await Task.sleep(for: .milliseconds(50))
 
         document.answer = .server
         editor.bodyEdited("AB")

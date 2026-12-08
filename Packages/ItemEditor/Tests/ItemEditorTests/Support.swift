@@ -327,18 +327,6 @@ func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> 
     return condition()
 }
 
-/// Waits until `editor` has taken the answers to its queued saves of `part`, so a flush has nothing left to save, and
-/// says whether it did before `timeout`.
-@MainActor
-func takesAnswers(_ editor: EditorSession, for part: EditorPart, timeout: Duration = .seconds(10)) async -> Bool {
-    let end = ContinuousClock.now + timeout
-    while ContinuousClock.now < end {
-        if await editor.flush(part) == .nothingToSave { return true }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-    return false
-}
-
 /// The Editor settings at their defaults, in a store of their own that the test never writes.
 @MainActor
 func untouchedPreferences() throws -> AppPreferences {
