@@ -26,13 +26,15 @@ extension Spacing {
 
 /// How faint a control on the bar is when it has nothing to do.
 public enum BarFade {
+    /// A place, the search field and the mark.
     public static let unavailable = 0.4
 }
 
 extension View {
     /// Fades this control on the bar while it is disabled, as the design draws a control with nothing to do.
     ///
-    /// The system's own bordered buttons and menus fade themselves; an icon button, the field and the mark do not.
+    /// The system's own bordered buttons and menus fade themselves, and ``IconButton`` fades itself to
+    /// ``ControlFade/iconButton``; a place, the field and the mark use this.
     public func barFade() -> some View {
         modifier(BarFadeModifier())
     }

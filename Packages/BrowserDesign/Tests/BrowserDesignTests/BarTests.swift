@@ -27,6 +27,13 @@ import Testing
         #expect(frames.field.upperBound + Spacing.barGroup <= frames.trailing)
     }
 
+    @Test func backKeepsTheBarsEndInsetInFullScreen() {
+        let frames = BarRowRule.frames(
+            width: 1440, room: 0, leading: leading, trailing: trailing, fieldWidest: PartSize.barField)
+        #expect(frames.leading == Spacing.barEnd)
+        #expect(BarRowRule.leadingInset(room: room) == room)
+    }
+
     @Test func theFieldNeverGoesUnderItsLeast() {
         let frames = BarRowRule.frames(
             width: 600, room: room, leading: leading, trailing: trailing, fieldWidest: PartSize.barFieldNarrow)

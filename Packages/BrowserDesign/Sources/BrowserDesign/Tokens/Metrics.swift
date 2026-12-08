@@ -259,6 +259,12 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case table = 960
 }
 
+/// How faint a control is while it has nothing to do.
+public enum ControlFade {
+    /// An icon alone, such as Back on the bar.
+    public static let iconButton = 0.3
+}
+
 /// The corner radii, apart from a command's, which is a capsule.
 public enum Radius {
     /// Tags, tiers, an item named in text and a stepper.

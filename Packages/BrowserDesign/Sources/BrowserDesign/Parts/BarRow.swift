@@ -90,14 +90,22 @@ private struct BarScheme: ViewModifier {
     }
 }
 
-/// When the bar folds its places.
+/// When the bar folds its places, and where its groups go.
 enum BarRowRule {
+    /// Where Back starts: after the window's buttons, or as far in as the bar's end in full screen, where the window's
+    /// buttons take no room.
+    static func leadingInset(room: CGFloat) -> CGFloat {
+        max(room, Spacing.barEnd)
+    }
+
     /// Whether the places fold: when, side by side, they would leave the field less than its narrow width.
     static func isNarrow(
         width: CGFloat, room: CGFloat, navigation: CGFloat, places: CGFloat, trailing: CGFloat
     ) -> Bool {
         guard width > 0 else { return false }
-        let wide = room + navigation + Spacing.placesLead + places + trailing + 2 * Spacing.barGroup + Spacing.barEnd
+        let wide =
+            leadingInset(room: room) + navigation + Spacing.placesLead + places + trailing + 2 * Spacing.barGroup
+            + Spacing.barEnd
         return wide + PartSize.barFieldNarrow > width
     }
 
@@ -108,8 +116,9 @@ enum BarRowRule {
     static func frames(
         width: CGFloat, room: CGFloat, leading: CGFloat, trailing: CGFloat, fieldWidest: CGFloat
     ) -> (leading: CGFloat, field: ClosedRange<CGFloat>, trailing: CGFloat) {
+        let inset = leadingInset(room: room)
         let available = width - 2 * Spacing.barGroup - Spacing.barEnd
-        let leadingLeast = room + leading
+        let leadingLeast = inset + leading
         let field = min(max(available - leadingLeast - trailing, PartSize.barFieldMinimum), fieldWidest)
         let rest = available - field
         var leadingSide = rest / 2
@@ -119,7 +128,7 @@ enum BarRowRule {
             leadingSide = rest - trailing
         }
         let fieldStart = leadingSide + Spacing.barGroup
-        return (room, fieldStart...(fieldStart + field), width - Spacing.barEnd - trailing)
+        return (inset, fieldStart...(fieldStart + field), width - Spacing.barEnd - trailing)
     }
 }
 
@@ -131,7 +140,8 @@ private struct BarLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
         let least =
-            room + (widths.first ?? 0) + PartSize.barFieldMinimum + (widths.last ?? 0) + 2 * Spacing.barGroup
+            BarRowRule.leadingInset(room: room) + (widths.first ?? 0) + PartSize.barFieldMinimum + (widths.last ?? 0)
+            + 2 * Spacing.barGroup
             + Spacing.barEnd
         return CGSize(width: proposal.width ?? least, height: PartSize.bar)
     }
@@ -194,8 +204,8 @@ struct BarGallery: View {
     ) -> some View {
         BarRow {
             HStack(spacing: 0) {
-                IconButton(.back, .back, iconSize: IconSize.barNavigation, action: nothing).barFade()
-                IconButton(.forward, .forward, iconSize: IconSize.barNavigation, action: nothing).barFade()
+                IconButton(.back, .back, iconSize: IconSize.barNavigation, action: nothing)
+                IconButton(.forward, .forward, iconSize: IconSize.barNavigation, action: nothing)
                     .disabled(true)
             }
         } places: {
