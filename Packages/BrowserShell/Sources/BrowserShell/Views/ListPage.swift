@@ -93,7 +93,7 @@ private struct ListContent: View {
         ListHeader(model: model, listing: listing, filtersShown: $filtersShown)
         if !model.isItemBesideList {
             if case .collection(let id) = model.place {
-                CollectionContents(model: model, id: id).id(id)
+                CollectionContents(model: model).id(id)
             } else if model.listsCollections, model.display == .list, listing.count > 0 {
                 RecentCollectionsHeader(model: model)
             }

@@ -82,6 +82,9 @@ public final class ShellModel {
     private(set) var homeFeed: (any ItemListing)?
     /// The collection the page shows, read for its name.
     private(set) var placeItem: (any ItemListing)?
+    /// The collections nested in the collection the page shows, made once for the page and again only when its sort
+    /// changes, so the page's header can come and go without reading them again.
+    private(set) var nestedCollections: NestedCollections?
     /// How many days the Bin keeps an item, 0 when nothing expires, or `nil` before the setting is read or when it
     /// cannot be.
     private(set) var binRetentionDays: Int?
@@ -301,6 +304,7 @@ public final class ShellModel {
     }
 
     private func updateListing() {
+        defer { keepNestedCollections() }
         let place = navigation.place
         var viewQuery: ItemQuery?
         if case .view(let id) = place {
@@ -320,6 +324,18 @@ public final class ShellModel {
                 readsBin
                 ? services.listings.listing(for: .bin, narrowedBy: query) : services.listings.listing(for: query)
         }
+    }
+
+    /// Keeps the nested collections made for the collection the page shows, in the sort its items have, and none for
+    /// another place.
+    private func keepNestedCollections() {
+        guard case .collection(let id) = navigation.place else {
+            nestedCollections = nil
+            return
+        }
+        let sort = listing?.query.sort
+        if let nestedCollections, nestedCollections.parent == id, nestedCollections.sort == sort { return }
+        nestedCollections = NestedCollections(source: services.listings, parent: id, sort: sort)
     }
 
     /// The query of every item with no narrowing, which the New menu and an unnarrowed type row count.

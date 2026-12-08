@@ -26,16 +26,20 @@ enum CollectionQueries {
 
 /// The collections nested in the one a page shows, read a row at a time as they show.
 ///
-/// It is one listing, made when the page appears. The rows report as they appear and disappear, so what it reads
+/// It is one listing, made when the page is opened. The rows report as they appear and disappear, so what it reads
 /// follows the screen, as a list's does.
 @MainActor
 @Observable
 final class NestedCollections {
     let listing: (any ItemListing)?
+    let parent: String
+    let sort: Sort?
     @ObservationIgnored private var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
 
     init(source: any ItemListingSource, parent: String, sort: Sort?) {
+        self.parent = parent
+        self.sort = sort
         listing = CollectionQueries.nested(in: parent, sort: sort).map(source.listing(for:))
     }
 

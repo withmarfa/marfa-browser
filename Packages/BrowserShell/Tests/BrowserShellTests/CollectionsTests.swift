@@ -91,7 +91,73 @@ struct CollectionsTests {
         #expect(rig.model.navigation.openItemID == "n1")
     }
 
+    @Test func openingTheOpenItemOfTheCollectionsListKeepsItAnItem() {
+        let rig = Rig(world: [collection("c1"), .make("n1")], place: .type(Self.type))
+        rig.model.sync()
+        rig.model.open("n1")
+        #expect(rig.model.selection.isEmpty)
+        rig.model.perform(.openItem)
+        #expect(rig.model.place == .type(Self.type), "A note opened from the palette is not a collection's page.")
+        #expect(rig.model.navigation.openItemID == "n1")
+    }
+
     // MARK: One collection's nested ones
+
+    private func nestedReads(_ source: FakeSource) -> [FakeListing] {
+        source.made.filter { $0.query.filters.filter?.hasPrefix("backref[parent-of] eq ") == true }
+    }
+
+    @Test func aCollectionsPageMakesItsNestedListingOnceWhateverItsItemsDo() throws {
+        let rig = Rig(world: [], place: .collection("c1"))
+        rig.model.sync()
+        let nested = try #require(rig.model.nestedCollections)
+        #expect(nestedReads(rig.source).count == 1)
+
+        let items = try #require(rig.model.listing as? FakeListing)
+        items.rows = [.make("n1"), .make("n2")]
+        rig.model.sync()
+        items.rows = []
+        rig.model.sync()
+        rig.model.sync()
+        #expect(rig.model.nestedCollections === nested, "The items going from empty to full and back changes nothing.")
+        #expect(nestedReads(rig.source).count == 1)
+    }
+
+    @Test func movingToAnotherCollectionMakesItsOwnNestedListing() throws {
+        let rig = Rig(world: [], place: .collection("c1"))
+        rig.model.sync()
+        let first = try #require(rig.model.nestedCollections)
+        rig.model.go(to: .collection("c2"))
+        let second = try #require(rig.model.nestedCollections)
+        #expect(second !== first)
+        #expect(second.parent == "c2")
+        #expect(nestedReads(rig.source).count == 2)
+        #expect(nestedReads(rig.source).last?.query.filters.filter == "backref[parent-of] eq \"c2\"")
+    }
+
+    @Test func aChosenSortMakesTheNestedListingAgainInThatSort() throws {
+        let rig = Rig(world: [], place: .collection("c1"))
+        rig.model.sync()
+        let before = try #require(rig.model.nestedCollections)
+        rig.model.setNarrowing(ListNarrowing(ascending: true))
+        let after = try #require(rig.model.nestedCollections)
+        #expect(after !== before)
+        #expect(after.listing?.query.sort == rig.model.listing?.query.sort)
+        #expect(nestedReads(rig.source).count == 2)
+    }
+
+    @Test func otherPlacesMakeNoNestedListingAndLeavingACollectionDropsIt() {
+        let rig = Rig(world: [], place: .allItems)
+        rig.model.sync()
+        #expect(rig.model.nestedCollections == nil)
+        rig.model.go(to: .type(Self.type))
+        #expect(rig.model.nestedCollections == nil)
+        rig.model.go(to: .collection("c1"))
+        #expect(rig.model.nestedCollections != nil)
+        rig.model.go(to: .home)
+        #expect(rig.model.nestedCollections == nil)
+        #expect(nestedReads(rig.source).count == 1)
+    }
 
     @Test func theCollectionsInACollectionAreReadByTheEdgeFromIt() throws {
         let query = try #require(CollectionQueries.nested(in: "c1", sort: nil))

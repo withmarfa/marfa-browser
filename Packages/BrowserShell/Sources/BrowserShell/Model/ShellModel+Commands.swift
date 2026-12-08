@@ -58,7 +58,7 @@ extension ShellModel {
             changed.archived = narrowing.archived == .show ? .hide : .show
             setNarrowing(changed)
         case .openItem:
-            if let id = targets.first { openListed(id) }
+            if let id = targets.first { if selection.isEmpty { open(id) } else { openListed(id) } }
         case .openInNewWindow:
             if let id = targets.first { open(id, as: .ownWindow) }
         case .quickLook: Task { await quickLook() }

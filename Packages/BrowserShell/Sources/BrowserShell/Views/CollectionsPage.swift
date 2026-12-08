@@ -126,12 +126,10 @@ private struct CollectionMenu: View {
 /// What a collection's page shows above its items: the collections nested in it under Collections, then the heading
 /// Items.
 ///
-/// The nested collections are one listing, made when the page appears and read a row at a time as the rows show. A read
-/// that fails says so, with Try Again.
+/// The nested collections are one listing, which the model makes for the page and which is read a row at a time as the
+/// rows show. A read that fails says so, with Try Again.
 struct CollectionContents: View {
     let model: ShellModel
-    let id: String
-    @State private var nested: NestedCollections?
     @State private var rowWidth: CGFloat?
 
     var body: some View {
@@ -163,13 +161,9 @@ struct CollectionContents: View {
         } action: {
             rowWidth = $0 > 0 ? $0 : nil
         }
-        .onAppear { if nested == nil { read() } }
-        .onChange(of: model.listing?.query.sort) { read() }
     }
 
-    private func read() {
-        nested = NestedCollections(source: model.services.listings, parent: id, sort: model.listing?.query.sort)
-    }
+    private var nested: NestedCollections? { model.nestedCollections }
 }
 
 /// One nested collection's place on its parent's page: its row once it is read.
