@@ -186,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let quits =
             if let programs {
-                await programs.decideQuit(asking: Self.confirmStopInstalling, then: decideText)
+                await programs.decideQuit(asking: Self.confirmStopWork, then: decideText)
             } else {
                 await decideText()
             }
@@ -209,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Asks whether to stop the work under way on this Mac's programs and quit.
     @MainActor
-    private static func confirmStopInstalling(_ question: InstallQuitQuestion) async -> Bool {
+    private static func confirmStopWork(_ question: InstallQuitQuestion) async -> Bool {
         let alert = NSAlert()
         alert.messageText = question.title
         alert.informativeText = question.message

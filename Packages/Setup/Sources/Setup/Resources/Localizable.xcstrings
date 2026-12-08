@@ -1426,7 +1426,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apps on this Mac can’t reach it until it starts again."
+            "value" : "Nothing can reach it until it starts again."
           }
         }
       }

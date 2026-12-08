@@ -245,7 +245,7 @@ public final class LocalPrograms {
     }
 }
 
-/// The alert a quit shows while Marfa installs.
+/// The alert a quit shows while work on this Mac's programs is under way.
 public struct InstallQuitQuestion: Sendable, Hashable {
     public let title: String
     public let message: String
