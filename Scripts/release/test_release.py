@@ -703,6 +703,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(values["APP_DOWNLOAD_NAME"], values["APP_DISPLAY_NAME"].replace(" ", "-"))
         self.assertNotIn(" ", values["APP_DOWNLOAD_NAME"])
 
+    def test_the_app_inside_the_disk_image_is_assessed_after_the_image_is_stapled_and_before_the_sparkle_signature(self):
+        stapled = self.text.index("- name: Sign, notarize and staple the disk image")
+        mounted = self.text.index("- name: Assess the app inside the disk image")
+        signed = self.text.index("- name: Sign the disk image for Sparkle")
+        self.assertLess(stapled, mounted)
+        self.assertLess(mounted, signed)
+        step = self.text[mounted:signed]
+        self.assertNotIn("\n        if:", step)
+        self.assertIn("verify-image.sh", step)
+        self.assertIn("MODE: ${{ github.event_name == 'push' && 'signed' || 'adhoc' }}", step)
+
     def test_a_pull_request_never_starts_it_and_a_dry_run_is_on_demand(self):
         triggers = self.text[self.text.index("\non:"):self.text.index("\nconcurrency:")]
         self.assertNotIn("pull_request", triggers)

@@ -1,8 +1,7 @@
 // Developer ID: the app is signed with a Developer ID Application identity, notarized, and put in a disk image that
-// Sparkle updates from. It is not sandboxed. This distribution is filled in and is what the release workflow builds.
+// Sparkle updates from. It is not sandboxed: the app runs install scripts that write to the person's own `~/.local/bin` and `~/Library/LaunchAgents`.
 
 ENABLE_APP_SANDBOX = NO
-SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEVELOPER_ID $(inherited)
 
 // Release carries the hardened runtime with no exceptions, and never get-task-allow. Debug sets the runtime off in
 // Debug.xcconfig, because an app signed to run locally cannot load Sparkle under it.

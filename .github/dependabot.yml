@@ -11,24 +11,21 @@ updates:
     open-pull-requests-limit: 1
     labels:
       - "dependencies"
-  # Each package pins its dependency exactly. `Scripts/check-pins.sh` fails a pull request that leaves the Xcode project
-  # or `Package.resolved` on another version, so a bump edits all of them in one pull request.
-  - package-ecosystem: "swift"
-    directories:
-      - "/Packages/AppSettings"
-      - "/Packages/BrowserCore"
-      - "/Packages/BrowserShell"
-      - "/Packages/ItemEditor"
-      - "/Packages/ItemLinks"
-      - "/Packages/MarfaConnection"
-      - "/Packages/OwnerPages"
-      - "/Packages/Updates"
+  # The editor page's build tools. A bump changes the page's source, so the committed built page
+  # (`Packages/ItemEditor/Sources/ItemEditor/Editor`) must be rebuilt in the same pull request. `@withmarfa/inkkit`
+  # moves with the editor's own work. Swift packages are not listed: each pins its dependency exactly, and
+  # `Scripts/check-pins.sh` needs the Xcode project and both `Package.resolved` files moved with them, which Dependabot
+  # cannot edit, so an agent moves `marfa-swift` and Sparkle by hand.
+  - package-ecosystem: "npm"
+    directory: "/Packages/ItemEditor/Page"
     schedule:
       interval: "monthly"
     groups:
-      swift-packages:
+      editor-page:
         patterns:
           - "*"
+    ignore:
+      - dependency-name: "@withmarfa/inkkit"
     open-pull-requests-limit: 1
     labels:
       - "dependencies"

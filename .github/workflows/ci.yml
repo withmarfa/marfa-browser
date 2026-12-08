@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: classify
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -43,12 +44,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: Scripts/ci-changes.sh
 
-  # The image is the Swift release Xcode 27 ships.
+  # The image is the Swift release Xcode 27 ships, named by its multi-architecture digest so the tag cannot change under CI.
   lint:
     name: Lint Swift
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
-    container: swift:6.4.2-noble
+    container: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016 # swift:6.4.2-noble
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,8 +131,10 @@ jobs:
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong. The only
   # macOS job, because the organization runs at most five at once, so it builds the package code and the app once:
   # the Debug build and every package's tests share one derived data folder. Release is built only by the ad hoc
-  # archive, when a change touches what the release workflow reads; the rest of a dry run is `release.yml`'s,
-  # started by hand.
+  # archive, on every push to `main` and on a pull request that touches what the release reads or signs (the workflows,
+  # `Scripts/release/`, `Config/`, `App/Info.plist`, the entitlements, the Xcode project, the updater package and any
+  # `Package.resolved`), so every commit a tag can name has been archived and verified; the rest of a dry run is
+  # `release.yml`'s, started by hand.
   validate:
     name: Build and test
     needs: [changes, lint]

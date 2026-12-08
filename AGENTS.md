@@ -269,7 +269,8 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
   from the tag (`Scripts/release/version.py`).
 - **Dependencies are pinned exactly:** `marfa-swift` in every package that uses it and in the project, and Sparkle in
   `Packages/Updates/Package.swift`. `Scripts/check-pins.sh` fails when they and either `Package.resolved` (the project's
-  and the workspace's) disagree.
+  and the workspace's) disagree. Dependabot updates only the GitHub Actions and the editor page's npm packages; an agent
+  moves `marfa-swift` and Sparkle by hand, in every place that names them.
 - Code comments say only what the code cannot. Public documentation follows the Google developer documentation style
   guide.
 
@@ -460,6 +461,8 @@ Do not launch the app from an agent session: it opens a window.
 committed file) run on Linux, and `Build and test` is the only macOS job (the organization runs at most five at
 once, and the runner is slow, so the job stays lean: 70 minutes at most). It builds the package code and the app once, in
 one derived data folder, and the packages' tests run from that build. It builds Release only for the ad hoc archive below.
+`Lint Swift` runs in the `swift` container named by digest in `ci.yml`, with the tag in a comment: move the digest when the
+Swift release that Xcode ships moves.
 It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data.
 `Scripts/check-build-warnings.sh` then reads the build's log and fails on a `warning:` in `App/` or `Packages/`, because the
 compiler prints a few diagnostics as plain warnings even under `.treatAllWarnings(as: .error)`; warnings in marfa-swift and
@@ -474,10 +477,13 @@ the `feat`, `fix` and `perf` commits since the tag before; with no tag before, t
 `Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
 body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
 that body is then the notes as written. A manual run of the workflow is a dry run with ad hoc signing
-and a throwaway key, and publishes nothing. A pull request that changes the workflow, `Scripts/release/`, `Config/` or
-`App/Info.plist` runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
-`Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides. A change that leaves `release` false is built
-in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
+and a throwaway key, and publishes nothing. After the disk image is stapled, the workflow opens it read-only and assesses the app inside
+(`Scripts/release/verify-image.sh`: `codesign`, and `spctl` in a tag run only, because ad hoc signing fails it). The release
+workflow never runs on a pull request: `Build and test`, the one macOS job, archives Release ad hoc and runs `Scripts/release/verify-app.sh adhoc` on it, on every
+push to `main` (so every commit a tag can name has been archived) and on a pull request that changes the workflows,
+`Scripts/release/`, `Config/`, `App/Info.plist`, `App/Entitlements/`, the Xcode project, `Packages/Updates/` or any
+`Package.resolved`, as `Scripts/ci-changes.sh` decides. A pull request that leaves `release` false is built in Debug only.
+`Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
 `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
 archive is `Marfa Browser.app` with the release's bundle identifier and display name.

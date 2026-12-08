@@ -26,14 +26,12 @@
 		6365E2C3327A7F492BC0664B /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		264CB45011ED9AB920FD9AEF /* DeveloperID.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = DeveloperID.xcconfig; sourceTree = "<group>"; };
-		9E9CD1D41871AEB56D676DB8 /* AppStore.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppStore.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
 		032A5FDEF5A7D26E88E3B435 /* Exceptions for "App" folder in "MarfaBrowser" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Entitlements/AppStore.entitlements,
 				Entitlements/KeychainAccessGroup.entitlements,
 				Entitlements/Plain.entitlements,
 				Info.plist,
@@ -107,7 +105,6 @@
 			isa = PBXGroup;
 			children = (
 				264CB45011ED9AB920FD9AEF /* DeveloperID.xcconfig */,
-				9E9CD1D41871AEB56D676DB8 /* AppStore.xcconfig */,
 			);
 			path = Distribution;
 			sourceTree = "<group>";
