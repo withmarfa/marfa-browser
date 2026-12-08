@@ -236,7 +236,7 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .floatingPanel {
+            .floatingPanel(isShown: isShown && !isFixed) {
                 ZStack {
                     if isShown, !isFixed {
                         Panel { panel }.transition(.motion(from: .trailing))
