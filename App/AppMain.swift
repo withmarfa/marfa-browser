@@ -100,6 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Set while the Quit command quits, once it has flushed and the person chose to quit, so AppKit's ask quits at once.
     var quitDecided = false
+    // A Dock quit while a quit is deciding (or waiting for an install to stop) would ask again and could stop it.
+    private var isDeciding = false
 
     /// Takes what a quit decides on from the app, when a browser window or the setup window appears.
     func take(_ root: AppRoot) {
@@ -112,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// The Quit command decides first (``decideQuit()``), so it quits at once.
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
+        if isDeciding { return .terminateCancel }
         guard !quitDecided, let unsavedText, let signOuts,
             unsavedText.count > 0 || signOuts.isRunning || programs?.isInstalling == true
         else {
@@ -130,6 +133,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// window asks again.
     func decideQuit() async -> Bool {
         guard let unsavedText, let signOuts else { return true }
+        isDeciding = true
+        defer { isDeciding = false }
         let decideText: @MainActor @Sendable () async -> Bool = {
             let report = await signOuts.flush(unsavedText)
             if report.canProceed { return true }

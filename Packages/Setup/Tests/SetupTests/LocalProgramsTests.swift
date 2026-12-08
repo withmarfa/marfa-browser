@@ -5,7 +5,7 @@ import Testing
 @testable import Setup
 
 @MainActor
-@Suite struct LocalProgramsTests {
+@Suite(.timeLimit(.minutes(1))) struct LocalProgramsTests {
     @Test func anInstallReportsEachStageInOrderAndEndsInstalled() async throws {
         let installer = SteppedInstaller()
         let programs = LocalPrograms(installer: installer)
