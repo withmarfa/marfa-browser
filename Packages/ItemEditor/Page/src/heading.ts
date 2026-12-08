@@ -137,7 +137,8 @@ export class ItemHeading {
     if (typeof IntersectionObserver !== 'undefined')
       new IntersectionObserver((entries) => {
         const entry = entries[entries.length - 1]
-        if (entry) this.seen(entry.isIntersecting)
+        // A heading not drawn yet is not a title scrolled out of view.
+        if (entry && !this.root.hidden) this.seen(entry.isIntersecting)
       }).observe(this.field)
   }
 

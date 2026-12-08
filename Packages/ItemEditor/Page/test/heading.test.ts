@@ -255,3 +255,36 @@ test('the column’s width reaches the heading, so the title starts where the te
   heading.setPageWidth(800)
   expect(root.style.getPropertyValue('--heading-reading-width')).toBe('800px')
 })
+
+test('the title is out of view only once the heading is drawn and scrolled away', () => {
+  const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        seen.push(callback)
+      }
+      observe() {}
+    },
+  )
+  try {
+    const drawn = new ItemHeading(root, () => {})
+    const tell = seen[0]
+    expect(tell).toBeDefined()
+    // The page is loading: the heading is hidden, which is not the title scrolled away.
+    tell?.([{ isIntersecting: false }])
+    expect(posted).toEqual([])
+    drawn.set(plain)
+    tell?.([{ isIntersecting: true }])
+    tell?.([{ isIntersecting: false }])
+    tell?.([{ isIntersecting: false }])
+    tell?.([{ isIntersecting: true }])
+    expect(posted).toEqual([
+      { type: 'titleVisibility', visible: true },
+      { type: 'titleVisibility', visible: false },
+      { type: 'titleVisibility', visible: true },
+    ])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

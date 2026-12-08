@@ -31,6 +31,10 @@ body {
   --inkkit-inactive-selection-background: color-mix(in srgb, CanvasText 15%, transparent);
   --inkkit-reading-width: 46rem;
   --marfa-highlight: light-dark(#ffcc0061, #ffd60061);
+  /* The text shows where the keyboard is with its caret, as a native text view does. InkKit also rings the whole text
+     once a key has moved the keyboard there, as Return in the title does, which reads as a box round the page. A
+     link, a checkbox or a button in the text that the keyboard reaches keeps its ring, since nothing else marks it. */
+  --inkkit-surface-focus-width: 0px;
   /* The item's heading sits above the text, and its last line is 24 above it, as the design draws it. */
   --inkkit-padding-top: 24px;
   /* The page's margins at each side, as the heading's column has (`Spacing.pageMargin`). */
@@ -93,6 +97,12 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   cursor: text;
+}
+
+/* The title shows where the keyboard is with its caret too, and never a ring. */
+#heading textarea:focus,
+#heading textarea:focus-visible {
+  outline: none;
 }
 
 #heading textarea::placeholder {
