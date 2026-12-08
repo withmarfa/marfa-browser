@@ -95,6 +95,9 @@ public final class LocalPrograms {
     let installer: (any MarfaInstalling)?
     let host: (any ConnectorHostInstalling)?
     let hostArguments: [String]
+    let records: UserDefaults?
+    let personsHostIsLoaded: @Sendable () async -> Bool
+    @ObservationIgnored var hostRecordInMemory: StillListed?
     let pollInterval: Duration
     let updateLimit: Duration
     let now: @Sendable () -> Date
@@ -108,16 +111,23 @@ public final class LocalPrograms {
     ///   - installer: What installs Marfa, or `nil` when this build may not install it.
     ///   - host: What installs the connector host, or `nil` when this build may not install it.
     ///   - hostArguments: What the host's installer takes after its link, such as `--no-service`.
+    ///   - records: The app's settings, which keep the linked connector host this Mac last had until its Marfa forgets
+    ///     it; `nil` keeps it only while the app runs.
+    ///   - personsHostIsLoaded: Whether the person's own connector host runs, which a build that may not touch it never
+    ///     removes a host beside.
     ///   - pollInterval: How long to wait between reads of an update under way.
     ///   - updateLimit: How long an update may take before This Mac stops waiting for its outcome.
     public init(
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
+        records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },
         pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.installer = installer
         self.host = host
         self.hostArguments = hostArguments
+        self.records = records
+        self.personsHostIsLoaded = personsHostIsLoaded
         self.pollInterval = pollInterval
         self.updateLimit = updateLimit
         self.now = now
@@ -128,7 +138,7 @@ public final class LocalPrograms {
     /// An install of a build that may not install returns a refusal and changes nothing.
     public func installMarfa() async -> Result<InstallReport, InstallFailure> {
         if let run { return await run.task.value }
-        if let job = jobs[.marfa] { await job.task.value }
+        if let job = jobs[.marfa], job.work == .removingMarfa { await job.task.value }
         if let run { return await run.task.value }
         guard let installer else {
             return .failure(InstallFailure(stage: .downloading, kind: .notStarted, reason: ""))
@@ -256,17 +266,21 @@ public struct InstallQuitQuestion: Sendable, Hashable {
 extension LocalPrograms {
     /// The programs of this Mac's own Marfa: `marfa` in `~/.local/bin` and the server in `~/marfa-server`, started at
     /// login, and the connector host as its own installer puts it.
-    public static func onThisMac() -> LocalPrograms {
-        LocalPrograms(installer: LocalMarfa(), host: LocalConnectorHost())
+    public static func onThisMac(records: UserDefaults) -> LocalPrograms {
+        LocalPrograms(installer: LocalMarfa(), host: LocalConnectorHost(), records: records)
     }
 
     /// The programs in the test root ``testConfiguration(environment:)`` names, or none to install when it names none,
     /// and the connector host in the home ``testHostConfiguration(environment:)`` names, with no service.
-    public static func inTestRoot(environment: [String: String]) -> LocalPrograms {
+    ///
+    /// It never removes that host while the person's own runs: a host's uninstall can stop the service of the
+    /// person's own host, whatever home it runs with.
+    public static func inTestRoot(environment: [String: String], records: UserDefaults? = nil) -> LocalPrograms {
         LocalPrograms(
             installer: testConfiguration(environment: environment).map { LocalMarfa(configuration: $0) },
             host: testHostConfiguration(environment: environment).map { LocalConnectorHost(configuration: $0) },
-            hostArguments: ["--no-service"])
+            hostArguments: ["--no-service"], records: records,
+            personsHostIsLoaded: { await LaunchJob.isLoaded(LaunchJob.connectorHost) })
     }
 
     /// Where a build that may not touch the person's own connector host installs one.
@@ -315,5 +329,28 @@ extension LocalPrograms {
 extension String {
     fileprivate func trimmingSuffix(_ suffix: String) -> String {
         hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
+    }
+}
+
+/// A job launchd runs for this user.
+enum LaunchJob {
+    /// The label of the person's own connector host.
+    static let connectorHost = "so.marfa.connector-host"
+
+    /// Whether launchd has the job `label` loaded in this user's session, as `launchctl print` reads it; `true` when it
+    /// can't tell.
+    @concurrent static func isLoaded(_ label: String) async -> Bool {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/launchctl")
+        process.arguments = ["print", "gui/\(getuid())/\(label)"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return true
+        }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
     }
 }

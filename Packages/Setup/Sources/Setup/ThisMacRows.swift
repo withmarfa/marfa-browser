@@ -117,12 +117,14 @@ struct ThisMacRows {
             end: .buttons(lifecycleButtons(status)))
     }
 
-    /// Whether the Marfa open in the window is this Mac's own.
+    /// Whether the Marfa open in the window is this Mac's own: when This Mac can't read its own, any Marfa open on this
+    /// Mac's loopback is taken to be.
     var isOpenMarfaThisMacs: Bool {
         guard let address = context.control?.address else { return false }
         switch programs.thisMacMarfa {
-        case .installed(let status), .working(let status?, _): return SameMarfa.matches(status.address, address)
-        default: return false
+        case .installed(let status), .working(let status?, _): return SameMarfa.isThisMacs(status, open: address)
+        case .unreadable, .working(nil, _): return SameMarfa.isLoopback(address)
+        case .unknown, .notInstalled: return false
         }
     }
 
@@ -210,8 +212,12 @@ struct ThisMacRows {
                     name: name, line: RowLine(words: Words.hostNotThisBuild.string),
                     end: .buttons([RowButton(action: .install, isEnabled: false)]))
             }
+            let line =
+                programs.hostProblem == .removedListingUnknown
+                ? RowLine(words: Words.hostRemovedListingUnknown.string, needsYou: true)
+                : RowLine(words: Words.hostNotInstalled.string)
             return ProgramRow(
-                name: name, line: RowLine(words: Words.hostNotInstalled.string),
+                name: name, line: line,
                 end: .buttons([RowButton(action: .install, isEnabled: context.control != nil)]))
         case .installing:
             return ProgramRow(
@@ -223,8 +229,8 @@ struct ThisMacRows {
                     RowButton(action: .showHostLog), RowButton(action: .tryAgain, isEnabled: context.control != nil),
                 ]))
         case .unreadable(let failure):
-            return ProgramRow(
-                name: name, line: RowLine(words: Words.unreadable(failure.summary), needsYou: true), end: .buttons([]))
+            let words = programs.hostProblem.map { words(for: $0) } ?? Words.unreadable(failure.summary)
+            return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons([]))
         case .installed(let status):
             return installedHost(status)
         case .updating(let status, let release):
@@ -236,13 +242,15 @@ struct ThisMacRows {
                 name: status.map(hostName) ?? name, line: RowLine(words: status.map(link) ?? Words.hostWhat.string),
                 end: .working(Words.workRemoving.string))
         case .stillListed(let listed):
+            let canRetry = SameMarfa.matches(listed.origin, context.control?.address)
             let words =
-                listed.canRetry
+                canRetry
                 ? Words.hostStillListed.string : Words.hostStillListedElsewhere(Self.shown(listed.origin ?? ""))
-            let canRetry = listed.canRetry && SameMarfa.matches(listed.origin, context.control?.address)
-            return ProgramRow(
-                name: name, line: RowLine(words: words, needsYou: true),
-                end: .buttons(canRetry ? [RowButton(action: .retryUnlisting)] : []))
+            let buttons =
+                canRetry
+                ? [RowButton(action: .retryUnlisting, isMain: true)]
+                : programs.canInstallHost && context.control != nil ? [RowButton(action: .install)] : []
+            return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons(buttons))
         case .unlisting:
             return ProgramRow(
                 name: name, line: RowLine(words: Words.hostStillListed.string), end: .working(Words.workRemoving.string)
@@ -335,6 +343,8 @@ struct ThisMacRows {
         case .notUpdated(let failure): Words.notUpdated(failure.summary)
         case .dailyUpdatesNotChanged(let failure): Words.dailyNotChanged(failure.summary)
         case .notRemoved(let failure): Words.notRemoved(failure.summary)
+        case .personsHostRuns: Words.hostPersonsHostRuns.string
+        case .removedListingUnknown: Words.hostRemovedListingUnknown.string
         }
     }
 

@@ -65,16 +65,12 @@ public struct HostFailure: Sendable, Hashable {
     public let log: String
 }
 
-/// A connector host taken off this Mac that its Marfa still lists.
-public struct StillListed: Sendable, Hashable {
+/// A connector host linked to a Marfa, which its Marfa lists until it is asked to forget it, even once it is taken off
+/// this Mac.
+public struct StillListed: Sendable, Hashable, Codable {
     public let id: String
     /// The address of the Marfa that lists it.
     public let origin: String?
-    /// Why the Marfa did not forget it, or `nil` when This Mac could not ask, because another Marfa lists it.
-    public let reason: String?
-
-    /// Whether This Mac can ask again: the host's Marfa is the one open.
-    public var canRetry: Bool { reason != nil }
 }
 
 /// The newest connector host release, and when This Mac checked.
@@ -89,6 +85,10 @@ public enum HostProblem: Sendable, Hashable {
     case notUpdated(InstallFailure)
     case dailyUpdatesNotChanged(InstallFailure)
     case notRemoved(InstallFailure)
+    /// A build that may not touch the person's own connector host did not remove its host, because the person's runs.
+    case personsHostRuns
+    /// Taken off this Mac, whose state could not be read, so This Mac can't tell which Marfa lists it.
+    case removedListingUnknown
 }
 
 extension LocalPrograms {
@@ -171,7 +171,7 @@ extension LocalPrograms {
         let state = await Self.state(of: installer)
         guard read == marfaReads, jobs[.marfa] == nil, !isInstalling else { return }
         thisMacMarfa = state
-        guard case .installed(let status) = state, let control, SameMarfa.matches(status.address, control.address),
+        guard case .installed(let status) = state, let control, SameMarfa.isThisMacs(status, open: control.address),
             status.answering
         else {
             serverUpdate = nil
@@ -211,17 +211,42 @@ extension LocalPrograms {
         }
     }
 
+    /// Reads the connector host, and keeps the linked host it finds: one taken off this Mac stays listed in its Marfa.
     private func state(of host: any ConnectorHostInstalling) async -> HostState {
         do {
             guard let status = try await host.status() else {
-                if case .stillListed(let listed) = connectorHost { return .stillListed(listed) }
-                return .notInstalled
+                return hostRecord.map { .stillListed($0) } ?? .notInstalled
             }
+            if status.linked, let id = status.id { hostRecord = StillListed(id: id, origin: status.origin) }
             return .installed(status)
         } catch {
             return .unreadable(error)
         }
     }
+
+    /// The linked connector host this Mac last had, kept in the app's settings until its Marfa forgets it, so a host
+    /// taken off this Mac that its Marfa still lists shows after the app quits.
+    var hostRecord: StillListed? {
+        get {
+            guard let records else { return hostRecordInMemory }
+            return records.data(forKey: Self.hostRecordKey).flatMap {
+                try? JSONDecoder().decode(StillListed.self, from: $0)
+            }
+        }
+        set {
+            guard let records else {
+                hostRecordInMemory = newValue
+                return
+            }
+            if let newValue, let data = try? JSONEncoder().encode(newValue) {
+                records.set(data, forKey: Self.hostRecordKey)
+            } else {
+                records.removeObject(forKey: Self.hostRecordKey)
+            }
+        }
+    }
+
+    static let hostRecordKey = "connectorHostOnThisMac"
 
     // MARK: Marfa
 
@@ -295,7 +320,7 @@ extension LocalPrograms {
     /// how it ended: the app's connection may drop while the server restarts.
     public func updateMarfa(using control: any MarfaControl) async {
         guard jobs[.marfa] == nil, !isInstalling, case .installed(let status) = thisMacMarfa,
-            SameMarfa.matches(status.address, control.address), let update = serverUpdate, update.isAvailable,
+            SameMarfa.isThisMacs(status, open: control.address), let update = serverUpdate, update.isAvailable,
             update.updatesItself
         else { return }
         marfaProblem = nil
@@ -360,7 +385,8 @@ extension LocalPrograms {
     /// Installs the connector host and links it to the open Marfa in one step: the Marfa makes a host named `name`,
     /// and the host's installer runs with its one-time link.
     ///
-    /// When the installer fails before the host is linked, the Marfa forgets the host it made.
+    /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
+    /// a host it does not forget shows as still listed.
     public func installHost(on control: any MarfaControl, named name: String) async {
         guard let host, jobs[.host] == nil else { return }
         switch connectorHost {
@@ -381,14 +407,35 @@ extension LocalPrograms {
             do throws(InstallFailure) {
                 try await host.install(link: made.link, arguments: arguments) { _ in }
             } catch {
-                let installed = try? await host.status()
-                if installed?.id != made.id { try? await control.deleteConnectorHost(id: made.id) }
-                connectorHost = .failed(HostFailure(log: error.reason))
+                // A task of its own, so a stop that ended the install does not end this too.
+                let listed = await Task { @MainActor in await forgetUnused(made, on: control, by: host) }.value
+                connectorHost = listed.map { .stillListed($0) } ?? .failed(HostFailure(log: error.reason))
                 return
             }
             hasCheckedHost = false
             connectorHost = await state(of: host)
         }.value
+    }
+
+    /// Asks the Marfa to forget a host it made for an install that did not finish, unless the files on this Mac are
+    /// linked to it: `nil` once it is forgotten or in use here, or the host the Marfa still lists.
+    private func forgetUnused(
+        _ made: NewConnectorHost, on control: any MarfaControl, by host: any ConnectorHostInstalling
+    ) async -> StillListed? {
+        let listed = StillListed(id: made.id, origin: control.address.absoluteString)
+        if let status = try? await host.status(), status.id == made.id {
+            hostRecord = listed
+            return nil
+        }
+        do throws(ControlFailure) {
+            try await control.deleteConnectorHost(id: made.id)
+        } catch {
+            guard error.isNotFound else {
+                hostRecord = listed
+                return listed
+            }
+        }
+        return nil
     }
 
     /// Checks whether a newer connector host is out, without installing it.
@@ -444,8 +491,10 @@ extension LocalPrograms {
 
     /// Takes the connector host off this Mac, then asks the open Marfa to forget it.
     ///
-    /// When the host is linked to another Marfa, or its Marfa does not forget it, the host stays listed there, and This
-    /// Mac says so: ``retryUnlisting(on:)`` asks again.
+    /// A host whose state can't be read is taken to be the linked host This Mac last read. When the host is linked to
+    /// another Marfa, or its Marfa does not forget it, the host stays listed there, and This Mac says so:
+    /// ``retryUnlisting(on:)`` asks again. A build that may not touch the person's own connector host removes nothing
+    /// while the person's runs.
     public func removeHost(on control: (any MarfaControl)?) async {
         guard let host, jobs[.host] == nil else { return }
         let status: ConnectorHostStatus?
@@ -454,9 +503,15 @@ extension LocalPrograms {
         case .unreadable: status = nil
         default: return
         }
+        let before = connectorHost
         hostProblem = nil
         connectorHost = .removing(status)
         await startJob(.host, .removingHost) { [self] in
+            if await personsHostIsLoaded() {
+                hostProblem = .personsHostRuns
+                connectorHost = before
+                return
+            }
             do throws(InstallFailure) {
                 try await host.remove()
             } catch {
@@ -465,37 +520,46 @@ extension LocalPrograms {
                 return
             }
             hostCheck = nil
-            guard let id = status?.id, status?.linked == true else {
-                connectorHost = .notInstalled
+            let listed: StillListed? =
+                if let status {
+                    status.linked ? status.id.map { StillListed(id: $0, origin: status.origin) } : nil
+                } else {
+                    hostRecord
+                }
+            guard let listed else {
+                if status == nil { hostProblem = .removedListingUnknown }
+                connectorHost = hostRecord.map { .stillListed($0) } ?? .notInstalled
                 return
             }
-            guard let control, SameMarfa.matches(status?.origin, control.address) else {
-                connectorHost = .stillListed(StillListed(id: id, origin: status?.origin, reason: nil))
+            hostRecord = listed
+            guard let control, SameMarfa.matches(listed.origin, control.address) else {
+                connectorHost = .stillListed(listed)
                 return
             }
-            connectorHost = await unlist(id, origin: status?.origin, on: control)
+            connectorHost = await unlist(listed, on: control)
         }.value
     }
 
     /// Asks the open Marfa again to forget a host taken off this Mac.
     public func retryUnlisting(on control: any MarfaControl) async {
-        guard jobs[.host] == nil, case .stillListed(let listed) = connectorHost, listed.canRetry,
+        guard jobs[.host] == nil, case .stillListed(let listed) = connectorHost,
             SameMarfa.matches(listed.origin, control.address)
         else { return }
         connectorHost = .unlisting(listed)
         await startJob(.host, .removingHost) { [self] in
-            connectorHost = await unlist(listed.id, origin: listed.origin, on: control)
+            connectorHost = await unlist(listed, on: control)
         }.value
     }
 
-    private func unlist(_ id: String, origin: String?, on control: any MarfaControl) async -> HostState {
+    /// Asks the Marfa to forget `listed`, and forgets it here once the Marfa has.
+    private func unlist(_ listed: StillListed, on control: any MarfaControl) async -> HostState {
         do throws(ControlFailure) {
-            try await control.deleteConnectorHost(id: id)
-            return .notInstalled
+            try await control.deleteConnectorHost(id: listed.id)
         } catch {
-            return error.isNotFound
-                ? .notInstalled : .stillListed(StillListed(id: id, origin: origin, reason: error.reason))
+            guard error.isNotFound else { return .stillListed(listed) }
         }
+        if hostRecord == listed { hostRecord = nil }
+        return .notInstalled
     }
 
     // MARK: Jobs

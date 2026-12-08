@@ -258,13 +258,10 @@ import Testing
         let page = context(control)
         await programs.readThisMac(open: control)
         await programs.removeHost(on: control)
-        #expect(
-            programs.connectorHost
-                == .stillListed(
-                    StillListed(id: "host-1", origin: "http://localhost:8613", reason: "The Marfa isn’t answering.")))
+        #expect(programs.connectorHost == .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613")))
         let row = rows(programs, page).host
         #expect(row.line == RowLine(words: "Removed from this Mac, but your Marfa still lists it.", needsYou: true))
-        #expect(row.end == .buttons([RowButton(action: .retryUnlisting)]))
+        #expect(row.end == .buttons([RowButton(action: .retryUnlisting, isMain: true)]))
         await programs.readThisMac(open: control)
         #expect(rows(programs, page).host == row)
         await programs.retryUnlisting(on: control)
@@ -294,7 +291,7 @@ import Testing
         #expect(control.state.withLock { $0.deleted }.isEmpty)
         let row = rows(programs, page).host
         #expect(row.line == RowLine(words: "Removed from this Mac. work.marfa.so still lists it.", needsYou: true))
-        #expect(row.end == .buttons([]))
+        #expect(row.end == .buttons([RowButton(action: .install)]))
     }
 
     @Test func anUninstallThatFailsKeepsTheHostAndAsksTheMarfaNothing() async throws {
@@ -312,6 +309,123 @@ import Testing
         #expect(programs.connectorHost == .installed(try hostStatus()))
         #expect(
             rows(programs, page).host.line == RowLine(words: "It wasn’t removed. launchctl refused", needsYou: true))
+    }
+
+    @Test func aHostInstallStoppedPartWayStillHasTheMarfaForgetTheHostItMade() async throws {
+        let host = FakeHost()
+        let gate = HeldCalls()
+        host.set { $0.gate = gate }
+        let control = FakeControl()
+        let programs = thisMac(host: host)
+        await programs.readThisMac(open: control)
+        let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
+        await settle { gate.waitingCount == 1 }
+        await programs.stopWork()
+        await install.value
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        guard case .failed = programs.connectorHost else {
+            Issue.record("A stopped install should read as failed, not \(programs.connectorHost).")
+            return
+        }
+    }
+
+    @Test func aHostTheMarfaWouldNotForgetAfterAFailedInstallIsStillListedWithTryAgain() async throws {
+        let host = FakeHost()
+        host.set { $0.installFailure = InstallFailure(stage: .installing, kind: .refused, reason: "offline") }
+        let control = FakeControl()
+        control.set { $0.deleteFailures = [ControlFailure(reason: "The Marfa isn’t answering.")] }
+        let programs = thisMac(host: host)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(programs.connectorHost == .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613")))
+        let row = rows(programs, page).host
+        #expect(row.line == RowLine(words: "Removed from this Mac, but your Marfa still lists it.", needsYou: true))
+        #expect(row.end == .buttons([RowButton(action: .retryUnlisting, isMain: true)]))
+        await programs.retryUnlisting(on: control)
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        #expect(programs.connectorHost == .notInstalled)
+    }
+
+    @Test func aHostStillListedIsShownAgainAfterTheAppQuitsUntilItsMarfaForgetsIt() async throws {
+        let kept = records()
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus() }
+        let control = FakeControl()
+        control.set { $0.deleteFailures = [ControlFailure(reason: "The Marfa isn’t answering.")] }
+        let first = thisMac(host: host, records: kept)
+        await first.readThisMac(open: control)
+        await first.removeHost(on: control)
+        let listed = HostState.stillListed(StillListed(id: "host-1", origin: "http://localhost:8613"))
+        #expect(first.connectorHost == listed)
+
+        let second = thisMac(host: host, records: kept)
+        await second.readThisMac(open: control)
+        #expect(second.connectorHost == listed)
+        await second.retryUnlisting(on: control)
+        #expect(second.connectorHost == .notInstalled)
+
+        let third = thisMac(host: host, records: kept)
+        await third.readThisMac(open: control)
+        #expect(third.connectorHost == .notInstalled)
+    }
+
+    @Test func removingAHostWhoseStateCannotBeReadHasItsMarfaForgetIt() async throws {
+        let kept = records()
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus() }
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: kept)
+        await programs.readThisMac(open: control)
+        host.set { $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file") }
+        await programs.readThisMac(open: control)
+        guard case .unreadable = programs.connectorHost else {
+            Issue.record("The host should read as unreadable, not \(programs.connectorHost).")
+            return
+        }
+        host.set { $0.statusFailure = nil }
+        await programs.removeHost(on: control)
+        #expect(host.calls.contains("remove"))
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        #expect(programs.connectorHost == .notInstalled)
+    }
+
+    @Test func removingAHostThisMacNeverReadSaysItsMarfaMayStillListIt() async throws {
+        let host = FakeHost()
+        host.set { $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file") }
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: records())
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        host.set { $0.statusFailure = nil }
+        await programs.removeHost(on: control)
+        #expect(host.calls.contains("remove"))
+        #expect(control.state.withLock { $0.deleted }.isEmpty)
+        #expect(
+            rows(programs, page).host.line
+                == RowLine(words: "Removed from this Mac. Your Marfa may still list it.", needsYou: true))
+    }
+
+    @Test func aBuildForTestingNeverRemovesAHostWhileThePersonsOwnHostRuns() async throws {
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus() }
+        let control = FakeControl()
+        let programs = thisMac(host: host, personsHostIsLoaded: true)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        await programs.removeHost(on: control)
+        #expect(!host.calls.contains("remove"))
+        #expect(control.state.withLock { $0.deleted }.isEmpty)
+        #expect(programs.connectorHost == .installed(try hostStatus()))
+        #expect(
+            rows(programs, page).host.line
+                == RowLine(
+                    words: "This build doesn’t remove a connector host while your own connector host runs.",
+                    needsYou: true))
+    }
+
+    @Test func aJobLaunchdDoesNotHaveIsNotLoaded() async {
+        #expect(!(await LaunchJob.isLoaded("so.marfa.test.\(UUID().uuidString)")))
     }
 
     @Test func aBuildWithNoTestHomeOffersNoInstall() async {
@@ -558,6 +672,40 @@ import Testing
         #expect(
             try #require(rows(programs, page).marfa).line
                 == RowLine(words: "It wasn’t removed. “Shopping” could not be saved.", needsYou: true))
+    }
+
+    @Test func aMarfaOthersReachIsThisMacsWhenTheWindowOpensItOnLoopbackAtItsPort() async throws {
+        let marfa = FakeLocalMarfa(
+            status: .installed(try serverStatus(access: "tailnet", address: "https://mira.tail1234.ts.net")))
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+        #expect(rows(programs, context(FakeControl("http://localhost:8613"))).isOpenMarfaThisMacs)
+        #expect(rows(programs, context(FakeControl("http://127.0.0.1:8613"))).isOpenMarfaThisMacs)
+        #expect(!rows(programs, context(FakeControl("http://localhost:9000"))).isOpenMarfaThisMacs)
+        #expect(!rows(programs, context(FakeControl("https://work.marfa.so"))).isOpenMarfaThisMacs)
+    }
+
+    @Test func aMarfaWhoseStateCannotBeReadIsClosedFirstWhenTheOpenOneIsOnLoopback() async throws {
+        let marfa = FakeLocalMarfa()
+        marfa.set { $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status") }
+        let programs = thisMac(marfa: marfa)
+        await programs.readThisMac(open: nil)
+        #expect(rows(programs, context(FakeControl("http://localhost:8613"))).isOpenMarfaThisMacs)
+        #expect(!rows(programs, context(FakeControl("https://work.marfa.so"))).isOpenMarfaThisMacs)
+    }
+
+    @Test func setupInstallsWithoutWaitingForAnUpdateThisMacFollows() async throws {
+        let control = FakeControl()
+        let moving = ServerUpdate(
+            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, isMoving: true,
+            movingTo: "0.0.139")
+        control.set { $0.reads = [.success(moving)] }
+        let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
+        await programs.readThisMac(open: control)
+        #expect(programs.isWorkingOnMarfa)
+        _ = await programs.installMarfa()
+        #expect(programs.isWorkingOnMarfa, "Setup's install waited for the update to end.")
+        await programs.stopWork()
     }
 
     @Test func whileMarfaIsRemovedTheSetupWindowWaits() async throws {

@@ -474,6 +474,17 @@
         }
       }
     },
+    "host.personsHostRuns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build doesn’t remove a connector host while your own connector host runs."
+          }
+        }
+      }
+    },
     "host.removeRow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -481,6 +492,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove the host from this Mac"
+          }
+        }
+      }
+    },
+    "host.removedListingUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from this Mac. Your Marfa may still list it."
           }
         }
       }

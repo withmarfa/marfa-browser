@@ -199,7 +199,9 @@ final class FakeControl: MarfaControl {
         var createFailure: ControlFailure?
         var made = NewConnectorHost(id: "host-1", link: URL(string: "https://mira.marfa.so/connector-hosts/link#code")!)
         var deleteFailures: [ControlFailure] = []
+        /// Every host asked to be deleted, and those deleted.
         var deleted: [String] = []
+        var forgotten: [String] = []
         var created: [String] = []
         /// Each read of the update status takes the next answer; the last one repeats.
         var reads: [Result<ServerUpdate, ControlFailure>] = []
@@ -226,12 +228,15 @@ final class FakeControl: MarfaControl {
         return made
     }
 
+    /// A canceled task's call fails, as a real request does.
     func deleteConnectorHost(id: String) async throws(ControlFailure) {
         let failure = state.withLock { state -> ControlFailure? in
             state.deleted.append(id)
+            if Task.isCancelled { return ControlFailure(reason: "canceled") }
             return state.deleteFailures.isEmpty ? nil : state.deleteFailures.removeFirst()
         }
         if let failure { throw failure }
+        state.withLock { $0.forgotten.append(id) }
     }
 
     func updateStatus() async throws(ControlFailure) -> ServerUpdate {
@@ -310,11 +315,21 @@ let checkTime = Date(timeIntervalSince1970: 1_796_720_520)
 
 @MainActor
 func thisMac(
-    marfa: FakeLocalMarfa? = FakeLocalMarfa(), host: FakeHost? = FakeHost(), arguments: [String] = []
+    marfa: FakeLocalMarfa? = FakeLocalMarfa(), host: FakeHost? = FakeHost(), arguments: [String] = [],
+    records: UserDefaults? = nil, personsHostIsLoaded: Bool = false
 ) -> LocalPrograms {
     LocalPrograms(
-        installer: marfa, host: host, hostArguments: arguments, pollInterval: .milliseconds(1),
-        updateLimit: .seconds(5), now: { checkTime })
+        installer: marfa, host: host, hostArguments: arguments, records: records,
+        personsHostIsLoaded: { personsHostIsLoaded }, pollInterval: .milliseconds(1), updateLimit: .seconds(5),
+        now: { checkTime })
+}
+
+/// Settings of their own for one test, as the app keeps them between runs.
+func records() -> UserDefaults {
+    let name = "LocalProgramsTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name) ?? .standard
+    defaults.removePersistentDomain(forName: name)
+    return defaults
 }
 
 @MainActor

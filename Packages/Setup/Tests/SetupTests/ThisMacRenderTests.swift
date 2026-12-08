@@ -59,10 +59,12 @@ import Testing
             (
                 "Y10c-Host-Still-Listed",
                 {
-                    $0.connectorHost = .stillListed(
-                        StillListed(id: "host-1", origin: "http://localhost:8613", reason: "The Marfa isn’t answering.")
-                    )
+                    $0.connectorHost = .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613"))
                 }
+            ),
+            (
+                "Y10c-Host-Still-Listed-Elsewhere",
+                { $0.connectorHost = .stillListed(StillListed(id: "host-1", origin: "https://work.marfa.so")) }
             ),
             ("Y10c-Host-Not-This-Build", { _ in }),
             (
@@ -119,7 +121,8 @@ import Testing
             programs.connectorHost = host == nil ? .notInstalled : .unknown
             arrange(programs)
             let control = FakeControl(
-                frame.hasPrefix("Y10d-Marfa-Update") ? "http://localhost:8613" : "https://mira.marfa.so")
+                frame.hasPrefix("Y10d-Marfa-Update") || frame == "Y10c-Host-Still-Listed"
+                    ? "http://localhost:8613" : "https://mira.marfa.so")
             let page = ThisMacContent(
                 programs: programs,
                 context: context(frame.hasPrefix("Y10b") || frame == "Y10-This-Mac" ? FakeControl() : control),

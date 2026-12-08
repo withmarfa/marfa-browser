@@ -181,17 +181,33 @@ extension ServerUpdate {
 /// Whether two addresses name the same Marfa: the same scheme, host and port, with every name for this Mac's loopback
 /// taken as one.
 enum SameMarfa {
+    private static let loopback: Set = ["localhost", "127.0.0.1", "::1", "[::1]"]
+
     static func matches(_ text: String?, _ address: URL?) -> Bool {
         guard let text, let address, let other = URL(string: text) else { return false }
         return key(other) == key(address)
+    }
+
+    /// Whether the Marfa open at `address` is the one `status` reads: at the address it signs in at, or at this Mac's
+    /// loopback on its port, which reaches it however others reach it.
+    static func isThisMacs(_ status: ServerStatus, open address: URL) -> Bool {
+        matches(status.address, address) || (isLoopback(address) && port(of: address) == status.port)
+    }
+
+    /// Whether `address` is on this Mac's loopback.
+    static func isLoopback(_ address: URL) -> Bool {
+        address.host(percentEncoded: false).map { loopback.contains($0.lowercased()) } ?? false
+    }
+
+    private static func port(of url: URL) -> Int {
+        url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
     }
 
     private static func key(_ url: URL) -> String? {
         guard let scheme = url.scheme?.lowercased(), var host = url.host(percentEncoded: false)?.lowercased() else {
             return nil
         }
-        if ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) { host = "localhost" }
-        let port = url.port ?? (scheme == "https" ? 443 : 80)
-        return "\(scheme)://\(host):\(port)"
+        if loopback.contains(host) { host = "localhost" }
+        return "\(scheme)://\(host):\(port(of: url))"
     }
 }
