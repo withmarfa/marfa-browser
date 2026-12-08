@@ -130,7 +130,7 @@ extension View {
 }
 
 private struct BarPlaceFace: ViewModifier {
-    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.barIsOnDeepTint) private var isOnDeepTint
     let isCurrent: Bool
     let isPressed: Bool
 
@@ -142,17 +142,18 @@ private struct BarPlaceFace: ViewModifier {
             .frame(height: PartSize.control)
             .background {
                 if isCurrent {
-                    shape.fill(DesignColor.raised)
+                    shape.fill(isOnDeepTint ? DeepBarInk.raised : DesignColor.raised)
                         .overlay {
                             RoundedRectangle(cornerRadius: Radius.field + Spacing.hairline)
                                 .inset(by: -Spacing.hairline)
-                                .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
+                                .strokeBorder(
+                                    isOnDeepTint ? DeepBarInk.line : DesignColor.line, lineWidth: Spacing.hairline)
                         }
                 } else if isPressed {
                     shape.fill(DesignColor.hover)
                 }
             }
             .contentShape(shape)
-            .opacity(isEnabled ? 1 : BarFade.unavailable)
+            .barFade()
     }
 }

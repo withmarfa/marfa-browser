@@ -9,6 +9,7 @@ public struct BarSearchField: View {
     private let focusRequests: Int
     private let onSubmit: @MainActor () -> Void
     @FocusState private var isFocused: Bool
+    @Environment(\.barIsOnDeepTint) private var isOnDeepTint
 
     /// Creates the field.
     ///
@@ -53,12 +54,14 @@ public struct BarSearchField: View {
         .padding(.horizontal, Spacing.fieldInset)
         .frame(maxWidth: .infinity)
         .frame(height: PartSize.control)
-        .background(DesignColor.raised, in: shape)
+        .background(isOnDeepTint ? DeepBarInk.raised : DesignColor.raised, in: shape)
         .overlay {
             RoundedRectangle(cornerRadius: Radius.field + Spacing.hairline)
                 .inset(by: -Spacing.hairline)
                 .strokeBorder(
-                    isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(DesignColor.lineStrong),
+                    isFocused
+                        ? AnyShapeStyle(.tint)
+                        : AnyShapeStyle(isOnDeepTint ? DeepBarInk.lineStrong : DesignColor.lineStrong),
                     lineWidth: Spacing.hairline)
         }
         .overlay {
@@ -70,6 +73,7 @@ public struct BarSearchField: View {
             }
         }
         .contentShape(shape)
+        .barFade()
         .onTapGesture { isFocused = true }
         .onChange(of: focusRequests) { isFocused = true }
     }

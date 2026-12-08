@@ -45,6 +45,7 @@ enum MarkDrawing {
 /// orange dot sits at its top right, ringed in the desk's colour.
 public struct MarfaMarkButton: View {
     @Environment(\.windowTint) private var windowTint
+    @Environment(\.barIsOnDeepTint) private var isOnDeepTint
     private let isCurrent: Bool
     private let needsAttention: Bool
     private let action: @MainActor () -> Void
@@ -67,10 +68,11 @@ public struct MarfaMarkButton: View {
                 .frame(width: PartSize.control, height: PartSize.control)
                 .background {
                     if isCurrent {
-                        Circle().fill(DesignColor.raised)
+                        Circle().fill(isOnDeepTint ? DeepBarInk.raised : DesignColor.raised)
                             .overlay {
                                 Circle().inset(by: -Spacing.hairline)
-                                    .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
+                                    .strokeBorder(
+                                        isOnDeepTint ? DeepBarInk.line : DesignColor.line, lineWidth: Spacing.hairline)
                             }
                     }
                 }
@@ -84,6 +86,7 @@ public struct MarfaMarkButton: View {
                     }
                 }
                 .contentShape(Circle())
+                .barFade()
         }
         .buttonStyle(.borderless)
         .buttonBorderShape(.circle)

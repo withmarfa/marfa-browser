@@ -83,7 +83,7 @@ private struct BarScheme: ViewModifier {
 
     func body(content: Content) -> some View {
         if let scheme {
-            content.environment(\.colorScheme, scheme)
+            content.environment(\.colorScheme, scheme).environment(\.barIsOnDeepTint, true)
         } else {
             content
         }
@@ -194,8 +194,9 @@ struct BarGallery: View {
     ) -> some View {
         BarRow {
             HStack(spacing: 0) {
-                IconButton(.back, .back, iconSize: IconSize.barNavigation, action: nothing)
-                IconButton(.forward, .forward, iconSize: IconSize.barNavigation, action: nothing).disabled(true)
+                IconButton(.back, .back, iconSize: IconSize.barNavigation, action: nothing).barFade()
+                IconButton(.forward, .forward, iconSize: IconSize.barNavigation, action: nothing).barFade()
+                    .disabled(true)
             }
         } places: {
             BarPlaces(

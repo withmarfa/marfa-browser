@@ -42,6 +42,7 @@ struct StandardBar: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .labelStyle(.titleAndIcon)
+                .menuIndicator(.hidden)
                 .fixedSize()
             MarfaMarkButton(isCurrent: model?.isInYourMarfa ?? false) { model?.go(to: .yourMarfa(.overview)) }
         }
@@ -112,8 +113,10 @@ private struct BackForward: View {
         if let iconSize {
             HStack(spacing: 0) {
                 IconButton(.back, .back, iconSize: iconSize) { model?.back() }
+                    .barFade()
                     .disabled(model?.navigation.canGoBack != true)
                 IconButton(.forward, .forward, iconSize: iconSize) { model?.forward() }
+                    .barFade()
                     .disabled(model?.navigation.canGoForward != true)
             }
         } else {

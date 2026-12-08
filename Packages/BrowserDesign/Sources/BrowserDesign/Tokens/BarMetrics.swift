@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 // The window's bar, as the design system's Bar card draws it.
 
@@ -27,6 +27,39 @@ extension Spacing {
 /// How faint a control on the bar is when it has nothing to do.
 public enum BarFade {
     public static let unavailable = 0.4
+}
+
+extension View {
+    /// Fades this control on the bar while it is disabled, as the design draws a control with nothing to do.
+    ///
+    /// The system's own bordered buttons and menus fade themselves; an icon button, the field and the mark do not.
+    public func barFade() -> some View {
+        modifier(BarFadeModifier())
+    }
+}
+
+private struct BarFadeModifier: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.opacity(isEnabled ? 1 : BarFade.unavailable)
+    }
+}
+
+/// What the bar's raised parts are drawn in on a deep tint, where its words turn white: white, faint enough that the
+/// tint shows through, as the design's deep rule draws them.
+enum DeepBarInk {
+    /// A current place and the search field.
+    static let raised = Color.white.opacity(0.16)
+    /// The hairline round a current place.
+    static let line = Color.white.opacity(0.14)
+    /// The hairline round the search field.
+    static let lineStrong = Color.white.opacity(0.2)
+}
+
+extension EnvironmentValues {
+    /// Whether the bar sits on a deep tint, where its words are white and its raised parts translucent white.
+    @Entry var barIsOnDeepTint = false
 }
 
 extension PartSize {
