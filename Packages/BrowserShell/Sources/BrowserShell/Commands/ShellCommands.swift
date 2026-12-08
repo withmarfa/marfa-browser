@@ -44,7 +44,7 @@ extension BrowserCommand {
         id: "item.quick-look", title: String(localized: "Quick Look", bundle: .module),
         defaultShortcut: CommandShortcut("y"), menu: .file)
     public static let copyLink = BrowserCommand(
-        id: "item.copy-link", title: String(localized: "Copy Link to Item", bundle: .module),
+        id: "item.copy-link", title: DesignWords.copyLink.string,
         defaultShortcut: CommandShortcut("c", [.command, .option, .shift]), menu: .file)
     public static let keepInLibrary = BrowserCommand(
         id: "item.keep", title: String(localized: "Move to Library", bundle: .module),
@@ -59,7 +59,7 @@ extension BrowserCommand {
         id: "item.unarchive", title: String(localized: "Unarchive", bundle: .module),
         defaultShortcut: CommandShortcut("e", [.command, .shift]), menu: .file)
     public static let addTag = BrowserCommand(
-        id: "item.add-tag", title: String(localized: "Add Tag", bundle: .module),
+        id: "item.add-tag", title: DesignWords.addTagCommand.string,
         defaultShortcut: CommandShortcut("t", [.command, .shift]), menu: .file)
     public static let moveToBin = BrowserCommand(
         id: "item.delete", title: String(localized: "Delete", bundle: .module),

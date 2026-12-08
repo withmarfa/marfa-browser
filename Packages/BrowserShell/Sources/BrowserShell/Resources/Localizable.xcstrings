@@ -298,17 +298,6 @@
         }
       }
     },
-    "Copy Link to Item" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy Link to Item"
-          }
-        }
-      }
-    },
     "Could not read this list" : {
       "extractionState" : "manual",
       "localizations" : {
