@@ -6,6 +6,7 @@ import Testing
 import enum Marfa.ItemState
 import struct Marfa.ListFilters
 import struct Marfa.Sort
+import enum Marfa.SortDirection
 import enum Marfa.SortField
 import enum Marfa.Tier
 
@@ -391,9 +392,9 @@ struct ViewOrderTests {
     private let day = Date(timeIntervalSince1970: 1_790_000_000)
 
     /// A model at a saved view whose query has been read, with one row made days before it was last active.
-    private func rig(sortedBy field: SortField) -> (Rig, FakeListing) {
+    private func rig(sortedBy field: SortField, direction: SortDirection = .descending) -> (Rig, FakeListing) {
         let rig = Rig(place: .view("v1"))
-        rig.model.viewQueries["v1"] = SavedViewQuery(query: ItemQuery(sort: Sort(field: field, direction: .descending)))
+        rig.model.viewQueries["v1"] = SavedViewQuery(query: ItemQuery(sort: Sort(field: field, direction: direction)))
         rig.model.sync()
         let row = ItemRow(
             id: "c", title: "Planning", type: "core.conversation", tier: .library, state: .active, sourceName: nil,
@@ -427,5 +428,55 @@ struct ViewOrderTests {
         #expect(rig.model.viewQueries["v1"] == saved)
         #expect(rig.backend.viewKeys.isEmpty)
         #expect(rig.backend.deletedViews.isEmpty)
+    }
+
+    @Test func chooseViewOrderAfterASortBringsBackTheViewsOrderAndDirection() {
+        let (rig, _) = rig(sortedBy: .property(name: "due"), direction: .ascending)
+        let own = Sort(field: .property(name: "due"), direction: .ascending)
+        #expect(rig.model.listing?.query.sort == own)
+        rig.model.chooseSort(.edited)
+        #expect(rig.model.listing?.query.sort == Sort(field: .updatedAt, direction: .descending))
+        #expect(rig.model.sortSelection == .edited)
+        rig.model.chooseSort(nil)
+        #expect(rig.model.listing?.query.sort == own)
+        #expect(rig.model.sortSelection == nil)
+    }
+
+    @Test func choosingTheTickedSortOfAnAscendingViewDoesNotReverseIt() {
+        let (rig, _) = rig(sortedBy: .createdAt, direction: .ascending)
+        let own = Sort(field: .createdAt, direction: .ascending)
+        // Until a sort is chosen the view's own order is the one ticked, so Created is not.
+        #expect(rig.model.sortSelection == nil)
+        #expect(rig.model.listing?.query.sort == own)
+        rig.model.chooseSort(rig.model.sortSelection)
+        #expect(rig.model.listing?.query.sort == own)
+        rig.model.chooseSort(.created)
+        let newest = Sort(field: .createdAt, direction: .descending)
+        #expect(rig.model.listing?.query.sort == newest)
+        // Now Created is ticked, and choosing it again changes nothing.
+        #expect(rig.model.sortSelection == .created)
+        rig.model.chooseSort(rig.model.sortSelection)
+        #expect(rig.model.listing?.query.sort == newest)
+        #expect(rig.model.narrowing.ascending == false)
+    }
+
+    @Test func aPropertySortedViewTicksTheViewsOrder() {
+        let (rig, _) = rig(sortedBy: .property(name: "due"))
+        #expect(rig.model.sortSelection == nil)
+        #expect(DisplayChoices(model: rig.model).showsViewOrder)
+    }
+
+    @Test func onlyASavedViewOffersTheViewsOrder() {
+        for place: Place in [.home, .allItems, .library, .feed, .type("core.note"), .tag("a"), .bin] {
+            #expect(!DisplayChoices(model: Rig(place: place).model).showsViewOrder)
+        }
+        #expect(DisplayChoices(model: Rig(place: .view("v1")).model).showsViewOrder)
+    }
+
+    @Test func elsewhereTheTickFollowsTheListsOrder() {
+        let rig = Rig(place: .library)
+        #expect(rig.model.sortSelection == .created)
+        rig.model.chooseSort(.edited)
+        #expect(rig.model.sortSelection == .edited)
     }
 }

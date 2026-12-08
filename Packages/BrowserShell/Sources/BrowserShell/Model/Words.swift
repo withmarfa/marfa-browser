@@ -34,8 +34,6 @@ enum Words {
     static var created: String { String(localized: "Created", bundle: .module) }
     static var edited: String { String(localized: "Edited", bundle: .module) }
     static var date: String { String(localized: "Date", bundle: .module) }
-    static var newestFirst: String { String(localized: "Newest first", bundle: .module) }
-    static var oldestFirst: String { String(localized: "Oldest first", bundle: .module) }
     static var newItem: String { String(localized: "New Item", bundle: .module) }
     static var commandList: String { String(localized: "Command List", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }

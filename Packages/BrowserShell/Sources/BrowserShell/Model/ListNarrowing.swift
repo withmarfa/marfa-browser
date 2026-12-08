@@ -242,4 +242,20 @@ extension ShellModel {
         if case .view(let id) = place { view = viewQueries[id]?.query }
         return PlaceQuery.order(for: place, narrowing: narrowing, view: view)
     }
+
+    /// The entry the Sort By menu ticks: in a saved view the view's own order (`nil`) until the person chooses one of
+    /// the four, and everywhere else the order the list is in.
+    var sortSelection: SortChoice? {
+        if case .view = place { return narrowing.sort }
+        return listOrder
+    }
+
+    /// Chooses an entry of the Sort By menu. `nil` returns a saved view to its own order and direction; one of the four
+    /// orders newest first, whatever direction the view saves, so choosing the ticked entry changes nothing.
+    func chooseSort(_ choice: SortChoice?) {
+        var changed = narrowing
+        changed.sort = choice
+        changed.ascending = false
+        setNarrowing(changed)
+    }
 }
