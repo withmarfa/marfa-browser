@@ -114,6 +114,7 @@ check "a pull request that changes only documentation does neither" "$(pull_requ
 
 # A push to main archives Release whatever it changed, and whether or not the commit before it had a green run.
 bin="$(mktemp -d)"
+rm -f "${scratch}/output"
 trap 'rm -rf "${scratch}" "${bin}"' EXIT
 push() {
   git -C "${scratch}" add -A
