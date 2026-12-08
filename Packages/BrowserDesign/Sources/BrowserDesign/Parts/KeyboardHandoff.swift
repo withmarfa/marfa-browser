@@ -11,19 +11,31 @@ extension View {
     /// - Parameter showsCaret: Whether the field shows its caret while it has the keyboard. A field that holds the
     ///   keyboard for something else that is chosen, such as a token, shows none.
     func takesKeyboard(_ isOn: Bool, showsCaret: Bool = true) -> some View {
-        background(KeyboardHandoff(isOn: isOn, showsCaret: showsCaret))
+        background(KeyboardHandoff(isOn: isOn, showsCaret: showsCaret, request: nil))
+    }
+
+    /// Gives this text field the keyboard once for each new `request`, from the update that makes it, and leaves it
+    /// wherever the person moves it afterwards.
+    ///
+    /// A page with several fields asks for one at a time: give each field the request while it is the one asked for,
+    /// and `nil` otherwise, and make a new request to ask for the same field again. The field is the text field under
+    /// this view, as in ``takesKeyboard(_:showsCaret:)``.
+    public func takesKeyboard(once request: Int?) -> some View {
+        background(KeyboardHandoff(isOn: request != nil, showsCaret: true, request: request))
     }
 }
 
 private struct KeyboardHandoff: NSViewRepresentable {
     let isOn: Bool
     let showsCaret: Bool
+    let request: Int?
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
 
     func updateNSView(_ anchor: Anchor, context: Context) {
         anchor.isOn = isOn
         anchor.showsCaret = showsCaret
+        anchor.request = request
         anchor.take()
     }
 
@@ -31,6 +43,10 @@ private struct KeyboardHandoff: NSViewRepresentable {
     final class Anchor: NSView {
         var isOn = false
         var showsCaret = true
+        /// The request to answer once, or `nil` for a field that holds the keyboard for as long as `isOn`.
+        var request: Int?
+        /// The last request the field took the keyboard for.
+        private var answered: Int?
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -64,12 +80,21 @@ private struct KeyboardHandoff: NSViewRepresentable {
         func take() {
             defer { keepCaret() }
             guard isOn, let window else { return }
-            if let found, found.window === window, Self.holdsKeyboard(found, in: window) { return }
-            guard let field = field(in: window), !Self.holdsKeyboard(field, in: window) else { return }
+            if let request, request == answered { return }
+            if let found, found.window === window, Self.holdsKeyboard(found, in: window) {
+                answered = request
+                return
+            }
+            guard let field = field(in: window) else { return }
             found = field
+            if Self.holdsKeyboard(field, in: window) {
+                answered = request
+                return
+            }
             // AppKit selects a field's text as it takes the keyboard; the next key would replace the words typed.
             if window.makeFirstResponder(field), let editor = field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
+                answered = request
             }
         }
 
