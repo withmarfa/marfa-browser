@@ -74,8 +74,10 @@ import enum Marfa.Tier
         try await draw(
             "K14-Collections-No-Recent", at: .type(BarPlace.collectionType), folder: folder, name: name,
             colorScheme: colorScheme)
-        try await draw("A01-Collection-Open", at: .collection("c2"), folder: folder, name: name, colorScheme: colorScheme)
-        try await draw("A01-Collection-Plain", at: .collection("c3"), folder: folder, name: name, colorScheme: colorScheme)
+        try await draw(
+            "A01-Collection-Open", at: .collection("c2"), folder: folder, name: name, colorScheme: colorScheme)
+        try await draw(
+            "A01-Collection-Plain", at: .collection("c3"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K15-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme) {
             $0.selection.select(only: "t1", at: 1)
         }

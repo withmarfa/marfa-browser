@@ -162,7 +162,8 @@ struct CollectionsTests {
     // MARK: One collection
 
     @Test func aCollectionsItemsAreNotGroupedByDay() throws {
-        let rig = Rig(world: [.make("n1", updated: Date()), .make("n2", updated: .distantPast)], place: .collection("c1"))
+        let rig = Rig(
+            world: [.make("n1", updated: Date()), .make("n2", updated: .distantPast)], place: .collection("c1"))
         rig.source.answer = { _ in [.make("n1", updated: Date()), .make("n2", updated: .distantPast)] }
         rig.model.go(to: .collection("c2"))
         let listing = try #require(rig.model.listing)

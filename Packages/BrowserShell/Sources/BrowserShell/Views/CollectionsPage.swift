@@ -253,7 +253,9 @@ struct CollectionContents: View {
     }
 }
 
-/// A collection nested in the one shown, as a row in line with the items under it. A click opens its page.
+/// A collection nested in the one shown, as a row in line with the items under it.
+///
+/// A click opens its page.
 private struct NestedCollectionRow: View {
     let model: ShellModel
     let row: ItemRow

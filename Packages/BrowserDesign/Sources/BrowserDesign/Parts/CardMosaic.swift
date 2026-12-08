@@ -47,7 +47,8 @@ public struct CardMosaic: View {
             .overlay {
                 switch tiles.indices.contains(index) ? tiles[index] : nil {
                 case .picture(let image): image.resizable().scaledToFill()
-                case .text: DesignColor.raised.overlay { shape.strokeBorder(DesignColor.line, lineWidth: Spacing.hairline) }
+                case .text:
+                    DesignColor.raised.overlay { shape.strokeBorder(DesignColor.line, lineWidth: Spacing.hairline) }
                 case .fill(let color): color
                 case nil: DesignColor.controlFill
                 }
@@ -60,10 +61,13 @@ public struct CardMosaic: View {
 struct CardMosaicGallery: View {
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.pageMargin) {
-            card("Lisbon, May 2027", count: 23, [
-                .fill(TypeFamily.of(type: "core.file.image").fill), .text, .fill(TypeFamily.of(type: "core.bookmark").fill),
-                .fill(TypeFamily.of(type: "core.task").fill),
-            ])
+            card(
+                "Lisbon, May 2027", count: 23,
+                [
+                    .fill(TypeFamily.of(type: "core.file.image").fill), .text,
+                    .fill(TypeFamily.of(type: "core.bookmark").fill),
+                    .fill(TypeFamily.of(type: "core.task").fill),
+                ])
             card("Reading list", count: 2, [.text, .fill(TypeFamily.of(type: "core.bookmark").fill)])
             card("Balcony", count: 0, [])
         }
