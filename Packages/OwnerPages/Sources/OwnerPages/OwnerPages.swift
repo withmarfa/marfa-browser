@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Marfa
 import SwiftUI
 
@@ -18,8 +19,13 @@ public enum OwnerPages {
     @MainActor
     public static func pane(for section: YourMarfaSection, server: Server?) -> AnyView {
         AnyView(
-            ContentUnavailableView(
-                "Your Marfa", systemImage: "person.crop.circle",
-                description: Text("The \(section.rawValue) page is being built.")))
+            PageContainer {
+                EmptyState(
+                    Text("Your Marfa", bundle: .module),
+                    detail: Text("The \(section.rawValue) page is being built.", bundle: .module)
+                )
+                // The page's whole height, less the room the container keeps under it, so the message sits mid-page.
+                .containerRelativeFrame(.vertical) { height, _ in max(0, height - Spacing.step24) }
+            })
     }
 }

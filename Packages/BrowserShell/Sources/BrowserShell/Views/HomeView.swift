@@ -10,38 +10,25 @@ struct HomeView: View {
 
     var body: some View {
         if model.isEmptyMarfa {
-            PageColumn {
-                VStack(alignment: .leading, spacing: Spacing.pageSection) {
-                    PageTitle(Text(DesignWords.home))
-                    EmptyMarfaView(model: model)
-                    HomeFooter(model: model)
-                }
-                .padding(.bottom, Spacing.step24)
+            PageState(spacing: Spacing.pageSection) {
+                PageTitle(Text(DesignWords.home))
+            } message: {
+                EmptyMarfaView(model: model)
+            } foot: {
+                HomeFooter(model: model)
             }
-            .frame(maxHeight: .infinity)
         } else {
-            VStack(spacing: 0) {
-                ScrollView {
-                    PageColumn {
-                        VStack(alignment: .leading, spacing: Spacing.pageSection) {
-                            PageTitle(Text(DesignWords.home))
-                            attention()
-                            HomeFavourites(model: model)
-                            HomeLibrary(model: model)
-                            HStack(alignment: .top, spacing: Spacing.pageSection) {
-                                HomeList(
-                                    model: model, listing: model.homeFeed, title: Text(DesignWords.feed),
-                                    place: .feed)
-                                HomeList(
-                                    model: model, listing: model.overview, title: Text(Words.allItems),
-                                    place: .allItems)
-                            }
-                        }
-                    }
-                    .padding(.bottom, Spacing.step24)
+            PageContainer(spacing: Spacing.pageSection) {
+                PageTitle(Text(DesignWords.home))
+                attention()
+                HomeFavourites(model: model)
+                HomeLibrary(model: model)
+                HStack(alignment: .top, spacing: Spacing.pageSection) {
+                    HomeList(model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
+                    HomeList(model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
                 }
-                // The line stays at the foot of the window, as the design has it.
-                PageColumn { HomeFooter(model: model) }
+            } foot: {
+                HomeFooter(model: model)
             }
         }
     }
@@ -151,5 +138,7 @@ private struct HomeFooter: View {
             }
             Text(verbatim: Words.itemCount(model.overview.count))
         }
+        // The line stays while the page scrolls, so it stands clear of what the page cuts off above it.
+        .padding(.top, Spacing.step16)
     }
 }
