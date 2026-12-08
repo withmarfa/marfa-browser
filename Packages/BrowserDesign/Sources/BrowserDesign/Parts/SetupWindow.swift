@@ -259,6 +259,7 @@ public struct LabelField: View {
                 .fontWeight(.regular)
                 .foregroundStyle(DesignColor.text)
                 .labelsHidden()
+                .accessibilityLabel(label)
                 .autocorrectionDisabled()
                 .textContentType(.URL)
                 .focused($isFocused)
@@ -444,7 +445,7 @@ public struct WaitingLabel: View {
         words
             .opacity(showsSpinner ? 0 : 1)
             .overlay {
-                // The Mac's spinner takes no tint; in the dark appearance it is drawn light, as words on the accent are.
+                // Drawn light, as the words on the accent are: in that tint, and in the dark appearance.
                 if showsSpinner {
                     ProgressView().controlSize(.small).tint(DesignColor.onAccent).environment(\.colorScheme, .dark)
                 }
