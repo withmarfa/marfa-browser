@@ -270,8 +270,11 @@ struct PageContainerGallery: View {
                     BottomBar(isFolded: .constant(true)) {
                         EmptyView()
                     } folded: {
-                        BarButton(.play, .play, role: .main, iconSize: IconSize.mark) {}
-                        BarReading(Text(verbatim: "1:54"))
+                        Button {
+                        } label: {
+                            PlayRing(isPlaying: false, played: 0.38)
+                        }
+                        .buttonStyle(BarIconButtonStyle())
                     }
                 }
             }

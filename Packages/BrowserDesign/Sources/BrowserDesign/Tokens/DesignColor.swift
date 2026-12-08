@@ -41,6 +41,8 @@ public enum DesignColor {
     public static let onAccent = ColorAsset.onAccent.color
     /// The bin, removing and deleting only.
     public static let destructive = ColorAsset.destructive.color
+    /// A destructive icon's circle under the pointer, in the bottom bar.
+    public static let destructiveHover = destructive.opacity(0.12)
     /// Something needs the person: the warning button and a clash.
     public static let needsYou = ColorAsset.needsYou.color
     /// Done or working: a status.

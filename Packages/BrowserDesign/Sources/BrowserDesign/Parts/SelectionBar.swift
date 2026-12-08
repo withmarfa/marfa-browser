@@ -4,7 +4,7 @@ import SwiftUI
 public struct SelectionAction: Identifiable {
     /// The action's command.
     public var command: Command
-    /// Whether the action carries its word on a filled capsule.
+    /// Whether the action carries its word, on a grey rounded rectangle.
     ///
     /// At most one action in a bar does. A destructive action never does: it is its symbol alone.
     public var showsWord: Bool
@@ -78,7 +78,7 @@ public struct SelectionBar: View {
                     }
                 }
             }
-            BarRule()
+            BarRule(trailing: 0)
             BarButton(.close, .deselectAll, iconSize: IconSize.selectionClose, action: onDeselect)
         }
     }

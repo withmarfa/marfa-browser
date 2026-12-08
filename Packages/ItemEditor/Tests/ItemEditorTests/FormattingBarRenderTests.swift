@@ -16,12 +16,13 @@ import Testing
 /// Liquid Glass faithfully.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"] != nil))
 @MainActor struct FormattingBarRenderTests {
-    @Test(arguments: [ColorScheme.light, .dark])
-    func drawsTheBar(colorScheme: ColorScheme) throws {
+    @Test(arguments: [ColorScheme.light, .dark], InterfaceStyle.allCases)
+    func drawsTheBar(colorScheme: ColorScheme, style: InterfaceStyle) throws {
         let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = "FormattingBar-\(colorScheme == .dark ? "dark" : "light")"
+        let name = "FormattingBar-\(style.rawValue)-\(colorScheme == .dark ? "dark" : "light")"
         let view = Gallery()
+            .environment(\.interfaceStyle, style)
             .environment(\.colorScheme, colorScheme)
             .environment(\.locale, Locale(identifier: "en_GB"))
         let host = NSHostingView(rootView: view)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The bottom bar: one floating capsule, low on the page, whose controls follow what is shown.
 ///
-/// It is 44 high, with its controls 6 in from each end and 2 apart. Put ``BarButton``, ``BarWordButton`` and
+/// It is 40 high, with its controls 6 in from each end and 2 apart. Put ``BarButton``, ``BarWordButton`` and
 /// ``BarValue`` in it, with a ``BarGap`` between groups. A bar that can fold ends in a hairline and the control
 /// that folds it to its one control that matters, 32 high. Show a bar only when there is something to control, and
 /// place it with `bottomBar(_:)`, which keeps 16 clear at each side of the page and tucks a folded bar into the page's
@@ -20,6 +20,10 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
     private let content: Content
     private let narrow: Narrow
     private let folded: Folded
+    @FocusState private var focusedToggle: FoldToggle?
+
+    /// The control that folds the bar and the one that opens it again.
+    private enum FoldToggle { case fold, open }
 
     /// Creates a bar that can fold and has narrower forms.
     ///
@@ -29,7 +33,7 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
     ///   - showName: The name of the control that opens the folded bar: Show Controls unless the bar has its own.
     ///   - content: The bar's controls.
     ///   - narrow: The narrower forms of the controls, as separate views, the widest first.
-    ///   - folded: The one control that stays when the bar is folded, such as play with the time.
+    ///   - folded: The one control that stays when the bar is folded, such as play in its ring.
     public init(
         isFolded: Binding<Bool>, hideName: Text = Text(Words.hideControls), showName: Text = Text(Words.showControls),
         @ViewBuilder content: () -> Content, @ViewBuilder narrow: () -> Narrow, @ViewBuilder folded: () -> Folded
@@ -48,10 +52,11 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
                 HStack(spacing: 0) {
                     folded
                     BarButton(.chevronUp, name: showName, iconSize: IconSize.crumbChevron) {
-                        isFolded.wrappedValue = false
+                        toggle(isFolded, to: false)
                     }
+                    .focused($focusedToggle, equals: .open)
                 }
-                .padding(.horizontal, Spacing.step4)
+                .padding(.horizontal, Spacing.tight)
                 .frame(height: PartSize.bottomBarFolded)
                 .environment(\.barIsFolded, true)
                 .bar()
@@ -68,12 +73,24 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
         .layoutValue(key: BarIsFoldedKey.self, value: isFolded?.wrappedValue ?? false)
     }
 
+    /// Folds or opens the bar.
+    ///
+    /// When the person did it from the keyboard, focus moves to the control that undoes it, so it does not fall back
+    /// to the start of the window.
+    private func toggle(_ isFolded: Binding<Bool>, to folds: Bool) {
+        let hadFocus = focusedToggle != nil
+        isFolded.wrappedValue = folds
+        guard hadFocus else { return }
+        Task { @MainActor in focusedToggle = folds ? .open : .fold }
+    }
+
     private func controls(_ controls: some View) -> some View {
         HStack(spacing: Spacing.tight) {
             controls
             if let isFolded {
                 BarRule()
-                BarButton(.chevronDown, name: hideName, iconSize: IconSize.mark) { isFolded.wrappedValue = true }
+                BarButton(.chevronDown, name: hideName, iconSize: IconSize.mark) { toggle(isFolded, to: true) }
+                    .focused($focusedToggle, equals: .fold)
             }
         }
         .padding(.horizontal, Spacing.step6)
@@ -101,7 +118,7 @@ extension BottomBar where Narrow == EmptyView {
     ///   - hideName: The name of the control that folds the bar, for its tip: Hide Controls unless the bar has its own.
     ///   - showName: The name of the control that opens the folded bar: Show Controls unless the bar has its own.
     ///   - content: The bar's controls.
-    ///   - folded: The one control that stays when the bar is folded, such as play with the time.
+    ///   - folded: The one control that stays when the bar is folded, such as play in its ring.
     public init(
         isFolded: Binding<Bool>, hideName: Text = Text(Words.hideControls), showName: Text = Text(Words.showControls),
         @ViewBuilder content: () -> Content, @ViewBuilder folded: () -> Folded
@@ -139,7 +156,7 @@ public struct BarForm<Content: View>: View {
     }
 }
 
-/// The menu that holds the controls a narrow bottom bar gave up: an icon, 32 round, that opens the Mac's own menu.
+/// The menu that holds the controls a narrow bottom bar gave up: an icon, 28 round, that opens the Mac's own menu.
 ///
 /// Put a `Button` in it for each control that moved, named as its icon's tip. The system does not say when a menu is
 /// open, so the button has no open state.
@@ -159,8 +176,7 @@ public struct BarMore<Content: View>: View {
                 .contentShape(Circle())
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
-        .buttonBorderShape(.circle)
+        .buttonStyle(BarIconButtonStyle())
         .menuIndicator(.hidden)
         .foregroundStyle(DesignColor.text)
         .fixedSize()
@@ -236,7 +252,7 @@ public enum BarButtonRole: Sendable {
     case main
 }
 
-/// An icon alone in the bottom bar: bare, 32 round, with its name as its tip.
+/// An icon alone in the bottom bar: bare, 28 round, with its name as its tip.
 public struct BarButton: View {
     private let symbol: Symbol
     private let name: Text
@@ -286,7 +302,7 @@ public struct BarButton: View {
 
     /// Creates a button for a command, with its symbol, its name and its role.
     ///
-    /// A destructive command is its symbol bare and red, with no fill, even under the pointer.
+    /// A destructive command is its symbol in red, on a light red circle under the pointer.
     public init(
         _ command: Command, iconSize: CGFloat = IconSize.button, action: @escaping @MainActor () -> Void
     ) {
@@ -310,7 +326,7 @@ public struct BarButton: View {
     }
 }
 
-/// The one action on a bar that needs its word: an icon and the word on a filled capsule, 32 high.
+/// The one action on a bar that needs its word: an icon and the word on a rounded rectangle, 28 high.
 public struct BarWordButton: View {
     private let symbol: Symbol?
     private let name: Words
@@ -431,23 +447,28 @@ public struct BarMenuValue<Choices: View>: View {
 
 /// The space between two groups of controls in the bottom bar, with no line.
 public struct BarGap: View {
-    public init() {}
+    private let width: CGFloat
+
+    public init(width: CGFloat = Spacing.related) { self.width = width }
 
     public var body: some View {
-        Color.clear.frame(width: Spacing.related, height: Spacing.hairline)
+        Color.clear.frame(width: width, height: Spacing.hairline)
     }
 }
 
 /// The one hairline in a bottom bar, before the bar's own control at its end.
 public struct BarRule: View {
-    public init() {}
+    private let trailing: CGFloat
+
+    public init(trailing: CGFloat = Spacing.step6) { self.trailing = trailing }
 
     public var body: some View {
         Rectangle()
             .fill(DesignColor.line)
             .frame(width: Spacing.hairline)
             .padding(.vertical, Spacing.step12)
-            .padding(.horizontal, Spacing.step8)
+            .padding(.leading, Spacing.step6)
+            .padding(.trailing, trailing)
     }
 }
 
@@ -471,7 +492,8 @@ public struct BarReading: View {
 /// The look of an icon alone in the bottom bar.
 public struct BarIconButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.barIsFolded) private var isFolded
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let role: BarButtonRole
     private let isOn: Bool
 
@@ -482,26 +504,28 @@ public struct BarIconButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         let isDestructive = configuration.role == .destructive
-        let side = isFolded ? PartSize.smallControl : PartSize.bottomBarButton
+        let side = PartSize.bottomBarButton
         configuration.label
             .foregroundStyle(isDestructive ? DesignColor.destructive : DesignColor.text)
             .frame(width: side, height: side)
             .background(fill(isPressed: configuration.isPressed, isDestructive: isDestructive), in: Circle())
-            .padding(.horizontal, role == .main && !isFolded ? Spacing.tight : 0)
             .contentShape(Circle())
+            .onHover { hovered = $0 }
             .opacity(isEnabled ? 1 : 0.3)
+            .animation(Motion.fade(reduceMotion: reduceMotion), value: hovered)
     }
 
-    /// A destructive command is never filled, not even while it is pressed.
     private func fill(isPressed: Bool, isDestructive: Bool) -> Color {
-        if isDestructive { return .clear }
         if isOn || isPressed { return DesignColor.current }
-        return role == .main && !isFolded ? DesignColor.controlFill : .clear
+        if isEnabled && hovered { return isDestructive ? DesignColor.destructiveHover : DesignColor.hover }
+        return role == .main ? DesignColor.controlFill : .clear
     }
 }
 
 /// The look of the one action on a bottom bar that carries its word.
 public struct BarWordButtonStyle: ButtonStyle {
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     private let isOn: Bool
 
@@ -515,14 +539,23 @@ public struct BarWordButtonStyle: ButtonStyle {
             .padding(.leading, Spacing.related)
             .padding(.trailing, Spacing.step12)
             .frame(height: PartSize.bottomBarButton)
-            .background(isOn || configuration.isPressed ? DesignColor.current : DesignColor.controlFill, in: Capsule())
-            .contentShape(Capsule())
+            .background(
+                isOn || configuration.isPressed
+                    ? DesignColor.current
+                    : (hovered && isEnabled ? DesignColor.controlFillStrong : DesignColor.controlFill),
+                in: RoundedRectangle(cornerRadius: Radius.row)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Radius.row))
+            .onHover { hovered = $0 }
             .opacity(isEnabled ? 1 : 0.3)
+            .animation(Motion.fade(reduceMotion: reduceMotion), value: hovered)
     }
 }
 
 /// The look of a value in the bottom bar.
 public struct BarValueButtonStyle: ButtonStyle {
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.barIsFolded) private var isFolded
     private let isOn: Bool
@@ -545,10 +578,15 @@ public struct BarValueButtonStyle: ButtonStyle {
             .padding(.leading, opensMenu ? Spacing.related : Spacing.valueInset)
             .padding(.trailing, opensMenu ? Spacing.step8 : Spacing.valueInset)
             .frame(minWidth: isFolded || opensMenu ? 0 : 40)
-            .frame(height: isFolded ? PartSize.smallControl : PartSize.control)
-            .background(isOn || configuration.isPressed ? DesignColor.current : .clear, in: Capsule())
+            .frame(height: PartSize.bottomBarButton)
+            .background(
+                isOn || configuration.isPressed
+                    ? DesignColor.current : (hovered && isEnabled ? DesignColor.hover : .clear), in: Capsule()
+            )
+            .onHover { hovered = $0 }
             .contentShape(Capsule())
             .opacity(isEnabled ? 1 : 0.3)
+            .animation(Motion.fade(reduceMotion: reduceMotion), value: hovered)
     }
 }
 
@@ -568,7 +606,11 @@ struct BottomBarGallery: View {
                 BarValue(Text(verbatim: "1×"), .speed) {}
                 BarButton(.fullScreen, .enterFullScreen, iconSize: IconSize.glyph) {}.disabled(true)
             } folded: {
-                BarButton(.play, .play, role: .main, iconSize: IconSize.mark) {}
+                Button {
+                } label: {
+                    PlayRing(isPlaying: false, played: 0.38)
+                }
+                .buttonStyle(BarIconButtonStyle())
             }
             BottomBar(isFolded: $isFolded) {
                 BarButton(.chevronUp, .previousPage, iconSize: 12) {}.disabled(true)
@@ -585,8 +627,11 @@ struct BottomBarGallery: View {
                 BottomBar(isFolded: $foldedIsFolded) {
                     EmptyView()
                 } folded: {
-                    BarButton(.play, .play, role: .main, iconSize: IconSize.mark) {}
-                    BarReading(Text(verbatim: "1:54"))
+                    Button {
+                    } label: {
+                        PlayRing(isPlaying: false, played: 0.38)
+                    }
+                    .buttonStyle(BarIconButtonStyle())
                 }
                 BottomBar(isFolded: $foldedIsFolded) {
                     EmptyView()

@@ -63,8 +63,10 @@ public enum IconSize {
     public static let smallButton: CGFloat = 12
     /// An icon beside a pop-up's words and in a bottom bar button.
     public static let glyph: CGFloat = 13
-    /// Most of the formatting bar's icons: Highlight, Link, the lists and the blocks.
+    /// Bold and Italic in the formatting bar, and an action's icon in the actions panel.
     public static let formatting: CGFloat = 14
+    /// The rest of the formatting bar's icons: Strikethrough, Highlight, Code, Link, the lists and the blocks.
+    public static let formattingSymbol: CGFloat = 16
     /// The close cross in a notice and the play mark in a bottom bar.
     public static let mark: CGFloat = 10
     /// The close cross in the selection bar.
@@ -128,11 +130,11 @@ public enum PartSize {
     /// The window's bar, and an item's own bar.
     public static let bar: CGFloat = 48
     /// The bottom bar.
-    public static let bottomBar: CGFloat = 44
+    public static let bottomBar: CGFloat = 40
     /// The bottom bar, folded.
     public static let bottomBarFolded: CGFloat = 32
     /// A button in the bottom bar.
-    public static let bottomBarButton: CGFloat = 32
+    public static let bottomBarButton: CGFloat = 28
     /// A button, an icon button, the search field and a place on the bar.
     public static let control: CGFloat = 28
     /// A pop-up, a field in a row and a value in the bottom bar's group.
@@ -231,6 +233,12 @@ public enum PartSize {
     public static let waveFloor: CGFloat = 4
     /// The scrubber of a recording in the bottom bar.
     public static let scrubber: CGFloat = 300
+    /// A recording's waveform in the bottom bar, where it takes the scrubber's place.
+    public static let barWaveform = CGSize(width: 240, height: 18)
+    /// The ring that fills as a recording plays, around play in the folded bottom bar.
+    public static let playRing: CGFloat = 22
+    /// The line of that ring.
+    public static let playRingLine: CGFloat = 2
     /// A video's picture, width to height, until the file says its own.
     public static let videoRatio: CGFloat = 16.0 / 9.0
     /// A card's preview, width to height.

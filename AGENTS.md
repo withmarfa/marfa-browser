@@ -344,7 +344,7 @@ Writing section of Apple's Human Interface Guidelines.
   and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
   `ItemBar` (which shows the item's title once its page has scrolled the heading out of view: a page says so with
   `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with
-  `readsScrolledItemTitle(into:)`), `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, `CardMosaic` (a collection's card preview), the
+  `readsScrolledItemTitle(into:)`), `ItemHeading`, `Waveform` (with `WaveformScrubber`, the waveform that seeks in the audio player, and `PlayRing`, the folded player's play in its ring), `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, `CardMosaic` (a collection's card preview), the
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
   `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow`, `PlainTextArea` (a new item’s
   text, held byte for byte before the item exists), `ShortcutText`, a command’s keys as the Mac writes them,
