@@ -188,6 +188,22 @@ a dependency between two feature packages. When a package needs something from a
   from, until the person opens the copy or shows the item's text. A save queued before the copy follows it to the copy;
   when it lands on the item instead, the item holds that text, so saving goes on to the item and the notice says so.
 
+- **The title is typed in the page.** The page draws the item's heading (the title's field, the line under it and a
+  bookmark's link) above the text in its one scroll container, so the heading scrolls away with the text. The shell
+  gives the line and the link as words (`ItemHeadingLines`), and the app sends the heading's sizes and colors from the
+  design tokens (`EditorHeading`), so the page copies none by hand. `EditorSession` still holds the title and
+  registers it with `UnsavedText`: the page only tells it of each change, at once (`titleChanged`). The page keeps the
+  title byte for byte. A `<textarea>` gives a CR and a CRLF back as an LF, so the page takes only what the person
+  changed from the field and keeps the rest of the title as the item holds it (`applyEdit`), and it says nothing of a
+  title nobody changed. Text an input method is composing is not the title until it is committed. A change can still be
+  on its way to the session, so the session never sets the page's title over one: a flush asks the page for the title
+  first (`handOverTitle`), and a title changed elsewhere is offered (`offerTitle(_:replacing:)`), which the page takes
+  only while its field holds the title the session has. Only the first showing and Show the Item's Text set the title
+  outright. WebKit's substitutions are off for the title as for the text, and InkKit's act only on the text. While the
+  page loads, `ItemHeading` stands in for the heading in the same place, and `EditorHeadingPlaceTests` holds the two to
+  within a point. The page says when the title has scrolled out of view (`titleVisibility`), and the item's bar then
+  shows it. A new item's page gives the item's page the caret its title held at Add (`ItemHeadingLines.titleCaret`).
+
 The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
 in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install
 --frozen-lockfile && pnpm test && pnpm build` in `Page/` and commit the built file: CI builds it again and fails when the
@@ -287,7 +303,8 @@ Writing section of Apple's Human Interface Guidelines.
 
 `BrowserDesign` holds the design system, and a screen takes these from it:
 
-- **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
+- **Tokens:** `DesignColor` (color sets with light and dark values, and `PageWordColor` for the words of a part drawn
+  in a web page), `TextStyle` (ten styles; `caption`, 10 points, is only for a card's excerpt), `Spacing`, `RowHeight`,
   `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one
   duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day). Write no color and no number on a screen that a token covers. The accent is
   the system's tint, and `appAccent(_:)` sets the app's own.
@@ -301,10 +318,14 @@ Writing section of Apple's Human Interface Guidelines.
 - **Parts with no system equivalent:** `Desk`, `PageSheet` and `PageColumn` (the page on its desk), `PageContainer`
   (a page's column, scroll view and insets), the window's bar (`BarRow`, with `BarPlaces`, `BarPlaceMenu`,
   `BarSearchField`, `BarStatusButton` and `MarfaMarkButton`, and `BarSearchToggle` for the Native bar's search),
-  `BottomBar` (the formatting bar, the players and the selection bar are all built on it), `SelectionBar`, `ListRow`
+  `BottomBar` (the formatting bar, the players and the selection bar are all built on it; `bottomBar(_:)` puts an
+  open bar in the middle of its page's foot and tucks a folded one into the bottom trailing corner, clear of a panel
+  floated with `floatingPanel(isShown:_:)`), `SelectionBar`, `ListRow`
   and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
   and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
-  `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, `CardMosaic` (a collection's card preview), the
+  `ItemBar` (which shows the item's title once its page has scrolled the heading out of view: a page says so with
+  `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with
+  `readsScrolledItemTitle(into:)`), `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, `CardMosaic` (a collection's card preview), the
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
   `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow`, `PlainTextArea` (a new item’s
   text, held byte for byte before the item exists) and `ShortcutText`, a command’s keys as the Mac writes them.
@@ -329,8 +350,10 @@ Writing section of Apple's Human Interface Guidelines.
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
 `swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the
-editor's formatting bar at each width, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` of
-`Packages/ItemEditor` the same way. To draw the browser
+editor's formatting bar at each width, and an item's heading and text as the editor page draws them, at rest and
+scrolled, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` and `EditorHeadingRenderTests` of
+`Packages/ItemEditor` the same way. To draw every pane of the settings window, set `APP_SETTINGS_RENDER_DIR` and run
+the `SettingsRenderTests` of `Packages/AppSettings`; the system's sidebar list is not drawn off screen. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
 `BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. Set
 `BROWSER_TEXT_SIZE` (in points, 11 to 24) with either to draw at another interface text size. The pages are drawn

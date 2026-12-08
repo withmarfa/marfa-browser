@@ -25,9 +25,9 @@ public enum PageTop: Sendable, CaseIterable {
 /// or room for the floating bottom bar when the page shows one, so the last row can scroll clear of the bar. A `foot`,
 /// such as Home's status line, stays at the bottom of the sheet under the scroll view, in the same column.
 ///
-/// A page whose main part scrolls by itself, such as an item's text in its own web view, takes the form that does not
-/// scroll (``init(_:top:spacing:content:scrolling:)``): the column holds only what stays put at the top, such as the
-/// item's heading, and the part that scrolls fills the rest of the sheet from edge to edge.
+/// A page whose main part scrolls by itself, such as an item's heading and text in the editor's web view, takes the
+/// form that does not scroll (``init(_:top:spacing:content:scrolling:)``): the column holds only what stays put at the
+/// top, such as advice about the item, and the part that scrolls fills the rest of the sheet from edge to edge.
 ///
 /// A page that holds a message in place of its content, such as a list with no row, takes the form with a header and a
 /// message (``init(spacing:header:message:foot:)``): the header sits where it does on a full page, and the message, such
@@ -76,8 +76,9 @@ public struct PageContainer<Content: View, Foot: View>: View {
     ///   - width: The kind of page, which sets the column's greatest width.
     ///   - top: Where the page's first part sits under the sheet's top.
     ///   - spacing: The space between the parts in the column.
-    ///   - content: What stays put in the column at the top, such as an item's heading.
-    ///   - scrolling: The part that scrolls by itself, such as an item's text in its web view.
+    ///   - content: What stays put in the column at the top, such as advice about the item. With nothing in it and
+    ///     `top` flush, the part that scrolls starts at the sheet's top.
+    ///   - scrolling: The part that scrolls by itself, such as an item's heading and text in the editor's web view.
     public init(
         _ width: PageWidth, top: PageTop, spacing: CGFloat = 0, @ViewBuilder content: () -> Content,
         @ViewBuilder scrolling: () -> Foot
@@ -260,14 +261,16 @@ struct PageContainerGallery: View {
                 }
             }
             sheet {
-                PageContainer(.reading, top: .item) {
-                    ItemHeading(
-                        title: .constant("Lisbon in May: what we decided"), placeholder: "Title",
-                        line: Text(Words.edited("just now")))
+                PageContainer(.reading, top: .flush) {
+                    Advice(Text(verbatim: "A connector keeps this item, so it’s meant to be read only."))
+                        .padding(.top, PageTop.item.inset)
+                        .padding(.bottom, Spacing.step24)
                 } scrolling: {
                     ScrollView {
                         PageColumn(.reading) {
-                            Text(verbatim: "The text scrolls under the heading, which stays put. ")
+                            ItemHeading(
+                                Text(verbatim: "Lisbon in May: what we decided"), line: Text(Words.edited("just now")))
+                            Text(verbatim: "The heading and the text scroll under the advice, which stays put.")
                                 .textStyle(.reading)
                                 .padding(.vertical, Spacing.step24)
                         }
