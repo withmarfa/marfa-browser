@@ -245,8 +245,12 @@ struct AnywherePanelTests {
         #expect(rig.host.closes.isEmpty)
     }
 
-    @Test func closingKeepsNothingTyped() async throws {
+    /// The app closes the panel without the person, such as when another Marfa opens, so what was typed is reported
+    /// with its text, as when a window's Quick Add goes, and never added.
+    @Test func closingWithWordsTypedReportsThem() async throws {
         let rig = PanelRig()
+        let unsaved = rig.rig.model.services.unsavedText
+        let told = ToldReports(unsaved)
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.shell.quickAdd)
         quick.appear()
@@ -254,8 +258,26 @@ struct AnywherePanelTests {
         rig.panel.close()
         #expect(!rig.host.isUp)
         #expect(rig.shell.quickAdd == nil)
-        #expect(rig.rig.model.services.unsavedText.count == 0)
+        try await reach { !told.reports.isEmpty }
+        #expect(told.reports.map(\.text) == ["Half a thought"])
+        #expect(told.reports.first?.failures.map(\.reason) == [Words.quickAddNotAdded])
+        #expect(unsaved.count == 1)
         #expect(rig.rig.backend.made.isEmpty)
+    }
+
+    @Test func closingWithNothingTypedReportsNothing() async throws {
+        let rig = PanelRig()
+        let unsaved = rig.rig.model.services.unsavedText
+        let told = ToldReports(unsaved)
+        await rig.panel.showQuickAdd()
+        let quick = try #require(rig.shell.quickAdd)
+        quick.appear()
+        rig.panel.close()
+        #expect(!rig.host.isUp)
+        #expect(rig.shell.quickAdd == nil)
+        await Task.yield()
+        #expect(told.reports.isEmpty)
+        #expect(unsaved.count == 0)
     }
 
     @Test func aPanelServesOnlyItsOwnMarfa() {

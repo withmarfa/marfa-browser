@@ -11,7 +11,7 @@ extension AppRoot {
         shortcuts.activateAnywhere()
     }
 
-    /// Takes the panel over another app down, keeping nothing, as the Marfa it works on closes.
+    /// Takes the panel over another app down as the Marfa it works on closes; Quick Add's text is reported, not added.
     func closeAnywherePanel() {
         anywherePanel?.close()
         anywherePanel = nil

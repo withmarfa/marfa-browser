@@ -114,9 +114,19 @@ public final class AnywherePanel {
         present()
     }
 
-    /// Takes the panel down with its part, as Esc does, keeping nothing.
+    /// Takes the panel down with its part, as the app does when the Marfa it works on closes or changes.
+    ///
+    /// Quick Add holding words, or adding, lets go as when a window's Quick Add goes: an Add under way finishes, and
+    /// what was typed is reported with its text, never added. An empty Quick Add closes keeping nothing.
     public func close() {
-        shell.quickAdd?.cancel()
+        if let quickAdd = shell.quickAdd {
+            if quickAdd.holdsWords || quickAdd.isAdding {
+                quickAdd.disappear()
+                shell.dropQuickAdd()
+            } else {
+                quickAdd.cancel()
+            }
+        }
         shell.palette.hide(fading: false)
         contentEnded()
     }

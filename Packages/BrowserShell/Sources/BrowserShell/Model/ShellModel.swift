@@ -119,6 +119,12 @@ public final class ShellModel {
     var newItemLeave: NewItemLeave?
     /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
     @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
+
+    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
+    func dropQuickAdd() {
+        quickAddFadesOut = false
+        quickAdd = nil
+    }
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.
