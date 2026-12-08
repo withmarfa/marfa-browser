@@ -599,7 +599,7 @@ struct LivePropertyTests {
 struct LiveBinTests {
     /// Deleting for good the Bin items the list showed, at the versions shown, leaves an item binned later.
     ///
-    /// It names only the notes it made, never the rest of the Bin. Put Back restores an item the copy does not hold.
+    /// It names only the notes it made, never the rest of the Bin. Restore puts back an item the copy does not hold.
     /// The notes it makes are deleted for good, even when a step fails.
     @Test func emptyingTheBinDeletesWhatWasShownAndAnItemBinnedLaterStays() async throws {
         let live = try #require(Live())
@@ -648,7 +648,7 @@ struct LiveBinTests {
             for item in shown { #expect(try await live.serverItem(item.id) == nil) }
             #expect(try await live.serverItem(late)?.state == .trashed, "An item binned after the list was read stays.")
 
-            // Put Back, from a copy that does not hold the item, queues a restore by id that reaches the Marfa.
+            // Restore, from a copy that does not hold the item, queues a restore by id that reaches the Marfa.
             #expect(try await copy.items.get(late) == nil)
             #expect(await backend.apply(.restore, to: [late]).isComplete)
             _ = await keeper.sendNow()

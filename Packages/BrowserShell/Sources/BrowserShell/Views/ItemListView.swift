@@ -196,7 +196,8 @@ struct RowColumns {
         case .source: ColumnWidth.source
         case .tier: ColumnWidth.tier
         case .count: ColumnWidth.count
-        case .deleted, .expires: ColumnWidth.date
+        case .deleted: ColumnWidth.source
+        case .expires: ColumnWidth.date
         case .time: ColumnWidth.time
         }
     }
@@ -288,7 +289,7 @@ private struct RowSlot: View {
     var body: some View {
         VStack(spacing: 0) {
             if let group = model.dayGroup(startingAt: index, in: listing) {
-                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0 && !columns.showsLabels)
+                GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0)
             }
             if let row = listing.row(at: index) {
                 ItemRowView(model: model, row: row, index: index, columns: columns)

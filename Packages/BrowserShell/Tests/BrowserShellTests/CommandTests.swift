@@ -27,6 +27,13 @@ struct CommandTests {
         #expect(bindings.shortcut(for: .goBin) == BrowserCommand.goBin.defaultShortcut)
     }
 
+    @Test func theBinCommandsUseTheDesignsWordsAndKeepTheirKeys() {
+        #expect(BrowserCommand.moveToBin.title == "Move to Bin")
+        #expect(BrowserCommand.putBack.title == "Restore")
+        #expect(BrowserCommand.moveToBin.defaultShortcut == CommandShortcut("\u{7F}"))
+        #expect(BrowserCommand.putBack.defaultShortcut == CommandShortcut("\u{7F}", [.command, .option]))
+    }
+
     @Test func aDeleteShortcutIsLiveOnlyWhileTheListHasFocus() {
         let bindings = ShortcutBindings()
         #expect(bindings.shortcut(for: .moveToBin, listHasFocus: true) == BrowserCommand.moveToBin.defaultShortcut)

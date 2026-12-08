@@ -234,7 +234,7 @@ enum Words {
         switch kind {
         case .emptyBin: String(localized: "Empty Bin", bundle: .module)
         case .purge: String(localized: "Delete", bundle: .module)
-        case .moveToBin: String(localized: "Delete", bundle: .module)
+        case .moveToBin: DesignWords.moveToBin.string
         case .deleteView: String(localized: "Delete View", bundle: .module)
         case .deleteCollection: String(localized: "Delete Collection", bundle: .module)
         }
@@ -247,7 +247,7 @@ enum Words {
             [
                 collectionTakes(confirmation.preview, names: names),
                 refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Put Back brings back all of it.", bundle: .module),
+                String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
             [
@@ -265,7 +265,7 @@ enum Words {
         case .moveToBin:
             [
                 deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Put Back brings back all of it.", bundle: .module),
+                String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
     }

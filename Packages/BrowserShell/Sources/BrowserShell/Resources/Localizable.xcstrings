@@ -1959,13 +1959,13 @@
         }
       }
     },
-    "Put Back brings back all of it." : {
+    "Restore brings back all of it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Put Back brings back all of it."
+            "value" : "Restore brings back all of it."
           }
         }
       }

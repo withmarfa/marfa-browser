@@ -36,6 +36,7 @@ struct DeleteTests {
 
         let asked = try #require(rig.model.confirmation)
         #expect(asked.kind == .moveToBin)
+        #expect(Words.confirmButton(asked.kind) == "Move to Bin")
         #expect(asked.preview?.othersCount == 3)
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
