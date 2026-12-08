@@ -192,8 +192,7 @@ struct NewItemTests {
         #expect(rig.backend.made.count == 1)
     }
 
-    /// The title's field says where its caret was as Add locks it (`ItemHeading`'s `onLock`), and the item's page puts
-    /// the caret back there in its own title.
+    /// The title's field says where its caret was as Add locks it, and the item's page puts the caret back there.
     @Test func addingFromTheTitleHandsItsCaretToTheItemsPage() async throws {
         let rig = await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
         let page = try await open(rig, type: "core.note")

@@ -75,9 +75,10 @@ final class NewItemModel: Identifiable {
     /// The item once it is made.
     private(set) var made: MadeItem?
     private(set) var keyboard: KeyboardRequest?
-    /// Where the caret was in the title when Add locked the page, as a range of the title's UTF-16 text, or `nil` when
-    /// the title did not have the keyboard. The item's page puts the caret back there, so adding an item from its
-    /// title leaves the person where they were.
+    /// Where the caret was in the title when Add locked the page, as a range of the title's UTF-16 text.
+    ///
+    /// It is `nil` when the title did not have the keyboard. The item's page puts the caret back there, so adding an
+    /// item from its title leaves the person where they were.
     var titleCaret: Range<Int>?
 
     /// The draft with nothing the person typed or chose: what is there is where the page started.
