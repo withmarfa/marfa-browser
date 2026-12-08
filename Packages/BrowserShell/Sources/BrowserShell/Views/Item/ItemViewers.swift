@@ -381,6 +381,16 @@ struct WebPageViewer: View {
     }
 
     private static func makePage(for url: URL, webPictures: Bool) async -> WebPage? {
+        let settings = await Self.configuration(for: url, webPictures: webPictures)
+        guard !Task.isCancelled else { return nil }
+        let made = WebPage(configuration: settings, navigationDecider: SavedPageNavigation(file: url))
+        _ = made.load(URLRequest(url: url))
+        return made
+    }
+
+    /// The configuration a saved page's `WebPage` is made with: no scripts, no stored website data, and only the loads
+    /// `rules(for:webPictures:)` allows, or no loads beyond the page itself when the rules cannot be compiled.
+    static func configuration(for url: URL, webPictures: Bool) async -> WebPage.Configuration {
         var configuration = WebPage.Configuration()
         configuration.defaultNavigationPreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
@@ -395,10 +405,7 @@ struct WebPageViewer: View {
         } else {
             configuration.loadsSubresources = false
         }
-        guard !Task.isCancelled else { return nil }
-        let made = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: url))
-        _ = made.load(URLRequest(url: url))
-        return made
+        return configuration
     }
 
     /// Reads whether the loaded page shows pictures from websites, from the app's own script world, since the page's

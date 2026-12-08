@@ -316,7 +316,7 @@ Writing section of Apple's Human Interface Guidelines.
 - **What Settings sets:** the `windowTint`, `interfaceStyle`, `windowBar`, `typeIconStyle`, `menuIcons`,
   `interfaceTextSize` and `appAccent` environment values. `TextStyle` follows `interfaceTextSize` in proportion to its
   13-point base (`textStyle(_:)` reads it), and so does a height or width that holds text: give such a token through
-  `scaledFrame(height:)`, `scaledFrame(minHeight:)` or `scaledFrame(width:)`, never `frame`. An item's own text and
+  `scaledFrame` (`height:`, `minHeight:`, `maxHeight:`, `width:` or `minWidth:`), never `frame`. An item's own text and
   title keep their own sizes. The app's own menus take their items through `menuItemIcons()`, which shows each
   command's symbol or draws the items as the Mac does (no symbol for a `Label` on macOS 27).
 - **The window's bar** is one of two, as Settings > Appearance > Toolbar says (`WindowBar`). The Standard bar is the

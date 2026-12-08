@@ -214,13 +214,8 @@ func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
         <img id=web src="\(site)/a.png"><img id=own src="own.png"><iframe src="\(site)/frame"></iframe>
         """
     try Data(html.utf8).write(to: file)
-    var configuration = WebPage.Configuration()
-    configuration.defaultNavigationPreferences.allowsContentJavaScript = false
-    configuration.websiteDataStore = .nonPersistent()
-    let store = try #require(WKContentRuleListStore(url: folder.appending(path: "Rules")))
-    let rules = try await store.compileContentRuleList(
-        forIdentifier: "saved-page", encodedContentRuleList: WebPageViewer.rules(for: file, webPictures: webPictures))
-    configuration.userContentController.add(try #require(rules))
+    let configuration = await WebPageViewer.configuration(for: file, webPictures: webPictures)
+    #expect(!configuration.defaultNavigationPreferences.allowsContentJavaScript, "A saved page's scripts never run.")
     let page = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: file))
     for try await _ in page.load(URLRequest(url: file)) {}
     func width(_ id: String) async throws -> Int? {
