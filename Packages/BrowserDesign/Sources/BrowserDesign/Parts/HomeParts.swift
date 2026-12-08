@@ -307,18 +307,12 @@ public struct EmptyMarfa: View {
             if let detail {
                 detail.textStyle(.body).foregroundStyle(DesignColor.textSecondary)
             }
-            VStack(spacing: 0) {
+            SurfaceGroup {
                 ForEach(ways.indices, id: \.self) { index in
-                    if index > 0 { Divider() }
                     WayRow(way: ways[index])
                 }
             }
             .frame(width: PartSize.ways)
-            .clipShape(.rect(cornerRadius: Radius.surface))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.surface)
-                    .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
-            }
             .padding(.top, Spacing.step24 - Spacing.step6)
             Color.clear.frame(height: PartSize.waysLift)
             Spacer(minLength: 0)

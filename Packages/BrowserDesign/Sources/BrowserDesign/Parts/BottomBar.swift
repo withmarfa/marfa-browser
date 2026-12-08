@@ -14,6 +14,8 @@ import SwiftUI
 /// The bar is solid or Liquid Glass, as the `interfaceStyle` environment value says.
 public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
     private let isFolded: Binding<Bool>?
+    private let hideName: Text
+    private let showName: Text
     private let content: Content
     private let narrow: Narrow
     private let folded: Folded
@@ -22,14 +24,18 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
     ///
     /// - Parameters:
     ///   - isFolded: Whether the bar is folded.
+    ///   - hideName: The name of the control that folds the bar, for its tip: Hide Controls unless the bar has its own.
+    ///   - showName: The name of the control that opens the folded bar: Show Controls unless the bar has its own.
     ///   - content: The bar's controls.
     ///   - narrow: The narrower forms of the controls, as separate views, the widest first.
     ///   - folded: The one control that stays when the bar is folded, such as play with the time.
     public init(
-        isFolded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder narrow: () -> Narrow,
-        @ViewBuilder folded: () -> Folded
+        isFolded: Binding<Bool>, hideName: Text = Text(Words.hideControls), showName: Text = Text(Words.showControls),
+        @ViewBuilder content: () -> Content, @ViewBuilder narrow: () -> Narrow, @ViewBuilder folded: () -> Folded
     ) {
         self.isFolded = isFolded
+        self.hideName = hideName
+        self.showName = showName
         self.content = content()
         self.narrow = narrow()
         self.folded = folded()
@@ -40,7 +46,7 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
             if let isFolded, isFolded.wrappedValue {
                 HStack(spacing: 0) {
                     folded
-                    BarButton(.chevronUp, .showControls, iconSize: IconSize.crumbChevron) {
+                    BarButton(.chevronUp, name: showName, iconSize: IconSize.crumbChevron) {
                         isFolded.wrappedValue = false
                     }
                 }
@@ -64,7 +70,7 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
             controls
             if let isFolded {
                 BarRule()
-                BarButton(.chevronDown, .hideControls, iconSize: IconSize.mark) { isFolded.wrappedValue = true }
+                BarButton(.chevronDown, name: hideName, iconSize: IconSize.mark) { isFolded.wrappedValue = true }
             }
         }
         .padding(.horizontal, Spacing.step6)
@@ -89,12 +95,17 @@ extension BottomBar where Narrow == EmptyView {
     ///
     /// - Parameters:
     ///   - isFolded: Whether the bar is folded.
+    ///   - hideName: The name of the control that folds the bar, for its tip: Hide Controls unless the bar has its own.
+    ///   - showName: The name of the control that opens the folded bar: Show Controls unless the bar has its own.
     ///   - content: The bar's controls.
     ///   - folded: The one control that stays when the bar is folded, such as play with the time.
     public init(
-        isFolded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder folded: () -> Folded
+        isFolded: Binding<Bool>, hideName: Text = Text(Words.hideControls), showName: Text = Text(Words.showControls),
+        @ViewBuilder content: () -> Content, @ViewBuilder folded: () -> Folded
     ) {
-        self.init(isFolded: isFolded, content: content, narrow: { EmptyView() }, folded: folded)
+        self.init(
+            isFolded: isFolded, hideName: hideName, showName: showName, content: content, narrow: { EmptyView() },
+            folded: folded)
     }
 }
 
@@ -102,6 +113,8 @@ extension BottomBar where Narrow == EmptyView, Folded == EmptyView {
     /// Creates a bar that does not fold, such as the selection bar.
     public init(@ViewBuilder content: () -> Content) {
         self.isFolded = nil
+        self.hideName = Text(Words.hideControls)
+        self.showName = Text(Words.showControls)
         self.content = content()
         self.narrow = EmptyView()
         self.folded = EmptyView()
@@ -179,7 +192,7 @@ public enum BarButtonRole: Sendable {
 /// An icon alone in the bottom bar: bare, 32 round, with its name as its tip.
 public struct BarButton: View {
     private let symbol: Symbol
-    private let name: Words
+    private let name: Text
     private let role: BarButtonRole
     private let isDestructive: Bool
     private let isOn: Bool
@@ -196,8 +209,24 @@ public struct BarButton: View {
     ///   - iconSize: The design's icon size.
     ///   - action: What the button does.
     public init(
-        _ symbol: Symbol, _ name: Words, role: BarButtonRole = .plain, isOn: Bool = false, iconSize: CGFloat = 15,
-        action: @escaping @MainActor () -> Void
+        _ symbol: Symbol, _ name: Words, role: BarButtonRole = .plain, isOn: Bool = false,
+        iconSize: CGFloat = IconSize.button, action: @escaping @MainActor () -> Void
+    ) {
+        self.init(symbol, name: Text(name), role: role, isOn: isOn, iconSize: iconSize, action: action)
+    }
+
+    /// Creates a button named in a package's own words, such as the formatting bar's.
+    ///
+    /// - Parameters:
+    ///   - symbol: The button's icon.
+    ///   - name: The button's name, for its tip and for assistive apps.
+    ///   - role: What the button is for.
+    ///   - isOn: Whether the button is switched on, such as Bold in bold text.
+    ///   - iconSize: The design's icon size.
+    ///   - action: What the button does.
+    public init(
+        _ symbol: Symbol, name: Text, role: BarButtonRole = .plain, isOn: Bool = false,
+        iconSize: CGFloat = IconSize.button, action: @escaping @MainActor () -> Void
     ) {
         self.symbol = symbol
         self.name = name
@@ -212,10 +241,10 @@ public struct BarButton: View {
     ///
     /// A destructive command is its symbol bare and red, with no fill, even under the pointer.
     public init(
-        _ command: Command, iconSize: CGFloat = 15, action: @escaping @MainActor () -> Void
+        _ command: Command, iconSize: CGFloat = IconSize.button, action: @escaping @MainActor () -> Void
     ) {
         self.symbol = command.symbol
-        self.name = command.words
+        self.name = Text(command.words)
         self.role = .plain
         self.isDestructive = command.isDestructive
         self.isOn = false
@@ -228,8 +257,8 @@ public struct BarButton: View {
             SymbolIcon(symbol, size: iconSize)
         }
         .buttonStyle(BarIconButtonStyle(role: role, isOn: isOn))
-        .help(Text(name))
-        .accessibilityLabel(Text(name))
+        .help(name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -292,6 +321,58 @@ public struct BarValue: View {
         }
         .buttonStyle(BarValueButtonStyle(isOn: isOn))
         .accessibilityLabel(Text(name))
+        .accessibilityValue(value)
+    }
+}
+
+/// A value in the bottom bar that opens the Mac's menu of its choices, such as the paragraph's style: the value, then
+/// up and down chevrons in the quiet gray.
+///
+/// Put a `Toggle` in it for each choice, on for the one chosen, so the menu ticks it. The system does not say when a
+/// menu is open, so the value has no open state.
+///
+/// Given every value it can show, it is as wide as the widest of them, so the bar does not move as the value changes.
+public struct BarMenuValue<Choices: View>: View {
+    private let value: Text
+    private let values: [Text]
+    private let name: Text
+    private let choices: Choices
+
+    /// Creates a value.
+    ///
+    /// - Parameters:
+    ///   - value: What the value shows, such as Body.
+    ///   - values: Every value it can show, such as each style's name, which set its width.
+    ///   - name: What the value is, for its tip and for assistive apps.
+    ///   - choices: The menu's choices.
+    public init(_ value: Text, values: [Text] = [], name: Text, @ViewBuilder choices: () -> Choices) {
+        self.value = value
+        self.values = values
+        self.name = name
+        self.choices = choices()
+    }
+
+    public var body: some View {
+        Menu {
+            choices
+        } label: {
+            HStack(spacing: Spacing.step6) {
+                ZStack(alignment: .leading) {
+                    ForEach(values.indices, id: \.self) { index in
+                        values[index].hidden()
+                    }
+                    value
+                }
+                SymbolIcon(.chevronUpDown, size: IconSize.crumbChevron)
+                    .foregroundStyle(DesignColor.textSecondary)
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(BarValueButtonStyle(opensMenu: true))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(name)
+        .accessibilityLabel(name)
         .accessibilityValue(value)
     }
 }
@@ -393,16 +474,25 @@ public struct BarValueButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.barIsFolded) private var isFolded
     private let isOn: Bool
+    private let opensMenu: Bool
 
-    public init(isOn: Bool = false) {
+    /// Creates the look.
+    ///
+    /// - Parameters:
+    ///   - isOn: Whether the value's menu is open.
+    ///   - opensMenu: Whether the value carries the chevrons of a menu, as ``BarMenuValue`` does, which sets it 10 in
+    ///     at the left and 8 at the right, as wide as its words.
+    public init(isOn: Bool = false, opensMenu: Bool = false) {
         self.isOn = isOn
+        self.opensMenu = opensMenu
     }
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .monospacedDigit()
-            .padding(.horizontal, Spacing.valueInset)
-            .frame(minWidth: isFolded ? 0 : 40)
+            .padding(.leading, opensMenu ? Spacing.related : Spacing.valueInset)
+            .padding(.trailing, opensMenu ? Spacing.step8 : Spacing.valueInset)
+            .frame(minWidth: isFolded || opensMenu ? 0 : 40)
             .frame(height: isFolded ? PartSize.smallControl : PartSize.control)
             .background(isOn || configuration.isPressed ? DesignColor.current : .clear, in: Capsule())
             .contentShape(Capsule())
@@ -417,20 +507,6 @@ struct BottomBarGallery: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step24) {
-            BottomBar(isFolded: $isFolded) {
-                BarValue(Text(Words.styleBody), .paragraphStyle) {}
-                BarGap()
-                BarButton(.bold, .bold, isOn: true, iconSize: IconSize.glyph) {}
-                BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
-                BarButton(.strikethrough, .strikethrough) {}
-                BarButton(.link, .link) {}
-                BarGap()
-                BarButton(.list, .bulletedList) {}
-                BarButton(.numberedList, .numberedList) {}
-                BarButton(.checklist, .checklist) {}
-            } folded: {
-                BarButton(.textSize, .formatting, iconSize: 12) {}
-            }
             BottomBar(isFolded: $isFolded) {
                 BarButton(.skipBack, .skipBack) {}
                 BarButton(.play, .play, role: .main, iconSize: IconSize.glyph) {}
@@ -453,11 +529,6 @@ struct BottomBarGallery: View {
             } folded: {
                 BarValue(Text(Words.page(1, of: 3)), .page) {}
             }
-            VStack(alignment: .leading, spacing: Spacing.step16) {
-                ForEach([560, 460, 380], id: \.self) { width in
-                    NarrowFormattingBar(width: CGFloat(width))
-                }
-            }
             HStack(spacing: Spacing.step16) {
                 BottomBar(isFolded: $foldedIsFolded) {
                     EmptyView()
@@ -475,70 +546,10 @@ struct BottomBarGallery: View {
                 } folded: {
                     BarValue(Text(Words.fit), .zoom) {}
                 }
-                BottomBar(isFolded: $foldedIsFolded) {
-                    EmptyView()
-                } folded: {
-                    BarButton(.textSize, .formatting, iconSize: 12) {}
-                }
             }
         }
         .padding(Spacing.step32)
         .background(DesignColor.sheet)
-    }
-}
-
-/// The formatting bar in a page too narrow for all of it, which gives its last groups to More.
-struct NarrowFormattingBar: View {
-    @State private var isFolded = false
-    let width: CGFloat
-
-    var body: some View {
-        BottomBar(isFolded: $isFolded) {
-            BarValue(Text(Words.styleBody), .paragraphStyle) {}
-            BarGap()
-            BarButton(.bold, .bold, iconSize: IconSize.glyph) {}
-            BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
-            BarButton(.strikethrough, .strikethrough) {}
-            BarButton(.link, .link) {}
-            BarGap()
-            BarButton(.list, .bulletedList) {}
-            BarButton(.numberedList, .numberedList) {}
-            BarButton(.checklist, .checklist) {}
-        } narrow: {
-            BarForm {
-                BarValue(Text(Words.styleBody), .paragraphStyle) {}
-                BarGap()
-                BarButton(.bold, .bold, iconSize: IconSize.glyph) {}
-                BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
-                BarButton(.strikethrough, .strikethrough) {}
-                BarButton(.link, .link) {}
-                BarGap()
-                BarMore {
-                    Button(Words.bulletedList.string, action: nothing)
-                    Button(Words.numberedList.string, action: nothing)
-                    Button(Words.checklist.string, action: nothing)
-                }
-            }
-            BarForm {
-                BarValue(Text(Words.styleBody), .paragraphStyle) {}
-                BarGap()
-                BarButton(.bold, .bold, iconSize: IconSize.glyph) {}
-                BarButton(.italic, .italic, iconSize: IconSize.glyph) {}
-                BarButton(.link, .link) {}
-                BarGap()
-                BarMore {
-                    Button(Words.strikethrough.string, action: nothing)
-                    Button(Words.bulletedList.string, action: nothing)
-                    Button(Words.numberedList.string, action: nothing)
-                    Button(Words.checklist.string, action: nothing)
-                }
-            }
-        } folded: {
-            BarButton(.textSize, .formatting, iconSize: 12) {}
-        }
-        .padding(.horizontal, Spacing.step16)
-        .frame(width: width, alignment: .leading)
-        .border(DesignColor.line)
     }
 }
 

@@ -57,6 +57,8 @@ public enum IconSize {
     public static let smallButton: CGFloat = 12
     /// An icon beside a pop-up's words and in a bottom bar button.
     public static let glyph: CGFloat = 13
+    /// Most of the formatting bar's icons: Highlight, Link, the lists and the blocks.
+    public static let formatting: CGFloat = 14
     /// The close cross in a notice and the play mark in a bottom bar.
     public static let mark: CGFloat = 10
     /// The close cross in the selection bar.
@@ -161,9 +163,11 @@ public enum PartSize {
     public static let sectionList: CGFloat = 216
     /// How far the bottom bar sits above its page's foot.
     public static let bottomBarLift: CGFloat = 28
+    /// The room a page keeps clear at its foot for the bottom bar: the bar, its lift and 12 above it.
+    public static let bottomBarRoom: CGFloat = bottomBar + bottomBarLift + Spacing.step12
     /// The least width of a text button at a row's end and in a dialog's foot.
     public static let textButtonMinimum: CGFloat = 80
-    /// A notice on Home, at least.
+    /// A notice, at least: on Home, or floating over a page.
     public static let notice: CGFloat = 38
     /// The row of type tabs above a list.
     public static let tabRow: CGFloat = 52

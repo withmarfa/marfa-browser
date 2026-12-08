@@ -34,6 +34,8 @@ import Testing
             ("PageTitle", AnyView(PageTitleGallery())), ("StatusPopover", AnyView(StatusPopoverGallery())),
             ("FilterEditor", AnyView(FilterEditorGallery())), ("ListRow", AnyView(ListRowGallery())),
             ("Waveform", AnyView(WaveformGallery())), ("HomeParts", AnyView(HomePartsGallery())),
+            ("SurfaceGroup", AnyView(SurfaceGroupGallery())), ("FloatingNotice", AnyView(FloatingNoticeGallery())),
+            ("PageContainer", AnyView(PageContainerGallery())), ("ItemHeading", AnyView(ItemHeadingGallery())),
         ]
         for (part, gallery) in galleries {
             try write(
@@ -94,15 +96,9 @@ struct GlassPartsGallery: View {
                         .padding(.vertical, Spacing.step6)
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: Spacing.step8) {
-                    SymbolIcon(.check)
-                    Text(verbatim: "Moved 3 items to the bin").textStyle(.body)
-                    Spacer(minLength: 0)
-                    Text(verbatim: "Undo").textStyle(.body)
-                }
-                .padding(.horizontal, Spacing.statusInset)
-                .padding(.vertical, Spacing.step8)
-                .floatingSurface(in: .rect(cornerRadius: Radius.float), shadow: .float)
+                FloatingNotice(
+                    Text(verbatim: "Moved 3 items to the bin"), tone: .done,
+                    actions: [.init(Text(verbatim: "Undo")) {}], onDismiss: {})
                 SelectionBar(
                     count: 3,
                     actions: [

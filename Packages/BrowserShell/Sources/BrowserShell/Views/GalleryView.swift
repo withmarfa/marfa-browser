@@ -20,17 +20,14 @@ struct GalleryView<Header: View>: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                PageColumn {
-                    header
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(0..<lineCount, id: \.self) { line in
-                            GalleryLine(model: model, listing: listing, line: line, columns: columns)
-                                .id(line)
-                        }
+            PageContainer {
+                header
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(0..<lineCount, id: \.self) { line in
+                        GalleryLine(model: model, listing: listing, line: line, columns: columns)
+                            .id(line)
                     }
                 }
-                .padding(.bottom, Spacing.step48)
             }
             .focusable()
             .focused($focused)

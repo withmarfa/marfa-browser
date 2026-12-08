@@ -487,8 +487,12 @@ public struct Tags: View {
 }
 
 /// Lays its views out in lines, left to right, starting a new line when the next one does not fit.
+///
+/// Each line sits at the leading or trailing edge, as `alignment` says. A view wider than the width given is offered
+/// that width, so it never reaches past the layout.
 struct FlowLayout: Layout {
     var spacing: CGFloat
+    var alignment: HorizontalAlignment = .leading
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(width: proposal.width ?? .infinity, subviews: subviews).size
@@ -496,30 +500,43 @@ struct FlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let arrangement = arrange(width: bounds.width, subviews: subviews)
-        for (subview, origin) in zip(subviews, arrangement.origins) {
-            subview.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+        for (index, subview) in subviews.enumerated() {
+            let frame = arrangement.frames[index]
+            let slack = alignment == .trailing ? bounds.width - arrangement.lineWidths[arrangement.lines[index]] : 0
+            subview.place(
+                at: CGPoint(x: bounds.minX + slack + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size))
         }
     }
 
-    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint]) {
-        var origins: [CGPoint] = []
+    private func arrange(
+        width: CGFloat, subviews: Subviews
+    ) -> (size: CGSize, frames: [CGRect], lines: [Int], lineWidths: [CGFloat]) {
+        var frames: [CGRect] = []
+        var lines: [Int] = []
+        var lineWidths: [CGFloat] = [0]
         var x: CGFloat = 0
         var y: CGFloat = 0
         var lineHeight: CGFloat = 0
-        var widest: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            var size = subview.sizeThatFits(.unspecified)
+            if size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
             if x > 0, x + size.width > width {
                 x = 0
                 y += lineHeight + spacing
                 lineHeight = 0
+                lineWidths.append(0)
             }
-            origins.append(CGPoint(x: x, y: y))
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            lines.append(lineWidths.count - 1)
+            lineWidths[lineWidths.count - 1] = x + size.width
             x += size.width + spacing
             lineHeight = max(lineHeight, size.height)
-            widest = max(widest, x - spacing)
         }
-        return (CGSize(width: widest, height: y + lineHeight), origins)
+        let widest = lineWidths.max() ?? 0
+        return (CGSize(width: widest, height: y + lineHeight), frames, lines, lineWidths)
     }
 }
 

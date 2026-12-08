@@ -3,10 +3,9 @@ import SwiftUI
 /// An item in a list: its type's icon, its name, then its columns at fixed widths.
 ///
 /// The row is 36 high, 12 in at each side, with its parts 10 apart and corners of 8. The name takes the room the columns
-/// leave, on one line, cut with an ellipsis. The row's state is a fill: the hover fill under the pointer, the accent tint
-/// when selected (the current fill instead while the list does not have the keyboard in the key window), and the
-/// current fill for the open item. The row draws only: the list it is in clicks, selects and opens
-/// it. A row inside another (a collection's, or what went to the bin with an item) is drawn `level` steps in.
+/// leave, on one line, cut with an ellipsis. The row's state is the one row fill (``RowHighlight``), as a row that opens
+/// draws it. The row draws only: the list it is in clicks, selects and opens it. A row inside another (a collection's,
+/// or what went to the bin with an item) is drawn `level` steps in.
 public struct ListRow<Lead: View, Name: View, Columns: View>: View {
     @State private var isHovered = false
     private let highlight: RowHighlight
@@ -48,17 +47,8 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
         .padding(.leading, RowSize.list.edge + CGFloat(level) * Spacing.nestedStep)
         .padding(.trailing, RowSize.list.edge)
         .frame(height: RowHeight.list)
-        .background(fill, in: .rect(cornerRadius: Radius.row))
-        .contentShape(.rect(cornerRadius: Radius.row))
+        .rowFill(highlight, isHovered: isHovered, radius: RowSize.list.radius)
         .onHover { isHovered = $0 }
-    }
-
-    private var fill: AnyShapeStyle {
-        switch highlight {
-        case .selected: AnyShapeStyle(.selectionFill)
-        case .current: AnyShapeStyle(DesignColor.current)
-        case .none: AnyShapeStyle(isHovered ? DesignColor.hover : .clear)
-        }
     }
 }
 

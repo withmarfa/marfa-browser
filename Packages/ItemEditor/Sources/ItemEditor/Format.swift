@@ -35,27 +35,6 @@ enum Format: CaseIterable, Hashable, Sendable {
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .body: "textformat"
-        case .title: "textformat.size.larger"
-        case .heading: "textformat.size"
-        case .subheading: "textformat.size.smaller"
-        case .bold: "bold"
-        case .italic: "italic"
-        case .strikethrough: "strikethrough"
-        case .highlight: "highlighter"
-        case .code: "chevron.left.forwardslash.chevron.right"
-        case .link: "link"
-        case .bulletList: "list.bullet"
-        case .orderedList: "list.number"
-        case .checklist: "checklist"
-        case .quote: "text.quote"
-        case .codeBlock: "curlybraces.square"
-        case .table: "tablecells"
-        }
-    }
-
     /// The page's name for the command, and its argument.
     var command: (name: String, argument: String?) {
         switch self {
