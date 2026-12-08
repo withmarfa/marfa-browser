@@ -16,7 +16,8 @@ struct EditorBackgroundTests {
         web.appearance = NSAppearance(named: appearance)
         // The controller skips a setter WebKit no longer offers, so this is what notices.
         try #require(
-            web.responds(to: NSSelectorFromString("_setDrawsBackground:")), "WebKit no longer offers _setDrawsBackground:")
+            web.responds(to: NSSelectorFromString("_setDrawsBackground:")),
+            "WebKit no longer offers _setDrawsBackground:")
         #expect(web.value(forKey: "drawsBackground") as? Bool == false)
         #expect(web.underPageBackgroundColor.alphaComponent == 0)
 
