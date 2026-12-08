@@ -309,7 +309,8 @@ public struct EmptyMarfa: View {
             }
             SurfaceGroup {
                 ForEach(ways.indices, id: \.self) { index in
-                    WayRow(way: ways[index])
+                    let way = ways[index]
+                    ChoiceRow(Text(way.title), detail: way.detail, symbol: way.symbol, action: way.action)
                 }
             }
             .frame(width: PartSize.ways)
@@ -322,18 +323,49 @@ public struct EmptyMarfa: View {
     }
 }
 
-private struct WayRow: View {
+/// A choice that leads on, as a row of a ``SurfaceGroup``: its icon when it has one, its name, a line under it and a
+/// chevron.
+///
+/// The row is a button with the hover fill under the pointer and while it has the keyboard. Tab reaches it, and Return
+/// or Space chooses it. Arrows between the rows of a list are the list's, through `focused(_:equals:)` on each row.
+public struct ChoiceRow: View {
+    private let title: Text
+    private let detail: Text?
+    private let symbol: Symbol?
+    private let minHeight: CGFloat
+    private let action: @MainActor () -> Void
     @State private var isHovered = false
-    let way: ArrivalWay
+    @FocusState private var isFocused: Bool
 
-    var body: some View {
-        Button(action: way.action) {
+    /// Creates the row.
+    ///
+    /// - Parameters:
+    ///   - title: What the choice is.
+    ///   - detail: One line under it.
+    ///   - symbol: Its icon. Leave it out unless every row of the list has one.
+    ///   - minHeight: The row's least height at the base text size.
+    ///   - action: What choosing it does.
+    public init(
+        _ title: Text, detail: Text? = nil, symbol: Symbol? = nil, minHeight: CGFloat = PartSize.wayRow,
+        action: @escaping @MainActor () -> Void
+    ) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.minHeight = minHeight
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
             HStack(spacing: Spacing.step12) {
-                SymbolIcon(way.symbol, size: PartSize.icon, box: PartSize.label)
-                    .foregroundStyle(DesignColor.textSecondary)
+                if let symbol {
+                    SymbolIcon(symbol, size: PartSize.icon, box: PartSize.label)
+                        .foregroundStyle(DesignColor.textSecondary)
+                }
                 VStack(alignment: .leading, spacing: Spacing.tight) {
-                    Text(way.title).textStyle(.body).foregroundStyle(DesignColor.text)
-                    if let detail = way.detail {
+                    title.textStyle(.body).foregroundStyle(DesignColor.text)
+                    if let detail {
                         detail.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
                     }
                 }
@@ -343,13 +375,20 @@ private struct WayRow: View {
                     .foregroundStyle(DesignColor.textTertiary)
             }
             .padding(.vertical, Spacing.step8)
-            .padding(.leading, Spacing.statusInset)
+            .padding(.leading, symbol == nil ? Spacing.textEdge : Spacing.statusInset)
             .padding(.trailing, Spacing.textEdge)
-            .scaledFrame(minHeight: PartSize.wayRow)
-            .background(isHovered ? DesignColor.hover : .clear)
+            .scaledFrame(minHeight: minHeight)
+            .background(isHovered || isFocused ? DesignColor.hover : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.return, .space]) { _ in
+            action()
+            return .handled
+        }
         .onHover { isHovered = $0 }
     }
 }
