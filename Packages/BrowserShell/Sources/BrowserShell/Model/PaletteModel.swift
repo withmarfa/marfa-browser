@@ -59,8 +59,10 @@ final class PaletteModel {
         !words.isEmpty && foundWords == words && found.isEmpty && !searchFailed && !isSearching
     }
 
-    /// Whether the last search answered with nothing for words still typed, so “No Results” stays on screen while a
-    /// search for the next words runs. Only ``foundNothing`` lets Return make an item.
+    /// Whether “No Results” shows: the last search found nothing, and words are still typed.
+    ///
+    /// It stays true while a search for the next words runs, so the line does not flash away at each key. Only
+    /// ``foundNothing`` lets Return make an item.
     var showsNothingFound: Bool {
         !words.isEmpty && foundWords != nil && found.isEmpty && !searchFailed
     }

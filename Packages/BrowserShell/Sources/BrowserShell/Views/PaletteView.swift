@@ -118,7 +118,8 @@ struct PaletteView: View {
     private var fieldRow: some View {
         PaletteFieldRow(
             finding: palette.mode == .items ? .items : .commands, count: palette.count,
-            countIsAtLeast: palette.countIsAtLeast, isSearching: palette.isSearching, switchMode: { palette.toggleMode() },
+            countIsAtLeast: palette.countIsAtLeast, isSearching: palette.isSearching,
+            switchMode: { palette.toggleMode() },
             field: {
                 PaletteTextField(
                     text: Binding(get: { palette.text }, set: { palette.type($0) }),
@@ -276,7 +277,8 @@ struct PaletteView: View {
     /// Tells VoiceOver how many results the words found, when a search answers.
     private func announceCount() {
         guard let count = palette.count else { return }
-        let words = palette.countIsAtLeast ? DesignWords.resultCountAtLeastSpoken(count) : DesignWords.resultCount(count)
+        let words =
+            palette.countIsAtLeast ? DesignWords.resultCountAtLeastSpoken(count) : DesignWords.resultCount(count)
         AccessibilityNotification.Announcement(String(localized: words)).post()
     }
 }

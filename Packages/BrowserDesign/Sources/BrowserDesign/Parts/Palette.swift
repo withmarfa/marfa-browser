@@ -145,8 +145,8 @@ public struct PaletteFieldRow<Field: View>: View {
                     if countIsAtLeast { Text(Words.resultCountAtLeast(count)) } else { Text(count, format: .number) }
                 }
                 .monospacedDigit()
-                    .textStyle(.callout)
-                    .foregroundStyle(DesignColor.textSecondary)
+                .textStyle(.callout)
+                .foregroundStyle(DesignColor.textSecondary)
             }
         }
         .padding(.leading, Spacing.step12)

@@ -45,7 +45,9 @@ private struct KeyboardHandoff: NSViewRepresentable {
         }
 
         func take() {
-            guard isOn, let window, let field = field(in: window), !Self.holdsKeyboard(field, in: window) else { return }
+            guard isOn, let window, let field = field(in: window), !Self.holdsKeyboard(field, in: window) else {
+                return
+            }
             // AppKit selects a field's text as it takes the keyboard; the next key would replace the words typed.
             if window.makeFirstResponder(field), let editor = field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
@@ -63,8 +65,10 @@ private struct KeyboardHandoff: NSViewRepresentable {
             let middle = NSPoint(x: frame.midX, y: frame.midY)
             return Self.fields(in: root)
                 .filter { $0.isEditable && $0.convert($0.bounds, to: nil).contains(middle) }
-                .max { $0.convert($0.bounds, to: nil).intersection(frame).area
-                    < $1.convert($1.bounds, to: nil).intersection(frame).area }
+                .max {
+                    $0.convert($0.bounds, to: nil).intersection(frame).area
+                        < $1.convert($1.bounds, to: nil).intersection(frame).area
+                }
         }
 
         private static func fields(in view: NSView) -> [NSTextField] {
