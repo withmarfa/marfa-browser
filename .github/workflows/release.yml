@@ -71,8 +71,11 @@ jobs:
           exclude=()
           if [[ "$tag" != *-rc* ]]; then exclude=(--exclude '*-rc*'); fi
           previous=$(git describe --tags --abbrev=0 --match 'v*' ${exclude[@]+"${exclude[@]}"} "HEAD^" 2>/dev/null || true)
+          # An annotated tag whose message has a body gives that body as the notes. Checking out a tag can leave it
+          # lightweight, so fetch the tag object itself.
+          if [ "$EVENT" = push ]; then git fetch --force --no-tags origin "refs/tags/$tag:refs/tags/$tag"; fi
           mkdir -p "$RUNNER_TEMP/artifacts"
-          python3 Scripts/release/release_notes.py "$previous" HEAD "$RUNNER_TEMP/artifacts/notes.md"
+          python3 Scripts/release/release_notes.py "$previous" HEAD "$RUNNER_TEMP/artifacts/notes.md" "$tag"
 
       - name: Refuse a tag that is not on main
         if: github.event_name == 'push'

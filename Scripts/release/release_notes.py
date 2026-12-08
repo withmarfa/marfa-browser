@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Writes a release's notes from the commits on main since the tag before it, listing only what a person notices.
 
-    release_notes.py <previous tag, or empty for none> <revision> <output file>
+    release_notes.py <previous tag, or empty for none> <revision> <output file> [tag]
+
+When the release's tag is annotated and its message has a body after the subject line, that body is the notes as it
+stands, for a release whose commit titles say something other than what shipped. Make such a tag with
+`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, because git's default cleanup drops lines that start with `#`, which
+are the notes' headings.
 
 A first release, with no tag before it, has no changes to list: its notes are `first-release.md` beside this script,
 which says what the app does.
@@ -58,15 +63,30 @@ def subjects_between(previous: str, revision: str) -> list[str]:
     return [line for line in out.splitlines() if line.strip()]
 
 
+def tag_body(tag: str) -> str | None:
+    """The body of an annotated tag's message, after its subject line, or None for a lightweight tag or a subject alone."""
+    out = subprocess.run(
+        ["git", "for-each-ref", "--format=%(objecttype)%00%(contents:body)", f"refs/tags/{tag}"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    kind, _, body = out.partition("\0")
+    if kind != "tag" or not body.strip():
+        return None
+    return body.strip("\n") + "\n"
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 4:
-        print("usage: release_notes.py <previous tag, or empty> <revision> <output file>", file=sys.stderr)
+    if len(argv) not in (4, 5):
+        print("usage: release_notes.py <previous tag, or empty> <revision> <output file> [tag]", file=sys.stderr)
         return 2
-    previous, revision, output = argv[1:]
+    previous, revision, output = argv[1:4]
+    tag = argv[4] if len(argv) == 5 else ""
     try:
-        text = FIRST_RELEASE.read_text(encoding="utf-8") if not previous else notes(subjects_between(previous, revision))
+        text = tag_body(tag) if tag else None
+        if text is None:
+            text = FIRST_RELEASE.read_text(encoding="utf-8") if not previous else notes(subjects_between(previous, revision))
     except subprocess.CalledProcessError as error:
-        print(f"::error::git log failed: {error.stderr.strip()}", file=sys.stderr)
+        print(f"::error::git failed: {error.stderr.strip()}", file=sys.stderr)
         return 1
     with open(output, "w", encoding="utf-8") as file:
         file.write(text)

@@ -517,6 +517,46 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(html_text, "<h3>New</h3><ul><li>Add &lt;b&gt; &amp; &quot;quotes&quot;</li></ul>")
 
 
+    def tagged_repo(self, folder, message):
+        """A repository with one feat commit and an annotated tag v1.0.0 whose message is `message`."""
+        def git(*args):
+            subprocess.run(
+                ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
+                cwd=folder, check=True, capture_output=True)
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "feat(app): first (#1)")
+        git("tag", "v0.9.0")
+        git("commit", "-q", "--allow-empty", "-m", "feat(app): a title that says too much (#2)")
+        git("tag", "-a", "v1.0.0", "--cleanup=whitespace", "-m", message)
+
+    def notes_in(self, folder, tag):
+        output = Path(folder) / "notes.md"
+        cwd = os.getcwd()
+        os.chdir(folder)
+        try:
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(release_notes.main(["release_notes.py", "v0.9.0", "HEAD", str(output), tag]), 0)
+        finally:
+            os.chdir(cwd)
+        return output.read_text()
+
+    def test_a_tag_whose_message_has_a_body_gives_that_body_as_the_notes(self):
+        body = "### New\n- Find items and commands in one palette.\n"
+        with tempfile.TemporaryDirectory() as folder:
+            self.tagged_repo(folder, "Example App 1.0.0\n\n" + body)
+            self.assertEqual(self.notes_in(folder, "v1.0.0"), body)
+
+    def test_a_tag_with_a_title_alone_gives_the_notes_from_the_commits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.tagged_repo(folder, "Example App 1.0.0")
+            self.assertEqual(self.notes_in(folder, "v1.0.0"), "### New\n- A title that says too much\n")
+
+    def test_a_lightweight_tag_gives_the_notes_from_the_commits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.tagged_repo(folder, "Example App 1.0.0\n\n### New\n- Ignored\n")
+            subprocess.run(["git", "tag", "-f", "v1.0.0"], cwd=folder, check=True, capture_output=True)
+            self.assertEqual(self.notes_in(folder, "v1.0.0"), "### New\n- A title that says too much\n")
+
     def test_a_first_release_says_what_the_app_does(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "notes.md"
