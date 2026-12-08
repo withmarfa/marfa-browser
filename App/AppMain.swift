@@ -97,6 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var signOuts: SignOutRunner?
     /// The programs the app installs, whose install a quit asks about and stops, set when the first window appears.
     var programs: LocalPrograms?
+    // Decides a quit Apple Event as the Quit command does.
+    private var root: AppRoot?
 
     /// Set while the Quit command quits, once it has flushed and the person chose to quit, so AppKit's ask quits at once.
     var quitDecided = false
@@ -108,11 +110,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         unsavedText = root.unsavedText
         signOuts = root.signOuts
         programs = root.programs
+        self.root = root
     }
 
-    /// Asks whether to quit, for a quit from the Dock or a logout.
+    /// Takes the quit Apple Event from AppKit, which the Dock, a logout, a restart and a script send.
     ///
-    /// The Quit command decides first (``decideQuit()``), so it quits at once.
+    /// AppKit's own handler calls `terminate(_:)` at once, where SwiftUI asks a window's dismissal dialog before the
+    /// delegate: a quit then met the setup window's question about closing it, and was dropped when that question went.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(quitEvent(_:withReplyEvent:)), forEventClass: AEEventClass(kCoreEventClass),
+            andEventID: AEEventID(kAEQuitApplication))
+    }
+
+    /// Quits as the Quit command does, and answers the event once the quit is decided: Don't Quit answers that the
+    /// person cancelled, which also stops a logout.
+    @objc private func quitEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+        guard let root else {
+            NSApp.terminate(nil)
+            return
+        }
+        let events = NSAppleEventManager.shared()
+        guard let suspension = events.suspendCurrentAppleEvent() else {
+            root.quit(self)
+            return
+        }
+        root.quit(self) { quits in
+            if !quits {
+                events.replyAppleEvent(forSuspensionID: suspension).setParam(
+                    NSAppleEventDescriptor(int32: Int32(userCanceledErr)), forKeyword: AEKeyword(keyErrorNumber))
+            }
+            events.resume(withSuspensionID: suspension)
+        }
+    }
+
+    /// Asks whether to quit, for a quit the app did not decide itself, such as an update's relaunch.
+    ///
+    /// The Quit command and a quit Apple Event decide first (``decideQuit()``), so they quit at once.
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         if isDeciding { return .terminateCancel }
         guard !quitDecided, let unsavedText, let signOuts,
@@ -158,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private static func confirmQuit(_ report: FlushReport) -> Bool {
         let alert = NSAlert()
+        NSApplication.shared.activate()
         alert.messageText = "Some text could not be saved"
         alert.informativeText = AppRoot.words(for: report)
         alert.addButton(withTitle: "Don’t Quit")
@@ -169,6 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     private static func confirmStopInstalling(_ question: InstallQuitQuestion) -> Bool {
         let alert = NSAlert()
+        NSApplication.shared.activate()
         alert.messageText = question.title
         alert.informativeText = question.message
         alert.addButton(withTitle: question.dontQuit)

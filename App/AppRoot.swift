@@ -13,6 +13,7 @@ import OwnerPages
 import Setup
 import SwiftUI
 import Updates
+import os
 
 /// What the app is made of: the connection to a Marfa, the services every package shares, and the updater.
 ///
@@ -79,11 +80,14 @@ final class AppRoot {
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     @ObservationIgnored private var exportSchedule: Task<Void, Never>?
+    /// Who waits on the quit under way to hear whether it goes ahead, such as a quit Apple Event.
+    @ObservationIgnored private var quitAnswers: [@MainActor (Bool) -> Void] = []
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
 
     static let lastAddressKey = "lastAddress"
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "MarfaBrowser", category: "App")
 
     init(
         environment: [String: String] = ProcessInfo.processInfo.environment, bundle: Bundle = .main,
@@ -237,7 +241,8 @@ final class AppRoot {
         }
     }
 
-    /// Quits, from the app's own Quit command, so the delegate flushes the text fields and asks before any window does.
+    /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script), so the
+    /// delegate flushes the text fields and asks before any window does.
     ///
     /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
     /// Setting `quitting` first keeps that dialog away, once the editor has drawn again with it.
@@ -249,12 +254,19 @@ final class AppRoot {
     ///
     /// `terminate(_:)` runs from a timer set once the run loop is about to wait, after the windows have drawn with
     /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a window's dialog.
-    /// A quit asked for while one is under way does nothing.
-    func quit(_ delegate: AppDelegate) {
+    /// A quit asked for while one is under way starts nothing, and `answer` hears the first quit's decision.
+    ///
+    /// - Parameter answer: Told whether the quit goes ahead, before the app terminates.
+    func quit(_ delegate: AppDelegate, answer: (@MainActor (Bool) -> Void)? = nil) {
+        if let answer { quitAnswers.append(answer) }
         guard unsavedText.quitStarted() else { return }
         let unsavedText = unsavedText
         Task {
-            guard await delegate.decideQuit() else { return }
+            let quits = await delegate.decideQuit()
+            let answers = quitAnswers
+            quitAnswers = []
+            for answer in answers { answer(quits) }
+            guard quits else { return }
             delegate.quitDecided = true
             let drawn = CFRunLoopObserverCreateWithHandler(
                 nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max
@@ -262,6 +274,7 @@ final class AppRoot {
                 let terminate = Timer(timeInterval: 0, repeats: false) { _ in
                     MainActor.assumeIsolated {
                         NSApp.terminate(nil)
+                        Self.log.error("A quit the person chose was stopped before the app was asked.")
                         delegate.quitDecided = false
                         unsavedText.quitStopped()
                     }
