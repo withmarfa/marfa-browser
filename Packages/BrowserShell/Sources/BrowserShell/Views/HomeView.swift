@@ -10,7 +10,7 @@ struct HomeView: View {
 
     var body: some View {
         if model.isEmptyMarfa {
-            PageState(spacing: Spacing.pageSection) {
+            PageContainer(spacing: Spacing.pageSection) {
                 PageTitle(Text(DesignWords.home))
             } message: {
                 EmptyMarfaView(model: model)

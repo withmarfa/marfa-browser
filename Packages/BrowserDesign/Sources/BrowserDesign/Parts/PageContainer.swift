@@ -29,6 +29,10 @@ public enum PageTop: Sendable, CaseIterable {
 /// scroll (``init(_:top:spacing:content:scrolling:)``): the column holds only what stays put at the top, such as the
 /// item's heading, and the part that scrolls fills the rest of the sheet from edge to edge.
 ///
+/// A page that holds a message in place of its content, such as a list with no row, takes the form with a header and a
+/// message (``init(spacing:header:message:foot:)``): the header sits where it does on a full page, and the message, such
+/// as an ``EmptyState`` or a ``LoadingSpinner``, takes the room under it.
+///
 /// Put it inside a ``PageSheet``. To scroll to a row, wrap it in a `ScrollViewReader`.
 public struct PageContainer<Content: View, Foot: View>: View {
     private let width: PageWidth
@@ -137,6 +141,83 @@ extension PageContainer where Foot == EmptyView {
     }
 }
 
+/// What tops a page and the message that stands in place of its content, together as tall as the page shows.
+public struct PageMessage<Header: View, Message: View>: View {
+    private let spacing: CGFloat
+    private let header: Header
+    private let message: Message
+
+    fileprivate init(spacing: CGFloat, header: Header, message: Message) {
+        self.spacing = spacing
+        self.header = header
+        self.message = message
+    }
+
+    public var body: some View {
+        AtLeastAsTall {
+            // The height the page shows, less the foot room the container adds under this.
+            Color.clear.containerRelativeFrame(.vertical) { height, _ in
+                max(0, height - PageFoot.room(hasBottomBar: false))
+            }
+            VStack(alignment: .leading, spacing: spacing) {
+                header
+                message
+            }
+        }
+    }
+}
+
+extension PageContainer {
+    /// Creates a page that holds a message in place of its content.
+    ///
+    /// The message takes the room under the header. In a window too short for both, the page scrolls, so nothing is
+    /// pushed up under the bar.
+    ///
+    /// - Parameters:
+    ///   - spacing: The space between the header and the message.
+    ///   - header: What tops the page, as on the full page.
+    ///   - message: What stands in place of the content. It is offered all the room left, so it can centre itself.
+    ///   - foot: What stays at the bottom of the sheet, under the scroll view.
+    public init<Header: View, Message: View>(
+        spacing: CGFloat = 0, @ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message,
+        @ViewBuilder foot: () -> Foot
+    ) where Content == PageMessage<Header, Message> {
+        let page = PageMessage(spacing: spacing, header: header(), message: message())
+        self.init(content: { page }, foot: foot)
+    }
+}
+
+extension PageContainer where Foot == EmptyView {
+    /// Creates a page that holds a message in place of its content, with nothing at its foot.
+    ///
+    /// - Parameters:
+    ///   - header: What tops the page, as on the full page.
+    ///   - message: What stands in place of the content.
+    public init<Header: View, Message: View>(
+        @ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message
+    ) where Content == PageMessage<Header, Message> {
+        self.init(header: header, message: message, foot: { EmptyView() })
+    }
+}
+
+/// Lays its views over the height of the tallest, offering each the whole of it.
+///
+/// A scroll view offers its content no height, so a message cannot be centred in it by filling what it is offered.
+private struct AtLeastAsTall: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let offered = ProposedViewSize(width: proposal.width, height: nil)
+        let sizes = subviews.map { $0.sizeThatFits(offered) }
+        return CGSize(
+            width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+}
+
 #if DEBUG
 struct PageContainerGallery: View {
     var body: some View {
@@ -191,6 +272,22 @@ struct PageContainerGallery: View {
                                 .padding(.vertical, Spacing.step24)
                         }
                     }
+                }
+            }
+            sheet {
+                PageContainer {
+                    PageTitle(Text(Words.home))
+                } message: {
+                    EmptyState(
+                        Text(Words.emptyListTitle), detail: Text(Words.emptyListDetail),
+                        actionTitle: Text(Words.newItem), onAction: nothing)
+                }
+            }
+            sheet {
+                PageContainer {
+                    PageTitle(Text(Words.home))
+                } message: {
+                    LoadingSpinner()
                 }
             }
         }

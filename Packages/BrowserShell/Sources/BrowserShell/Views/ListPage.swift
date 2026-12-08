@@ -17,7 +17,7 @@ struct ListPage: View {
             if let listing = model.listing {
                 ListContent(model: model, listing: listing, filtersShown: $filtersShown)
             } else {
-                PageState {
+                PageContainer {
                     unreadHeader
                 } message: {
                     LoadingSpinner(onShow: { spinnerShown = true })
@@ -75,7 +75,7 @@ private struct ListContent: View {
                 case .gallery: GalleryView(model: model, listing: listing) { header }
                 }
             } else {
-                PageState {
+                PageContainer {
                     header
                 } message: {
                     emptyState
@@ -114,66 +114,6 @@ private struct ListContent: View {
             EmptyState(
                 Text(DesignWords.emptyListTitle), detail: Text(DesignWords.emptyListDetail),
                 actionTitle: Text(DesignWords.newItem), onAction: { Task { await model.newItem() } })
-        }
-    }
-}
-
-/// A page that holds a message in place of its content, such as a list with no row.
-///
-/// What tops the page sits where it does on a full page, and the message takes the room under it. In a window too
-/// short for both, the page scrolls, so nothing is pushed up under the bar.
-struct PageState<Header: View, Message: View, Foot: View>: View {
-    private let spacing: CGFloat
-    private let header: Header
-    private let message: Message
-    private let foot: Foot
-
-    init(
-        spacing: CGFloat = 0, @ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message,
-        @ViewBuilder foot: () -> Foot
-    ) {
-        self.spacing = spacing
-        self.header = header()
-        self.message = message()
-        self.foot = foot()
-    }
-
-    var body: some View {
-        PageContainer {
-            AtLeastAsTall {
-                // As tall as the page shows, less the room the container keeps under its last part.
-                Color.clear.containerRelativeFrame(.vertical) { height, _ in max(0, height - Spacing.step24) }
-                VStack(alignment: .leading, spacing: spacing) {
-                    header
-                    message
-                }
-            }
-        } foot: {
-            foot
-        }
-    }
-}
-
-extension PageState where Foot == EmptyView {
-    init(@ViewBuilder header: () -> Header, @ViewBuilder message: () -> Message) {
-        self.init(header: header, message: message, foot: { EmptyView() })
-    }
-}
-
-/// Lays its second view over the height of its first, or over its own where that is taller.
-///
-/// A scroll view offers its content no height, so a message cannot be centred in it by filling what it is offered.
-private struct AtLeastAsTall: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let offered = ProposedViewSize(width: proposal.width, height: nil)
-        let sizes = subviews.map { $0.sizeThatFits(offered) }
-        return CGSize(
-            width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for subview in subviews {
-            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
         }
     }
 }

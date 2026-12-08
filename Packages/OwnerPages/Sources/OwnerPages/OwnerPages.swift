@@ -20,12 +20,12 @@ public enum OwnerPages {
     public static func pane(for section: YourMarfaSection, server: Server?) -> AnyView {
         AnyView(
             PageContainer {
+                EmptyView()
+            } message: {
                 EmptyState(
                     Text("Your Marfa", bundle: .module),
                     detail: Text("The \(section.rawValue) page is being built.", bundle: .module)
                 )
-                // The page's whole height, less the room the container keeps under it, so the message sits mid-page.
-                .containerRelativeFrame(.vertical) { height, _ in max(0, height - Spacing.step24) }
             })
     }
 }
