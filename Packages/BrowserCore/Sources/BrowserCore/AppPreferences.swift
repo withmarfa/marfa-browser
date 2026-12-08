@@ -167,6 +167,32 @@ public enum TypeIconChoice: String, Hashable, Sendable, CaseIterable {
     case colour, grey
 }
 
+/// The color an item's highlighted text is drawn in: one of the six colors Marfa's highlights name, or the accent.
+///
+/// It changes only how a highlight is drawn, never the item's text.
+public enum HighlightChoice: String, Hashable, Sendable, CaseIterable {
+    case yellow, blue, green, pink, orange, purple
+    /// The app's accent color.
+    case accent
+}
+
+/// Whether the app's own menus show each command's symbol beside its name, or draw their items as the Mac does.
+public enum MenuStyleChoice: String, Hashable, Sendable, CaseIterable {
+    case withIcons
+    /// The Mac's own way, which on macOS 27 shows a menu item's name without its symbol.
+    case mac
+}
+
+/// Whether a saved web page loads its pictures from the websites they are on.
+///
+/// A saved page's own copy of a file always loads, and nothing else on the network ever does.
+public enum WebPictureLoading: String, Hashable, Sendable, CaseIterable {
+    /// The pictures wait, and the page offers to load them for that page.
+    case ask
+    case always
+    case never
+}
+
 /// How wide the column of an item's text is while it is read and edited.
 ///
 /// The design says how many points each is.
@@ -216,6 +242,10 @@ public final class AppPreferences {
         public static let interfaceStyle = "preferences.interfaceStyle"
         public static let toolbarStyle = "preferences.toolbarStyle"
         public static let typeIconStyle = "preferences.typeIconStyle"
+        public static let highlight = "preferences.highlight"
+        public static let menuStyle = "preferences.menuStyle"
+        public static let interfaceTextSize = "preferences.interfaceTextSize"
+        public static let webPictures = "preferences.webPictures"
         public static let editorFont = "preferences.editorFont"
         public static let editorCodeFont = "preferences.editorCodeFont"
         public static let editorTextSize = "preferences.editorTextSize"
@@ -233,6 +263,8 @@ public final class AppPreferences {
     public nonisolated static let systemFont = "system"
     /// The sizes, in points, that an item's text can be set in.
     public static let editorTextSizes = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24]
+    /// The sizes, in points, that the app's own words can be set in, which every text style follows in proportion.
+    public static let interfaceTextSizes = Array(11...24)
 
     public static let defaultTheme = AppTheme.system
     public static let defaultItemOpening = ItemOpening.fullPane
@@ -244,6 +276,10 @@ public final class AppPreferences {
     public static let defaultInterfaceStyle = InterfaceStyleChoice.classic
     public static let defaultToolbarStyle = ToolbarStyleChoice.standard
     public static let defaultTypeIconStyle = TypeIconChoice.colour
+    public static let defaultHighlight = HighlightChoice.yellow
+    public static let defaultMenuStyle = MenuStyleChoice.withIcons
+    public static let defaultInterfaceTextSize = 13
+    public static let defaultWebPictures = WebPictureLoading.ask
     public static let defaultEditorFont = systemFont
     public static let defaultEditorCodeFont = systemFont
     public static let defaultEditorTextSize = 15
@@ -284,6 +320,14 @@ public final class AppPreferences {
         typeIconStyle =
             defaults.string(forKey: Key.typeIconStyle).flatMap(TypeIconChoice.init(rawValue:))
             ?? Self.defaultTypeIconStyle
+        highlight = defaults.string(forKey: Key.highlight).flatMap(HighlightChoice.init(rawValue:)) ?? Self.defaultHighlight
+        menuStyle = defaults.string(forKey: Key.menuStyle).flatMap(MenuStyleChoice.init(rawValue:)) ?? Self.defaultMenuStyle
+        interfaceTextSize =
+            (defaults.object(forKey: Key.interfaceTextSize) as? Int).flatMap {
+                Self.interfaceTextSizes.contains($0) ? $0 : nil
+            } ?? Self.defaultInterfaceTextSize
+        webPictures =
+            defaults.string(forKey: Key.webPictures).flatMap(WebPictureLoading.init(rawValue:)) ?? Self.defaultWebPictures
         editorFont = Self.familyName(defaults.string(forKey: Key.editorFont)) ?? Self.defaultEditorFont
         editorCodeFont = Self.familyName(defaults.string(forKey: Key.editorCodeFont)) ?? Self.defaultEditorCodeFont
         editorTextSize =
@@ -369,6 +413,28 @@ public final class AppPreferences {
 
     public var typeIconStyle: TypeIconChoice {
         didSet { defaults.set(typeIconStyle.rawValue, forKey: Key.typeIconStyle) }
+    }
+
+    /// The color an item's highlighted text is drawn in.
+    public var highlight: HighlightChoice {
+        didSet { defaults.set(highlight.rawValue, forKey: Key.highlight) }
+    }
+
+    /// Whether the app's own menus show a symbol beside each command.
+    public var menuStyle: MenuStyleChoice {
+        didSet { defaults.set(menuStyle.rawValue, forKey: Key.menuStyle) }
+    }
+
+    /// The size of the app's own body text, in points, which every text style of the interface follows in proportion.
+    ///
+    /// One of ``interfaceTextSizes``. An item's text has its own size, ``editorTextSize``.
+    public var interfaceTextSize: Int {
+        didSet { defaults.set(interfaceTextSize, forKey: Key.interfaceTextSize) }
+    }
+
+    /// Whether a saved web page loads its pictures from the websites they are on.
+    public var webPictures: WebPictureLoading {
+        didSet { defaults.set(webPictures.rawValue, forKey: Key.webPictures) }
     }
 
     /// The font family of an item's text, or ``systemFont``.
