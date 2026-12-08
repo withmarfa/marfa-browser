@@ -49,6 +49,8 @@ const host: Fields<EditorMessage> = {
   openLink: { href: true },
   openItemLink: { item: true, raw: true, target: true },
   copy: { text: true },
+  titleChanged: { text: true },
+  titleVisibility: { visible: true },
 }
 const items: Fields<ItemRequest> = {
   suggest: { query: true, item: true },

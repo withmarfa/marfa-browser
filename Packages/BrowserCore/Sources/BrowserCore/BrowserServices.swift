@@ -137,15 +137,37 @@ public enum PaletteMode: Hashable, Sendable {
 ///
 /// The editor draws the title and saves it, but cannot read the item's row, so the shell gives it these with the
 /// item's ID and gives them again as the row changes, such as when a save moves the item's edited time.
-public struct ItemHeadingLines {
-    /// When the item was edited or saved, such as "Edited today at 09:14", or `nil` for an item with no saved time.
-    public var line: Text?
-    /// What shows under the line, such as a bookmark's link, or `nil` for nothing.
-    public var detail: AnyView?
+///
+/// They are words and an address, not views: the editor draws the heading in its own page, above the item's text, so
+/// that the heading scrolls away with the text, and a web page cannot draw a view.
+public struct ItemHeadingLines: Equatable, Sendable {
+    /// A bookmark's link under the heading's line.
+    public struct Link: Equatable, Sendable {
+        /// The address the link opens.
+        public var url: URL
+        /// The address as the heading shows it, such as `carris.pt/en/tram-28`.
+        public var shown: String
 
-    public init(line: Text? = nil, detail: AnyView? = nil) {
+        public init(url: URL, shown: String) {
+            self.url = url
+            self.shown = shown
+        }
+    }
+
+    /// When the item was edited or saved, such as "Edited today at 09:14", or `nil` for an item with no saved time.
+    public var line: String?
+    /// A bookmark's link, which shows under the line, or `nil` for none.
+    public var link: Link?
+    /// Where the title takes the keyboard as the item's page first shows, as a range of its UTF-16 text.
+    ///
+    /// With `nil`, the keyboard stays where it is. A new item's page gives the caret its own title held when the item
+    /// was added.
+    public var titleCaret: Range<Int>?
+
+    public init(line: String? = nil, link: Link? = nil, titleCaret: Range<Int>? = nil) {
         self.line = line
-        self.detail = detail
+        self.link = link
+        self.titleCaret = titleCaret
     }
 }
 

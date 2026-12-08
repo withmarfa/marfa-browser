@@ -1,0 +1,268 @@
+import AppKit
+import BrowserCore
+import BrowserDesign
+import Foundation
+import Testing
+import WebKit
+
+@testable import ItemEditor
+
+/// The item's heading as the real page draws it, in a web view that is never shown: what the title's field tells the
+/// app, byte for byte, and where the heading sits.
+@MainActor
+struct EditorHeadingPageTests {
+    /// A page that shows `title`, with what it tells the app of the title.
+    @MainActor
+    final class Page {
+        let controller: EditorPageController
+        private(set) var titles: [String] = []
+
+        init(title: String, body: String = "Some text\n", width: CGFloat = 900, height: CGFloat = 600) throws {
+            let folder = try #require(ItemEditor.pageFolder)
+            controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(30))
+            controller.webView.frame = NSRect(x: 0, y: 0, width: width, height: height)
+            controller.handlers.titleChanged = { [weak self] in self?.titles.append($0) }
+            controller.apply(EditorHeadingPageTests.heading())
+            controller.setTitle(title)
+            controller.show(body)
+        }
+
+        /// Waits until the page has drawn the heading and holds the text it was given.
+        func settle() async -> Bool {
+            let controller = controller
+            guard await eventually(timeout: .seconds(30), { controller.headingPlace.isDrawn }) else { return false }
+            return await controller.handOver() == .nothing
+        }
+
+        @discardableResult
+        func run(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
+            try await controller.webView.callAsyncJavaScript(
+                script, arguments: arguments, in: nil, contentWorld: .page)
+        }
+
+        /// Changes the field as the person does: `text` goes in at `offset` of the field's own text.
+        func type(_ text: String, at offset: Int, telling: Bool = true) async throws {
+            try await run(
+                """
+                const field = document.querySelector('#heading textarea')
+                field.setRangeText(text, offset, offset, 'end')
+                if (telling) field.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: text }))
+                """, ["text": text, "offset": offset, "telling": telling])
+        }
+
+        /// What the title's field holds, as the field gives it.
+        func field() async throws -> String? {
+            try await run("return document.querySelector('#heading textarea').value") as? String
+        }
+
+        func number(_ expression: String) async throws -> Double {
+            try #require(try await run("return \(expression)") as? Double)
+        }
+    }
+
+    static func heading(
+        line: String? = "Edited today at 09:14", link: ItemHeadingLines.Link? = nil, topInset: Double = 32
+    ) -> EditorHeading {
+        EditorHeading(
+            placeholder: "Title", lines: ItemHeadingLines(line: line, link: link), topInset: topInset,
+            checksSpelling: true)
+    }
+
+    // MARK: The title's bytes
+
+    @Test func aTitleChangedInTheMiddleReachesTheAppChangedOnlyWhereThePersonTyped() async throws {
+        // A CRLF and a CR, which a field gives back as LF, an "é" in two characters, and trailing spaces.
+        let title = "One\r\ntwo\rCafe\u{301}  "
+        let page = try Page(title: title)
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+        let shown = try #require(try await page.field())
+        #expect(shown == "One\ntwo\nCafe\u{301}  ", "WebKit's field gives line endings back as LF.")
+
+        try await page.type("X", at: 5)
+
+        #expect(await eventually { page.titles.count == 1 })
+        let told = try #require(page.titles.first)
+        #expect(
+            told.utf8.elementsEqual("One\r\ntXwo\rCafe\u{301}  ".utf8),
+            "Only the X is new: \(told.debugDescription)")
+        #expect(await page.controller.handOverTitle() == .text(told))
+    }
+
+    @Test func aTitleShownAndLeftAlonePostsNothingAndHandsNothingOver() async throws {
+        let page = try Page(title: "One\r\ntwo\rCafe\u{301}  ")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+
+        try await page.run(
+            """
+            const field = document.querySelector('#heading textarea')
+            field.focus()
+            field.dispatchEvent(new InputEvent('input'))
+            field.blur()
+            """)
+
+        #expect(await page.controller.handOverTitle() == .nothing)
+        #expect(page.titles.isEmpty)
+    }
+
+    // MARK: A title from the app
+
+    @Test func typingStillOnItsWayReachesTheAppBeforeTheAnswerToAnOffer() async throws {
+        let page = try Page(title: "Old")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+        // The person typed, and the page has not told the app yet.
+        try await page.type(" typed", at: 3, telling: false)
+
+        let answer = await page.controller.offerTitle("From elsewhere", replacing: "Old")
+
+        #expect(answer == .typed)
+        #expect(page.titles == ["Old typed"], "The typing reached the app before the answer did.")
+        let field = try await page.field()
+        #expect(field == "Old typed")
+    }
+
+    @Test func anOfferedTitleShowsWhileTheFieldHoldsTheTitleTheAppHas() async throws {
+        let page = try Page(title: "Old")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+
+        #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .shown)
+
+        let field = try await page.field()
+        #expect(field == "From elsewhere")
+        #expect(page.titles.isEmpty)
+        #expect(await page.controller.handOverTitle() == .nothing)
+    }
+
+    @Test func aTitleTypedAndNotYetToldIsHandedOver() async throws {
+        let page = try Page(title: "Old")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+        try await page.type("!", at: 3, telling: false)
+
+        #expect(await page.controller.handOverTitle() == .text("Old!"))
+    }
+
+    // MARK: The keyboard
+
+    @Test func returnInTheTitleMovesToTheText() async throws {
+        let page = try Page(title: "Title")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+
+        let placeScript = """
+            const field = document.querySelector('#heading textarea')
+            field.focus()
+            const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true })
+            field.dispatchEvent(event)
+            const active = document.activeElement
+            return [event.defaultPrevented, !!active && !!active.closest('#editor'), field.value].join(' ')
+            """
+        let place = try await page.run(placeScript) as? String
+
+        #expect(place == "true true Title")
+        #expect(page.titles.isEmpty)
+    }
+
+    @Test func theTitleTakesTheKeyboardWithTheCaretWhereTheAppSays() async throws {
+        let page = try Page(title: "Lisbon in May")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+
+        page.controller.takeKeyboardInTitle(at: 7..<9)
+
+        let controller = page.controller
+        #expect(await controller.handOverTitle() == .nothing)
+        let caretScript = """
+            const field = document.querySelector('#heading textarea')
+            return [document.activeElement === field, field.selectionStart, field.selectionEnd].join(' ')
+            """
+        let caret = try await page.run(caretScript) as? String
+        #expect(caret == "true 7 9")
+    }
+
+    // MARK: Where the heading sits
+
+    @Test(arguments: [EditorPageWidth.narrow, .standard, .wide], [CGFloat(1_200), 520])
+    func theTitleStartsWhereTheTextDoes(width: EditorPageWidth, window: CGFloat) async throws {
+        let page = try Page(title: "Lisbon in May: what we decided", width: window)
+        defer { page.controller.teardown() }
+        var settings = EditorTextSettings(try untouchedPreferences())
+        settings.pageWidth = Double(width.column.rawValue)
+        page.controller.apply(settings)
+        #expect(await page.settle())
+
+        let title = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().left")
+        let text = try await page.number("document.querySelector('#editor p').getBoundingClientRect().left")
+        let end = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().right")
+
+        #expect(abs(title - text) < 0.5, "The title starts at \(title) and the text at \(text).")
+        let column = Double(width.column.rawValue)
+        let margin = Double(Spacing.pageMargin)
+        #expect(abs(title - max(margin, (Double(window) - column) / 2)) < 0.5)
+        #expect(abs((end - title) - min(column, Double(window) - 2 * margin)) < 0.5)
+    }
+
+    @Test func theHeadingIsDrawnFromTheDesignsTokens() async throws {
+        let link = ItemHeadingLines.Link(
+            url: try #require(URL(string: "https://carris.pt/en/tram-28")), shown: "carris.pt/en/tram-28")
+        let page = try Page(title: "Tram 28")
+        defer { page.controller.teardown() }
+        page.controller.apply(Self.heading(line: "Saved yesterday at 18:52", link: link))
+        #expect(await page.settle())
+
+        func style(_ selector: String, _ property: String) async throws -> String? {
+            try await page.run(
+                "return getComputedStyle(document.querySelector(selector))[property]",
+                ["selector": selector, "property": property]) as? String
+        }
+        #expect(try await style("#heading textarea", "fontSize") == "\(Int(TextStyle.largeTitle.pointSize))px")
+        #expect(try await style("#heading textarea", "lineHeight") == "\(Int(TextStyle.largeTitle.linePoints))px")
+        #expect(try await style("#heading textarea", "fontWeight") == "700")
+        #expect(try await style("#heading .heading-line", "fontSize") == "\(Int(TextStyle.callout.pointSize))px")
+        #expect(try await style("#heading .heading-line", "marginTop") == "\(Int(Spacing.step6))px")
+        #expect(try await style("#heading .heading-link", "marginTop") == "\(Int(Spacing.step16))px")
+        #expect(try await style("#heading", "paddingTop") == "\(Int(PageTop.item.inset))px")
+        let top = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().top")
+        #expect(top == Double(PageTop.item.inset))
+        let wordsScript = """
+            const heading = document.querySelector('#heading')
+            return [
+              heading.querySelector('textarea').placeholder,
+              heading.querySelector('.heading-line').textContent,
+              heading.querySelector('.heading-address').textContent,
+              heading.querySelector('.heading-link').href,
+              getComputedStyle(heading.querySelector('.heading-icon')).maskImage.startsWith('url("data:image/png'),
+            ].join('|')
+            """
+        let words = try await page.run(wordsScript) as? String
+        #expect(words == "Title|Saved yesterday at 18:52|carris.pt/en/tram-28|https://carris.pt/en/tram-28|true")
+    }
+
+    // MARK: Scrolling
+
+    @Test func aTitleScrolledOutOfViewIsToldToTheApp() async throws {
+        let body = EditorPageTests.markdown(characters: 20_000)
+        let page = try Page(title: "Lisbon in May", body: body)
+        defer { page.controller.teardown() }
+        // A page draws, and says what it sees, only in a window. This one is never shown.
+        let window = NSWindow(
+            contentRect: page.controller.webView.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = page.controller.webView
+        #expect(await page.settle())
+        let place = page.controller.headingPlace
+        #expect(place.titleIsVisible)
+
+        try await page.run("window.scrollTo(0, 2000)")
+        let moved = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().bottom")
+        #expect(moved < 0, "The title moved up out of the page with the text.")
+        _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+        #expect(await eventually { !place.titleIsVisible })
+
+        try await page.run("window.scrollTo(0, 0)")
+        _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+        #expect(await eventually { place.titleIsVisible })
+    }
+}

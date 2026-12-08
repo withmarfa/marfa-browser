@@ -53,6 +53,7 @@ final class EditorModel {
         let links = links
         var handlers = EditorPageHandlers()
         handlers.changed = { markdown, generation in session.bodyEdited(markdown, generation: generation) }
+        handlers.titleChanged = { title in session.titleEdited(title) }
         handlers.hiddenText = { text in session.keepRefusedText(text) }
         handlers.failed = { _ in
             session.pageTrouble(

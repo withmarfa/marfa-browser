@@ -69,6 +69,10 @@ enum EditorMessage: Equatable, Sendable {
     case openLink(String)
     case openItemLink(item: String, link: PageLink)
     case copy(String)
+    /// The person changed the title in the page's field. The text is the whole title.
+    case titleChanged(String)
+    /// The title scrolled out of the page's view, or back into it.
+    case titleVisibility(Bool)
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -105,6 +109,12 @@ enum EditorMessage: Equatable, Sendable {
         case "copy":
             guard let text = dictionary["text"] as? String else { return nil }
             self = .copy(text)
+        case "titleChanged":
+            guard let text = dictionary["text"] as? String else { return nil }
+            self = .titleChanged(text)
+        case "titleVisibility":
+            guard let visible = dictionary["visible"] as? Bool else { return nil }
+            self = .titleVisibility(visible)
         default:
             return nil
         }
@@ -147,5 +157,5 @@ enum ItemRequest: Equatable, Sendable {
 /// names, and a test holds the two together.
 enum EditorPageFunction: String, CaseIterable, Sendable {
     case load, reload, markdown, flush, format, focus, blurText, setHostActive, normalizeLinkAddress, undo, redo
-    case setItem, linksChanged, setSettings
+    case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle
 }

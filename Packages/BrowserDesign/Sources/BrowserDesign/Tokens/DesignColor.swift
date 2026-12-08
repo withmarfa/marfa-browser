@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The design system's colors.
@@ -173,5 +174,34 @@ extension View {
     /// System controls take it as their tint, and ``AccentTintStyle`` and ``AccentTextStyle`` follow it.
     public func appAccent(_ color: Color?) -> some View {
         tint(color).environment(\.appAccent, color)
+    }
+}
+
+/// The colors of the words of a part that the app draws in a web page, such as an item's heading above its text.
+public enum PageWordColor: Sendable, CaseIterable {
+    /// ``DesignColor/text``.
+    case text
+    /// ``DesignColor/textSecondary``.
+    case secondary
+    /// ``DesignColor/textTertiary``, as a placeholder is drawn.
+    case tertiary
+
+    private var asset: ColorAsset {
+        switch self {
+        case .text: .text
+        case .secondary: .textSecondary
+        case .tertiary: .textTertiary
+        }
+    }
+
+    /// The color as a web page draws it in `appearance`, as `#rrggbbaa`, so the page takes the token's own value.
+    public func pageColour(in appearance: NSAppearance.Name) -> String? {
+        guard let color = NSColor(named: asset.rawValue, bundle: DesignResources.bundle) else { return nil }
+        var hex: String?
+        (NSAppearance(named: appearance) ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
+            guard let rgb = color.usingColorSpace(.sRGB) else { return }
+            hex = HighlightColour.hex(rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent)
+        }
+        return hex
     }
 }

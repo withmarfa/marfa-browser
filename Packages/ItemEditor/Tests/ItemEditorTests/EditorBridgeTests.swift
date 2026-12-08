@@ -20,7 +20,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 9)
+        #expect(host.count == 11)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -41,6 +41,8 @@ struct EditorBridgeTests {
             try message("openItemLink")
                 == .openItemLink(item: "x", link: PageLink(page: ["raw": "[[x]]", "target": "x"])!))
         #expect(try message("copy") == .copy("x"))
+        #expect(try message("titleChanged") == .titleChanged("x"))
+        #expect(try message("titleVisibility") == .titleVisibility(true))
         guard case .state(let state) = try message("state") else {
             Issue.record("The state message did not decode as a state.")
             return
@@ -68,6 +70,8 @@ struct EditorBridgeTests {
 
     @Test func aMessageWithMissingFieldsOrAnUnknownTypeIsNotTaken() {
         #expect(EditorMessage(body: ["type": "changed", "markdown": "x"]) == nil)
+        #expect(EditorMessage(body: ["type": "titleChanged"]) == nil)
+        #expect(EditorMessage(body: ["type": "titleVisibility", "visible": "yes"]) == nil)
         #expect(EditorMessage(body: ["type": "somethingNew"]) == nil)
         #expect(EditorMessage(body: "not a dictionary") == nil)
         #expect(ItemRequest(body: ["type": "resolve", "item": "x", "links": [["raw": "[[x]]"]]]) == nil)
