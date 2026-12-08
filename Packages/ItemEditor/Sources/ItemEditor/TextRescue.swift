@@ -5,7 +5,8 @@ import Foundation
 /// before the text is saved.
 ///
 /// Every rescue is a new file, named for the item and the time, and only the person's own account can read it. This type
-/// never removes a file on its own: ``release(_:)`` removes one when the editor asks.
+/// never removes a file on its own: ``release(_:holding:)`` removes one when the editor asks, and only while it holds
+/// what the editor wrote, so a file the person changed stays.
 public struct TextRescue: Sendable {
     public let directory: URL
 
@@ -52,12 +53,15 @@ public struct TextRescue: Sendable {
         return data == Data(text.utf8)
     }
 
-    /// Removes the file at `url`, once its text is saved.
+    /// Removes the file at `url` when it holds exactly `text`, the text written there, and says whether it did.
     ///
-    /// A file outside the folder is never removed.
-    public func release(_ url: URL) {
-        guard url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { return }
-        try? FileManager.default.removeItem(at: url)
+    /// A file the person changed, one that cannot be read and one outside the folder are never removed.
+    @discardableResult
+    public func release(_ url: URL, holding text: String) -> Bool {
+        guard url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL,
+            holds(url, exactly: text)
+        else { return false }
+        return (try? FileManager.default.removeItem(at: url)) != nil
     }
 
     private func prepareFolder() -> Bool {

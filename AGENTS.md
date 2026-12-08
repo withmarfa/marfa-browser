@@ -105,8 +105,9 @@ a dependency between two feature packages. When a package needs something from a
   was typed and says it can't be saved, as for an item deleted elsewhere. When the item is restored, the editor saves
   that text to it, lets its file go and takes the notice down.
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
-  that editor's earlier file for the field, and that file is removed once the field's text is saved. A notice names the
-  file that holds its text now, never one that was removed.
+  that editor's earlier file for the field, and that file is removed once the field's text is saved. A rescue file is
+  removed only while it holds, byte for byte, what the app wrote: one the person changed, or one the app cannot read,
+  stays where it is. A notice names the file that holds its text now, never one that was removed.
 - **Text not kept has one rule.** `EditorSession.unkeptText` is the one list of text the Marfa does not hold: each
   piece has its field, its text, why it is not kept (`reason`, which never says where the text is) and the file that
   holds it byte for byte as it is now, if one does. The close dialog, every flush and the report after a close read
