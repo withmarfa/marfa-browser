@@ -69,6 +69,7 @@ private struct EditorContent: View {
                 editor
             }
         }
+        .motion(value: NoticesShown(linkNote: model.linkNote, notices: session.notices.map(\.id)))
         .task { await watchForeground() }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
@@ -125,7 +126,8 @@ private struct EditorContent: View {
         }
     }
 
-    /// The link note and the session's notices, floating at the top of the editor, newest last.
+    /// The link note and the session's notices above the editor, newest last. They take their place in the layout and
+    /// push the title and the text down.
     ///
     /// A notice that only shows acknowledges nothing: only its Dismiss does, through the session.
     @ViewBuilder private var notices: some View {
@@ -142,7 +144,6 @@ private struct EditorContent: View {
         }
         .padding(.horizontal, Spacing.step16)
         .padding(.top, model.linkNote == nil && notices.isEmpty ? 0 : Spacing.step8)
-        .motion(value: NoticesShown(linkNote: model.linkNote, notices: notices.map(\.id)))
     }
 
     /// What the person can do about a notice, in the order the notice offers it.
