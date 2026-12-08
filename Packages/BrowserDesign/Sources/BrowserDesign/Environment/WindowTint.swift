@@ -138,6 +138,17 @@ extension EnvironmentValues {
     /// SwiftUI's environment cannot set that setting. Only a render of a part sets this; in the app it is `nil` and
     /// the system's setting rules.
     @Entry public var reduceTransparencyOverride: Bool?
+    /// Draws the floating surfaces another way, so a prototype can compare looks. `nil` in the app.
+    @Entry public var floatingSurfaceOverride: FloatingSurfaceOverride?
+}
+
+/// Another way to draw a floating surface, which replaces the solid or glass ground and its shape.
+public struct FloatingSurfaceOverride: Sendable {
+    public let draw: @MainActor @Sendable (AnyView) -> AnyView
+
+    public init(draw: @escaping @MainActor @Sendable (AnyView) -> AnyView) {
+        self.draw = draw
+    }
 }
 
 /// What a floating part is made of: solid, or Liquid Glass.
@@ -166,10 +177,19 @@ private struct FloatingSurfaceModifier<Surface: InsettableShape>: ViewModifier {
     @Environment(\.windowTint) private var windowTint
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.floatingSurfaceOverride) private var surfaceOverride
     let shape: Surface
     let shadow: ShadowToken
 
     func body(content: Content) -> some View {
+        if let surfaceOverride {
+            surfaceOverride.draw(AnyView(content))
+        } else {
+            ground(content)
+        }
+    }
+
+    @ViewBuilder private func ground(_ content: Content) -> some View {
         switch FloatingGround.resolve(
             style: interfaceStyle, reduceTransparency: reduceTransparencyOverride ?? systemReduceTransparency)
         {
