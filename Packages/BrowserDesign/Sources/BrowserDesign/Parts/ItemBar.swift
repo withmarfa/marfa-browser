@@ -17,6 +17,17 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     private let onClose: (@MainActor () -> Void)?
     private let lead: Lead
     private let menu: MoreMenu
+    private let making: Making?
+
+    /// What the bar of a new item, not made yet, offers in place of the item's own commands.
+    private struct Making {
+        let cancel: Text
+        let add: Text
+        let canAdd: Bool
+        let addHelp: Text?
+        let onCancel: @MainActor () -> Void
+        let onAdd: @MainActor () -> Void
+    }
 
     /// Creates an item's bar.
     ///
@@ -46,9 +57,44 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
         self.onClose = onClose
         self.lead = lead()
         self.menu = menu()
+        making = nil
     }
 
     public var body: some View {
+        if let making {
+            newItemBar(making)
+        } else {
+            itemBar
+        }
+    }
+
+    private func newItemBar(_ making: Making) -> some View {
+        HStack(spacing: Spacing.step4) {
+            HStack(spacing: Spacing.step8) {
+                lead.frame(width: PartSize.icon, height: PartSize.icon)
+                name
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(DesignColor.textSecondary)
+            }
+            Spacer(minLength: Spacing.step8)
+            IconButton(.info, panelIsShown ? .hidePanel : .showPanel, isOn: panelIsShown, action: onPanel)
+            HStack(spacing: Spacing.step6) {
+                CommandButton(isSmall: true, minimumWidth: 0, action: making.onCancel) { making.cancel }
+                    .keyboardShortcut(.cancelAction)
+                CommandButton(.main, isSmall: true, minimumWidth: 0, action: making.onAdd) { making.add }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(!making.canAdd)
+                    .help(making.canAdd ? Text(verbatim: "") : making.addHelp ?? Text(verbatim: ""))
+            }
+            .padding(.leading, Spacing.step4)
+        }
+        .textStyle(.body)
+        .padding(.horizontal, Spacing.textEdge)
+        .frame(height: PartSize.bar)
+    }
+
+    private var itemBar: some View {
         HStack(spacing: Spacing.step4) {
             HStack(spacing: Spacing.step8) {
                 lead.frame(width: PartSize.icon, height: PartSize.icon)
@@ -78,6 +124,42 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     }
 }
 
+extension ItemBar where MoreMenu == EmptyView {
+    /// Creates the bar of a new item, not made yet: the type's icon and what is being made, then Info, Cancel and Add.
+    ///
+    /// Add is dimmed until the item can be made, and its tip then says why, such as Species is required. Esc runs
+    /// Cancel and ⌘↩ runs Add.
+    ///
+    /// - Parameters:
+    ///   - name: What is being made, such as New Plant.
+    ///   - panelIsShown: Whether the panel is shown.
+    ///   - onPanel: Shows or hides the panel.
+    ///   - cancel: Cancel.
+    ///   - add: Add.
+    ///   - canAdd: Whether the item can be made.
+    ///   - addHelp: Why it cannot, as Add's tip.
+    ///   - onCancel: Leaves the new item.
+    ///   - onAdd: Makes the item.
+    ///   - lead: The type's icon, 16 square.
+    public init(
+        new name: Text, panelIsShown: Bool, onPanel: @escaping @MainActor () -> Void, cancel: Text, add: Text,
+        canAdd: Bool, addHelp: Text?, onCancel: @escaping @MainActor () -> Void,
+        onAdd: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead
+    ) {
+        self.name = name
+        isArchived = false
+        isFavourite = false
+        self.panelIsShown = panelIsShown
+        onFavourite = nil
+        self.onPanel = onPanel
+        onClose = nil
+        self.lead = lead()
+        menu = EmptyView()
+        making = Making(
+            cancel: cancel, add: add, canAdd: canAdd, addHelp: addHelp, onCancel: onCancel, onAdd: onAdd)
+    }
+}
+
 #if DEBUG
 struct ItemBarGallery: View {
     var body: some View {
@@ -91,6 +173,19 @@ struct ItemBarGallery: View {
                 isFavourite: false, panelIsShown: false, onClose: nothing
             )
             .frame(width: 420)
+            ItemBar(
+                new: Text(verbatim: "New Plant"), panelIsShown: false, onPanel: nothing, cancel: Text(Words.cancel),
+                add: Text(Words.add), canAdd: false, addHelp: Text(verbatim: "Species is required"),
+                onCancel: nothing, onAdd: nothing
+            ) {
+                TypeIcon("lucide:sprout", family: .leaf)
+            }
+            ItemBar(
+                new: Text(verbatim: "New Plant"), panelIsShown: true, onPanel: nothing, cancel: Text(Words.cancel),
+                add: Text(Words.add), canAdd: true, addHelp: nil, onCancel: nothing, onAdd: nothing
+            ) {
+                TypeIcon("lucide:sprout", family: .leaf)
+            }
         }
         .frame(width: 640)
         .padding(Spacing.step24)
