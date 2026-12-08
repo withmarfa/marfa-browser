@@ -12,7 +12,7 @@ public enum BarStatus: Sendable, Equatable {
 /// under way or wrong.
 ///
 /// The button is an icon alone, pressed while its popover shows. The popover is the system's, with
-/// ``StatusPopover`` as its content.
+/// ``StatusPopover`` as its content, and it closes when the slot empties.
 public struct BarStatusButton<Popover: View>: View {
     private let status: BarStatus?
     private let name: Text
@@ -36,6 +36,14 @@ public struct BarStatusButton<Popover: View>: View {
     }
 
     public var body: some View {
+        slot
+            // A popover left open as the slot empties would open again, unasked, with the next status.
+            .onChange(of: status == nil, initial: true) { _, isEmpty in
+                if isEmpty, isShown { isShown = false }
+            }
+    }
+
+    @ViewBuilder private var slot: some View {
         if let status {
             Button {
                 isShown.toggle()
