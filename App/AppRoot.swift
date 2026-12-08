@@ -12,6 +12,7 @@ import Observation
 import OwnerPages
 import Setup
 import SwiftUI
+import SystemConfiguration
 import Updates
 import os
 
@@ -425,8 +426,12 @@ final class AppRoot {
         ThisMacContext(
             control: connection.server.map { ServerControl(server: $0, address: instance.address) },
             closeOpenMarfa: { [weak self] in await self?.closeForAnotherMarfa() }, appName: bundleDisplayName,
-            hostName: Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
+            hostName: computerName)
     }
+
+    /// This Mac's name as Sharing settings sets it, which names a connector host the app installs.
+    @ObservationIgnored private lazy var computerName: String =
+        SCDynamicStoreCopyComputerName(nil, nil) as String? ?? ProcessInfo.processInfo.hostName
 
     /// Brings a browser window forward, opening one when none is open.
     private func showBrowserWindow() {
