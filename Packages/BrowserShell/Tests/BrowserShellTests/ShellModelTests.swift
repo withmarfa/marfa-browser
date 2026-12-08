@@ -80,8 +80,7 @@ struct SelectionUnderChangeTests {
         rig.model.click(3, command: false, shift: false)
         listing.rows.insert(.make("top"), at: 0)
         rig.model.perform(.archive)
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(rig.backend.applied.count == 1)
+        try await reach { rig.backend.applied.count == 1 }
         #expect(rig.backend.applied.first?.0 == .archive)
         #expect(rig.backend.applied.first?.1 == ["r3"])
     }
@@ -398,10 +397,9 @@ struct StatesTests {
         rig.model.sync()
         rig.model.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { rig.model.notice?.undo?.action == .restore }
         #expect(rig.model.confirmation == nil)
         #expect(rig.backend.deleted.first?.named == ["a"])
-        #expect(rig.model.notice?.undo?.action == .restore)
     }
 
     @Test func theWindowTitleFollowsTheTypeTab() async {

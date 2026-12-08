@@ -93,18 +93,26 @@ struct NativeToolbarOrderTests {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(30))
         }
-        let items = window.toolbar?.items ?? []
-        func leadingEdge(of item: NSToolbarItem?) -> CGFloat? {
-            guard let view = item?.view, view.window === window else { return nil }
+        func leadingEdge(where matches: (NSToolbarItem) -> Bool) -> CGFloat? {
+            guard let view = window.toolbar?.items.first(where: matches)?.view, view.window === window else {
+                return nil
+            }
             return view.convert(view.bounds, to: nil).minX
         }
         func holdsSegments(_ view: NSView) -> Bool {
             view is NSSegmentedControl || view.subviews.contains(where: holdsSegments)
         }
-        let back = try #require(leadingEdge(of: items.first { $0.label == Words.back }))
-        let forward = try #require(leadingEdge(of: items.first { $0.label == Words.forward }))
+        func backEdge() -> CGFloat? { leadingEdge { $0.label == Words.back } }
+        func forwardEdge() -> CGFloat? { leadingEdge { $0.label == Words.forward } }
         // The places' label is hidden, so they are the item that holds the segmented control.
-        let places = try #require(leadingEdge(of: items.first { $0.view.map(holdsSegments) ?? false }))
+        func placesEdge() -> CGFloat? { leadingEdge { $0.view.map(holdsSegments) ?? false } }
+        try await reach {
+            window.layoutIfNeeded()
+            return backEdge() != nil && forwardEdge() != nil && placesEdge() != nil
+        }
+        let back = try #require(backEdge())
+        let forward = try #require(forwardEdge())
+        let places = try #require(placesEdge())
         #expect(back < forward)
         #expect(forward < places)
     }

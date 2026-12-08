@@ -45,15 +45,22 @@ extension RealWindowTests {
             try await settle(window)
             let quick = try #require(rig.model.quickAdd)
             try await reach { quick.form != nil }
+            try await settle(window) { placeholder(of: fieldWithKeyboard(in: window)) == titlePlaceholder }
             return (window, quick)
         }
 
-        private func settle(_ window: NSWindow) async throws {
+        /// Lets the window run for a moment, then waits until `reached` holds.
+        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
             for _ in 0..<5 {
                 pass(window)
                 try await Task.sleep(for: .milliseconds(20))
             }
             pass(window)
+            try await reach {
+                if reached() { return true }
+                pass(window)
+                return false
+            }
         }
 
         private func pass(_ window: NSWindow) {
@@ -116,9 +123,9 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.showQuickAdd()
-            try await settle(window)
-
             let content = try #require(window.contentView)
+            try await settle(window) { allFields(content).contains { placeholder(of: $0) == titlePlaceholder } }
+
             let field = try #require(allFields(content).first { placeholder(of: $0) == titlePlaceholder })
             let frame = field.convert(field.bounds, to: content)
             let middle = content.isFlipped ? frame.midY : content.bounds.height - frame.midY
@@ -170,17 +177,15 @@ extension RealWindowTests {
 
             type("Tiles ", in: window)
             press("#", plain: "3", .option, code: 20, in: window)
-            try await settle(window)
+            try await settle(window) { quick.token?.prefix == .tag }
 
-            #expect(quick.token?.prefix == .tag)
             #expect(quick.title == "Tiles ")
 
             type("home", in: window)
-            try await settle(window)
+            try await settle(window) { !quick.matches.isEmpty }
             returnKey(in: window)
-            try await settle(window)
+            try await settle(window) { quick.draft.tags == ["home"] }
 
-            #expect(quick.draft.tags == ["home"])
             #expect(quick.title == "Tiles")
         }
 
@@ -192,9 +197,8 @@ extension RealWindowTests {
 
             type("Tiles ", in: window)
             press("@", plain: "l", .option, code: 37, in: window)
-            try await settle(window)
+            try await settle(window) { quick.token?.prefix == .link }
 
-            #expect(quick.token?.prefix == .link)
             #expect(quick.title == "Tiles ")
         }
 
@@ -242,7 +246,7 @@ extension RealWindowTests {
             #expect(quick.title == "caf")
 
             try compose("\u{B4}", into: "\u{E9}", in: window)
-            try await settle(window)
+            try await settle(window) { quick.title.utf8.elementsEqual("caf\u{E9}".utf8) }
 
             #expect(Array(quick.title.utf8) == Array("caf\u{E9}".utf8), "\(quick.title)")
             #expect(placeholder(of: fieldWithKeyboard(in: window)) == titlePlaceholder)
@@ -255,14 +259,13 @@ extension RealWindowTests {
             defer { window.close() }
 
             type("Caf #", in: window)
-            try await settle(window)
+            try await settle(window) { !quick.matches.isEmpty }
             returnKey(in: window)
-            try await settle(window)
-            #expect(quick.draft.tags == ["home"])
+            try await settle(window) { quick.draft.tags == ["home"] }
             #expect(quick.cursor == .end)
 
             try compose("\u{B4}", into: "\u{E9}", in: window)
-            try await settle(window)
+            try await settle(window) { quick.title.utf8.elementsEqual("Caf\u{E9}".utf8) }
 
             #expect(Array(quick.title.utf8) == Array("Caf\u{E9}".utf8), "\(quick.title)")
             #expect(quick.draft.tags == ["home"])
@@ -275,9 +278,9 @@ extension RealWindowTests {
             defer { window.close() }
 
             type("Tiles #", in: window)
-            try await settle(window)
+            try await settle(window) { !quick.matches.isEmpty }
             returnKey(in: window)
-            try await settle(window)
+            try await settle(window) { quick.draft.tags == ["home"] && window.firstResponder is NSTextView }
             let editor = try #require(window.firstResponder as? NSTextView)
             #expect(editor.insertionPointColor.alphaComponent > 0)
 
@@ -304,9 +307,9 @@ extension RealWindowTests {
             defer { window.close() }
 
             type("Tiles #", in: window)
-            try await settle(window)
+            try await settle(window) { !quick.matches.isEmpty }
             returnKey(in: window)
-            try await settle(window)
+            try await settle(window) { quick.draft.tags == ["home"] && window.firstResponder is NSTextView }
             let editor = try #require(window.firstResponder as? NSTextView)
             press("\u{F702}", [.numericPad, .function], code: 123, in: window)
             pass(window)
@@ -314,10 +317,7 @@ extension RealWindowTests {
             #expect(editor.insertionPointColor.alphaComponent == 0)
 
             quick.cancel()
-            try await settle(window)
-
-            #expect(rig.model.quickAdd == nil)
-            #expect(editor.insertionPointColor.alphaComponent > 0)
+            try await settle(window) { rig.model.quickAdd == nil && editor.insertionPointColor.alphaComponent > 0 }
         }
 
         /// What an input method does in the field that has the keyboard: marks `marked`, then puts `text` in its place.

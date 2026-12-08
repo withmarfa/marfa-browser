@@ -38,13 +38,23 @@ extension RealWindowTests {
             return window
         }
 
-        private func settle(_ windows: [NSWindow]) async throws {
+        private func pass(_ windows: [NSWindow]) {
+            for window in windows {
+                window.layoutIfNeeded()
+                window.displayIfNeeded()
+            }
+        }
+
+        /// Lets the windows run for a moment, then waits until `reached` holds.
+        private func settle(_ windows: [NSWindow], until reached: () -> Bool = { true }) async throws {
             for _ in 0..<5 {
-                for window in windows {
-                    window.layoutIfNeeded()
-                    window.displayIfNeeded()
-                }
+                pass(windows)
                 try await Task.sleep(for: .milliseconds(20))
+            }
+            try await reach {
+                if reached() { return true }
+                pass(windows)
+                return false
             }
         }
 
@@ -56,10 +66,9 @@ extension RealWindowTests {
 
             rig.hub.tell("Couldn’t add it.")
             rig.hub.askForPalette(.commands)
-            try await settle(windows)
+            try await settle(windows) { rig.model.notice != nil && rig.model.palette.isShown }
 
             #expect(rig.model.notice?.text == "Couldn’t add it.")
-            #expect(rig.model.palette.isShown)
             #expect(behind.notice == nil)
             #expect(!behind.palette.isShown)
             #expect(rig.hub.problemRequest == nil)
@@ -79,7 +88,7 @@ extension RealWindowTests {
             #expect(rig.hub.problemRequest == "Couldn’t add it.")
 
             keyboard.active = true
-            try await settle([window])
+            try await settle([window]) { rig.model.notice != nil }
             #expect(rig.model.notice?.text == "Couldn’t add it.")
             #expect(rig.hub.problemRequest == nil)
             window.close()
