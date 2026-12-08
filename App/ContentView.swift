@@ -161,8 +161,9 @@ private struct ConnectionView: View {
             UnopenedWindow(title: address) { UnopenedMessage(.opening(address)) }
                 .task { if case .idle = connection.state { await connection.open() } }
         case .needsSignIn:
-            // The sign-in ended, or was never made: the setup window asks for it again, with the address filled.
-            UnopenedWindow(title: address) {
+            // The sign-in ended, or was never made: the setup window asks for it again, with the address filled, and
+            // this window names no Marfa while it is up.
+            UnopenedWindow(title: root.isSetupShown ? AppMain.appName : address) {
                 if !root.isSetupShown {
                     UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
                 }
