@@ -4,9 +4,10 @@
 #   Scripts/ci-changes.sh                    # in CI: writes validate=true|false and release=true|false to GITHUB_OUTPUT
 #   Scripts/ci-changes.sh - [validate|release]   # prints that answer for NUL-separated paths on stdin (default validate)
 #
-# `release` is true for every push to main, so each commit a tag can name has been archived and verified, and for a pull
+# `release` is true for every push to main, so the code at each commit a tag can name has been archived and verified (a
+# push that changes nothing `Build and test` reads skips the job, but its code is the commit before it), and for a pull
 # request that changes what the release signs or links: the release workflow and CI, `Scripts/release/`, `Config/`,
-# `App/Info.plist`, `App/Entitlements/`, the Xcode project, `Packages/Updates/` and any `Package.resolved`.
+# `App/Info.plist`, `App/Entitlements/`, the Xcode project and workspace, `Packages/Updates/` and any `Package.resolved`.
 # `Build and test` archives Release ad hoc and verifies the app only then.
 #
 # A push to main is classified only when the commit before it had a green `ci.yml` run, so a commit
@@ -26,7 +27,7 @@ affects() {
 releases() {
   case "$1" in
     .github/workflows/release.yml | .github/workflows/ci.yml | Scripts/ci-changes.sh | Scripts/release/* | Config/* | App/Info.plist) return 0 ;;
-    App/Entitlements/* | MarfaBrowser.xcodeproj/* | Packages/Updates/* | Package.resolved | */Package.resolved) return 0 ;;
+    App/Entitlements/* | MarfaBrowser.xcodeproj/* | MarfaBrowser.xcworkspace/* | Packages/Updates/* | Package.resolved | */Package.resolved) return 0 ;;
     *) return 1 ;;
   esac
 }

@@ -133,7 +133,7 @@ jobs:
   # the Debug build and every package's tests share one derived data folder. Release is built only by the ad hoc
   # archive, on every push to `main` and on a pull request that touches what the release reads or signs (the workflows,
   # `Scripts/release/`, `Config/`, `App/Info.plist`, the entitlements, the Xcode project, the updater package and any
-  # `Package.resolved`), so every commit a tag can name has been archived and verified; the rest of a dry run is
+  # `Package.resolved`), so the code at every commit a tag can name has been archived and verified; the rest of a dry run is
   # `release.yml`'s, started by hand.
   validate:
     name: Build and test

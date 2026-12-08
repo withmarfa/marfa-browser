@@ -74,6 +74,7 @@ releases "the project's shared scheme starts it" true MarfaBrowser.xcodeproj/xcs
 releases "the updater package starts it" true Packages/Updates/Sources/Updates/AppUpdater.swift
 releases "the project's Package.resolved starts it" true MarfaBrowser.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 releases "the workspace's Package.resolved starts it" true MarfaBrowser.xcworkspace/xcshareddata/swiftpm/Package.resolved
+releases "the workspace starts it" true MarfaBrowser.xcworkspace/contents.xcworkspacedata
 releases "a Package.resolved at the root starts it" true Package.resolved
 releases "another package's source leaves it out" false Packages/BrowserCore/Sources/BrowserCore/Words.swift
 releases "a file that only ends like a Package.resolved leaves it out" false Packages/BrowserCore/NotPackage.resolved
