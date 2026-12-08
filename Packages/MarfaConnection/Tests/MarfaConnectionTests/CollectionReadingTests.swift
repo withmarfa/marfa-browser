@@ -9,7 +9,7 @@ import Testing
 /// Reading collections by the edges between them, from the copy or from the Marfa's pages, and the Bin's setting.
 @MainActor
 struct CollectionReadingTests {
-    private func items(_ ids: [String]) -> [Item] { ids.map { Fixtures.item($0, title: $0) } }
+    private nonisolated static func items(_ ids: [String]) -> [Item] { ids.map { Fixtures.item($0, title: $0) } }
 
     private func paged(
         _ copy: WorkingCopy, reader: @escaping PagedListing.Reader
@@ -20,14 +20,14 @@ struct CollectionReadingTests {
     }
 
     @Test func aListingWhoseFilterTheCopyRefusesReadsTheMarfasPagesInstead() async throws {
-        let fake = Fixtures.fake(items(["a", "b"]))
+        let fake = Fixtures.fake(Self.items(["a", "b"]))
         let refusing = paged(fake.copy) { _, _ in
             throw MarfaError.invalid(message: "The copy does not hold parent-of whole.")
         }
         var madeFallback = 0
         let listing = CopyOrServerListing(first: refusing) {
             madeFallback += 1
-            return self.paged(fake.copy) { _, _ in ItemPage(items: self.items(["x", "y", "z"])) }
+            return self.paged(fake.copy) { _, _ in ItemPage(items: Self.items(["x", "y", "z"])) }
         }
 
         #expect(await eventually { listing.count == 3 && listing.error == nil })
@@ -37,8 +37,8 @@ struct CollectionReadingTests {
     }
 
     @Test func aListingTheCopyAnswersNeverAsksTheMarfa() async throws {
-        let fake = Fixtures.fake(items(["a", "b"]))
-        let answering = paged(fake.copy) { _, _ in ItemPage(items: self.items(["a", "b"])) }
+        let fake = Fixtures.fake(Self.items(["a", "b"]))
+        let answering = paged(fake.copy) { _, _ in ItemPage(items: Self.items(["a", "b"])) }
         var madeFallback = 0
         let listing = CopyOrServerListing(first: answering) {
             madeFallback += 1
@@ -52,7 +52,7 @@ struct CollectionReadingTests {
     }
 
     @Test func aFailureThatIsNotARefusedFilterStaysOnTheCopy() async throws {
-        let fake = Fixtures.fake(items(["a"]))
+        let fake = Fixtures.fake(Self.items(["a"]))
         let offline = paged(fake.copy) { _, _ in throw MarfaError.noConnection(message: "Offline.") }
         var madeFallback = 0
         let listing = CopyOrServerListing(first: offline) {
@@ -66,7 +66,7 @@ struct CollectionReadingTests {
     }
 
     @Test func aChangeOfQueryReachesTheListingThatReads() async throws {
-        let fake = Fixtures.fake(items(["a"]))
+        let fake = Fixtures.fake(Self.items(["a"]))
         let refusing = paged(fake.copy) { _, _ in throw MarfaError.invalid(message: "No.") }
         let fallback = paged(fake.copy) { _, _ in ItemPage(items: []) }
         let listing = CopyOrServerListing(first: refusing) { fallback }
@@ -89,7 +89,7 @@ struct CollectionReadingTests {
     }
 
     @Test func theSourceWrapsOnlyAQueryWithAnEdgeIntoTheItem() {
-        let fake = Fixtures.fake(items(["a"]))
+        let fake = Fixtures.fake(Self.items(["a"]))
         let data = MarfaData(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy))
         var nested = ItemQuery()
         nested.filters.filter = "backref[parent-of] eq \"c1\""
@@ -101,7 +101,7 @@ struct CollectionReadingTests {
     }
 
     @Test func theCopyItselfAnswersOrRefusesAnEdgeIntoTheItemAndTheListingShowsEitherWay() async throws {
-        let fake = Fixtures.fake(items(["a", "b"]))
+        let fake = Fixtures.fake(Self.items(["a", "b"]))
         let data = MarfaData(copy: fake.copy, keeper: RecordingKeeper(copy: fake.copy))
         var top = ItemQuery()
         top.filters.filter = "backref[parent-of] not_exists"

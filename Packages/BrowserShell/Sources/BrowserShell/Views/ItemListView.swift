@@ -247,7 +247,7 @@ struct RowColumns {
         ForEach(shown, id: \.self) { column in
             switch column {
             case .type, .time: cell(column, of: row, names: names)
-            default: ListCell(width: width(of: column)) { EmptyView() }
+            default: ListCell(width: width(of: column)) { Color.clear }
             }
         }
     }
