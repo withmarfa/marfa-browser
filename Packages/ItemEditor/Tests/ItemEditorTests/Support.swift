@@ -317,12 +317,19 @@ func item(
 }
 
 /// Waits until `condition` holds, polling, and says whether it did before `timeout`.
+///
+/// The limit counts only the time the wait had its turns on the main actor. The tests run side by side there, and one
+/// that holds the main actor up holds up the work `condition` waits for as much as the wait itself: counting the stall
+/// would end the wait with that work a few turns from done.
 @MainActor
 func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async -> Bool {
-    let end = ContinuousClock.now + timeout
-    while ContinuousClock.now < end {
+    let poll = Duration.milliseconds(10)
+    var left = timeout
+    while left > .zero {
         if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(10))
+        let asleep = ContinuousClock.now
+        try? await Task.sleep(for: poll)
+        left -= min(ContinuousClock.now - asleep, poll * 5)
     }
     return condition()
 }
@@ -337,4 +344,88 @@ func untouchedPreferences() throws -> AppPreferences {
 @MainActor
 func session(_ document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue) -> EditorSession {
     EditorSession(document: document, unsavedText: unsavedText, rescue: rescue, saveDelay: .seconds(3600))
+}
+
+/// A page with a title's field, as the editor page has: what the person types reaches the session only when the page
+/// tells it, so a test can leave typing on its way, as it is for a moment in the app.
+@MainActor
+final class TitlePage: EditorPageDriving {
+    weak var session: EditorSession?
+    /// What the field holds.
+    private(set) var field = ""
+    /// Whether the field holds typing the session has not been told of.
+    private(set) var hasTypingOnItsWay = false
+    /// Whether an input method is composing in the field.
+    var isComposing = false
+    /// What the page answers when asked for its title, in place of its own answer.
+    var titleHandOver: PageHandOver?
+    /// What happens in the session while the page answers an offer.
+    var whileOffered: (@MainActor () async -> Void)?
+    /// What happens once the field has taken an offered title, before the session hears that it did.
+    var whenShown: (@MainActor () async -> Void)?
+    /// How many offers the page leaves with no answer, as when its process ends under the call.
+    var unansweredOffers = 0
+    /// The titles the session set without asking, and those it offered.
+    private(set) var set: [String] = []
+    private(set) var offered: [String] = []
+    private(set) var titleHandOvers = 0
+
+    func show(_ markdown: String) -> Int { 1 }
+    func handOver() async -> PageHandOver { .nothing }
+
+    func setTitle(_ title: String) {
+        set.append(title)
+        field = title
+        hasTypingOnItsWay = false
+    }
+
+    /// The person changes the field.
+    ///
+    /// The session hears of it with ``tell()``, or when it next asks the page.
+    func type(_ title: String) {
+        field = title
+        hasTypingOnItsWay = true
+    }
+
+    /// The page's report of the typing reaches the session.
+    func tell() {
+        guard hasTypingOnItsWay else { return }
+        hasTypingOnItsWay = false
+        session?.titleEdited(field)
+    }
+
+    func offerTitle(_ title: String, replacing expected: String) async -> TitleShown {
+        offered.append(title)
+        // The answer takes a turn to come back, as it does from the page's own process.
+        await Task.yield()
+        await whileOffered?()
+        if unansweredOffers > 0 {
+            unansweredOffers -= 1
+            return .unanswered
+        }
+        if isComposing { return .composing }
+        tell()
+        guard field.utf8.elementsEqual(expected.utf8) else { return .typed }
+        field = title
+        await whenShown?()
+        return .shown
+    }
+
+    func handOverTitle() async -> PageHandOver {
+        titleHandOvers += 1
+        await Task.yield()
+        if let titleHandOver { return titleHandOver }
+        guard hasTypingOnItsWay else { return .nothing }
+        hasTypingOnItsWay = false
+        return .text(field)
+    }
+}
+
+extension EditorPageController {
+    /// Waits until the page has loaded and holds its text, then gives what it holds that it has not reported, or `nil`
+    /// when it did not load within `timeout`.
+    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver? {
+        guard await eventually(timeout: timeout, { self.showsText }) else { return nil }
+        return await handOver()
+    }
 }

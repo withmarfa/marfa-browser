@@ -20,11 +20,11 @@ extension RealWindowTests {
             return window
         }
 
-        private func settle(_ window: NSWindow) async throws {
-            for _ in 0..<5 {
+        private func settle(_ window: NSWindow, until reached: () -> Bool) async throws {
+            try await reach {
                 window.layoutIfNeeded()
                 window.displayIfNeeded()
-                try await Task.sleep(for: .milliseconds(20))
+                return reached()
             }
         }
 
@@ -41,8 +41,9 @@ extension RealWindowTests {
                 host: SilentHost(), defaults: rig.defaults, bringForward: {})
             panel.showSearch()
             let window = makeWindow(panel.shell)
-            try await settle(window)
-            #expect(placeholderWithKeyboard(in: window) == String(localized: DesignWords.searchItemsPrompt.text))
+            try await settle(window) {
+                placeholderWithKeyboard(in: window) == String(localized: DesignWords.searchItemsPrompt.text)
+            }
             window.close()
         }
 
@@ -54,8 +55,7 @@ extension RealWindowTests {
                 host: SilentHost(), defaults: rig.defaults, bringForward: {})
             await panel.showQuickAdd()
             let window = makeWindow(panel.shell)
-            try await settle(window)
-            #expect(placeholderWithKeyboard(in: window) == Words.quickAddPlaceholder("Note"))
+            try await settle(window) { placeholderWithKeyboard(in: window) == Words.quickAddPlaceholder("Note") }
             // The view appeared, so Quick Add reads its form and registers once words are typed.
             let quick = try #require(panel.shell.quickAdd)
             try await reach { quick.form != nil }

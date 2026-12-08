@@ -18,15 +18,20 @@ struct HomeView: View {
                 HomeFooter(model: model)
             }
         } else {
-            PageContainer(spacing: Spacing.pageSection) {
+            PageContainer {
                 PageTitle(Text(DesignWords.home))
-                attention()
-                HomeFavourites(model: model)
-                HomeLibrary(model: model)
-                HStack(alignment: .top, spacing: Spacing.pageSection) {
-                    HomeList(model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
-                    HomeList(model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
+                // The first section starts 24 under the title, which keeps 12 of that itself.
+                VStack(alignment: .leading, spacing: Spacing.homeSection) {
+                    attention()
+                    HomeFavourites(model: model)
+                    HomeLibrary(model: model)
+                    HStack(alignment: .top, spacing: Spacing.pageSection) {
+                        HomeList(model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
+                        HomeList(
+                            model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
+                    }
                 }
+                .padding(.top, Spacing.step12)
             } foot: {
                 HomeFooter(model: model)
             }
@@ -68,7 +73,8 @@ private struct HomeLibrary: View {
                 SectionHeading(
                     Text(DesignWords.library), count: Text(listing.count, format: .number),
                     actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
-                HStack(alignment: .top, spacing: Spacing.step16) {
+                // The gallery's own gap, so a card is one size on Home, in a gallery and on Collections.
+                HStack(alignment: .top, spacing: Spacing.pageMargin) {
                     ForEach(0..<PartSize.homeCards, id: \.self) { index in
                         if let row = listing.row(at: index) {
                             ShellCard(model: model, row: row, index: nil, selectable: false)

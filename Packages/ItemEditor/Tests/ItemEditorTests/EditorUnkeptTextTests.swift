@@ -54,7 +54,8 @@ struct EditorUnkeptTextTests {
         let file = try #require(scratch.files.first)
         let report = try #require(told.reports.first, "The person is told where the file is.")
         #expect(report.files == [file])
-        #expect(report.failures.first?.reason.contains(file.path) == true)
+        #expect(
+            report.failures.first?.reason.contains(file.path) == true, "The report names the file: \(report.failures)")
     }
 
     @Test func closeAcknowledgesNothingSoTheReportAfterTheCloseNamesTheFile() async throws {
@@ -143,7 +144,8 @@ struct EditorUnkeptTextTests {
 
         unsaved.wentAhead()
         #expect(!editor.hasTextNotKept, "After Quit Anyway, no window asks again.")
-        #expect(await unsaved.flushAll().canProceed)
+        let afterwards = await unsaved.flushAll()
+        #expect(afterwards.canProceed, "The next quit does not ask: \(afterwards.failures)")
     }
 
     @Test func textThatChangesAfterItWasAcknowledgedIsAskedAboutAgain() async throws {

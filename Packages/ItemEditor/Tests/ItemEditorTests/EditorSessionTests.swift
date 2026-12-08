@@ -57,6 +57,236 @@ struct EditorSessionTests {
         #expect(document.current?.body == "Typed just before switching")
     }
 
+    // MARK: The title, typed in the page
+
+    /// A session with a page that draws the title's field, opened on `document`.
+    private func withTitlePage(
+        _ document: FakeDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue
+    ) async -> (EditorSession, TitlePage) {
+        let editor = session(document, unsavedText: unsavedText, rescue: rescue)
+        let page = TitlePage()
+        page.session = editor
+        await editor.start()
+        editor.attach(page)
+        return (editor, page)
+    }
+
+    @Test func aTitleTypedInThePageIsRegisteredAndSavedOnAQuit() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let (editor, page) = await withTitlePage(document, unsavedText: unsaved, rescue: scratch.rescue)
+        #expect(unsaved.count == 2, "The title is still one of the two fields registered with UnsavedText.")
+        #expect(page.field == "Plan")
+
+        page.type("Renamed in the page")
+        page.tell()
+        #expect(editor.title == "Renamed in the page")
+        let report = await unsaved.flushAll()
+
+        #expect(report.canProceed)
+        #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed in the page"), readAt: 1)])
+    }
+
+    /// The page tells the session of each change at once, but for a moment a change is still on its way.
+    @Test(arguments: ["a quit or a sign-out", "a flush of the title", "a close"])
+    func aTitleTypedInThePageAndNotYetHandedOverIsKept(by leaving: String) async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let (editor, page) = await withTitlePage(document, unsavedText: unsaved, rescue: scratch.rescue)
+        page.type("Typed a moment ago")
+        #expect(editor.title == "Plan", "The session has not heard of the typing yet.")
+
+        switch leaving {
+        case "a quit or a sign-out": #expect(await unsaved.flushAll().canProceed)
+        case "a flush of the title": #expect(await editor.flush(.title) == .kept)
+        default: await editor.stop()
+        }
+
+        #expect(document.current?.title == "Typed a moment ago")
+        #expect(document.saves == [.init(edit: DocumentEdit(title: "Typed a moment ago"), readAt: 1)])
+        #expect(scratch.files.isEmpty)
+    }
+
+    @Test func aTitleShownInThePageAndLeftAloneIsNeverSaved() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan\r\nwith a line  "))
+        let unsaved = UnsavedText()
+        let (editor, page) = await withTitlePage(document, unsavedText: unsaved, rescue: scratch.rescue)
+        #expect(page.field.utf8.elementsEqual("Plan\r\nwith a line  ".utf8))
+
+        #expect(await unsaved.flushAll().canProceed)
+        await editor.stop()
+
+        #expect(page.titleHandOvers > 0, "The page was asked, and had nothing.")
+        #expect(document.saves.isEmpty)
+        #expect(scratch.files.isEmpty)
+    }
+
+    @Test func aTitleReachesTheMarfaByteForByteAsThePageGaveIt() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        // A CRLF and a CR the person did not touch, an "é" in two characters, and trailing spaces.
+        let typed = "One\r\ntXwo\rCafe\u{301}  "
+        let document = FakeDocument(item(title: "One\r\ntwo\rCafe\u{301}  "))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+
+        page.type(typed)
+        page.tell()
+        await editor.save()
+
+        #expect(document.current?.title?.utf8.elementsEqual(typed.utf8) == true)
+        // The same title with the "é" as one character is a different title, and is saved too.
+        page.type("One\r\ntXwo\rCaf\u{e9}  ")
+        page.tell()
+        await editor.save()
+        #expect(document.saves.count == 2)
+        #expect(document.current?.title?.utf8.elementsEqual("One\r\ntXwo\rCaf\u{e9}  ".utf8) == true)
+    }
+
+    @Test func aChangeElsewhereNeverReplacesATitleStillOnItsWayFromThePage() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.type("Mine, half typed")
+        #expect(editor.title == "Plan", "The session has not heard of the typing yet.")
+
+        document.change(title: "Theirs")
+
+        #expect(await eventually { editor.notices.map(\.kind) == [.changedElsewhere] })
+        #expect(page.field == "Mine, half typed", "The page keeps what the person is typing.")
+        #expect(editor.title == "Mine, half typed")
+        #expect(page.set == ["Plan"], "The session never set the field over the typing.")
+        // The typing is saved on the version it was typed on, so the Marfa decides between the two.
+        await editor.save()
+        #expect(document.saves == [.init(edit: DocumentEdit(title: "Mine, half typed"), readAt: 1)])
+    }
+
+    @Test func aChangeElsewhereWhileTheTitleIsNotTypedInShowsInThePage() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+
+        document.change(title: "Renamed elsewhere")
+
+        #expect(await eventually { editor.title == "Renamed elsewhere" })
+        #expect(page.field == "Renamed elsewhere")
+        #expect(page.offered == ["Renamed elsewhere"])
+        #expect(editor.notices.isEmpty)
+        // What is typed next builds on the title that was shown.
+        page.type("Renamed elsewhere, then here")
+        page.tell()
+        await editor.save()
+        #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed elsewhere, then here"), readAt: 2)])
+    }
+
+    @Test func aSaveQueuedWhileThePageAnswersForTheTitleKeepsTheBody() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        document.answer = .queued
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.whileOffered = {
+            page.whileOffered = nil
+            editor.bodyEdited("Mine")
+            await editor.save()
+        }
+
+        document.change(title: "Renamed elsewhere", body: "Theirs")
+
+        #expect(await eventually { page.offered == ["Renamed elsewhere"] && document.saves.count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(editor.body == "Mine", "Nothing is replaced while a save of this editor waits in the queue.")
+    }
+
+    /// The session never puts its title in the field over typing still on its way.
+    ///
+    /// The page took the offered title, and before the session heard so the person typed over it, the typing was
+    /// saved, and they typed again. The session then holds a newer title than the offered one.
+    @Test func typingJustAfterThePageTookAnOfferIsNeverReplaced() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.whenShown = {
+            page.whenShown = nil
+            page.type("Theirs, mine")
+            page.tell()
+            await editor.save()
+            page.type("Theirs, mine, more")
+        }
+
+        document.change(title: "Theirs")
+
+        #expect(await eventually { editor.title == "Theirs, mine, more" })
+        #expect(page.field == "Theirs, mine, more", "The field keeps what the person is typing.")
+        #expect(page.set == ["Plan"], "Only the first showing set the field outright.")
+        await editor.save()
+        #expect(document.current?.title == "Theirs, mine, more")
+    }
+
+    @Test func anOfferThePageDidNotAnswerIsMadeAgain() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.unansweredOffers = 1
+
+        document.change(title: "Renamed elsewhere")
+
+        #expect(await eventually { page.offered == ["Renamed elsewhere"] })
+        #expect(editor.title == "Plan", "The session holds no title the page may not show.")
+        #expect(page.field == "Plan")
+        #expect(await eventually { page.field == "Renamed elsewhere" && editor.title == "Renamed elsewhere" })
+        #expect(page.offered == ["Renamed elsewhere", "Renamed elsewhere"])
+        #expect(document.saves.isEmpty)
+    }
+
+    @Test func aTitleAnInputMethodIsComposingIsLeftUntilItIsDone() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.isComposing = true
+
+        document.change(title: "Renamed elsewhere")
+
+        #expect(await eventually { page.offered == ["Renamed elsewhere"] })
+        #expect(page.field == "Plan")
+        #expect(editor.title == "Plan")
+        // The composition ends with nothing typed, and the title from elsewhere shows.
+        page.isComposing = false
+        #expect(await eventually { page.field == "Renamed elsewhere" && editor.title == "Renamed elsewhere" })
+        #expect(document.saves.isEmpty)
+    }
+
+    @Test func aPageThatCannotHandItsTitleOverSavesTheTitleHeldAndSaysSo() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let (editor, page) = await withTitlePage(document, unsavedText: unsaved, rescue: scratch.rescue)
+        page.type("Typed title")
+        page.tell()
+        #expect(editor.title == "Typed title")
+        page.titleHandOver = .failed("The page did not answer.")
+
+        let report = await unsaved.flushAll()
+
+        #expect(!report.canProceed)
+        #expect(report.failures.count == 1)
+        #expect(report.failures.first?.name.contains("Title") == true)
+        #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
+        #expect(document.current?.title == "Typed title")
+        #expect(scratch.files.isEmpty)
+    }
+
     @Test func textTheBodyHoldsThatTheSessionWasNeverToldIsSavedOnAQuit() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

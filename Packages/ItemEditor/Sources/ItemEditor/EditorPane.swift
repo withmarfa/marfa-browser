@@ -98,37 +98,63 @@ private struct EditorContent: View {
     }
 
     /// The column the heading and the text share, as wide as the Editor settings say.
-    ///
-    /// The page sets its text in the same column, with the same margins, so the title and the text start at the same
-    /// place at every width.
     private var column: PageWidth { preferences.editorPageWidth.column }
 
-    /// The heading stays put above the text, which scrolls in its own web view under it.
+    /// The room above the title: the page's own, or none under the advice, which keeps that room above itself.
+    private var headingTop: CGFloat { model.session.readOnly ? 0 : PageTop.item.inset }
+
+    /// What the page draws of the heading, from the lines the shell chose.
+    private var pageHeading: EditorHeading {
+        EditorHeading(
+            placeholder: String(localized: "Title", bundle: .module), lines: heading, topInset: Double(headingTop),
+            checksSpelling: preferences.checksSpelling)
+    }
+
+    /// The page draws the heading and the text in one column and scrolls them as one.
+    ///
+    /// So the title scrolls away with the text. Only the advice stays put above it.
     private var editor: some View {
-        PageContainer(column, top: .item) {
+        let place = model.controller.headingPlace
+        return PageContainer(column, top: .flush) {
             if model.session.readOnly {
                 Advice(
                     Text(
                         "A connector keeps this item, so it’s meant to be read only. You can still edit it.",
                         bundle: .module)
                 )
+                .padding(.top, PageTop.item.inset)
                 .padding(.bottom, Spacing.step24)
             }
-            ItemHeading(
-                title: Bindable(model.session).title, placeholder: String(localized: "Title", bundle: .module),
-                line: heading.line,
-                onSubmit: { model.controller.focus() }
-            ) {
-                if let detail = heading.detail { detail }
-            }
-            .disabled(model.leaving)
         } scrolling: {
             EditorWebView(controller: model.controller)
+                .overlay(alignment: .top) {
+                    if !place.isDrawn { headingStandIn }
+                }
         }
         .bottomBar {
             FormattingBar(controller: model.controller, preferences: preferences)
                 .disabled(model.leaving)
         }
+        .scrolledItemTitle(place.titleIsVisible ? nil : model.session.title)
+        .onChange(of: pageHeading, initial: true) { _, heading in model.controller.apply(heading) }
+        .onChange(of: heading.titleCaret, initial: true) { _, caret in
+            if let caret { model.controller.takeKeyboardInTitle(at: caret) }
+        }
+    }
+
+    /// The heading as the page will draw it, in the same place, until the page has loaded and drawn its own, so an
+    /// item's title shows as soon as the item opens.
+    private var headingStandIn: some View {
+        PageColumn(column) {
+            ItemHeading(
+                Text(verbatim: model.session.title), line: heading.line.map { Text(verbatim: $0) }
+            ) {
+                if let link = heading.link { HeadingLink(link.url, shown: link.shown) }
+            }
+        }
+        .padding(.top, headingTop)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// The link note and the session's notices, newest last, floating at the top of the page under the item's bar.

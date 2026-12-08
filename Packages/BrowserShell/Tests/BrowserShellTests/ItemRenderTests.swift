@@ -183,12 +183,12 @@ import enum Marfa.ItemState
                 id: "core.file.webpage", label: "Web Page", plural: "Web Pages", parent: "core.file",
                 icon: "lucide:globe", isFile: true),
         ])
-        // The editor's own page draws its title as a field; this stands in for it, with the lines the shell chose.
+        // The editor draws its heading in its own web page; this stands in for it, with the lines the shell chose.
         let panes = PaneProviders(editor: { _, heading in
             AnyView(
                 PageContainer(.reading, top: .item) {
-                    ItemHeading(Text(verbatim: "Sintra by train"), line: heading.line) {
-                        if let detail = heading.detail { detail }
+                    ItemHeading(Text(verbatim: "Sintra by train"), line: heading.line.map { Text(verbatim: $0) }) {
+                        if let link = heading.link { HeadingLink(link.url, shown: link.shown) }
                     }
                 } scrolling: {
                     PageColumn(.reading) {

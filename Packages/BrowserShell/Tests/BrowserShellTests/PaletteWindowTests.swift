@@ -34,13 +34,18 @@ extension RealWindowTests {
             return rig
         }
 
-        /// Lets the window's tasks, the searches and AppKit's layout run.
-        private func settle(_ window: NSWindow) async throws {
+        /// Lets the window's tasks, the searches and AppKit's layout run, then waits until `reached` holds.
+        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
             for _ in 0..<5 {
                 pass(window)
                 try await Task.sleep(for: .milliseconds(20))
             }
             pass(window)
+            try await reach {
+                if reached() { return true }
+                pass(window)
+                return false
+            }
         }
 
         /// What AppKit does between two events: the update, layout and drawing of what changed.
@@ -85,7 +90,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.openPalette(.items)
-            try await settle(window)
+            try await settle(window) { textField(paletteField, in: window.contentView) != nil }
 
             let field = try #require(textField(paletteField, in: window.contentView))
             let content = try #require(window.contentView)
@@ -118,8 +123,7 @@ extension RealWindowTests {
             try await settle(window)
             rig.model.openPalette(.items)
             type("book", in: window)
-            try await settle(window)
-            #expect(rig.model.actionsItem?.id == "b")
+            try await settle(window) { rig.model.actionsItem?.id == "b" }
 
             press("j", .command, code: 38, in: window)
             type("co", in: window)
@@ -145,7 +149,9 @@ extension RealWindowTests {
             try await settle(window)
             rig.model.openPalette(.items)
             type("book", in: window)
-            try await settle(window)
+            try await settle(window) {
+                rig.model.actionsItem?.id == "b" && textField(actionsField, in: window.contentView) != nil
+            }
 
             let field = try #require(textField(actionsField, in: window.contentView))
             #expect(!field.acceptsFirstResponder)

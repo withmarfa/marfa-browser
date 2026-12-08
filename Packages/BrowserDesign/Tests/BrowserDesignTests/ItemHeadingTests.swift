@@ -141,6 +141,40 @@ import Testing
         return (host, editor)
     }
 
+    /// A page that locks its title, as a new item's does at Add, is told where the caret was, so the page that takes
+    /// its place can put it back.
+    @Test func aTitleDisabledWhileItHasTheKeyboardSaysWhereItsCaretWas() throws {
+        let title = Title("Lisbon in May")
+        var caret: Range<Int>?
+        func heading(isLocked: Bool) -> AnyView {
+            AnyView(
+                ItemHeading(
+                    title: Binding(get: { title.value }, set: { title.value = $0 }), placeholder: "Title",
+                    onLock: { caret = $0 }
+                )
+                .disabled(isLocked)
+                .frame(width: Self.width))
+        }
+        let host = NSHostingView(rootView: heading(isLocked: false))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let field = try #require(textField(in: host))
+        #expect(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.setSelectedRange(NSRange(location: 7, length: 2))
+        #expect(caret == nil)
+
+        host.rootView = heading(isLocked: true)
+        host.layoutSubtreeIfNeeded()
+
+        #expect(caret == 7..<9)
+        #expect(try #require(textField(in: host)).currentEditor() == nil, "The locked field gave the keyboard up.")
+        #expect(title.value == "Lisbon in May")
+    }
+
     private func heading(_ title: String) -> ItemHeading<EmptyView> {
         ItemHeading(title: .constant(title), placeholder: "Title", line: Text(verbatim: "Edited today at 09:14"))
     }

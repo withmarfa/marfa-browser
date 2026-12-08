@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// A shortcut another command or action holds is put to the person in an alert. One the Mac keeps is not: the field
 /// goes on recording and a line under the row says what the Mac uses it for. A change reaches the menus at once, since
-/// they read the same store, and stays on this Mac. The search field at the top of the page filters by name and by keys.
+/// they read the same store, and stays on this Mac. The search field in the pane's head filters by name and by keys,
+/// and Restore Defaults is in its foot.
 struct ShortcutsPane: View {
     @State private var recording: ShortcutRecording
     @State private var confirmsRestore = false
@@ -23,6 +24,11 @@ struct ShortcutsPane: View {
         let sections = store.sections(matching: query)
         SettingsPage {
             SettingsSearchField(text: $query, prompt: DesignWords.search.string)
+                .frame(width: ControlWidth.choice)
+        } foot: {
+            Button(Words.restoreDefaults) { confirmsRestore = true }
+                .disabled(!store.hasChanges)
+        } content: {
             if actions.isEmpty && sections.isEmpty {
                 EmptyState(Text(Words.noResults))
                     .frame(maxWidth: .infinity, minHeight: Metrics.windowHeight / 2)
@@ -43,16 +49,6 @@ struct ShortcutsPane: View {
             }
         }
         .onDisappear { recording.stop() }
-        .scrollEdgeEffectStyle(.hard, for: .bottom)
-        .safeAreaBar(edge: .bottom) {
-            HStack {
-                Button(Words.restoreDefaults) { confirmsRestore = true }
-                    .disabled(!store.hasChanges)
-                Spacer()
-            }
-            .padding(.horizontal, Spacing.pageMargin)
-            .padding(.vertical, Spacing.step8)
-        }
         .alert(Words.restoreTitle, isPresented: $confirmsRestore) {
             Button(Words.restoreDefaults) {
                 recording.stop()

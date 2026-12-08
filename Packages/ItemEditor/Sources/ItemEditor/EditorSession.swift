@@ -44,7 +44,24 @@ public enum PageHandOver: Hashable, Sendable {
     case failed(String)
 }
 
-/// The page that shows the body, as the session sees it.
+/// What became of a title the session asked the page to show in place of the one it holds.
+public enum TitleShown: Hashable, Sendable {
+    /// The field shows the session's title.
+    case shown
+    /// The person changed the field since the session last heard, so their typing stays. The session has been told
+    /// of it by the time it gets this answer.
+    case typed
+    /// An input method is composing in the field, so it stays as it is until that ends.
+    case composing
+    /// The page gave no answer, as when its process ended under the call. The field shows what it showed, or the
+    /// title the session last set once the page loads again, so the session offers the title again.
+    case unanswered
+}
+
+/// The page that shows the body and the title's field, as the session sees it.
+///
+/// The session holds the title and saves it. A page that draws no title, such as a test's, takes the defaults: every
+/// title is shown, and there is none to hand over.
 @MainActor
 public protocol EditorPageDriving: AnyObject {
     /// Shows `markdown` in place of what the page holds, and gives the number of this showing.
@@ -53,6 +70,20 @@ public protocol EditorPageDriving: AnyObject {
     @discardableResult func show(_ markdown: String) -> Int
     /// Asks the page for text it has not reported.
     func handOver() async -> PageHandOver
+    /// Shows `title` in the title's field, in place of whatever it holds.
+    func setTitle(_ title: String)
+    /// Shows `title` in the title's field only while the field still holds `expected`, the title the session has.
+    ///
+    /// A change the person just made may still be on its way to the session, and it must never be replaced.
+    func offerTitle(_ title: String, replacing expected: String) async -> TitleShown
+    /// Asks the page for a title the person changed that the session may not have yet.
+    func handOverTitle() async -> PageHandOver
+}
+
+extension EditorPageDriving {
+    public func setTitle(_ title: String) {}
+    public func offerTitle(_ title: String, replacing expected: String) async -> TitleShown { .shown }
+    public func handOverTitle() async -> PageHandOver { .nothing }
 }
 
 /// Whether two texts are the same bytes.
@@ -199,6 +230,9 @@ public final class EditorSession {
     private var watchers: [Task<Void, Never>] = []
     private var debounce: Task<Void, Never>?
     private var tail: Task<Void, Never>?
+    /// The wait before a title changed elsewhere is offered to the page again, while an input method composes there.
+    private var titleRetry: Task<Void, Never>?
+    private static let titleRetryDelay: Duration = .milliseconds(500)
     private var heldBack: ItemText?
     /// The newest version of the item the session has heard of.
     private var latest: ItemText?
@@ -309,9 +343,10 @@ public final class EditorSession {
         for _ in 0..<Self.leavingPasses {
             for part in EditorPart.allCases { _ = await flush(part, shown: false) }
             // A page that could not hand its text over once is not asked again: each ask waits for it.
-            guard untold[.body] == nil, EditorPart.allCases.contains(where: hasUnsentText) else { break }
+            guard untold.isEmpty, EditorPart.allCases.contains(where: hasUnsentText) else { break }
         }
         debounce?.cancel()
+        titleRetry?.cancel()
         for watcher in watchers { watcher.cancel() }
         watchers = []
         unregister()
@@ -329,7 +364,7 @@ public final class EditorSession {
 
     /// Whether the person has yet to hear of some unkept text of `part`, once the session has stopped.
     private func needsTelling(_ part: EditorPart) -> Bool {
-        if part == .body, untold[.body] != nil || !late.isEmpty { return true }
+        if untold[part] != nil || (part == .body && !late.isEmpty) { return true }
         return pieces(of: part).contains { !isAcknowledged($0) && !wasReported($0) }
     }
 
@@ -540,10 +575,12 @@ public final class EditorSession {
         return UnkeptTextReport(item: itemName, failures: failures, files: files)
     }
 
-    /// Connects the page that shows the body, and shows it the text now.
+    /// Connects the page that shows the title and the body, and shows it both now.
     public func attach(_ page: any EditorPageDriving) {
         self.page = page
-        if opened { showBody(body) }
+        guard opened else { return }
+        page.setTitle(title)
+        showBody(body)
     }
 
     public func detach(_ page: any EditorPageDriving) {
@@ -575,9 +612,21 @@ public final class EditorSession {
         for part in EditorPart.allCases {
             states[part] = State(held: Self.value(of: part, in: text), version: text.version)
         }
-        title = Self.value(of: .title, in: text)
+        showTitle(Self.value(of: .title, in: text))
         showBody(Self.value(of: .body, in: text))
         phase = .ready
+    }
+
+    /// Puts `text` in the title and in the page's field, in place of whatever the field holds.
+    private func showTitle(_ text: String) {
+        title = text
+        page?.setTitle(text)
+    }
+
+    /// The person changed the title in the page's field.
+    public func titleEdited(_ text: String) {
+        guard opened else { return }
+        title = text
     }
 
     /// Puts `text` in the body and on the page, and remembers the version this showing is based on.
@@ -591,7 +640,7 @@ public final class EditorSession {
 
     private func show(_ part: EditorPart, _ text: String) {
         switch part {
-        case .title: title = text
+        case .title: showTitle(text)
         case .body: showBody(text)
         }
     }
@@ -700,23 +749,32 @@ public final class EditorSession {
 
     /// Saves `part` now.
     ///
-    /// When the page cannot hand its text over, the body the session holds is still saved, and the flush fails, since
+    /// When the page cannot hand its text over, the text the session holds is still saved, and the flush fails, since
     /// the page may hold more. A flush no one sees (not `shown`) keeps why, for the next flush the person sees.
     private func flush(_ part: EditorPart, shown: Bool) async -> FlushOutcome {
         guard opened else { return .nothingToSave }
         var pageFailure: String?
-        if part == .body, let page {
-            switch await page.handOver() {
-            case .nothing: break
-            case .text(let text): if !same(text, body) { bodyEdited(text) }
-            case .failed(let reason): pageFailure = reason
+        if let page {
+            switch part {
+            case .title:
+                switch await page.handOverTitle() {
+                case .nothing: break
+                case .text(let text): titleEdited(text)
+                case .failed(let reason): pageFailure = reason
+                }
+            case .body:
+                switch await page.handOver() {
+                case .nothing: break
+                case .text(let text): if !same(text, body) { bodyEdited(text) }
+                case .failed(let reason): pageFailure = reason
+                }
             }
         }
         let outcome = await keep(part)
         guard let pageFailure else { return outcome }
-        if !shown { untold[.body] = pageFailure }
+        if !shown { untold[part] = pageFailure }
         if case .failed(let reason) = outcome { return .failed(reason: pageFailure + " " + reason) }
-        let place = isUnsaved(.body) && secured(.body) ? states[.body]?.file?.url : nil
+        let place = isUnsaved(part) && secured(part) ? states[part]?.file?.url : nil
         return .failed(reason: pageFailure + Self.whereKept(place))
     }
 
@@ -1138,13 +1196,27 @@ public final class EditorSession {
             holdForCopy(part)
             return
         }
+        guard let current else {
+            states[part]?.copy = nil
+            return
+        }
+        let held = Self.value(of: part, in: current)
+        // A change to the title may still be on its way from the page, and is held as text typed since is.
+        if part == .title, let page, await page.offerTitle(held, replacing: text) != .shown {
+            states[part]?.copy = copyID
+            holdForCopy(part)
+            return
+        }
         states[part]?.copy = nil
-        guard let current else { return }
         var after = states[part, default: State()]
-        after.held = Self.value(of: part, in: current)
+        after.held = held
         after.version = current.version
         states[part] = after
-        show(part, after.held)
+        switch part {
+        // The page's field shows it already, and what was typed over it since stays.
+        case .title: if same(title, text) { title = held }
+        case .body: showBody(held)
+        }
     }
 
     /// Keeps the text of a part whose earlier text went to a copy in a file, and says so in the copy's notice.
@@ -1184,6 +1256,9 @@ public final class EditorSession {
     public func showItemText() async {
         let held = EditorPart.allCases.filter { states[$0]?.copy != nil }
         guard !held.isEmpty, let current = try? await document.read() else { return }
+        // A change to the title still on its way from the page arrives first, so it is replaced with the rest of
+        // what the person chose to replace, and is not taken afterwards for typing over the item's title.
+        if held.contains(.title), let page, case .text(let text) = await page.handOverTitle() { titleEdited(text) }
         latest = current
         for part in held {
             let state = State(held: Self.value(of: part, in: current), version: current.version)
@@ -1237,7 +1312,13 @@ public final class EditorSession {
             heldBack = text
             return
         }
-        for part in EditorPart.allCases {
+        let titleIsSettled = await offerTitle(of: text)
+        // A save can be queued while the page answers for the title.
+        guard !hasQueued else {
+            heldBack = text
+            return
+        }
+        for part in EditorPart.allCases where !(part == .title && titleIsSettled) {
             let incoming = Self.value(of: part, in: text)
             var state = states[part, default: State()]
             // An update older than what the part is based on is already overtaken.
@@ -1267,6 +1348,80 @@ public final class EditorSession {
             state.version = text.version
             states[part] = state
             show(part, incoming)
+        }
+    }
+
+    /// Whether a change made elsewhere would replace the title the session holds: the title is newer, is not the
+    /// session's own, and nothing the session knows of is unsaved.
+    private func wouldReplaceTitle(with text: ItemText) -> Bool {
+        let incoming = Self.value(of: .title, in: text)
+        let state = states[.title, default: State()]
+        if text.version < state.version || state.copy != nil { return false }
+        if same(incoming, state.held) || same(incoming, state.sending) || same(incoming, title) { return false }
+        return !isUnsaved(.title) && state.failed == nil
+    }
+
+    /// Asks the page to take the title of a change made elsewhere, and says whether that settled the title.
+    ///
+    /// The session can hold an older title than the page's field: a change the person just made may still be on its
+    /// way. So the page takes the title only while its field holds the one the session has. When it refuses, the
+    /// typing has reached the session, which then keeps it as it keeps any unsaved typing. With no page, or nothing
+    /// to replace, the title is not settled here.
+    private func offerTitle(of text: ItemText) async -> Bool {
+        guard let page, wouldReplaceTitle(with: text) else { return false }
+        let incoming = Self.value(of: .title, in: text)
+        let expected = title
+        switch await page.offerTitle(incoming, replacing: expected) {
+        case .typed:
+            // The typing is the session's draft now, and is kept as unsaved typing is. Should its report still be on
+            // its way, the title is left alone until it comes.
+            return same(title, expected)
+        case .composing, .unanswered:
+            offerTitleAgain()
+            return true
+        case .shown:
+            var state = states[.title, default: State()]
+            // The field went from `expected` to `incoming` in one turn. A newer change taken meanwhile stands, and
+            // the field takes the session's title back only while it still holds `incoming`: what the person typed
+            // over it since is on its way, and stays.
+            guard text.version >= state.version, state.copy == nil else {
+                await restoreTitle(over: incoming)
+                return true
+            }
+            state.held = incoming
+            state.version = text.version
+            states[.title] = state
+            // A title that changed meanwhile was typed over `incoming`, so it stays, to be saved on this version.
+            if same(title, expected) { title = incoming }
+            return true
+        }
+    }
+
+    /// Puts the session's title back in a field that took `shown`, unless the person has typed over it since.
+    private func restoreTitle(over shown: String) async {
+        guard let page, !stopped, !same(title, shown) else { return }
+        switch await page.offerTitle(title, replacing: shown) {
+        case .shown, .typed: break
+        case .composing, .unanswered:
+            titleRetry?.cancel()
+            titleRetry = Task { [weak self] in
+                try? await Task.sleep(for: Self.titleRetryDelay)
+                guard !Task.isCancelled, let self else { return }
+                self.titleRetry = nil
+                await self.restoreTitle(over: shown)
+            }
+        }
+    }
+
+    /// Takes up the newest change again once the page can take it: an input method has finished composing in the
+    /// title, or the page answers again.
+    private func offerTitleAgain() {
+        guard titleRetry == nil else { return }
+        titleRetry = Task { [weak self] in
+            try? await Task.sleep(for: Self.titleRetryDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.titleRetry = nil
+            if let latest = self.latest, !self.stopped { await self.received(latest) }
         }
     }
 

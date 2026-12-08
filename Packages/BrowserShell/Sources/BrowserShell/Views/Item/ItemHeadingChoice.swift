@@ -47,10 +47,12 @@ struct ItemHeadingChoice: Equatable {
     }
 
     /// What the editor shows under the title.
-    @MainActor func lines() -> ItemHeadingLines {
+    ///
+    /// - Parameter titleCaret: Where the title takes the keyboard as the page first shows, for an item just added.
+    func lines(titleCaret: Range<Int>? = nil) -> ItemHeadingLines {
         ItemHeadingLines(
-            line: lineText().map { Text(verbatim: $0) },
-            detail: link.map { AnyView(HeadingLink($0, shown: Self.shown($0))) })
+            line: lineText(), link: link.map { ItemHeadingLines.Link(url: $0, shown: Self.shown($0)) },
+            titleCaret: titleCaret)
     }
 
     /// `text` as a web address, or `nil` when there is none or it is not an `http` or `https` address.

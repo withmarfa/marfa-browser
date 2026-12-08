@@ -35,12 +35,18 @@ extension RealWindowTests {
             return window
         }
 
-        private func settle(_ window: NSWindow) async throws {
+        /// Lets the window run for a moment, then waits until `reached` holds.
+        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
             for _ in 0..<5 {
                 pass(window)
                 try await Task.sleep(for: .milliseconds(20))
             }
             pass(window)
+            try await reach {
+                if reached() { return true }
+                pass(window)
+                return false
+            }
         }
 
         private func pass(_ window: NSWindow) {
@@ -150,7 +156,7 @@ extension RealWindowTests {
             page.text = NewItemTests.untidyText
             type("Fern", in: window)
             try await reach { page.form != nil }
-            try await settle(window)
+            try await settle(window) { textArea(in: window.contentView) != nil }
             let area = try #require(textArea(in: window.contentView))
             #expect(area.string.utf8.elementsEqual(NewItemTests.untidyText.utf8))
 
@@ -171,7 +177,7 @@ extension RealWindowTests {
             let page = try #require(rig.model.newItem)
             type("Fern", in: window)
             try await reach { page.form != nil }
-            try await settle(window)
+            try await settle(window) { textArea(in: window.contentView) != nil }
             press("\r", code: 36, in: window)
             type("Water", in: window)
             let area = try #require(textArea(in: window.contentView))
@@ -210,7 +216,7 @@ extension RealWindowTests {
             let page = try #require(rig.model.newItem)
             type("Fern", in: window)
             try await reach { page.form != nil }
-            try await settle(window)
+            try await settle(window) { textArea(in: window.contentView) != nil }
             press("\r", code: 36, in: window)
             type("Water", in: window)
 
@@ -265,7 +271,7 @@ extension RealWindowTests {
             let page = try #require(rig.model.newItem)
             page.text = "Fern"
             try await reach { page.form != nil }
-            try await settle(window)
+            try await settle(window) { textArea(in: window.contentView) != nil }
             let area = try #require(textArea(in: window.contentView))
             area.setSelectedRange(NSRange(location: 4, length: 0))
 

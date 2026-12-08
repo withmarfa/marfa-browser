@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A section's heading on a page such as Home: its name in the headline style, how many it holds after it on the
-/// baseline, and Show All at the end.
+/// A section's heading on a page such as Home: its name in Title 3, how many it holds after it on the baseline, and
+/// Show All at the end.
 ///
 /// It is 24 high and 12 in. A view or a collection on Home carries its own icon before its name, so it never reads as
 /// one of Home's own sections. A long name is cut with an ellipsis; the count never is.
@@ -36,7 +36,7 @@ public struct SectionHeading<Icon: View>: View {
             icon
             HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
                 title
-                    .textStyle(.headline)
+                    .textStyle(.title3)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .accessibilityAddTraits(.isHeader)
@@ -124,6 +124,8 @@ public struct FavouriteTiles<Content: View>: View {
 
 /// An item as a card in a gallery: a preview 4 by 3, its name on two lines at most, and quiet facts under it.
 ///
+/// A card's words are each a size under a row's, so five cards sit across a page without crowding: the name in
+/// Callout, the facts in Subheadline at the regular weight, and the excerpt in Caption.
 /// The preview shows the item's picture when it has one, its first words when it is text, or the fill of its type. A
 /// badge at its top left carries the type's icon. A selected card has a ring round its preview and a tick at its top
 /// right, in the accent while the list has the keyboard in the key window (`selectionIsActive`) and gray otherwise.
@@ -165,13 +167,13 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
             face
             title
-                .textStyle(.body)
+                .textStyle(.callout)
                 .foregroundStyle(DesignColor.text)
                 .lineLimit(2)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Spacing.step8) { meta }
-                .textStyle(.callout)
+                .textStyle(.subheadline).fontWeight(.regular)
                 .foregroundStyle(DesignColor.textSecondary)
                 .lineLimit(1)
                 .padding(.top, -Spacing.step6)
@@ -192,7 +194,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
             .overlay(alignment: .topLeading) {
                 if let excerpt {
                     excerpt
-                        .textStyle(.subheadline).fontWeight(.regular)
+                        .textStyle(.caption)
                         .foregroundStyle(DesignColor.textSecondary)
                         .lineLimit(nil)
                         .padding(.top, PartSize.cardBadge + Spacing.step8 + Spacing.step4)
@@ -396,7 +398,7 @@ public struct ChoiceRow: View {
 #if DEBUG
 struct HomePartsGallery: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.pageSection) {
+        VStack(alignment: .leading, spacing: Spacing.homeSection) {
             VStack(alignment: .leading, spacing: Spacing.step8) {
                 SectionHeading(Text(Words.favourites))
                 FavouriteTiles {
@@ -410,7 +412,7 @@ struct HomePartsGallery: View {
             }
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 SectionHeading(Text(Words.library), count: Text(verbatim: "3,950"), onAction: nothing)
-                HStack(alignment: .top, spacing: Spacing.step16) {
+                HStack(alignment: .top, spacing: Spacing.pageMargin) {
                     ItemCard(Text(verbatim: "azulejos.jpg"), preview: { EmptyView() }) {
                         TypeIcon(nil, family: .of(type: "core.image"), size: PartSize.smallIcon)
                     } meta: {
