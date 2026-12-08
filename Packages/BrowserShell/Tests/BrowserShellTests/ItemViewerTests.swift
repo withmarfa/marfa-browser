@@ -225,7 +225,7 @@ func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
 /// Serves one 1 by 1 PNG over HTTP on this Mac, and counts the requests it answers.
 @MainActor
 private final class PictureServer {
-    static let png =
+    nonisolated static let png =
         Data(
             base64Encoded:
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
