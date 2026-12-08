@@ -21,7 +21,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
-| `Packages/BrowserShell/` | The browser window: the sidebar, the lists, how an item opens and the app's commands. |
+| `Packages/BrowserShell/` | The browser window: its bar, the lists, how an item opens, the window before its Marfa opens, and the app's commands. |
 | `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
@@ -287,24 +287,33 @@ Writing section of Apple's Human Interface Guidelines.
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
 - **Parts with no system equivalent:** `Desk`, `PageSheet` and `PageColumn` (the page on its desk), `PageContainer`
-  (a page's column, scroll view and insets), `BottomBar` (the formatting bar, the players and the selection bar are
-  all built on it), `SelectionBar`, `ListRow` and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel`
-  (with `PanelPlace`, `PanelLinks`, `Outline` and `Tags`), `Notice`, `FloatingNotice`, `SurfaceGroup` (the hairline
-  group of Home's notices and the settings rows), `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`,
-  `FilterRow`, `PageTitle` and `CollectionHeading`. Build such a part once in `BrowserDesign`, with previews in light
-  and dark, and never style one on a screen. Use the system's control wherever
+  (a page's column, scroll view and insets), the window's bar (`BarRow`, with `BarPlaces`, `BarPlaceMenu`,
+  `BarSearchField`, `BarStatusButton` and `MarfaMarkButton`, and `BarSearchToggle` for the Native bar's search),
+  `BottomBar` (the formatting bar, the players and the selection bar are all built on it), `SelectionBar`, `ListRow`
+  and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
+  and `Tags`), `Notice`, `FloatingNotice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
+  `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle` and `CollectionHeading`.
+  Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
+  system's control wherever
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
   `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page shows the floating `Panel`
   below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
-- **What Settings sets:** the `windowTint`, `interfaceStyle`, `typeIconStyle` and `appAccent` environment values.
+- **What Settings sets:** the `windowTint`, `interfaceStyle`, `windowBar`, `typeIconStyle` and `appAccent` environment
+  values.
+- **The window's bar** is one of two, as Settings > Appearance > Toolbar says (`WindowBar`). The Standard bar is the
+  design's own, drawn on the `Desk` as `BarRow`: the window keeps no toolbar, its content takes the window's top, and
+  `windowButtons(centredIn:room:)` moves the window's buttons into the bar with AppKit. The Native bar is the system's
+  toolbar with no background, its items the same controls, over a page that fills the window. Every slot on either bar
+  is always there, and a control with nothing to do is dimmed (`barFade()`), so nothing on the bar moves on its own.
+  The main window has no sidebar.
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
 `swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the
 editor's formatting bar at each width, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` of
 `Packages/ItemEditor` the same way. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
-`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The bar and the
-search field are the system's, so they are not drawn.
+`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The pages are drawn
+with the Standard bar; the window's own buttons and the Native bar are the system's, so they are checked in the app.
 
 To draw the same screens and the item pages with the real items of a test Marfa, set `MARFA_API_URL`, `MARFA_API_KEY`
 and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy between runs) and run
