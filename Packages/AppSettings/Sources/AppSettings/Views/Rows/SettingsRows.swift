@@ -33,7 +33,8 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A heading, a group of rows with a hairline between them, and at most one quiet line under the group.
+/// A heading, a group of rows with a hairline between them (``SurfaceGroup``), and at most one quiet line under the
+/// group.
 ///
 /// The heading's words and the caption start ``Spacing/textEdge`` in from the group's edge, where a row's words start.
 struct SettingsSection<Content: View>: View {
@@ -50,21 +51,7 @@ struct SettingsSection<Content: View>: View {
                     .padding(.horizontal, Spacing.textEdge)
                     .accessibilityAddTraits(.isHeader)
             }
-            Group(subviews: content()) { rows in
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 {
-                            Rectangle().fill(DesignColor.line).frame(height: Spacing.hairline)
-                        }
-                        row
-                    }
-                }
-            }
-            .background(DesignColor.sheet, in: .rect(cornerRadius: Radius.surface))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.surface)
-                    .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
-            }
+            SurfaceGroup(content: content)
             if let caption {
                 Text(caption)
                     .textStyle(.callout)

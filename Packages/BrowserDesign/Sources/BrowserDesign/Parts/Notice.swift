@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The notices on Home: quiet lines in one hairline group, so that they never read as Favourites.
+/// The notices on Home: quiet lines in one hairline group (``SurfaceGroup``), so that they never read as Favourites.
 ///
 /// Put a ``Notice`` in it for each one, newest first. With none, draw no group at all.
 public struct Notices<Content: View>: View {
@@ -11,20 +11,7 @@ public struct Notices<Content: View>: View {
     }
 
     public var body: some View {
-        Group(subviews: content) { notices in
-            VStack(spacing: 0) {
-                ForEach(notices.indices, id: \.self) { index in
-                    if index > 0 {
-                        Divider()
-                    }
-                    notices[index]
-                }
-            }
-        }
-        .clipShape(.rect(cornerRadius: Radius.surface))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.surface).strokeBorder(DesignColor.line, lineWidth: 1)
-        }
+        SurfaceGroup { content }
     }
 }
 
