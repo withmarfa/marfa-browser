@@ -184,7 +184,7 @@ public final class ShellModel {
         propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside)
         self.defaults = defaults
         instanceID = backend.instanceID
-        palette = PaletteModel { [backend, preferences = services.preferences] words in
+        palette = PaletteModel(pageSize: Self.searchLimit) { [backend, preferences = services.preferences] words in
             try await backend.search(words, in: preferences.searchScope.tier, limit: Self.searchLimit)
         }
         overview = services.listings.listing(

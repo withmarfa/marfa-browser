@@ -16,6 +16,8 @@
     "key.space" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Space" } } } },
     "message.newItemNamed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New %1$@ “%2$@”" } } } },
     "message.resultCount" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld result" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld results" } } } } } } },
+    "message.resultCountAtLeast" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld+" } } } },
+    "message.resultCountAtLeastSpoken" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld or more results" } } } },
     "button.add" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add" } } } },
     "button.addField" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add Field" } } } },
     "button.addCondition" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add Condition" } } } },

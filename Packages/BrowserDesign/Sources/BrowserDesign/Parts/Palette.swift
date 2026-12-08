@@ -106,6 +106,7 @@ struct PaletteScroll<Content: View>: View {
 public struct PaletteFieldRow<Field: View>: View {
     private let finding: PaletteFinding
     private let count: Int?
+    private let countIsAtLeast: Bool
     private let isSearching: Bool
     private let switchMode: @MainActor () -> Void
     private let field: Field
@@ -116,15 +117,18 @@ public struct PaletteFieldRow<Field: View>: View {
     /// - Parameters:
     ///   - finding: What the palette finds now, which the mode button shows.
     ///   - count: How many results were found for the words typed, or `nil` for no count.
+    ///   - countIsAtLeast: Whether more may match than `count`, because the search gave a full page; the count then
+    ///     reads “100+”.
     ///   - isSearching: Whether a search for the words typed is under way.
     ///   - switchMode: What a click on the mode button does.
     ///   - field: The text field, a ``PaletteTextField``.
     public init(
-        finding: PaletteFinding, count: Int?, isSearching: Bool, switchMode: @escaping @MainActor () -> Void,
-        @ViewBuilder field: () -> Field
+        finding: PaletteFinding, count: Int?, countIsAtLeast: Bool = false, isSearching: Bool,
+        switchMode: @escaping @MainActor () -> Void, @ViewBuilder field: () -> Field
     ) {
         self.finding = finding
         self.count = count
+        self.countIsAtLeast = countIsAtLeast
         self.isSearching = isSearching
         self.switchMode = switchMode
         self.field = field()
@@ -137,8 +141,10 @@ public struct PaletteFieldRow<Field: View>: View {
             if showsSpinner {
                 ProgressView().controlSize(.small)
             } else if let count {
-                Text(count, format: .number)
-                    .monospacedDigit()
+                Group {
+                    if countIsAtLeast { Text(Words.resultCountAtLeast(count)) } else { Text(count, format: .number) }
+                }
+                .monospacedDigit()
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.textSecondary)
             }
@@ -463,15 +469,18 @@ public struct PaletteQuietLine: View {
 /// item from the words, which Return presses.
 public struct PaletteNothingFound: View {
     private let offer: Text?
+    private let canMake: Bool
     private let make: @MainActor () -> Void
 
     /// Creates the message.
     ///
     /// - Parameters:
     ///   - offer: The button's words, such as “New Note “azulejo workshop booking””, or `nil` for no button.
+    ///   - canMake: Whether the button works now; it is dimmed while a search for new words is under way.
     ///   - make: Makes the item.
-    public init(offer: Text?, make: @escaping @MainActor () -> Void) {
+    public init(offer: Text?, canMake: Bool = true, make: @escaping @MainActor () -> Void) {
         self.offer = offer
+        self.canMake = canMake
         self.make = make
     }
 
@@ -482,6 +491,7 @@ public struct PaletteNothingFound: View {
                 .foregroundStyle(DesignColor.textTertiary)
             if let offer {
                 PaletteBarButton(offer, shortcut: ShortcutKeys("\r"), action: make)
+                    .disabled(!canMake)
             }
         }
         .multilineTextAlignment(.center)
@@ -547,9 +557,11 @@ public struct PaletteBarButton: View {
 private struct PaletteBarButtonStyle: ButtonStyle {
     let isOn: Bool
     @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .opacity(isEnabled ? 1 : ControlFade.iconButton)
             .padding(.horizontal, Spacing.related)
             .frame(height: PartSize.paletteBarButton)
             .background(fill(isPressed: configuration.isPressed), in: Capsule())

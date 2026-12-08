@@ -148,7 +148,7 @@ import enum Marfa.Tier
             rig.model.openPalette(mode)
             rig.model.palette.type(words)
             await waitUntil { words.isEmpty || rig.model.palette.foundWords == words }
-            if actions { rig.model.palette.toggleActions(isAvailable: rig.model.actionsItem != nil) }
+            if actions { rig.model.toggleActions() }
             try write(
                 PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).palette(model: rig.model),
                 to: folder.appending(path: "\(frame)-\(name).png"), in: colorScheme)

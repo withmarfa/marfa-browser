@@ -43,7 +43,7 @@ private struct PaletteHost: ViewModifier {
     }
 }
 
-/// The palette placed in the window: 12% down, 720 wide or the window less 24 at each side, its list no taller than
+/// The palette placed in the window: 12% down from the window's top, 720 wide or the window less 24 at each side, its list no taller than
 /// leaves 24 under it.
 private struct PaletteLayer: View {
     let model: ShellModel
@@ -101,7 +101,7 @@ struct PaletteView: View {
         }
         .onKeyPress(keys: ["j"]) { press in
             guard press.modifiers == .command else { return .ignored }
-            toggleActions()
+            model.toggleActions()
             return .handled
         }
         .onKeyPress(.return, phases: .down) { press in
@@ -118,7 +118,7 @@ struct PaletteView: View {
     private var fieldRow: some View {
         PaletteFieldRow(
             finding: palette.mode == .items ? .items : .commands, count: palette.count,
-            isSearching: palette.isSearching, switchMode: { palette.toggleMode() },
+            countIsAtLeast: palette.countIsAtLeast, isSearching: palette.isSearching, switchMode: { palette.toggleMode() },
             field: {
                 PaletteTextField(
                     text: Binding(get: { palette.text }, set: { palette.type($0) }),
@@ -133,10 +133,10 @@ struct PaletteView: View {
 
     @ViewBuilder
     private func list(_ sections: [PaletteSection], entries: [PaletteEntry], chosen: PaletteEntry?) -> some View {
-        if palette.mode == .items, palette.foundNothing {
+        if palette.mode == .items, palette.showsNothingFound {
             PaletteNothingFound(
                 offer: Text(DesignWords.newItemNamed(type: model.newItemTypeName, title: palette.words)),
-                make: { model.runChosenPaletteEntry() })
+                canMake: palette.foundNothing, make: { model.runChosenPaletteEntry() })
         } else if entries.isEmpty, palette.searchFailed {
             PaletteQuietLine(Text(verbatim: Words.searchFailed))
         } else if entries.isEmpty, !palette.words.isEmpty, !palette.isSearching {
@@ -215,7 +215,7 @@ struct PaletteView: View {
                 if palette.mode == .items {
                     PaletteBarButton(
                         Text(DesignWords.actions), shortcut: ShortcutKeys("j", .command), isOn: palette.actionsShown,
-                        action: toggleActions)
+                        action: model.toggleActions)
                 }
             } else {
                 PaletteBarButton(Text(DesignWords.run), shortcut: ShortcutKeys("\r")) { model.run(chosen) }
@@ -264,11 +264,6 @@ struct PaletteView: View {
         }
     }
 
-    /// ⌘J or the Actions button: opens or closes Actions, whose field has the keyboard while it shows.
-    private func toggleActions() {
-        palette.toggleActions(isAvailable: model.actionsItem != nil)
-    }
-
     private func move(_ delta: Int, _ entries: [PaletteEntry]) -> KeyPress.Result {
         if palette.actionsShown, let item = model.actionsItem {
             palette.moveAction(by: delta, in: model.actions(for: item).flatMap { $0 }.map(\.rawValue))
@@ -281,6 +276,7 @@ struct PaletteView: View {
     /// Tells VoiceOver how many results the words found, when a search answers.
     private func announceCount() {
         guard let count = palette.count else { return }
-        AccessibilityNotification.Announcement(String(localized: DesignWords.resultCount(count))).post()
+        let words = palette.countIsAtLeast ? DesignWords.resultCountAtLeastSpoken(count) : DesignWords.resultCount(count)
+        AccessibilityNotification.Announcement(String(localized: words)).post()
     }
 }

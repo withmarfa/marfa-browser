@@ -191,6 +191,11 @@ extension ShellModel {
         return nil
     }
 
+    /// ⌘J or the Actions button: opens Actions on the chosen result, or closes it.
+    func toggleActions() {
+        palette.toggleActions(on: actionsItem == nil ? nil : chosenPaletteEntry?.id)
+    }
+
     // MARK: Doing
 
     /// Return: opens the chosen item, runs the chosen command, goes to the chosen place, or, with nothing found for the

@@ -494,6 +494,17 @@ extension Words {
         LocalizedStringResource("message.resultCount", defaultValue: "\(count) results", bundle: bundle)
     }
 
+    /// "100+", the palette's count when the search gave a full page, so more may match.
+    public static func resultCountAtLeast(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.resultCountAtLeast", defaultValue: "\(count)+", bundle: bundle)
+    }
+
+    /// "100 or more results", which VoiceOver says when the search gave a full page.
+    public static func resultCountAtLeastSpoken(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "message.resultCountAtLeastSpoken", defaultValue: "\(count) or more results", bundle: bundle)
+    }
+
     /// The catalog keys of the words above.
     static let formattedKeys: Set<String> = [
         "button.addFilesCount", "message.itemsSelected", "message.selectedCount", "message.changesWaiting",
@@ -503,6 +514,7 @@ extension Words {
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
         "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
         "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "message.newItemNamed", "message.resultCount",
+        "message.resultCountAtLeast", "message.resultCountAtLeastSpoken",
     ]
 }
 

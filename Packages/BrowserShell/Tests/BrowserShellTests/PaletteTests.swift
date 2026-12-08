@@ -229,6 +229,90 @@ struct PaletteSearchTests {
         #expect(rig.model.palette.foundNothing)
     }
 
+    @Test func noResultsStaysWhileTheNextSearchRunsAndMakesNothingUntilItAnswers() async {
+        let rig = Rig()
+        rig.backend.searchHits["azulejo"] = []
+        rig.backend.searchHits["azulejo w"] = []
+        rig.backend.searchHits["azulejo wo"] = [hit("a", title: "Azulejo workshop")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("azulejo")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.backend.holdsSearches = true
+
+        rig.model.palette.type("azulejo w")
+        await waitUntil { rig.backend.searched.last == "azulejo w" }
+        #expect(rig.model.palette.showsNothingFound)
+        #expect(!rig.model.palette.foundNothing)
+        rig.model.runChosenPaletteEntry()
+        #expect(rig.model.palette.isShown)
+        #expect(rig.backend.created.isEmpty)
+
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "azulejo w" }
+        #expect(rig.model.palette.foundNothing)
+
+        rig.model.palette.type("azulejo wo")
+        await waitUntil { rig.backend.searched.last == "azulejo wo" }
+        #expect(rig.model.palette.showsNothingFound)
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "azulejo wo" }
+        #expect(!rig.model.palette.showsNothingFound)
+        #expect(rig.model.paletteEntries.map(\.id) == ["item:a"])
+    }
+
+    @Test func actionsStaysOnItsItemWhenNewResultsStillHoldIt() async {
+        let rig = Rig()
+        rig.backend.searchHits["tr"] = [hit("a", title: "Tram"), hit("b", title: "Trams")]
+        rig.backend.searchHits["tra"] = [hit("b", title: "Trams"), hit("a", title: "Tram")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tr")
+        await waitUntil { rig.model.palette.foundWords == "tr" }
+        rig.backend.holdsSearches = true
+        rig.model.palette.type("tra")
+        await waitUntil { rig.backend.searched.last == "tra" }
+        rig.model.toggleActions()
+        #expect(rig.model.actionsItem?.id == "a")
+
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "tra" }
+        #expect(rig.model.palette.actionsShown)
+        #expect(rig.model.actionsItem?.id == "a")
+    }
+
+    @Test func actionsClosesWhenNewResultsNoLongerHoldItsItem() async {
+        let rig = Rig()
+        rig.backend.searchHits["tr"] = [hit("a", title: "Tram"), hit("b", title: "Trams")]
+        rig.backend.searchHits["trams"] = [hit("b", title: "Trams")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tr")
+        await waitUntil { rig.model.palette.foundWords == "tr" }
+        rig.backend.holdsSearches = true
+        rig.model.palette.type("trams")
+        await waitUntil { rig.backend.searched.last == "trams" }
+        rig.model.toggleActions()
+        #expect(rig.model.actionsItem?.id == "a")
+
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "trams" }
+        #expect(!rig.model.palette.actionsShown)
+        #expect(rig.model.chosenPaletteEntry?.id == "item:b")
+    }
+
+    @Test func aFullPageOfResultsCountsAsAtLeastThatMany() async {
+        let palette = PaletteModel(pageSize: 2) { words in
+            words == "tram" ? [hit("a", title: "Tram"), hit("b", title: "Trams")] : [hit("a", title: "Tram")]
+        }
+        palette.show(.items)
+        palette.type("tram")
+        await waitUntil { palette.foundWords == "tram" }
+        #expect(palette.count == 2)
+        #expect(palette.countIsAtLeast)
+        palette.type("trams")
+        await waitUntil { palette.foundWords == "trams" }
+        #expect(palette.count == 1)
+        #expect(!palette.countIsAtLeast)
+    }
+
     @Test func aFailedSearchIsNotNothingFound() async {
         let rig = Rig()
         rig.backend.searchFails = ["tram"]
@@ -338,7 +422,7 @@ struct PaletteChoiceTests {
     @Test func escapeClosesActionsFirstThenThePalette() {
         let palette = PaletteModel { _ in [] }
         palette.show(.items)
-        palette.toggleActions(isAvailable: true)
+        palette.toggleActions(on: "item:a")
         #expect(palette.actionsShown)
         palette.escape()
         #expect(!palette.actionsShown)
@@ -351,7 +435,7 @@ struct PaletteChoiceTests {
     @Test func actionsOpenOnlyForAResult() {
         let palette = PaletteModel { _ in [] }
         palette.show(.items)
-        palette.toggleActions(isAvailable: false)
+        palette.toggleActions(on: nil)
         #expect(!palette.actionsShown)
     }
 
@@ -359,7 +443,7 @@ struct PaletteChoiceTests {
         let palette = PaletteModel { _ in [] }
         palette.show(.items)
         palette.pointer(at: .zero, over: entries[0].id)
-        palette.toggleActions(isAvailable: true)
+        palette.toggleActions(on: entries[0].id)
         palette.pointer(at: CGPoint(x: 5, y: 5), over: entries[2].id)
         #expect(palette.chosen(in: entries) == .command(.goHome))
     }
@@ -374,7 +458,7 @@ struct PaletteChoiceTests {
             return
         }
         #expect(rig.model.actions(for: item) == [[.open, .openInNewWindow, .copyLink, .favourite], [.moveToBin]])
-        rig.model.palette.toggleActions(isAvailable: true)
+        rig.model.toggleActions()
         rig.model.palette.typeAction("co")
         #expect(rig.model.actions(for: item) == [[.copyLink]])
         rig.model.palette.typeAction("export")

@@ -37,11 +37,17 @@ final class PaletteModel {
     var recents: (any ItemListing)?
 
     @ObservationIgnored private let search: @MainActor (String) async throws -> [FoundItem]
+    @ObservationIgnored private let pageSize: Int
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var lastPointer: CGPoint?
 
-    /// - Parameter search: Searches the Marfa for the words, best match first.
-    init(search: @escaping @MainActor (String) async throws -> [FoundItem]) {
+    /// - Parameters:
+    ///   - pageSize: The most results one search gives.
+    ///   - search: Searches the Marfa for the words, best match first.
+    init(
+        pageSize: Int = ShellModel.searchLimit, search: @escaping @MainActor (String) async throws -> [FoundItem]
+    ) {
+        self.pageSize = pageSize
         self.search = search
     }
 
@@ -53,11 +59,20 @@ final class PaletteModel {
         !words.isEmpty && foundWords == words && found.isEmpty && !searchFailed && !isSearching
     }
 
+    /// Whether the last search answered with nothing for words still typed, so “No Results” stays on screen while a
+    /// search for the next words runs. Only ``foundNothing`` lets Return make an item.
+    var showsNothingFound: Bool {
+        !words.isEmpty && foundWords != nil && found.isEmpty && !searchFailed
+    }
+
     /// How many results the field row shows: those found for the words, in the items mode only.
     var count: Int? {
         guard mode == .items, !words.isEmpty, foundWords != nil, !searchFailed else { return nil }
         return found.count
     }
+
+    /// Whether more may match than ``count``, because the search gave a full page.
+    var countIsAtLeast: Bool { count.map { $0 >= pageSize } ?? false }
 
     // MARK: Showing
 
@@ -158,7 +173,11 @@ final class PaletteModel {
             }
             foundWords = words
             isSearching = false
-            if mode == .items { chosenID = nil }
+            guard mode == .items else { return }
+            // Actions keeps acting on its item while the new results hold it; otherwise it closes.
+            if actionsShown, found.contains(where: { PaletteEntry.result($0).id == chosenID }) { return }
+            actionsShown = false
+            chosenID = nil
         }
     }
 
@@ -189,11 +208,15 @@ final class PaletteModel {
 
     /// ⌘J: opens Actions for the chosen result, or closes it.
     ///
-    /// - Parameter isAvailable: Whether a result is chosen, so there is something to act on.
-    func toggleActions(isAvailable: Bool) {
+    /// The choice stays on that result while Actions shows.
+    ///
+    /// - Parameter result: The ID of the chosen result, or `nil` when no result is chosen, so there is nothing to act
+    ///   on.
+    func toggleActions(on result: String?) {
         if actionsShown {
             hideActions()
-        } else if isAvailable {
+        } else if let result {
+            chosenID = result
             actionsText = ""
             actionsChosenID = nil
             actionsShown = true
