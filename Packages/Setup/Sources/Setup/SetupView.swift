@@ -7,9 +7,9 @@ import SwiftUI
 /// The setup window: signing in, setting up a Marfa on this Mac, and claiming one that runs elsewhere, one step at a
 /// time.
 ///
-/// The app shows it as a `Window` scene of its own with ``SetupView/windowID``. When the browser returns, the window
-/// comes forward and moves on by itself. Closing it while it waits on the browser is Cancel; while Marfa installs, it
-/// asks first.
+/// The app shows it as a `Window` scene of its own with ``SetupView/windowID``. When the browser returns by itself,
+/// the window comes forward and moves on. Closing it while it waits on the browser is Cancel and drops an address
+/// check under way; while Marfa installs, it asks first.
 public struct SetupView: View {
     /// The scene's identifier, for `openWindow(id:)`.
     public static let windowID = "setup"
@@ -39,8 +39,7 @@ public struct SetupView: View {
                 Text(verbatim: Words.stopMessage.string)
             }
             .dialogPreventsAppTermination(false)
-            .onChange(of: flow.isWaiting) { wasWaiting, isWaiting in
-                guard wasWaiting, !isWaiting, !flow.isFinished else { return }
+            .onChange(of: flow.returnsFromBrowser) {
                 NSApplication.shared.activate()
                 openWindow(id: Self.windowID)
             }
@@ -88,13 +87,18 @@ struct SetupStepView: View {
             title: Text(verbatim: title), say: Text(verbatim: say), step: key, asks: true,
             under: flow.refusal?.words, isRefusal: flow.refusal?.needsChange ?? false,
             last: isClaim
-                ? SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
+                ? SetupLastLine(
+                    link: Text(verbatim: Words.actionBack.string), isCancel: true, isEnabled: !flow.isChecking
+                ) { flow.back() }
                 : flow.knownAddress != nil
-                    ? SetupLastLine(link: Text(verbatim: Words.actionUseDifferentMarfa.string)) {
+                    ? SetupLastLine(
+                        link: Text(verbatim: Words.actionUseDifferentMarfa.string), isEnabled: !flow.isChecking
+                    ) {
                         Task { await flow.useDifferentMarfa() }
                     }
                     : SetupLastLine(
-                        Text(verbatim: Words.lastNoMarfa.string), link: Text(verbatim: Words.actionSetUpOne.string)
+                        Text(verbatim: Words.lastNoMarfa.string), link: Text(verbatim: Words.actionSetUpOne.string),
+                        isEnabled: !flow.isChecking
                     ) { flow.setUpOne() }
         ) {
             LabelField(
@@ -135,6 +139,7 @@ struct SetupStepView: View {
             } label: {
                 Text(verbatim: Words.actionOpenPageAgain.string)
             }
+            .disabled(flow.isReopening)
         }
     }
 

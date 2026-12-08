@@ -624,6 +624,24 @@ struct SigningInTests {
         await connection.close()
     }
 
+    @Test func aSignInToAnOpenCopyStartsNoSignIn() async throws {
+        let keychain = MemoryKeychain()
+        let connection = browserConnection(Calls(), keychain: keychain)
+        await connection.open()
+        #expect(
+            await connection.signIn { _ in try keychain.signIn(to: Self.loopback, service: Self.service) } == .opened)
+        let opened = try #require(connection.opened)
+
+        let again = await connection.signIn { _ in
+            Issue.record("A sign-in reached the browser while the copy was open.")
+            throw SignInError.canceled
+        }
+
+        #expect(again == .opened)
+        #expect(connection.opened?.copy === opened.copy)
+        await connection.close()
+    }
+
     private func allowingConnection(
         keychain: MemoryKeychain, used: Counter, useFailure: (any Error)? = nil,
         use: (@Sendable (CopyDriver) async -> Void)? = nil, endedSignIns: Counter? = nil

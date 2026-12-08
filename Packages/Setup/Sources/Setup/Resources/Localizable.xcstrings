@@ -56,6 +56,17 @@
         }
       }
     },
+    "action.dontQuit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t Quit"
+          }
+        }
+      }
+    },
     "action.install" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -85,6 +96,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Page Again"
+          }
+        }
+      }
+    },
+    "action.quit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit"
           }
         }
       }
@@ -342,6 +364,28 @@
         }
       }
     },
+    "quit.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitting stops the install. You can set Marfa up again later."
+          }
+        }
+      }
+    },
+    "quit.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop installing Marfa and quit?"
+          }
+        }
+      }
+    },
     "ready.backups" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -404,6 +448,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Marfa is ready"
+          }
+        }
+      }
+    },
+    "refusal.busy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Marfa is still opening. Try again in a moment."
           }
         }
       }

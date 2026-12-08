@@ -18,10 +18,7 @@ struct AppMain: App {
         WindowGroup(id: BrowserWindows.sceneID) {
             ContentView(root: root)
                 .appearance(of: root.preferences)
-                .onAppear {
-                    delegate.unsavedText = root.unsavedText
-                    delegate.signOuts = root.signOuts
-                }
+                .onAppear { delegate.take(root) }
                 .onOpenURL { root.open(url: $0) }
                 .linkAlerts(of: root)
                 .takesLinks(of: root)
@@ -62,7 +59,10 @@ struct AppMain: App {
         Window(SetupView.windowTitle, id: SetupView.windowID) {
             SetupView(flow: root.setup)
                 .appearance(of: root.preferences)
-                .onAppear { root.isSetupShown = true }
+                .onAppear {
+                    delegate.take(root)
+                    root.isSetupShown = true
+                }
                 .onDisappear { root.isSetupShown = false }
         }
         .windowStyle(.hiddenTitleBar)
@@ -89,21 +89,32 @@ extension AppMain {
     }
 }
 
-/// Holds the app back from quitting until every text field has saved.
+/// Holds the app back from quitting until every text field has saved, and until an install it stops has ended.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's text fields, set when the first window appears.
     var unsavedText: UnsavedText?
     /// The app's sign-outs, which a quit stops before the text fields save, set when the first window appears.
     var signOuts: SignOutRunner?
+    /// The programs the app installs, whose install a quit asks about and stops, set when the first window appears.
+    var programs: LocalPrograms?
 
     /// Set while the Quit command quits, once it has flushed and the person chose to quit, so AppKit's ask quits at once.
     var quitDecided = false
+
+    /// Takes what a quit decides on from the app, when a browser window or the setup window appears.
+    func take(_ root: AppRoot) {
+        unsavedText = root.unsavedText
+        signOuts = root.signOuts
+        programs = root.programs
+    }
 
     /// Asks whether to quit, for a quit from the Dock or a logout.
     ///
     /// The Quit command decides first (``decideQuit()``), so it quits at once.
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
-        guard !quitDecided, let unsavedText, let signOuts, unsavedText.count > 0 || signOuts.isRunning else {
+        guard !quitDecided, let unsavedText, let signOuts,
+            unsavedText.count > 0 || signOuts.isRunning || programs?.isInstalling == true
+        else {
             return .terminateNow
         }
         Task { @MainActor in
@@ -112,18 +123,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// Stops the sign-outs and flushes the text fields, and when one cannot keep its text, asks whether to quit anyway.
+    /// Asks whether to stop an install under way, stops the sign-outs and flushes the text fields, and when one cannot
+    /// keep its text, asks whether to quit anyway; once the quit goes ahead, stops the install and waits for it to end.
     ///
-    /// Don't Quit ends the quit. Quit Anyway acknowledges what the alert listed, so no window asks again.
+    /// Don't Quit ends the quit and leaves the install going. Quit Anyway acknowledges what the alert listed, so no
+    /// window asks again.
     func decideQuit() async -> Bool {
         guard let unsavedText, let signOuts else { return true }
-        let report = await signOuts.flush(unsavedText)
-        let quits = report.canProceed || Self.confirmQuit(report)
-        if !quits {
-            unsavedText.quitStopped()
-        } else if !report.canProceed {
+        let decideText = { @MainActor () async -> Bool in
+            let report = await signOuts.flush(unsavedText)
+            if report.canProceed { return true }
+            guard Self.confirmQuit(report) else { return false }
             unsavedText.wentAhead()
+            return true
         }
+        let quits =
+            if let programs {
+                await programs.decideQuit(asking: Self.confirmStopInstalling, then: decideText)
+            } else {
+                await decideText()
+            }
+        if !quits { unsavedText.quitStopped() }
         return quits
     }
 
@@ -137,6 +157,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = AppRoot.words(for: report)
         alert.addButton(withTitle: "Don’t Quit")
         alert.addButton(withTitle: "Quit Anyway")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    /// Asks whether to stop installing Marfa and quit.
+    @MainActor
+    private static func confirmStopInstalling(_ question: InstallQuitQuestion) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = question.title
+        alert.informativeText = question.message
+        alert.addButton(withTitle: question.dontQuit)
+        alert.addButton(withTitle: question.quit).hasDestructiveAction = true
         return alert.runModal() == .alertSecondButtonReturn
     }
 }

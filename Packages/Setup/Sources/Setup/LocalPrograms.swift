@@ -106,13 +106,41 @@ public final class LocalPrograms {
         return result
     }
 
-    /// Stops the install under way, and every program it started.
+    /// Stops the install under way, and every program it started, without waiting for it to end.
     public func cancelInstall() {
         run?.task.cancel()
     }
 
     /// Whether an install is under way.
     public var isInstalling: Bool { run != nil }
+
+    /// What a quit asks while Marfa installs, in the setup window's words.
+    public static var quitQuestion: InstallQuitQuestion {
+        InstallQuitQuestion(
+            title: Words.quitTitle.string, message: Words.quitMessage.string, quit: Words.actionQuit.string,
+            dontQuit: Words.actionDontQuit.string)
+    }
+
+    /// Decides a quit: while Marfa installs, `ask` puts ``quitQuestion`` first, then `rest` decides the rest of the
+    /// quit, such as the app's unsaved text.
+    ///
+    /// Once both say quit, the install stops, and this returns only after it has ended, so no program it started
+    /// outlives the app. Don't Quit at either question leaves the install going.
+    public func decideQuit(
+        asking ask: @MainActor (InstallQuitQuestion) -> Bool, then rest: @MainActor () async -> Bool
+    ) async -> Bool {
+        if isInstalling, !ask(Self.quitQuestion) { return false }
+        guard await rest() else { return false }
+        await stopInstalling()
+        return true
+    }
+
+    /// Stops the install under way, and returns once it and every program it started have ended.
+    public func stopInstalling() async {
+        guard let run else { return }
+        run.task.cancel()
+        _ = await run.task.value
+    }
 
     /// A new one-time link that claims the Marfa installed here, or `nil` once it has an owner.
     public func freshSetupLink() async throws(InstallFailure) -> URL? {
@@ -138,6 +166,14 @@ public final class LocalPrograms {
         guard let stage = Stage(progress), case .installing(let current) = marfa, current < stage else { return }
         marfa = .installing(stage)
     }
+}
+
+/// The alert a quit shows while Marfa installs.
+public struct InstallQuitQuestion: Sendable, Hashable {
+    public let title: String
+    public let message: String
+    public let quit: String
+    public let dontQuit: String
 }
 
 extension LocalPrograms {

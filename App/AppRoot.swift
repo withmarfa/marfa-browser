@@ -392,7 +392,8 @@ final class AppRoot {
             }
         switch result {
         case .opened: return .opened
-        case .canceled, .busy: return .canceled
+        case .canceled: return .canceled
+        case .busy: return .busy
         case .denied: return .denied
         case .failed(let reason): return .failed(reason)
         }

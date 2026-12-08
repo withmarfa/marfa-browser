@@ -6,19 +6,23 @@ public struct SetupLastLine {
     let text: Text?
     let link: Text
     let isCancel: Bool
+    let isEnabled: Bool
     let action: @MainActor () -> Void
 
     /// - Parameters:
     ///   - text: The sentence before the link, if there is one.
     ///   - link: The words that act.
     ///   - isCancel: Whether the link is the step's Cancel or Back, which Escape chooses.
+    ///   - isEnabled: Whether the link acts now; a dimmed link does nothing.
     ///   - action: What the link does.
     public init(
-        _ text: Text? = nil, link: Text, isCancel: Bool = false, action: @escaping @MainActor () -> Void
+        _ text: Text? = nil, link: Text, isCancel: Bool = false, isEnabled: Bool = true,
+        action: @escaping @MainActor () -> Void
     ) {
         self.text = text
         self.link = link
         self.isCancel = isCancel
+        self.isEnabled = isEnabled
         self.action = action
     }
 }
@@ -150,6 +154,7 @@ private struct LastLine: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.accentText)
                 .keyboardShortcut(last.isCancel ? .cancelAction : nil)
+                .disabled(!last.isEnabled)
         }
         .textStyle(.callout)
         .scaledFrame(height: PartSize.setupLastLine)
@@ -190,6 +195,7 @@ public struct LabelField: View {
     private let isRefused: Bool
     private let onSubmit: @MainActor () -> Void
     @FocusState private var isFocused: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     /// Creates the field.
     ///
@@ -250,6 +256,10 @@ public struct LabelField: View {
         .contentShape(.rect)
         .onTapGesture { isFocused = true }
         .onAppear { isFocused = true }
+        // A disabled field gives up the keyboard, so it takes it back when it can be typed in again.
+        .onChange(of: isEnabled) { _, isEnabled in
+            if isEnabled { isFocused = true }
+        }
     }
 
     private var edge: AnyShapeStyle {

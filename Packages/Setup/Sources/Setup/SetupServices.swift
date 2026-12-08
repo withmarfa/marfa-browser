@@ -36,6 +36,8 @@ public enum SignInOutcome: Sendable, Hashable {
     case denied
     /// The sign-in failed, for the reason given, in words a person can read.
     case failed(String)
+    /// The Marfa was still opening, so no sign-in started and the browser did not open.
+    case busy
 }
 
 /// Opens a sign-in in the browser and waits for it to end.
@@ -56,7 +58,8 @@ public struct SetupServices: Sendable {
     public var closeMarfa: @MainActor () async -> String?
     /// Opens the Backups page of Your Marfa.
     public var openBackups: @MainActor () -> Void
-    /// Whether the app's Quit command is quitting, so the window asks nothing as it closes: the quit asks instead.
+    /// Whether the app's Quit command is quitting, so the window asks nothing as it closes: the quit's own alert asks
+    /// about an install under way, and stops it once the quit goes ahead.
     public var isQuitting: @MainActor () -> Bool = { false }
     /// Brings a window of the open Marfa forward, opening one when none is, once setup is done.
     public var showMarfa: @MainActor () -> Void = {}

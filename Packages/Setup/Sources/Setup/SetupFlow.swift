@@ -72,6 +72,11 @@ public final class SetupFlow {
     public private(set) var visitedHost: String?
     /// Whether the window waits on the browser.
     public var isWaiting: Bool { browserTask != nil }
+    /// Counts each time the browser ended a visit by itself, not through Cancel or the window closing, so the window
+    /// comes forward only then.
+    public private(set) var returnsFromBrowser = 0
+    /// Whether Open Page Again is under way, so a second click does nothing.
+    public private(set) var isReopening = false
 
     /// The programs installed on this Mac, which every window shares.
     public let programs: LocalPrograms
@@ -82,6 +87,7 @@ public final class SetupFlow {
     private var origin = Origin.signIn
     private var browserTask: Task<Void, Never>?
     private var attempt = 0
+    private var check = 0
     private var request: SignInRequest?
     private var installed: InstallReport?
 
@@ -114,8 +120,10 @@ public final class SetupFlow {
         services.showMarfa()
     }
 
-    /// Ends a wait on the browser as Cancel does, once the window has closed; an install goes on.
+    /// Ends a wait on the browser as Cancel does, and drops an address check, once the window has closed; an install
+    /// goes on.
     public func windowClosed() {
+        dropCheck()
         if isWaiting { cancelVisit() }
     }
 
@@ -144,6 +152,7 @@ public final class SetupFlow {
 
     /// Use a Different Marfa…: closes the Marfa whose sign-in ended, saving its text first, and asks for an address.
     public func useDifferentMarfa() async {
+        dropCheck()
         if let problem = await services.closeMarfa() {
             refusal = Refusal(words: problem, needsChange: false)
             return
@@ -153,10 +162,17 @@ public final class SetupFlow {
         move(to: .signIn)
     }
 
+    /// Moves to another step, dropping an address check under way: what it finds is for a step the person left.
     private func move(to next: Step) {
-        guard !isChecking, !isWaiting else { return }
+        guard !isWaiting else { return }
+        dropCheck()
         refusal = nil
         step = next
+    }
+
+    private func dropCheck() {
+        check += 1
+        isChecking = false
     }
 
     // MARK: The address
@@ -169,10 +185,12 @@ public final class SetupFlow {
         else { return }
         let from = step
         refusal = nil
+        check += 1
+        let current = check
         isChecking = true
         let answer = await services.check(address)
+        guard current == check, step == from else { return }
         isChecking = false
-        guard step == from else { return }
         let origin: Origin = from == .claim ? .claim : .signIn
         switch answer {
         case .notAnAddress(let reason):
@@ -245,23 +263,32 @@ public final class SetupFlow {
     /// Open Page Again (S7, S14): ends the visit under way and opens the page again; for a Marfa on this Mac, with a
     /// new setup link, since a link works once.
     public func openPageAgain(using browser: @escaping SignInBrowser) async {
-        guard let request, step == .allow || step == .chooseOwner else { return }
+        guard !isReopening, let request, step == .allow || step == .chooseOwner else { return }
+        isReopening = true
+        defer { isReopening = false }
         let (origin, waitStep) = (origin, step)
         attempt += 1
+        let reopening = attempt
+        // Cancel or a closed window while this waits ends the visit; nothing opens after it.
+        var isCurrent: Bool { reopening == attempt && step == waitStep }
         let earlier = browserTask
         earlier?.cancel()
         await earlier?.value
+        guard isCurrent else { return }
         guard case .setupLink(let address, _) = request else {
             visit(request, from: origin, waitingAt: waitStep, using: browser)
             return
         }
         do throws(InstallFailure) {
-            if let link = try await programs.freshSetupLink() {
+            let link = try await programs.freshSetupLink()
+            guard isCurrent else { return }
+            if let link {
                 visit(.setupLink(address: address, link: link), from: origin, waitingAt: .chooseOwner, using: browser)
             } else {
                 visit(.signIn(address: address), from: origin, waitingAt: .allow, using: browser)
             }
         } catch {
+            guard isCurrent else { return }
             browserTask = nil
             returnToAddress(of: request, saying: Refusal(words: error.summary, needsChange: false))
         }
@@ -320,6 +347,7 @@ public final class SetupFlow {
         visitedHost = Self.shown(request.address)
         refusal = nil
         step = waitStep
+        browserTask?.cancel()
         browserTask = Task { [weak self] in
             let outcome = await browser(request)
             self?.settle(outcome, attempt: attempt)
@@ -329,6 +357,7 @@ public final class SetupFlow {
     private func settle(_ outcome: SignInOutcome, attempt: Int) {
         guard attempt == self.attempt, let request else { return }
         browserTask = nil
+        defer { if !isFinished { returnsFromBrowser += 1 } }
         switch outcome {
         case .opened:
             visitedHost = nil
@@ -343,6 +372,8 @@ public final class SetupFlow {
         case .canceled:
             visitedHost = nil
             step = origin == .claim ? .claim : .signIn
+        case .busy:
+            returnToAddress(of: request, saying: Refusal(words: Words.refusalBusy.string, needsChange: false))
         case .denied:
             returnToAddress(of: request, saying: Refusal(words: Words.refusalNotAllowed(appName), needsChange: false))
         case .failed(let reason):
@@ -366,7 +397,8 @@ public final class SetupFlow {
     // Puts the window at a step as it stands mid-flow, for previews and the render tests.
     func show(
         _ step: Step, address: String = "", refusal: Refusal? = nil, isChecking: Bool = false,
-        visitedHost: String? = nil, knownAddress: String? = nil, request: SignInRequest? = nil
+        visitedHost: String? = nil, knownAddress: String? = nil, request: SignInRequest? = nil,
+        isReopening: Bool = false
     ) {
         self.address = address
         self.step = step
@@ -375,6 +407,7 @@ public final class SetupFlow {
         self.visitedHost = visitedHost
         self.knownAddress = knownAddress
         self.request = request
+        self.isReopening = isReopening
     }
     #endif
 

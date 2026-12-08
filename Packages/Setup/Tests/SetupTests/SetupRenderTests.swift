@@ -31,6 +31,10 @@ import Testing
             ("S6b-Checking", { flow, _ in flow.show(.signIn, address: "mira.marfa.so", isChecking: true) }),
             ("S7-Sign-In-Waiting", { flow, _ in flow.show(.allow, visitedHost: "mira.marfa.so") }),
             (
+                "S7b-Opening-Page-Again",
+                { flow, _ in flow.show(.allow, visitedHost: "mira.marfa.so", isReopening: true) }
+            ),
+            (
                 "S8-Sign-In-Not-Found",
                 { flow, _ in
                     flow.show(
@@ -44,6 +48,14 @@ import Testing
                     flow.show(
                         .signIn, address: "mira.marfa.so",
                         refusal: .init(words: Words.refusalNotAllowed(flow.appName), needsChange: false))
+                }
+            ),
+            (
+                "S9f-Still-Opening",
+                { flow, _ in
+                    flow.show(
+                        .signIn, address: "mira.marfa.so",
+                        refusal: .init(words: Words.refusalBusy.string, needsChange: false))
                 }
             ),
             (

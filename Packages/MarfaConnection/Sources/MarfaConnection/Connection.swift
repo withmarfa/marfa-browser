@@ -159,7 +159,7 @@ public final class Connection {
 
     /// How a sign-in through the browser ended.
     public enum SignInResult: Sendable, Hashable {
-        /// The owner allowed the app, and the copy is open.
+        /// The copy is open: the owner allowed the app, or the copy was open already and no sign-in started.
         case opened
         /// The browser was closed, or the sign-in was canceled, before the owner answered.
         case canceled
@@ -173,7 +173,7 @@ public final class Connection {
 
     /// Signs in through the browser, then opens the copy.
     ///
-    /// A key connection has nothing to sign in to.
+    /// A key connection has nothing to sign in to, and an open copy starts no sign-in.
     @discardableResult
     public func signIn(using session: WebAuthenticationSession) async -> SignInResult {
         await signIn { authorization in try await authorization.signIn(using: session) }
@@ -189,6 +189,7 @@ public final class Connection {
     }
 
     func signIn(performing signIn: (Authorization) async throws -> Credential) async -> SignInResult {
+        if opened != nil { return .opened }
         guard !isConnecting, let authorization = try? authorization() else { return .busy }
         state = .connecting
         do {

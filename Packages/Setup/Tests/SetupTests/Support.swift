@@ -33,6 +33,8 @@ final class SteppedInstaller: MarfaInstalling {
     private let linkFailure = Mutex<InstallFailure?>(nil)
     private let installs = Mutex(0)
     private let linksAsked = Mutex(0)
+    private let cancels = Mutex(false)
+    private let ends = Mutex(false)
 
     enum Step: Sendable {
         case progress(LocalMarfa.Progress)
@@ -54,19 +56,43 @@ final class SteppedInstaller: MarfaInstalling {
 
     var linkCount: Int { linksAsked.withLock { $0 } }
 
+    /// Whether the install was asked to stop; it stops only at its next step, as a real run ends only once its
+    /// programs have.
+    var wasCanceled: Bool { cancels.withLock { $0 } }
+
+    /// Whether the last install has returned.
+    var hasEnded: Bool { ends.withLock { $0 } }
+
     func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
         -> InstallReport
     {
         installs.withLock { $0 += 1 }
-        for await step in steps {
-            if Task.isCancelled { throw InstallFailure(stage: .downloading, kind: .canceled, reason: "") }
-            switch step {
-            case .progress(let stage): progress(stage)
-            case .finish(let report): return report
-            case .fail(let failure): throw failure
-            }
+        let result = await withTaskCancellationHandler {
+            await runSteps(progress: progress)
+        } onCancel: {
+            cancels.withLock { $0 = true }
         }
-        throw InstallFailure(stage: .downloading, kind: .canceled, reason: "")
+        ends.withLock { $0 = true }
+        return try result.get()
+    }
+
+    // An `AsyncStream` ends its loop at once when its task is canceled, so the steps run in a task of their own and
+    // the cancel is seen only at the next step.
+    private func runSteps(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async
+        -> Result<InstallReport, InstallFailure>
+    {
+        await Task { [self] in
+            let canceled = InstallFailure(stage: .downloading, kind: .canceled, reason: "")
+            for await step in steps {
+                if wasCanceled { return .failure(canceled) }
+                switch step {
+                case .progress(let stage): progress(stage)
+                case .finish(let report): return .success(report)
+                case .fail(let failure): return .failure(failure)
+                }
+            }
+            return .failure(canceled)
+        }.value
     }
 
     func setupLink() async throws(InstallFailure) -> SetupLink? {
@@ -94,6 +120,9 @@ final class FakeBrowser {
     }
 
     var isWaiting: Bool { !waiting.isEmpty }
+
+    /// How many requests still wait for an answer.
+    var waitingCount: Int { waiting.count }
 
     /// Answers the oldest request still waiting.
     func answer(_ outcome: SignInOutcome) {

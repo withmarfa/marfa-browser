@@ -11,9 +11,11 @@ enum Words: String, CaseIterable, Sendable {
     case actionContinue = "action.continue"
     case actionContinueInBrowser = "action.continueInBrowser"
     case actionDone = "action.done"
+    case actionDontQuit = "action.dontQuit"
     case actionInstall = "action.install"
     case actionKeepInstalling = "action.keepInstalling"
     case actionOpenPageAgain = "action.openPageAgain"
+    case actionQuit = "action.quit"
     case actionSetUpOne = "action.setUpOne"
     case actionShowLog = "action.showLog"
     case actionSignIn = "action.signIn"
@@ -58,7 +60,12 @@ enum Words: String, CaseIterable, Sendable {
     case readyKeepSettingsDetail = "ready.keepSettingsDetail"
     case readyTitle = "ready.title"
 
+    // MARK: quitting while Marfa installs
+    case quitMessage = "quit.message"
+    case quitTitle = "quit.title"
+
     // MARK: refusals
+    case refusalBusy = "refusal.busy"
     case refusalCantReach = "refusal.cantReach"
     case refusalNoAddressYet = "refusal.noAddressYet"
     case refusalNotThisBuild = "refusal.notThisBuild"
