@@ -131,22 +131,27 @@ extension ShellModel {
     }
 
     /// Cancel on the dialog: nothing is added.
+    ///
+    /// While files are being added, the dialog stays until they all are.
     func cancelAddingFiles() {
+        guard addingFiles?.isAdding != true else { return }
         addingFiles?.stop()
         addingFiles = nil
     }
 
+    /// One notice says how adding went, with how many files were skipped.
     private func filesAdded(_ result: AddFilesResult) {
         addingFiles = nil
         let tried = result.added.count + result.failed
+        let skipped = result.skipped > 0 ? " " + Words.filesSkipped(result.skipped) : ""
         if result.failed > 0 {
-            showProblem(Words.filesNotAdded(failed: result.failed, of: tried))
+            showProblem(Words.filesNotAdded(failed: result.failed, of: tried) + skipped)
         } else if let destination = result.destination, result.notJoined > 0 {
-            showProblem(Words.filesNotJoined(result.notJoined, collection: destination.name))
+            showProblem(Words.filesNotJoined(result.notJoined, collection: destination.name) + skipped)
         } else if let destination = result.destination {
-            showNotice(Words.filesAddedTo(result.added.count, collection: destination.name))
+            showNotice(Words.filesAddedTo(result.added.count, collection: destination.name) + skipped)
         } else {
-            showNotice(Words.filesAdded(result.added.count))
+            showNotice(Words.filesAdded(result.added.count) + skipped)
         }
     }
 }

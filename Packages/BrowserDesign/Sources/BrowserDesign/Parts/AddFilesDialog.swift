@@ -40,6 +40,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
     private let cancel: Text
     private let action: Text
     private let canAdd: Bool
+    private let canCancel: Bool
     private let isTargeted: Bool
     private let onCancel: @MainActor () -> Void
     private let onAdd: @MainActor () -> Void
@@ -56,11 +57,12 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
     ///   - cancel: Cancel.
     ///   - action: The main button's words, such as Add 2 Files.
     ///   - canAdd: Whether the main button is available.
+    ///   - canCancel: Whether Cancel is available: not while files are being added.
     ///   - isTargeted: Whether files are dragged over the dialog.
     public init(
         title: Text, detail: Text?, rows: Rows, face: @escaping (Rows.Element) -> RowFace, heldWords: Text,
-        skip: (words: Text, isOn: Binding<Bool>)?, cancel: Text, action: Text, canAdd: Bool, isTargeted: Bool,
-        onCancel: @escaping @MainActor () -> Void, onAdd: @escaping @MainActor () -> Void
+        skip: (words: Text, isOn: Binding<Bool>)?, cancel: Text, action: Text, canAdd: Bool, canCancel: Bool,
+        isTargeted: Bool, onCancel: @escaping @MainActor () -> Void, onAdd: @escaping @MainActor () -> Void
     ) {
         self.title = title
         self.detail = detail
@@ -71,6 +73,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         self.cancel = cancel
         self.action = action
         self.canAdd = canAdd
+        self.canCancel = canCancel
         self.isTargeted = isTargeted
         self.onCancel = onCancel
         self.onAdd = onAdd
@@ -97,6 +100,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
                 Spacer(minLength: 0)
                 CommandButton(action: onCancel) { cancel }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(!canCancel)
                 CommandButton(.main, action: onAdd) { action }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canAdd)
@@ -193,7 +197,7 @@ struct AddFilesDialogGallery: View {
             }, heldWords: Text(verbatim: "Already in Marfa"),
             skip: (Text(verbatim: "Skip files already in your Marfa"), $skip), cancel: Text(Words.cancel),
             action: Text(Words.addFiles(count: files.filter { !($0.held && skip) }.count)), canAdd: true,
-            isTargeted: isTargeted, onCancel: nothing, onAdd: nothing)
+            canCancel: true, isTargeted: isTargeted, onCancel: nothing, onAdd: nothing)
     }
 }
 

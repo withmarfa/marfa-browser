@@ -24,17 +24,17 @@ struct AddFilesSheet: View {
             }, heldWords: Text(verbatim: Words.alreadyInMarfa),
             skip: model.check == .unavailable ? nil : (Text(verbatim: Words.skipFilesInMarfa), $model.skipHeld),
             cancel: Text(DesignWords.cancel), action: Text(DesignWords.addFiles(count: model.toAdd.count)),
-            canAdd: !model.toAdd.isEmpty && !model.isAdding, isTargeted: isTargeted, onCancel: onCancel,
-            onAdd: { Task { await model.add() } }
+            canAdd: !model.toAdd.isEmpty && !model.isAdding, canCancel: !model.isAdding, isTargeted: isTargeted,
+            onCancel: onCancel, onAdd: { Task { await model.add() } }
         )
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }
-            model.append(files)
-            return true
+            return model.append(files)
         } isTargeted: {
-            isTargeted = $0
+            isTargeted = $0 && !model.isAdding
         }
+        .interactiveDismissDisabled(model.isAdding)
         .onAppear { model.start() }
     }
 
@@ -51,7 +51,7 @@ extension View {
     /// Hosts Add Files in the window.
     ///
     /// The file chooser shows while `model.isChoosingFiles` is set, and the dialog in the system sheet while
-    /// `model.addingFiles` is set. Escape on the dialog cancels it, adding nothing.
+    /// `model.addingFiles` is set. Escape on the dialog cancels it, adding nothing, except while files are being added.
     func addFiles(model: ShellModel) -> some View {
         modifier(AddFilesHost(model: model))
     }

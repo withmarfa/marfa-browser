@@ -664,6 +664,38 @@ struct AddFilesModelTests {
         try await reach { model.rows.allSatisfy { $0.copies != nil } }
     }
 
+    @Test func whenCopiesCannotBeCheckedPartWayEveryFileIsAdded() async throws {
+        let backend = FakeBackend()
+        backend.fileCopies = ["f0.txt": .held(count: 1)]
+        backend.copiesAnswerFirst = 1
+        var result: AddFilesResult?
+        let many = (0..<10).map { URL(filePath: "/tmp/f\($0).txt") }
+        let model = model(backend, many, done: { result = $0 })
+        model.start()
+        try await reach { model.check == .unavailable }
+        #expect(model.rows[0].isHeld)
+        #expect(model.toAdd.count == 10)
+        #expect(!model.isSkipped(model.rows[0]))
+        await model.add()
+        #expect(backend.added.count == 10)
+        #expect(result?.skipped == 0)
+    }
+
+    @Test func nothingJoinsTheListWhileFilesAreBeingAdded() async throws {
+        let backend = FakeBackend()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        backend.holdNextAddFile = gate
+        let model = model(backend, files("a.txt"))
+        let adding = Task { await model.add() }
+        try await reach { model.isAdding }
+        #expect(!model.append(files("b.txt")))
+        #expect(model.rows.map(\.name) == ["a.txt"])
+        open.yield()
+        await adding.value
+        #expect(backend.added.map(\.lastPathComponent) == ["a.txt"])
+        #expect(model.append(files("b.txt")))
+    }
+
     @Test func theDialogsWordsFollowTheCount() {
         #expect(Words.addFilesTitle(3, to: "Lisbon, May 2027") == "Add 3 Files to Lisbon, May 2027")
         #expect(Words.addFilesTitle(1, to: nil) == "Add 1 File")
@@ -744,6 +776,91 @@ struct ShellMakingTests {
         rig.model.cancelAddingFiles()
         #expect(rig.model.addingFiles == nil)
         #expect(rig.backend.added.isEmpty)
+    }
+
+    @Test func cancelWhileFilesAreBeingAddedLeavesTheDialogUntilTheyAre() async throws {
+        let rig = Rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextAddFile = gate
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.addingFiles)
+        let adding = Task { await dialog.add() }
+        try await reach { dialog.isAdding }
+        rig.model.cancelAddingFiles()
+        #expect(rig.model.addingFiles === dialog)
+        open.yield()
+        await adding.value
+        #expect(rig.backend.added.count == 2)
+        #expect(rig.model.addingFiles == nil)
+        #expect(rig.model.notice?.text == "Added 2 files.")
+    }
+
+    @Test func filesDroppedWhileAddingAreRefused() async throws {
+        let rig = Rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextAddFile = gate
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt")])
+        let dialog = try #require(rig.model.addingFiles)
+        #expect(rig.model.takesDroppedFiles)
+        let adding = Task { await dialog.add() }
+        try await reach { dialog.isAdding }
+        #expect(!rig.model.takesDroppedFiles)
+        #expect(!(await rig.model.addFiles([URL(filePath: "/tmp/b.txt")])))
+        #expect(dialog.rows.count == 1)
+        open.yield()
+        await adding.value
+        #expect(rig.backend.added.map(\.lastPathComponent) == ["a.txt"])
+    }
+
+    @Test func theNoticeAfterAddingSaysHowManyWereSkipped() async throws {
+        let rig = Rig()
+        rig.backend.fileCopies = ["a.txt": .held(count: 1)]
+        await rig.model.addFiles([
+            URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
+        ])
+        let dialog = try #require(rig.model.addingFiles)
+        dialog.start()
+        try await reach { dialog.check == .done }
+        await dialog.add()
+        #expect(rig.model.notice?.text == "Added 2 files. Skipped 1 file already in your Marfa.")
+        #expect(rig.model.notice?.kind != .problem)
+    }
+
+    @Test func aProblemAfterAddingAlsoSaysHowManyWereSkipped() async throws {
+        let rig = Rig(place: .collection("c"))
+        rig.backend.fileCopies = ["a.txt": .held(count: 1), "b.txt": .held(count: 1)]
+        rig.backend.failingFiles = ["c.txt"]
+        await rig.model.addFiles([
+            URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
+            URL(filePath: "/tmp/d.txt"),
+        ])
+        let dialog = try #require(rig.model.addingFiles)
+        dialog.start()
+        try await reach { dialog.check == .done }
+        await dialog.add()
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(
+            rig.model.notice?.text == "1 of 2 files could not be added. Skipped 2 files already in your Marfa.")
+    }
+
+    @Test func quickAddClosesAtOnceAfterAddAndFadesOnEscape() async throws {
+        let rig = Rig()
+        await rig.model.loadCatalog()
+        rig.model.showQuickAdd()
+        let quick = try #require(rig.model.quickAdd)
+        #expect(rig.model.quickAddFadesOut)
+        quick.appear()
+        try await reach { quick.form != nil }
+        quick.title = "Tiles"
+        await quick.add(open: false)
+        #expect(rig.model.quickAdd == nil)
+        #expect(!rig.model.quickAddFadesOut)
+
+        rig.model.showQuickAdd()
+        #expect(rig.model.quickAddFadesOut)
+        rig.model.quickAdd?.press(.escape)
+        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.quickAddFadesOut)
     }
 }
 

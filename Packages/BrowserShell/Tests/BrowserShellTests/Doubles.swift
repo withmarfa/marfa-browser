@@ -168,7 +168,11 @@ final class FakeBackend: ShellBackend {
     /// Whether the Marfa holds each file's bytes, by name; a file not named is not held.
     var fileCopies: [String: FileCopies] = [:]
     var copiesOffline = false
+    /// How many checks of copies answer before the Marfa can no longer be reached, or `nil` for no limit.
+    var copiesAnswerFirst: Int?
     private(set) var copiesAsked: [[URL]] = []
+    /// Holds the next file added until the stream yields.
+    var holdNextAddFile: AsyncStream<Void>?
     /// What a change to a property answers, and what was asked of it.
     var propertyAnswer: PropertyWrite = .saved
     /// Answers given in turn before ``propertyAnswer``.
@@ -368,6 +372,10 @@ final class FakeBackend: ShellBackend {
     }
 
     func addFile(_ file: URL, to collection: String?) async throws -> AddedFile {
+        if let gate = holdNextAddFile {
+            holdNextAddFile = nil
+            for await _ in gate { break }
+        }
         if failingFiles.contains(file.lastPathComponent) { throw FakeFailure() }
         added.append(file)
         addedTo.append(collection)
@@ -377,6 +385,7 @@ final class FakeBackend: ShellBackend {
     func copies(of files: [URL]) async throws -> [FileCopies] {
         copiesAsked.append(files)
         if copiesOffline { throw FakeFailure() }
+        if let copiesAnswerFirst, copiesAsked.count > copiesAnswerFirst { throw FakeFailure() }
         return files.map { fileCopies[$0.lastPathComponent] ?? .notHeld }
     }
 

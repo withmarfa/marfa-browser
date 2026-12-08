@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 /// The files a person chose or dropped, before they are added: each with its size at once, and whether the Marfa holds
 /// its bytes already as the Marfa answers.
 ///
-/// With Skip on, a file the Marfa holds already is not added again. Offline nothing can be checked, so every file is
-/// added. In a collection, each file added joins it.
+/// With Skip on, a file the Marfa holds already is not added again. Once the Marfa cannot be reached, nothing more can be
+/// checked, so every file is added, even one it said it holds before. In a collection, each file added joins it. While
+/// files are being added, the list takes no more and the dialog cannot be cancelled.
 @MainActor
 @Observable
 final class AddFilesModel: Identifiable {
@@ -65,22 +66,30 @@ final class AddFilesModel: Identifiable {
         append(files)
     }
 
-    /// The files Add adds: every one, less those the Marfa holds when Skip is on.
-    var toAdd: [Row] { skipHeld ? rows.filter { !$0.isHeld } : rows }
+    /// The files Add adds: every one, less those the Marfa holds when Skip is on and the check could be made.
+    var toAdd: [Row] { skipsHeld ? rows.filter { !$0.isHeld } : rows }
+
+    /// Whether files the Marfa holds are skipped: never once the check cannot be made, as the dialog then says.
+    private var skipsHeld: Bool { skipHeld && check != .unavailable }
 
     /// How many files the Marfa holds already, as far as it has answered.
     var heldCount: Int { rows.filter(\.isHeld).count }
 
     /// Whether the row is drawn as skipped.
-    func isSkipped(_ row: Row) -> Bool { skipHeld && row.isHeld }
+    func isSkipped(_ row: Row) -> Bool { skipsHeld && row.isHeld }
 
     /// Adds more files to the list, such as files dropped on the dialog, each once, and checks them.
-    func append(_ files: [URL]) {
+    ///
+    /// - Returns: Whether the list took them: it takes none while files are being added.
+    @discardableResult
+    func append(_ files: [URL]) -> Bool {
+        guard !isAdding else { return false }
         var seen = Set(rows.map(\.file.standardizedFileURL))
         let new = files.filter { $0.isFileURL && seen.insert($0.standardizedFileURL).inserted }
-        guard !new.isEmpty else { return }
+        guard !new.isEmpty else { return true }
         rows += new.map { Row(file: $0, size: Self.size(of: $0), type: Self.type(of: $0)) }
         if started { startChecking(new) }
+        return true
     }
 
     /// The dialog appeared: the Marfa is asked about each file.
@@ -91,7 +100,10 @@ final class AddFilesModel: Identifiable {
     }
 
     /// The dialog went without Add: nothing is added.
+    ///
+    /// While files are being added it does nothing, so they all are.
     func stop() {
+        guard !isAdding else { return }
         checking?.cancel()
         releaseScoped()
     }
@@ -136,11 +148,12 @@ final class AddFilesModel: Identifiable {
     ///
     /// A file that fails never stops the others.
     func add() async {
-        guard !isAdding, !toAdd.isEmpty else { return }
+        let adding = toAdd
+        guard !isAdding, !adding.isEmpty else { return }
         isAdding = true
         checking?.cancel()
-        var result = AddFilesResult(destination: destination)
-        for row in toAdd {
+        var result = AddFilesResult(destination: destination, skipped: rows.count - adding.count)
+        for row in adding {
             do {
                 let added = try await maker.addFile(row.file, to: destination?.id)
                 result.added.append(added.id)
@@ -149,7 +162,6 @@ final class AddFilesModel: Identifiable {
                 result.failed += 1
             }
         }
-        result.skipped = rows.count - toAdd.count
         isAdding = false
         releaseScoped()
         onDone(result)
