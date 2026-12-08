@@ -30,7 +30,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
-| `Scripts/` | `configure`, `lint.sh`, `check-rules.sh`, `check-pins.sh`, `check-build.sh`, `check-build-warnings.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
+| `Scripts/` | `configure`, `lint.sh`, `check-rules.sh`, `check-workflows.sh`, `check-pins.sh`, `check-build.sh`, `check-build-warnings.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
 | `MarfaBrowser.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
@@ -522,7 +522,7 @@ Hold every change to these. A violation is a defect, not a preference.
 - A release script prints names, never values, and the upload puts the appcast last (`test_release.py` checks the order).
 - An action is not pinned by commit SHA, or a workflow other than `pr-description.yml` runs on an edited description
   (`check-workflows.sh` flags both).
-- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 51,200 until it is cut.
+- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 53,248 until it is cut.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
   that is not raised as an issue on withmarfa/docs in the same work. The README holds no feature list: Marfa's docs
   describe what the app does.

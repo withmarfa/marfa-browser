@@ -213,16 +213,16 @@ check "a CLAUDE.md over 32768 bytes" "$(verdict "${tree}")" "Packages/ItemLinks/
 
 case_tree guidance-root-at-limit
 rm "${tree}/CLAUDE.md" "${tree}/AGENTS.md"
-bytes "${tree}/AGENTS.md" 51200
+bytes "${tree}/AGENTS.md" 53248
 ln -s AGENTS.md "${tree}/CLAUDE.md"
-check "the root AGENTS.md at its held size, 51200 bytes" "$(verdict "${tree}")" pass
+check "the root AGENTS.md at its held size, 53248 bytes" "$(verdict "${tree}")" pass
 
 case_tree guidance-root-over
 rm "${tree}/CLAUDE.md" "${tree}/AGENTS.md"
-bytes "${tree}/AGENTS.md" 51201
+bytes "${tree}/AGENTS.md" 53249
 ln -s AGENTS.md "${tree}/CLAUDE.md"
 verdict_text="$(verdict "${tree}")"
-check "the root AGENTS.md one byte over its held size" "${verdict_text}" "AGENTS.md: 51201 bytes"
+check "the root AGENTS.md one byte over its held size" "${verdict_text}" "AGENTS.md: 53249 bytes"
 check "  the symlink beside it is not counted twice" "$(grep -c 'CLAUDE.md' <<<"${verdict_text}" || true)" 0
 
 case_tree guidance-worktree

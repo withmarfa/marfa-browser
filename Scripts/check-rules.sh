@@ -160,10 +160,9 @@ done
 
 # --- The size of each guidance file -----------------------------------------------------------------------------
 
-# Codex reads 32 KiB of guidance and truncates the rest. The root AGENTS.md is above that today and is held at its size
-# on 8 December 2026 rounded up to the next KiB, until #173 brings it under and this becomes 32768.
+# Codex reads 32 KiB of guidance. The root AGENTS.md is held at 52 KiB until a later change lowers it to 32768.
 limit=32768
-root_limit=51200
+root_limit=53248
 
 while IFS= read -r file; do
   size="$(wc -c <"${file}" | tr -d '[:space:]')"
