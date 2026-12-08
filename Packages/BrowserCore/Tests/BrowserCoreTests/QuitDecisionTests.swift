@@ -43,7 +43,6 @@ private struct Quit {
     var quitsAnyway = true
     var signOutRunning = false
     var holdWorkQuestion: Hold?
-    var reports: [FlushReport] = []
 
     init(text: UnsavedText = UnsavedText()) {
         self.text = text
@@ -78,9 +77,8 @@ private struct Quit {
 
 @MainActor
 struct QuitDecisionTests {
-    /// The app builds the decision before any scene draws, so a quit with only an item window's field registered,
-    /// and no browser or setup window ever shown, still saves that field.
-    @Test func aQuitDecidedBeforeAnyWindowHasDrawnFlushesAnItemWindowsField() async {
+    /// A quit saves every registered field, such as an item window's, whichever window registered it.
+    @Test func aQuitFlushesEveryRegisteredField() async {
         let text = UnsavedText()
         var flushes = 0
         _ = text.register("Item title") { @MainActor in

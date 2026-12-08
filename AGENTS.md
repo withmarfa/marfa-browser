@@ -176,7 +176,7 @@ a dependency between two feature packages. When a package needs something from a
   so the app owns the Quit command and the quit Apple Event that the Dock, a logout and a script send
   (`AppRoot.quit(answer:)`; `AppDelegate` takes the event from AppKit as the app finishes launching). `QuitDecision`
   (`BrowserCore`) decides every quit in its order, and `AppDelegate` owns `AppRoot`, so a quit has the text fields
-  from launch, whichever window draws first. It sets
+  from launch, whichever window draws first. `AppRoot.quit(answer:)` sets
   `UnsavedText.quitting`, which keeps every window's dialog away, the setup window's too, decides the quit in a task of
   its own, and calls `terminate(_:)` from a timer once the windows have drawn, so the delegate quits at once. The Apple
   Event is answered once whether the app quits is known (`UnsavedText.quitStarted(answer:)`): Don't Quit, or a quit

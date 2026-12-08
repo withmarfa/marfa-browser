@@ -7,8 +7,7 @@ import Foundation
 /// stops that work and returns only after it has ended. Don't Quit at either question ends the quit with the work still
 /// running and nothing acknowledged; Quit Anyway acknowledges what the question listed (``UnsavedText/wentAhead()``).
 ///
-/// The app makes it before any window draws, from everything it needs, so no quit is ever decided without the text
-/// fields. It names no feature package's types: the app passes the sign-outs and the programs in as closures.
+/// It cannot be made without everything it needs, so no quit is ever decided without the text fields. It names no feature package's types: the app passes the sign-outs and the programs in as closures.
 @MainActor
 public final class QuitDecision {
     /// The work under way on this Mac's programs, such as installing Marfa, which a quit asks about and stops.
