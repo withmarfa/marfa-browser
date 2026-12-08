@@ -157,11 +157,11 @@ public enum ActionsMotion {
 }
 
 extension View {
-    /// Shows or hides this Actions panel with its own motion, and keeps it out of reach of the pointer and assistive
-    /// apps while it is hidden.
+    /// Shows or hides this Actions panel with its own motion, and keeps it out of reach of the pointer, the Tab key and
+    /// assistive apps while it is hidden.
     ///
-    /// Keep the panel in the view while the palette shows, and change `isShown` in the same change that moves the
-    /// keyboard, so a key pressed straight after ⌘J reaches the panel's field.
+    /// Keep the panel in the view while the palette shows, and give its field the keyboard with the same value, so a
+    /// key pressed straight after ⌘J reaches the panel's field.
     public func actionsMotion(isShown: Bool) -> some View {
         modifier(ActionsMotionModifier(isShown: isShown))
     }
@@ -178,6 +178,7 @@ private struct ActionsMotionModifier: ViewModifier {
             )
             .opacity(isShown ? 1 : 0)
             .allowsHitTesting(isShown)
+            .disabled(!isShown)
             .accessibilityHidden(!isShown)
             .animation(ActionsMotion.animation, value: isShown)
     }

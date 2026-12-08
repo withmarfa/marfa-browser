@@ -41,12 +41,6 @@ private struct PaletteHost: ViewModifier {
     }
 }
 
-/// Where the keyboard is while the palette shows.
-private enum PaletteFocus: Hashable {
-    case field
-    case actions
-}
-
 /// The palette placed in the window: 12% down, 720 wide or the window less 24 at each side, its list no taller than
 /// leaves 24 under it.
 private struct PaletteLayer: View {
@@ -71,10 +65,11 @@ private struct PaletteLayer: View {
 }
 
 /// The palette's content: its field, its list, its capsule and the Actions panel, with every key it answers.
+///
+/// The keyboard is in the palette's field, or in Actions' field while Actions shows, from the update that shows it.
 struct PaletteView: View {
     let model: ShellModel
     let listHeight: CGFloat
-    @FocusState private var focus: PaletteFocus?
 
     private var palette: PaletteModel { model.palette }
 
@@ -96,8 +91,6 @@ struct PaletteView: View {
                 if let id { proxy.scrollTo(id) }
             }
         }
-        .defaultFocus($focus, .field)
-        .onAppear { focus = .field }
         .onKeyPress(.upArrow) { move(-1, entries) }
         .onKeyPress(.downArrow) { move(1, entries) }
         .onKeyPress(keys: ["p", "n"]) { press in
@@ -110,15 +103,11 @@ struct PaletteView: View {
             return .handled
         }
         .onKeyPress(.return, phases: .down) { press in
-            guard press.modifiers == .command, focus == .field else { return .ignored }
+            guard press.modifiers == .command else { return .ignored }
             model.openChosenInNewWindow()
             return .handled
         }
-        .onExitCommand {
-            let closesActions = palette.actionsShown
-            palette.escape()
-            if closesActions { focus = .field }
-        }
+        .onExitCommand { palette.escape() }
         .onChange(of: palette.foundWords) { announceCount() }
     }
 
@@ -131,9 +120,9 @@ struct PaletteView: View {
             field: {
                 PaletteTextField(
                     text: Binding(get: { palette.text }, set: { palette.type($0) }),
-                    prompt: palette.mode == .items ? .searchItemsPrompt : .searchCommandsPrompt
+                    prompt: palette.mode == .items ? .searchItemsPrompt : .searchCommandsPrompt,
+                    hasKeyboard: !palette.actionsShown
                 )
-                .focused($focus, equals: .field)
                 .onSubmit { model.runChosenPaletteEntry() }
             })
     }
@@ -260,9 +249,8 @@ struct PaletteView: View {
             } field: {
                 PaletteTextField(
                     text: Binding(get: { palette.actionsText }, set: { palette.typeAction($0) }),
-                    prompt: .searchActionsPrompt, in: .actions
+                    prompt: .searchActionsPrompt, in: .actions, hasKeyboard: palette.actionsShown
                 )
-                .focused($focus, equals: .actions)
                 .onSubmit {
                     if let chosen, let action = PaletteAction(rawValue: chosen) { model.perform(action, on: item) }
                 }
@@ -271,11 +259,9 @@ struct PaletteView: View {
         }
     }
 
-    /// ⌘J or the Actions button: opens or closes Actions, and moves the keyboard in the same change, so a key pressed
-    /// straight after reaches the panel's field.
+    /// ⌘J or the Actions button: opens or closes Actions, whose field has the keyboard while it shows.
     private func toggleActions() {
         palette.toggleActions(isAvailable: model.actionsItem != nil)
-        focus = palette.actionsShown ? .actions : .field
     }
 
     private func move(_ delta: Int, _ entries: [PaletteEntry]) -> KeyPress.Result {

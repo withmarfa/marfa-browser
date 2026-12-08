@@ -158,7 +158,8 @@ public struct PaletteFieldRow<Field: View>: View {
 
 /// The text field of the palette or of its Actions panel: plain, with no ring.
 ///
-/// Give it the keyboard with `focused(_:equals:)` where it is shown.
+/// It has the keyboard while `hasKeyboard` is true, from the update that shows it or turns that on, so a key pressed
+/// straight after reaches it.
 public struct PaletteTextField: View {
     /// Which field it is, which sets its size.
     public enum Place: Sendable {
@@ -171,6 +172,7 @@ public struct PaletteTextField: View {
     @Binding private var text: String
     private let prompt: Words
     private let place: Place
+    private let hasKeyboard: Bool
 
     /// Creates the field.
     ///
@@ -178,10 +180,12 @@ public struct PaletteTextField: View {
     ///   - text: What is typed.
     ///   - prompt: What it says before anything is typed, such as “Search items”.
     ///   - place: Which field it is.
-    public init(text: Binding<String>, prompt: Words, in place: Place = .palette) {
+    ///   - hasKeyboard: Whether it has the keyboard.
+    public init(text: Binding<String>, prompt: Words, in place: Place = .palette, hasKeyboard: Bool = false) {
         _text = text
         self.prompt = prompt
         self.place = place
+        self.hasKeyboard = hasKeyboard
     }
 
     public var body: some View {
@@ -190,6 +194,7 @@ public struct PaletteTextField: View {
             .font(place == .palette ? .title2 : TextStyle.body.font)
             .foregroundStyle(DesignColor.text)
             .frame(maxWidth: .infinity)
+            .takesKeyboard(hasKeyboard)
     }
 }
 
