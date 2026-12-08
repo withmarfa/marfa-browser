@@ -346,6 +346,35 @@ struct EditorSessionKeepingTests {
             "A file the app cannot read is not known to hold its text.")
     }
 
+    @Test func aNoticeStillNamesAFileThePersonChangedOnceItsTextArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try Data("A and my notes".utf8).write(to: file)
+
+        document.change(body: "A")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        let notice = try #require(editor.notices.first { $0.kind == .refused })
+        #expect(notice.file == file)
+        #expect(notice.message.contains(file.path))
+        #expect(scratch.files == [file])
+    }
+
+    @Test func aNoticeStopsNamingAFileThePersonDeletedOnceItsTextArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try FileManager.default.removeItem(at: file)
+
+        document.change(body: "A")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        let notice = try #require(editor.notices.first { $0.kind == .refused })
+        #expect(notice.file == nil)
+        #expect(!notice.message.contains(file.path))
+    }
+
     // MARK: After a copy
 
     @Test func textTypedWhileASaveBecameACopyIsHeldAndNeverSentOnTheOldVersion() async throws {
