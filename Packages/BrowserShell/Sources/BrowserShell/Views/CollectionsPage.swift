@@ -16,10 +16,8 @@ struct RecentCollectionsHeader: View {
             if let recent, case let rows = recent.rows, !rows.isEmpty {
                 GroupHeading(Text(DesignWords.recent), isFirst: true)
                 RecentCollectionsStrip(model: model, recent: recent, rows: rows)
-                // The heading already keeps space above its words. This is the rest of the
-                // 32-point section gap, so All Collections sits one section below the cards.
+                    .padding(.bottom, Spacing.step16)
                 GroupHeading(Text(verbatim: Words.allCollections))
-                    .padding(.top, Spacing.pageSection - RowHeight.list + TextStyle.callout.linePoints)
             }
         }
         .onAppear {
