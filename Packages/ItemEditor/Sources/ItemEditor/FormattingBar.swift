@@ -77,7 +77,10 @@ struct FormattingControls: View {
     }
 
     private var styleMenu: some View {
-        BarMenuValue(Text(currentStyle), name: Text("Paragraph Style", bundle: .module)) {
+        BarMenuValue(
+            Text(currentStyle), values: Format.styles.map { Text($0.title) },
+            name: Text("Paragraph Style", bundle: .module)
+        ) {
             choices(Format.styles)
         }
     }

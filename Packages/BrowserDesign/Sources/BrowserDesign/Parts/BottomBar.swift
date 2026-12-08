@@ -330,8 +330,11 @@ public struct BarValue: View {
 ///
 /// Put a `Toggle` in it for each choice, on for the one chosen, so the menu ticks it. The system does not say when a
 /// menu is open, so the value has no open state.
+///
+/// Given every value it can show, it is as wide as the widest of them, so the bar does not move as the value changes.
 public struct BarMenuValue<Choices: View>: View {
     private let value: Text
+    private let values: [Text]
     private let name: Text
     private let choices: Choices
 
@@ -339,10 +342,12 @@ public struct BarMenuValue<Choices: View>: View {
     ///
     /// - Parameters:
     ///   - value: What the value shows, such as Body.
+    ///   - values: Every value it can show, such as each style's name, which set its width.
     ///   - name: What the value is, for its tip and for assistive apps.
     ///   - choices: The menu's choices.
-    public init(_ value: Text, name: Text, @ViewBuilder choices: () -> Choices) {
+    public init(_ value: Text, values: [Text] = [], name: Text, @ViewBuilder choices: () -> Choices) {
         self.value = value
+        self.values = values
         self.name = name
         self.choices = choices()
     }
@@ -352,7 +357,12 @@ public struct BarMenuValue<Choices: View>: View {
             choices
         } label: {
             HStack(spacing: Spacing.step6) {
-                value
+                ZStack(alignment: .leading) {
+                    ForEach(values.indices, id: \.self) { index in
+                        values[index].hidden()
+                    }
+                    value
+                }
                 SymbolIcon(.chevronUpDown, size: IconSize.crumbChevron)
                     .foregroundStyle(DesignColor.textSecondary)
             }

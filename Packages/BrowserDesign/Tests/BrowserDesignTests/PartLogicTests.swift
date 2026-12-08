@@ -133,4 +133,16 @@ import Testing
         #expect(Waveform.playedCount(of: 100, played: -1) == 0)
         #expect(Waveform.playedCount(of: 100, played: 2) == 100)
     }
+
+    @Test func aBarMenuValueKeepsTheWidthOfItsWidestValue() {
+        let names = ["Body", "Title", "Heading", "Subheading"]
+        let widths = names.map { name in
+            NSHostingController(
+                rootView: BarMenuValue(
+                    Text(verbatim: name), values: names.map { Text(verbatim: $0) }, name: Text(verbatim: "Style")
+                ) { EmptyView() }
+            ).sizeThatFits(in: CGSize(width: 1_000, height: 100)).width
+        }
+        #expect(Set(widths).count == 1)
+    }
 }
