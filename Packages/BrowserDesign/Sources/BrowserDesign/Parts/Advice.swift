@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension PartSize {
-    /// Advice on an item, at least.
+    /// The least height of advice on an item.
     public static let advice: CGFloat = 36
 }
 

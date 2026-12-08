@@ -6,9 +6,9 @@ import SwiftUI
 ///
 /// It has two forms. In the editable form the title is a plain text field the person types into, with no box, so the
 /// heading reads as it does when the item is only read; in the read-only form it is text. A long title wraps to four
-/// lines in the field, which scrolls past them while the person types, and to as many as it needs as text. The line, such as "Edited today at 09:14", is Callout in the
-/// quiet gray, 6 under the title, and the detail starts 16 under the line. Put it at the top of a ``PageColumn``, in
-/// the column the item's text is read in.
+/// lines in the field, which scrolls past them while the person types, and to as many as it needs as text. The line,
+/// such as "Edited today at 09:14", is Callout in the quiet gray, 6 under the title, and the detail starts 16 under the
+/// line. Put it at the top of a ``PageColumn``, in the column the item's text is read in.
 ///
 /// The heading only draws. Whatever owns the title saves it, registers the field with the app's list of unsaved text
 /// and says what Return does.
