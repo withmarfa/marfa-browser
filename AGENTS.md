@@ -291,7 +291,7 @@ Writing section of Apple's Human Interface Guidelines.
   `BarSearchField`, `BarStatusButton` and `MarfaMarkButton`, and `BarSearchToggle` for the Native bar's search),
   `BottomBar` (the formatting bar, the players and the selection bar are all built on it), `SelectionBar`, `ListRow`
   and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
-  and `Tags`), `Notice`, `FloatingNotice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
+  and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
   `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle` and `CollectionHeading`.
   Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
   system's control wherever

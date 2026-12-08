@@ -107,15 +107,16 @@ private struct EditorContent: View {
     private var editor: some View {
         PageContainer(column, top: .item) {
             if model.session.readOnly {
-                Notices {
-                    Notice(
-                        Text("A connector keeps this item, so it’s meant to be read only.", bundle: .module),
-                        detail: Text("You can still edit it.", bundle: .module))
-                }
+                Advice(
+                    Text(
+                        "A connector keeps this item, so it’s meant to be read only. You can still edit it.",
+                        bundle: .module)
+                )
                 .padding(.bottom, Spacing.step24)
             }
             ItemHeading(
-                title: Bindable(model.session).title, placeholder: String(localized: "Title", bundle: .module), line: heading.line,
+                title: Bindable(model.session).title, placeholder: String(localized: "Title", bundle: .module),
+                line: heading.line,
                 onSubmit: { model.controller.focus() }
             ) {
                 if let detail = heading.detail { detail }

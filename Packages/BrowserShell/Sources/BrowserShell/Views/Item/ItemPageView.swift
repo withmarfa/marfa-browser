@@ -258,10 +258,8 @@ struct NotHereYet: View {
             Text(verbatim: ItemWords.notOnThisMacYet)
                 .textStyle(.largeTitle)
                 .padding(.top, Spacing.step32)
-            Notices {
-                Notice(Text(verbatim: ItemWords.opensWhenItArrives))
-            }
-            .padding(.top, Spacing.step16)
+            Advice(Text(verbatim: ItemWords.opensWhenItArrives), symbol: .sync)
+                .padding(.top, Spacing.step16)
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)
