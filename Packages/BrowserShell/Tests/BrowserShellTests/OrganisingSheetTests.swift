@@ -291,7 +291,7 @@ struct OrganisingSheetTests {
         #expect(
             Words.confirmMessage(asked, names: rig.model.typeNames)
                 == "2 Collections and 1 Comment also go to the Bin. Everything else in it stays. "
-                + "Put Back brings back all of it.")
+                + "Restore brings back all of it.")
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
 
@@ -308,7 +308,7 @@ struct OrganisingSheetTests {
         let asked = try #require(rig.model.confirmation)
         #expect(
             Words.confirmMessage(asked, names: rig.model.typeNames)
-                == "Nothing else goes to the Bin with it. Its items stay. Put Back brings back all of it.")
+                == "Nothing else goes to the Bin with it. Its items stay. Restore brings back all of it.")
     }
 
     @Test func aPreviewTheServerRefusesSaysWhyAndDeletesNothing() async {
@@ -318,7 +318,7 @@ struct OrganisingSheetTests {
         await rig.model.prepareDeleteCollection("c1")
         #expect(rig.model.confirmation == nil)
         #expect(rig.model.notice?.kind == .problem)
-        #expect(rig.model.notice?.text.hasPrefix("Nothing was deleted") == true)
+        #expect(rig.model.notice?.text.hasPrefix("Nothing was moved to the Bin") == true)
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
         #expect(rig.model.place == .collection("c1"))
@@ -333,7 +333,7 @@ struct OrganisingSheetTests {
         #expect(
             Words.confirmMessage(asked, names: rig.model.typeNames)
                 == "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown. "
-                + "Put Back brings back all of it.")
+                + "Restore brings back all of it.")
         await rig.model.confirm(asked)
         #expect(rig.backend.applied.first?.0 == .moveToBin)
         #expect(rig.backend.applied.first?.1 == ["c1"])

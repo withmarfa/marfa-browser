@@ -186,7 +186,7 @@ public struct PaletteTextField: View {
     public var body: some View {
         TextField(text: $text, prompt: Text(prompt).foregroundStyle(DesignColor.textTertiary)) { Text(prompt) }
             .textFieldStyle(.plain)
-            .font((place == .palette ? TextStyle.title2 : TextStyle.body).font(textSize: textSize))
+            .font((place == .palette ? TextStyle.field : TextStyle.body).font(textSize: textSize))
             .foregroundStyle(DesignColor.text)
             .frame(maxWidth: .infinity)
             .takesKeyboard(hasKeyboard)

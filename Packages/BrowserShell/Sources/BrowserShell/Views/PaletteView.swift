@@ -166,7 +166,7 @@ struct PaletteView: View {
                 title: Text(verbatim: RowText.name(row)), isChosen: isChosen, action: { model.run(entry) })
         case .command(let command):
             PaletteCommandRow(
-                icon: .symbol(PaletteCommands.symbol(of: command)), title: Text(verbatim: command.title),
+                icon: .symbol(PaletteCommands.symbol(of: command)), title: Text(verbatim: model.title(of: command)),
                 shortcut: model.services.shortcut(command)?.keys, isDestructive: PaletteCommands.isDestructive(command),
                 isEnabled: model.isEnabled(command), isChosen: isChosen, action: { model.run(entry) })
         case .place(let place, let title):

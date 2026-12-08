@@ -12,10 +12,11 @@ struct RecentCollectionsHeader: View {
     @State private var recent: RecentCollections?
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             if let recent, case let rows = recent.rows, !rows.isEmpty {
                 GroupHeading(Text(DesignWords.recent), isFirst: true)
                 RecentCollectionsStrip(model: model, recent: recent, rows: rows)
+                    .padding(.bottom, Spacing.step16)
                 GroupHeading(Text(verbatim: Words.allCollections))
             }
         }
@@ -117,7 +118,7 @@ private struct CollectionMenu: View {
             if let link = model.shareLink(of: row.id) { Pasteboard.copy(link.absoluteString) }
         }
         Divider()
-        CommandItem(.moveToBin) { model.requestDelete([row.id]) }
+        CommandItem(.moveToBin) { model.requestMoveToBin([row.id]) }
     }
 
     private var isFavourite: Bool { row.tags.contains(ShellModel.favouriteTag) }

@@ -30,7 +30,7 @@ private struct QuickRig {
     ) async throws {
         backend = FakeBackend()
         backend.forms = forms
-        unsaved = UnsavedText(timeout: .milliseconds(300))
+        unsaved = UnsavedText()
         told = ToldReports(unsaved)
         defaults = try #require(UserDefaults(suiteName: "quick-add-\(UUID().uuidString)"))
         let recentTypes = RecentTypes(defaults: defaults, instanceID: "instance-a")

@@ -142,7 +142,7 @@ struct BinTests {
         #expect(rig.backend.purged.first?.items == [.init(id: "y", version: 6)])
     }
 
-    @Test func anItemOnlyTheMarfasBinHoldsOpensInTheBinAndCanBePutBack() async throws {
+    @Test func anItemOnlyTheMarfasBinHoldsOpensInTheBinAndCanBeRestored() async throws {
         let row = far("far")
         let (rig, _) = try onBin([row])
         rig.model.open("far")

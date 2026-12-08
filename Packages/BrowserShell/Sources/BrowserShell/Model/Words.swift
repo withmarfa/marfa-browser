@@ -134,8 +134,8 @@ enum Words {
                 : String(localized: "\(count) items moved to the Bin.", bundle: .module)
         case .restore:
             return one
-                ? String(localized: "Put back.", bundle: .module)
-                : String(localized: "\(count) items put back.", bundle: .module)
+                ? String(localized: "Restored.", bundle: .module)
+                : String(localized: "\(count) items restored.", bundle: .module)
         case .addTag(let name) where name == ShellModel.favouriteTag:
             return one
                 ? String(localized: "Added to Favourites.", bundle: .module)
@@ -178,7 +178,9 @@ enum Words {
     }
 
     static func couldNotReadDelete(_ reason: String) -> String {
-        String(localized: "Nothing was deleted, because what goes to the Bin can’t be read. \(reason)", bundle: .module)
+        String(
+            localized: "Nothing was moved to the Bin, because Marfa can’t tell what would go there. \(reason)",
+            bundle: .module)
     }
 
     static var binEmptied: String { String(localized: "The Bin is empty.", bundle: .module) }
@@ -219,8 +221,8 @@ enum Words {
                 : String(localized: "Delete \(confirmation?.ids.count ?? 0) items permanently?", bundle: .module)
         case .moveToBin, nil:
             (confirmation?.ids.count ?? 1) == 1
-                ? String(localized: "Delete this item?", bundle: .module)
-                : String(localized: "Delete \(confirmation?.ids.count ?? 0) items?", bundle: .module)
+                ? String(localized: "Move this item to the Bin?", bundle: .module)
+                : String(localized: "Move \(confirmation?.ids.count ?? 0) items to the Bin?", bundle: .module)
         }
     }
 
@@ -234,7 +236,7 @@ enum Words {
         switch kind {
         case .emptyBin: String(localized: "Empty Bin", bundle: .module)
         case .purge: String(localized: "Delete", bundle: .module)
-        case .moveToBin: String(localized: "Delete", bundle: .module)
+        case .moveToBin: DesignWords.moveToBin.string
         case .deleteView: String(localized: "Delete View", bundle: .module)
         case .deleteCollection: String(localized: "Delete Collection", bundle: .module)
         }
@@ -246,8 +248,8 @@ enum Words {
         case .deleteCollection:
             [
                 collectionTakes(confirmation.preview, names: names),
-                refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Put Back brings back all of it.", bundle: .module),
+                refusedNote(confirmation.preview?.refused ?? [], toBin: true),
+                String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .emptyBin:
             [
@@ -259,13 +261,14 @@ enum Words {
                 confirmation.ids.count == 1
                     ? String(localized: "The item is deleted permanently.", bundle: .module)
                     : String(localized: "\(confirmation.ids.count) items are deleted permanently.", bundle: .module),
-                refusedNote(confirmation.purge?.refused ?? []),
+                refusedNote(confirmation.purge?.refused ?? [], toBin: false),
                 String(localized: "You can’t undo this.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         case .moveToBin:
             [
-                deleteTakes(confirmation, names: names), refusedNote(confirmation.preview?.refused ?? []),
-                String(localized: "Put Back brings back all of it.", bundle: .module),
+                deleteTakes(confirmation, names: names),
+                refusedNote(confirmation.preview?.refused ?? [], toBin: true),
+                String(localized: "Restore brings back all of it.", bundle: .module),
             ].compactMap { $0 }.joined(separator: " ")
         }
     }
@@ -318,10 +321,13 @@ enum Words {
         return goes + " " + String(localized: "Everything else in it stays.", bundle: .module)
     }
 
-    /// How many of the items asked for cannot be deleted, and the first reason.
-    private static func refusedNote(_ refused: [BatchResult.Failure]) -> String? {
+    /// How many of the items asked for cannot be moved to the Bin, or deleted from it, and the first reason.
+    private static func refusedNote(_ refused: [BatchResult.Failure], toBin: Bool) -> String? {
         guard let first = refused.first else { return nil }
-        return String(localized: "\(refused.count) of the items can’t be deleted. \(first.reason)", bundle: .module)
+        return toBin
+            ? String(
+                localized: "\(refused.count) of the items can’t be moved to the Bin. \(first.reason)", bundle: .module)
+            : String(localized: "\(refused.count) of the items can’t be deleted. \(first.reason)", bundle: .module)
     }
 
     /// What goes to the Bin with the items named: by type where the server listed every one, else how many.
@@ -494,7 +500,6 @@ enum Words {
         String(localized: "It was deleted somewhere else, so there is nothing to show here.", bundle: .module)
     }
     static var itemInBin: String { String(localized: "This item is in the Bin.", bundle: .module) }
-    static var putBack: String { String(localized: "Put Back", bundle: .module) }
     static var closeMarfa: String { String(localized: "Close Marfa", bundle: .module) }
     static var closeItem: String { String(localized: "Close", bundle: .module) }
     static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }

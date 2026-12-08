@@ -107,7 +107,7 @@ public enum ControlWidth {
 public enum ColumnWidth {
     /// An item's type.
     public static let type: CGFloat = 128
-    /// Where an item came from.
+    /// Where an item came from, and when an item went to the Bin.
     public static let source: CGFloat = 164
     /// An item's tags, as many as fit.
     public static let tags: CGFloat = 150
@@ -117,7 +117,7 @@ public enum ColumnWidth {
     public static let time: CGFloat = 64
     /// A time in a recording, down to `h:mm:ss`, in the callout style.
     public static let clock: CGFloat = 56
-    /// A day and a time, such as when an item went to the bin.
+    /// A day, or a day and a time, such as when an item leaves the Bin.
     public static let date: CGFloat = 112
     /// How many a row holds.
     public static let count: CGFloat = 72

@@ -686,11 +686,21 @@ public final class ShellModel {
     ///
     /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
     func requestDelete(_ ids: [String]) {
+        startDelete(ids, permanently: place == .bin)
+    }
+
+    /// Starts a move to the Bin, wherever the window is: for Move to Bin on an item chosen outside the Bin's list, such
+    /// as one found in the palette or open on its page, which is never in the Bin.
+    func requestMoveToBin(_ ids: [String]) {
+        startDelete(ids, permanently: false)
+    }
+
+    private func startDelete(_ ids: [String], permanently: Bool) {
         guard !ids.isEmpty, !isDeleting, !isAsking else { return }
         heldConfirmation = nil
         confirmation = nil
         isDeleting = true
-        if place == .bin {
+        if permanently {
             Task { await preparePurge(ids) }
         } else {
             deleteTask = Task { await prepareDelete(ids) }

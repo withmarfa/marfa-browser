@@ -362,5 +362,7 @@ struct RowColumnsTests {
     @Test func theBinAndCollectionsKeepTheirOwnColumns() {
         #expect(RowColumns.fitting([.type, .deleted], rowWidth: 400) == [.deleted])
         #expect(RowColumns.fitting([.count, .time], rowWidth: 300) == [.count, .time])
+        #expect(RowColumns.width(.deleted) == ColumnWidth.source)
+        #expect(RowColumns.width(.expires) == ColumnWidth.date)
     }
 }

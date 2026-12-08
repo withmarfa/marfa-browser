@@ -108,7 +108,7 @@ public struct ItemWindowView: View {
         let backend = backend
         return ItemPageActions(
             close: { dismiss() },
-            putBack: { Task { _ = await backend.apply(.restore, to: [id]) } },
+            restore: { Task { _ = await backend.apply(.restore, to: [id]) } },
             setTier: { tier in Task { _ = await backend.apply(.setTier(tier), to: [id]) } },
             setArchived: { archived in Task { _ = await backend.apply(archived ? .archive : .unarchive, to: [id]) } },
             setFavourite: { on in

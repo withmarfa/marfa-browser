@@ -206,8 +206,8 @@ struct ItemPageView: View {
     private var binNote: some View {
         Notices {
             Notice(
-                Text(verbatim: Words.itemInBin), actionTitle: Text(verbatim: Words.putBack),
-                onAction: context.actions.putBack)
+                Text(verbatim: Words.itemInBin), actionTitle: Text(DesignWords.restore),
+                onAction: context.actions.restore)
         }
         .padding(.horizontal, Spacing.step16)
         .padding(.bottom, Spacing.step8)
@@ -332,7 +332,7 @@ struct ItemFileHost<Editor: View>: View {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             case .problem:
                 if inBin {
-                    ViewerProblem(hint: ItemWords.fileShowsWhenPutBack)
+                    ViewerProblem(hint: ItemWords.fileShowsWhenRestored)
                 } else {
                     ViewerProblem()
                 }

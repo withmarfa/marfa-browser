@@ -244,7 +244,7 @@ struct ListHeader: View {
                     CommandItem(.copyLink) {
                         if let link = model.shareLink(of: id) { Pasteboard.copy(link.absoluteString) }
                     }
-                    CommandItem(.moveToBin) { model.requestDelete([id]) }
+                    CommandItem(.moveToBin) { model.requestMoveToBin([id]) }
                 })
         default:
             PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count) {
@@ -561,7 +561,7 @@ struct ListSelectionBar: View {
     private var actions: [SelectionAction] {
         if model.place == .bin {
             return [
-                SelectionAction(.restore, showsWord: true) { model.perform(.putBack) },
+                SelectionAction(.restore, showsWord: true) { model.perform(.restore) },
                 SelectionAction(.delete) { model.perform(.moveToBin) },
             ]
         }

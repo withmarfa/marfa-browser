@@ -200,7 +200,7 @@ extension ShellModel {
         switch entry {
         case .result(let found): RowText.name(found.row)
         case .namedItem(let row): RowText.name(row)
-        case .command(let command): command.title
+        case .command(let command): title(of: command)
         case .place(_, let title): title
         case .favourite(_, let isOn): (isOn ? DesignWords.removeFromFavourites : .addToFavourites).string
         }
@@ -324,7 +324,7 @@ extension ShellModel {
         case .openInNewWindow: open(item.id, as: .ownWindow)
         case .copyLink: copyLink(of: item.id)
         case .favourite: setFavourite(item.id, isOn: !isFavourite(item.id))
-        case .moveToBin: requestDelete([item.id])
+        case .moveToBin: requestMoveToBin([item.id])
         }
     }
 

@@ -29,8 +29,12 @@ import Testing
 
     @Test func theWeightsAreTheDesigns() {
         #expect(TextStyle.largeTitle.weight == .bold)
+        #expect(TextStyle.title2.weight == .semibold)
         #expect(TextStyle.headline.weight == .semibold)
         #expect(TextStyle.body.weight == .regular)
+        #expect(TextStyle.field.weight == .regular)
+        #expect(TextStyle.field.pointSize == TextStyle.title2.pointSize)
+        #expect(TextStyle.field.linePoints == TextStyle.title2.linePoints)
     }
 }
 

@@ -69,6 +69,8 @@ import Testing
         #expect(Words.filterSource.string == "Source")
         #expect(Words.keptOnThisMac.string == "They are kept on this Mac. Nothing else is waiting.")
         #expect(Words.changedElsewhere.string == "Changed somewhere else too. Marfa kept a copy.")
+        #expect(Words.restore.string == "Restore")
+        #expect(Words.moveToBin.string == "Move to Bin")
     }
 
     @Test func aCommandThatAsksForMoreEndsInAnEllipsis() {
