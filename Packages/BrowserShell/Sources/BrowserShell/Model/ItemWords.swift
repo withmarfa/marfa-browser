@@ -19,6 +19,10 @@ enum ItemWords {
         String(localized: "The file shows once the item is put back.", bundle: .module)
     }
     static var playbackProblem: String { String(localized: "This file can’t be played.", bundle: .module) }
+    static var webPicturesNotLoaded: String {
+        String(localized: "Pictures from websites aren’t loaded.", bundle: .module)
+    }
+    static var loadPictures: String { String(localized: "Load Pictures", bundle: .module) }
 
     /// A day and a time, in the order the language puts them, such as `Today, 09:14`.
     static func dayAndTime(_ day: String, _ time: String) -> String {

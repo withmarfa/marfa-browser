@@ -57,7 +57,7 @@ public struct SectionHeading<Icon: View>: View {
         }
         .foregroundStyle(DesignColor.text)
         .padding(.leading, Spacing.textEdge)
-        .frame(height: PartSize.sectionHeading)
+        .scaledFrame(height: PartSize.sectionHeading)
     }
 }
 
@@ -100,7 +100,7 @@ public struct FavouriteTile<Icon: View>: View {
             .foregroundStyle(DesignColor.text)
             .padding(.leading, Spacing.related)
             .padding(.trailing, Spacing.textEdge)
-            .frame(height: PartSize.tile)
+            .scaledFrame(height: PartSize.tile)
             .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.row))
             .contentShape(.rect(cornerRadius: Radius.row))
         }
@@ -192,7 +192,7 @@ public struct ItemCard<Preview: View, Icon: View, Meta: View>: View {
             .overlay(alignment: .topLeading) {
                 if let excerpt {
                     excerpt
-                        .font(.system(.subheadline))
+                        .textStyle(.subheadline).fontWeight(.regular)
                         .foregroundStyle(DesignColor.textSecondary)
                         .lineLimit(nil)
                         .padding(.top, PartSize.cardBadge + Spacing.step8 + Spacing.step4)
@@ -345,7 +345,7 @@ private struct WayRow: View {
             .padding(.vertical, Spacing.step8)
             .padding(.leading, Spacing.statusInset)
             .padding(.trailing, Spacing.textEdge)
-            .frame(minHeight: PartSize.wayRow)
+            .scaledFrame(minHeight: PartSize.wayRow)
             .background(isHovered ? DesignColor.hover : .clear)
             .contentShape(Rectangle())
         }

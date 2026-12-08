@@ -138,7 +138,7 @@ struct ShellCard: View {
             let flags = NSApp.currentEvent?.modifierFlags ?? []
             model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
         }
-        .contextMenu { RowMenu(model: model, row: row, index: index ?? 0) }
+        .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
     }
 

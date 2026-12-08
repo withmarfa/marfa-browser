@@ -211,7 +211,8 @@ import enum Marfa.ItemState
                     properties: PropertyEditModel(
                         editing: backend, unsaved: unsaved,
                         setAside: SetAsideChanges(editing: backend, unsaved: unsaved)),
-                    unsaved: unsaved)),
+                    unsaved: unsaved),
+                webPictures: .ask),
             beside: item.beside, panel: item.panel
         )
         .environment(\.deskWidth, item.desk ?? item.width)
@@ -219,7 +220,7 @@ import enum Marfa.ItemState
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

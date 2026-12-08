@@ -195,7 +195,9 @@ committed file differs. `Page/bridge-messages.json` is the one list of what the 
 both sides test against it.
 
 The open item follows the Editor settings, live (`EditorTextSettings`, sent with the page's `setSettings`). The fonts, the
-size and the column's width are InkKit's styling tokens on the page's root, and change only how the text is drawn.
+size and the column's width are InkKit's styling tokens on the page's root, and change only how the text is drawn. So
+does the highlight's colour from Appearance, the page's own `--marfa-highlight` on the root, because InkKit has no token
+for it.
 Smart Quotes and Dashes, and Continue Lists, are InkKit's input preferences, which act only on what the person types as
 they type it, never on text loaded, pasted or already in the item. Check Spelling sets InkKit's `spellcheck` and
 WebKit's own continuous spell checking, which is off for the app until it is turned on, so the page alone marks nothing.
@@ -311,8 +313,12 @@ Writing section of Apple's Human Interface Guidelines.
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
   `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page shows the floating `Panel`
   below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
-- **What Settings sets:** the `windowTint`, `interfaceStyle`, `windowBar`, `typeIconStyle` and `appAccent` environment
-  values.
+- **What Settings sets:** the `windowTint`, `interfaceStyle`, `windowBar`, `typeIconStyle`, `menuIcons`,
+  `interfaceTextSize` and `appAccent` environment values. `TextStyle` follows `interfaceTextSize` in proportion to its
+  13-point base (`textStyle(_:)` reads it), and so does a height or width that holds text: give such a token through
+  `scaledFrame` (`height:`, `minHeight:`, `maxHeight:`, `width:` or `minWidth:`), never `frame`. An item's own text and
+  title keep their own sizes. The app's own menus take their items through `menuItemIcons()`, which shows each
+  command's symbol or draws the items as the Mac does (no symbol for a `Label` on macOS 27).
 - **The window's bar** is one of two, as Settings > Appearance > Toolbar says (`WindowBar`). The Standard bar is the
   design's own, drawn on the `Desk` as `BarRow`: the window keeps no toolbar, its content takes the window's top, and
   `windowButtons(centredIn:room:)` moves the window's buttons into the bar with AppKit. The Native bar is the system's
@@ -326,7 +332,8 @@ To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a fold
 editor's formatting bar at each width, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` of
 `Packages/ItemEditor` the same way. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
-`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The pages are drawn
+`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. Set
+`BROWSER_TEXT_SIZE` (in points, 11 to 24) with either to draw at another interface text size. The pages are drawn
 with the Standard bar; the window's own buttons and the Native bar are the system's, so they are not drawn.
 `WindowButtonsTests` (`BrowserDesign`) and `NativeToolbarOrderTests` (`BrowserShell`) check where they sit in a real
 window that is never shown, and how they look is checked in the app.

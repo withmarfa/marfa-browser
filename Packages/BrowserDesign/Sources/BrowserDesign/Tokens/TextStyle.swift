@@ -4,6 +4,9 @@ import SwiftUI
 ///
 /// Eight of them are the system's text styles, so their sizes, line heights and tracking are the system's. Only
 /// ``reading`` sets a size and a line height of its own.
+///
+/// The eight follow the interface's text size (the `interfaceTextSize` environment value, which Settings sets), each in
+/// proportion to ``baseSize``. ``reading`` is an item's text, which has a size of its own in the Editor settings.
 public enum TextStyle: CaseIterable, Sendable {
     /// An item's title, on its page.
     case largeTitle
@@ -24,7 +27,10 @@ public enum TextStyle: CaseIterable, Sendable {
     /// An item's text. The one size that is not the Mac's.
     case reading
 
-    /// The style's font.
+    /// The size of ``body`` that the design draws every other style in proportion to.
+    public static let baseSize: CGFloat = 13
+
+    /// The style's font at the base text size.
     public var font: Font {
         switch self {
         case .largeTitle: .system(.largeTitle).weight(.bold)
@@ -36,6 +42,31 @@ public enum TextStyle: CaseIterable, Sendable {
         case .callout: .system(.callout)
         case .subheadline: .system(.subheadline).weight(.semibold)
         case .reading: .system(size: pointSize)
+        }
+    }
+
+    /// The style's font when the interface's body text is `textSize` points.
+    public func font(textSize: CGFloat) -> Font {
+        guard textSize != Self.baseSize, self != .reading else { return font }
+        return .system(size: pointSize(textSize: textSize), weight: weight)
+    }
+
+    /// The style's size in points when the interface's body text is `textSize` points.
+    public func pointSize(textSize: CGFloat) -> CGFloat {
+        self == .reading ? pointSize : (pointSize * textSize / Self.baseSize).rounded()
+    }
+
+    /// The distance between two lines' baselines when the interface's body text is `textSize` points.
+    public func linePoints(textSize: CGFloat) -> CGFloat {
+        self == .reading ? linePoints : (linePoints * textSize / Self.baseSize).rounded()
+    }
+
+    /// The weight the design gives the style.
+    public var weight: Font.Weight {
+        switch self {
+        case .largeTitle, .title1: .bold
+        case .title2, .title3, .headline, .subheadline: .semibold
+        case .body, .callout, .reading: .regular
         }
     }
 
@@ -72,9 +103,20 @@ public enum TextStyle: CaseIterable, Sendable {
     }
 }
 
+/// Sets the font and line height of a style at the interface's text size.
+private struct TextStyleModifier: ViewModifier {
+    let style: TextStyle
+    @Environment(\.interfaceTextSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content.font(style.font(textSize: textSize)).lineHeight(style.lineHeight)
+    }
+}
+
 extension View {
-    /// Sets the font and line height of text in this view to one of the design's text styles.
+    /// Sets the font and line height of text in this view to one of the design's text styles, at the interface's text
+    /// size.
     public func textStyle(_ style: TextStyle) -> some View {
-        font(style.font).lineHeight(style.lineHeight)
+        modifier(TextStyleModifier(style: style))
     }
 }

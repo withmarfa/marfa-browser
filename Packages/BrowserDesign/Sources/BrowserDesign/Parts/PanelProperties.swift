@@ -40,7 +40,7 @@ public struct PanelProperties<Content: View>: View {
                             .foregroundStyle(DesignColor.textSecondary)
                     }
                 }
-                .frame(height: PartSize.label)
+                .scaledFrame(height: PartSize.label)
                 VStack(alignment: .leading, spacing: Spacing.related) {
                     content
                 }

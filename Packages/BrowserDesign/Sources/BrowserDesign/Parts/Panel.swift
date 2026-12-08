@@ -54,7 +54,7 @@ struct PanelBody<Content: View>: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.step12)
-                .frame(height: PartSize.panelFoot)
+                .scaledFrame(height: PartSize.panelFoot)
             }
         }
         .textStyle(.body)
@@ -142,6 +142,7 @@ public struct PanelPlace: View {
                     Text(Words.items)
                 }
                 .pickerStyle(.inline)
+                .menuItemIcons()
                 .labelsHidden()
             } label: {
                 QuietPopUpFace(Label(place.name, symbol: place.symbol))
@@ -183,7 +184,7 @@ struct QuietPopUpFace<Choice: View>: View {
         .foregroundStyle(DesignColor.text)
         .padding(.horizontal, Spacing.step8)
         .frame(maxWidth: .infinity)
-        .frame(height: PartSize.value)
+        .scaledFrame(height: PartSize.value)
         .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.input))
         .contentShape(.rect(cornerRadius: Radius.input))
     }
@@ -244,7 +245,7 @@ public struct PanelSection<Content: View, AddPopover: View>: View {
                         addButton(onAdd)
                     }
                 }
-                .frame(height: PartSize.label)
+                .scaledFrame(height: PartSize.label)
                 content
             }
         }
@@ -399,7 +400,7 @@ public struct PanelLinks: View {
                 if group.more > 0 || !group.moreIsCounted {
                     Text(group.moreIsCounted ? Words.andMore(group.more) : Words.andMoreUncounted.text)
                         .foregroundStyle(DesignColor.textSecondary)
-                        .frame(height: RowHeight.small)
+                        .scaledFrame(height: RowHeight.small)
                 }
             }
         }
@@ -413,7 +414,7 @@ public struct PanelLinks: View {
                 .truncationMode(.tail)
             Spacer(minLength: 0)
         }
-        .frame(height: RowHeight.small)
+        .scaledFrame(height: RowHeight.small)
         .contentShape(.rect)
     }
 }
@@ -464,7 +465,7 @@ public struct TagLabel: View {
             .foregroundStyle(DesignColor.text)
             .lineLimit(1)
             .padding(.horizontal, Spacing.tagInset)
-            .frame(height: PartSize.label)
+            .scaledFrame(height: PartSize.label)
             .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.label))
     }
 }

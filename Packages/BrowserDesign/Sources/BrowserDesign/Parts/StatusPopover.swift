@@ -193,12 +193,12 @@ public struct StatusPopover: View {
                                 .textStyle(.callout)
                                 .foregroundStyle(DesignColor.textSecondary)
                         }
-                        .frame(height: RowHeight.small)
+                        .scaledFrame(height: RowHeight.small)
                     }
                     if counts.more > 0 {
                         Text(Words.andMore(counts.more))
                             .foregroundStyle(DesignColor.textSecondary)
-                            .frame(height: RowHeight.small)
+                            .scaledFrame(height: RowHeight.small)
                     }
                 }
             }

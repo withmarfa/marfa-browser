@@ -66,7 +66,7 @@ public struct PageTitle<Icon: View, Controls: View>: View {
         .padding(.top, Spacing.step48)
         .padding(.leading, Spacing.textEdge)
         .padding(.bottom, Spacing.step12)
-        .frame(minHeight: PartSize.titleRow, alignment: .center)
+        .scaledFrame(minHeight: PartSize.titleRow, alignment: .center)
     }
 }
 
@@ -119,7 +119,7 @@ public struct PageCrumb: View {
         .textStyle(.body)
         .foregroundStyle(DesignColor.textSecondary)
         .lineLimit(1)
-        .frame(height: PartSize.crumb)
+        .scaledFrame(height: PartSize.crumb)
         .padding(.top, Spacing.step24)
         .padding(.leading, Spacing.textEdge)
         .accessibilityElement(children: .combine)

@@ -123,7 +123,7 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
                     }
                     Text(Words.filterOfThese).foregroundStyle(DesignColor.textSecondary)
                 }
-                .frame(height: PartSize.value)
+                .scaledFrame(height: PartSize.value)
             }
             ForEach(conditions) { condition in
                 HStack(spacing: Spacing.step6) {

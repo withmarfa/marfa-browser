@@ -57,13 +57,14 @@ public struct ActionsPanel<Rows: View, Field: View>: View {
                 .textStyle(.callout)
                 .foregroundStyle(DesignColor.textSecondary)
                 .padding(.horizontal, Spacing.step8)
-                .frame(maxWidth: .infinity, minHeight: RowHeight.small, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .scaledFrame(minHeight: RowHeight.small, alignment: .leading)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { rows }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: RowHeight.small * CGFloat(PartSize.actionsRows))
+            .scaledFrame(maxHeight: RowHeight.small * CGFloat(PartSize.actionsRows))
             .fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(DesignColor.line).frame(height: Spacing.hairline)
                 .padding(.horizontal, -Spacing.step6)
@@ -82,12 +83,14 @@ public struct ActionsPanel<Rows: View, Field: View>: View {
 /// One action in the Actions panel, 28 high: its symbol, its name and its keys.
 ///
 /// The chosen action takes the current fill. An action in the destructive role is drawn in the destructive colour.
+/// The command's symbol shows as the app's menus show theirs (`menuIcons`).
 public struct ActionsRow: View {
     private let command: Command
     private let title: Text
     private let shortcut: ShortcutKeys?
     private let isChosen: Bool
     private let action: @MainActor () -> Void
+    @Environment(\.menuIcons) private var menuIcons
 
     /// Creates the row.
     ///
@@ -111,8 +114,10 @@ public struct ActionsRow: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.step8) {
-                SymbolIcon(command.symbol, size: IconSize.formatting, box: PartSize.icon)
-                    .foregroundStyle(command.isDestructive ? DesignColor.destructive : DesignColor.textSecondary)
+                if menuIcons == .shown {
+                    SymbolIcon(command.symbol, size: IconSize.formatting, box: PartSize.icon)
+                        .foregroundStyle(command.isDestructive ? DesignColor.destructive : DesignColor.textSecondary)
+                }
                 title
                     .textStyle(.body)
                     .lineLimit(1)
@@ -122,7 +127,7 @@ public struct ActionsRow: View {
             }
             .padding(.leading, Spacing.step8)
             .padding(.trailing, Spacing.step6)
-            .frame(height: RowHeight.small)
+            .scaledFrame(height: RowHeight.small)
             .rowFill(isChosen ? .current : .none, isHovered: false, radius: Radius.field)
         }
         .buttonStyle(.plain)

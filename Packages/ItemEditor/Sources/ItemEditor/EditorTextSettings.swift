@@ -1,3 +1,4 @@
+import AppKit
 import BrowserCore
 import BrowserDesign
 import Foundation
@@ -5,8 +6,9 @@ import Foundation
 /// How the person set an item's text in the Editor settings, as the editor page draws it.
 ///
 /// Each family is checked against the fonts on this Mac as the settings window checks it, so a family that is gone is
-/// drawn in the Mac's own font, which is `nil` here. None of these changes the item's text: the fonts, size and width
-/// change how it is drawn, and smart quotes and list continuation act only on what the person types as they type it.
+/// drawn in the Mac's own font, which is `nil` here. None of these changes the item's text: the fonts, size, width and
+/// highlight colour change how it is drawn, and smart quotes and list continuation act only on what the person types
+/// as they type it.
 struct EditorTextSettings: Equatable, Sendable {
     /// The family of the text, or `nil` for the system font.
     var font: String?
@@ -18,6 +20,13 @@ struct EditorTextSettings: Equatable, Sendable {
     var checksSpelling: Bool
     var smartQuotes: Bool
     var continuesLists: Bool
+    /// The colour of a highlight on a light page and on a dark one, as `#rrggbbaa`, from Appearance > Highlight colour.
+    var highlight: PageHighlight?
+
+    struct PageHighlight: Equatable, Sendable {
+        var light: String
+        var dark: String
+    }
 
     @MainActor
     init(_ preferences: AppPreferences, fonts: FontCatalogue = .installed) {
@@ -28,6 +37,10 @@ struct EditorTextSettings: Equatable, Sendable {
         checksSpelling = preferences.checksSpelling
         smartQuotes = preferences.usesSmartQuotes
         continuesLists = preferences.continuesLists
+        let colour = preferences.highlight.colour(accent: preferences.accent)
+        if let light = colour.pageColour(in: .aqua), let dark = colour.pageColour(in: .darkAqua) {
+            highlight = PageHighlight(light: light, dark: dark)
+        }
     }
 
     private static func family(_ resolved: String) -> String? {
@@ -39,7 +52,23 @@ struct EditorTextSettings: Equatable, Sendable {
         [
             "font": font ?? NSNull(), "codeFont": codeFont ?? NSNull(), "textSize": textSize, "pageWidth": pageWidth,
             "checksSpelling": checksSpelling, "smartQuotes": smartQuotes, "continuesLists": continuesLists,
+            "highlight": highlight.map { ["light": $0.light, "dark": $0.dark] } ?? NSNull(),
         ]
+    }
+}
+
+extension HighlightChoice {
+    /// The colour a highlight is drawn in, given the app's accent.
+    func colour(accent: AccentChoice) -> HighlightColour {
+        switch self {
+        case .yellow: .yellow
+        case .blue: .blue
+        case .green: .green
+        case .pink: .pink
+        case .orange: .orange
+        case .purple: .purple
+        case .accent: .accent(accent.nsColor)
+        }
     }
 }
 

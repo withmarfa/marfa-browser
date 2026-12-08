@@ -62,7 +62,7 @@ struct SurfaceGroupGallery: View {
         }
         .textStyle(.body)
         .padding(.horizontal, Spacing.textEdge)
-        .frame(minHeight: RowHeight.settings)
+        .scaledFrame(minHeight: RowHeight.settings)
     }
 }
 

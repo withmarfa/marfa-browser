@@ -16,9 +16,10 @@ struct ItemListView<Header: View>: View {
     @FocusState private var focused: Bool
     @Environment(\.appearsActive) private var appearsActive
     @State private var rowWidth: CGFloat?
+    @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
-        let columns = RowColumns(model: model, rowWidth: rowWidth)
+        let columns = RowColumns(model: model, rowWidth: rowWidth, textSize: textSize)
         ScrollViewReader { proxy in
             PageContainer {
                 header
@@ -136,7 +137,8 @@ struct RowColumns {
     /// - Parameters:
     ///   - model: What the shell shows.
     ///   - rowWidth: The width of a row, or `nil` before it is known, when every column the place shows is kept.
-    init(model: ShellModel, rowWidth: CGFloat? = nil) {
+    ///   - textSize: The interface's text size, which the columns' widths follow, so a row of larger text keeps fewer.
+    init(model: ShellModel, rowWidth: CGFloat? = nil, textSize: CGFloat = TextStyle.baseSize) {
         sort = model.listOrder
         isGrouped = model.groupsByDay && sort != nil
         now = model.now()
@@ -162,7 +164,7 @@ struct RowColumns {
             sort == .lastActivity && model.layout.showsColumnLabels && !model.isItemBesideList
         timeWidth = labelsLastActivity ? ColumnWidth.date : ColumnWidth.time
         if let rowWidth, !model.isItemBesideList {
-            shown = Self.fitting(shown, rowWidth: rowWidth, timeWidth: timeWidth)
+            shown = Self.fitting(shown, rowWidth: rowWidth * TextStyle.baseSize / textSize, timeWidth: timeWidth)
         }
         // The Bin always names its columns, because its two dates look alike.
         showsLabels = !shown.isEmpty && shown != [.time] && (model.layout.showsColumnLabels || model.place == .bin)
@@ -291,7 +293,7 @@ private struct RowSlot: View {
             if let row = listing.row(at: index) {
                 ItemRowView(model: model, row: row, index: index, columns: columns)
             } else {
-                Color.clear.frame(height: RowHeight.list)
+                Color.clear.scaledFrame(height: RowHeight.list)
             }
         }
         .onAppear { model.rowAppeared(index) }
@@ -334,7 +336,7 @@ struct ItemRowView: View {
             model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
         }
         .modifier(RowDrag(model: model, row: row))
-        .contextMenu { RowMenu(model: model, row: row, index: index) }
+        .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

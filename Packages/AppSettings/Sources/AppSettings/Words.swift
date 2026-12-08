@@ -184,6 +184,23 @@ enum Words {
     static var yourOwnColour: String { String(localized: "Your own", bundle: .module) }
     static var chooseYourOwn: String { String(localized: "Choose a colour of your own", bundle: .module) }
     static var inTheDock: String { String(localized: "In the Dock", bundle: .module) }
+    static var highlightColour: String { String(localized: "Highlight colour", bundle: .module) }
+    static var highlightBlue: String { String(localized: "Blue", bundle: .module) }
+    static var highlightAccent: String { String(localized: "Accent Colour", bundle: .module) }
+    static var menusAndText: String { String(localized: "Menus and Text", bundle: .module) }
+    static var menuStyle: String { String(localized: "Menu style", bundle: .module) }
+    static var menuStyleWithIcons: String { String(localized: "With Icons", bundle: .module) }
+    static var menuStyleWithIconsNote: String {
+        String(localized: "Menus show an icon beside each command.", bundle: .module)
+    }
+    static var menuStyleMacNote: String {
+        String(localized: "Menus show each command’s name only, as the Mac does.", bundle: .module)
+    }
+    static var privacy: String { String(localized: "Privacy", bundle: .module) }
+    static var loadPictures: String { String(localized: "Load pictures from websites", bundle: .module) }
+    static var loadPicturesNote: String { String(localized: "In saved web pages.", bundle: .module) }
+    static var ask: String { String(localized: "Ask", bundle: .module) }
+    static var always: String { String(localized: "Always", bundle: .module) }
     static var tintSystemTip: String { String(localized: "System: the Mac’s own grey", bundle: .module) }
     static var formatting: String { String(localized: "Formatting", bundle: .module) }
     static var showFormattingBar: String { String(localized: "Show the formatting bar", bundle: .module) }

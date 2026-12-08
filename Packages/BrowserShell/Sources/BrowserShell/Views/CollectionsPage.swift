@@ -72,7 +72,7 @@ private struct CollectionCard: View {
         }
         .contentShape(.rect)
         .onTapGesture(perform: open)
-        .contextMenu { CollectionMenu(model: model, row: row) }
+        .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: true, open: open))
         .task(id: shown.map(\.id)) { await readPictures(of: shown) }
     }
@@ -178,7 +178,7 @@ private struct NestedCollectionSlot: View {
             if let row = nested.listing?.row(at: index) {
                 NestedCollectionRow(model: model, row: row, columns: columns)
             } else {
-                Color.clear.frame(height: RowHeight.list)
+                Color.clear.scaledFrame(height: RowHeight.list)
             }
         }
         .onAppear { nested.rowAppeared(index) }
@@ -206,7 +206,7 @@ private struct NestedCollectionRow: View {
         }
         .onTapGesture { model.go(to: .collection(row.id)) }
         .modifier(OpensFromKeyboard(isOn: true) { model.go(to: .collection(row.id)) })
-        .contextMenu { CollectionMenu(model: model, row: row) }
+        .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }

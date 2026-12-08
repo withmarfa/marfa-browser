@@ -16,7 +16,8 @@ struct ItemPage: View {
                     actions: model.itemActions(for: watcher.itemID),
                     editing: PanelEditing(
                         backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
-                        tagsChanged: { [model] in await model.refreshTags() })),
+                        tagsChanged: { [model] in await model.refreshTags() }),
+                    webPictures: model.services.preferences.webPictures),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
                 tagPickerShown: $model.panelTagPickerShown)
         } else {
@@ -71,7 +72,8 @@ public struct ItemWindowView: View {
                     context: ItemPageContext(
                         panes: services.panes, files: backend, reader: backend, types: types, actions: actions,
                         editing: PanelEditing(
-                            backend: backend, properties: propertyEdits, unsaved: services.unsavedText)),
+                            backend: backend, properties: propertyEdits, unsaved: services.unsavedText),
+                        webPictures: services.preferences.webPictures),
                     besideList: false, panelShown: $panelShown, tagPickerShown: $tagPickerShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }

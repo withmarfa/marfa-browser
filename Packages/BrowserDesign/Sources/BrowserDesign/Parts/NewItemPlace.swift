@@ -50,7 +50,7 @@ public struct NewItemPlace<TierMenu: View, Collections: View, TagPicking: View>:
     public var body: some View {
         HStack(spacing: Spacing.step6) {
             Menu {
-                tierMenu
+                tierMenu.menuItemIcons()
             } label: {
                 QuietPlace(icon: SymbolIcon(tierSymbol, size: IconSize.smallButton), words: tier, menu: true)
             }
@@ -100,7 +100,7 @@ private struct QuietPlace<Icon: View>: View {
         }
         .foregroundStyle(isOn ? DesignColor.text : DesignColor.textSecondary)
         .padding(.horizontal, Spacing.step6)
-        .frame(height: PartSize.smallControl)
+        .scaledFrame(height: PartSize.smallControl)
         .background(
             isOn ? DesignColor.current : isHovered ? DesignColor.hover : .clear,
             in: .rect(cornerRadius: Radius.input)
@@ -197,7 +197,7 @@ public struct CollectionPicker<Rows: RandomAccessCollection>: View where Rows.El
             }
         }
         .padding(.horizontal, Spacing.step8)
-        .frame(height: RowHeight.small)
+        .scaledFrame(height: RowHeight.small)
         .contentShape(.rect)
     }
 }

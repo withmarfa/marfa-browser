@@ -121,7 +121,7 @@ public struct IconMenu<Content: View>: View {
 
     public var body: some View {
         Menu {
-            content
+            content.menuItemIcons()
         } label: {
             Label {
                 Text(name)
