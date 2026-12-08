@@ -84,9 +84,10 @@ final class FakeRegistrar: HotKeyRegistering {
 
     var layoutChanged: (@MainActor ([HotKeyToken: HotKeyRefusal]) -> Void)?
 
-    /// Switches to a keyboard layout that types none of `untypable`: each held shortcut among them is lost, as the Mac
-    /// refuses it, and every other is kept. As with ``CarbonHotKeys``, the owner hears of it even with nothing held,
-    /// but not while suspended or before any registration.
+    /// Switches to a keyboard layout that types none of `untypable`.
+    ///
+    /// Each held shortcut among them is lost, as the Mac refuses it, and every other is kept. As with ``CarbonHotKeys``,
+    /// the owner hears of it even with nothing held, but not while suspended or before any registration.
     func changeLayout(untypable: Set<CommandShortcut>) {
         for shortcut in untypable { refused[shortcut] = .unavailable }
         guard watchesLayout, !isSuspended else { return }

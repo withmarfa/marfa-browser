@@ -7,8 +7,10 @@ import Testing
 @testable import BrowserShell
 
 extension RealWindowTests {
-    /// Browser windows share one navigation hub, so what the app hands to a browser window goes only to the one with the
-    /// keyboard. Each window here is made but never shown, and says whether it has the keyboard through the environment.
+    /// What the app hands to a browser window goes only to the one with the keyboard.
+    ///
+    /// Browser windows share one navigation hub. Each window here is made but never shown, and says whether it has the
+    /// keyboard through the environment.
     @MainActor @Suite(.serialized) struct HandedRequestsTests {
         @MainActor @Observable final class Keyboard {
             var active: Bool
