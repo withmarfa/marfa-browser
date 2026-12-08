@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// window asks again.
     func decideQuit() async -> Bool {
         guard let unsavedText, let signOuts else { return true }
-        let decideText = { @MainActor () async -> Bool in
+        let decideText: @MainActor @Sendable () async -> Bool = {
             let report = await signOuts.flush(unsavedText)
             if report.canProceed { return true }
             guard Self.confirmQuit(report) else { return false }
