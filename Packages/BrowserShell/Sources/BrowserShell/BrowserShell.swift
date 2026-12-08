@@ -1,7 +1,7 @@
 import BrowserCore
 import SwiftUI
 
-/// The browser's window: the sidebar, the lists and the item structure.
+/// The browser's window: its bar, the lists and the item structure.
 ///
 /// The app shows one of these for each window and passes it the services it composed and the backend that changes
 /// items. The shell draws what it is given and depends on no other package of the app.

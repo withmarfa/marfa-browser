@@ -48,8 +48,7 @@ extension ShellModel {
         switch command {
         case .back: back()
         case .forward: forward()
-        case .search: go(to: .search(""))
-        case .toggleSidebar: sidebarVisible.toggle()
+        case .search: startSearch()
         case .newItem: Task { await newItem() }
         case .commandList: commandListShown = true
         case .goHome: go(to: .home)

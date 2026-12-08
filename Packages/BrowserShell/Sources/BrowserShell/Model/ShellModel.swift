@@ -37,8 +37,9 @@ public final class ShellModel {
     let cardPictures = CardPictures()
     /// The counts on the type tabs.
     let typeCounts = TypeCountModel()
-    /// The count of each type among all the Marfa's items, for the sidebar and the New menu.
-    let sidebarCounts = TypeCountModel()
+    /// The count of each type among all the Marfa's items, for the New menu and the type tabs where they count every
+    /// item.
+    let marfaTypeCounts = TypeCountModel()
     /// The changes the Marfa has not taken, for the bar's status and its popover.
     let heldChanges: HeldChangeList
     /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
@@ -75,8 +76,6 @@ public final class ShellModel {
 
     // Home.
     private(set) var favourites: (any ItemListing)?
-    /// The collections, for the sidebar.
-    private(set) var collections: (any ItemListing)?
     /// The newest items of the Library, for Home's cards.
     private(set) var homeLibrary: (any ItemListing)?
     /// The newest items of the Feed, for Home's list.
@@ -92,12 +91,14 @@ public final class ShellModel {
     private(set) var isSearching = false
     private(set) var searchProblem: String?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// What is typed in the bar's search field, which `type(inSearch:)` changes.
+    var searchText = ""
+    /// Asks the bar's search field to take the keyboard each time it changes.
+    var searchFocusRequests = 0
+    /// Whether the system toolbar's search shows its field while it holds nothing.
+    var isSearchOpen = false
 
     // Panels and prompts.
-    /// Whether the sidebar shows.
-    ///
-    /// The bar's places do its work, so it starts hidden.
-    var sidebarVisible = false
     var infoPanelShown = false
     var commandListShown = false
     /// The small sheet that is open, if one is.
@@ -199,9 +200,6 @@ public final class ShellModel {
             defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
         layout = ListLayout.read(backend.instanceID, from: defaults)
         favourites = PlaceQuery.query(for: .tag(Self.favouriteTag), narrowing: ListNarrowing()).map {
-            services.listings.listing(for: $0)
-        }
-        collections = PlaceQuery.query(for: .type(BarPlace.collectionType), narrowing: ListNarrowing()).map {
             services.listings.listing(for: $0)
         }
     }
@@ -312,18 +310,18 @@ public final class ShellModel {
         }
     }
 
-    /// The query of every item with no narrowing, which the sidebar, the New menu and an unnarrowed type row count.
+    /// The query of every item with no narrowing, which the New menu and an unnarrowed type row count.
     private static var unnarrowedCountQuery: ItemQuery? {
         guard var query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) else { return nil }
         query.sort = nil
         return query
     }
 
-    /// Keeps `sidebarCounts` read for the life of the window, after a short wait so a run of changes asks once.
+    /// Keeps `marfaTypeCounts` read for the life of the window, after a short wait so a run of changes asks once.
     ///
     /// It reads once at the start, not again for each item that arrives while the copy fills, and once more when the
     /// fill completes and whenever the complete copy changes in size.
-    func keepSidebarCounts() async {
+    func keepMarfaTypeCounts() async {
         guard let query = Self.unnarrowedCountQuery else { return }
         var last: Int?
         for await key in Observations({ [overview] in overview.completeness == .complete ? overview.count : -1 }) {
@@ -333,12 +331,12 @@ public final class ShellModel {
             guard first || key >= 0 else { continue }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            await sidebarCounts.load(query, from: backend)
+            await marfaTypeCounts.load(query, from: backend)
         }
     }
 
     /// The counts the type tabs show: the shared ones where the tabs count every item, else the list's own.
-    var tabCounts: TypeCountModel { typeCountQuery == Self.unnarrowedCountQuery ? sidebarCounts : typeCounts }
+    var tabCounts: TypeCountModel { typeCountQuery == Self.unnarrowedCountQuery ? marfaTypeCounts : typeCounts }
 
     /// The query the type tabs count: the list shown with no type chosen, so each tab counts what it would list.
     ///

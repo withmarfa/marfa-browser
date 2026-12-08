@@ -903,17 +903,6 @@
         }
       }
     },
-    "Properties" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Properties"
-          }
-        }
-      }
-    },
     "Quick Look" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2003,28 +1992,6 @@
         }
       }
     },
-    "All Favourites" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All Favourites"
-          }
-        }
-      }
-    },
-    "All Collections" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All Collections"
-          }
-        }
-      }
-    },
     "Collections" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2890,6 +2857,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The %lld items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin."
+          }
+        }
+      }
+    },
+    "Opening %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening %@…"
+          }
+        }
+      }
+    },
+    "Sign in to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to %@"
+          }
+        }
+      }
+    },
+    "You sign in in your browser, and the app never sees your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You sign in in your browser, and the app never sees your password."
+          }
+        }
+      }
+    },
+    "Sign In" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In"
+          }
+        }
+      }
+    },
+    "Can’t reach %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach %@"
+          }
+        }
+      }
+    },
+    "Check that the address is right and that this Mac is online, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the address is right and that this Mac is online, then try again."
+          }
+        }
+      }
+    },
+    "No Marfa to open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Marfa to open"
           }
         }
       }

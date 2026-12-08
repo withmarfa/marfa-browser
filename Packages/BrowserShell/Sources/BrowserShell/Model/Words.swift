@@ -39,7 +39,6 @@ enum Words {
     static var newItem: String { String(localized: "New Item", bundle: .module) }
     static var commandList: String { String(localized: "Command List", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
-    static var properties: String { String(localized: "Properties", bundle: .module) }
     static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
     static var dismiss: String { String(localized: "Dismiss", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }
@@ -390,8 +389,6 @@ enum Words {
     static var earlier: String { String(localized: "Earlier", bundle: .module) }
     static var source: String { String(localized: "Source", bundle: .module) }
     static var collections: String { String(localized: "Collections", bundle: .module) }
-    static var allFavourites: String { String(localized: "All Favourites", bundle: .module) }
-    static var allCollections: String { String(localized: "All Collections", bundle: .module) }
     static var filterValue: String { String(localized: "Value", bundle: .module) }
 
     /// The heading over the rows of one day in a list grouped by day: `Tuesday 1 December` for a day of the week before.
@@ -667,4 +664,31 @@ enum Words {
         case nil: String(localized: "This value cannot be used.", bundle: .module)
         }
     }
+
+    // MARK: A window whose Marfa is not open
+
+    static func opening(_ address: String) -> String {
+        String(localized: "Opening \(address)…", bundle: .module)
+    }
+
+    static func signInTo(_ address: String) -> String {
+        String(localized: "Sign in to \(address)", bundle: .module)
+    }
+
+    static var signInDetail: String {
+        String(localized: "You sign in in your browser, and the app never sees your password.", bundle: .module)
+    }
+
+    static var signIn: String { String(localized: "Sign In", bundle: .module) }
+
+    static func cantReach(_ address: String) -> String {
+        String(localized: "Can’t reach \(address)", bundle: .module)
+    }
+
+    static var cantReachDetail: String {
+        String(
+            localized: "Check that the address is right and that this Mac is online, then try again.", bundle: .module)
+    }
+
+    static var noMarfaToOpen: String { String(localized: "No Marfa to open", bundle: .module) }
 }

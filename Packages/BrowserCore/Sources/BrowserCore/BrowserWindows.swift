@@ -8,7 +8,9 @@ import AppKit
 @MainActor
 public final class BrowserWindows {
     /// The identifier of the browser's scene, for opening a window of it.
-    public static let sceneID = "browser"
+    ///
+    /// The system keeps each window's frame under its scene's identifier.
+    public static let sceneID = "main"
 
     private let windows = NSHashTable<NSWindow>.weakObjects()
     private var closeObservers: [ObjectIdentifier: any NSObjectProtocol] = [:]
