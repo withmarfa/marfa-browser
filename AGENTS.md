@@ -172,7 +172,10 @@ a dependency between two feature packages. When a package needs something from a
   (`AppRoot.quit(_:answer:)`; `AppDelegate` takes the event from AppKit as the app finishes launching). It sets
   `UnsavedText.quitting`, which keeps every window's dialog away, the setup window's too, decides the quit in a task of
   its own, and calls `terminate(_:)` from a timer once the windows have drawn, so the delegate quits at once. The Apple
-  Event is answered once the quit is decided, and Don't Quit answers it as cancelled, which also stops a logout. Quit
+  Event is answered once whether the app quits is known (`UnsavedText.quitStarted(answer:)`): Don't Quit, or a quit
+  that `terminate(_:)` returns from because a sheet refused it, answers it as cancelled, which also stops a logout, and
+  `applicationWillTerminate(_:)` answers every event still waiting that the app quits. The quit's alerts run from a
+  timer while the deciding task waits, never inside a main-actor job, so the windows behind them keep updating. Quit
   Anyway calls `UnsavedText.wentAhead()`, so no window asks again on the way out; Don't Quit calls
   `quitStopped()`. While Marfa installs, a quit first asks whether to stop the install
   (`LocalPrograms.decideQuit(asking:then:)`); once the quit goes ahead it stops the install and replies only after the

@@ -144,6 +144,34 @@ import Testing
         #expect(failure.kind == .canceled)
     }
 
+    @Test func theInstallMovesOnWhileTheQuitQuestionIsOpen() async throws {
+        let installer = SteppedInstaller()
+        let programs = LocalPrograms(installer: installer)
+        let run = Task { await programs.installMarfa() }
+        await settle { programs.isInstalling }
+        var seenWhileAsking: [LocalPrograms.MarfaWork] = []
+        let finished = try report()
+
+        let quits = await programs.decideQuit { _ in
+            installer.send(.progress(.installing(release: nil)))
+            await settle { programs.marfa == .installing(.installing) }
+            installer.send(.finish(finished))
+            await settle { !programs.isInstalling }
+            seenWhileAsking.append(programs.marfa)
+            return false
+        } then: {
+            true
+        }
+
+        #expect(!quits)
+        #expect(seenWhileAsking.count == 1)
+        guard case .installed? = seenWhileAsking.first else {
+            Issue.record("The window did not see the install finish while the question was open.")
+            return
+        }
+        _ = await run.value
+    }
+
     @Test func dontQuitForTextKeepsTheInstallGoing() async throws {
         let installer = SteppedInstaller()
         let programs = LocalPrograms(installer: installer)

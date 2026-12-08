@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let decideText: @MainActor @Sendable () async -> Bool = {
             let report = await signOuts.flush(unsavedText)
             if report.canProceed { return true }
-            guard Self.confirmQuit(report) else { return false }
+            guard await Self.confirmQuit(report) else { return false }
             unsavedText.wentAhead()
             return true
         }
@@ -195,25 +195,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// Quitting is the person's choice, never the app's.
     @MainActor
-    private static func confirmQuit(_ report: FlushReport) -> Bool {
+    private static func confirmQuit(_ report: FlushReport) async -> Bool {
         let alert = NSAlert()
-        NSApplication.shared.activate()
         alert.messageText = "Some text could not be saved"
         alert.informativeText = AppRoot.words(for: report)
         alert.addButton(withTitle: "Don’t Quit")
         alert.addButton(withTitle: "Quit Anyway")
-        return alert.runModal() == .alertSecondButtonReturn
+        return await ask(alert) == .alertSecondButtonReturn
     }
 
     /// Asks whether to stop installing Marfa and quit.
     @MainActor
-    private static func confirmStopInstalling(_ question: InstallQuitQuestion) -> Bool {
+    private static func confirmStopInstalling(_ question: InstallQuitQuestion) async -> Bool {
         let alert = NSAlert()
-        NSApplication.shared.activate()
         alert.messageText = question.title
         alert.informativeText = question.message
         alert.addButton(withTitle: question.dontQuit)
         alert.addButton(withTitle: question.quit).hasDestructiveAction = true
-        return alert.runModal() == .alertSecondButtonReturn
+        return await ask(alert) == .alertSecondButtonReturn
+    }
+
+    /// Shows `alert` in front, and waits for the person's answer while the app's other main-actor work goes on.
+    ///
+    /// `runModal()` called inside a main-actor job holds the main queue, so no other job runs until the alert goes:
+    /// windows behind it stop following what they show, such as an install that ends. Run from a timer instead, the
+    /// alert's modal loop serves the main queue.
+    @MainActor
+    private static func ask(_ alert: NSAlert) async -> NSApplication.ModalResponse {
+        await withCheckedContinuation { answered in
+            let show = Timer(timeInterval: 0, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    NSApplication.shared.activate()
+                    answered.resume(returning: alert.runModal())
+                }
+            }
+            RunLoop.main.add(show, forMode: .common)
+        }
     }
 }

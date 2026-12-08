@@ -125,11 +125,12 @@ public final class LocalPrograms {
     /// quit, such as the app's unsaved text.
     ///
     /// Once both say quit, the install stops, and this returns only after it has ended, so no program it started
-    /// outlives the app. Don't Quit at either question leaves the install going.
+    /// outlives the app. Don't Quit at either question leaves the install going, and the install goes on while
+    /// `ask` waits for the answer.
     public func decideQuit(
-        asking ask: @MainActor (InstallQuitQuestion) -> Bool, then rest: @MainActor () async -> Bool
+        asking ask: @MainActor (InstallQuitQuestion) async -> Bool, then rest: @MainActor () async -> Bool
     ) async -> Bool {
-        if isInstalling, !ask(Self.quitQuestion) { return false }
+        if isInstalling, !(await ask(Self.quitQuestion)) { return false }
         guard await rest() else { return false }
         await stopInstalling()
         return true
