@@ -14,7 +14,9 @@ import SwiftUI
 /// and says what Return does.
 public struct ItemHeading<Detail: View>: View {
     private enum Title {
-        case field(Binding<String>, placeholder: String, onSubmit: @MainActor () -> Void)
+        case field(
+            Binding<String>, placeholder: String, onSubmit: @MainActor () -> Void,
+            onLock: @MainActor (Range<Int>) -> Void)
         case text(Text)
     }
 
@@ -30,12 +32,15 @@ public struct ItemHeading<Detail: View>: View {
     ///   - line: When the item was edited or saved, from `Words.edited(_:)` or `Words.saved(_:)`, or `nil` for an
     ///     item with no saved time.
     ///   - onSubmit: What Return in the title does, such as moving to the item's text.
+    ///   - onLock: Called when the field is disabled while it has the keyboard, with where its caret or selection
+    ///     was in the title's UTF-16 text, so a page that takes its place can put the caret back.
     ///   - detail: What shows under the line, such as a ``HeadingLink``.
     public init(
         title: Binding<String>, placeholder: String, line: Text? = nil,
-        onSubmit: @escaping @MainActor () -> Void = {}, @ViewBuilder detail: () -> Detail
+        onSubmit: @escaping @MainActor () -> Void = {}, onLock: @escaping @MainActor (Range<Int>) -> Void = { _ in },
+        @ViewBuilder detail: () -> Detail
     ) {
-        self.title = .field(title, placeholder: placeholder, onSubmit: onSubmit)
+        self.title = .field(title, placeholder: placeholder, onSubmit: onSubmit, onLock: onLock)
         self.line = line
         self.detail = detail()
     }
@@ -71,8 +76,8 @@ public struct ItemHeading<Detail: View>: View {
 
     @ViewBuilder private var titleView: some View {
         switch title {
-        case .field(let text, let placeholder, let onSubmit):
-            TitleField(text: text, placeholder: placeholder, onSubmit: onSubmit)
+        case .field(let text, let placeholder, let onSubmit, let onLock):
+            TitleField(text: text, placeholder: placeholder, onSubmit: onSubmit, onLock: onLock)
         case .text(let text):
             text
                 .textStyle(.largeTitle)
@@ -91,10 +96,14 @@ extension ItemHeading where Detail == EmptyView {
     ///   - placeholder: What the field shows while the title is empty, such as Title.
     ///   - line: When the item was edited or saved, or `nil` for an item with no saved time.
     ///   - onSubmit: What Return in the title does, such as moving to the item's text.
+    ///   - onLock: Called when the field is disabled while it has the keyboard, with where its caret was.
     public init(
-        title: Binding<String>, placeholder: String, line: Text? = nil, onSubmit: @escaping @MainActor () -> Void = {}
+        title: Binding<String>, placeholder: String, line: Text? = nil, onSubmit: @escaping @MainActor () -> Void = {},
+        onLock: @escaping @MainActor (Range<Int>) -> Void = { _ in }
     ) {
-        self.init(title: title, placeholder: placeholder, line: line, onSubmit: onSubmit) { EmptyView() }
+        self.init(title: title, placeholder: placeholder, line: line, onSubmit: onSubmit, onLock: onLock) {
+            EmptyView()
+        }
     }
 
     /// Creates a heading that is only read, with nothing under its line.
@@ -119,9 +128,11 @@ struct TitleField: NSViewRepresentable {
     @Binding var text: String
     let placeholder: String
     let onSubmit: @MainActor () -> Void
+    var onLock: @MainActor (Range<Int>) -> Void = { _ in }
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField()
+        let field = KeyboardTellingField()
+        field.onKeyboard = { [coordinator = context.coordinator] editor in coordinator.follow(editor) }
         field.isEditable = true
         field.isSelectable = true
         field.isBordered = false
@@ -144,7 +155,13 @@ struct TitleField: NSViewRepresentable {
         context.coordinator.parent = self
         update(field)
         let isEnabled = context.environment.isEnabled
-        if !isEnabled, field.currentEditor() != nil { field.window?.makeFirstResponder(nil) }
+        if !isEnabled {
+            if field.currentEditor() != nil { field.window?.makeFirstResponder(nil) }
+            if let caret = context.coordinator.caret {
+                context.coordinator.caret = nil
+                onLock(caret)
+            }
+        }
         field.isEnabled = isEnabled
     }
 
@@ -199,6 +216,11 @@ struct TitleField: NSViewRepresentable {
 
         var parent: TitleField
         private weak var field: NSTextField?
+        /// Where the caret or the selection is in the title while the field has the keyboard.
+        ///
+        /// SwiftUI disables the field, which drops the keyboard and the field's editor, before it updates the view,
+        /// so the caret is kept as it moves.
+        var caret: Range<Int>?
 
         init(parent: TitleField) {
             self.parent = parent
@@ -222,6 +244,24 @@ struct TitleField: NSViewRepresentable {
 
         func controlTextDidEndEditing(_ notification: Notification) {
             stopObservingUndo()
+            NotificationCenter.default.removeObserver(
+                self, name: NSTextView.didChangeSelectionNotification, object: nil)
+            caret = nil
+        }
+
+        /// Keeps where the caret is in `editor`, which the field edits its title in from now.
+        func follow(_ editor: NSText) {
+            NotificationCenter.default.removeObserver(
+                self, name: NSTextView.didChangeSelectionNotification, object: nil)
+            caret = Range(editor.selectedRange)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(didChangeSelection(_:)), name: NSTextView.didChangeSelectionNotification,
+                object: editor)
+        }
+
+        @objc private func didChangeSelection(_ notification: Notification) {
+            guard let editor = notification.object as? NSText else { return }
+            caret = Range(editor.selectedRange)
         }
 
         @objc private func didUndo(_ notification: Notification) {
@@ -248,6 +288,17 @@ struct TitleField: NSViewRepresentable {
             parent.onSubmit()
             return true
         }
+    }
+}
+
+/// A text field that says when it takes the keyboard, with the editor it then edits in.
+private final class KeyboardTellingField: NSTextField {
+    var onKeyboard: (@MainActor (NSText) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        if let editor = currentEditor() { onKeyboard?(editor) }
+        return true
     }
 }
 

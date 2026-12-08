@@ -111,7 +111,8 @@ struct NewItemPage: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 0) {
             ItemHeading(
-                title: $page.title, placeholder: Words.newItemTitle, onSubmit: { page.titleSubmitted() }
+                title: $page.title, placeholder: Words.newItemTitle, onSubmit: { page.titleSubmitted() },
+                onLock: { page.titleCaret = $0 }
             )
             .takesKeyboard(once: page.keyboardRequest(for: .title))
             place

@@ -71,6 +71,9 @@ public final class ShellModel {
 
     /// The item shown in place of the list, followed so the page can say when it is gone.
     private(set) var watcher: ItemWatcher?
+    /// Where the title of an item just added takes the keyboard as its page first shows: where the caret was in the
+    /// new item's title when it was added. It goes once another item or place shows.
+    var titleCaretAfterAdd: (itemID: String, range: Range<Int>)?
     /// Where an item should open in a window of its own, until the view asks for the window.
     var pendingWindow: ItemWindowValue?
 
@@ -314,6 +317,7 @@ public final class ShellModel {
         updateListing()
 
         let openID = navigation.openItemID
+        if titleCaretAfterAdd?.itemID != openID { titleCaretAfterAdd = nil }
         if watcher?.itemID != openID {
             watcher = openID.map { id in
                 ItemWatcher(itemID: id, source: services.listings) { [weak self] in self?.binRow(of: id) }

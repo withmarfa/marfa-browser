@@ -16,6 +16,8 @@ struct ItemPageContext {
     let editing: PanelEditing
     /// Whether a saved web page loads its pictures from websites.
     let webPictures: WebPictureLoading
+    /// Where the item's title takes the keyboard as its page first shows, for an item just added from its title.
+    var titleCaret: Range<Int>?
 }
 
 /// The open item: its bar, its page and its panel.
@@ -176,7 +178,8 @@ struct ItemPageView: View {
                     // One editor for both states, so an item moved to the Bin while open keeps its editor and the
                     // text typed into it.
                     if Self.showsEditor(for: itemID, inBin: inBin, editorOpenFor: editorOpenFor) {
-                        context.panes.editor(itemID, heading(for: row).lines()).id(itemID)
+                        context.panes.editor(itemID, heading(for: row).lines(titleCaret: context.titleCaret))
+                            .id(itemID)
                             .onAppear { editorOpenFor = itemID }
                     }
                 }

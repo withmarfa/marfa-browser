@@ -161,6 +161,7 @@ extension ShellModel {
             return
         }
         recentlyOpened.record(made.id)
+        titleCaretAfterAdd = page.titleCaret.map { (made.id, $0) }
         navigation.show(item: made.id)
         sync()
         await rowArrives(made.id)
