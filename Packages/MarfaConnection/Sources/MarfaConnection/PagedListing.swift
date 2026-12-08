@@ -11,8 +11,7 @@ struct ItemPage: Sendable {
     var completeness: Completeness = .complete
 }
 
-/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view, the server's bin and the
-/// results of a search.
+/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view and the server's bin.
 ///
 /// It knows only the pages it has read, and reads the next one when a view gets near the end of them, so what it
 /// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive.
