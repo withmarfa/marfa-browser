@@ -328,8 +328,8 @@ public struct BarValue: View {
 /// A value in the bottom bar that opens the Mac's menu of its choices, such as the paragraph's style: the value, then
 /// up and down chevrons in the quiet gray.
 ///
-/// Put a `Button` in it for each choice, with a tick on the one chosen. The system does not say when a menu is open, so
-/// the value has no open state.
+/// Put a `Toggle` in it for each choice, on for the one chosen, so the menu ticks it. The system does not say when a
+/// menu is open, so the value has no open state.
 public struct BarMenuValue<Choices: View>: View {
     private let value: Text
     private let name: Text
