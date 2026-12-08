@@ -36,6 +36,45 @@ public struct SurfaceGroup<Content: View>: View {
     }
 }
 
+/// A heading, a ``SurfaceGroup`` of rows, and at most one quiet line under the group: a section of a settings page.
+///
+/// The heading's words and the caption start ``Spacing/textEdge`` in from the group's edge, where a row's words start.
+public struct SurfaceSection<Content: View>: View {
+    private let title: Text?
+    private let caption: Text?
+    private let content: Content
+
+    /// - Parameters:
+    ///   - title: The section's name, in the headline style.
+    ///   - caption: One quiet line under the group, which wraps.
+    ///   - content: The group's rows.
+    public init(_ title: Text? = nil, caption: Text? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.caption = caption
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step8) {
+            if let title {
+                title
+                    .textStyle(.headline)
+                    .foregroundStyle(DesignColor.text)
+                    .padding(.horizontal, Spacing.textEdge)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            SurfaceGroup { content }
+            if let caption {
+                caption
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Spacing.textEdge)
+            }
+        }
+    }
+}
+
 /// A row of a ``SurfaceGroup`` that names a thing: its name, a line under it, and what it shows or does at its end.
 ///
 /// A lead, such as a ``RowTile``, sits before the name; a trailing control, such as a toggle or buttons, after it, at
