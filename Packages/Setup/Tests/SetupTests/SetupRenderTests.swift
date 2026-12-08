@@ -1,4 +1,5 @@
 import AppKit
+import BrowserDesign
 import Foundation
 import MarfaInstall
 import SwiftUI
@@ -148,6 +149,13 @@ import Testing
                 to: folder.appending(path: "\(frame)-\(name).png"),
                 in: colorScheme)
         }
+        // At the largest text size on a short screen, the words and the slot scroll and the buttons stay in the window.
+        let flow = flow(calls: Calls())
+        flow.show(.thisMac)
+        try write(
+            SetupStepView(flow: flow, browser: FakeBrowser().open).interfaceTextSize(24)
+                .environment(\.setupWindowRoom, 700),
+            to: folder.appending(path: "S11-24pt-Short-Screen-\(name).png"), in: colorScheme)
     }
 
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {

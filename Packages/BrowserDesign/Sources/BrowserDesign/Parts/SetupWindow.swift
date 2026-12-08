@@ -30,8 +30,9 @@ public struct SetupLastLine {
 /// The window for signing in and setting up a Marfa: one column with the Marfa mark, a title, a sentence, the slot
 /// (what the step asks for or shows), a line under it, the buttons and a last line.
 ///
-/// Every step is the same size, ``PartSize/setupWindow`` by ``PartSize/setupWindowHeight``. The mark, the title and the
-/// sentence keep their places at the top; the buttons and the last line are pinned at the foot, so the main button is
+/// Every step is the same size, ``PartSize/setupWindow`` by ``PartSize/setupWindowHeight`` at the text size, and no
+/// taller than ``EnvironmentValues/setupWindowRoom``, where the step's words and slot scroll. The mark, the title and
+/// the sentence keep their places at the top; the buttons and the last line are pinned at the foot, so the main button is
 /// in one place on every step and nothing moves when a refusal shows. A step that asks for something (`asks`) keeps
 /// the line under the slot even when it is empty. A change of step cross-fades the title, the sentence and the slot,
 /// with no movement, and so does a refusal; Reduce Motion keeps the fades. VoiceOver reads a refusal when it shows.
@@ -46,6 +47,8 @@ public struct SetupWindow<Slot: View, Actions: View>: View {
     private let last: SetupLastLine?
     private let slot: Slot
     private let actions: Actions
+    @Environment(\.interfaceTextSize) private var textSize
+    @Environment(\.setupWindowRoom) private var room
 
     /// Creates the window's content.
     ///
@@ -80,6 +83,37 @@ public struct SetupWindow<Slot: View, Actions: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
+            // At a large text size the step's words and slot scroll, so the buttons stay in the window.
+            ViewThatFits(in: .vertical) {
+                head
+                ScrollView(.vertical) { head }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .padding(.bottom, Spacing.step16)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: Spacing.step8) { actions }
+                .frame(width: PartSize.setupColumn)
+            ZStack {
+                if let last { LastLine(last: last) }
+            }
+            .scaledFrame(height: PartSize.setupLastLine)
+            .padding(.top, Spacing.step16)
+        }
+        .padding(.bottom, PartSize.setupFoot)
+        .frame(width: PartSize.setupWindow)
+        .frame(height: height, alignment: .top)
+        .background(DesignColor.sheet)
+        .animation(.easeInOut(duration: Motion.duration), value: step)
+        .animation(.easeInOut(duration: Motion.duration), value: under)
+    }
+
+    /// The window's height: the design's, at the text size, but never more than ``EnvironmentValues/setupWindowRoom``.
+    private var height: CGFloat {
+        min(TextScale.points(PartSize.setupWindowHeight, textSize: textSize), room ?? .infinity)
+    }
+
+    private var head: some View {
+        VStack(spacing: 0) {
             SetupMark(isDone: isDone)
                 .padding(.top, PartSize.setupTop)
                 .padding(.bottom, Spacing.step16)
@@ -98,22 +132,15 @@ public struct SetupWindow<Slot: View, Actions: View>: View {
             .id(step)
             .transition(.opacity)
             .multilineTextAlignment(.center)
-            Spacer(minLength: 0)
-            HStack(spacing: Spacing.step8) { actions }
-            ZStack {
-                if let last { LastLine(last: last) }
-            }
-            .scaledFrame(height: PartSize.setupLastLine)
-            .padding(.top, Spacing.step16)
         }
         .frame(width: PartSize.setupColumn)
-        .padding(.bottom, PartSize.setupFoot)
-        .frame(width: PartSize.setupWindow)
-        .scaledFrame(height: PartSize.setupWindowHeight, alignment: .top)
-        .background(DesignColor.sheet)
-        .animation(.easeInOut(duration: Motion.duration), value: step)
-        .animation(.easeInOut(duration: Motion.duration), value: under)
+        .frame(maxWidth: .infinity)
     }
+}
+
+extension EnvironmentValues {
+    /// The most height the setup window may take, such as the height its screen gives, or `nil` for no limit.
+    @Entry public var setupWindowRoom: CGFloat? = nil
 }
 
 /// The line under the setup window's slot, set left: a refusal, or a note in the secondary color.
@@ -178,6 +205,8 @@ private struct SetupMark: View {
                         .background(DesignColor.done, in: .circle)
                         .overlay(Circle().strokeBorder(DesignColor.sheet, lineWidth: Spacing.tight))
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.symbolEffect(.drawOn)))
+                        // The step's title says the Marfa is ready.
+                        .accessibilityHidden(true)
                 }
             }
             .animation(.easeInOut(duration: Motion.duration), value: isDone)
@@ -224,7 +253,7 @@ public struct LabelField: View {
                 .frame(maxHeight: .infinity, alignment: isUp ? .top : .center)
                 .padding(.top, isUp ? Spacing.step6 : 0)
                 .accessibilityHidden(true)
-            TextField(text: text) { label }
+            TextField(text: text, prompt: Text(verbatim: "")) { label }
                 .textFieldStyle(.plain)
                 .textStyle(.title3)
                 .fontWeight(.regular)
@@ -236,7 +265,6 @@ public struct LabelField: View {
                 .onSubmit(onSubmit)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, Spacing.step8)
-                .opacity(isUp ? 1 : 0)
         }
         .multilineTextAlignment(.leading)
         .padding(.horizontal, Spacing.labelFieldInset)
@@ -256,6 +284,12 @@ public struct LabelField: View {
         .contentShape(.rect)
         .onTapGesture { isFocused = true }
         .onAppear { isFocused = true }
+        // Shown by a change of step, the field can't take the keyboard while the step before still holds it, until
+        // that step's fade ends.
+        .task {
+            try? await Task.sleep(for: .seconds(Motion.duration))
+            if !isFocused && isEnabled { isFocused = true }
+        }
         // A disabled field gives up the keyboard, so it takes it back when it can be typed in again.
         .onChange(of: isEnabled) { _, isEnabled in
             if isEnabled { isFocused = true }
@@ -360,10 +394,13 @@ private struct StepRow: View {
             }
             .frame(width: PartSize.smallIcon)
             .scaledFrame(height: TextStyle.body.linePoints)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.tight) {
+                // VoiceOver reads the step and where it stands, then why it stopped.
                 item.label
                     .textStyle(.body)
                     .foregroundStyle(item.state == .waiting ? DesignColor.textTertiary : DesignColor.text)
+                    .accessibilityValue(Text(stateWords))
                 if let detail = item.detail {
                     detail.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -376,8 +413,6 @@ private struct StepRow: View {
         .padding(.horizontal, Spacing.textEdge)
         .scaledFrame(minHeight: RowHeight.list)
         .animation(.easeInOut(duration: Motion.duration), value: item.state)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(stateWords))
     }
 
     private var stateWords: Words {
@@ -409,7 +444,10 @@ public struct WaitingLabel: View {
         words
             .opacity(showsSpinner ? 0 : 1)
             .overlay {
-                if showsSpinner { ProgressView().controlSize(.small) }
+                // The Mac's spinner takes no tint; in the dark appearance it is drawn light, as words on the accent are.
+                if showsSpinner {
+                    ProgressView().controlSize(.small).tint(DesignColor.onAccent).environment(\.colorScheme, .dark)
+                }
             }
             .task(id: isWaiting) {
                 guard isWaiting else {

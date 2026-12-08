@@ -19,6 +19,7 @@ public struct SetupView: View {
     @Environment(\.webAuthenticationSession) private var session
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
+    @State private var room: CGFloat?
 
     public init(flow: SetupFlow) {
         self.flow = flow
@@ -26,6 +27,8 @@ public struct SetupView: View {
 
     public var body: some View {
         SetupStepView(flow: flow, browser: flow.browser(session))
+            .environment(\.setupWindowRoom, room)
+            .background(ScreenFit(room: $room))
             .navigationTitle(Text(verbatim: Words.windowTitle.string))
             .windowMinimizeBehavior(.disabled)
             .windowResizeBehavior(.disabled)
@@ -150,18 +153,18 @@ struct SetupStepView: View {
             title: Text(verbatim: Words.setUpTitle.string), say: Text(verbatim: Words.setUpSay.string), step: key,
             last: SetupLastLine(
                 Text(verbatim: Words.lastHaveOne.string), link: Text(verbatim: Words.actionSignIn.string)
-            ) { flow.signInInstead() }
+            ) { leaveChoices(flow.signInInstead) }
         ) {
             SurfaceGroup {
                 ChoiceRow(
                     Text(verbatim: Words.setUpThisMac.string), detail: Text(verbatim: Words.setUpThisMacDetail.string),
-                    minHeight: PartSize.setupChoice, action: flow.chooseThisMac
-                )
+                    minHeight: PartSize.setupChoice
+                ) { leaveChoices(flow.chooseThisMac) }
                 .focused($choice, equals: 0)
                 ChoiceRow(
                     Text(verbatim: Words.setUpAnother.string), detail: Text(verbatim: Words.setUpAnotherDetail.string),
-                    minHeight: PartSize.setupChoice, action: flow.chooseAnotherComputer
-                )
+                    minHeight: PartSize.setupChoice
+                ) { leaveChoices(flow.chooseAnotherComputer) }
                 .focused($choice, equals: 1)
             }
             .onKeyPress(.downArrow) {
@@ -176,6 +179,13 @@ struct SetupStepView: View {
         } actions: {
             EmptyView()
         }
+    }
+
+    /// Leaves S10 with no choice holding the keyboard: a row still focused as it fades out keeps it from the next
+    /// step's field, and takes Return from the next step's main button.
+    private func leaveChoices(_ move: () -> Void) {
+        choice = nil
+        move()
     }
 
     // MARK: S11, S11b
@@ -326,5 +336,55 @@ struct SetupStepView: View {
         case .ready: "ready"
         case .claim: "claim"
         }
+    }
+}
+
+/// Keeps the setup window on its screen: it gives the window the height of the screen's visible frame as its room, and
+/// moves the window up when it grows past the foot of that frame, such as at a larger text size.
+private struct ScreenFit: NSViewRepresentable {
+    @Binding var room: CGFloat?
+
+    func makeNSView(context: Context) -> ScreenFitView {
+        let view = ScreenFitView()
+        view.tell = { room = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: ScreenFitView, context: Context) {
+        view.tell = { room = $0 }
+    }
+}
+
+final class ScreenFitView: NSView {
+    var tell: (CGFloat) -> Void = { _ in }
+    private var room: CGFloat?
+    private var observers: [any NSObjectProtocol] = []
+
+    isolated deinit {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
+        guard let window else { return }
+        for name in [NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+            observers.append(
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.fit() }
+                })
+        }
+        fit()
+    }
+
+    private func fit() {
+        guard let window, let visible = window.screen?.visibleFrame else { return }
+        if room != visible.height {
+            room = visible.height
+            tell(visible.height)
+        }
+        let frame = SetupFlow.fitted(window.frame, in: visible)
+        if frame != window.frame { window.setFrame(frame, display: true) }
     }
 }

@@ -437,6 +437,15 @@ public final class SetupFlow {
             path: "marfa.env", directoryHint: .notDirectory)
     }
 
+    /// Where a window at `frame` goes to stay inside its screen's `visible` frame: moved up so its foot is on the
+    /// screen, and down so its top is, keeping its size.
+    nonisolated public static func fitted(_ frame: CGRect, in visible: CGRect) -> CGRect {
+        var fitted = frame
+        if fitted.minY < visible.minY { fitted.origin.y = visible.minY }
+        if fitted.maxY > visible.maxY { fitted.origin.y = max(visible.minY, visible.maxY - fitted.height) }
+        return fitted
+    }
+
     /// Whether S15 offers to turn on backups.
     public static func needsBackups(_ report: InstallReport) -> Bool {
         report.backups?.status != "ok"

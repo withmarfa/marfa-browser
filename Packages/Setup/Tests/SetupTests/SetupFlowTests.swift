@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Marfa
 import MarfaInstall
@@ -776,5 +777,24 @@ actor Gate {
         isOpen = true
         waiting.forEach { $0.resume() }
         waiting = []
+    }
+}
+
+@Suite struct ScreenFitTests {
+    private let visible = CGRect(x: 0, y: 0, width: 1920, height: 1055)
+
+    @Test func aWindowThatGrewPastTheFootOfTheScreenMovesUp() {
+        let grown = CGRect(x: 760, y: -110, width: 400, height: 809)
+        #expect(SetupFlow.fitted(grown, in: visible) == CGRect(x: 760, y: 0, width: 400, height: 809))
+    }
+
+    @Test func aWindowAboveTheTopMovesDown() {
+        let high = CGRect(x: 760, y: 400, width: 400, height: 809)
+        #expect(SetupFlow.fitted(high, in: visible) == CGRect(x: 760, y: 246, width: 400, height: 809))
+    }
+
+    @Test func aWindowOnTheScreenStays() {
+        let shown = CGRect(x: 760, y: 275, width: 400, height: 505)
+        #expect(SetupFlow.fitted(shown, in: visible) == shown)
     }
 }
