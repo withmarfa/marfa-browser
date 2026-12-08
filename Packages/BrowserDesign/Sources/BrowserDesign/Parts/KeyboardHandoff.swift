@@ -44,10 +44,14 @@ private struct KeyboardHandoff: NSViewRepresentable {
             take()
         }
 
+        /// The field found last, so a draw while the field holds the keyboard does not search the window again.
+        private weak var found: NSTextField?
+
         func take() {
-            guard isOn, let window, let field = field(in: window), !Self.holdsKeyboard(field, in: window) else {
-                return
-            }
+            guard isOn, let window else { return }
+            if let found, found.window === window, Self.holdsKeyboard(found, in: window) { return }
+            guard let field = field(in: window), !Self.holdsKeyboard(field, in: window) else { return }
+            found = field
             // AppKit selects a field's text as it takes the keyboard; the next key would replace the words typed.
             if window.makeFirstResponder(field), let editor = field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
