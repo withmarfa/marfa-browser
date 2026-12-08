@@ -24,7 +24,7 @@ enum ListHeaderRules {
         guard besideItem else { return false }
         switch place {
         case .allItems, .library, .feed, .tag, .view, .type, .collection: return true
-        case .home, .bin, .search, .yourMarfa: return false
+        case .home, .bin, .yourMarfa: return false
         }
     }
 

@@ -54,8 +54,7 @@ public final class MarfaData: ItemListingSource {
     /// A listing of what `place` is about, narrowed by what the person chose.
     ///
     /// A place fixes what it is about: the Library and the Feed keep their tier, a type keeps its type and a tag or a
-    /// collection adds to the narrowing. A view lists in its own order, the bin is read from the Marfa and a search
-    /// lists the best match first.
+    /// collection adds to the narrowing. A view lists in its own order and the bin is read from the Marfa.
     public func listing(for place: Place, narrowedBy query: ItemQuery = ItemQuery()) -> any ItemListing {
         do {
             switch try PlaceReading.reading(of: place, narrowedBy: query.filters) {
@@ -70,13 +69,6 @@ public final class MarfaData: ItemListingSource {
                     let page = try await copy.items.bin(type: query.filters.types?.first, after: cursor)
                     return ItemPage(items: page.items, next: page.nextCursor)
                 }
-            case .search(let text, let filters):
-                return paged(query, following: .nothing) { [copy] _, _ in
-                    let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !words.isEmpty else { return ItemPage(items: []) }
-                    let hits = try await copy.search(text, filters: filters, limit: Self.searchLimit)
-                    return ItemPage(items: hits.rows.map(\.item), next: nil, completeness: hits.completeness)
-                }
             }
         } catch {
             // Only a collection's narrowing can fail, and a collection is read as items: the live listing says why, and
@@ -85,8 +77,6 @@ public final class MarfaData: ItemListingSource {
         }
     }
 
-    /// How many hits one search reads.
-    nonisolated static let searchLimit = 100
     /// How many items one page of a view reads.
     nonisolated static let pageSize = 100
 

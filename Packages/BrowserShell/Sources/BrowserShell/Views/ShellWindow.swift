@@ -21,16 +21,9 @@ struct ShellWindow: View {
         // The notice moves the page's inset, so the page and the notice move together.
         .motion(value: model.notice)
         .windowChrome(model: model, title: WindowTitle.text(for: model))
-        .onChange(of: model.place) { _, place in
-            model.rememberPlace()
-            model.searchFollows(place)
-        }
+        .palette(model: model)
+        .onChange(of: model.place) { model.rememberPlace() }
         .focusedSceneValue(\.shell, model)
-        // The command list holds no Marfa text, so a quit closes it. The other sheets still refuse a quit: the quit
-        // saves their fields first, or the delete sheet's delete is under way.
-        .sheet(isPresented: Bindable(model).commandListShown) {
-            CommandListView(model: model).presentationPreventsAppTermination(false)
-        }
         // Escape dismisses a sheet through its binding without running Cancel, so these bindings cancel the sheet.
         .sheet(item: model.dismissing(\.nameSheet)) { NameSheet(shell: model, kind: $0) }
         .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
@@ -125,7 +118,6 @@ enum WindowTitle {
         case .tag(let name): name
         case .view(let id): model.savedViews.first { $0.id == id }?.title ?? Words.items
         case .collection: Words.items
-        case .search: Words.search
         case .yourMarfa: Words.yourMarfa
         }
     }

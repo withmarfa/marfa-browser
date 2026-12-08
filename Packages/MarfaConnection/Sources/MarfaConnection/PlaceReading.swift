@@ -34,8 +34,6 @@ enum PlaceReading: Equatable {
     case view(String)
     /// The server's bin, read a page at a time online.
     case bin
-    /// A search for these words, best match first.
-    case search(String, SearchFilters)
     /// A place that is not a list.
     case none
 
@@ -62,8 +60,6 @@ enum PlaceReading: Equatable {
             return .view(id)
         case .bin:
             return .bin
-        case .search(let text):
-            return .search(text, SearchFilters(narrowing: filters))
         case .yourMarfa:
             return .none
         }
@@ -99,15 +95,5 @@ enum PlaceReading: Equatable {
         } catch {
             throw .filter(Connection.reason(for: error))
         }
-    }
-}
-
-extension SearchFilters {
-    /// The search narrowing that matches a listing's.
-    init(narrowing filters: ListFilters) {
-        self.init(
-            types: filters.types, states: filters.states, allStates: filters.allStates, tier: filters.tier,
-            tags: filters.tags, occurredAfter: filters.occurredAfter, occurredBefore: filters.occurredBefore,
-            filter: filters.filter, beneath: filters.beneath)
     }
 }

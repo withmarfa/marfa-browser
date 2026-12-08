@@ -6,6 +6,7 @@ import Testing
 
 import enum Marfa.ItemState
 import enum Marfa.JSONValue
+import struct Marfa.SearchExcerpt
 import enum Marfa.Tier
 
 @testable import BrowserShell
@@ -119,6 +120,38 @@ import enum Marfa.Tier
                 UnopenedWindow(title: address) { UnopenedMessage(state) },
                 to: folder.appending(path: "N6-Unopened-\(label)-\(name).png"), in: colorScheme,
                 size: NSSize(width: 1040, height: 700))
+        }
+    }
+
+    /// The palette over Items, as the design's frames draw it: on items before and after words are typed, with nothing
+    /// found, with Actions open, and on commands with and without an open item.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsThePalette(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let frames: [(String, PaletteMode, String, Bool, String?)] = [
+            ("A06-Search-Empty", .items, "", false, nil), ("K09-Search", .items, "lisbon", false, nil),
+            ("M05-Palette-Nothing", .items, "azulejo workshop booking", false, nil),
+            ("M10-Actions", .items, "lisbon", true, nil), ("A07-Commands-Places", .commands, "", false, nil),
+            ("M04-Palette-Commands-Typed", .commands, "new", false, nil),
+            ("K10-Commands", .commands, "", false, "a7"),
+        ]
+        for (frame, mode, words, actions, openItem) in frames {
+            let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
+            await rig.model.loadCatalog()
+            rig.model.sync()
+            for id in ["a6", "a5", "a3", "a2", "a0"] { rig.model.recentItems.record(id) }
+            if let openItem { rig.model.open(openItem, as: .fullPane) }
+            if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+            rig.model.openPalette(mode)
+            rig.model.palette.type(words)
+            await waitUntil { words.isEmpty || rig.model.palette.foundWords == words }
+            if actions { rig.model.toggleActions() }
+            try write(
+                PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).palette(model: rig.model),
+                to: folder.appending(path: "\(frame)-\(name).png"), in: colorScheme)
         }
     }
 
@@ -277,6 +310,23 @@ enum RenderWorld {
         }
     }
 
+    /// What a search for `text` finds among the made-up items: titles that hold it, then previews that do, with the
+    /// preview as the excerpt.
+    static func found(_ text: String) -> [FoundItem] {
+        let active = rows.filter { $0.state == .active }
+        func holds(_ value: String?) -> Bool { value?.range(of: text, options: .caseInsensitive) != nil }
+        let titled = active.filter { holds($0.title) }
+        let inText = active.filter { !holds($0.title) && holds($0.preview) }
+        return (titled + inText).map { row in
+            FoundItem(
+                row: row,
+                excerpt: row.preview.map { preview in
+                    SearchExcerpt(
+                        runs: PaletteResults.marked(preview, [text]).map { .init(text: $0.text, isMatch: $0.isMatch) })
+                })
+        }
+    }
+
     static var notices: some View {
         EmptyView()
     }
@@ -319,7 +369,7 @@ final class RenderBackend: ShellBackend {
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
     func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan { await base.purgePlan(of: shown) }
     func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
-    func createItem(type: String, tier: Tier) async throws -> String { "" }
+    func createItem(type: String, tier: Tier, title: String?) async throws -> String { "" }
     func addFile(_ file: URL) async throws -> String { "" }
     func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {
         try await base.saveView(titled: title, as: query, idempotencyKey: idempotencyKey)
@@ -335,7 +385,9 @@ final class RenderBackend: ShellBackend {
     func addWebAddress(_ address: URL) async throws -> String { try await base.addWebAddress(address) }
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] { [] }
     func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}
-    func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
+    func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {
+        RenderWorld.found(text)
+    }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? { nil }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {

@@ -109,24 +109,6 @@ struct MarfaDataTests {
         #expect(other.count == 0)
     }
 
-    @Test func aSearchListsTheMatchingItemsAndNoOthers() async throws {
-        let (data, _, _) = data([
-            Fixtures.item("a", title: "Gardening", body: "tomatoes tomatoes tomatoes"),
-            Fixtures.item("b", title: "Taxes", body: "receipts"),
-        ])
-        let listing = data.listing(for: .search("tomatoes"))
-        #expect(await eventually { listing.count == 1 })
-        #expect(listing.id(at: 0) == "a")
-    }
-
-    @Test func anEmptySearchListsNothingAndReadsNothing() async throws {
-        let (data, _, named) = data([Fixtures.item("a", title: "A")])
-        let listing = data.listing(for: .search("   "))
-        #expect(await eventually { !listing.isLoading })
-        #expect(listing.count == 0)
-        #expect(named.count == 0)
-    }
-
     @Test func aCollectionPlaceAsksForItsMembersByTheMembershipEdge() throws {
         let reading = try PlaceReading.reading(of: .collection("col-1"), narrowedBy: ListFilters())
         guard case .items(let filters) = reading else {
@@ -248,7 +230,7 @@ struct MarfaDataTests {
         let (data, fake, _) = data([])
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .nothing, reader: pages(500, size: 100))
+            following: .items, reader: pages(500, size: 100))
         _ = data
         #expect(await eventually { listing.count == 100 })
         listing.prefetch(0..<10)
@@ -264,7 +246,7 @@ struct MarfaDataTests {
         let (_, fake, _) = data([])
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .nothing, showing: MarfaData.binError
+            following: .items, showing: MarfaData.binError
         ) { _, _ in throw MarfaError.network(message: "offline") }
         #expect(await eventually { listing.error != nil })
         #expect(listing.error as? DataError == .binNeedsMarfa)

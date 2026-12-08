@@ -16,7 +16,6 @@ enum Words {
     static var places: String { String(localized: "Places", bundle: .module) }
     static var items: String { String(localized: "Items", bundle: .module) }
     static var item: String { String(localized: "Item", bundle: .module) }
-    static var search: String { String(localized: "Search", bundle: .module) }
     static var yourMarfa: String { String(localized: "Your Marfa", bundle: .module) }
     static var favourites: String { String(localized: "Favourites", bundle: .module) }
     static var recentlyOpened: String { String(localized: "Recently Opened", bundle: .module) }
@@ -37,7 +36,6 @@ enum Words {
     static var newestFirst: String { String(localized: "Newest first", bundle: .module) }
     static var oldestFirst: String { String(localized: "Oldest first", bundle: .module) }
     static var newItem: String { String(localized: "New Item", bundle: .module) }
-    static var commandList: String { String(localized: "Command List", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
     static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
     static var dismiss: String { String(localized: "Dismiss", bundle: .module) }
@@ -500,18 +498,9 @@ enum Words {
     static var closeItem: String { String(localized: "Close", bundle: .module) }
     static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }
 
-    // MARK: Search and the command list
-    static var searching: String { String(localized: "Searching…", bundle: .module) }
-    static var searchEmpty: String { String(localized: "No results", bundle: .module) }
-    static var searchEmptyHint: String { String(localized: "Try other words.", bundle: .module) }
+    // MARK: Search, columns and views
     static var searchFailed: String { String(localized: "Search did not finish", bundle: .module) }
-    static var commandListPrompt: String { String(localized: "Run a command or go to a place", bundle: .module) }
-    static var noCommands: String { String(localized: "Nothing matches", bundle: .module) }
-    static var commandGroup: String { String(localized: "Command", bundle: .module) }
-    static var placeGroup: String { String(localized: "Place", bundle: .module) }
     static var typeGroup: String { String(localized: "Type", bundle: .module) }
-    static var viewGroup: String { String(localized: "View", bundle: .module) }
-    static var tagGroup: String { String(localized: "Tag", bundle: .module) }
     static var viewOrderNotApplied: String {
         String(
             localized: "This view's order could not be applied, so it is listed in the usual order.", bundle: .module)

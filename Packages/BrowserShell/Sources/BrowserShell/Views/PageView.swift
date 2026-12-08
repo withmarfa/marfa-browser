@@ -2,8 +2,8 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// What the window shows for the place it is at, on the desk: the bar, then Home, a list, a search or Your Marfa, and
-/// the open item.
+/// What the window shows for the place it is at, on the desk: the bar, then Home, a list or Your Marfa, and the open
+/// item.
 ///
 /// Each page is a sheet. An item beside the list takes a second sheet, with the list folded to a column. The bar is the
 /// Standard bar, which the desk shows only while the window has it.
@@ -30,8 +30,6 @@ struct PageView: View {
         switch model.place {
         case .home:
             HomeView(model: model, attention: homeAttention)
-        case .search:
-            SearchView(model: model)
         case .yourMarfa(let section):
             model.services.panes.yourMarfa(section)
         default:
