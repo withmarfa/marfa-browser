@@ -18,12 +18,12 @@ public struct TypeTab: Identifiable, Sendable {
 
 /// The types above a list: their names with their counts, with More and Filter at the end.
 ///
-/// The row is 52 high. Each type is a capsule 28 high with its words 12 in from each side and its count, in 13 point
-/// and the quiet gray, 8 after the name on its baseline, with 2 between types. The type shown is gray, in primary
-/// words; the others are quiet. The row never wraps and never shortens a name: it measures each type and shows as
-/// many as fit its width, with the type shown always among them, and the rest are the Mac's menu behind More. With the
-/// keyboard, Tab reaches the row and the left and right arrows move between the types shown. A type with no items is
-/// not shown.
+/// The row is 52 high, with its capsules in the middle of it. Each type is a capsule 28 high with its words 12 in from
+/// each side and its count, in 13 point and the quiet gray, 8 after the name on its baseline, with 2 between types.
+/// The type shown is gray, in primary words; the others are quiet. The row never wraps and never shortens a name: it
+/// measures each type and shows as many as fit its width, with the type shown always among them, and the rest are the
+/// Mac's menu behind More. With the keyboard, Tab reaches the row and the left and right arrows move between the types
+/// shown. A type with no items is not shown.
 public struct TypeTabs: View {
     private let tabs: [TypeTab]
     private let selection: Binding<TypeTab.ID>
@@ -139,6 +139,8 @@ public struct TypeTabs: View {
                 }
                 return .handled
             }
+            // A geometry reader puts its content at its top, so the row centres the tabs in its height itself.
+            .frame(height: geometry.size.height)
         }
         .textStyle(.body)
         .frame(height: PartSize.tabRow)
