@@ -70,6 +70,21 @@ final class AppRoot {
         defaults: defaults)
     /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
     let programs: LocalPrograms
+    /// Decides every quit: the Quit command's, a quit Apple Event's and one AppKit asks about, such as an update's.
+    ///
+    /// A quit asks about the programs' work first, then stops a sign-out and saves the text fields, then asks whether
+    /// to quit anyway.
+    @ObservationIgnored private(set) lazy var quitDecision = QuitDecision(
+        text: unsavedText, flush: { [signOuts, unsavedText] in await signOuts.flush(unsavedText) },
+        signOutIsRunning: { [signOuts] in signOuts.isRunning },
+        work: QuitDecision.Work(
+            isUnderWay: { [programs] in programs.hasWorkToFinish },
+            askToStop: { [programs] in
+                guard let question = programs.quitQuestion else { return true }
+                return await QuitAlerts.askToStopWork(question)
+            },
+            stop: { [programs] in await programs.stopWork() }),
+        askQuitAnyway: QuitAlerts.askQuitAnyway)
     /// The setup window's steps: signing in, and setting up or claiming a Marfa.
     @ObservationIgnored private(set) lazy var setup = SetupFlow(
         programs: programs, services: setupServices, appName: bundleDisplayName)
@@ -247,10 +262,10 @@ final class AppRoot {
     }
 
     /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script), so the
-    /// delegate flushes the text fields and asks before any window does.
+    /// text fields save and the person is asked before any window asks.
     ///
     /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
-    /// Setting `quitting` first keeps that dialog away, once the editor has drawn again with it.
+    /// Starting the quit sets `quitting` first, which keeps that dialog away once the editor has drawn again with it.
     ///
     /// The quit is decided before `terminate(_:)`, in a task of its own, so nothing waits inside the job that asked: a
     /// Command-Q in the editor's page arrives inside WebKit's handling of a message, where the page's answer to the
@@ -263,12 +278,11 @@ final class AppRoot {
     ///
     /// - Parameter answer: Told once whether the app quits: no at Don't Quit or when `terminate(_:)` returns, and yes
     ///   from `applicationWillTerminate(_:)`.
-    func quit(_ delegate: AppDelegate, answer: (@MainActor (Bool) -> Void)? = nil) {
-        guard unsavedText.quitStarted(answer: answer) else { return }
-        let unsavedText = unsavedText
+    func quit(answer: (@MainActor (Bool) -> Void)? = nil) {
+        let decision = quitDecision
+        guard decision.start(answer: answer) else { return }
         Task {
-            guard await delegate.decideQuit() else { return }
-            delegate.quitDecided = true
+            guard await decision.decide() else { return }
             let drawn = CFRunLoopObserverCreateWithHandler(
                 nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max
             ) { _, _ in
@@ -276,8 +290,7 @@ final class AppRoot {
                     MainActor.assumeIsolated {
                         NSApp.terminate(nil)
                         Self.log.error("A quit the person chose was stopped before the app was asked.")
-                        delegate.quitDecided = false
-                        unsavedText.quitStopped()
+                        decision.terminateReturned()
                     }
                 }
                 RunLoop.main.add(terminate, forMode: .common)

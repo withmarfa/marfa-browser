@@ -1,5 +1,4 @@
 import ItemLinks
-import Marfa
 import MarfaConnection
 import SwiftUI
 
@@ -13,25 +12,20 @@ final class AppLinkContext: ItemLinkContext {
     }
 
     var standing: LinkStanding {
-        guard let connection = root.connection else { return .notSignedIn }
-        switch connection.state {
-        case .needsSignIn: return .notSignedIn
-        // An idle connection is about to open: the window opens it as it appears.
-        case .idle, .connecting: return .opening
-        case .failed: return .failed
-        case .open(let instance, _): return .open(instanceID: instance.id, address: instance.address)
+        switch ConnectionStanding(root.connection) {
+        case .notSignedIn: .notSignedIn
+        case .opening: .opening
+        case .failed: .failed
+        case .open(let instanceID, let address): .open(instanceID: instanceID, address: address)
         }
     }
 
     func holding(_ itemID: String) async -> LinkedItem {
-        guard let copy = root.connection?.opened?.copy else { return .notHeld }
-        do {
-            let found = try await copy.items.get([itemID], includingBin: true)
-            if let item = found.rows.first { return .held(item.state) }
-            return found.completeness == .partial ? .stillFilling : .notHeld
-        } catch {
-            // `get` answers while the copy fills and says so, so an error is a read that failed.
-            return .unreadable(reason: Connection.reason(for: error))
+        switch await CopyHolding.of(itemID, in: root.connection?.opened?.copy) {
+        case .notHeld: .notHeld
+        case .stillFilling: .stillFilling
+        case .unreadable(let reason): .unreadable(reason: reason)
+        case .held(let state): .held(state)
         }
     }
 }
