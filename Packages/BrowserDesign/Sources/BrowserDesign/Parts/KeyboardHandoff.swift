@@ -21,7 +21,8 @@ extension View {
     /// and `nil` otherwise, and make a new request to ask for the same field again. The field is the text field under
     /// this view, as in ``takesKeyboard(_:showsCaret:)``.
     public func takesKeyboard(once request: Int?) -> some View {
-        background(KeyboardHandoff(isOn: request != nil, showsCaret: true, request: request))
+        // Over the field, so it is laid out after a field that joins the window with it.
+        overlay(KeyboardHandoff(isOn: request != nil, showsCaret: true, request: request))
     }
 }
 
@@ -81,20 +82,17 @@ private struct KeyboardHandoff: NSViewRepresentable {
             defer { keepCaret() }
             guard isOn, let window else { return }
             if let request, request == answered { return }
+            // A request is answered once the field is seen holding the keyboard at a later pass, since the update that
+            // gives it the keyboard can still move the keyboard on.
             if let found, found.window === window, Self.holdsKeyboard(found, in: window) {
                 answered = request
                 return
             }
-            guard let field = field(in: window) else { return }
+            guard let field = field(in: window), !Self.holdsKeyboard(field, in: window) else { return }
             found = field
-            if Self.holdsKeyboard(field, in: window) {
-                answered = request
-                return
-            }
             // AppKit selects a field's text as it takes the keyboard; the next key would replace the words typed.
             if window.makeFirstResponder(field), let editor = field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
-                answered = request
             }
         }
 
