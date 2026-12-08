@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The ten text styles: the Mac's own, at the weights the design gives them, and one for reading.
+/// The eleven text styles: the Mac's own, at the weights the design gives them, and one for reading.
 ///
-/// Nine of them are the system's text styles, so their sizes, line heights and tracking are the system's. Only
-/// ``reading`` sets a size and a line height of its own.
+/// Ten of them are the system's text styles, so their sizes, line heights and tracking are the system's. ``field`` is
+/// title 2 at regular weight, for a field the design draws that way. Only ``reading`` sets a size and a line height of
+/// its own.
 ///
-/// The nine follow the interface's text size (the `interfaceTextSize` environment value, which Settings sets), each in
+/// The ten follow the interface's text size (the `interfaceTextSize` environment value, which Settings sets), each in
 /// proportion to ``baseSize``. ``reading`` is an item's text, which has a size of its own in the Editor settings.
 public enum TextStyle: CaseIterable, Sendable {
     /// An item's title, on its page.
@@ -14,6 +15,8 @@ public enum TextStyle: CaseIterable, Sendable {
     case title1
     /// A heading in an item's text.
     case title2
+    /// A field at title 2's size and regular weight, such as the palette's typed words and its placeholder.
+    case field
     /// A group on a page.
     case title3
     /// A section in the panel or on Home, and a name in a settings row.
@@ -38,6 +41,7 @@ public enum TextStyle: CaseIterable, Sendable {
         case .largeTitle: .system(.largeTitle).weight(.bold)
         case .title1: .system(.title).weight(.bold)
         case .title2: .system(.title2).weight(.semibold)
+        case .field: .system(.title2).weight(.regular)
         case .title3: .system(.title3).weight(.semibold)
         case .headline: .system(.headline).weight(.semibold)
         case .body: .system(.body)
@@ -69,7 +73,7 @@ public enum TextStyle: CaseIterable, Sendable {
         switch self {
         case .largeTitle, .title1: .bold
         case .title2, .title3, .headline, .subheadline: .semibold
-        case .body, .callout, .caption, .reading: .regular
+        case .body, .callout, .caption, .field, .reading: .regular
         }
     }
 
@@ -78,7 +82,7 @@ public enum TextStyle: CaseIterable, Sendable {
         switch self {
         case .largeTitle: 26
         case .title1: 22
-        case .title2: 17
+        case .title2, .field: 17
         case .title3, .reading: 15
         case .headline, .body: 13
         case .callout: 12
@@ -92,7 +96,7 @@ public enum TextStyle: CaseIterable, Sendable {
         switch self {
         case .largeTitle: 32
         case .title1: 26
-        case .title2: 22
+        case .title2, .field: 22
         case .title3: 20
         case .headline, .body: 16
         case .callout: 15
