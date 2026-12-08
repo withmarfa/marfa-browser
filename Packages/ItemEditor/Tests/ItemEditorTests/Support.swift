@@ -354,6 +354,10 @@ final class TitlePage: EditorPageDriving {
     var titleHandOver: PageHandOver?
     /// What happens in the session while the page answers an offer.
     var whileOffered: (@MainActor () async -> Void)?
+    /// What happens once the field has taken an offered title, before the session hears that it did.
+    var whenShown: (@MainActor () async -> Void)?
+    /// How many offers the page leaves with no answer, as when its process ends under the call.
+    var unansweredOffers = 0
     /// The titles the session set without asking, and those it offered.
     private(set) var set: [String] = []
     private(set) var offered: [String] = []
@@ -388,10 +392,15 @@ final class TitlePage: EditorPageDriving {
         // The answer takes a turn to come back, as it does from the page's own process.
         await Task.yield()
         await whileOffered?()
+        if unansweredOffers > 0 {
+            unansweredOffers -= 1
+            return .unanswered
+        }
         if isComposing { return .composing }
         tell()
         guard field.utf8.elementsEqual(expected.utf8) else { return .typed }
         field = title
+        await whenShown?()
         return .shown
     }
 

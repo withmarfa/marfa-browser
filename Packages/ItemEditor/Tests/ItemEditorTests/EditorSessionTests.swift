@@ -205,6 +205,49 @@ struct EditorSessionTests {
         #expect(editor.body == "Mine", "Nothing is replaced while a save of this editor waits in the queue.")
     }
 
+    /// The session never puts its title in the field over typing still on its way.
+    ///
+    /// The page took the offered title, and before the session heard so the person typed over it, the typing was
+    /// saved, and they typed again. The session then holds a newer title than the offered one.
+    @Test func typingJustAfterThePageTookAnOfferIsNeverReplaced() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.whenShown = {
+            page.whenShown = nil
+            page.type("Theirs, mine")
+            page.tell()
+            await editor.save()
+            page.type("Theirs, mine, more")
+        }
+
+        document.change(title: "Theirs")
+
+        #expect(await eventually { editor.title == "Theirs, mine, more" })
+        #expect(page.field == "Theirs, mine, more", "The field keeps what the person is typing.")
+        #expect(page.set == ["Plan"], "Only the first showing set the field outright.")
+        await editor.save()
+        #expect(document.current?.title == "Theirs, mine, more")
+    }
+
+    @Test func anOfferThePageDidNotAnswerIsMadeAgain() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan"))
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.unansweredOffers = 1
+
+        document.change(title: "Renamed elsewhere")
+
+        #expect(await eventually { page.offered == ["Renamed elsewhere"] })
+        #expect(editor.title == "Plan", "The session holds no title the page may not show.")
+        #expect(page.field == "Plan")
+        #expect(await eventually { page.field == "Renamed elsewhere" && editor.title == "Renamed elsewhere" })
+        #expect(page.offered == ["Renamed elsewhere", "Renamed elsewhere"])
+        #expect(document.saves.isEmpty)
+    }
+
     @Test func aTitleAnInputMethodIsComposingIsLeftUntilItIsDone() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

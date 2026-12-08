@@ -53,6 +53,9 @@ public enum TitleShown: Hashable, Sendable {
     case typed
     /// An input method is composing in the field, so it stays as it is until that ends.
     case composing
+    /// The page gave no answer, as when its process ended under the call. The field shows what it showed, or the
+    /// title the session last set once the page loads again, so the session offers the title again.
+    case unanswered
 }
 
 /// The page that shows the body and the title's field, as the session sees it.
@@ -1373,14 +1376,16 @@ public final class EditorSession {
             // The typing is the session's draft now, and is kept as unsaved typing is. Should its report still be on
             // its way, the title is left alone until it comes.
             return same(title, expected)
-        case .composing:
+        case .composing, .unanswered:
             offerTitleAgain()
             return true
         case .shown:
             var state = states[.title, default: State()]
-            // The field went from `expected` to `incoming` in one turn. A newer change taken meanwhile stands.
+            // The field went from `expected` to `incoming` in one turn. A newer change taken meanwhile stands, and
+            // the field takes the session's title back only while it still holds `incoming`: what the person typed
+            // over it since is on its way, and stays.
             guard text.version >= state.version, state.copy == nil else {
-                if !same(title, incoming) { page.setTitle(title) }
+                await restoreTitle(over: incoming)
                 return true
             }
             state.held = incoming
@@ -1392,7 +1397,24 @@ public final class EditorSession {
         }
     }
 
-    /// Takes up the newest change again once an input method has finished composing in the title.
+    /// Puts the session's title back in a field that took `shown`, unless the person has typed over it since.
+    private func restoreTitle(over shown: String) async {
+        guard let page, !stopped, !same(title, shown) else { return }
+        switch await page.offerTitle(title, replacing: shown) {
+        case .shown, .typed: break
+        case .composing, .unanswered:
+            titleRetry?.cancel()
+            titleRetry = Task { [weak self] in
+                try? await Task.sleep(for: Self.titleRetryDelay)
+                guard !Task.isCancelled, let self else { return }
+                self.titleRetry = nil
+                await self.restoreTitle(over: shown)
+            }
+        }
+    }
+
+    /// Takes up the newest change again once the page can take it: an input method has finished composing in the
+    /// title, or the page answers again.
     private func offerTitleAgain() {
         guard titleRetry == nil else { return }
         titleRetry = Task { [weak self] in

@@ -52,6 +52,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private var titleCaret: Range<Int>?
     /// Whether the page has drawn a title since it loaded.
     private var titleIsShown = false
+    /// Whether the page has ever drawn a title, in this load or one before it.
+    private var hasShownATitle = false
     /// When the page last failed to hand its text over, and why.
     private var lastFailure: (reason: String, at: ContinuousClock.Instant, expression: String)?
     private var watchers: [Task<Void, Never>] = []
@@ -238,6 +240,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         ) { [weak self] result in
             guard let self, case .success = result else { return }
             self.titleIsShown = true
+            self.hasShownATitle = true
             self.headingPlace.isDrawn = self.heading != nil
             if let caret, self.titleCaret == caret { self.focusTitle(caret) }
         }
@@ -253,12 +256,15 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             "return window.editor.showTitle(title, expected)", arguments: ["title": title, "expected": expected],
             in: nil, contentWorld: .page)
         switch answer as? String {
+        case "shown":
+            self.title = title
+            return .shown
         case "typed": return .typed
         case "composing": return .composing
         default:
-            // A page that ended has no typing left to replace, and takes the title as it loads again.
-            self.title = title
-            return .shown
+            // The page did not take the title, as when its process ended under the call. It keeps the title the
+            // session holds, which it shows again as it loads, and the session offers this one again.
+            return .unanswered
         }
     }
 
@@ -354,7 +360,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
 
     public func handOverTitle() async -> PageHandOver {
-        guard title != nil else { return .nothing }
+        // A page that has never shown a title, such as one still loading for the first time, has none the person
+        // could have changed. One that loads again after it ended may have held typing, so it is still asked.
+        guard title != nil, hasShownATitle else { return .nothing }
         let handed = await handOver("window.editor.flushTitle()") { [:] }
         if case .text(let text) = handed { title = text }
         return handed
@@ -524,7 +532,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         }
     }
 
-    fileprivate func processEnded() {
+    /// The page's process ended: the page loads again, and the person is told that typing may be lost.
+    func processEnded() {
         let hadText = hasText
         isReady = false
         loadedOnce = false

@@ -146,6 +146,88 @@ struct EditorHeadingPageTests {
         #expect(await page.controller.handOverTitle() == .text("Old!"))
     }
 
+    @Test func anOfferThePageCannotAnswerShowsNothingTheSessionDoesNotHold() async throws {
+        let page = try Page(title: "Old")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+        try await page.run("window.editor.showTitle = () => { throw new Error('The page broke.') }")
+
+        #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .unanswered)
+
+        // The page loads again, and shows the title the session holds, not the one it was offered.
+        try await page.run("window.loadedBefore = true")
+        page.controller.webView.reload()
+        let shown = """
+            const field = document.querySelector('#heading textarea')
+            return window.loadedBefore || !window.editor || !field || field.disabled ? null : field.value
+            """
+        var title: String?
+        let end = ContinuousClock.now + .seconds(30)
+        while title == nil, ContinuousClock.now < end {
+            title = try? await page.run(shown) as? String
+            if title == nil { try await Task.sleep(for: .milliseconds(20)) }
+        }
+        #expect(title == "Old")
+        #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .shown)
+        #expect(try await page.field() == "From elsewhere")
+    }
+
+    @Test func aPageStillLoadingForTheFirstTimeHasNoTitleToHandOver() async throws {
+        // A folder with no page in it, so the page never loads.
+        let empty = FileManager.default.temporaryDirectory.appending(path: "ItemEditorTests \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: empty) }
+        let controller = EditorPageController(folder: empty, itemID: "item-1", flushLimit: .milliseconds(200))
+        defer { controller.teardown() }
+        controller.setTitle("Plan")
+
+        #expect(await controller.handOverTitle() == .nothing, "Nothing could have been typed in a page not shown.")
+    }
+
+    @Test func aPageLoadingAgainAfterItEndedStillFailsToHandItsTitleOver() async throws {
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .milliseconds(20))
+        defer { controller.teardown() }
+        controller.apply(Self.heading())
+        controller.setTitle("Plan")
+        controller.show("Some text\n")
+        #expect(await eventually(timeout: .seconds(30)) { controller.headingPlace.isDrawn })
+
+        controller.processEnded()
+
+        guard case .failed = await controller.handOverTitle() else {
+            Issue.record("The page may have held typing when it ended, so the hand-over fails.")
+            return
+        }
+    }
+
+    /// InkKit rings the whole text once a key has moved the keyboard there, as Return in the title does.
+    ///
+    /// Only a real key press puts the page in that state, and none can be made off screen, so this holds what
+    /// decides the ring: the rule InkKit draws it with still reads the token, the token is zero where the text is, and
+    /// the title's own rule draws none.
+    @Test func neitherTheTextNorTheTitleIsRingedWhenAKeyMovesTheKeyboardThere() async throws {
+        let page = try Page(title: "Title")
+        defer { page.controller.teardown() }
+        #expect(await page.settle())
+        let script = """
+            const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+            const styled = (selector) => rules.filter((rule) => rule.selectorText?.includes(selector))
+            const surface = styled('.ProseMirror:focus-visible')
+            const title = styled('#heading textarea:focus-visible')
+            const text = document.querySelector('#editor [contenteditable]')
+            return [
+              surface.length > 0 && surface.every((rule) => rule.cssText.includes('outline: var(--inkkit-surface-focus-width')),
+              getComputedStyle(text).getPropertyValue('--inkkit-surface-focus-width').trim(),
+              title.length > 0 && title.every((rule) => rule.style.outlineStyle === 'none'),
+            ].join(' ')
+            """
+
+        let rings = try await page.run(script) as? String
+
+        #expect(rings == "true 0px true", "The caret shows where the keyboard is, as in a native text view.")
+    }
+
     // MARK: The keyboard
 
     @Test func returnInTheTitleMovesToTheText() async throws {
@@ -254,17 +336,27 @@ struct EditorHeadingPageTests {
         window.contentView = page.controller.webView
         #expect(await page.settle())
         let place = page.controller.headingPlace
-        #expect(place.titleIsVisible)
+        /// Waits for `reached`, drawing the page meanwhile: a page in a window not on screen says what it sees only
+        /// as it is drawn.
+        func drawing(until reached: () -> Bool) async -> Bool {
+            let end = ContinuousClock.now + .seconds(10)
+            while !reached(), ContinuousClock.now < end {
+                _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return reached()
+        }
+        _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(place.titleIsVisible, "A heading the page has only just drawn is not a title scrolled away.")
 
         try await page.run("window.scrollTo(0, 2000)")
         let moved = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().bottom")
         #expect(moved < 0, "The title moved up out of the page with the text.")
-        _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
-        #expect(await eventually { !place.titleIsVisible })
+        #expect(await drawing { !place.titleIsVisible })
 
         try await page.run("window.scrollTo(0, 0)")
-        _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
-        #expect(await eventually { place.titleIsVisible })
+        #expect(await drawing { place.titleIsVisible })
     }
 }
 
