@@ -531,7 +531,10 @@ final class Playback {
     }
 }
 
-/// The bottom bar of a recording: skip back, play, skip forward, the time, the length and the speed.
+/// The bottom bar of a recording: skip back, play, skip forward, the time, the waveform, the length and the speed.
+///
+/// A file that gives no levels shows the system's slider in the waveform's place. Folded, the bar is play in a ring
+/// that fills as it plays.
 struct PlayBar: View {
     let playback: Playback
     let levels: [Float]
@@ -539,6 +542,8 @@ struct PlayBar: View {
     @State private var scrubbed: Double?
     @State private var isDragging = false
     private static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    /// How far Left and Right Arrow move on the waveform, in seconds.
+    private static let arrowStep: Double = 5
 
     var body: some View {
         BottomBar(isFolded: $isFolded) {
@@ -549,8 +554,9 @@ struct PlayBar: View {
             ) { playback.toggle() }
             BarButton(.skipForward, .skipForward) { playback.skip(15) }
             BarReading(Text(verbatim: Playback.clock(scrubbed ?? playback.time)))
+                .padding(.leading, Spacing.step6)
             if levels.isEmpty {
-                scrubber
+                scrubber(width: PartSize.scrubber)
             } else {
                 waveformScrubber
             }
@@ -569,18 +575,12 @@ struct PlayBar: View {
             .accessibilityLabel(Text(DesignWords.speed))
         } folded: {
             Button(action: playback.toggle) {
-                ZStack {
-                    Circle().stroke(DesignColor.controlFillStrong, lineWidth: 2)
-                    Circle().trim(from: 0, to: played)
-                        .stroke(DesignColor.textSecondary, lineWidth: 2)
-                        .rotationEffect(.degrees(-90))
-                    SymbolIcon(playback.isPlaying ? .pause : .play, size: IconSize.crumbChevron)
-                }
-                .frame(width: 22, height: 22)
+                PlayRing(isPlaying: playback.isPlaying, played: played)
             }
             .buttonStyle(BarIconButtonStyle())
             .help(Text(playback.isPlaying ? DesignWords.pause : .play))
             .accessibilityLabel(Text(playback.isPlaying ? DesignWords.pause : .play))
+            .accessibilityValue(Text(verbatim: Playback.clock(scrubbed ?? playback.time)))
         }
     }
 
@@ -589,39 +589,26 @@ struct PlayBar: View {
         return min(max((scrubbed ?? playback.time) / playback.duration, 0), 1)
     }
 
+    /// The waveform in the slider's place, which assistive apps read as the slider.
     private var waveformScrubber: some View {
-        GeometryReader { geometry in
-            Waveform(levels: levels, played: played, inBar: true)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { scrubbed = position(at: $0.location.x, width: geometry.size.width) }
-                        .onEnded {
-                            playback.seek(to: position(at: $0.location.x, width: geometry.size.width))
-                            scrubbed = nil
-                        })
-        }
-        .frame(width: 240, height: PartSize.bottomBarButton)
-        .focusable()
-        .onKeyPress(.leftArrow) {
-            playback.skip(-1)
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            playback.skip(1)
-            return .handled
-        }
-        .accessibilityRepresentation { scrubber }
+        WaveformScrubber(
+            levels: levels, played: played,
+            onScrub: { scrubbed = $0 * playback.duration },
+            onSeek: {
+                playback.seek(to: $0 * playback.duration)
+                scrubbed = nil
+            },
+            onStep: { playback.skip(Double($0) * Self.arrowStep) }
+        )
+        .accessibilityRepresentation { scrubber(width: PartSize.barWaveform.width) }
         .disabled(playback.duration <= 0)
     }
 
-    private func position(at x: CGFloat, width: CGFloat) -> Double {
-        min(max(x / max(width, 1), 0), 1) * playback.duration
-    }
-
-    /// The system's slider, which seeks when a drag is let go or at once on a key press, and shows the time it is held at while it is dragged.
-    private var scrubber: some View {
+    /// The system's slider, which seeks when a drag is let go or at once on a key press.
+    ///
+    /// It shows the time it is held at while it is dragged. It is the bar's scrubber when the file gives no levels, and
+    /// what assistive apps read in the waveform's place.
+    private func scrubber(width: CGFloat) -> some View {
         Slider(
             value: Binding(
                 get: { scrubbed ?? playback.time },
@@ -644,9 +631,10 @@ struct PlayBar: View {
         }
         .controlSize(.small)
         .tint(DesignColor.textSecondary)
-        .frame(width: PartSize.scrubber)
+        .frame(width: width)
         .disabled(playback.duration <= 0)
         .accessibilityLabel(Text(DesignWords.position))
+        .accessibilityValue(Text(verbatim: Playback.clock(scrubbed ?? playback.time)))
     }
 }
 

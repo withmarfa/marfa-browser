@@ -190,7 +190,7 @@ extension Format {
     var iconSize: CGFloat {
         switch self {
         case .bold, .italic: IconSize.formatting
-        default: PartSize.icon
+        default: IconSize.formattingSymbol
         }
     }
 }

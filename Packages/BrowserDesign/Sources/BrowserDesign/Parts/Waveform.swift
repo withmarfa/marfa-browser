@@ -1,13 +1,36 @@
 import SwiftUI
 
-/// A recording drawn as bars, centred on a line, the part already played in the accent and the rest grey.
+/// A recording drawn as bars, centred on a line, the part already played darker and the rest light.
 ///
-/// The bars are 3 wide and 2 apart in a band 72 high, and as many as fit the width. It shows the sound and is not a
-/// control: playback is in the bottom bar.
+/// The bars are 3 wide and 2 apart, and as many as fit the width. On a recording's page it is 72 high, played in the
+/// accent, and shows the sound only. In the bottom bar it is 18 high, played in grey, inside ``WaveformScrubber``,
+/// which makes it seek.
 public struct Waveform: View {
+    /// Where a waveform is drawn, which sets its height and the color of its played part.
+    public enum Style: Sendable {
+        /// A recording's page: 72 high, played in the accent.
+        case page
+        /// The bottom bar: 18 high, played in grey.
+        case bar
+
+        var height: CGFloat {
+            switch self {
+            case .page: PartSize.waveform
+            case .bar: PartSize.barWaveform.height
+            }
+        }
+
+        var playedColor: AnyShapeStyle {
+            switch self {
+            case .page: AnyShapeStyle(.tint)
+            case .bar: AnyShapeStyle(DesignColor.textSecondary)
+            }
+        }
+    }
+
     private let levels: [Float]
     private let played: Double
-    private let inBar: Bool
+    private let style: Style
 
     /// Creates a waveform.
     ///
@@ -15,31 +38,30 @@ public struct Waveform: View {
     ///   - levels: How loud each stretch of the recording is, from 0 to 1, from its start. Any number of them: the
     ///     bars take the loudest level of the stretch each covers.
     ///   - played: How much of the recording has played, from 0 to 1.
-    public init(levels: [Float], played: Double, inBar: Bool = false) {
+    ///   - style: Where the waveform is drawn.
+    public init(levels: [Float], played: Double, style: Style = .page) {
         self.levels = levels
         self.played = played
-        self.inBar = inBar
+        self.style = style
     }
 
     public var body: some View {
-        ZStack {
-            Canvas { context, size in
-                let bars = Self.bars(levels, fitting: size.width)
-                for (index, level) in bars.enumerated() {
-                    context.fill(Self.path(index, level, in: size), with: .foreground)
+        Canvas { context, size in
+            let bars = Self.bars(levels, fitting: size.width)
+            let playedCount = Self.playedCount(of: bars.count, played: played)
+            var rest = Path()
+            var playedPart = Path()
+            for (index, level) in bars.enumerated() {
+                if index < playedCount {
+                    playedPart.addPath(Self.path(index, level, in: size))
+                } else {
+                    rest.addPath(Self.path(index, level, in: size))
                 }
             }
-            .foregroundStyle(DesignColor.controlFillStrong)
-            Canvas { context, size in
-                let bars = Self.bars(levels, fitting: size.width)
-                let playedCount = Self.playedCount(of: bars.count, played: played)
-                for (index, level) in bars.enumerated() where index < playedCount {
-                    context.fill(Self.path(index, level, in: size), with: .foreground)
-                }
-            }
-            .foregroundStyle(inBar ? AnyShapeStyle(DesignColor.textSecondary) : AnyShapeStyle(.tint))
+            context.fill(rest, with: .style(DesignColor.controlFillStrong))
+            context.fill(playedPart, with: .style(style.playedColor))
         }
-        .frame(height: inBar ? 18 : PartSize.waveform)
+        .frame(height: style.height)
         .accessibilityHidden(true)
     }
 
