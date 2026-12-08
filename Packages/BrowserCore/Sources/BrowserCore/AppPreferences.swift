@@ -174,6 +174,23 @@ public enum EditorPageWidth: String, Hashable, Sendable, CaseIterable {
     case narrow, standard, wide
 }
 
+/// The order the palette lists the items it finds in.
+///
+/// Only ``bestMatch`` changes anything now: a working copy's search ranks its hits and takes no other order
+/// (withmarfa/marfa-swift#711). The other two are kept so Settings can offer them, and the palette lists the best
+/// match first whichever is chosen until the package can order by date.
+public enum SearchOrder: String, Hashable, Sendable, CaseIterable {
+    case bestMatch, newestFirst, oldestFirst
+}
+
+/// Where the palette looks for items.
+public enum SearchScope: String, Hashable, Sendable, CaseIterable {
+    /// Both tiers.
+    case libraryAndFeed
+    /// Only the items kept in the library.
+    case library
+}
+
 /// The app's own settings, kept in `UserDefaults`.
 ///
 /// The shell reads them and the settings window writes them.  A setting about a Marfa belongs to that Marfa and is not
@@ -203,6 +220,9 @@ public final class AppPreferences {
         public static let checksSpelling = "preferences.checksSpelling"
         public static let usesSmartQuotes = "preferences.usesSmartQuotes"
         public static let continuesLists = "preferences.continuesLists"
+        public static let searchOrder = "preferences.searchOrder"
+        public static let searchScope = "preferences.searchScope"
+        public static let showsMatchingLine = "preferences.showsMatchingLine"
     }
 
     /// The stored name that means the Mac's own font: the system font for text, SF Mono for code.
@@ -227,6 +247,9 @@ public final class AppPreferences {
     public static let defaultChecksSpelling = true
     public static let defaultUsesSmartQuotes = false
     public static let defaultContinuesLists = true
+    public static let defaultSearchOrder = SearchOrder.bestMatch
+    public static let defaultSearchScope = SearchScope.libraryAndFeed
+    public static let defaultShowsMatchingLine = true
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -268,6 +291,11 @@ public final class AppPreferences {
         checksSpelling = defaults.object(forKey: Key.checksSpelling) as? Bool ?? Self.defaultChecksSpelling
         usesSmartQuotes = defaults.object(forKey: Key.usesSmartQuotes) as? Bool ?? Self.defaultUsesSmartQuotes
         continuesLists = defaults.object(forKey: Key.continuesLists) as? Bool ?? Self.defaultContinuesLists
+        searchOrder =
+            defaults.string(forKey: Key.searchOrder).flatMap(SearchOrder.init(rawValue:)) ?? Self.defaultSearchOrder
+        searchScope =
+            defaults.string(forKey: Key.searchScope).flatMap(SearchScope.init(rawValue:)) ?? Self.defaultSearchScope
+        showsMatchingLine = defaults.object(forKey: Key.showsMatchingLine) as? Bool ?? Self.defaultShowsMatchingLine
     }
 
     /// A stored font name with its surrounding space removed, or `nil` when none is stored or it is blank.
@@ -375,6 +403,23 @@ public final class AppPreferences {
     /// Whether Return in a list starts the next entry.
     public var continuesLists: Bool {
         didSet { defaults.set(continuesLists, forKey: Key.continuesLists) }
+    }
+
+    /// The order the palette lists the items it finds in.
+    ///
+    /// Only ``SearchOrder/bestMatch`` changes anything yet.
+    public var searchOrder: SearchOrder {
+        didSet { defaults.set(searchOrder.rawValue, forKey: Key.searchOrder) }
+    }
+
+    /// Where the palette looks for items.
+    public var searchScope: SearchScope {
+        didSet { defaults.set(searchScope.rawValue, forKey: Key.searchScope) }
+    }
+
+    /// Whether a result in the palette shows the line of its text that matched.
+    public var showsMatchingLine: Bool {
+        didSet { defaults.set(showsMatchingLine, forKey: Key.showsMatchingLine) }
     }
 
     /// The place a new main window of a Marfa opens on, from the person's choice.

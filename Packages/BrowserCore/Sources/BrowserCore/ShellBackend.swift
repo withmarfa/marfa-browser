@@ -317,8 +317,8 @@ public protocol ItemActions: AnyObject, Sendable {
     /// Deletes for good the items `plan` names, each only at its version, and nothing else. Only the server can do it,
     /// and nothing undoes it.
     func purge(_ plan: PurgePlan) async -> BatchResult
-    /// Makes a new item of `type` and returns its ID.
-    func createItem(type: String, tier: Tier) async throws -> String
+    /// Makes a new item of `type`, named `title` when one is given, and returns its ID.
+    func createItem(type: String, tier: Tier, title: String?) async throws -> String
     /// Adds a file as a new item and returns its ID.
     func addFile(_ file: URL) async throws -> String
 }
@@ -326,8 +326,8 @@ public protocol ItemActions: AnyObject, Sendable {
 /// Finds items by the words they hold.
 @MainActor
 public protocol ItemSearch: AnyObject, Sendable {
-    /// The best matches, best first, at most `limit`.
-    func search(_ text: String, limit: Int) async throws -> [FoundItem]
+    /// The best matches for `text`, best first, at most `limit`, in one tier or, with `nil`, in both.
+    func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem]
 }
 
 /// Gives a file to Quick Look, a drag and the Share menu.

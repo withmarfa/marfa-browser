@@ -36,13 +36,13 @@ public struct MenuName: Hashable, Sendable, RawRepresentable {
     public static let view = MenuName(rawValue: "view")
     public static let go = MenuName(rawValue: "go")
     public static let window = MenuName(rawValue: "window")
-    /// A command that is in no menu, such as one only the command list offers.
+    /// A command that is in no menu, such as one only the palette offers.
     public static let none = MenuName(rawValue: "none")
 }
 
 /// One command of the app: its identifier, its words, its default shortcut and its menu.
 ///
-/// The menus, the command list and the Shortcuts settings pane all read these. A command is a static value, not a case
+/// The menus, the palette and the Shortcuts settings pane all read these. A command is a static value, not a case
 /// of an enum, so a package adds its own in an extension and lists them in its own `commands` array. No package edits
 /// another's commands.
 public struct BrowserCommand: Hashable, Sendable, Identifiable {
@@ -50,7 +50,7 @@ public struct BrowserCommand: Hashable, Sendable, Identifiable {
     ///
     /// A person's changed shortcut is stored under it, so it never changes.
     public let id: String
-    /// The words shown in a menu and in the command list.
+    /// The words shown in a menu and in the palette.
     public let title: String
     public let defaultShortcut: CommandShortcut?
     public let menu: MenuName
@@ -68,8 +68,10 @@ extension BrowserCommand {
         id: "item.new", title: "New Item", defaultShortcut: CommandShortcut("n"), menu: .file)
     public static let find = BrowserCommand(
         id: "find", title: "Find", defaultShortcut: CommandShortcut("f"), menu: .edit)
-    public static let search = BrowserCommand(
-        id: "search", title: "Search Marfa", defaultShortcut: CommandShortcut("f", [.command, .shift]), menu: .go)
+    /// Opens the palette on items, or switches the open palette to items.
+    public static let searchItems = BrowserCommand(
+        id: "search.items", title: "Search Items", defaultShortcut: CommandShortcut("f", [.command, .option]),
+        menu: .go)
     public static let openInNewWindow = BrowserCommand(
         id: "item.open-in-new-window", title: "Open in New Window",
         defaultShortcut: CommandShortcut("o", [.command, .option]), menu: .file)
@@ -84,11 +86,11 @@ extension BrowserCommand {
     ///
     /// A package's own commands are in its own `commands` array.
     public static let foundation: [BrowserCommand] = [
-        .newItem, .find, .search, .openInNewWindow, .back, .forward, .settings,
+        .newItem, .find, .searchItems, .openInNewWindow, .back, .forward, .settings,
     ]
 }
 
-/// Every command of the app, gathered in one place for the menus, the command list and the Shortcuts pane.
+/// Every command of the app, gathered in one place for the menus, the palette and the Shortcuts pane.
 public struct CommandCatalog: Sendable {
     /// The commands in the order they were given, each identifier once.
     ///

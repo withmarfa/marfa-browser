@@ -11,8 +11,7 @@ struct ItemPage: Sendable {
     var completeness: Completeness = .complete
 }
 
-/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view, the server's bin and the
-/// results of a search.
+/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view and the server's bin.
 ///
 /// It knows only the pages it has read, and reads the next one when a view gets near the end of them, so what it
 /// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive.
@@ -23,8 +22,6 @@ final class PagedListing: ItemListing {
 
     /// Which changes in the copy read the pages again.
     enum Following: Sendable {
-        /// None: the pages are read once, as for a search.
-        case nothing
         /// The items, their links and the saved views, which a saved view lists from.
         case items
         /// What can change the Bin: a row it shows, an item that went to the Bin or left the copy, and a trash, delete
@@ -121,14 +118,12 @@ final class PagedListing: ItemListing {
 
     private func heard(_ update: CopyUpdate) {
         if connection != update.connection { connection = update.connection }
-        guard following != .nothing else { return }
         switch update.reread {
         case .everything:
             reread(keeping: items.count)
         case .parts(let parts):
             let rows = parts.rows
             switch following {
-            case .nothing: return
             case .items:
                 let changed =
                     !rows.items.isEmpty || !rows.removedItems.isEmpty || !rows.edges.isEmpty

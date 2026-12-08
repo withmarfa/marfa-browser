@@ -43,10 +43,7 @@ extension ShellModel {
     }
 
     /// Keeps the place shown, for Where You Left Off.
-    ///
-    /// A search is not kept: its words belong to the moment.
     func rememberPlace() {
-        if case .search = place { return }
         services.preferences.setLastPlace(place, in: instanceID)
     }
 }

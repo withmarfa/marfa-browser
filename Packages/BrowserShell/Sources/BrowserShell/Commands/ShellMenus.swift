@@ -27,7 +27,7 @@ extension FocusedValues {
 
 /// The menu bar's items for the shell's commands.
 ///
-/// Every command a toolbar button or the command list offers is here too, because a person may hide either. Each item
+/// Every command a toolbar button or the palette offers is here too, because a person may hide either. Each item
 /// reads its words and shortcut from the catalog, so the Shortcuts settings pane can change them later.
 public struct ShellCommands: Commands {
     private let catalog: CommandCatalog
@@ -108,8 +108,8 @@ public struct ShellCommands: Commands {
             item(.goFeed)
             item(.goBin)
             Divider()
-            item(.search)
-            item(.commandList)
+            item(.searchItems)
+            item(.searchCommands)
         }
     }
 

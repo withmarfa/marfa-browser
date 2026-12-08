@@ -36,7 +36,7 @@ struct ListHeaderRulesTests {
             #expect(ListHeaderRules.foldsToTitle(place, besideItem: true))
             #expect(!ListHeaderRules.foldsToTitle(place, besideItem: false))
         }
-        for place in [Place.bin, .home, .search("a")] {
+        for place in [Place.bin, .home, .yourMarfa(.overview)] {
             #expect(!ListHeaderRules.foldsToTitle(place, besideItem: true))
         }
     }

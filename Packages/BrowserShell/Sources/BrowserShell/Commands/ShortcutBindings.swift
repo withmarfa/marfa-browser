@@ -47,21 +47,6 @@ extension CommandShortcut {
         if modifiers.contains(.control) { result.insert(.control) }
         return result
     }
-
-    /// The shortcut as a person reads it, such as `⇧⌘F`.
-    var display: String {
-        var text = ""
-        if modifiers.contains(.control) { text += "⌃" }
-        if modifiers.contains(.option) { text += "⌥" }
-        if modifiers.contains(.shift) { text += "⇧" }
-        if modifiers.contains(.command) { text += "⌘" }
-        switch key {
-        case "\u{7F}": text += "⌫"
-        case "\r": text += "↩"
-        default: text += String(key).uppercased()
-        }
-        return text
-    }
 }
 
 extension View {
