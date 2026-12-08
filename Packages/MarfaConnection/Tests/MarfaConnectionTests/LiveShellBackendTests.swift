@@ -412,6 +412,11 @@ struct LiveOrganisingTests {
         let opened = try await backend.basis(of: trip)
         try await backend.renameCollection(trip, to: "Live Lisbon \(tag)", at: opened.version)
         #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
+        // A new item's Collections menu finds it among the collections, and a search of other types does not.
+        let collections = try await backend.search("Lisbon", types: ["core.collection"], limit: 100)
+        #expect(collections.contains { $0.row.id == trip })
+        #expect(collections.allSatisfy { $0.row.type == "core.collection" })
+        #expect(try await !backend.search("Lisbon", types: ["core.note"], limit: 100).contains { $0.row.id == trip })
         // A second rename from the sheet opened before the first is refused, and the newer name stays.
         let stale = await #expect(throws: (any Error).self) {
             try await backend.renameCollection(trip, to: "Live stale \(tag)", at: opened.version)

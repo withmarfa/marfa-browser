@@ -104,6 +104,13 @@ struct NewItemTests {
         #expect(rig.backend.made.isEmpty)
     }
 
+    @Test func quickAddOffersAddTextOnlyWhereAPageCanOpen() async throws {
+        let rig = await rig()
+        rig.model.showsPages = false
+        rig.model.showQuickAdd()
+        #expect(rig.model.quickAdd?.offersAddText == false)
+    }
+
     // MARK: Add and what it waits for
 
     @Test func addIsDimmedWithItsReasonAndCommandReturnGoesToWhatIsMissing() async throws {

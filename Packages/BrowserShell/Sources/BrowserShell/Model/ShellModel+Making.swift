@@ -38,7 +38,7 @@ extension ShellModel {
             unsaved: services.unsavedText,
             onAdded: { [weak self] made, draft, open in self?.added(made, from: draft, open: open) },
             onClose: { [weak self] in self?.closeQuickAdd(fading: true) },
-            onAddText: { [weak self] draft, names in self?.newItem(from: draft, names: names) })
+            onAddText: quickAddText)
     }
 
     /// What `@` offers before anything is typed: the collection shown and the item open.

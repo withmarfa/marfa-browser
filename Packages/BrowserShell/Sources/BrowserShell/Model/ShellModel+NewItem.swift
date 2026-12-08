@@ -40,6 +40,13 @@ extension ShellModel {
         show(draft: draft, start: NewItemDraft(type: draft.type, tier: draft.tier), names: names)
     }
 
+    /// What Quick Add's Add Text does: opens the page with what was typed, only where this model draws pages, and
+    /// `nil` elsewhere, so Quick Add offers no Add Text where no page can open.
+    var quickAddText: (@MainActor (NewItemDraft, [String: String]) -> Void)? {
+        guard showsPages else { return nil }
+        return { [weak self] draft, names in self?.newItem(from: draft, names: names) }
+    }
+
     private func show(draft: NewItemDraft, start: NewItemDraft, names: [String: String]) {
         let page = NewItemModel(
             draft: draft, start: start, names: names, typeName: typeNames.label(draft.type), maker: backend,

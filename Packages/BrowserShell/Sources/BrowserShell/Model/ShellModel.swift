@@ -105,6 +105,11 @@ public final class ShellModel {
     var quickAdd: QuickAddModel?
     /// Whether Quick Add fades as it goes: on Esc it does, and after Add it goes at once.
     var quickAddFadesOut = true
+    /// Whether this model draws pages, as a browser window’s does.
+    ///
+    /// A model with no window, such as one that hosts Quick Add in a panel over other apps, sets it to `false`, so
+    /// nothing it shows offers to open a new item’s page.
+    @ObservationIgnored var showsPages = true
     /// A new item's page, while it shows.
     var newItem: NewItemModel?
     /// Leaving a new item's page that holds words, while the person is asked whether to discard them.
