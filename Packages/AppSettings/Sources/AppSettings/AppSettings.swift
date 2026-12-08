@@ -48,8 +48,10 @@ enum SettingsPane: String, CaseIterable, Hashable {
 
 /// The settings window, opened with Command-comma.
 ///
-/// It holds the app's own settings, and Account, the one pane about the Marfa the app is signed in to. Its sidebar is the system's, with no button to hide it, and
-/// the window keeps one size for every pane, so a long pane scrolls. The window reopens on the pane last used.
+/// It holds the app's own settings, and Account, the one pane about the Marfa the app is signed in to. Its sidebar is
+/// the system's list, ``Metrics/sidebar`` wide, with no button to hide it and its icons in one quiet color. The window
+/// is ``Metrics/windowWidth`` by ``Metrics/windowHeight`` in all, with no title bar of its own: each pane's head carries
+/// its name. It keeps one size for every pane, so a long pane scrolls. The window reopens on the pane last used.
 public struct AppSettingsView: View {
     @Bindable private var preferences: AppPreferences
     private let shortcuts: ShortcutStore
@@ -84,14 +86,24 @@ public struct AppSettingsView: View {
                 } icon: {
                     Image(symbol: pane.symbol)
                 }
+                // The icons are quiet, as the design draws them, where the system would tint each in the accent.
+                .listItemTint(.monochrome)
             }
-            .navigationSplitViewColumnWidth(PartSize.sectionList)
+            .navigationSplitViewColumnWidth(min: Metrics.sidebar, ideal: Metrics.sidebar, max: Metrics.sidebar)
+            .background(SidebarWidth(width: Metrics.sidebar))
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
+                .environment(\.settingsPaneTitle, pane.title)
+                // The window is still named for its pane, for the Window menu and for assistive apps. The pane's
+                // head shows the name, so the window draws no title of its own.
                 .navigationTitle(pane.title)
+                .toolbar(removing: .title)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
-        .frame(width: Metrics.windowWidth, height: Metrics.windowHeight)
+        // The content reaches the window's top, and the system counts the title bar's height on top of the height
+        // given here, so the window is `windowHeight` in all.
+        .frame(width: Metrics.windowWidth, height: Metrics.windowHeight - Metrics.titleBar)
         .background(FixedWindow())
         .onChange(of: pane) { _, pane in preferences.settingsPane = pane.rawValue }
     }
@@ -108,7 +120,8 @@ public struct AppSettingsView: View {
     }
 }
 
-/// Dims the window's minimise and zoom buttons: the settings window has one size.
+/// Dims the window's minimise and zoom buttons, since the settings window has one size, and lets its content reach the
+/// window's top, so the window is as large as its content and no larger.
 private struct FixedWindow: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { Chrome() }
     func updateNSView(_ view: NSView, context: Context) {}
@@ -117,8 +130,60 @@ private struct FixedWindow: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             guard let window else { return }
             window.styleMask.remove([.miniaturizable, .resizable])
+            window.styleMask.insert(.fullSizeContentView)
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
             window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
             window.standardWindowButton(.zoomButton)?.isEnabled = false
+        }
+    }
+}
+
+/// Holds the system's sidebar to one width.
+///
+/// SwiftUI gives the split view the width as an ideal, which the system does not take for a sidebar that cannot be
+/// hidden, so the split view's own item is told. It sits behind the list of panes and finds the split view above it.
+private struct SidebarWidth: NSViewRepresentable {
+    let width: CGFloat
+
+    func makeNSView(context: Context) -> Finder { Finder(width: width) }
+
+    func updateNSView(_ view: Finder, context: Context) {}
+
+    final class Finder: NSView {
+        private let width: CGFloat
+        private var isSet = false
+
+        init(width: CGFloat) {
+            self.width = width
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            setWidth()
+        }
+
+        override func layout() {
+            super.layout()
+            setWidth()
+        }
+
+        /// Tells the split view's first item, the sidebar, its one width, once.
+        private func setWidth() {
+            guard !isSet else { return }
+            var view: NSView? = superview
+            while let current = view, !(current is NSSplitView) { view = current.superview }
+            guard let split = view as? NSSplitView else { return }
+            var responder: NSResponder? = split.nextResponder
+            while let current = responder, !(current is NSSplitViewController) { responder = current.nextResponder }
+            guard let item = (responder as? NSSplitViewController)?.splitViewItems.first else { return }
+            isSet = true
+            item.minimumThickness = width
+            item.maximumThickness = width
         }
     }
 }

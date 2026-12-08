@@ -192,6 +192,43 @@ struct NewItemTests {
         #expect(rig.backend.made.count == 1)
     }
 
+    /// The title's field says where its caret was as Add locks it, and the item's page puts the caret back there.
+    @Test func addingFromTheTitleHandsItsCaretToTheItemsPage() async throws {
+        let rig = await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        page.titleCaret = 1..<2
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        rig.backend.holdNextMake = gate
+        let adding = Task { await rig.model.addNewItem() }
+        try await reach { page.isAdding }
+        #expect(page.titleCaret == nil, "A caret from before this Add is not the one to hand on.")
+        // The field is locked now, and says where its caret was.
+        page.titleCaret = 3..<5
+
+        open.yield()
+        open.finish()
+        await adding.value
+
+        #expect(rig.model.navigation.openItemID == "made-1")
+        #expect(rig.model.titleCaretAfterAdd?.itemID == "made-1")
+        #expect(rig.model.titleCaretAfterAdd?.range == 3..<5)
+        // It is for the page that takes the new item's place, and no later one.
+        rig.model.go(to: .home)
+        #expect(rig.model.titleCaretAfterAdd == nil)
+    }
+
+    @Test func addingWithTheKeyboardElsewhereMovesNoCaret() async throws {
+        let rig = await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+
+        await rig.model.addNewItem()
+
+        #expect(rig.model.navigation.openItemID == "made-1")
+        #expect(rig.model.titleCaretAfterAdd == nil)
+    }
+
     @Test func nothingChangesFromTheStartOfAddUntilThePageGoes() async throws {
         let rig = await rig()
         let page = try await open(rig, type: "core.note")

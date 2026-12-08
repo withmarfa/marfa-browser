@@ -94,6 +94,14 @@ struct ItemHeadingChoiceTests {
     @Test func noLineSaysNothing() {
         #expect(ItemHeadingChoice().lineText() == nil)
         #expect(ItemHeadingChoice().lines().line == nil)
-        #expect(ItemHeadingChoice().lines().detail == nil)
+        #expect(ItemHeadingChoice().lines().link == nil)
+    }
+
+    @Test func theEditorIsGivenTheLineAndTheLinkAsWordsAndAnAddress() throws {
+        let url = try #require(URL(string: "https://www.carris.pt/en/tram-28/"))
+        let lines = ItemHeadingChoice(line: .saved(now), link: url).lines(titleCaret: 2..<5)
+        #expect(lines.line == ItemHeadingChoice(line: .saved(now)).lineText())
+        #expect(lines.link == ItemHeadingLines.Link(url: url, shown: "carris.pt/en/tram-28"))
+        #expect(lines.titleCaret == 2..<5)
     }
 }

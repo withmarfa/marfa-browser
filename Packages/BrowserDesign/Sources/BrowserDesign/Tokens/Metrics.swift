@@ -33,6 +33,8 @@ public enum Spacing {
     public static let pageMargin: CGFloat = step24
     /// Between the sections of a page in Your Marfa.
     public static let pageSection: CGFloat = step32
+    /// Between the sections of Home, which are larger than a page's in Your Marfa.
+    public static let homeSection: CGFloat = 40
 
     /// Between a title and the line under it, a quiet label and its value, and a link group's label and its rows.
     public static let tight: CGFloat = 2
@@ -232,7 +234,7 @@ public enum PartSize {
     /// The cards across a gallery.
     public static let galleryColumns = 5
     /// The cards in a section of Home, on one line.
-    public static let homeCards = 6
+    public static let homeCards = 5
     /// The favourites Home shows as tiles.
     public static let homeFavourites = 12
     /// The rows in a list on Home, such as the Feed's.

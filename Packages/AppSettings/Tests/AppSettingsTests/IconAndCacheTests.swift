@@ -6,7 +6,7 @@ import Testing
 @testable import AppSettings
 
 @MainActor
-private final class FakeDock: DockIconSurface {
+final class FakeDock: DockIconSurface {
     private(set) var shown: [NSImage?] = []
     var appearance = IconAppearance.light
     private var handlers: [@MainActor () -> Void] = []

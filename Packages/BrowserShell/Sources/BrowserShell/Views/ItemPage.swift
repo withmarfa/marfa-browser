@@ -17,7 +17,8 @@ struct ItemPage: View {
                     editing: PanelEditing(
                         backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
                         tagsChanged: { [model] in await model.refreshTags() }),
-                    webPictures: model.services.preferences.webPictures),
+                    webPictures: model.services.preferences.webPictures,
+                    titleCaret: model.titleCaretAfterAdd.flatMap { $0.itemID == watcher.itemID ? $0.range : nil }),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
                 tagPickerShown: $model.panelTagPickerShown)
         } else {

@@ -14,6 +14,8 @@ final class EditorCaret {
 struct EditorPageHandlers {
     /// The page reports the body, with the number of the showing it was typed into.
     var changed: @MainActor (_ markdown: String, _ generation: Int) -> Void = { _, _ in }
+    /// The person changed the title in the page's field.
+    var titleChanged: @MainActor (_ title: String) -> Void = { _ in }
     var hiddenText: @MainActor (_ text: String) -> Void = { _ in }
     var failed: @MainActor (_ message: String) -> Void = { _ in }
     var pageLost: @MainActor () -> Void = {}
@@ -29,6 +31,7 @@ struct EditorPageHandlers {
 public final class EditorPageController: NSObject, EditorPageDriving {
     let webView: EditorWebKitView
     let caret = EditorCaret()
+    let headingPlace = EditorHeadingPlace()
     var handlers = EditorPageHandlers()
 
     private let pageURL: URL
@@ -42,6 +45,17 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private var loadedOnce = false
     private var latest = ""
     private var settings: EditorTextSettings?
+    private var heading: EditorHeading?
+    /// The title the page shows, or will show once it is ready: as the session gave it, then as the person changed it.
+    private var title: String?
+    /// Where the title takes the keyboard once the page shows it.
+    private var titleCaret: Range<Int>?
+    /// Whether the page has drawn a title since it loaded.
+    private var titleIsShown = false
+    /// Whether the page has ever drawn a title, in this load or one before it.
+    private var hasShownATitle = false
+    /// When the page last failed to hand its text over, and why.
+    private var lastFailure: (reason: String, at: ContinuousClock.Instant, expression: String)?
     private var watchers: [Task<Void, Never>] = []
 
     /// Refusals of a flush that pass once the page is done composing or importing.
@@ -197,6 +211,77 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         call("setSettings(settings)", ["settings": settings.page])
     }
 
+    // MARK: The heading
+
+    /// Draws the heading as `heading` says, now and each time the page loads again.
+    func apply(_ heading: EditorHeading) {
+        guard heading != self.heading else { return }
+        self.heading = heading
+        if isReady { sendHeading() }
+        headingPlace.isDrawn = titleIsShown
+    }
+
+    private func sendHeading() {
+        guard let heading else { return }
+        call("setHeading(heading)", ["heading": heading.page])
+    }
+
+    public func setTitle(_ title: String) {
+        self.title = title
+        if isReady { pushTitle() }
+    }
+
+    /// Shows the title in place of whatever the field holds, and says once the page has drawn it.
+    private func pushTitle() {
+        guard let title else { return }
+        let caret = titleCaret
+        webView.callAsyncJavaScript(
+            "return window.editor.showTitle(title, null)", arguments: ["title": title], in: nil, in: .page
+        ) { [weak self] result in
+            guard let self, case .success = result else { return }
+            self.titleIsShown = true
+            self.hasShownATitle = true
+            self.headingPlace.isDrawn = self.heading != nil
+            if let caret, self.titleCaret == caret { self.focusTitle(caret) }
+        }
+    }
+
+    public func offerTitle(_ title: String, replacing expected: String) async -> TitleShown {
+        // A page that is not ready has no field the person could have typed in, and takes the title as it loads.
+        guard isReady, self.title != nil else {
+            setTitle(title)
+            return .shown
+        }
+        let answer = try? await webView.callAsyncJavaScript(
+            "return window.editor.showTitle(title, expected)", arguments: ["title": title, "expected": expected],
+            in: nil, contentWorld: .page)
+        switch answer as? String {
+        case "shown":
+            self.title = title
+            return .shown
+        case "typed": return .typed
+        case "composing": return .composing
+        default:
+            // The page did not take the title, as when its process ended under the call. It keeps the title the
+            // session holds, which it shows again as it loads, and the session offers this one again.
+            return .unanswered
+        }
+    }
+
+    /// Gives the title the keyboard once the page shows it, with the caret or the selection at `range` of its UTF-16
+    /// text, as when a new item's page becomes the item's page while the person is in its title.
+    func takeKeyboardInTitle(at range: Range<Int>) {
+        titleCaret = range
+        if headingPlace.isDrawn { focusTitle(range) }
+    }
+
+    private func focusTitle(_ range: Range<Int>) {
+        titleCaret = nil
+        guard takesInput else { return }
+        webView.window?.makeFirstResponder(webView)
+        call("focusTitle(from, to)", ["from": range.lowerBound, "to": range.upperBound])
+    }
+
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "ItemEditor", category: "ItemEditor")
 
     /// Lets the page's sheet show behind the text, so the text sits on the same ground as the heading above it.
@@ -271,6 +356,35 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     public func handOver() async -> PageHandOver {
         guard hasText else { return .nothing }
+        return await handOver("window.editor.flush(generation)") { ["generation": self.generation] }
+    }
+
+    public func handOverTitle() async -> PageHandOver {
+        // A page that has never shown a title, such as one still loading for the first time, has none the person
+        // could have changed. One that loads again after it ended may have held typing, so it is still asked.
+        guard title != nil, hasShownATitle else { return .nothing }
+        let handed = await handOver("window.editor.flushTitle()") { [:] }
+        if case .text(let text) = handed { title = text }
+        return handed
+    }
+
+    /// How long a failed hand-over stands for the page's other field.
+    private static let failureMemory: Duration = .seconds(1)
+
+    /// Asks the page for what `expression` hands over, again while the page says it is composing or importing.
+    private func handOver(_ expression: String, arguments: () -> [String: Any]) async -> PageHandOver {
+        // A page that just failed to answer for one field is not waited on again for the other.
+        if let lastFailure, lastFailure.expression != expression,
+            ContinuousClock.now - lastFailure.at < Self.failureMemory
+        {
+            return .failed(lastFailure.reason)
+        }
+        let handed = await ask(expression, arguments: arguments)
+        if case .failed(let reason) = handed { lastFailure = (reason, ContinuousClock.now, expression) }
+        return handed
+    }
+
+    private func ask(_ expression: String, arguments: () -> [String: Any]) async -> PageHandOver {
         let clock = ContinuousClock()
         let deadline = clock.now + flushLimit
         while clock.now < deadline {
@@ -281,10 +395,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             // The page's own error listener hears an exception thrown into a script the app runs only as "Script
             // error.", so the script answers it as a refusal instead.
             let script = """
-                try { return window.editor.flush(generation) }
+                try { return \(expression) }
                 catch (error) { return { commandError: 'exception', message: String(error) } }
                 """
-            switch await run(script, ["generation": generation], within: deadline - clock.now) {
+            switch await run(script, arguments(), within: deadline - clock.now) {
             case .value(let box):
                 if let text = box.value as? String { return .text(text) }
                 guard let refusal = box.value as? [String: Any] else { return .nothing }
@@ -389,10 +503,17 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             call("setItem(id)", ["id": itemID])
             // Before the text, so it is drawn as the person set it from the start.
             sendSettings()
+            sendHeading()
+            pushTitle()
             if hasText { pushText() }
         case .changed(let markdown, let messageGeneration):
             if messageGeneration == generation { latest = markdown }
             handlers.changed(markdown, messageGeneration)
+        case .titleChanged(let text):
+            title = text
+            handlers.titleChanged(text)
+        case .titleVisibility(let visible):
+            headingPlace.titleIsVisible = visible
         case .state(let state):
             caret.state = state
         case .openLink(let href):
@@ -411,10 +532,14 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         }
     }
 
-    fileprivate func processEnded() {
+    /// The page's process ended: the page loads again, and the person is told that typing may be lost.
+    func processEnded() {
         let hadText = hasText
         isReady = false
         loadedOnce = false
+        titleIsShown = false
+        headingPlace.isDrawn = false
+        headingPlace.titleIsVisible = true
         if hadText { handlers.pageLost() }
         loadPage()
     }

@@ -10,7 +10,7 @@ import Testing
 /// An account whose answers the test sets, and which records what it was asked.
 @MainActor
 @Observable
-private final class FakeAccount: AccountControl {
+final class FakeAccount: AccountControl {
     var account: AccountState? = AccountState(
         host: "mira.marfa.so", username: "mira", version: "0.0.133", reach: .reachable)
     var sizes = FileSizes(attachments: 640_000_000, opened: 1_200_000_000)

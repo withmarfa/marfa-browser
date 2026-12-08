@@ -3,6 +3,7 @@ import '@withmarfa/inkkit/style.css'
 import './style.css'
 import { openLink, postToHost } from './bridge'
 import { ItemEditor, guardedCommand, type EditorSettings, type FormatCommand } from './editor'
+import { ItemHeading, type Heading, type TitleShown } from './heading'
 
 declare global {
   interface Window {
@@ -21,12 +22,18 @@ declare global {
       setItem(id: string): void
       linksChanged(): void
       setSettings(settings: EditorSettings): void
+      setHeading(heading: Heading): void
+      showTitle(text: string, expected: string | null): TitleShown
+      flushTitle(): string | null | { commandError: string; message: string }
+      focusTitle(from: number, to: number): void
     }
   }
 }
 
 const root = document.getElementById('editor')
 if (!root) throw new Error('editor root missing')
+const headingRoot = document.getElementById('heading')
+if (!headingRoot) throw new Error('heading missing')
 
 const editor = await ItemEditor.mount(root, {
   changed(markdown, generation) {
@@ -40,6 +47,8 @@ const editor = await ItemEditor.mount(root, {
     postToHost({ type: 'copy', text })
   },
 })
+
+const heading = new ItemHeading(headingRoot, () => editor.focus())
 
 window.editor = {
   load: (markdown, generation, editable) => editor.load(markdown, generation, editable),
@@ -58,7 +67,14 @@ window.editor = {
   redo: (expected) => guardedCommand(() => editor.redo(expected)),
   setItem: (id) => editor.setItem(id),
   linksChanged: () => editor.linksChanged(),
-  setSettings: (settings) => editor.setSettings(settings),
+  setSettings: (settings) => {
+    editor.setSettings(settings)
+    heading.setPageWidth(settings.pageWidth)
+  },
+  setHeading: (shown) => heading.set(shown),
+  showTitle: (text, expected) => heading.show(text, expected),
+  flushTitle: () => heading.flush(),
+  focusTitle: (from, to) => heading.focus(from, to),
 }
 
 postToHost({ type: 'ready' })

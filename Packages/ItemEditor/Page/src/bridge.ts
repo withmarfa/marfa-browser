@@ -14,6 +14,11 @@ export type EditorMessage =
   | { type: 'openLink'; href: string }
   | ({ type: 'openItemLink'; item: string } & LinkRef)
   | { type: 'copy'; text: string }
+  /** The person changed the title. `text` is the whole title, byte for byte as the item holds it apart from what they
+   *  changed. */
+  | { type: 'titleChanged'; text: string }
+  /** The title scrolled out of the page's view, or back into it. */
+  | { type: 'titleVisibility'; visible: boolean }
 
 /** The authored spelling identifies the binding; decoded parts serve navigation and display. Forward `raw` unchanged
  *  through opening and resolution: Marfa binds each spelling separately, including an alias that repeats the name and

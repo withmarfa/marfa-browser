@@ -20,7 +20,9 @@
     },
     "openLink": { "href": "https://example.com" },
     "openItemLink": { "item": "x", "raw": "[[x]]", "target": "x" },
-    "copy": { "text": "x" }
+    "copy": { "text": "x" },
+    "titleChanged": { "text": "x" },
+    "titleVisibility": { "visible": true }
   },
   "items": {
     "suggest": { "query": "x", "item": "x" },
@@ -40,6 +42,10 @@
     "redo",
     "setItem",
     "linksChanged",
-    "setSettings"
+    "setSettings",
+    "setHeading",
+    "showTitle",
+    "flushTitle",
+    "focusTitle"
   ]
 }

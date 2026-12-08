@@ -1,10 +1,25 @@
+import AppKit
 import BrowserDesign
 import SwiftUI
 
 /// The settings window's own sizes.
 enum Metrics {
+    /// The whole window, its sidebar and the pane's head included.
     static let windowWidth: CGFloat = 780
     static let windowHeight: CGFloat = 700
+    /// The list of panes.
+    static let sidebar: CGFloat = 190
+    /// A pane's head, which carries its name, and the room the window's own buttons take beside the list.
+    static let head: CGFloat = 52
+    /// A pane's foot, when it has one.
+    static let foot: CGFloat = 48
+    /// What the system adds above a titled window's content, which the settings window's content reaches under.
+    ///
+    /// The system counts it on top of the height the content asks for, so the content asks for that much less.
+    @MainActor static let titleBar: CGFloat = {
+        let content = NSRect(x: 0, y: 0, width: 100, height: 100)
+        return NSWindow.frameRect(forContentRect: content, styleMask: [.titled]).height - content.height
+    }()
     /// A choice of the app's icon, drawn at the size of a small icon in the Dock.
     static let iconTile: CGFloat = 32
     /// A colour scheme's tile.
@@ -14,23 +29,80 @@ enum Metrics {
     static let swatchMark: CGFloat = 6
 }
 
-/// A pane of the settings window: its groups on the window's ground, which scroll when they are longer than the window.
+/// A pane of the settings window: its head, its groups, and a foot when it has one.
 ///
-/// The first group starts ``Spacing/step16`` under the bar. The window never changes size between panes.
-struct SettingsPage<Content: View>: View {
-    @ViewBuilder let content: () -> Content
+/// The head is ``Metrics/head`` high from the window's top, with the pane's name in Title 3 where a row's words start
+/// and what the pane puts at its trailing end, such as Shortcuts' search field. The groups scroll under the head when
+/// they are longer than the window, which never changes size between panes. The foot stays under them, past a
+/// hairline, for a command on the whole pane, such as Restore Defaults.
+struct SettingsPage<Content: View, Accessory: View, Foot: View>: View {
+    @Environment(\.settingsPaneTitle) private var title
+    private let hasFoot: Bool
+    private let accessory: Accessory
+    private let foot: Foot
+    private let content: Content
+
+    /// - Parameters:
+    ///   - accessory: What the head holds at its trailing end.
+    ///   - foot: What the foot holds, from its leading end.
+    ///   - content: The pane's groups.
+    init(
+        @ViewBuilder accessory: () -> Accessory, @ViewBuilder foot: () -> Foot, @ViewBuilder content: () -> Content
+    ) {
+        hasFoot = Foot.self != EmptyView.self
+        self.accessory = accessory()
+        self.foot = foot()
+        self.content = content()
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.step24) {
-                content()
+        VStack(spacing: 0) {
+            HStack(spacing: Spacing.step8) {
+                Text(title)
+                    .textStyle(.title3)
+                    .foregroundStyle(DesignColor.text)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Spacing.step8)
+                accessory
             }
-            .padding(.horizontal, Spacing.pageMargin)
-            .padding(.top, Spacing.step16)
-            .padding(.bottom, Spacing.step24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, Spacing.pageMargin + Spacing.textEdge)
+            .padding(.trailing, Spacing.pageMargin)
+            .frame(height: Metrics.head)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.step24) {
+                    content
+                }
+                .padding(.horizontal, Spacing.pageMargin)
+                .padding(.bottom, Spacing.step24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if hasFoot {
+                Rectangle().fill(DesignColor.line).frame(height: Spacing.hairline)
+                HStack(spacing: Spacing.step8) {
+                    foot
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, Spacing.pageMargin + Spacing.textEdge)
+                .padding(.trailing, Spacing.pageMargin)
+                .frame(height: Metrics.foot)
+            }
         }
+        // The head starts at the window's top, beside the window's own buttons over the list of panes.
+        .ignoresSafeArea(.container, edges: .top)
     }
+}
+
+extension SettingsPage where Accessory == EmptyView, Foot == EmptyView {
+    /// A pane with only its name in its head, and no foot.
+    init(@ViewBuilder content: () -> Content) {
+        self.init(accessory: { EmptyView() }, foot: { EmptyView() }, content: content)
+    }
+}
+
+extension EnvironmentValues {
+    /// The name of the pane shown, which its head carries.
+    @Entry var settingsPaneTitle = ""
 }
 
 /// A heading, a group of rows with a hairline between them (``SurfaceGroup``), and at most one quiet line under the

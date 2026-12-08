@@ -5,7 +5,8 @@ import SwiftUI
 /// It is 44 high, with its controls 6 in from each end and 2 apart. Put ``BarButton``, ``BarWordButton`` and
 /// ``BarValue`` in it, with a ``BarGap`` between groups. A bar that can fold ends in a hairline and the control
 /// that folds it to its one control that matters, 32 high. Show a bar only when there is something to control, and
-/// place it with `bottomBar(_:)`, which keeps 16 clear at each side of the page.
+/// place it with `bottomBar(_:)`, which keeps 16 clear at each side of the page and tucks a folded bar into the page's
+/// bottom trailing corner, out of the way of what is read.
 ///
 /// A bar that would not fit gives up its last group to a ``BarMore`` menu, then the next. Give the bar those
 /// narrower forms in `narrow`, each a ``BarForm`` holding a complete set of controls that ends in `BarMore`, the
@@ -63,6 +64,8 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
                 }
             }
         }
+        .motion(value: isFolded?.wrappedValue ?? false)
+        .layoutValue(key: BarIsFoldedKey.self, value: isFolded?.wrappedValue ?? false)
     }
 
     private func controls(_ controls: some View) -> some View {
@@ -167,18 +170,62 @@ public struct BarMore<Content: View>: View {
 }
 
 extension View {
-    /// Floats a bottom bar low on this page, in the middle, with 16 clear at each side.
+    /// Floats a bottom bar low on this page: in the middle with 16 clear at each side, or, once it is folded, tucked
+    /// into the page's bottom trailing corner, 16 in, clear of a floating panel.
     public func bottomBar(@ViewBuilder _ bar: () -> some View) -> some View {
-        overlay(alignment: .bottom) {
-            bar()
-                .padding(.horizontal, Spacing.step16)
-                .padding(.bottom, PartSize.bottomBarLift)
+        modifier(BottomBarPlacement(bar: bar()))
+    }
+}
+
+private struct BottomBarPlacement<Bar: View>: ViewModifier {
+    @Environment(\.floatingPanelRoom) private var panelRoom
+    let bar: Bar
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            BottomBarPlace(trailingRoom: panelRoom) { bar }
+        }
+    }
+}
+
+/// Whether a bottom bar is folded, which its place on the page reads.
+struct BarIsFoldedKey: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// Where a bottom bar sits on its page.
+///
+/// A bar says it is folded through ``BarIsFoldedKey``, so it is in its place from the first frame.
+struct BottomBarPlace: Layout {
+    /// The room a floating panel takes at the page's trailing side.
+    var trailingRoom: CGFloat = 0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            if subview[BarIsFoldedKey.self] {
+                subview.place(
+                    at: CGPoint(
+                        x: bounds.maxX - Spacing.step16 - trailingRoom, y: bounds.maxY - Spacing.step16),
+                    anchor: .bottomTrailing, proposal: .unspecified)
+            } else {
+                let room = ProposedViewSize(width: max(0, bounds.width - 2 * Spacing.step16), height: nil)
+                subview.place(
+                    at: CGPoint(x: bounds.midX, y: bounds.maxY - PartSize.bottomBarLift), anchor: .bottom,
+                    proposal: room)
+            }
         }
     }
 }
 
 extension EnvironmentValues {
     @Entry var barIsFolded = false
+    /// The room a floating panel takes at the trailing side of the page under it, which a folded bottom bar keeps
+    /// clear of.
+    @Entry var floatingPanelRoom: CGFloat = 0
 }
 
 /// What a button in the bottom bar is for, which sets how it is drawn.

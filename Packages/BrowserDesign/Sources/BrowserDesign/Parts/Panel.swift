@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The floating panel: 300 wide, it says where the item is, then shows the item's facts and sections.
 ///
-/// It floats over the page, 8 in from the sheet's edges: place it with `floatingPanel(_:)`. Its body is 16 in with its
+/// It floats over the page, 8 in from the sheet's edges: place it with `floatingPanel(isShown:_:)`. Its body is 16 in with its
 /// parts 16 apart, and scrolls when it is taller than the window. Put what says where the item is first
 /// (``PanelPlace``), then the item's facts, then a ``PanelSection`` for each of the rest. It is solid or Liquid
 /// Glass, as the `interfaceStyle` environment value says.
@@ -65,19 +65,24 @@ struct PanelBody<Content: View>: View {
 extension View {
     /// Floats a panel over this page, at its trailing side: 8 in from the page's side and foot, and from its top just
     /// under an item's bar.
-    public func floatingPanel(@ViewBuilder _ panel: () -> some View) -> some View {
-        overlay(alignment: .topTrailing) {
-            panel()
-                .padding([.trailing, .bottom], Spacing.step8)
-                .padding(.top, PartSize.bar + Spacing.step4)
-        }
+    ///
+    /// - Parameters:
+    ///   - isShown: Whether `panel` draws a panel now. A folded bottom bar on the page then sits clear of it.
+    ///   - panel: The panel, or nothing while it is hidden.
+    public func floatingPanel(isShown: Bool, @ViewBuilder _ panel: () -> some View) -> some View {
+        environment(\.floatingPanelRoom, isShown ? PartSize.panel + Spacing.step8 : 0)
+            .overlay(alignment: .topTrailing) {
+                panel()
+                    .padding([.trailing, .bottom], Spacing.step8)
+                    .padding(.top, PartSize.bar + Spacing.step4)
+            }
     }
 
     /// Shows the panel fixed beside this page, in the system's own inspector, 300 wide.
     ///
     /// The system draws the inspector's animation, and the window's toolbar button and the Mac's Show Inspector
     /// command can drive `isPresented`. The panel draws its own ground, ``DesignColor/panel`` for every window tint,
-    /// with a hairline at its leading edge. Use `floatingPanel(_:)` with ``Panel`` for the panel
+    /// with a hairline at its leading edge. Use `floatingPanel(isShown:_:)` with ``Panel`` for the panel
     /// that floats.
     ///
     /// - Parameters:

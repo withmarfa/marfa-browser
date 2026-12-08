@@ -16,6 +16,8 @@ struct ItemPageContext {
     let editing: PanelEditing
     /// Whether a saved web page loads its pictures from websites.
     let webPictures: WebPictureLoading
+    /// Where the item's title takes the keyboard as its page first shows, for an item just added from its title.
+    var titleCaret: Range<Int>?
 }
 
 /// The open item: its bar, its page and its panel.
@@ -36,6 +38,8 @@ struct ItemPageView: View {
     @State private var favourite = FavouriteToggle()
     /// The item whose editor this page has shown.
     @State private var editorOpenFor: String?
+    /// The item's title while its page has scrolled its heading out of view, which the bar then shows.
+    @State private var scrolledTitle: String?
 
     var body: some View {
         let status = watcher.status
@@ -48,6 +52,7 @@ struct ItemPageView: View {
             page(status)
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .readsScrolledItemTitle(into: $scrolledTitle)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
         // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
         .onChange(of: watcher.itemID) { [edits = context.editing.properties] in Task { await edits.leave() } }
@@ -83,7 +88,9 @@ struct ItemPageView: View {
         let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
         let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
         return ItemBar(
-            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), archived: row.state == .archived,
+            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name),
+            // A file's bar names the file already.
+            scrolledTitle: holdsFile ? nil : scrolledTitle, archived: row.state == .archived,
             isFavourite: isFavourite ?? false,
             panelIsShown: panelShown, onFavourite: isFavourite == nil ? nil : toggleStar,
             onPanel: togglePanel,
@@ -171,7 +178,8 @@ struct ItemPageView: View {
                     // One editor for both states, so an item moved to the Bin while open keeps its editor and the
                     // text typed into it.
                     if Self.showsEditor(for: itemID, inBin: inBin, editorOpenFor: editorOpenFor) {
-                        context.panes.editor(itemID, heading(for: row).lines()).id(itemID)
+                        context.panes.editor(itemID, heading(for: row).lines(titleCaret: context.titleCaret))
+                            .id(itemID)
                             .onAppear { editorOpenFor = itemID }
                     }
                 }
@@ -236,7 +244,7 @@ private struct PanelPlacement<PanelContent: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .floatingPanel {
+            .floatingPanel(isShown: isShown && !isFixed) {
                 ZStack {
                     if isShown, !isFixed {
                         Panel { panel }.transition(.motion(from: .trailing))
