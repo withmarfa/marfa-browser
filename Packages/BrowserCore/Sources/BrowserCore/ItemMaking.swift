@@ -56,6 +56,11 @@ public struct NewItemForm: Hashable, Sendable {
     /// The fields an item of the type must hold, besides its title and text.
     public var required: [NewItemField] { fields.filter(\.required) }
 
+    /// Whether a title is all an item of the type needs: it has a title field and requires nothing else.
+    public var needsOnlyTitle: Bool {
+        titleField != nil && required.isEmpty && unsettable.isEmpty && !bodyRequired
+    }
+
     /// The field named `name`, or `nil` where the type has none the app can set.
     public func field(_ name: String) -> NewItemField? {
         fields.first { $0.name == name }

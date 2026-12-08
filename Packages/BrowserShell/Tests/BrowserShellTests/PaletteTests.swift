@@ -245,7 +245,7 @@ struct PaletteSearchTests {
         #expect(!rig.model.palette.foundNothing)
         rig.model.runChosenPaletteEntry()
         #expect(rig.model.palette.isShown)
-        #expect(rig.backend.created.isEmpty)
+        #expect(rig.backend.made.isEmpty)
 
         rig.backend.releaseSearches()
         await waitUntil { rig.model.palette.foundWords == "azulejo w" }
@@ -362,10 +362,56 @@ struct PaletteSearchTests {
         await waitUntil { rig.model.palette.foundNothing }
         rig.model.runChosenPaletteEntry()
         #expect(!rig.model.palette.isShown)
-        await waitUntil { !rig.backend.created.isEmpty && rig.hub.openItemID != nil }
-        #expect(rig.backend.created == ["core.note"])
-        #expect(rig.backend.createdTitles == ["azulejo workshop booking"])
+        await waitUntil { !rig.backend.made.isEmpty && rig.hub.openItemID != nil }
+        #expect(rig.backend.made == [NewItemDraft(type: "core.note", title: "azulejo workshop booking")])
         #expect(rig.hub.openItemID == "made-1")
+    }
+
+    @Test func returnWithNothingFoundOnATypesPageMakesThatTypeWhenATitleIsAllItNeeds() async {
+        let rig = Rig(place: .type("app.trip"))
+        rig.backend.typeList.append(TypeEntry(id: "app.trip", label: "Trip", plural: "Trips"))
+        rig.backend.forms["app.trip"] = NewItemForm(type: "app.trip")
+        await rig.model.loadCatalog()
+        rig.model.sync()
+        rig.backend.searchHits["porto weekend"] = []
+        rig.model.openPalette(.items)
+        await waitUntil { rig.model.paletteNewType == "app.trip" }
+        #expect(rig.model.newItemTypeName == "Trip")
+        rig.model.palette.type("porto weekend")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.model.runChosenPaletteEntry()
+        await waitUntil { !rig.backend.made.isEmpty }
+        #expect(rig.backend.made == [NewItemDraft(type: "app.trip", title: "porto weekend")])
+    }
+
+    @Test func returnWithNothingFoundOnATypesPageMakesANoteWhenTheTypeNeedsMoreThanATitle() async {
+        let rig = Rig(place: .type("app.plant"))
+        rig.backend.typeList.append(TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"))
+        rig.backend.forms["app.plant"] = NewItemForm(
+            type: "app.plant", fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
+        await rig.model.loadCatalog()
+        rig.model.sync()
+        rig.backend.searchHits["fern"] = []
+        rig.model.openPalette(.items)
+        rig.model.palette.type("fern")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.model.runChosenPaletteEntry()
+        await waitUntil { !rig.backend.made.isEmpty }
+        #expect(rig.backend.made == [NewItemDraft(type: "core.note", title: "fern")])
+        #expect(rig.model.newItemTypeName == "Note")
+    }
+
+    @Test func aMakeThatFailsFromThePaletteSaysWhy() async {
+        let rig = Rig()
+        rig.backend.makeError = NewItemProblem.needsTitle
+        rig.backend.searchHits["kiln"] = []
+        rig.model.openPalette(.items)
+        rig.model.palette.type("kiln")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.model.runChosenPaletteEntry()
+        await waitUntil { rig.model.notice != nil }
+        #expect(rig.model.notice?.text == "Title is required")
+        #expect(rig.hub.openItemID == nil)
     }
 
     @Test func returnOpensTheChosenResultAndCloses() async {

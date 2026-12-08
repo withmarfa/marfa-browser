@@ -148,9 +148,6 @@ final class FakeBackend: ShellBackend {
     /// While set, each search waits until ``releaseSearches()``.
     var holdsSearches = false
     private var waitingSearches: [CheckedContinuation<Void, Never>] = []
-    var created: [String] = []
-    /// The title each new item was made with.
-    var createdTitles: [String?] = []
     /// What each type asks of a new item, by type; a type not named asks for nothing.
     var forms: [String: NewItemForm] = [:]
     var formError: (any Error)?

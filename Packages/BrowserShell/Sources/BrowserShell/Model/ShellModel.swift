@@ -99,6 +99,8 @@ public final class ShellModel {
     var panelTagPickerShown = false
     /// The item the Change Type sheet is open for, if it is.
     var changeTypeTarget: ChangeTypeTarget?
+    /// The type the palette's Return with nothing found makes, as its offer names it.
+    var paletteNewType = MarfaTypes.note
     /// Quick Add, while it shows.
     var quickAdd: QuickAddModel?
     /// Whether Quick Add fades as it goes: on Esc it does, and after Add it goes at once.

@@ -33,6 +33,17 @@ struct NewItemDraftTests {
         #expect(empty.problems(in: titled) == [.needsTitle])
     }
 
+    @Test func aTypeNeedsOnlyATitleWhenItHasATitleFieldAndRequiresNothingElse() {
+        #expect(note.needsOnlyTitle)
+        #expect(!plant.needsOnlyTitle)
+        #expect(!NewItemForm(type: "app.log", titleField: nil).needsOnlyTitle)
+        #expect(!NewItemForm(type: "app.memo", bodyRequired: true).needsOnlyTitle)
+        #expect(!NewItemForm(type: "app.list", unsettable: ["Rows"]).needsOnlyTitle)
+        var titled = note
+        titled.titleRequired = true
+        #expect(titled.needsOnlyTitle)
+    }
+
     @Test func aValueThatIsNotOfItsFieldsKindIsNamed() {
         let draft = NewItemDraft(
             type: "app.plant", properties: ["species": .text("Fern"), "height": .text("tall")])
