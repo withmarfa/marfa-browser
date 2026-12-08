@@ -588,12 +588,39 @@ struct SigningInTests {
         let connection = browserConnection(calls, keychain: keychain)
         await connection.open()
 
-        await connection.signIn { _ in try keychain.signIn(to: Self.loopback, service: Self.service) }
+        let result = await connection.signIn { _ in try keychain.signIn(to: Self.loopback, service: Self.service) }
 
+        #expect(result == .opened)
         guard case .open = connection.state else {
             Issue.record("The connection is \(connection.state), not open.")
             return
         }
+        await connection.close()
+    }
+
+    @Test func aSignInWhileOneIsUnderWayDoesNothing() async throws {
+        let keychain = MemoryKeychain()
+        let connection = browserConnection(Calls(), keychain: keychain)
+        await connection.open()
+        let (entered, enter) = AsyncStream.makeStream(of: Void.self)
+        let (release, letGo) = AsyncStream.makeStream(of: Void.self)
+
+        let first = Task {
+            await connection.signIn { _ in
+                enter.yield()
+                for await _ in release { break }
+                return try keychain.signIn(to: Self.loopback, service: Self.service)
+            }
+        }
+        for await _ in entered { break }
+        let second = await connection.signIn { _ in
+            Issue.record("A second sign-in reached the browser.")
+            throw SignInError.canceled
+        }
+        letGo.yield()
+
+        #expect(second == .busy)
+        #expect(await first.value == .opened)
         await connection.close()
     }
 
@@ -817,8 +844,35 @@ struct SigningInTests {
         let connection = browserConnection(Calls(), keychain: MemoryKeychain())
         await connection.open()
 
-        await connection.signIn { _ in throw SignInError.canceled }
+        let result = await connection.signIn { _ in throw SignInError.canceled }
 
+        #expect(result == .canceled)
+        guard case .needsSignIn = connection.state else {
+            Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
+            return
+        }
+    }
+
+    @Test func aCanceledSignInTaskAsksAgain() async throws {
+        let connection = browserConnection(Calls(), keychain: MemoryKeychain())
+        await connection.open()
+
+        let result = await connection.signIn { _ in throw CancellationError() }
+
+        #expect(result == .canceled)
+        guard case .needsSignIn = connection.state else {
+            Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
+            return
+        }
+    }
+
+    @Test func aSignInTheOwnerDoesNotAllowAsksAgainAndSaysSo() async throws {
+        let connection = browserConnection(Calls(), keychain: MemoryKeychain())
+        await connection.open()
+
+        let result = await connection.signIn { _ in throw SignInError.denied }
+
+        #expect(result == .denied)
         guard case .needsSignIn = connection.state else {
             Issue.record("The connection is \(connection.state), not waiting for a sign-in.")
             return
@@ -828,14 +882,16 @@ struct SigningInTests {
     @Test func aSignInTheServerRefusesFailsWithItsReason() async throws {
         let connection = browserConnection(Calls(), keychain: MemoryKeychain())
         await connection.open()
+        let refusal = SignInError.refused(code: "invalid_client", message: "No such client")
 
-        await connection.signIn { _ in throw SignInError.denied }
+        let result = await connection.signIn { _ in throw refusal }
 
         guard case .failed(let reason) = connection.state else {
             Issue.record("The connection is \(connection.state), not failed.")
             return
         }
-        #expect(reason == SignInError.denied.description)
+        #expect(reason == refusal.description)
+        #expect(result == .failed(reason))
     }
 
     @Test func aSignInThatIsGoneByOpeningAsksForOne() async throws {
