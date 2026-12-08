@@ -5,45 +5,77 @@ extension EnvironmentValues {
     @Entry public var deskWidth: CGFloat?
 }
 
-/// The window's ground: a tinted desk that holds one or more sheets, 8 in from its sides and foot.
+extension EnvironmentValues {
+    /// Whether the sheets fill the window with no desk round them, as they do under the system's toolbar.
+    @Entry var sheetsFillWindow = false
+}
+
+/// The window's ground: a tinted desk that holds the window's bar and one or more sheets, 8 in from its sides and foot.
 ///
 /// The desk's color is the window tint in the environment. In a window, the desk also sets the window's own
-/// background, so the bar above the sheets is the same color, and it turns the bar's words white on a deep tint.
-/// Put a ``PageSheet`` in it for each page: the list folded to a column, and the page itself.
-public struct Desk<Content: View>: View {
+/// background, and with the Standard bar (``WindowBar/standard``) it takes the window's top, where the bar sits. With
+/// the Native bar the desk goes: the sheets fill the window under the system's toolbar, which has no band of its own,
+/// with a hairline between two of them. Put a ``PageSheet`` in it for each page: the list folded to a column, and the
+/// page itself.
+public struct Desk<Bar: View, Content: View>: View {
     @Environment(\.windowTint) private var windowTint
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
-    @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.windowBar) private var windowBar
     @State private var width: CGFloat?
+    private let bar: Bar
     private let content: Content
 
-    public init(@ViewBuilder content: () -> Content) {
+    /// Creates a desk with a bar.
+    ///
+    /// - Parameters:
+    ///   - bar: The window's bar, which shows with the Standard bar only.
+    ///   - content: The sheets.
+    public init(@ViewBuilder bar: () -> Bar, @ViewBuilder content: () -> Content) {
+        self.bar = bar()
         self.content = content()
     }
 
     public var body: some View {
-        let toolbar = ToolbarGround.resolve(
-            tint: windowTint, colorScheme: colorScheme,
-            reduceTransparency: reduceTransparencyOverride ?? systemReduceTransparency)
-        HStack(spacing: Spacing.sheetInset) {
+        switch windowBar {
+        case .standard:
+            VStack(spacing: 0) {
+                bar
+                sheets(spacing: Spacing.sheetInset)
+                    .padding([.horizontal, .bottom], Spacing.sheetInset)
+            }
+            .ignoresSafeArea(.container, edges: .top)
+            .background(windowTint.deskColor)
+            .containerBackground(windowTint.deskColor, for: .window)
+        case .native:
+            sheets(spacing: Spacing.hairline)
+                .background(DesignColor.line)
+                .environment(\.sheetsFillWindow, true)
+                .containerBackground(DesignColor.sheet, for: .window)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        }
+    }
+
+    private func sheets(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             content
         }
-        .padding([.horizontal, .bottom], Spacing.sheetInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
         .environment(\.deskWidth, width)
-        .background(windowTint.deskColor)
-        .containerBackground(windowTint.deskColor, for: .window)
-        .toolbarBackground(windowTint.deskColor, for: .windowToolbar)
-        // A bar takes a color scheme of its own only while its background shows.
-        .toolbarBackgroundVisibility(toolbar.visibility, for: .windowToolbar)
-        .toolbarColorScheme(toolbar.colorScheme, for: .windowToolbar)
+    }
+}
+
+extension Desk where Bar == EmptyView {
+    /// Creates a desk with no bar, such as a sample of one.
+    public init(@ViewBuilder content: () -> Content) {
+        self.init(bar: { EmptyView() }, content: content)
     }
 }
 
 /// A page on the desk: a sheet with a hairline edge and no shadow, which is never tinted.
+///
+/// Under the system's toolbar, where the desk goes, the sheet fills its part of the window with no edge of its own.
 public struct PageSheet<Content: View>: View {
+    @Environment(\.sheetsFillWindow) private var fillsWindow
     private let width: CGFloat?
     private let content: Content
 
@@ -59,17 +91,23 @@ public struct PageSheet<Content: View>: View {
     }
 
     public var body: some View {
-        content
+        let sheet =
+            content
             .frame(minWidth: width, maxWidth: width ?? .infinity, maxHeight: .infinity)
             .background(DesignColor.sheet)
-            .clipShape(.rect(cornerRadius: Radius.sheet))
-            .overlay {
-                // The hairline sits just outside the sheet, so its curve is drawn one line further out.
-                RoundedRectangle(cornerRadius: Radius.sheet + Spacing.hairline)
-                    .inset(by: -Spacing.hairline)
-                    .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
-                    .allowsHitTesting(false)
-            }
+        if fillsWindow {
+            sheet
+        } else {
+            sheet
+                .clipShape(.rect(cornerRadius: Radius.sheet))
+                .overlay {
+                    // The hairline sits just outside the sheet, so its curve is drawn one line further out.
+                    RoundedRectangle(cornerRadius: Radius.sheet + Spacing.hairline)
+                        .inset(by: -Spacing.hairline)
+                        .strokeBorder(DesignColor.line, lineWidth: Spacing.hairline)
+                        .allowsHitTesting(false)
+                }
+        }
     }
 }
 

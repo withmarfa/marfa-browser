@@ -151,26 +151,6 @@ public enum FloatingGround: Sendable, Equatable {
     }
 }
 
-/// How the window's toolbar is drawn over the desk.
-public struct ToolbarGround: Sendable, Equatable {
-    /// Whether the toolbar's own background shows.
-    public var visibility: Visibility
-    /// The scheme for the toolbar's words, or `nil` for the window's.
-    public var colorScheme: ColorScheme?
-
-    /// The toolbar for a tint.
-    ///
-    /// The toolbar keeps the tint. A deep tint shows its background so that the words can turn white. With Reduce
-    /// Transparency the background is shown and opaque, so the glass of the toolbar and the scroll edge effect
-    /// lie on the desk's color and not on the page. Increase Contrast changes nothing here: the system's own
-    /// edges apply, and the design's colors have values of their own for it.
-    public static func resolve(tint: WindowTint, colorScheme: ColorScheme, reduceTransparency: Bool) -> ToolbarGround {
-        let barScheme = tint.barColorScheme(in: colorScheme)
-        return ToolbarGround(
-            visibility: barScheme != nil || reduceTransparency ? .visible : .automatic, colorScheme: barScheme)
-    }
-}
-
 extension View {
     /// Draws this view on one of the design's floating surfaces: solid with a shadow, or Liquid Glass, as
     /// the `interfaceStyle` environment value says.

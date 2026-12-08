@@ -36,6 +36,7 @@ import Testing
             ("Waveform", AnyView(WaveformGallery())), ("HomeParts", AnyView(HomePartsGallery())),
             ("SurfaceGroup", AnyView(SurfaceGroupGallery())), ("FloatingNotice", AnyView(FloatingNoticeGallery())),
             ("PageContainer", AnyView(PageContainerGallery())), ("ItemHeading", AnyView(ItemHeadingGallery())),
+            ("Bar", AnyView(BarGallery())),
         ]
         for (part, gallery) in galleries {
             try write(
