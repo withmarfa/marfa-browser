@@ -30,12 +30,19 @@ body {
   --inkkit-selection-background: color-mix(in srgb, AccentColor 30%, transparent);
   --inkkit-inactive-selection-background: color-mix(in srgb, CanvasText 15%, transparent);
   --inkkit-reading-width: 46rem;
+  --marfa-highlight: light-dark(#ffcc0061, #ffd60061);
   /* The item's heading sits above the web view, and its last line is 24 above the text, as the design draws it. */
   --inkkit-padding-top: 24px;
   /* The page's margins at each side, as the heading's column has (`Spacing.pageMargin`). */
   --inkkit-padding-inline: 24px;
   /* Room under the text for the formatting bar that floats over the page's foot (`PartSize.bottomBarRoom`). */
   --inkkit-padding-bottom: 84px;
+}
+
+/* A highlight (`==text==`) in the color Settings > Appearance > Highlight colour chooses, which `setSettings` sets on
+   the root for a light page and a dark one. Until it is set, it is the design's yellow (`Highlight.yellow`). */
+.inkkit-root .ProseMirror mark {
+  background: var(--marfa-highlight);
 }
 
 /* The text column is the reading width itself, with the margins outside it, centred, as the heading's column is

@@ -102,6 +102,54 @@ struct EditorSettingsTests {
         #expect(document.saves.isEmpty)
     }
 
+    @Test func theHighlightIsTheDesignsYellowUntilAnotherColourOrTheAccentIsChosen() throws {
+        let defaults = try Defaults()
+        defer { defaults.remove() }
+        let preferences = AppPreferences(defaults: defaults.store)
+        let standard = try #require(EditorTextSettings(preferences, fonts: fonts).highlight)
+        #expect(standard.light == "#ffcc0061", "The Mac's yellow at the strength of the design's highlight.")
+        #expect(standard.dark != standard.light, "The Mac's yellow has a dark value of its own.")
+
+        preferences.highlight = .blue
+        #expect(EditorTextSettings(preferences, fonts: fonts).highlight?.light == "#0088ff61")
+
+        preferences.highlight = .accent
+        preferences.accent = .custom(ColourValue(red: 1, green: 0, blue: 0.5))
+        let accent = try #require(EditorTextSettings(preferences, fonts: fonts).highlight)
+        #expect(accent.light == "#ff008061")
+        #expect(accent.dark == "#ff008061", "A colour of the person's own is the same in dark.")
+    }
+
+    @Test func theOpenItemDrawsItsHighlightsInTheChosenColourAndKeepsItsText() async throws {
+        let scratch = Scratch()
+        let defaults = try Defaults()
+        defer {
+            scratch.remove()
+            defaults.remove()
+        }
+        let preferences = AppPreferences(defaults: defaults.store)
+        let body = "A ==marked== word.\n"
+        let document = FakeDocument(item(body: body))
+        let model = EditorModel(
+            folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: UnsavedText(),
+            links: NoLinks(), navigation: NavigationHub(), rescue: scratch.rescue, preferences: preferences)
+        await model.start()
+        defer { Task { await model.stop() } }
+        model.controller.webView.appearance = NSAppearance(named: .aqua)
+
+        #expect(await page(model, has: "--marfa-highlight", "light-dark(#ffcc0061, #ffd60061)"))
+        #expect(await markBackground(model) == "rgba(255, 204, 0, 0.38)")
+
+        preferences.highlight = .green
+        #expect(await page(model, has: "--marfa-highlight", "light-dark(#34c75961, #30d15861)"))
+        #expect(await markBackground(model) == "rgba(52, 199, 89, 0.38)")
+        model.controller.webView.appearance = NSAppearance(named: .darkAqua)
+        #expect(await markBackground(model, becomes: "rgba(48, 209, 88, 0.38)"))
+
+        #expect(await model.controller.handOver() == .nothing, "A highlight's colour never changes the item's text.")
+        #expect(document.saves.isEmpty)
+    }
+
     /// Only the Editor settings decide what typed quotes and dashes become.
     ///
     /// Typing through the web view, as the keyboard does, meets WebKit's own smart quotes and dashes, which follow the
@@ -274,6 +322,23 @@ struct EditorSettingsTests {
         try? await model.controller.webView.callAsyncJavaScript(
             "return document.getElementById('editor').style.getPropertyValue(name)", arguments: ["name": name],
             in: nil, contentWorld: .page) as? String
+    }
+
+    /// The colour the page draws its first highlight's background in, once it is `expected`, or what it is after a wait.
+    private func markBackground(_ model: EditorModel, becomes expected: String? = nil) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(10)
+        while clock.now < deadline {
+            if await markBackground(model) == expected { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return false
+    }
+
+    private func markBackground(_ model: EditorModel) async -> String? {
+        try? await model.controller.webView.callAsyncJavaScript(
+            "const mark = document.querySelector('mark'); return mark ? getComputedStyle(mark).backgroundColor : null",
+            arguments: [:], in: nil, contentWorld: .page) as? String
     }
 
     private func spellcheck(_ model: EditorModel) async -> String? {

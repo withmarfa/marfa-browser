@@ -120,6 +120,8 @@ export interface EditorSettings {
   checksSpelling: boolean
   smartQuotes: boolean
   continuesLists: boolean
+  /** The color a highlight is drawn in, on a light page and on a dark one, each as `#rrggbbaa`. */
+  highlight: { light: string; dark: string }
 }
 
 /** A CSS `font-family` for one family, quoted and escaped so it can only ever be a name, with a generic fallback. Null
@@ -137,6 +139,8 @@ export function fontFamily(family: string | null, role: 'text' | 'code'): string
 }
 
 const isLength = (value: number) => Number.isFinite(value) && value > 0
+const isColour = (value: unknown): value is string =>
+  typeof value === 'string' && /^#[0-9a-f]{8}$/i.test(value)
 
 /** The heading text as a link names it: compared ignoring case and the spacing around and inside it. */
 function headingKey(text: string): string {
@@ -215,7 +219,8 @@ export class ItemEditor {
   }
 
   /** Sets the item's text as the person chose in the Editor settings. The fonts, size and width are the engine's
-   *  styling tokens, which change only how the text is drawn. Smart quotes and dashes, and continuing a list on
+   *  styling tokens, and the highlight's color is the page's own variable, since InkKit has no token for it: each
+   *  changes only how the text is drawn. Smart quotes and dashes, and continuing a list on
    *  Return, are InkKit's input preferences: they act only on what the person types as they type it, never on text
    *  loaded, pasted or already in the item. */
   setSettings(settings: EditorSettings) {
@@ -226,6 +231,9 @@ export class ItemEditor {
       style.setProperty('--inkkit-font-size', `${settings.textSize}px`)
     if (isLength(settings.pageWidth))
       style.setProperty('--inkkit-reading-width', `${settings.pageWidth}px`)
+    const highlight = settings.highlight
+    if (isColour(highlight?.light) && isColour(highlight?.dark))
+      style.setProperty('--marfa-highlight', `light-dark(${highlight.light}, ${highlight.dark})`)
     const preferences = {
       spellcheck: settings.checksSpelling,
       smartPunctuation: settings.smartQuotes,

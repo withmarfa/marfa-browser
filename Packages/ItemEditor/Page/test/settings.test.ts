@@ -10,6 +10,7 @@ const standard: EditorSettings = {
   checksSpelling: true,
   smartQuotes: false,
   continuesLists: true,
+  highlight: { light: '#ffcc0061', dark: '#ffd60a61' },
 }
 
 async function withEditor(
@@ -72,6 +73,34 @@ test('the fonts, size and width reach the engine’s tokens, and change while th
     expect(root.style.getPropertyValue('--inkkit-reading-width')).toBe('640px')
     expect(editor.snapshot().text).toBe('Text\n')
     expect(editor.markdown()).toBeNull()
+  }))
+
+test('the highlight colour reaches the root as a light and a dark colour, and changes while the item is open', async () =>
+  withEditor('A ==marked== word\n', (editor, root) => {
+    editor.setSettings(standard)
+    expect(root.style.getPropertyValue('--marfa-highlight')).toBe(
+      'light-dark(#ffcc0061, #ffd60a61)',
+    )
+    editor.setSettings({ ...standard, highlight: { light: '#007aff61', dark: '#0a84ff61' } })
+    expect(root.style.getPropertyValue('--marfa-highlight')).toBe(
+      'light-dark(#007aff61, #0a84ff61)',
+    )
+    expect(root.querySelector('mark')?.textContent).toBe('marked')
+    expect(editor.snapshot().text).toBe('A ==marked== word\n')
+    expect(editor.markdown()).toBeNull()
+  }))
+
+test('a highlight colour that is not eight hexadecimal digits leaves the last good one', async () =>
+  withEditor('Text\n', (editor, root) => {
+    editor.setSettings(standard)
+    editor.setSettings({
+      ...standard,
+      highlight: { light: 'red; } body { color: red', dark: '#ffd60a61' },
+    })
+    editor.setSettings({ ...standard, highlight: { light: '#ffcc00', dark: '#ffd60a' } })
+    expect(root.style.getPropertyValue('--marfa-highlight')).toBe(
+      'light-dark(#ffcc0061, #ffd60a61)',
+    )
   }))
 
 test('a family name is quoted and escaped, so it is only ever a name', () => {
