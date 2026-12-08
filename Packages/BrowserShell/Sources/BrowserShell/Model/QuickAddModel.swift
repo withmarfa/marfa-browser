@@ -197,7 +197,7 @@ public final class QuickAddModel {
 
     // MARK: What it shows
 
-    /// The types the Type row offers, in an order that holds while â¥ moves through them: the first type, those made
+    /// The types the Type row offers, in an order that holds while ⇥ moves through them: the first type, those made
     /// most recently, then the catalog's, with the type chosen from More in the last place.
     public var typeOffers: [TypeEntry] {
         let creatable = Set(types.map(\.id))

@@ -146,10 +146,11 @@ a dependency between two feature packages. When a package needs something from a
   window has gone. A property whose page goes is set aside in `SetAsideChanges` instead of reported, and a save still
   under way after the time limit settles it when it answers.
 - Only what holds nothing to keep lets go without a save: Cancel (or Escape) on a sheet, Escape on a property's control,
-  Discard on a set-aside change, an owner page with no draft, and the tag picker. Text typed into the tag picker is a
-  search, not data, so the picker going, or Done on the Add Tag sheet, keeps none of it. The picker registers only while
-  a tag write the person chose (Add as New Tag or a row) is under way, so a quit, a sign-out or the picker going waits
-  for that write or reports it, and never sends it again.
+  Discard on a set-aside change, Discard on a new item's page (after its question), an owner page with no draft, and
+  the tag picker. Text typed into the tag picker is a search, not data, so the picker going, or Done on the Add Tag
+  sheet, keeps none of it. The picker registers only while a tag write the person chose (Add as New Tag or a row) is
+  under way, so a quit, a sign-out or the picker going waits for that write or reports it, and never sends it again. A
+  new item's page never adds by itself: when it goes any other way, what was typed is reported.
 - Escape on a sheet is the person's choice, so it keeps nothing. SwiftUI dismisses a sheet on Escape by setting its
   binding to `nil`, without running its Cancel button, so a sheet with text is presented through
   `ShellModel.dismissing(_:)`, which cancels the shown sheet (`ShownSheet`) before its view goes. The app takes a sheet
