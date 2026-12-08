@@ -16,11 +16,20 @@ final class ToldReports {
     }
 }
 
-/// Waits until `reached` holds, for up to ten seconds, and fails when it does not.
+/// Waits until `reached` holds, for up to ten seconds of its own turns, and fails when it does not.
+///
+/// The limit counts only the time the wait had its turns on the main actor. The tests run side by side there, and one
+/// that holds the main actor up holds up the work `reached` waits for as much as the wait itself: counting the stall
+/// would end the wait with that work a few turns from done.
 @MainActor
 func reach(_ reached: () -> Bool) async throws {
-    let end = ContinuousClock.now + .seconds(10)
-    while ContinuousClock.now < end, !reached() { try await Task.sleep(for: .milliseconds(10)) }
+    let poll = Duration.milliseconds(10)
+    var left = Duration.seconds(10)
+    while left > .zero, !reached() {
+        let asleep = ContinuousClock.now
+        try await Task.sleep(for: poll)
+        left -= min(ContinuousClock.now - asleep, poll * 5)
+    }
     try #require(reached())
 }
 
