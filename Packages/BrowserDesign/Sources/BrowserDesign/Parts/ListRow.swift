@@ -258,13 +258,17 @@ public struct ColumnLabels<Columns: View>: View {
     }
 }
 
-/// What a list shows when it holds nothing: what is missing, a line saying what to do, and one button.
+/// What a page shows when it holds nothing: what is missing, a line saying what to do, and one button.
 ///
-/// It sits in the middle of the page, lifted 60 above it.
+/// It sits in the middle of the page, lifted 60 above it. A technical reason, such as why a Marfa could not be
+/// reached, goes on a quieter line under the detail, and can be selected and copied.
 public struct EmptyState: View {
     private let title: Text
     private let detail: Text?
+    private let reason: Text?
     private let actionTitle: Text?
+    private let actionSymbol: Symbol?
+    private let isDefaultAction: Bool
     private let onAction: (@MainActor () -> Void)?
 
     /// Creates the message.
@@ -272,14 +276,21 @@ public struct EmptyState: View {
     /// - Parameters:
     ///   - title: What is missing, such as "No items yet".
     ///   - detail: What to do, such as "Drop files here to add them."
+    ///   - reason: The technical reason, when there is one.
     ///   - actionTitle: The button's words, such as New Item.
+    ///   - actionSymbol: The icon before the button's words, or `nil` for none.
+    ///   - isDefaultAction: Whether the button is the window's default, the main command that Return chooses.
     ///   - onAction: What the button does.
     public init(
-        _ title: Text, detail: Text? = nil, actionTitle: Text? = nil, onAction: (@MainActor () -> Void)? = nil
+        _ title: Text, detail: Text? = nil, reason: Text? = nil, actionTitle: Text? = nil,
+        actionSymbol: Symbol? = .plus, isDefaultAction: Bool = false, onAction: (@MainActor () -> Void)? = nil
     ) {
         self.title = title
         self.detail = detail
+        self.reason = reason
         self.actionTitle = actionTitle
+        self.actionSymbol = actionSymbol
+        self.isDefaultAction = isDefaultAction
         self.onAction = onAction
     }
 
@@ -294,13 +305,22 @@ public struct EmptyState: View {
                     .frame(maxWidth: PartSize.emptyDetail)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let reason {
+                reason
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textTertiary)
+                    .frame(maxWidth: PartSize.emptyDetail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
             if let actionTitle, let onAction {
-                CommandButton(action: onAction) {
+                CommandButton(isDefaultAction ? .main : .standard, action: onAction) {
                     HStack(spacing: Spacing.step6) {
-                        SymbolIcon(.plus, size: IconSize.smallButton)
+                        if let actionSymbol { SymbolIcon(actionSymbol, size: IconSize.smallButton) }
                         actionTitle
                     }
                 }
+                .keyboardShortcut(isDefaultAction ? .defaultAction : nil)
                 .padding(.top, Spacing.tight)
             }
             Color.clear.frame(height: PartSize.emptyLift)
@@ -347,6 +367,13 @@ struct ListRowGallery: View {
                 onAction: nothing
             )
             .frame(height: 220)
+            EmptyState(
+                Text(verbatim: "Can’t reach marfa.example.com"),
+                detail: Text(verbatim: "Check that this Mac is online, then try again."),
+                reason: Text(verbatim: "The request timed out."), actionTitle: Text(Words.tryAgain), actionSymbol: nil,
+                isDefaultAction: true, onAction: nothing
+            )
+            .frame(height: 260)
         }
         .frame(width: 900)
         .padding(Spacing.step24)

@@ -54,47 +54,15 @@ public struct UnopenedMessage: View {
         case .opening(let address):
             EmptyState(Text(Words.opening(address)))
         case .signIn(let address, let signIn):
-            message(
-                Text(Words.signInTo(address)), detail: Text(Words.signInDetail), reason: nil,
-                action: Text(Words.signIn), perform: signIn)
+            EmptyState(
+                Text(Words.signInTo(address)), detail: Text(Words.signInDetail), actionTitle: Text(Words.signIn),
+                actionSymbol: nil, isDefaultAction: true, onAction: signIn)
         case .unreachable(let address, let reason, let tryAgain):
-            message(
+            EmptyState(
                 Text(Words.cantReach(address)), detail: Text(Words.cantReachDetail), reason: Text(verbatim: reason),
-                action: Text(DesignWords.tryAgain), perform: tryAgain)
+                actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil, isDefaultAction: true, onAction: tryAgain)
         case .noMarfa(let reason):
             EmptyState(Text(Words.noMarfaToOpen), detail: Text(verbatim: reason))
         }
-    }
-
-    /// The message with its one command, which is the window's default.
-    ///
-    /// It stands as ``EmptyState`` does, whose command always carries New Item's plus.
-    private func message(
-        _ title: Text, detail: Text, reason: Text?, action: Text, perform: @escaping @MainActor () -> Void
-    ) -> some View {
-        VStack(spacing: Spacing.step8) {
-            Spacer(minLength: 0)
-            title.textStyle(.title3).foregroundStyle(DesignColor.text)
-            detail
-                .textStyle(.body)
-                .foregroundStyle(DesignColor.textSecondary)
-                .frame(maxWidth: PartSize.emptyDetail)
-                .fixedSize(horizontal: false, vertical: true)
-            if let reason {
-                reason
-                    .textStyle(.callout)
-                    .foregroundStyle(DesignColor.textTertiary)
-                    .frame(maxWidth: PartSize.emptyDetail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-            }
-            CommandButton(.main, action: perform) { action }
-                .keyboardShortcut(.defaultAction)
-                .padding(.top, Spacing.tight)
-            Color.clear.frame(height: PartSize.emptyLift)
-            Spacer(minLength: 0)
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
