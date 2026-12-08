@@ -3,9 +3,18 @@ import type { EditorMessage } from '../src/bridge'
 import { ItemHeading, applyEdit, fieldValue, type Heading } from '../src/heading'
 
 const look: Heading['look'] = {
-  title: { size: 26, line: 32 },
-  line: { size: 12, line: 15, gap: 6 },
-  link: { size: 13, line: 16, gap: 16, icon: null, iconSize: 12, iconGap: 8 },
+  title: { size: 26, line: 32, lead: 0.69, foot: 0.31 },
+  line: { size: 12, line: 15, lead: 0.43, foot: -0.43, gap: 6 },
+  link: {
+    size: 13,
+    line: 16,
+    lead: 0.25,
+    foot: -0.25,
+    gap: 16,
+    icon: null,
+    iconSize: 12,
+    iconGap: 8,
+  },
   text: { light: '#1d1d1fff', dark: '#f5f5f7ff' },
   secondary: { light: '#6e6e73ff', dark: '#98989dff' },
   placeholder: { light: '#aeaeb2ff', dark: '#636366ff' },
