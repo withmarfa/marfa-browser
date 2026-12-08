@@ -490,7 +490,7 @@ struct DisplayItems: View {
     }
 }
 
-/// New: the button makes an item of the type shown, and its menu is the New menu (K11b).
+/// New: the button opens Quick Add for the type shown, and its menu is the New menu.
 struct NewItemMenu: View {
     let model: ShellModel?
 

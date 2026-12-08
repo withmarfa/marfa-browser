@@ -2,7 +2,7 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// The New menu's items (K11b): New with the type shown, Recent, Add Files…, Add Web Address…, then All Types.
+/// The New menu's items: New with the type shown, Recent, Add Files…, Add Web Address…, then All Types.
 struct NewMenuContent: View {
     let model: ShellModel
     @Environment(\.typeIconStyle) private var iconStyle
