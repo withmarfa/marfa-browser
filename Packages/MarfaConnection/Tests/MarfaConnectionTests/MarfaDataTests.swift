@@ -233,6 +233,15 @@ struct MarfaDataTests {
         #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
     }
 
+    @Test func aRowCarriesTheItemsLastActivityApartFromWhenItWasChanged() async throws {
+        let (_, fake, _) = data([])
+        var item = Fixtures.item("c", title: "Planning", updated: "2026-01-03T03:04:05Z")
+        item.lastActivityAt = "2026-02-04T05:06:07.250Z"
+        let row = RowDetails(copy: fake.copy, sources: SourceNames(load: nil)).row(for: item)
+        #expect(row.updated == ItemDate.parse("2026-01-03T03:04:05Z")?.date)
+        #expect(row.lastActivity == ItemDate.parse("2026-02-04T05:06:07.250Z")?.date)
+    }
+
     // MARK: Paged sources
 
     private func pages(_ total: Int, size: Int) -> PagedListing.Reader {

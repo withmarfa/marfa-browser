@@ -126,7 +126,9 @@ struct ShellCard: View {
             ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)
         } meta: {
             if let source = RowText.source(row) { Text(verbatim: source) }
-            Text(verbatim: ShellDates.when(RowText.date(of: row, sort: model.narrowing.sort)))
+            if let order = model.listOrder {
+                Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order)))
+            }
         }
         .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
         .contentShape(.rect)

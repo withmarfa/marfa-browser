@@ -433,9 +433,10 @@ struct DisplayItems: View {
         if choices.showsOrder {
             Divider()
             Picker(selection: sort) {
-                Text(DesignWords.sortCreated).tag(SortChoice.created)
-                Text(DesignWords.sortEdited).tag(SortChoice.edited)
-                Text(DesignWords.sortDate).tag(SortChoice.date)
+                Text(DesignWords.sortCreated).tag(SortChoice?.some(.created))
+                Text(DesignWords.sortEdited).tag(SortChoice?.some(.edited))
+                Text(DesignWords.sortDate).tag(SortChoice?.some(.date))
+                Text(DesignWords.sortLastActivity).tag(SortChoice?.some(.lastActivity))
             } label: {
                 Label(DesignWords.sortBy, symbol: .sort)
             }
@@ -472,9 +473,10 @@ struct DisplayItems: View {
             set: { model.services.preferences.itemOpening = $0 })
     }
 
-    private var sort: Binding<SortChoice> {
+    /// The order the list is in, so a view's own order is ticked until another is chosen.
+    private var sort: Binding<SortChoice?> {
         Binding(
-            get: { model.narrowing.sort },
+            get: { model.listOrder },
             set: {
                 var changed = model.narrowing
                 changed.sort = $0

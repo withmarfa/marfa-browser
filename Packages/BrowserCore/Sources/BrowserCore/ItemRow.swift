@@ -17,6 +17,10 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
     public var sourceName: String?
     public var created: Date
     public var updated: Date
+    /// When the item or one of its rows last changed.
+    ///
+    /// A row change, such as a message added to a conversation, moves it and leaves ``updated`` alone.
+    public var lastActivity: Date
     /// When the item happened, which is its creation time when it has no time of its own.
     public var occurred: Date
     /// Whether the item holds a small picture to show.
@@ -34,7 +38,7 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
     public init(
         id: String, title: String?, type: String, tier: Tier?, state: ItemState, sourceName: String?, created: Date,
         updated: Date, occurred: Date, hasThumbnail: Bool = false, childCount: Int? = nil,
-        tags: [String] = [], preview: String? = nil
+        tags: [String] = [], preview: String? = nil, lastActivity: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -44,6 +48,7 @@ public struct ItemRow: Hashable, Sendable, Identifiable {
         self.sourceName = sourceName
         self.created = created
         self.updated = updated
+        self.lastActivity = lastActivity ?? updated
         self.occurred = occurred
         self.hasThumbnail = hasThumbnail
         self.childCount = childCount

@@ -416,6 +416,7 @@ enum Words {
         case .created: created
         case .edited: edited
         case .date: date
+        case .lastActivity: DesignWords.sortLastActivity.string
         }
     }
 
