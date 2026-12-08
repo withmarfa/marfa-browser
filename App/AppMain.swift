@@ -123,8 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             andEventID: AEEventID(kAEQuitApplication))
     }
 
-    /// Quits as the Quit command does, and answers the event once the quit is decided: Don't Quit answers that the
-    /// person cancelled, which also stops a logout.
+    /// Quits as the Quit command does, and answers the event once it is known whether the app quits: Don't Quit, or a
+    /// quit something stopped, answers that the person cancelled, which also stops a logout.
     @objc private func quitEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
         guard let root else {
             NSApp.terminate(nil)
@@ -142,6 +142,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             events.resume(withSuspensionID: suspension)
         }
+    }
+
+    /// Answers every quit Apple Event still waiting that the app quits.
+    func applicationWillTerminate(_ notification: Notification) {
+        unsavedText?.quitEnded()
     }
 
     /// Asks whether to quit, for a quit the app did not decide itself, such as an update's relaunch.

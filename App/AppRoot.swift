@@ -80,8 +80,6 @@ final class AppRoot {
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     @ObservationIgnored private var exportSchedule: Task<Void, Never>?
-    /// Who waits on the quit under way to hear whether it goes ahead, such as a quit Apple Event.
-    @ObservationIgnored private var quitAnswers: [@MainActor (Bool) -> Void] = []
     private let defaults: UserDefaults
     private let bundleIdentifier: String
     private let keychainAccessGroup: String?
@@ -253,20 +251,16 @@ final class AppRoot {
     /// delegate's later reply never ended, and it took every quit after it.
     ///
     /// `terminate(_:)` runs from a timer set once the run loop is about to wait, after the windows have drawn with
-    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a window's dialog.
+    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a name sheet.
     /// A quit asked for while one is under way starts nothing, and `answer` hears the first quit's decision.
     ///
-    /// - Parameter answer: Told whether the quit goes ahead, before the app terminates.
+    /// - Parameter answer: Told once whether the app quits: no at Don't Quit or when `terminate(_:)` returns, and yes
+    ///   from `applicationWillTerminate(_:)`.
     func quit(_ delegate: AppDelegate, answer: (@MainActor (Bool) -> Void)? = nil) {
-        if let answer { quitAnswers.append(answer) }
-        guard unsavedText.quitStarted() else { return }
+        guard unsavedText.quitStarted(answer: answer) else { return }
         let unsavedText = unsavedText
         Task {
-            let quits = await delegate.decideQuit()
-            let answers = quitAnswers
-            quitAnswers = []
-            for answer in answers { answer(quits) }
-            guard quits else { return }
+            guard await delegate.decideQuit() else { return }
             delegate.quitDecided = true
             let drawn = CFRunLoopObserverCreateWithHandler(
                 nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max
