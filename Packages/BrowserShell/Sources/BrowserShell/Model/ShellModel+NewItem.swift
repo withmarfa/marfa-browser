@@ -74,16 +74,25 @@ extension ShellModel {
     /// Whether Back does anything: it goes back, or leaves a new item's page for what showed before it.
     var canGoBack: Bool { navigation.canGoBack || newItem != nil }
 
-    /// Leaves a new item's page before `action`: at once when it holds nothing typed, and otherwise only after the person
-    /// chooses Discard, with Keep Editing the default.
+    /// Leaves a new item's page before `action`: at once when it holds nothing typed or its item exists, and otherwise
+    /// only after the person chooses Discard, with Keep Editing the default.
     ///
-    /// - Parameter otherwise: What happens when the person keeps editing.
+    /// While Add runs, nothing is asked, because Discard can't stop the create: `action` waits for the Add. Once the
+    /// item exists, the page goes and `action` goes ahead; when the Add fails, the page stays with why, as Keep Editing
+    /// leaves it. A newer leave replaces one still waiting, which then stays.
+    ///
+    /// - Parameter otherwise: What happens when the person keeps editing, or the Add a leave waits for fails.
     /// - Returns: Whether the page is gone, or was not there, so `action` can go ahead now.
     @discardableResult
     func leaveNewItem(then action: @escaping @MainActor () -> Void, otherwise: @escaping @MainActor () -> Void = {})
         -> Bool
     {
         guard let page = newItem else { return true }
+        if page.isAdding {
+            newItemLeaveAfterAdd?.stay()
+            newItemLeaveAfterAdd = NewItemLeave(goAhead: action, stay: otherwise)
+            return false
+        }
         guard page.holdsWords, page.made == nil else {
             page.discard()
             newItem = nil
@@ -94,8 +103,9 @@ extension ShellModel {
         return false
     }
 
-    /// Cancel or Esc on the page.
+    /// Cancel or Esc on the page, which does nothing while the page is locked.
     func cancelNewItem() {
+        guard newItem?.canCancel != false else { return }
         leaveNewItem(then: {})
     }
 
@@ -126,12 +136,30 @@ extension ShellModel {
     ///
     /// The item opens in this window, where the page is: in the full pane, or beside the list where items open there.
     /// The page stays over it until the item's row has arrived, so nothing else shows in between.
+    ///
+    /// A leave asked for while Add ran goes ahead instead, once the item exists, and a notice names the item with Open.
     func addNewItem() async {
-        guard let page = newItem, let made = await page.add() else { return }
+        guard let page = newItem else { return }
+        let made = await page.add()
+        let leave = newItemLeaveAfterAdd
+        newItemLeaveAfterAdd = nil
+        guard let made else {
+            leave?.stay()
+            return
+        }
         recentTypes.made(page.type)
         let name = RowText.name(title: page.title)
         if let reason = made.parentRefusal { showProblem(Words.addedWithoutParent(name, reason: reason)) }
-        guard newItem === page else { return }
+        guard newItem === page else {
+            leave?.stay()
+            return
+        }
+        if let leave {
+            newItem = nil
+            if made.parentRefusal == nil { showNotice(Words.added(name), opens: made.id) }
+            leave.goAhead()
+            return
+        }
         recentItems.record(made.id)
         navigation.show(item: made.id)
         sync()

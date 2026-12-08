@@ -24,7 +24,8 @@ extension ShellModel {
         case .emptyBin: return place == .bin && link.canAskServer && (listing?.count ?? 0) > 0
         case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
-        case .toggleInfo, .closeItem: return navigation.openItemID != nil
+        case .toggleInfo: return navigation.openItemID != nil
+        case .closeItem: return navigation.openItemID != nil || newItem != nil
         case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
         case .saveAsView: return canSaveAsView
         case .deleteView: return viewID != nil && link.canAskServer

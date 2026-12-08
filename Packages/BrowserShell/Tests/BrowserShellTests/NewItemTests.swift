@@ -192,6 +192,182 @@ struct NewItemTests {
         #expect(rig.backend.made.count == 1)
     }
 
+    @Test func nothingChangesFromTheStartOfAddUntilThePageGoes() async throws {
+        let rig = await rig()
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        page.text = Self.untidyText
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        rig.backend.holdNextMake = gate
+        let adding = Task { await rig.model.addNewItem() }
+        try await reach { page.isAdding }
+        #expect(page.isLocked)
+
+        page.text += " More."
+        page.title = "Grout"
+        page.setTag("kitchen", on: true)
+        page.setTier(.feed)
+        #expect(page.text.utf8.elementsEqual(Self.untidyText.utf8))
+        #expect(page.title == "Tiles")
+        #expect(page.tags.isEmpty)
+        #expect(page.tier == .library)
+
+        open.yield()
+        open.finish()
+        // The made item's row is not in the copy yet, so the page waits for it.
+        try await reach { page.made != nil }
+        #expect(rig.model.newItem === page)
+        #expect(page.isLocked)
+        page.text += " Later."
+        page.title = "Later"
+        #expect(page.text.utf8.elementsEqual(Self.untidyText.utf8))
+        #expect(page.title == "Tiles")
+
+        await adding.value
+        let made = try #require(rig.backend.made.first)
+        #expect(made.body.utf8.elementsEqual(Self.untidyText.utf8))
+        #expect(made.title == "Tiles")
+        #expect(made.tags.isEmpty)
+    }
+
+    @Test func aFailedAddUnlocksThePage() async throws {
+        let rig = await rig()
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        rig.backend.makeError = FakeRefusal(reason: "The Marfa refused it.")
+        await rig.model.addNewItem()
+        #expect(!page.isLocked)
+        page.text = "Again"
+        #expect(page.text == "Again")
+    }
+
+    // MARK: Leaving during an Add
+
+    @Test func leavingDuringAnAddAsksNothingWaitsForItAndThenGoes() async throws {
+        let rig = await rig()
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        rig.backend.holdNextMake = gate
+        let adding = Task { await rig.model.addNewItem() }
+        try await reach { page.isAdding }
+        #expect(!page.asksBeforeClosing, "Closing the window can't stop the create, so it asks nothing.")
+
+        rig.model.go(to: .home)
+        #expect(rig.model.newItemLeave == nil, "Discard can't stop the create, so it isn't offered.")
+        #expect(rig.model.place == .allItems)
+        #expect(rig.model.newItem === page)
+
+        open.yield()
+        open.finish()
+        await adding.value
+        #expect(rig.backend.made.count == 1)
+        #expect(rig.model.newItem == nil)
+        #expect(rig.model.place == .home)
+        #expect(rig.model.notice?.text == Words.added("Tiles"))
+        #expect(rig.model.notice?.opens == "made-1")
+        #expect(rig.model.services.unsavedText.count == 0)
+    }
+
+    @Test func cancelDoesNothingDuringAnAdd() async throws {
+        let rig = await rig(world: [.make("made-1", title: "Tiles")])
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        rig.backend.holdNextMake = gate
+        let adding = Task { await rig.model.addNewItem() }
+        try await reach { page.isAdding }
+        #expect(!page.canCancel)
+
+        rig.model.cancelNewItem()
+        #expect(rig.model.newItemLeave == nil)
+
+        open.yield()
+        open.finish()
+        await adding.value
+        #expect(rig.model.navigation.openItemID == "made-1", "Cancel left nothing waiting.")
+        #expect(rig.model.newItem == nil)
+    }
+
+    @Test func aLeaveDuringAnAddThatFailsStaysWithWhyAndReportsWordsItWouldHaveShown() async throws {
+        let rig = await rig()
+        let told = ToldReports(rig.model.services.unsavedText)
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        rig.backend.makeError = FakeRefusal(reason: "The Marfa refused it.")
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        rig.backend.holdNextMake = gate
+        let adding = Task { await rig.model.addNewItem() }
+        try await reach { page.isAdding }
+
+        rig.model.newItem(from: NewItemDraft(type: "core.note", title: "Grout"), names: [:])
+        rig.model.go(to: .home)
+        #expect(rig.model.newItemLeave == nil)
+
+        open.yield()
+        open.finish()
+        await adding.value
+        #expect(rig.model.newItem === page)
+        #expect(rig.model.place == .allItems)
+        #expect(page.failure == "The Marfa refused it.")
+        #expect(!page.isLocked)
+        try await reach { told.reports.count == 1 }
+        #expect(told.reports.first?.text == "Grout", "The Quick Add words that never got a page are reported.")
+    }
+
+    @Test func aLeaveOnceTheItemExistsGoesAtOnce() async throws {
+        let rig = await rig()
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        let adding = Task { await rig.model.addNewItem() }
+        try await reach { page.made != nil }
+        rig.model.go(to: .home)
+        #expect(rig.model.newItemLeave == nil)
+        #expect(rig.model.place == .home)
+        #expect(rig.model.newItem == nil)
+        await adding.value
+        #expect(rig.model.newItem == nil)
+    }
+
+    // MARK: Commands while the page shows
+
+    @Test func itemCommandsDoNotActOnWhatThePageHides() async throws {
+        let rig = await rig(world: [.make("a"), .make("b")])
+        rig.model.click(1, command: false, shift: false)
+        rig.model.open("a", as: .fullPane)
+        _ = try await open(rig, type: "core.note")
+        #expect(rig.model.targets.isEmpty)
+        for command in [BrowserCommand.archive, .copyLink, .changeType, .addTag, .moveToBin, .openItem, .quickLook] {
+            #expect(!rig.model.isEnabled(command), "\(command.id)")
+        }
+    }
+
+    @Test func besideTheListCommandsActOnlyOnTheRowsSelectedThere() async throws {
+        let rig = await rig(world: [.make("a"), .make("b")])
+        rig.preferences.itemOpening = .besideList
+        rig.model.open("a")
+        _ = try await open(rig, type: "core.note")
+        #expect(!rig.model.newItemFillsPage)
+        #expect(rig.model.targets.isEmpty, "The open item is under the page.")
+        rig.model.click(1, command: false, shift: false)
+        #expect(rig.model.targets == ["b"])
+    }
+
+    @Test func closeItemLeavesThePageAndInfoStaysOff() async throws {
+        let rig = await rig()
+        _ = try await open(rig, type: "core.note")
+        #expect(rig.model.isEnabled(.closeItem))
+        #expect(!rig.model.isEnabled(.toggleInfo))
+        rig.model.perform(.closeItem)
+        #expect(rig.model.newItem == nil)
+
+        let page = try await open(rig, type: "core.note")
+        page.title = "Tiles"
+        rig.model.perform(.closeItem)
+        #expect(rig.model.newItem === page)
+        #expect(rig.model.newItemLeave != nil, "Close asks first when the page holds words.")
+    }
+
     // MARK: Leaving
 
     @Test func cancelWithNothingTypedClosesAtOnce() async throws {

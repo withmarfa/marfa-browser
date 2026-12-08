@@ -161,6 +161,132 @@ extension RealWindowTests {
             #expect(page.title == "Fern")
             #expect(page.text.utf8.elementsEqual((NewItemTests.untidyText + "!").utf8))
         }
+
+        @Test func keysPressedDuringAnAddOrTheRowWaitAreNotTakenByTheText() async throws {
+            let rig = await makeRig()
+            let window = makeWindow(rig)
+            defer { window.close() }
+            try await settle(window)
+            rig.model.newItem(type: "core.note")
+            let page = try #require(rig.model.newItem)
+            type("Fern", in: window)
+            try await reach { page.form != nil }
+            try await settle(window)
+            press("\r", code: 36, in: window)
+            type("Water", in: window)
+            let area = try #require(textArea(in: window.contentView))
+            #expect(page.text == "Water")
+
+            let (gate, open) = AsyncStream.makeStream(of: Void.self)
+            rig.backend.holdNextMake = gate
+            press("\r", .command, code: 36, in: window)
+            try await reach { page.isAdding }
+            try await settle(window)
+            type(" weekly", in: window)
+            #expect(area.string == "Water", "The text takes no key while Add runs.")
+            #expect(page.text == "Water")
+
+            open.yield()
+            open.finish()
+            // The made item's row is not in the copy, so the page waits for it.
+            try await reach { page.made != nil }
+            try await settle(window)
+            #expect(rig.model.newItem === page)
+            type(" daily", in: window)
+            #expect(area.string == "Water", "The text takes no key while the page waits for the item's row.")
+            #expect(page.text == "Water")
+
+            let made = try #require(rig.backend.made.first)
+            #expect(made.title == "Fern")
+            #expect(made.body == "Water")
+        }
+
+        @Test func afterAFailedAddTheTextTakesKeysAgain() async throws {
+            let rig = await makeRig()
+            let window = makeWindow(rig)
+            defer { window.close() }
+            try await settle(window)
+            rig.model.newItem(type: "core.note")
+            let page = try #require(rig.model.newItem)
+            type("Fern", in: window)
+            try await reach { page.form != nil }
+            try await settle(window)
+            press("\r", code: 36, in: window)
+            type("Water", in: window)
+
+            rig.backend.makeError = FakeRefusal(reason: "The Marfa refused it.")
+            press("\r", .command, code: 36, in: window)
+            try await reach { page.failure != nil }
+            try await settle(window)
+            type(" weekly", in: window)
+
+            let area = try #require(textArea(in: window.contentView))
+            #expect(area.string == "Water weekly")
+            #expect(page.text == "Water weekly")
+        }
+
+        @Test func keysPressedInTheTitleDuringAnAddOrTheRowWaitAreNotTaken() async throws {
+            let rig = await makeRig()
+            let window = makeWindow(rig)
+            defer { window.close() }
+            try await settle(window)
+            rig.model.newItem(type: "core.note")
+            let page = try #require(rig.model.newItem)
+            type("Fern", in: window)
+            try await reach { page.form != nil }
+            try await settle(window)
+
+            let (gate, open) = AsyncStream.makeStream(of: Void.self)
+            rig.backend.holdNextMake = gate
+            press("\r", .command, code: 36, in: window)
+            try await reach { page.isAdding }
+            try await settle(window)
+            type("s", in: window)
+            #expect(page.title == "Fern")
+            #expect(fieldText(in: window) ?? "Fern" == "Fern", "The title takes no key while Add runs.")
+
+            open.yield()
+            open.finish()
+            try await reach { page.made != nil }
+            try await settle(window)
+            #expect(rig.model.newItem === page)
+            type("s", in: window)
+            #expect(page.title == "Fern")
+            #expect(fieldText(in: window) ?? "Fern" == "Fern", "The title takes no key while the page waits.")
+            #expect(rig.backend.made.first?.title == "Fern")
+        }
+
+        @Test func aSmartPasteIntoTheTextAddsNoSpaces() async throws {
+            let rig = await makeRig()
+            let window = makeWindow(rig)
+            defer { window.close() }
+            try await settle(window)
+            rig.model.newItem(type: "core.note")
+            let page = try #require(rig.model.newItem)
+            page.text = "Fern"
+            try await reach { page.form != nil }
+            try await settle(window)
+            let area = try #require(textArea(in: window.contentView))
+            area.setSelectedRange(NSRange(location: 4, length: 0))
+
+            let pasteboard = NSPasteboard(name: NSPasteboard.Name("PlainTextAreaSmartPaste-\(UUID().uuidString)"))
+            defer { pasteboard.releaseGlobally() }
+            let smartPaste = NSPasteboard.PasteboardType("NeXT smart paste pasteboard type")
+            pasteboard.declareTypes([.string, smartPaste], owner: nil)
+            pasteboard.setString("leaf", forType: .string)
+            pasteboard.setData(Data(), forType: smartPaste)
+            #expect(area.readSelection(from: pasteboard))
+
+            #expect(area.string == "Fernleaf")
+            #expect(page.text == "Fernleaf")
+        }
+
+        /// The text in the text field that has the keyboard, or `nil` when no text field has it.
+        private func fieldText(in window: NSWindow) -> String? {
+            let responder = window.firstResponder
+            if let editor = responder as? NSTextView, editor.delegate is NSTextField { return editor.string }
+            return (responder as? NSTextField)?.stringValue
+        }
     }
 }
 

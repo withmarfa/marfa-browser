@@ -11,6 +11,9 @@ import enum Marfa.Tier
 /// or a confirmed Cancel, what was typed is reported with Copy Text and stays listed until the person reads the
 /// report. Cancel, once the person confirms it, keeps nothing.
 ///
+/// From the start of Add until the page goes, nothing on it changes (``isLocked``), so nothing typed after Add is taken
+/// and then lost when the page turns into the item's page.
+///
 /// The title and the text are held byte for byte, as typed, and sent so.
 @MainActor
 @Observable
@@ -35,13 +38,26 @@ final class NewItemModel: Identifiable {
     /// The type's name, such as Plant.
     let typeName: String
 
+    /// The title, which refuses a change while the page is locked.
     var title: String {
-        didSet { if title != oldValue { changed() } }
+        get { heldTitle }
+        set {
+            guard !isLocked else { return }
+            heldTitle = newValue
+            changed()
+        }
     }
-    /// The item's text, sent as the type's body field.
+    /// The item's text, sent as the type's body field, which refuses a change while the page is locked.
     var text: String {
-        didSet { if text != oldValue { changed() } }
+        get { heldText }
+        set {
+            guard !isLocked else { return }
+            heldText = newValue
+            changed()
+        }
     }
+    private var heldTitle: String
+    private var heldText: String
     private(set) var tier: Tier
     private(set) var tags: [String]
     /// The IDs of the collections the item joins.
@@ -82,8 +98,8 @@ final class NewItemModel: Identifiable {
     ) {
         type = draft.type
         self.typeName = typeName
-        title = draft.title
-        text = draft.body
+        heldTitle = draft.title
+        heldText = draft.body
         tier = draft.tier
         tags = draft.tags
         collections = draft.collections
@@ -129,6 +145,20 @@ final class NewItemModel: Identifiable {
 
     var canAdd: Bool { form != nil && problem == nil && !isAdding && made == nil }
 
+    /// Whether nothing on the page can change, from the start of Add until the page goes.
+    ///
+    /// So nothing typed after Add is taken and then lost with the page. A failed Add unlocks it.
+    var isLocked: Bool { isAdding || made != nil }
+
+    /// Whether Cancel is available: not while locked, since Cancel can't stop the create.
+    var canCancel: Bool { !isLocked }
+
+    /// Whether closing the window asks first.
+    ///
+    /// Not while locked: Discard can't stop the create, and what an Add under way fails to make is reported when the
+    /// page goes.
+    var asksBeforeClosing: Bool { holdsWords && !isLocked }
+
     /// The fields the type requires, besides its title and text, in the catalog's order: the rows under the title.
     var requiredFields: [NewItemField] { form?.required ?? [] }
 
@@ -145,12 +175,16 @@ final class NewItemModel: Identifiable {
 
     // MARK: Changing it
 
+    // Each change is refused while the page is locked.
+
     func setTier(_ tier: Tier) {
+        guard !isLocked else { return }
         self.tier = tier
         changed()
     }
 
     func setTag(_ name: String, on: Bool) {
+        guard !isLocked else { return }
         if on, !tags.contains(name) { tags.append(name) }
         if !on { tags.removeAll { $0 == name } }
         changed()
@@ -158,6 +192,7 @@ final class NewItemModel: Identifiable {
 
     /// Joins the collection, or leaves it.
     func toggle(collection id: String, name: String) {
+        guard !isLocked else { return }
         if let index = collections.firstIndex(of: id) {
             collections.remove(at: index)
         } else {
@@ -169,13 +204,14 @@ final class NewItemModel: Identifiable {
 
     /// Joins a collection made from the page.
     func join(collection id: String, name: String) {
-        guard !collections.contains(id) else { return }
+        guard !isLocked, !collections.contains(id) else { return }
         collections.append(id)
         names[id] = name
         changed()
     }
 
     func set(_ field: String, to entry: PropertyEntry?) {
+        guard !isLocked else { return }
         properties[field] = entry
         changed()
     }

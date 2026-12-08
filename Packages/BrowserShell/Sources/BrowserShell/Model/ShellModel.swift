@@ -114,6 +114,8 @@ public final class ShellModel {
     var newItem: NewItemModel?
     /// Leaving a new item's page that holds words, while the person is asked whether to discard them.
     var newItemLeave: NewItemLeave?
+    /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
+    @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.
@@ -482,7 +484,11 @@ public final class ShellModel {
     }
 
     /// The items an action applies to: the selection, or the open item when nothing is selected.
+    ///
+    /// While a new item's page shows, only what is on screen: the selection in the list beside the page, and never the
+    /// open item, which the page stands over.
     var targets: [String] {
+        if newItem != nil { return newItemFillsPage ? [] : orderedSelection }
         if !selection.isEmpty { return orderedSelection }
         return navigation.openItemID.map { [$0] } ?? []
     }

@@ -39,13 +39,20 @@ struct NewItemPage: View {
                     }
                     .padding(.top, Spacing.step24)
                     .padding(.bottom, Spacing.step24)
+                    .disabled(page.isLocked)
                 }
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .modifier(NewItemPanelPlacement(isShown: $panelShown) { panel })
+        .modifier(NewItemPanelPlacement(isShown: $panelShown) { panel.disabled(page.isLocked) })
         .onAppear { page.appear() }
         .onDisappear { page.disappear() }
+        .onChange(of: page.isLocked) { _, isLocked in
+            guard isLocked else { return }
+            collectionsShown = false
+            tagsShown = false
+            panelTagsShown = false
+        }
         .onChange(of: page.keyboard) { _, request in
             // A field of the panel asked for, as by ⌘↩, shows the panel first.
             if case .field(let name)? = request?.field, page.otherFields.contains(where: { $0.name == name }) {
@@ -67,7 +74,7 @@ struct NewItemPage: View {
         .dialogPreventsAppTermination(false)
         .dismissalConfirmationDialog(
             Text(Words.newItemLeaveTitle),
-            shouldPresent: page.holdsWords && page.made == nil && !shell.services.unsavedText.quitting
+            shouldPresent: page.asksBeforeClosing && !shell.services.unsavedText.quitting
         ) {
             Button(Words.discard, role: .destructive) { shell.discardNewItemAsWindowCloses() }
             Button(Words.keepEditing, role: .cancel) {}
@@ -93,7 +100,7 @@ struct NewItemPage: View {
         return ItemBar(
             new: Text(verbatim: Words.newType(page.typeName)), panelIsShown: panelShown,
             onPanel: { panelShown.toggle() }, cancel: Text(DesignWords.cancel), add: Text(DesignWords.add),
-            canAdd: page.canAdd, addHelp: page.addReason.map { Text(verbatim: $0) },
+            canAdd: page.canAdd, canCancel: page.canCancel, addHelp: page.addReason.map { Text(verbatim: $0) },
             onCancel: { shell.cancelNewItem() }, onAdd: { Task { await shell.addNewItem() } },
             onUnavailable: { page.showFirstMissing() },
             lead: { TypeIcon(look.icon, family: look.family) })
@@ -124,7 +131,7 @@ struct NewItemPage: View {
                 .padding(.top, Spacing.step24)
             }
         }
-        .disabled(page.isAdding)
+        .disabled(page.isLocked)
     }
 
     /// Where the item lands: Library or Feed, its collections, and Add Tag.
