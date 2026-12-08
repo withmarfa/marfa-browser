@@ -52,8 +52,17 @@ extension ShellModel {
         palette.show(mode)
     }
 
-    /// One listing of every recently opened item, which the palette orders by when each was opened.
+    /// Takes what the app handed to a browser window and acts on it here: the palette it asked for, then a problem to
+    /// tell.
+    func takeHandedRequests() {
+        if let mode = navigation.takePaletteRequest() { openPalette(mode) }
+        if let problem = navigation.takeProblemRequest() { showProblem(problem) }
+    }
+
+    /// One listing of every recently opened item, which the palette orders by when each was opened, or `nil` where the
+    /// person chose not to show them.
     private func recentListing() -> (any ItemListing)? {
+        guard services.preferences.showsRecentlyOpened else { return nil }
         let ids = recentItems.ids
         guard !ids.isEmpty, let list = FilterText.list(ids) else { return nil }
         let filters = ListFilters(states: [.active, .archived], filter: "id in \(list)")
@@ -250,10 +259,27 @@ extension ShellModel {
     }
 
     /// The Actions panel's actions for `item` that match what is typed in its field, in their groups.
+    ///
+    /// Move to Bin asks in a window, so the palette in the panel over another app does not offer it.
     func actions(for item: ItemRow) -> [[PaletteAction]] {
         PaletteAction.groups.map { group in
-            group.filter { PaletteResults.wordStarts(actionTitle($0, for: item), with: palette.actionsText) }
+            group.filter {
+                ($0 != .moveToBin || elsewhere == nil)
+                    && PaletteResults.wordStarts(actionTitle($0, for: item), with: palette.actionsText)
+            }
         }.filter { !$0.isEmpty }
+    }
+
+    /// The mode button: the other mode.
+    ///
+    /// Commands act on a browser window, so the palette in the panel over another app hands over to the browser for them.
+    func switchPaletteMode() {
+        if let elsewhere, palette.mode == .items {
+            palette.hide(fading: false)
+            elsewhere.searchCommands()
+        } else {
+            palette.toggleMode()
+        }
     }
 
     /// An action's words for `item`.

@@ -22,6 +22,7 @@ struct ShellWindow: View {
         .motion(value: model.notice)
         .windowChrome(model: model, title: WindowTitle.text(for: model))
         .palette(model: model)
+        .takesHandedRequests(model: model)
         .quickAdd(model: model)
         .addFiles(model: model)
         .onChange(of: model.place) { model.rememberPlace() }

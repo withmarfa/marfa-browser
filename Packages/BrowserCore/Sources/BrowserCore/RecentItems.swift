@@ -34,6 +34,9 @@ public struct RecentItems {
         Array((defaults.stringArray(forKey: Self.key(instanceID)) ?? []).prefix(limit))
     }
 
+    /// How many items it keeps now, which Settings shows.
+    public var count: Int { ids.count }
+
     /// Puts `id` first, taking it from where it was, and lets the oldest go past ``limit``.
     public func record(_ id: String) {
         guard !id.isEmpty else { return }

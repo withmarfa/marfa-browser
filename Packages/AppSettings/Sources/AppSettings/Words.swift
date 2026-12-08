@@ -47,6 +47,30 @@ enum Words {
     }
     static var anywhereShowApp: String { String(localized: "Show Marfa Browser", bundle: .module) }
     static var anywhereSearchItems: String { String(localized: "Search Items", bundle: .module) }
+    static var anywhereQuickAdd: String { String(localized: "Quick Add", bundle: .module) }
+    static var search: String { String(localized: "Search", bundle: .module) }
+    static var results: String { String(localized: "Results", bundle: .module) }
+    static var orderResultsBy: String { String(localized: "Order results by", bundle: .module) }
+    static var bestMatch: String { String(localized: "Best Match", bundle: .module) }
+    static var newestFirst: String { String(localized: "Newest First", bundle: .module) }
+    static var oldestFirst: String { String(localized: "Oldest First", bundle: .module) }
+    static var orderByDateLater: String {
+        String(localized: "Newest First and Oldest First aren’t available yet.", bundle: .module)
+    }
+    static var searchIn: String { String(localized: "Search in", bundle: .module) }
+    static var libraryAndFeed: String { String(localized: "Library and Feed", bundle: .module) }
+    static var library: String { String(localized: "Library", bundle: .module) }
+    static var showMatchingText: String { String(localized: "Show the matching text", bundle: .module) }
+    static var showMatchingTextNote: String {
+        String(localized: "A line under each result, with the words you searched for.", bundle: .module)
+    }
+    static var beforeYouType: String { String(localized: "Before You Type", bundle: .module) }
+    static var showRecentlyOpened: String { String(localized: "Show recently opened", bundle: .module) }
+    static var recentlyOpened: String { String(localized: "Recently opened", bundle: .module) }
+    static var keptOnThisMac: String { String(localized: "Kept on this Mac only", bundle: .module) }
+    static func itemCount(_ count: Int) -> String {
+        String(localized: "\(count) items", bundle: .module)
+    }
     static var anotherAppUses: String { String(localized: "Another app uses this shortcut.", bundle: .module) }
     static var noResults: String { String(localized: "No Results", bundle: .module) }
     static var replace: String { String(localized: "Replace", bundle: .module) }

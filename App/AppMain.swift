@@ -61,7 +61,7 @@ struct AppMain: App {
         Settings {
             AppSettingsView(
                 preferences: root.preferences, shortcuts: root.shortcuts, icon: root.appIcon, links: root.openLinks,
-                updates: root.updater, account: root.account
+                updates: root.updater, account: root.account, recentlyOpened: root.recentlyOpened
             )
             .appearance(of: root.preferences)
             .modifier(SignOutDialog(prompt: root.signOutPrompt, readsWindowClose: true))

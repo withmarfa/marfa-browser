@@ -30,6 +30,9 @@ final class FakeRegistrar: HotKeyRegistering {
     var refusalWhileSuspended: HotKeyRefusal = .heldByAnotherApp
 
     var isSuspended: Bool { suspendCount > resumeCount }
+    /// Whether a layout change reaches the owner: as with ``CarbonHotKeys``, from the first registration asked for,
+    /// whatever its answer.
+    private(set) var watchesLayout = false
     var heldShortcuts: [CommandShortcut] { held.values.map(\.shortcut) }
 
     func check(_ shortcut: CommandShortcut) throws(HotKeyRefusal) {
@@ -59,6 +62,7 @@ final class FakeRegistrar: HotKeyRegistering {
     func register(_ shortcut: CommandShortcut, handler: @escaping @MainActor () -> Void) throws(HotKeyRefusal)
         -> HotKeyToken
     {
+        watchesLayout = true
         try check(shortcut)
         if let refusal = refused[shortcut] { throw refusal }
         if held.values.contains(where: { $0.shortcut == shortcut }) { throw .heldByAnotherApp }
@@ -76,6 +80,23 @@ final class FakeRegistrar: HotKeyRegistering {
     /// Presses a held shortcut.
     func press(_ shortcut: CommandShortcut) {
         held.values.first { $0.shortcut == shortcut }?.handler()
+    }
+
+    var layoutChanged: (@MainActor ([HotKeyToken: HotKeyRefusal]) -> Void)?
+
+    /// Switches to a keyboard layout that types none of `untypable`.
+    ///
+    /// Each held shortcut among them is lost, as the Mac refuses it, and every other is kept. As with ``CarbonHotKeys``,
+    /// the owner hears of it even with nothing held, but not while suspended or before any registration.
+    func changeLayout(untypable: Set<CommandShortcut>) {
+        for shortcut in untypable { refused[shortcut] = .unavailable }
+        guard watchesLayout, !isSuspended else { return }
+        var lost: [HotKeyToken: HotKeyRefusal] = [:]
+        for (token, entry) in held where untypable.contains(entry.shortcut) {
+            held[token] = nil
+            lost[token] = .unavailable
+        }
+        layoutChanged?(lost)
     }
 }
 
@@ -455,7 +476,8 @@ struct ShortcutFilterTests {
         let scratch = ScratchDefaults()
         defer { scratch.remove() }
         let store = makeStore(scratch)
-        #expect(store.actions(matching: "") == [.showApp, .searchItems])
+        #expect(store.actions(matching: "") == [.showApp, .searchItems, .quickAdd])
+        #expect(store.actions(matching: "quick") == [.quickAdd])
         #expect(store.actions(matching: "show") == [.showApp])
         #expect(store.actions(matching: "zzz").isEmpty)
         store.anywhere.set(CommandShortcut("k", [.command, .option]), for: .searchItems)
@@ -494,6 +516,62 @@ struct AnywhereShortcutTests {
         #expect(registrar.heldShortcuts == [hotKey])
         registrar.press(hotKey)
         #expect(performed == [.showApp])
+    }
+
+    @Test func quickAddIsOneOfTheActionsAndRunsWhenItsShortcutIsPressed() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        anywhere.activate()
+        #expect(AnywhereShortcut.allCases == [.showApp, .searchItems, .quickAdd])
+        #expect(anywhere.shortcut(for: .quickAdd) == nil)
+        var performed: [AnywhereShortcut] = []
+        anywhere.perform = { performed.append($0) }
+        #expect(anywhere.set(hotKey, for: .quickAdd) == nil)
+        registrar.press(hotKey)
+        #expect(performed == [.quickAdd])
+        anywhere.set(nil, for: .quickAdd)
+        #expect(registrar.held.isEmpty)
+    }
+
+    @Test func aLayoutThatCannotTypeAShortcutShowsItsLineAndKeepsTheChoice() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        let registrar = FakeRegistrar()
+        let anywhere = make(scratch, registrar)
+        anywhere.activate()
+        let other = CommandShortcut("j", [.command, .option])
+        anywhere.set(hotKey, for: .showApp)
+        anywhere.set(other, for: .quickAdd)
+        registrar.changeLayout(untypable: [hotKey])
+        #expect(anywhere.shortcut(for: .showApp) == nil)
+        #expect(anywhere.refusals[.showApp] == .unavailable)
+        #expect(anywhere.choice(for: .showApp) == hotKey)
+        #expect(anywhere.shortcut(for: .quickAdd) == other)
+        #expect(registrar.heldShortcuts == [other])
+        // Back on a layout that types it, the choice is asked for again and the line goes.
+        registrar.refused[hotKey] = nil
+        registrar.changeLayout(untypable: [])
+        #expect(anywhere.shortcut(for: .showApp) == hotKey)
+        #expect(anywhere.refusals[.showApp] == nil)
+    }
+
+    @Test func aLayoutChangeWhileAFieldRecordsWaitsForTheResume() {
+        let scratch = ScratchDefaults()
+        defer { scratch.remove() }
+        make(scratch, FakeRegistrar()).set(hotKey, for: .searchItems)
+        let registrar = FakeRegistrar()
+        registrar.refused[hotKey] = .unavailable
+        let launched = make(scratch, registrar)
+        launched.activate()
+        #expect(launched.refusals[.searchItems] == .unavailable)
+        launched.suspend()
+        registrar.refused[hotKey] = nil
+        registrar.changeLayout(untypable: [])
+        #expect(launched.shortcut(for: .searchItems) == nil)
+        launched.resume()
+        #expect(launched.shortcut(for: .searchItems) == hotKey)
     }
 
     @Test func changingOrClearingTakesTheOldShortcutBack() {

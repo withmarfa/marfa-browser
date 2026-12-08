@@ -3,7 +3,7 @@ import BrowserDesign
 import ItemLinks
 import SwiftUI
 
-/// The app's version and updates, and how it opens.
+/// The app's version and updates, and how it opens, including whether its windows open again after it quits.
 struct GeneralPane: View {
     @Bindable var preferences: AppPreferences
     let links: OpenLinksModel

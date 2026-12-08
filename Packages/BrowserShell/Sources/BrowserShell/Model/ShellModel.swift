@@ -88,6 +88,9 @@ public final class ShellModel {
 
     /// The palette, which finds items and commands over the page.
     let palette: PaletteModel
+    /// Where a model with no window of its own, such as the panel over another app, sends what a window would do and
+    /// show; `nil` for a browser window's own model.
+    @ObservationIgnored var elsewhere: ShellElsewhere?
 
     // Panels and prompts.
     var infoPanelShown = false
@@ -116,6 +119,12 @@ public final class ShellModel {
     var newItemLeave: NewItemLeave?
     /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
     @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
+
+    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
+    func dropQuickAdd() {
+        quickAddFadesOut = false
+        quickAdd = nil
+    }
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.
@@ -505,6 +514,12 @@ public final class ShellModel {
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
     func open(_ id: String, as opening: ItemOpening? = nil) {
+        // A model with no window hands the item to the browser window, which opens it as its own setting says.
+        if let elsewhere {
+            recentItems.record(id)
+            elsewhere.open(id, opening)
+            return
+        }
         let opening = opening ?? services.preferences.itemOpening
         let inThisWindow = opening != .ownWindow || place == .bin
         if inThisWindow {
@@ -567,6 +582,10 @@ public final class ShellModel {
     }
 
     func showProblem(_ text: String) {
+        if let elsewhere {
+            elsewhere.tell(text)
+            return
+        }
         post(ShellNotice(text: text, kind: .problem), lasting: false)
     }
 

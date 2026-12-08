@@ -181,6 +181,9 @@ public enum EditorPageWidth: String, Hashable, Sendable, CaseIterable {
 /// match first whichever is chosen until the package can order by date.
 public enum SearchOrder: String, Hashable, Sendable, CaseIterable {
     case bestMatch, newestFirst, oldestFirst
+
+    /// Whether the palette can list its results in this order now, which Settings offers.
+    public var isAvailable: Bool { self == .bestMatch }
 }
 
 /// Where the palette looks for items.
@@ -223,6 +226,7 @@ public final class AppPreferences {
         public static let searchOrder = "preferences.searchOrder"
         public static let searchScope = "preferences.searchScope"
         public static let showsMatchingLine = "preferences.showsMatchingLine"
+        public static let showsRecentlyOpened = "preferences.showsRecentlyOpened"
     }
 
     /// The stored name that means the Mac's own font: the system font for text, SF Mono for code.
@@ -250,6 +254,7 @@ public final class AppPreferences {
     public static let defaultSearchOrder = SearchOrder.bestMatch
     public static let defaultSearchScope = SearchScope.libraryAndFeed
     public static let defaultShowsMatchingLine = true
+    public static let defaultShowsRecentlyOpened = true
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -296,6 +301,8 @@ public final class AppPreferences {
         searchScope =
             defaults.string(forKey: Key.searchScope).flatMap(SearchScope.init(rawValue:)) ?? Self.defaultSearchScope
         showsMatchingLine = defaults.object(forKey: Key.showsMatchingLine) as? Bool ?? Self.defaultShowsMatchingLine
+        showsRecentlyOpened =
+            defaults.object(forKey: Key.showsRecentlyOpened) as? Bool ?? Self.defaultShowsRecentlyOpened
     }
 
     /// A stored font name with its surrounding space removed, or `nil` when none is stored or it is blank.
@@ -420,6 +427,11 @@ public final class AppPreferences {
     /// Whether a result in the palette shows the line of its text that matched.
     public var showsMatchingLine: Bool {
         didSet { defaults.set(showsMatchingLine, forKey: Key.showsMatchingLine) }
+    }
+
+    /// Whether the palette lists the items opened most recently before anything is typed.
+    public var showsRecentlyOpened: Bool {
+        didSet { defaults.set(showsRecentlyOpened, forKey: Key.showsRecentlyOpened) }
     }
 
     /// The place a new main window of a Marfa opens on, from the person's choice.

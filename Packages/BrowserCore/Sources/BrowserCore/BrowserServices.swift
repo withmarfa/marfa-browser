@@ -31,6 +31,9 @@ public final class NavigationHub {
     public private(set) var openRequest: OpenRequest?
     /// The latest request to show the palette, until a browser window takes it with ``takePaletteRequest()``.
     public private(set) var paletteRequest: PaletteMode?
+    /// The latest problem to tell the person in a browser window, such as one met in the panel over another app, until a
+    /// window takes it with ``takeProblemRequest()``.
+    public private(set) var problemRequest: String?
 
     private struct Stop: Hashable {
         var place: Place
@@ -110,6 +113,17 @@ public final class NavigationHub {
     public func takePaletteRequest() -> PaletteMode? {
         defer { paletteRequest = nil }
         return paletteRequest
+    }
+
+    /// Asks a browser window to tell the person of a problem, in words to show.
+    public func tell(_ problem: String) {
+        problemRequest = problem
+    }
+
+    /// The pending problem, which is then cleared.
+    public func takeProblemRequest() -> String? {
+        defer { problemRequest = nil }
+        return problemRequest
     }
 }
 
