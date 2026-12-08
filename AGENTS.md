@@ -339,11 +339,10 @@ and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy
 
 `AppRoot.client(redirect:)` asks for the owner's access with `.owner(name:redirect:)`. The browser returns to the app's
 bundle identifier as a URL scheme, which `App/Info.plist` claims. `App/Info.plist` also claims the `marfa` scheme with
-the Editor role, in Debug and Release, so the system opens `marfa://` links in the app. A Debug build claims it too, so
-the links can be tried in a build under test: macOS keeps the default app for a scheme by bundle identifier, and the app
-never takes the default without asking (`DefaultLinkOffer`), so a Debug build does not take links from the released app
-the person chose. `AppRoot.open(url:)` is the one
-call every incoming URL goes through, and `ItemLinks` decides what a link does.
+the Editor role, in Debug and Release, so the system opens `marfa://` links in the app and a build under test can try
+them. A Debug build does not take the links from an app the person chose: macOS keeps the default app for a scheme by
+bundle identifier, and the app never takes the default without asking (`DefaultLinkOffer`). `AppRoot.open(url:)` is
+the one call every incoming URL goes through, and `ItemLinks` decides what a link does.
 
 ## Keychain access group
 
