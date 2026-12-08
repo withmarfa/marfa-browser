@@ -1,0 +1,687 @@
+import BrowserCore
+import Foundation
+import Marfa
+import Testing
+
+@testable import BrowserShell
+
+/// What Quick Add handed on when it closed.
+@MainActor
+final class QuickAddOutcome {
+    var added: [(MadeItem, NewItemDraft, Bool)] = []
+    var closed = 0
+    var addText: [NewItemDraft] = []
+}
+
+@MainActor
+private struct QuickRig {
+    let model: QuickAddModel
+    let backend: FakeBackend
+    let unsaved: UnsavedText
+    let outcome = QuickAddOutcome()
+    let told: ToldReports
+    let defaults: UserDefaults
+
+    init(
+        type: String = "core.note", tags: [TagUse] = [], offers: [QuickAddModel.Offer] = [],
+        forms: [String: NewItemForm] = [:], withAddText: Bool = false, recent: [String] = []
+    ) async throws {
+        backend = FakeBackend()
+        backend.forms = forms
+        unsaved = UnsavedText(timeout: .milliseconds(300))
+        told = ToldReports(unsaved)
+        defaults = try #require(UserDefaults(suiteName: "quick-add-\(UUID().uuidString)"))
+        let recentTypes = RecentTypes(defaults: defaults, instanceID: "instance-a")
+        for type in recent.reversed() { recentTypes.made(type) }
+        let outcome = outcome
+        var addText: (@MainActor (NewItemDraft) -> Void)?
+        if withAddText { addText = { @MainActor draft in outcome.addText.append(draft) } }
+        model = QuickAddModel(
+            type: type, types: Self.types, tags: tags, recent: recentTypes, offers: offers, maker: backend,
+            search: backend, unsaved: unsaved,
+            onAdded: { made, draft, open in outcome.added.append((made, draft, open)) },
+            onClose: { outcome.closed += 1 }, onAddText: addText)
+        model.appear()
+        try await reach { model.form != nil }
+    }
+
+    static let types = [
+        TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
+        TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
+        TypeEntry(id: "core.collection", label: "Collection", plural: "Collections"),
+        TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"),
+        TypeEntry(id: "core.image", label: "Image", plural: "Images", creatable: false),
+    ]
+
+    static let noteForm = NewItemForm(
+        type: "core.note", bodyField: "body",
+        fields: [
+            NewItemField(name: "language", label: "Language", kind: .text),
+            NewItemField(name: "notes", label: "Notes", kind: .text),
+            NewItemField(
+                name: "mood", label: "Mood", kind: .choice([PropertyChoice(value: "calm"), PropertyChoice(value: "busy")])),
+            NewItemField(name: "due", label: "Due", kind: .date),
+        ])
+
+    /// Types `text` one character at a time, as the field reports each key.
+    func type(_ text: String) {
+        for character in text { model.title += String(character) }
+    }
+
+    func typeAtEnd(_ text: String) {
+        for character in text { model.endText += String(character) }
+    }
+
+    /// The title with three chips, as M26 draws it: Parent, Tag, Language.
+    func withThreeChips() {
+        type("Ask about the tile workshop")
+        model.choose(offer: .init(id: "p", type: "core.note", title: "Lisbon in May"))
+        model.choose(tag: "lisbon-2027")
+        if let language = model.form?.field("language") { model.choose(field: language) }
+        typeAtEnd("Portuguese")
+        model.press(.returnKey)
+    }
+}
+
+// MARK: The line
+
+@MainActor
+struct QuickAddLineTests {
+    @Test func aPrefixTypedAfterASpaceStartsAChipAndLeavesTheTitleAsTyped() async throws {
+        let rig = try await QuickRig(tags: [TagUse(name: "azulejos", count: 3)])
+        rig.type("Ask about the tile workshop #")
+        #expect(rig.model.title == "Ask about the tile workshop ")
+        #expect(rig.model.token?.prefix == .tag)
+        #expect(rig.model.cursor == .end)
+        rig.typeAtEnd("azu")
+        #expect(rig.model.matches.map(\.title) == ["azulejos", "New Tag “azu”"])
+        rig.model.press(.returnKey)
+        #expect(rig.model.title == "Ask about the tile workshop")
+        #expect(rig.model.chips.map(\.kind) == [.tag("azulejos")])
+        #expect(rig.model.token == nil)
+    }
+
+    @Test func aPrefixInsideAWordIsPartOfTheTitle() async throws {
+        let rig = try await QuickRig()
+        rig.type("C#")
+        #expect(rig.model.title == "C#")
+        #expect(rig.model.token == nil)
+    }
+
+    @Test func aNewTagIsMadeFromTheWordsWhenNothingMatches() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles #")
+        rig.typeAtEnd("azulejos ")
+        rig.model.press(.returnKey)
+        #expect(rig.model.chips.map(\.kind) == [.tag("azulejos")])
+    }
+
+    @Test func escapeOnAChipBeingTypedPutsTheWordsBackInTheTitle() async throws {
+        let rig = try await QuickRig()
+        rig.type("Issue #")
+        rig.typeAtEnd("31")
+        rig.model.press(.escape)
+        #expect(rig.model.title == "Issue #31")
+        #expect(rig.model.token == nil)
+        #expect(rig.outcome.closed == 0)
+    }
+
+    @Test func atChoosesAParentOrACollectionByWhatTheItemIs() async throws {
+        let rig = try await QuickRig(offers: [
+            .init(id: "c", type: "core.collection", title: "Lisbon, May 2027"),
+            .init(id: "n", type: "core.note", title: "Lisbon in May: what we decided"),
+        ])
+        rig.type("Tiles @")
+        #expect(rig.model.matches.map(\.title) == ["Lisbon, May 2027", "Lisbon in May: what we decided"])
+        #expect(rig.model.matches.map(\.detail) == ["Collection", "Note"])
+        rig.model.press(.returnKey)
+        rig.type(" @")
+        rig.model.press(.down)
+        rig.model.press(.returnKey)
+        #expect(rig.model.chips.map(\.kind) == [.collection(id: "c"), .parent(id: "n")])
+        #expect(rig.model.chips.map(\.label) == ["Collection", "Parent"])
+        let draft = rig.model.draft
+        #expect(draft.collections == ["c"])
+        #expect(draft.parent == "n")
+    }
+
+    @Test func atSearchesTheMarfaForWhatIsTyped() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles @")
+        rig.typeAtEnd("lis")
+        try await reach { !rig.model.matches.isEmpty }
+        #expect(rig.backend.searched == ["lis"])
+        #expect(rig.model.matches.first?.kind == .item(id: "hit", type: "core.note"))
+    }
+
+    @Test func aSecondParentReplacesTheFirst() async throws {
+        let rig = try await QuickRig()
+        rig.model.choose(offer: .init(id: "a", type: "core.note", title: "A"))
+        rig.model.choose(offer: .init(id: "b", type: "core.note", title: "B"))
+        #expect(rig.model.chips.map(\.kind) == [.parent(id: "b")])
+    }
+
+    @Test func slashOffersTheTypesOwnFieldsThenTakesAValue() async throws {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm])
+        rig.type("Tiles /")
+        #expect(rig.model.matches.map(\.title) == ["Language", "Notes", "Mood"])
+        rig.typeAtEnd("lan")
+        #expect(rig.model.matches.map(\.title) == ["Language"])
+        rig.model.press(.returnKey)
+        #expect(rig.model.token?.field?.name == "language")
+        rig.typeAtEnd("Portuguese ")
+        rig.model.press(.returnKey)
+        #expect(rig.model.chips.map(\.kind) == [.property(name: "language")])
+        #expect(rig.model.draft.properties["language"] == .text("Portuguese "))
+        #expect(rig.model.propertyOffers.map(\.name) == ["notes", "mood"])
+    }
+
+    @Test func aChoiceFieldOffersItsWords() async throws {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm])
+        rig.type("Tiles /")
+        rig.typeAtEnd("mood")
+        rig.model.press(.returnKey)
+        #expect(rig.model.matches.map(\.title) == ["calm", "busy"])
+        rig.model.press(.down)
+        rig.model.press(.returnKey)
+        #expect(rig.model.chips.first?.value == "busy")
+    }
+
+    @Test func wordsTypedAfterTheChipsGoToTheTitle() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles")
+        rig.model.choose(tag: "azulejos")
+        #expect(rig.model.cursor == .end)
+        rig.typeAtEnd(" today")
+        #expect(rig.model.title == "Tiles today")
+        #expect(rig.model.cursor == .title)
+    }
+}
+
+// MARK: Keys over chips (M26)
+
+@MainActor
+struct QuickAddKeyTests {
+    private func rig() async throws -> QuickRig {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm])
+        rig.withThreeChips()
+        #expect(rig.model.chips.count == 3)
+        #expect(rig.model.cursor == .end)
+        return rig
+    }
+
+    @Test func leftFromTheEndChoosesTheLastChipThenEachBefore() async throws {
+        let rig = try await rig()
+        #expect(rig.model.press(.left))
+        #expect(rig.model.cursor == .chip(2))
+        rig.model.press(.left)
+        #expect(rig.model.cursor == .chip(1))
+        rig.model.press(.left)
+        rig.model.press(.left)
+        #expect(rig.model.cursor == .title)
+        #expect(!rig.model.press(.left))
+    }
+
+    @Test func rightFromTheTitlesEndChoosesTheFirstChipAndFromTheLastGoesToTheEnd() async throws {
+        let rig = try await rig()
+        rig.model.place(.title)
+        #expect(!rig.model.press(.right, caretAtEnd: false))
+        #expect(rig.model.cursor == .title)
+        #expect(rig.model.press(.right, caretAtEnd: true))
+        #expect(rig.model.cursor == .chip(0))
+        rig.model.press(.right)
+        rig.model.press(.right)
+        rig.model.press(.right)
+        #expect(rig.model.cursor == .end)
+    }
+
+    @Test func deleteOnAChosenChipRemovesItAndChoosesTheOneBefore() async throws {
+        let rig = try await rig()
+        rig.model.place(.chip(1))
+        rig.model.press(.delete)
+        #expect(rig.model.chips.map(\.label) == ["Parent", "Language"])
+        #expect(rig.model.cursor == .chip(0))
+        rig.model.press(.delete)
+        #expect(rig.model.cursor == .title)
+        #expect(rig.model.title == "Ask about the tile workshop")
+    }
+
+    @Test func deleteAfterTheLastChipChoosesItFirstAndRemovesItSecond() async throws {
+        let rig = try await rig()
+        rig.model.press(.delete)
+        #expect(rig.model.chips.count == 3)
+        #expect(rig.model.cursor == .chip(2))
+        rig.model.press(.delete)
+        #expect(rig.model.chips.count == 2)
+    }
+
+    @Test func returnOnAChosenChipOpensItsValueAndEscapePutsItBack() async throws {
+        let rig = try await rig()
+        rig.model.place(.chip(2))
+        rig.model.press(.returnKey)
+        #expect(rig.model.chips.count == 2)
+        #expect(rig.model.token?.field?.name == "language")
+        #expect(rig.model.endText == "Portuguese")
+        rig.model.press(.escape)
+        #expect(rig.model.chips.map(\.label) == ["Parent", "Tag", "Language"])
+        #expect(rig.model.chips.last?.value == "Portuguese")
+    }
+
+    @Test func aChangedValueTakesTheChipsPlace() async throws {
+        let rig = try await rig()
+        rig.model.place(.chip(0))
+        rig.model.press(.returnKey)
+        rig.model.choose(offer: .init(id: "q", type: "core.note", title: "Porto"))
+        #expect(rig.model.chips.map(\.value) == ["Porto", "lisbon-2027", "Portuguese"])
+    }
+
+    @Test func escapeWithAChipChosenUnchoosesItThenClosesKeepingNothing() async throws {
+        let rig = try await rig()
+        rig.model.place(.chip(1))
+        rig.model.press(.escape)
+        #expect(rig.model.cursor == .end)
+        #expect(rig.outcome.closed == 0)
+        rig.model.press(.escape)
+        #expect(rig.outcome.closed == 1)
+        #expect(rig.unsaved.count == 0)
+        #expect(rig.backend.made.isEmpty)
+        #expect(rig.told.reports.isEmpty)
+    }
+
+    @Test func typingWithAChipChosenTypesAtTheEndAndKeepsTheChip() async throws {
+        let rig = try await rig()
+        rig.model.place(.chip(1))
+        rig.typeAtEnd("#")
+        #expect(rig.model.chips.count == 3)
+        #expect(rig.model.token?.prefix == .tag)
+    }
+
+    @Test func tabMovesThroughTheTypesAndOptionTabSwitchesLibraryAndFeed() async throws {
+        let rig = try await QuickRig(recent: ["app.plant"])
+        #expect(rig.model.typeOffers.map(\.id) == ["core.note", "app.plant", "core.task", "core.collection"])
+        rig.model.press(.tab)
+        #expect(rig.model.type == "app.plant")
+        rig.model.press(.shiftTab)
+        rig.model.press(.shiftTab)
+        #expect(rig.model.type == "core.collection")
+        #expect(rig.model.tier == .library)
+        rig.model.press(.optionTab)
+        #expect(rig.model.tier == .feed)
+    }
+}
+
+// MARK: Adding
+
+@MainActor
+struct QuickAddAddingTests {
+    @Test func addIsDimmedUntilThereIsATitleAndSaysWhy() async throws {
+        let rig = try await QuickRig()
+        #expect(!rig.model.canAdd)
+        #expect(rig.model.problem == .needsTitle)
+        rig.type("  ")
+        #expect(!rig.model.canAdd)
+        rig.type("Tiles")
+        #expect(rig.model.canAdd)
+    }
+
+    @Test func aRequiredFieldDimsAddWithItsName() async throws {
+        let plant = NewItemForm(
+            type: "app.plant", fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
+        let rig = try await QuickRig(type: "app.plant", forms: ["app.plant": plant])
+        rig.type("Fern")
+        #expect(rig.model.problem == .needs(label: "Species"))
+        #expect(Words.newItemProblem(.needs(label: "Species")) == "Species is required")
+        rig.model.press(.returnKey)
+        await rig.model.action?.value
+        #expect(rig.backend.made.isEmpty)
+    }
+
+    @Test func returnAddsTheDraftAndClosesWithANotice() async throws {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm])
+        rig.type("Ask about the tile workshop ")
+        rig.model.choose(tag: "azulejos")
+        rig.model.choose(offer: .init(id: "c", type: "core.collection", title: "Lisbon"))
+        rig.model.setTier(.feed)
+        rig.model.press(.returnKey)
+        await rig.model.action?.value
+        let draft = try #require(rig.backend.made.first)
+        #expect(draft.title == "Ask about the tile workshop ")
+        #expect(draft.tags == ["azulejos"])
+        #expect(draft.collections == ["c"])
+        #expect(draft.tier == .feed)
+        #expect(rig.outcome.added.map(\.2) == [false])
+        #expect(rig.unsaved.count == 0)
+        #expect(RecentTypes(defaults: rig.defaults, instanceID: "instance-a").types == ["core.note"])
+    }
+
+    @Test func commandReturnAddsAndOpens() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles")
+        rig.model.press(.commandReturn)
+        await rig.model.action?.value
+        #expect(rig.outcome.added.map(\.2) == [true])
+    }
+
+    @Test func aFailedAddKeepsEverythingTypedAndSaysWhy() async throws {
+        let rig = try await QuickRig()
+        rig.backend.makeError = NewItemProblem.needs(label: "Species")
+        rig.type("Fern")
+        rig.model.choose(tag: "garden")
+        await rig.model.add(open: false)
+        #expect(rig.model.failure == "Species is required")
+        #expect(rig.model.title == "Fern")
+        #expect(rig.model.chips.count == 1)
+        #expect(rig.outcome.added.isEmpty)
+        #expect(rig.unsaved.count == 1)
+    }
+
+    @Test func addTextIsOfferedOnlyWithAPageToOpenAndHandsOnTheDraft() async throws {
+        let without = try await QuickRig()
+        #expect(!without.model.offersAddText)
+        without.type("Tiles")
+        without.model.press(.shiftReturn)
+        #expect(without.model.title == "Tiles")
+
+        let with = try await QuickRig(withAddText: true)
+        with.type("Tiles")
+        with.model.press(.shiftReturn)
+        #expect(with.outcome.addText.map(\.title) == ["Tiles"])
+        #expect(with.unsaved.count == 0)
+        #expect(with.backend.made.isEmpty)
+    }
+
+    @Test func aClickOutsideClosesOnlyWithNothingTyped() async throws {
+        let rig = try await QuickRig()
+        rig.type("T")
+        rig.model.clickedOutside()
+        #expect(rig.outcome.closed == 0)
+        let empty = try await QuickRig()
+        empty.model.clickedOutside()
+        #expect(empty.outcome.closed == 1)
+    }
+}
+
+// MARK: What is typed is never lost and never added by itself
+
+@MainActor
+struct QuickAddUnsavedTextTests {
+    @Test func itRegistersOnlyWhileItHoldsWords() async throws {
+        let rig = try await QuickRig()
+        #expect(rig.unsaved.count == 0)
+        rig.type("T")
+        #expect(rig.unsaved.count == 1)
+        rig.model.title = ""
+        #expect(rig.unsaved.count == 0)
+        rig.model.choose(tag: "azulejos")
+        #expect(rig.unsaved.count == 1)
+    }
+
+    @Test func aQuitIsToldItIsNotAddedAndNothingIsMade() async throws {
+        let rig = try await QuickRig()
+        rig.type("Ask about the tile workshop")
+        let report = await rig.unsaved.flushAll()
+        #expect(report.failures.map(\.name) == ["Quick Add"])
+        #expect(report.failures.map(\.reason) == [Words.quickAddNotAdded])
+        #expect(rig.backend.made.isEmpty)
+        #expect(rig.unsaved.count == 1)
+    }
+
+    @Test func whenTheViewGoesWhatWasTypedIsReportedWithItsTextAndStaysListed() async throws {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm])
+        rig.withThreeChips()
+        rig.type(" now")
+        await rig.model.disappear()?.value
+        let report = try #require(rig.told.reports.first)
+        #expect(
+            report.text == "Ask about the tile workshop now\nParent: Lisbon in May\nTag: lisbon-2027\nLanguage: Portuguese")
+        #expect(report.failures.map(\.reason) == [Words.quickAddNotAdded])
+        #expect(rig.unsaved.count == 1)
+        #expect(rig.backend.made.isEmpty)
+        #expect(rig.outcome.added.isEmpty)
+        let quit = await rig.unsaved.flushAll()
+        #expect(quit.failures.map(\.name) == ["Quick Add"])
+        #expect(rig.backend.made.isEmpty)
+    }
+
+    @Test func aChipBeingTypedIsInTheReport() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles #")
+        rig.typeAtEnd("azu")
+        await rig.model.disappear()?.value
+        #expect(rig.told.reports.first?.text == "Tiles \n#azu")
+    }
+
+    @Test func theViewGoingWithNothingTypedReportsNothing() async throws {
+        let rig = try await QuickRig()
+        await rig.model.disappear()?.value
+        #expect(rig.told.reports.isEmpty)
+        #expect(rig.unsaved.count == 0)
+    }
+
+    @Test func escapeKeepsNothingAndReportsNothing() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles")
+        rig.model.press(.escape)
+        await rig.model.disappear()?.value
+        #expect(rig.unsaved.count == 0)
+        #expect(rig.told.reports.isEmpty)
+        #expect(rig.backend.made.isEmpty)
+    }
+
+    @Test func aQuitDuringAnAddWaitsForItAndCountsItKept() async throws {
+        let rig = try await QuickRig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextMake = gate
+        rig.type("Tiles")
+        let adding = Task { await rig.model.add(open: false) }
+        try await reach { rig.model.isAdding }
+        let quit = Task { await rig.unsaved.flushAll() }
+        open.yield()
+        #expect(await quit.value.canProceed)
+        await adding.value
+        #expect(rig.backend.made.count == 1)
+        #expect(rig.unsaved.count == 0)
+    }
+}
+
+// MARK: Adding files
+
+@MainActor
+struct AddFilesModelTests {
+    private func files(_ names: String...) -> [URL] { names.map { URL(filePath: "/tmp/\($0)") } }
+
+    private func model(
+        _ backend: FakeBackend, _ files: [URL], destination: AddFilesModel.Destination? = nil,
+        done: @escaping @MainActor (AddFilesResult) -> Void = { _ in }
+    ) -> AddFilesModel {
+        AddFilesModel(files: files, destination: destination, maker: backend, onDone: done)
+    }
+
+    @Test func rowsShowAtOnceAndTheirCopiesArriveAsTheMarfaAnswers() async throws {
+        let backend = FakeBackend()
+        backend.fileCopies = ["azulejos.jpg": .held(count: 1), "locked.heic": .unreadable]
+        let model = model(backend, files("azulejos.jpg", "ferry-times.pdf", "locked.heic"))
+        #expect(model.rows.map(\.name) == ["azulejos.jpg", "ferry-times.pdf", "locked.heic"])
+        #expect(model.rows.allSatisfy { $0.copies == nil })
+        #expect(model.rows.map(\.type) == ["core.image", "core.pdf", "core.image"])
+        model.start()
+        try await reach { model.check == .done }
+        #expect(model.rows.map(\.copies) == [.held(count: 1), .notHeld, .unreadable])
+        #expect(model.heldCount == 1)
+        #expect(model.toAdd.map(\.name) == ["ferry-times.pdf", "locked.heic"])
+        #expect(model.isSkipped(model.rows[0]))
+        model.skipHeld = false
+        #expect(model.toAdd.count == 3)
+        #expect(!model.isSkipped(model.rows[0]))
+    }
+
+    @Test func manyFilesAreCheckedAFewAtATime() async throws {
+        let backend = FakeBackend()
+        let many = (0..<20).map { URL(filePath: "/tmp/f\($0).txt") }
+        let model = model(backend, many)
+        model.start()
+        try await reach { model.check == .done }
+        #expect(backend.copiesAsked.map(\.count) == [8, 8, 4])
+    }
+
+    @Test func offlineNothingIsCheckedAndEveryFileIsAdded() async throws {
+        let backend = FakeBackend()
+        backend.copiesOffline = true
+        backend.fileCopies = ["a.txt": .held(count: 1)]
+        let model = model(backend, files("a.txt", "b.txt"))
+        model.start()
+        try await reach { model.check == .unavailable }
+        #expect(model.toAdd.count == 2)
+    }
+
+    @Test func addAddsOnlyWhatIsNotSkippedAndJoinsTheCollection() async throws {
+        let backend = FakeBackend()
+        backend.fileCopies = ["azulejos.jpg": .held(count: 2)]
+        var result: AddFilesResult?
+        let model = model(
+            backend, files("azulejos.jpg", "ferry-times.pdf", "miradouro.heic"),
+            destination: .init(id: "c", name: "Lisbon, May 2027"), done: { result = $0 })
+        model.start()
+        try await reach { model.check == .done }
+        await model.add()
+        #expect(backend.added.map(\.lastPathComponent) == ["ferry-times.pdf", "miradouro.heic"])
+        #expect(backend.addedTo == ["c", "c"])
+        #expect(result?.added.count == 2)
+        #expect(result?.skipped == 1)
+    }
+
+    @Test func aFileThatFailsNeverStopsTheOthers() async throws {
+        let backend = FakeBackend()
+        backend.failingFiles = ["a.txt"]
+        var result: AddFilesResult?
+        let model = model(backend, files("a.txt", "b.txt"), done: { result = $0 })
+        await model.add()
+        #expect(result?.failed == 1)
+        #expect(result?.added == ["file-1"])
+    }
+
+    @Test func filesDroppedOnTheDialogJoinItOnceAndAreChecked() async throws {
+        let backend = FakeBackend()
+        let model = model(backend, files("a.txt"))
+        model.start()
+        try await reach { model.check == .done }
+        model.append(files("a.txt", "b.txt"))
+        #expect(model.rows.map(\.name) == ["a.txt", "b.txt"])
+        try await reach { model.rows.allSatisfy { $0.copies != nil } }
+    }
+
+    @Test func theDialogsWordsFollowTheCount() {
+        #expect(Words.addFilesTitle(3, to: "Lisbon, May 2027") == "Add 3 Files to Lisbon, May 2027")
+        #expect(Words.addFilesTitle(1, to: nil) == "Add 1 File")
+        #expect(Words.filesHeld(1, of: 3) == "One is already in your Marfa.")
+        #expect(Words.filesHeld(2, of: 3) == "2 are already in your Marfa.")
+    }
+}
+
+// MARK: The window's part
+
+@MainActor
+struct ShellMakingTests {
+    @Test func newItemOpensQuickAddForTheTypeShownUntilThePageExists() async {
+        let rig = Rig(place: .type("core.task"))
+        rig.backend.typeList = QuickRig.types
+        await rig.model.loadCatalog()
+        await rig.model.newItem()
+        #expect(rig.model.quickAdd?.type == "core.task")
+        #expect(rig.model.quickAdd?.offersAddText == false)
+    }
+
+    @Test func quickAddInTheFeedStartsInTheFeed() async {
+        let rig = Rig(place: .feed)
+        await rig.model.loadCatalog()
+        rig.model.showQuickAdd()
+        #expect(rig.model.quickAdd?.tier == .feed)
+    }
+
+    @Test func anAddedItemIsAnnouncedWithOpenAndOpensFromTheNotice() async throws {
+        let rig = Rig()
+        rig.backend.typeList = QuickRig.types
+        await rig.model.loadCatalog()
+        rig.model.showQuickAdd()
+        let quick = try #require(rig.model.quickAdd)
+        quick.appear()
+        try await reach { quick.form != nil }
+        quick.title = "Tiles"
+        await quick.add(open: false)
+        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.notice?.text == "Added “Tiles”")
+        #expect(rig.model.notice?.opens == "made-1")
+        rig.model.openFromNotice("made-1")
+        #expect(rig.model.navigation.openItemID == "made-1")
+        #expect(rig.model.notice == nil)
+    }
+
+    @Test func aParentThatCouldNotBeLinkedIsSaid() async throws {
+        let rig = Rig()
+        rig.backend.parentRefusal = "It is in the Bin."
+        await rig.model.loadCatalog()
+        rig.model.showQuickAdd()
+        let quick = try #require(rig.model.quickAdd)
+        quick.appear()
+        try await reach { quick.form != nil }
+        quick.title = "Tiles"
+        await quick.add(open: false)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text == "Added “Tiles”, but it couldn’t go under its parent: It is in the Bin.")
+    }
+
+    @Test func droppedFilesOpenTheDialogAndAddInTheCollectionShown() async throws {
+        let rig = Rig(place: .collection("c"))
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.addingFiles)
+        #expect(dialog.destination?.id == "c")
+        #expect(rig.backend.added.isEmpty)
+        await rig.model.addFiles([URL(filePath: "/tmp/c.txt")])
+        #expect(dialog.rows.count == 3)
+        await dialog.add()
+        #expect(rig.model.addingFiles == nil)
+        #expect(rig.backend.addedTo == ["c", "c", "c"])
+        #expect(rig.model.notice?.text.hasPrefix("Added 3 files to") == true)
+    }
+
+    @Test func cancellingTheDialogAddsNothing() async throws {
+        let rig = Rig()
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt")])
+        rig.model.cancelAddingFiles()
+        #expect(rig.model.addingFiles == nil)
+        #expect(rig.backend.added.isEmpty)
+    }
+}
+
+// MARK: The New menu
+
+@Suite struct NewMenuTests {
+    private func type(_ id: String, _ label: String, creatable: Bool = true) -> TypeEntry {
+        TypeEntry(id: id, label: label, plural: label + "s", creatable: creatable)
+    }
+
+    @Test func theTypeShownComesFirstThenFourRecentThenEveryTypeByName() {
+        let types = [
+            type("core.note", "Note"), type("core.task", "Task"), type("app.plant", "Plant"),
+            type("core.bookmark", "Bookmark"), type("core.collection", "Collection"), type("core.event", "Event"),
+            type("core.image", "Image", creatable: false), type("core.task", "Task"),
+        ]
+        let menu = NewMenu(
+            types: types, shown: "app.plant",
+            recent: ["core.note", "app.plant", "core.task", "core.image", "core.bookmark", "core.collection", "core.event"])
+        #expect(menu.first?.name == "Plant")
+        #expect(menu.recent.map(\.id) == ["core.note", "core.task", "core.bookmark", "core.collection"])
+        #expect(menu.all.map(\.name) == ["Bookmark", "Collection", "Event", "Note", "Plant", "Task"])
+    }
+
+    @Test func withNothingMadeThereIsNoRecent() {
+        let menu = NewMenu(types: [type("core.note", "Note")], shown: "core.note", recent: [])
+        #expect(menu.recent.isEmpty)
+    }
+
+    @Test func twoTypesOfOneNameAreToldApartByTheirPlugin() {
+        let menu = NewMenu(
+            types: [type("core.task", "Task"), type("todoist.task", "Task")], shown: "core.task", recent: [])
+        #expect(menu.all.map(\.name) == ["Task (Marfa)", "Task (Todoist)"])
+    }
+}

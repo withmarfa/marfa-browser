@@ -1,0 +1,127 @@
+import BrowserCore
+import Foundation
+
+import enum Marfa.Tier
+
+extension ShellModel {
+    // MARK: Making an item
+
+    /// The type a new item is made as: the type of the place shown, or a note, or the first the person may make.
+    var newItemType: String {
+        if case .type(let id) = place, types.first(where: { $0.id == id })?.creatable != false { return id }
+        if let type = narrowing.types.first, narrowing.types.count == 1,
+            types.first(where: { $0.id == type })?.creatable == true
+        {
+            return type
+        }
+        return types.first { $0.id == MarfaTypes.note && $0.creatable }?.id ?? types.first { $0.creatable }?.id
+            ?? MarfaTypes.note
+    }
+
+    /// The types made most recently in this Marfa.
+    var recentTypes: RecentTypes { RecentTypes(defaults: defaults, instanceID: instanceID) }
+
+    /// What the New menu offers now.
+    var newMenu: NewMenu { NewMenu(types: types, shown: newItemType, recent: recentTypes.types) }
+
+    /// New Item (⌘N) and New in the bar.
+    ///
+    /// They open the new item's page once it exists; until then they open Quick Add with the type, the one quick way to
+    /// make an item.
+    func newItem(type: String? = nil) async {
+        showQuickAdd(type: type)
+    }
+
+    /// Shows Quick Add (⇧⌘N) for a new item of `type`, or of the type shown. Quick Add already showing stays as it is,
+    /// with what was typed.
+    func showQuickAdd(type: String? = nil) {
+        guard quickAdd == nil else { return }
+        let backend = backend
+        quickAdd = QuickAddModel(
+            type: type ?? newItemType, tier: place == .feed ? .feed : .library, types: types, tags: tags,
+            recent: recentTypes, offers: quickAddOffers, maker: backend, search: backend,
+            unsaved: services.unsavedText,
+            onAdded: { [weak self] made, draft, open in self?.added(made, from: draft, open: open) },
+            onClose: { [weak self] in self?.quickAdd = nil },
+            onAddText: nil)
+    }
+
+    /// What `@` offers before anything is typed: the collection shown and the item open.
+    private var quickAddOffers: [QuickAddModel.Offer] {
+        var offers: [QuickAddModel.Offer] = []
+        if case .collection(let id) = place, !collectionName.isEmpty {
+            offers.append(.init(id: id, type: MarfaTypes.collection, title: collectionName))
+        }
+        if case .present(let row)? = watcher?.status, !offers.contains(where: { $0.id == row.id }) {
+            offers.append(.init(id: row.id, type: row.type, title: RowText.name(row)))
+        }
+        return offers
+    }
+
+    /// Quick Add made an item: it opens when the person asked, and otherwise a notice says so with Open.
+    private func added(_ made: MadeItem, from draft: NewItemDraft, open shouldOpen: Bool) {
+        quickAdd = nil
+        let name = RowText.name(title: draft.title)
+        if let reason = made.parentRefusal {
+            showProblem(Words.addedWithoutParent(name, reason: reason))
+        } else if !shouldOpen {
+            showNotice(Words.added(name), opens: made.id)
+        }
+        if shouldOpen { open(made.id, as: newItemOpening) }
+    }
+
+    /// How a new item opens: beside the list where items open there, and otherwise in the full pane.
+    var newItemOpening: ItemOpening {
+        services.preferences.itemOpening == .besideList ? .besideList : .fullPane
+    }
+
+    /// Open on a notice that names an item.
+    func openFromNotice(_ itemID: String) {
+        dismissNotice()
+        open(itemID, as: newItemOpening)
+    }
+
+    // MARK: Adding files
+
+    /// Add Files… (⌘O): the Mac's file chooser, which hands what is chosen to ``addFiles(_:)``.
+    func chooseFilesToAdd() {
+        isChoosingFiles = true
+    }
+
+    /// Shows the dialog that adds `files`: chosen in the file chooser, or dropped on the window or a list.
+    ///
+    /// Files dropped while the dialog shows join its list.
+    func addFiles(_ files: [URL]) async {
+        let files = files.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
+        if let addingFiles {
+            addingFiles.append(files)
+            return
+        }
+        var destination: AddFilesModel.Destination?
+        if case .collection(let id) = place { destination = .init(id: id, name: collectionName) }
+        addingFiles = AddFilesModel(
+            files: files, destination: destination, maker: backend,
+            onDone: { [weak self] result in self?.filesAdded(result) })
+    }
+
+    /// Cancel on the dialog: nothing is added.
+    func cancelAddingFiles() {
+        addingFiles?.stop()
+        addingFiles = nil
+    }
+
+    private func filesAdded(_ result: AddFilesResult) {
+        addingFiles = nil
+        let tried = result.added.count + result.failed
+        if result.failed > 0 {
+            showProblem(Words.filesNotAdded(failed: result.failed, of: tried))
+        } else if let destination = result.destination, result.notJoined > 0 {
+            showProblem(Words.filesNotJoined(result.notJoined, collection: destination.name))
+        } else if let destination = result.destination {
+            showNotice(Words.filesAddedTo(result.added.count, collection: destination.name))
+        } else {
+            showNotice(Words.filesAdded(result.added.count))
+        }
+    }
+}

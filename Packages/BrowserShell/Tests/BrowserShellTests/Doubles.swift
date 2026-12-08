@@ -151,6 +151,24 @@ final class FakeBackend: ShellBackend {
     var created: [String] = []
     /// The title each new item was made with.
     var createdTitles: [String?] = []
+    /// What each type asks of a new item, by type; a type not named asks for nothing.
+    var forms: [String: NewItemForm] = [:]
+    var formError: (any Error)?
+    /// The drafts made, in order.
+    private(set) var made: [NewItemDraft] = []
+    var makeError: (any Error)?
+    var parentRefusal: String?
+    /// Holds the next make until the stream yields.
+    var holdNextMake: AsyncStream<Void>?
+    /// The collection each added file was to join.
+    private(set) var addedTo: [String?] = []
+    /// Files, by name, that fail to add.
+    var failingFiles: Set<String> = []
+    var joinRefusal: String?
+    /// Whether the Marfa holds each file's bytes, by name; a file not named is not held.
+    var fileCopies: [String: FileCopies] = [:]
+    var copiesOffline = false
+    private(set) var copiesAsked: [[URL]] = []
     /// What a change to a property answers, and what was asked of it.
     var propertyAnswer: PropertyWrite = .saved
     /// Answers given in turn before ``propertyAnswer``.
@@ -334,15 +352,32 @@ final class FakeBackend: ShellBackend {
         changedTypes.append((itemID, type, fields))
     }
 
-    func createItem(type: String, tier: Tier, title: String?) async throws -> String {
-        created.append(type)
-        createdTitles.append(title)
-        return "made-\(created.count)"
+    func form(for type: String) async throws -> NewItemForm {
+        if let formError { throw formError }
+        return forms[type] ?? NewItemForm(type: type, bodyField: "body")
     }
 
-    func addFile(_ file: URL) async throws -> String {
+    func make(_ draft: NewItemDraft) async throws -> MadeItem {
+        if let gate = holdNextMake {
+            holdNextMake = nil
+            for await _ in gate { break }
+        }
+        if let makeError { throw makeError }
+        made.append(draft)
+        return MadeItem(id: "made-\(made.count)", parentRefusal: parentRefusal)
+    }
+
+    func addFile(_ file: URL, to collection: String?) async throws -> AddedFile {
+        if failingFiles.contains(file.lastPathComponent) { throw FakeFailure() }
         added.append(file)
-        return "file-\(added.count)"
+        addedTo.append(collection)
+        return AddedFile(id: "file-\(added.count)", collectionRefusal: joinRefusal)
+    }
+
+    func copies(of files: [URL]) async throws -> [FileCopies] {
+        copiesAsked.append(files)
+        if copiesOffline { throw FakeFailure() }
+        return files.map { fileCopies[$0.lastPathComponent] ?? .notHeld }
     }
 
     func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {

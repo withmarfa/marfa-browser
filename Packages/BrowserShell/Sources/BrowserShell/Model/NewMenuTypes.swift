@@ -43,34 +43,5 @@ struct NewMenuTypes: Equatable {
         other = entries.filter { !shown.contains($0.id) }
     }
 
-    /// What a type Marfa ships is called after its label when a plugin's type has the same label.
-    static let shippedName = "Marfa"
-
-    /// The name of each type that shares its label with another, made distinct.
-    ///
-    /// Every type of the group takes a name after its label, so none reads as another's duplicate: a plugin's type
-    /// its plugin's name, the one Marfa ships `Marfa`, and where that is not enough, the type's identifier.
-    static func names(of types: [TypeEntry]) -> [String: String] {
-        var result: [String: String] = [:]
-        for (_, group) in Dictionary(grouping: types, by: { $0.label.lowercased() }) where group.count > 1 {
-            let qualified = group.map { (type: $0, plugin: plugin(of: $0.id)) }
-            let pluginNames = qualified.compactMap(\.plugin)
-            for (type, plugin) in qualified {
-                if let plugin, pluginNames.filter({ $0 == plugin }).count == 1 {
-                    result[type.id] = "\(type.label) (\(plugin))"
-                } else if plugin == nil, pluginNames.count == qualified.count - 1 {
-                    result[type.id] = "\(type.label) (\(Self.shippedName))"
-                } else {
-                    result[type.id] = "\(type.label) (\(type.id))"
-                }
-            }
-        }
-        return result
-    }
-
-    /// The plugin a type comes from, named from the start of its identifier, or `nil` for a type Marfa ships.
-    private static func plugin(of id: String) -> String? {
-        guard let first = id.split(separator: ".").first, first != "core", id.contains(".") else { return nil }
-        return first.prefix(1).uppercased() + first.dropFirst()
-    }
+    static func names(of types: [TypeEntry]) -> [String: String] { NewMenu.names(of: types) }
 }

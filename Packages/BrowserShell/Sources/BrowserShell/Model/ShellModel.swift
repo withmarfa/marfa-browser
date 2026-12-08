@@ -99,6 +99,12 @@ public final class ShellModel {
     var panelTagPickerShown = false
     /// The item the Change Type sheet is open for, if it is.
     var changeTypeTarget: ChangeTypeTarget?
+    /// Quick Add, while it shows.
+    var quickAdd: QuickAddModel?
+    /// The files chosen or dropped, while the dialog that adds them shows.
+    var addingFiles: AddFilesModel?
+    /// Whether the file chooser for Add Files shows.
+    var isChoosingFiles = false
     /// The name or Change Type sheet that shows, which a dismissal the person chooses cancels.
     @ObservationIgnored let shownSheet = ShownSheet()
     var confirmation: Confirmation?
@@ -518,8 +524,8 @@ public final class ShellModel {
 
     // MARK: Notices
 
-    func showNotice(_ text: String, undo: UndoStep? = nil) {
-        post(ShellNotice(text: text, kind: .info, undo: undo), lasting: true)
+    func showNotice(_ text: String, undo: UndoStep? = nil, opens itemID: String? = nil) {
+        post(ShellNotice(text: text, kind: .info, undo: undo, opens: itemID), lasting: true)
     }
 
     func showProblem(_ text: String) {
@@ -837,37 +843,6 @@ public final class ShellModel {
     private func refreshBin() async {
         guard place == .bin, listingReadsBin else { return }
         await listing?.refresh()
-    }
-
-    func newItem(type: String? = nil) async {
-        let chosen = type ?? creatableType
-        do {
-            let id = try await backend.createItem(type: chosen, tier: .library, title: nil)
-            open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
-        } catch {
-            showProblem(Words.couldNotMake)
-        }
-    }
-
-    /// The type a new item is made as: the type of the place shown, or the first the person may make.
-    private var creatableType: String {
-        if case .type(let id) = place, types.first(where: { $0.id == id })?.creatable != false { return id }
-        return types.first { $0.id == "core.note" && $0.creatable }?.id ?? types.first { $0.creatable }?.id
-            ?? "core.note"
-    }
-
-    func addFiles(_ files: [URL]) async {
-        guard !files.isEmpty else { return }
-        var failed = 0
-        var added: [String] = []
-        for file in files {
-            do { added.append(try await backend.addFile(file)) } catch { failed += 1 }
-        }
-        if failed > 0 {
-            showProblem(Words.filesNotAdded(failed: failed, of: files.count))
-        } else {
-            showNotice(Words.filesAdded(added.count))
-        }
     }
 
     // MARK: Files and links
