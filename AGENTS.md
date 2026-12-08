@@ -225,8 +225,8 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
 - **A Debug build is a separate app to macOS.** Its bundle identifier is `com.withmarfa.browser.debug` and it shows as
   "Marfa Browser Debug", so its settings, its local copies (`~/Library/Application Support/<bundle identifier>`), its
   sign-in URL scheme and its log subsystem are its own, and a build under test never reads or leaves data in the released
-  app's (`com.withmarfa.browser`). Everything the app keys on its identity reads `Bundle.main.bundleIdentifier`, never a
-  literal. The bundle is `Marfa Browser.app` in both configurations; the project, its schemes and the app's Swift module
+  app's (`com.withmarfa.browser`). Everything the app keys on its identity reads its bundle identifier or display name
+  from `Bundle.main`, never a literal: the unsaved-text folder is `Application Support/<display name>/Unsaved Text`. The bundle is `Marfa Browser.app` in both configurations; the project, its schemes and the app's Swift module
   (`PRODUCT_MODULE_NAME`) keep the name `MarfaBrowser`, so quote every path to the app.
 - **The version is a git tag.** `MARKETING_VERSION` stays `0.0.0`, and a release build gets its version and build number
   from the tag (`Scripts/release/version.py`).
