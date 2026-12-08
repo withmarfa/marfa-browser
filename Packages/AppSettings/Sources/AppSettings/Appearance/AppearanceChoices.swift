@@ -91,6 +91,22 @@ extension InterfaceStyleChoice {
     var title: String { style.name.string }
 }
 
+extension ToolbarStyleChoice {
+    var windowBar: WindowBar {
+        switch self {
+        case .standard: .standard
+        case .native: .native
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .standard: Words.standard
+        case .native: Words.toolbarNative
+        }
+    }
+}
+
 extension TypeIconChoice {
     var style: TypeIconStyle {
         switch self {
@@ -128,8 +144,8 @@ extension StartingPlace {
     }
 }
 
-/// Applies the person's appearance choices to a scene: the color scheme, the window tint, the interface style, the type
-/// icons and the accent.
+/// Applies the person's appearance choices to a scene: the color scheme, the window tint, the interface style, the main
+/// window's bar, the type icons and the accent.
 private struct AppAppearance: ViewModifier {
     let preferences: AppPreferences
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -139,6 +155,7 @@ private struct AppAppearance: ViewModifier {
         content
             .environment(\.windowTint, preferences.windowTint.windowTint)
             .environment(\.interfaceStyle, preferences.interfaceStyle.style)
+            .environment(\.windowBar, preferences.toolbarStyle.windowBar)
             .environment(\.typeIconStyle, preferences.typeIconStyle.style)
             .appAccent(preferences.accent.color)
             .animation(motion, value: preferences.windowTint)

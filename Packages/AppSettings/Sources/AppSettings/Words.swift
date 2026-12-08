@@ -146,6 +146,8 @@ enum Words {
     static var startWith: String { String(localized: "Start with", bundle: .module) }
     static var whereYouLeftOff: String { String(localized: "Where You Left Off", bundle: .module) }
     static var typeIcons: String { String(localized: "Type icons", bundle: .module) }
+    static var toolbar: String { String(localized: "Toolbar", bundle: .module) }
+    static var toolbarNative: String { String(localized: "Native", bundle: .module) }
     static var iconsGrey: String { String(localized: "Grey", bundle: .module) }
     static var accentSystem: String { String(localized: "The Mac’s", bundle: .module) }
     static var accentPurple: String { String(localized: "Purple", bundle: .module) }
