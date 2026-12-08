@@ -157,8 +157,6 @@ public enum PartSize {
     public static let nameMinimum: CGFloat = 320
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
-    /// Home's sidebar.
-    public static let sidebar: CGFloat = 232
     /// The list of sections in Your Marfa.
     public static let sectionList: CGFloat = 216
     /// How far the bottom bar sits above its page's foot.
