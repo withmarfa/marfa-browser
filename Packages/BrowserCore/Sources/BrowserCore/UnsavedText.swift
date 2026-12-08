@@ -65,7 +65,8 @@ public final class UnsavedText {
         var wentAway = false
     }
 
-    /// Whether the app's own Quit command is quitting, until the person chooses Don't Quit or the quit stops.
+    /// Whether the app's own quit (the Quit command or a quit Apple Event) is under way, until the person chooses
+    /// Don't Quit or the quit stops.
     ///
     /// A window that asks before it closes reads it, and asks nothing while it is set.
     public private(set) var quitting = false
@@ -116,7 +117,7 @@ public final class UnsavedText {
         for entry in entries.values { entry.wentAhead?() }
     }
 
-    /// The app's own Quit command starts a quit, and says whether it did.
+    /// Starts the app's own quit, and says whether it started.
     ///
     /// A quit asked for while one is under way starts nothing, so it never quits without the first quit's answer.
     @discardableResult

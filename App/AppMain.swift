@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Set while the Quit command quits, once it has flushed and the person chose to quit, so AppKit's ask quits at once.
     var quitDecided = false
-    // A Dock quit while a quit is deciding (or waiting for an install to stop) would ask again and could stop it.
+    // A quit the app did not decide (an update's relaunch) while one is deciding would ask again and could stop it.
     private var isDeciding = false
 
     /// Takes what a quit decides on from the app, when a browser window or the setup window appears.
