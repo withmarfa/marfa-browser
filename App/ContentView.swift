@@ -155,15 +155,21 @@ private struct ConnectionView: View {
     /// The Marfa's address as the window names it.
     private var address: String { connection.address.host() ?? connection.address.absoluteString }
 
+    /// The title of a window that has not opened its Marfa: the app's name while the setup window is up.
+    private var windowTitle: String { root.isSetupShown ? AppMain.appName : address }
+
     @ViewBuilder private var content: some View {
         switch connection.state {
         case .idle, .connecting:
-            UnopenedWindow(title: address) { UnopenedMessage(.opening(address)) }
-                .task { if case .idle = connection.state { await connection.open() } }
+            // While the setup window is up it says what is happening, so this window names no Marfa behind it.
+            UnopenedWindow(title: windowTitle) {
+                if !root.isSetupShown { UnopenedMessage(.opening(address)) }
+            }
+            .task { if case .idle = connection.state { await connection.open() } }
         case .needsSignIn:
             // The sign-in ended, or was never made: the setup window asks for it again, with the address filled, and
             // this window names no Marfa while it is up.
-            UnopenedWindow(title: root.isSetupShown ? AppMain.appName : address) {
+            UnopenedWindow(title: windowTitle) {
                 if !root.isSetupShown {
                     UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
                 }
