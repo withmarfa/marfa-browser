@@ -46,7 +46,7 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
         .foregroundStyle(DesignColor.text)
         .padding(.leading, RowSize.list.edge + CGFloat(level) * Spacing.nestedStep)
         .padding(.trailing, RowSize.list.edge)
-        .frame(height: RowHeight.list)
+        .scaledFrame(height: RowHeight.list)
         .rowFill(highlight, isHovered: isHovered, radius: RowSize.list.radius)
         .onHover { isHovered = $0 }
     }
@@ -128,7 +128,7 @@ public struct ListCell<Content: View>: View {
             .truncationMode(.tail)
             .monospacedDigit()
             .foregroundStyle(DesignColor.textSecondary)
-            .frame(width: width, alignment: alignment)
+            .scaledFrame(width: width, alignment: alignment)
             .clipped()
     }
 }
@@ -169,7 +169,7 @@ public struct TierLabel: View {
             .lineLimit(1)
             .foregroundStyle(style == .feed ? AnyShapeStyle(.accentText) : AnyShapeStyle(DesignColor.textSecondary))
             .padding(.horizontal, Spacing.tagInset)
-            .frame(height: PartSize.label)
+            .scaledFrame(height: PartSize.label)
             .background(fill, in: .rect(cornerRadius: Radius.label))
             .overlay {
                 if style == .outline {
@@ -220,7 +220,8 @@ public struct GroupHeading: View {
         .foregroundStyle(DesignColor.textSecondary)
         .padding(.horizontal, Spacing.textEdge)
         .padding(.bottom, Spacing.step8)
-        .frame(maxWidth: .infinity, minHeight: isFirst ? RowHeight.small : RowHeight.list, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, alignment: .bottomLeading)
+        .scaledFrame(minHeight: isFirst ? RowHeight.small : RowHeight.list, alignment: .bottomLeading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -252,7 +253,7 @@ public struct ColumnLabels<Columns: View>: View {
         .textStyle(.callout)
         .foregroundStyle(DesignColor.textSecondary)
         .padding(.horizontal, RowSize.list.edge)
-        .frame(height: RowHeight.small)
+        .scaledFrame(height: RowHeight.small)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

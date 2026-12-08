@@ -162,7 +162,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
         .foregroundStyle(DesignColor.text)
         .padding(.leading, size.edge + CGFloat(level) * Spacing.nestedStep)
         .padding(.trailing, size.edge)
-        .frame(height: size.height)
+        .scaledFrame(height: size.height)
         .rowFill(highlight, isHovered: showsChevron ?? isHovered, radius: size.radius)
         .onTapGesture(perform: open)
         .onHover { isHovered = $0 }

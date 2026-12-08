@@ -48,7 +48,7 @@ private struct HomeFavourites: View {
                             FavouriteTile(Text(verbatim: RowText.name(row)), open: { model.open(row.id) }) {
                                 ItemTypeIcon(type: row.type, names: model.typeNames)
                             }
-                            .contextMenu { RowMenu(model: model, row: row, index: index) }
+                            .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
                         }
                     }
                 }
@@ -112,9 +112,9 @@ private struct HomeList: View {
                             .contentShape(.rect)
                             .onTapGesture { model.open(row.id) }
                             .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id) })
-                            .contextMenu { RowMenu(model: model, row: row, index: index) }
+                            .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
                         } else {
-                            Color.clear.frame(height: RowHeight.list)
+                            Color.clear.scaledFrame(height: RowHeight.list)
                         }
                     }
                 }

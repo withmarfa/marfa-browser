@@ -58,7 +58,7 @@ public struct Notice: View {
         .foregroundStyle(DesignColor.text)
         .padding(.leading, Spacing.textEdge)
         .padding(.trailing, Spacing.step6)
-        .frame(maxWidth: .infinity, minHeight: PartSize.notice, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading).scaledFrame(minHeight: PartSize.notice, alignment: .leading)
     }
 
     private func line(showsDetail: Bool) -> some View {

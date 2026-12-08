@@ -84,7 +84,7 @@ struct NativeToolbar: ToolbarContent {
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
-                if let model { DisplayItems(model: model) }
+                if let model { DisplayItems(model: model).menuItemIcons() }
             } label: {
                 Label(DesignWords.display, symbol: .display)
             }
@@ -496,7 +496,7 @@ struct NewItemMenu: View {
 
     var body: some View {
         Menu {
-            if let model { NewMenuContent(model: model) }
+            if let model { NewMenuContent(model: model).menuItemIcons() }
         } label: {
             Label(DesignWords.new, symbol: .plus)
         } primaryAction: {

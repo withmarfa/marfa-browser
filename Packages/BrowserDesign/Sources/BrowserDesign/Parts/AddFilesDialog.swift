@@ -126,7 +126,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         return Group {
             if rows.count > PartSize.addFilesRows {
                 ScrollView { list }
-                    .frame(height: RowHeight.list * CGFloat(PartSize.addFilesRows))
+                    .scaledFrame(height: RowHeight.list * CGFloat(PartSize.addFilesRows))
                     .clipShape(.rect(cornerRadius: Radius.surface))
             } else {
                 list
@@ -156,7 +156,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         }
         .foregroundStyle(face.isSkipped ? DesignColor.textSecondary : DesignColor.text)
         .padding(.horizontal, Spacing.textEdge)
-        .frame(height: RowHeight.list)
+        .scaledFrame(height: RowHeight.list)
     }
 }
 

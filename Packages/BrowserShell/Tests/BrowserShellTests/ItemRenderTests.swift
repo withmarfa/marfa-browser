@@ -220,7 +220,7 @@ import enum Marfa.ItemState
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

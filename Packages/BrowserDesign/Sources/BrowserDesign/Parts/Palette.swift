@@ -138,7 +138,7 @@ public struct PaletteFieldRow<Field: View>: View {
         }
         .padding(.leading, Spacing.step12)
         .padding(.trailing, Spacing.step16)
-        .frame(height: PartSize.paletteField)
+        .scaledFrame(height: PartSize.paletteField)
         .task(id: isSearching) {
             guard isSearching else {
                 showsSpinner = false
@@ -181,10 +181,12 @@ public struct PaletteTextField: View {
         self.hasKeyboard = hasKeyboard
     }
 
+    @Environment(\.interfaceTextSize) private var textSize
+
     public var body: some View {
         TextField(text: $text, prompt: Text(prompt).foregroundStyle(DesignColor.textTertiary)) { Text(prompt) }
             .textFieldStyle(.plain)
-            .font(place == .palette ? .title2 : TextStyle.body.font)
+            .font((place == .palette ? TextStyle.title2 : TextStyle.body).font(textSize: textSize))
             .foregroundStyle(DesignColor.text)
             .frame(maxWidth: .infinity)
             .takesKeyboard(hasKeyboard)
@@ -262,7 +264,8 @@ public struct PaletteHeading: View {
             .lineLimit(1)
             .foregroundStyle(DesignColor.textSecondary)
             .padding(.horizontal, Spacing.textEdge)
-            .frame(maxWidth: .infinity, minHeight: PartSize.paletteHeading, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .scaledFrame(minHeight: PartSize.paletteHeading, alignment: .leading)
             .padding(.top, isFirst ? 0 : Spacing.step6)
             .accessibilityAddTraits(.isHeader)
     }
@@ -352,10 +355,10 @@ public struct PaletteItemRow: View {
                     .foregroundStyle(DesignColor.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
-                    .frame(minWidth: ColumnWidth.time, alignment: .trailing)
+                    .scaledFrame(minWidth: ColumnWidth.time, alignment: .trailing)
             }
             .padding(.horizontal, Spacing.textEdge)
-            .frame(height: PartSize.paletteItemRow)
+            .scaledFrame(height: PartSize.paletteItemRow)
             .rowFill(isChosen ? .current : .none, isHovered: false, radius: Radius.row)
         }
         .buttonStyle(.plain)
@@ -417,7 +420,7 @@ public struct PaletteCommandRow: View {
                 if let shortcut { ShortcutText(shortcut) }
             }
             .padding(.horizontal, Spacing.textEdge)
-            .frame(height: PartSize.paletteCommandRow)
+            .scaledFrame(height: PartSize.paletteCommandRow)
             .opacity(isEnabled ? 1 : ControlFade.iconButton)
             .rowFill(isChosen ? .current : .none, isHovered: false, radius: Radius.row)
         }
@@ -448,7 +451,7 @@ public struct PaletteQuietLine: View {
         text
             .textStyle(.body)
             .foregroundStyle(DesignColor.textSecondary)
-            .frame(maxWidth: .infinity, minHeight: RowHeight.list)
+            .frame(maxWidth: .infinity).scaledFrame(minHeight: RowHeight.list)
     }
 }
 
@@ -482,7 +485,7 @@ public struct PaletteNothingFound: View {
             }
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, minHeight: PartSize.paletteEmpty - 2 * Spacing.step6)
+        .frame(maxWidth: .infinity).scaledFrame(minHeight: PartSize.paletteEmpty - 2 * Spacing.step6)
     }
 }
 
@@ -499,7 +502,7 @@ public struct PaletteBar<Buttons: View>: View {
     public var body: some View {
         HStack(spacing: Spacing.tight) { buttons }
             .padding(Spacing.tight)
-            .frame(height: PartSize.paletteBar)
+            .scaledFrame(height: PartSize.paletteBar)
             .surface(DesignColor.raised, in: Capsule(), shadow: .bar)
     }
 }
@@ -550,7 +553,7 @@ private struct PaletteBarButtonStyle: ButtonStyle {
         configuration.label
             .opacity(isEnabled ? 1 : ControlFade.iconButton)
             .padding(.horizontal, Spacing.related)
-            .frame(height: PartSize.paletteBarButton)
+            .scaledFrame(height: PartSize.paletteBarButton)
             .background(fill(isPressed: configuration.isPressed), in: Capsule())
             .contentShape(Capsule())
             .fixedSize()

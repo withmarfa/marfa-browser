@@ -324,8 +324,10 @@ struct WebPageViewer: View {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Says whether the page shows a picture from a website: an image, a picture's source or an inline style that
-    /// names an `http` or `https` address. Pictures a style sheet names are not counted.
+    /// Says whether the page shows a picture from a website.
+    ///
+    /// It counts an image, a picture's source or an inline style that names an `http` or `https` address. Pictures a
+    /// style sheet names are not counted.
     static let findsWebPictures = """
         const web = (value) => /(^|[\\s,("'])https?:\\/\\//i.test(value || '')
         return Array.from(document.images).some((image) => web(image.src) || web(image.getAttribute('srcset')))
@@ -675,7 +677,7 @@ struct TranscriptRow: View {
                 .textStyle(.callout)
                 .monospacedDigit()
                 .foregroundStyle(DesignColor.textSecondary)
-                .frame(width: ColumnWidth.clock, alignment: .leading)
+                .scaledFrame(width: ColumnWidth.clock, alignment: .leading)
             Text(verbatim: cue.text)
                 .textStyle(.body)
                 .foregroundStyle(DesignColor.text)

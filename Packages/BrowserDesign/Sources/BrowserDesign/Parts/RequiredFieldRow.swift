@@ -27,6 +27,6 @@ public struct RequiredFieldRow<Control: View>: View {
             Spacer(minLength: 0)
         }
         .textStyle(.body)
-        .frame(minHeight: RowHeight.compact)
+        .scaledFrame(minHeight: RowHeight.compact)
     }
 }

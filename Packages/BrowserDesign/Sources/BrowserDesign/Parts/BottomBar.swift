@@ -149,7 +149,7 @@ public struct BarMore<Content: View>: View {
 
     public var body: some View {
         Menu {
-            content
+            content.menuItemIcons()
         } label: {
             SymbolIcon(.more, size: IconSize.button)
                 .frame(width: PartSize.bottomBarButton, height: PartSize.bottomBarButton)
@@ -355,7 +355,7 @@ public struct BarMenuValue<Choices: View>: View {
 
     public var body: some View {
         Menu {
-            choices
+            choices.menuItemIcons()
         } label: {
             ZStack(alignment: .leading) {
                 ForEach(values.indices, id: \.self) { index in

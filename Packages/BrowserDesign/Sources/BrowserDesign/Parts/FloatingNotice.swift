@@ -89,7 +89,7 @@ public struct FloatingNotice: View {
         .foregroundStyle(DesignColor.text)
         .padding(.horizontal, Spacing.statusInset)
         .padding(.vertical, Spacing.step8)
-        .frame(maxWidth: .infinity, minHeight: PartSize.notice)
+        .frame(maxWidth: .infinity).scaledFrame(minHeight: PartSize.notice)
         .floatingSurface(in: .rect(cornerRadius: Radius.float), shadow: .float)
         .transition(.motion(from: edge))
     }

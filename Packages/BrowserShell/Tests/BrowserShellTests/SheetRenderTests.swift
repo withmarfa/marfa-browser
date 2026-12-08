@@ -78,7 +78,7 @@ import Testing
             .background(DesignColor.desk)
             .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
             .environment(\.locale, Locale(identifier: "en_GB"))
-        let host = NSHostingView(rootView: view)
+        let host = NSHostingView(rootView: view.interfaceTextSize(RenderTextSize.points))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

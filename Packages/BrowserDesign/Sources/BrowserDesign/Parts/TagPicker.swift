@@ -96,7 +96,7 @@ public struct TagPicker: View {
                     }
             }
             .padding(.horizontal, Spacing.step8)
-            .frame(height: PartSize.control)
+            .scaledFrame(height: PartSize.control)
             .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.label))
             ScrollView {
                 VStack(spacing: 0) {
@@ -108,7 +108,7 @@ public struct TagPicker: View {
                             onChoose(row)
                         } label: {
                             content(of: row)
-                                .frame(height: RowHeight.small)
+                                .scaledFrame(height: RowHeight.small)
                                 .padding(.horizontal, Spacing.step8)
                                 .background(
                                     row.id == highlighted ? DesignColor.hover : Color.clear,
@@ -121,7 +121,7 @@ public struct TagPicker: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: Self.rowsHeight(rows))
+            .scaledFrame(height: Self.rowsHeight(rows))
             if let problem {
                 problem
                     .textStyle(.callout)

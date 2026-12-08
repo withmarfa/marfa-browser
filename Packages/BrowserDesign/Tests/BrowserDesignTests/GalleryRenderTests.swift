@@ -18,6 +18,12 @@ import Testing
 /// values in them. `TokenTests` checks those values from the catalog.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"] != nil))
 @MainActor struct GalleryRenderTests {
+    /// The interface's text size to draw at: `BROWSER_TEXT_SIZE` in points, or the base size.
+    static var textSize: CGFloat {
+        ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap(Double.init).map { CGFloat($0) }
+            ?? TextStyle.baseSize
+    }
+
     @Test(arguments: [ColorScheme.light, .dark], [ColorSchemeContrast.standard, .increased])
     func drawsEveryGallery(colorScheme: ColorScheme, contrast: ColorSchemeContrast) throws {
         let folder = URL(
@@ -74,7 +80,8 @@ import Testing
     ) throws {
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key).environment(
-                \.locale, Locale(identifier: "en_GB")))
+                \.locale, Locale(identifier: "en_GB")
+            ).interfaceTextSize(Self.textSize))
         host.appearance = NSAppearance(
             named: increasedContrast
                 ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)

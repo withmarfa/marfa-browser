@@ -91,7 +91,7 @@ import enum Marfa.Tier
         let host = NSHostingView(
             rootView: view.frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

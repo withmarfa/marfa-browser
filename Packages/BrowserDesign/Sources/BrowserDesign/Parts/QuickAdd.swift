@@ -145,6 +145,7 @@ public struct QuickAddWords {
 }
 
 public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
+    @Environment(\.interfaceTextSize) private var textSize
     private let typeIcon: QuickAddIcon
     private let typeLabel: Text
     private let typeMenu: TypeMenu
@@ -268,7 +269,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
 
     private var pill: some View {
         Menu {
-            typeMenu
+            typeMenu.menuItemIcons()
         } label: {
             HStack(spacing: Spacing.step6) {
                 TypeIcon(typeIcon.name, family: typeIcon.family, size: PartSize.smallIcon)
@@ -280,7 +281,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             }
             .padding(.leading, Spacing.step8)
             .padding(.trailing, Spacing.valueInset)
-            .frame(height: PartSize.control)
+            .scaledFrame(height: PartSize.control)
             .background(typeIcon.family.color.opacity(0.14), in: Capsule())
             .contentShape(Capsule())
         }
@@ -301,7 +302,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             }
             endField
         }
-        .frame(minHeight: PartSize.control, alignment: .topLeading)
+        .scaledFrame(minHeight: PartSize.control, alignment: .topLeading)
     }
 
     private var titleField: some View {
@@ -309,16 +310,16 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         return ZStack(alignment: .leading) {
             // Sizes the field to its words, so the chips follow its last line.
             (empty ? words.placeholder : Text(verbatim: title.wrappedValue + " "))
-                .font(Self.titleFont(empty: empty))
+                .font(titleFont(empty: empty))
                 .hidden()
             TextField(text: title, selection: titleSelection, axis: .vertical) { words.placeholder }
                 .textFieldStyle(.plain)
-                .font(Self.titleFont(empty: empty))
+                .font(titleFont(empty: empty))
                 .focused(focus, equals: .title)
                 .modifier(QuickAddKeys(onKey: { key in onKey(key, caretAtEnd) }))
                 .takesKeyboard(keyboard == .title)
         }
-        .padding(.vertical, (PartSize.control - TextStyle.title2.linePoints) / 2)
+        .padding(.vertical, titleInset)
     }
 
     private var caretAtEnd: Bool {
@@ -344,7 +345,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             }
             .frame(minWidth: Spacing.step8)
         }
-        .frame(height: PartSize.control)
+        .scaledFrame(height: PartSize.control)
     }
 
     private func chipView(_ chip: QuickAddChip, isChosen: Bool) -> some View {
@@ -361,7 +362,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         }
         .lineLimit(1)
         .padding(.horizontal, Spacing.valueInset)
-        .frame(height: PartSize.value)
+        .scaledFrame(height: PartSize.value)
         .background {
             RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
                 .fill(isChosen ? AnyShapeStyle(.accentTint) : AnyShapeStyle(DesignColor.controlFill))
@@ -372,7 +373,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                     .strokeBorder(Color.accentColor, lineWidth: Spacing.hairline)
             }
         }
-        .padding(.vertical, (PartSize.control - PartSize.value) / 2)
+        .padding(.vertical, TextScale.points(PartSize.control - PartSize.value, textSize: textSize) / 2)
         .contentShape(.rect)
     }
 
@@ -415,7 +416,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             .textStyle(.callout)
             .foregroundStyle(offer.isOn ? DesignColor.text : DesignColor.textSecondary)
             .padding(.horizontal, Spacing.valueInset)
-            .frame(height: PartSize.smallControl)
+            .scaledFrame(height: PartSize.smallControl)
             .frame(maxWidth: PartSize.quickAddOffer)
             .background(offer.isOn ? DesignColor.current : .clear, in: Capsule())
             .contentShape(Capsule())
@@ -447,7 +448,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                         }
                     }
                     .padding(.horizontal, Spacing.step8)
-                    .frame(height: RowHeight.compact)
+                    .scaledFrame(height: RowHeight.compact)
                     .rowFill(index == chosenMatch ? .current : .none, isHovered: false, radius: Radius.row)
                 }
                 .buttonStyle(.plain)
@@ -455,7 +456,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             }
             Spacer(minLength: 0)
         }
-        .frame(height: RowHeight.compact * CGFloat(Self.matchRows), alignment: .top)
+        .scaledFrame(height: RowHeight.compact * CGFloat(Self.matchRows), alignment: .top)
         .padding(.leading, -Spacing.step8)
     }
 
@@ -464,7 +465,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
     private var foot: some View {
         HStack(spacing: Spacing.step4) {
             Menu {
-                tierMenu
+                tierMenu.menuItemIcons()
             } label: {
                 HStack(spacing: Spacing.step6) {
                     words.inWord.foregroundStyle(DesignColor.textSecondary)
@@ -522,15 +523,22 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             Text(verbatim: keys).foregroundStyle(DesignColor.textTertiary)
         }
         .padding(.horizontal, Spacing.related)
-        .frame(height: PartSize.control)
+        .scaledFrame(height: PartSize.control)
         .contentShape(Capsule())
     }
 
     /// The most match rows, which keep their room while matches show.
     public static var matchRows: Int { 3 }
 
-    private static func titleFont(empty: Bool) -> Font {
-        empty ? .system(.title2) : TextStyle.title2.font
+    /// The space above and below the title's first line, which centres it in a control's height.
+    private var titleInset: CGFloat {
+        let control = TextScale.points(PartSize.control, textSize: textSize)
+        return (control - TextStyle.title2.linePoints(textSize: textSize)) / 2
+    }
+
+    private func titleFont(empty: Bool) -> Font {
+        let font = TextStyle.title2.font(textSize: textSize)
+        return empty ? font.weight(.regular) : font
     }
 }
 

@@ -305,7 +305,7 @@ import enum Marfa.Tier
         let host = NSHostingView(
             rootView: view.frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
         host.appearance = NSAppearance(
             named: increasedContrast
                 ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)

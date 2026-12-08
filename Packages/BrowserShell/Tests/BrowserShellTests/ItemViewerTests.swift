@@ -161,7 +161,8 @@ struct ItemViewerTests {
 }
 
 /// The notice that offers to load pictures from websites shows only for a page that has some.
-@MainActor @Test(arguments: [
+@MainActor
+@Test(arguments: [
     ("<img src=\"https://example.com/a.jpg\">", true),
     ("<img src=\"photo.jpg\" srcset=\"photo.jpg 1x, https://example.com/a@2x.jpg 2x\">", true),
     ("<picture><source srcset=\"https://example.com/a.webp\"><img src=\"a.jpg\"></picture>", true),
@@ -224,10 +225,11 @@ func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
 /// Serves one 1 by 1 PNG over HTTP on this Mac, and counts the requests it answers.
 @MainActor
 private final class PictureServer {
-    static let png = Data(
-        base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-    ) ?? Data()
+    static let png =
+        Data(
+            base64Encoded:
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        ) ?? Data()
     private let listener: NWListener
     private(set) var requests = 0
     var port: UInt16 { listener.port?.rawValue ?? 0 }
@@ -242,7 +244,9 @@ private final class PictureServer {
             connection.start(queue: .main)
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
                 MainActor.assumeIsolated { server.requests += 1 }
-                let head = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: \(png.count)\r\nConnection: close\r\n\r\n"
+                let head =
+                    "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: \(png.count)\r\n"
+                    + "Connection: close\r\n\r\n"
                 connection.send(
                     content: Data(head.utf8) + png, completion: .contentProcessed { _ in connection.cancel() })
             }

@@ -293,7 +293,7 @@ private struct FoldedHeading: View {
         .padding(.top, Spacing.step24)
         .padding(.leading, Spacing.textEdge)
         .padding(.bottom, Spacing.step12)
-        .frame(minHeight: PartSize.titleRow, alignment: .center)
+        .scaledFrame(minHeight: PartSize.titleRow, alignment: .center)
     }
 }
 

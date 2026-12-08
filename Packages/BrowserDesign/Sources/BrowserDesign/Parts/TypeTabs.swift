@@ -31,6 +31,7 @@ public struct TypeTabs: View {
     private let filterIsOn: Bool
     private let onFilter: (@MainActor () -> Void)?
     @FocusState private var hasFocus: Bool
+    @Environment(\.interfaceTextSize) private var textSize
 
     /// Creates the row.
     ///
@@ -80,11 +81,12 @@ public struct TypeTabs: View {
     }
 
     /// How wide a tab is drawn: its name, its count after 8, and 12 in from each side.
-    static func width(of tab: TypeTab) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: TextStyle.body.pointSize)
+    static func width(of tab: TypeTab, textSize: CGFloat = TextStyle.baseSize) -> CGFloat {
+        let size = TextStyle.body.pointSize(textSize: textSize)
+        let font = NSFont.systemFont(ofSize: size)
         var width = (tab.name as NSString).size(withAttributes: [.font: font]).width
         if let count = tab.count {
-            let digits = NSFont.monospacedDigitSystemFont(ofSize: TextStyle.body.pointSize, weight: .regular)
+            let digits = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
             width += Spacing.step8 + (count.formatted() as NSString).size(withAttributes: [.font: digits]).width
         }
         return ceil(width) + 2 * Spacing.textEdge + 2
@@ -95,7 +97,7 @@ public struct TypeTabs: View {
             let selected = tabs.firstIndex { $0.id == selection.wrappedValue }
             let reserved = onFilter == nil ? 0 : PartSize.control + Spacing.tight
             let shownIndices = TypeTabs.fitting(
-                widths: tabs.map(TypeTabs.width(of:)), selected: selected,
+                widths: tabs.map { TypeTabs.width(of: $0, textSize: textSize) }, selected: selected,
                 available: geometry.size.width - reserved, more: PartSize.control)
             let shown = shownIndices.map { tabs[$0] }
             let hidden = tabs.indices.filter { !shownIndices.contains($0) }.map { tabs[$0] }
@@ -143,7 +145,7 @@ public struct TypeTabs: View {
             .frame(height: geometry.size.height)
         }
         .textStyle(.body)
-        .frame(height: PartSize.tabRow)
+        .scaledFrame(height: PartSize.tabRow)
     }
 }
 
@@ -156,7 +158,7 @@ struct TypeTabStyle: ButtonStyle {
             .lineLimit(1)
             .foregroundStyle(isShown ? DesignColor.text : DesignColor.textSecondary)
             .padding(.horizontal, Spacing.textEdge)
-            .frame(height: PartSize.control)
+            .scaledFrame(height: PartSize.control)
             .background(isShown || configuration.isPressed ? DesignColor.current : .clear, in: Capsule())
             .contentShape(Capsule())
     }
@@ -201,7 +203,7 @@ public struct FilterToken: View {
         .foregroundStyle(DesignColor.text)
         .padding(.leading, Spacing.textEdge)
         .padding(.trailing, Spacing.step4)
-        .frame(height: PartSize.smallControl)
+        .scaledFrame(height: PartSize.smallControl)
         .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.input))
         .fixedSize()
     }
@@ -268,7 +270,7 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
         }
         .textStyle(.body)
         .padding(.bottom, Spacing.step12)
-        .frame(height: PartSize.filterRow)
+        .scaledFrame(height: PartSize.filterRow)
     }
 
     /// The width of the plus before the words Add Filter.
@@ -285,7 +287,7 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
             } else {
                 Label(.addFilter, symbol: .plus)
                     .foregroundStyle(DesignColor.textSecondary)
-                    .frame(height: PartSize.smallControl)
+                    .scaledFrame(height: PartSize.smallControl)
             }
         }
         .buttonStyle(.borderless)
