@@ -5,16 +5,12 @@ import Observation
 import struct Marfa.ListFilters
 import struct Marfa.Sort
 
-/// The queries that read collections by the edges between them.
-///
-/// A collection nests in another by a `parent-of` edge from the one that holds it, so a collection's nested ones are the
-/// collections with a `parent-of` edge into them from it, and a top-level collection is one with no such edge at all.
+/// The queries that read collections other than as a list of every one.
 enum CollectionQueries {
     static let type = BarPlace.collectionType
-    /// What selects the collections no other holds.
-    static let topLevel = "backref[parent-of] not_exists"
 
-    /// The collections nested in `parent`, or `nil` where its ID cannot be named in a filter.
+    /// The collections nested in `parent`, those with a `parent-of` edge into them from it, or `nil` where its ID
+    /// cannot be named in a filter.
     static func nested(in parent: String, sort: Sort?) -> ItemQuery? {
         guard let filter = FilterText.condition("backref[parent-of]", "eq", parent) else { return nil }
         return ItemQuery(filters: ListFilters(types: [type], filter: filter), sort: sort)
@@ -28,90 +24,36 @@ enum CollectionQueries {
     }
 }
 
-/// A collection shown under the one that holds it.
-struct NestedCollection: Identifiable {
-    let row: ItemRow
-    /// How many collections it is inside: 1 for one directly under a top-level collection.
-    let level: Int
-    /// Whether it holds collections of its own.
-    let holdsOthers: Bool
-    /// The collections from the top-level one down to this one, which tells two appearances of it apart.
-    let path: [String]
-
-    var id: [String] { path }
-}
-
-/// The collections nested in others, read for each collection as it shows, and which of them the person has closed.
+/// The collections nested in the one a page shows, read a row at a time as they show.
 ///
-/// What a collection holds shows by default. Each collection's nested ones are one read, kept while it shows. A
-/// collection never shows inside itself, and nothing below ``deepest`` levels is read, so a cycle of `parent-of` edges
-/// ends.
+/// It is one listing, made when the page appears. The rows report as they appear and disappear, so what it reads
+/// follows the screen, as a list's does.
 @MainActor
 @Observable
-final class CollectionTree {
-    /// The most levels shown under a top-level collection.
-    static let deepest = 6
-    /// The most reads kept; past it, the oldest goes and is read again if it shows again.
-    static let kept = 200
+final class NestedCollections {
+    let listing: (any ItemListing)?
+    @ObservationIgnored private var viewport = ListViewport()
+    @ObservationIgnored private var lastPrefetch: Range<Int>?
 
-    private let source: any ItemListingSource
-    private let sort: Sort?
-    private var closed: Set<String> = []
-    @ObservationIgnored private var reads: [String: any ItemListing] = [:]
-    @ObservationIgnored private var readOrder: [String] = []
-
-    init(source: any ItemListingSource, sort: Sort? = nil) {
-        self.source = source
-        self.sort = sort
+    init(source: any ItemListingSource, parent: String, sort: Sort?) {
+        listing = CollectionQueries.nested(in: parent, sort: sort).map(source.listing(for:))
     }
 
-    func isExpanded(_ id: String) -> Bool { !closed.contains(id) }
-
-    func setExpanded(_ id: String, _ isExpanded: Bool) {
-        if isExpanded { closed.remove(id) } else { closed.insert(id) }
+    func rowAppeared(_ index: Int) {
+        viewport.appeared(index)
+        guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
+        lastPrefetch = window
+        listing.prefetch(window)
     }
 
-    /// Whether the top-level collection `id` holds collections.
-    func holdsOthers(_ id: String) -> Bool { holdsOthers(id, path: [id]) }
-
-    /// The collections inside `id`, each followed by its own while it is open, as far as ``deepest`` levels.
-    func nested(under id: String) -> [NestedCollection] {
-        var shown: [NestedCollection] = []
-        walk(id, path: [id], into: &shown)
-        return shown
+    func rowDisappeared(_ index: Int) {
+        viewport.disappeared(index)
     }
 
-    /// The listing of the collections nested in `id`, read once and kept.
-    func children(of id: String) -> (any ItemListing)? {
-        if let read = reads[id] { return read }
-        guard let query = CollectionQueries.nested(in: id, sort: sort) else { return nil }
-        let read = source.listing(for: query)
-        reads[id] = read
-        readOrder.append(id)
-        if readOrder.count > Self.kept { reads[readOrder.removeFirst()] = nil }
-        return read
-    }
-
-    private func holdsOthers(_ id: String, path: [String]) -> Bool {
-        guard let listing = children(of: id) else { return false }
-        return (0..<listing.count).contains { index in
-            guard let row = listing.row(at: index) else { return true }
-            return !path.contains(row.id)
-        }
-    }
-
-    private func walk(_ id: String, path: [String], into shown: inout [NestedCollection]) {
-        guard path.count <= Self.deepest, isExpanded(id), let listing = children(of: id) else { return }
-        for index in 0..<listing.count {
-            guard let row = listing.row(at: index), !path.contains(row.id) else { continue }
-            let level = path.count
-            let below = path + [row.id]
-            let canGoDeeper = level < Self.deepest
-            shown.append(
-                NestedCollection(
-                    row: row, level: level, holdsOthers: canGoDeeper && holdsOthers(row.id, path: below), path: below))
-            if canGoDeeper { walk(row.id, path: below, into: &shown) }
-        }
+    /// Reads the nested collections again, after a read that failed.
+    func tryAgain() async {
+        lastPrefetch = nil
+        await listing?.refresh()
     }
 }
 
@@ -159,8 +101,9 @@ final class RecentCollections {
 }
 
 extension ShellModel {
+    /// Whether the page is the list of every collection.
+    var listsCollections: Bool { place == .type(BarPlace.collectionType) }
+
     /// The items opened most recently, as many as are kept, for the collections among them.
-    var recentCollectionIDs: [String] {
-        RecentItems(instanceID: instanceID, limit: RecentItems.mostLimit, defaults: defaults).ids
-    }
+    var recentCollectionIDs: [String] { recentlyOpened.ids }
 }

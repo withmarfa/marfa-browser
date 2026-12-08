@@ -84,9 +84,11 @@ extension ShellModel {
 
 extension ShellModel {
     /// Whether the list shown sits under the headings of its days: as the person chose, except in a collection, whose
-    /// items sit under the one heading Items, after the collections nested in it.
+    /// items sit under the one heading Items after the collections nested in it, and in the list of every collection,
+    /// which sits under the heading All Collections after the recent ones.
     var groupsByDay: Bool {
         if case .collection = place { return false }
+        if listsCollections { return false }
         return layout.groupsByDay
     }
 

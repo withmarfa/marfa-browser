@@ -281,7 +281,7 @@ public final class ShellModel {
             if case .collection(let id) = place {
                 placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
                 // Opening a collection's page opens the collection, so it leads the recent ones.
-                recentItems.record(id)
+                recentlyOpened.record(id)
             } else {
                 placeItem = nil
             }
@@ -498,7 +498,7 @@ public final class ShellModel {
     ///
     /// An item in the Bin opens in this window, which knows the Bin's row of an item the copy does not hold.
     func open(_ id: String, as opening: ItemOpening? = nil) {
-        recentItems.record(id)
+        recentlyOpened.record(id)
         switch opening ?? services.preferences.itemOpening {
         case .ownWindow where place == .bin:
             navigation.show(item: id)
@@ -513,7 +513,12 @@ public final class ShellModel {
 
     func openRow(at index: Int) {
         guard let id = listing?.id(at: index) else { return }
-        open(id)
+        openListed(id)
+    }
+
+    /// Opens an item of the list shown: on the list of every collection, the collection's page, and otherwise the item.
+    func openListed(_ id: String) {
+        if listsCollections { go(to: .collection(id)) } else { open(id) }
     }
 
     func closeItem() {

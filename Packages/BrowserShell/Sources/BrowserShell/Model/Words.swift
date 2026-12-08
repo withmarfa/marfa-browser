@@ -384,6 +384,9 @@ enum Words {
     static var source: String { String(localized: "Source", bundle: .module) }
     static var collections: String { String(localized: "Collections", bundle: .module) }
     static var allCollections: String { String(localized: "All Collections", bundle: .module) }
+    static var couldNotReadNested: String {
+        String(localized: "Could not read the collections in this one", bundle: .module)
+    }
     static var filterValue: String { String(localized: "Value", bundle: .module) }
 
     /// The heading over the rows of one day in a list grouped by day: `Tuesday 1 December` for a day of the week before.

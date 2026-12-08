@@ -6,7 +6,7 @@ import enum Marfa.ItemState
 
 @testable import BrowserShell
 
-/// Collections, which nest by `parent-of`, the ones opened lately, and one collection's page.
+/// The list of every collection, the collections nested in one, the ones opened lately, and one collection's page.
 @MainActor
 struct CollectionsTests {
     private static let type = BarPlace.collectionType
@@ -22,7 +22,6 @@ struct CollectionsTests {
             let states = filters.states ?? [.active]
             let held = world.filter { states.contains($0.state) && (filters.types?.contains($0.type) ?? true) }
             guard let filter = filters.filter else { return held }
-            if filter == "backref[parent-of] not_exists" { return held.filter { parents[$0.id] == nil } }
             if filter.hasPrefix("backref[parent-of] eq ") {
                 return held.filter { parents[$0.id].map { filter.hasSuffix("\"\($0)\"") } ?? false }
             }
@@ -31,31 +30,68 @@ struct CollectionsTests {
         }
     }
 
-    // MARK: The queries
+    // MARK: The list of every collection
 
-    @Test func theCollectionsPageListsOnlyCollectionsThatNoOtherHolds() throws {
+    @Test func theCollectionsPageListsEveryCollectionWithNoEdgeFilter() throws {
         let query = try #require(PlaceQuery.query(for: .type(Self.type), narrowing: ListNarrowing()))
         #expect(query.filters.types == [Self.type])
-        #expect(query.filters.filter == "backref[parent-of] not_exists")
+        #expect(query.filters.filter == nil, "The copy answers the list a page at a time, as any type's list.")
     }
 
-    @Test func aFilterThePersonSetsNarrowsTheTopLevelToo() throws {
+    @Test func aFilterThePersonSetsNarrowsTheCollections() throws {
         var narrowing = ListNarrowing()
         narrowing.conditions = [
             FilterCondition(field: .tag, value: "trip"), FilterCondition(field: .tag, value: "home"),
         ]
         narrowing.matchesAny = true
         let query = try #require(PlaceQuery.query(for: .type(Self.type), narrowing: narrowing))
-        #expect(
-            query.filters.filter
-                == "backref[parent-of] not_exists AND (tags contains \"trip\" OR tags contains \"home\")",
-            "An OR beside an edge term goes in a group, as Marfa asks.")
+        #expect(query.filters.filter == "(tags contains \"trip\" OR tags contains \"home\")")
     }
 
     @Test func anotherTypeListsEveryItemOfIt() throws {
         let query = try #require(PlaceQuery.query(for: .type("core.note"), narrowing: ListNarrowing()))
         #expect(query.filters.filter == nil)
     }
+
+    @Test func theCollectionsListShowsEachOnesCountAndDateAndSelectsAsAnyList() throws {
+        let world = ["c1", "c2", "c3"].map { collection($0) }
+        let rig = Rig(world: world, place: .type(Self.type))
+        rig.model.sync()
+        let listing = try #require(rig.model.listing)
+        #expect(listing.count == 3, "The title counts every collection.")
+        #expect(RowColumns(model: rig.model).shown == [.count, .time])
+
+        rig.model.click(0, command: false, shift: false)
+        #expect(rig.model.selection.contains("c1"))
+        rig.model.moveSelection(by: 1, extending: true)
+        #expect(rig.model.selection.count == 2)
+        rig.model.selectAll()
+        #expect(rig.model.selection.count == 3)
+    }
+
+    @Test func openingACollectionFromTheListGoesToItsPage() {
+        let world = ["c1", "c2"].map { collection($0) }
+        let rig = Rig(world: world, place: .type(Self.type))
+        rig.model.sync()
+        rig.model.click(1, command: false, shift: false)
+        rig.model.perform(.openItem)
+        #expect(rig.model.place == .collection("c2"), "Return opens the page.")
+        #expect(rig.model.navigation.openItemID == nil)
+
+        rig.model.go(to: .type(Self.type))
+        rig.model.openRow(at: 0)
+        #expect(rig.model.place == .collection("c1"), "A double-click opens the page.")
+    }
+
+    @Test func openingAnItemFromAnotherListOpensTheItem() {
+        let rig = Rig(world: [.make("n1")], place: .allItems)
+        rig.model.sync()
+        rig.model.openRow(at: 0)
+        #expect(rig.model.place == .allItems)
+        #expect(rig.model.navigation.openItemID == "n1")
+    }
+
+    // MARK: One collection's nested ones
 
     @Test func theCollectionsInACollectionAreReadByTheEdgeFromIt() throws {
         let query = try #require(CollectionQueries.nested(in: "c1", sort: nil))
@@ -64,65 +100,52 @@ struct CollectionsTests {
         #expect(CollectionQueries.nested(in: "bad\"id", sort: nil) == nil)
     }
 
-    // MARK: Nesting
-
-    @Test func aCollectionShowsTheOnesNestedInItOpenByDefault() {
+    @Test func aCollectionsNestedOnesAreOneListingReadOnlyAsTheyShow() throws {
         let world = ["top", "a", "b", "a1"].map { collection($0) }
         let source = FakeSource()
         source.answer = answering(world, parents: ["a": "top", "b": "top", "a1": "a"])
-        let tree = CollectionTree(source: source)
+        let sort = try #require(PlaceQuery.query(for: .allItems, narrowing: ListNarrowing(ascending: true))?.sort)
+        let nested = NestedCollections(source: source, parent: "top", sort: sort)
 
-        let nested = tree.nested(under: "top")
-        #expect(nested.map(\.row.id) == ["a", "a1", "b"])
-        #expect(nested.map(\.level) == [1, 2, 1])
-        #expect(nested.first?.holdsOthers == true)
-        #expect(nested.last?.holdsOthers == false)
+        #expect(source.made.count == 1, "One read for the page, none for the collections below.")
+        let listing = try #require(source.made.first)
+        #expect(listing.query.sort == sort)
+        #expect(listing.rows.map(\.id) == ["a", "b"], "Only the collections directly inside it.")
+        #expect(listing.rowReads.isEmpty && listing.prefetched.isEmpty, "Nothing is read before a row shows.")
 
-        tree.setExpanded("a", false)
-        #expect(tree.nested(under: "top").map(\.row.id) == ["a", "b"], "Hiding a collection hides what is in it.")
-        #expect(tree.holdsOthers("top"))
+        listing.fixedCount = 10_000
+        nested.rowAppeared(0)
+        nested.rowAppeared(1)
+        #expect(listing.prefetched.last == 0..<(2 + ListViewport.margin), "It reads the rows shown and a margin.")
+        #expect(listing.prefetched.allSatisfy { $0.upperBound <= 2 + ListViewport.margin })
+        let asked = listing.prefetched.count
+        nested.rowAppeared(1)
+        #expect(listing.prefetched.count == asked, "The same rows are not asked for again.")
     }
 
-    @Test func aCycleOfParentsStopsInsteadOfLooping() {
-        let world = ["top", "a", "b"].map { collection($0) }
+    @Test func aNestedReadThatFailsSaysSoAndTryAgainReadsAgain() async throws {
         let source = FakeSource()
-        // top holds a, a holds b, and b holds a again.
-        source.answer = { query in
-            guard let filter = query.filters.filter else { return world }
-            if filter.hasSuffix("\"top\"") { return [world[1]] }
-            if filter.hasSuffix("\"a\"") { return [world[2]] }
-            if filter.hasSuffix("\"b\"") { return [world[1]] }
-            return []
+        let nested = NestedCollections(source: source, parent: "top", sort: nil)
+        let listing = try #require(source.made.first)
+        listing.error = FakeFailure()
+        var refreshed = 0
+        listing.onRefresh = { listing in
+            refreshed += 1
+            listing.error = nil
         }
-        let tree = CollectionTree(source: source)
+        #expect(nested.listing?.error != nil, "The page shows why, with Try Again.")
 
-        let nested = tree.nested(under: "top")
-        #expect(nested.map(\.row.id) == ["a", "b"], "a is not shown again inside b.")
+        await nested.tryAgain()
+        #expect(refreshed == 1)
+        #expect(nested.listing?.error == nil)
+        #expect(source.made.count == 1, "Try Again reads the same listing again.")
     }
 
-    @Test func aChainDeeperThanTheLimitStopsAtIt() {
-        let ids = (0...20).map { "c\($0)" }
-        let world = ids.map { collection($0) }
-        var parents: [String: String] = [:]
-        for index in 1..<ids.count { parents[ids[index]] = ids[index - 1] }
+    @Test func aParentWhoseIDCannotBeNamedReadsNothing() {
         let source = FakeSource()
-        source.answer = answering(world, parents: parents)
-        let tree = CollectionTree(source: source)
-
-        let nested = tree.nested(under: "c0")
-        #expect(nested.count == CollectionTree.deepest)
-        #expect(nested.last?.level == CollectionTree.deepest)
-        #expect(source.made.count == CollectionTree.deepest, "Nothing below the limit is read.")
-    }
-
-    @Test func eachCollectionsNestedOnesAreReadOnceAndKept() {
-        let world = ["top", "a"].map { collection($0) }
-        let source = FakeSource()
-        source.answer = answering(world, parents: ["a": "top"])
-        let tree = CollectionTree(source: source)
-        _ = tree.nested(under: "top")
-        _ = tree.nested(under: "top")
-        #expect(source.made.count == 2, "One read for top, one for a.")
+        let nested = NestedCollections(source: source, parent: "bad\"id", sort: nil)
+        #expect(nested.listing == nil)
+        #expect(source.made.isEmpty)
     }
 
     // MARK: Recent
@@ -159,6 +182,28 @@ struct CollectionsTests {
         #expect(rig.model.recentCollectionIDs == ["c1"])
     }
 
+    @Test func theStripFindsCollectionsAmongMoreRecentItemsThanThePaletteLists() {
+        let rig = Rig(world: [collection("c1")], place: .home)
+        rig.model.go(to: .collection("c1"))
+        for index in 0..<40 { rig.model.open("n\(index)", as: .fullPane) }
+        #expect(rig.model.recentCollectionIDs.count == 41)
+        #expect(rig.model.recentCollectionIDs.last == "c1", "A collection opened 41 items ago is still found.")
+        #expect(rig.model.recentItems.ids.count == RecentItems.defaultLimit, "The palette lists as many as before.")
+
+        for index in 40..<80 { rig.model.open("n\(index)", as: .fullPane) }
+        #expect(rig.model.recentCollectionIDs.count == RecentItems.mostLimit)
+    }
+
+    @Test func theStripIsReadOnceWhenThePageAppearsAndNotForEachDrawing() {
+        let rig = Rig(world: [collection("c1")], place: .home)
+        rig.model.go(to: .collection("c1"))
+        rig.model.go(to: .type(Self.type))
+        let before = rig.source.made.count
+        _ = RecentCollectionsHeader(model: rig.model)
+        _ = RecentCollectionsHeader(model: rig.model)
+        #expect(rig.source.made.count == before, "Making the view reads nothing; it reads as it appears.")
+    }
+
     // MARK: One collection
 
     @Test func aCollectionsItemsAreNotGroupedByDay() throws {
@@ -171,8 +216,18 @@ struct CollectionsTests {
         #expect(rig.model.dayGroup(startingAt: 1, in: listing) == nil)
         #expect(!rig.model.groupsByDay)
 
+        rig.model.go(to: .type(Self.type))
+        #expect(!rig.model.groupsByDay, "The list of every collection sits under All Collections.")
+
         rig.model.go(to: .allItems)
         #expect(rig.model.groupsByDay)
+    }
+
+    @Test func aCollectionsItemsFollowTheChosenColumns() {
+        let rig = Rig(world: [.make("n1")], place: .collection("c1"))
+        rig.model.sync()
+        #expect(RowColumns(model: rig.model).shown != [.count, .time])
+        #expect(RowColumns(model: rig.model).shown.contains(.time))
     }
 }
 

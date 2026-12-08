@@ -71,8 +71,6 @@ private struct ListContent: View {
         Group {
             if hasRows {
                 switch model.display {
-                case .list where showsCollectionTree:
-                    CollectionsList(model: model, listing: listing) { header }
                 case .list: ItemListView(model: model, listing: listing) { header }
                 case .gallery: GalleryView(model: model, listing: listing) { header }
                 }
@@ -91,15 +89,14 @@ private struct ListContent: View {
         .onChange(of: hasRows) { if $1 { spinnerShown = false } }
     }
 
-    /// Whether the Collections page shows its recent collections and each top-level one with those nested in it.
-    private var showsCollectionTree: Bool {
-        model.place == .type(BarPlace.collectionType) && !model.isItemBesideList
-    }
-
     @ViewBuilder private var header: some View {
         ListHeader(model: model, listing: listing, filtersShown: $filtersShown)
-        if case .collection(let id) = model.place, !model.isItemBesideList {
-            CollectionContents(model: model, id: id).id(id)
+        if !model.isItemBesideList {
+            if case .collection(let id) = model.place {
+                CollectionContents(model: model, id: id).id(id)
+            } else if model.listsCollections, model.display == .list, listing.count > 0 {
+                RecentCollectionsHeader(model: model)
+            }
         }
     }
 

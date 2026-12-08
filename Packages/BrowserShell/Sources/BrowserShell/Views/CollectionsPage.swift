@@ -3,120 +3,27 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// The Collections page as a list: the collections opened lately as cards, then every top-level collection with the
-/// ones nested in it under it, open by default.
+/// What the list of every collection shows above its rows: the collections opened lately, then All Collections.
 ///
-/// `listing` holds the top-level collections and is read a row at a time as they show. Each row reads its own nested
-/// collections when it shows.
-struct CollectionsList<Header: View>: View {
+/// With no recent collection, it shows nothing. The recent collections are read once the page appears, so drawing the page again reads nothing.
+struct RecentCollectionsHeader: View {
     let model: ShellModel
-    let listing: any ItemListing
-    @ViewBuilder let header: Header
-    @State private var tree: CollectionTree
-    @State private var recent: RecentCollections
-
-    init(model: ShellModel, listing: any ItemListing, @ViewBuilder header: () -> Header) {
-        self.model = model
-        self.listing = listing
-        self.header = header()
-        _tree = State(initialValue: CollectionTree(source: model.services.listings))
-        _recent = State(
-            initialValue: RecentCollections(source: model.services.listings, ids: model.recentCollectionIDs))
-    }
-
-    var body: some View {
-        PageContainer {
-            header
-            let recentRows = recent.rows
-            if !recentRows.isEmpty {
-                GroupHeading(Text(DesignWords.recent), isFirst: true)
-                RecentCollectionsStrip(model: model, recent: recent, rows: recentRows)
-                GroupHeading(Text(verbatim: Words.allCollections))
-            }
-            LazyVStack(spacing: 0) {
-                ForEach(0..<listing.count, id: \.self) { index in
-                    CollectionSlot(model: model, listing: listing, tree: tree, index: index)
-                }
-            }
-        }
-        .accessibilityLabel(Words.collections)
-    }
-}
-
-/// One top-level collection's place in the list: its row once it is read, then the collections nested in it.
-private struct CollectionSlot: View {
-    let model: ShellModel
-    let listing: any ItemListing
-    let tree: CollectionTree
-    let index: Int
+    @State private var recent: RecentCollections?
 
     var body: some View {
         VStack(spacing: 0) {
-            if let row = listing.row(at: index) {
-                CollectionTreeRow(model: model, tree: tree, row: row, level: 0, holdsOthers: tree.holdsOthers(row.id))
-                ForEach(tree.nested(under: row.id)) { nested in
-                    CollectionTreeRow(
-                        model: model, tree: tree, row: nested.row, level: nested.level,
-                        holdsOthers: nested.holdsOthers)
-                }
-            } else {
-                Color.clear.frame(height: RowHeight.list)
+            if let recent, case let rows = recent.rows, !rows.isEmpty {
+                GroupHeading(Text(DesignWords.recent), isFirst: true)
+                RecentCollectionsStrip(model: model, recent: recent, rows: rows)
+                GroupHeading(Text(verbatim: Words.allCollections))
             }
         }
-        .onAppear { model.rowAppeared(index) }
-        .onDisappear { model.rowDisappeared(index) }
-    }
-}
-
-/// A collection as a row of the Collections page: its icon, or the chevron that shows or hides what is nested in it,
-/// its name, its description, how many items it holds and when.
-///
-/// A click on the name opens the collection's page.
-private struct CollectionTreeRow: View {
-    let model: ShellModel
-    let tree: CollectionTree
-    let row: ItemRow
-    let level: Int
-    let holdsOthers: Bool
-
-    var body: some View {
-        OpeningRow(level: level, isExpanded: expansion, open: open) {
-            ItemTypeIcon(type: row.type, names: model.typeNames)
-        } label: {
-            HStack(spacing: RowSize.list.spacing) {
-                RowName(Text(verbatim: RowText.name(row)), isFavourite: row.tags.contains(ShellModel.favouriteTag))
-                    .frame(width: nameWidth, alignment: .leading)
-                Text(verbatim: row.preview ?? "")
-                    .foregroundStyle(DesignColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        } trailing: {
-            ListCell(width: ColumnWidth.count, alignment: .trailing) {
-                if let count = row.childCount { Text(count, format: .number) }
-            }
-            ListCell(width: ColumnWidth.time, alignment: .trailing) {
-                if let order = model.listOrder {
-                    Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order), now: model.now()))
-                }
+        .onAppear {
+            if recent == nil {
+                recent = RecentCollections(source: model.services.listings, ids: model.recentCollectionIDs)
             }
         }
-        .contextMenu { CollectionMenu(model: model, row: row) }
     }
-
-    /// The name's column, which narrows by a step for each level in, so every description starts at the same place.
-    private var nameWidth: CGFloat {
-        max(PartSize.nameMinimum - CGFloat(level) * Spacing.nestedStep, Spacing.nestedStep)
-    }
-
-    private var expansion: Binding<Bool>? {
-        guard holdsOthers else { return nil }
-        let id = row.id
-        return Binding(get: { tree.isExpanded(id) }, set: { tree.setExpanded(id, $0) })
-    }
-
-    private func open() { model.go(to: .collection(row.id)) }
 }
 
 /// The collections opened lately, as cards five across.
@@ -217,26 +124,31 @@ private struct CollectionMenu: View {
 
 /// What a collection's page shows above its items: the collections nested in it under Collections, then the heading
 /// Items.
+///
+/// The nested collections are one listing, made when the page appears and read a row at a time as the rows show. A read
+/// that fails says so, with Try Again.
 struct CollectionContents: View {
     let model: ShellModel
     let id: String
-    @State private var tree: CollectionTree
+    @State private var nested: NestedCollections?
     @State private var rowWidth: CGFloat?
-
-    init(model: ShellModel, id: String) {
-        self.model = model
-        self.id = id
-        _tree = State(initialValue: CollectionTree(source: model.services.listings))
-    }
 
     var body: some View {
         VStack(spacing: 0) {
-            if let nested = tree.children(of: id), nested.count > 0 {
+            if let nested, let listing = nested.listing, let error = listing.error {
+                GroupHeading(Text(verbatim: Words.collections), isFirst: true)
+                Notices {
+                    Notice(
+                        Text(verbatim: Words.couldNotReadNested), detail: Text(verbatim: Words.reason(error)),
+                        actionTitle: Text(DesignWords.tryAgain), onAction: { Task { await nested.tryAgain() } })
+                }
+                GroupHeading(Text(verbatim: Words.items))
+            } else if let nested, let listing = nested.listing, listing.count > 0 {
                 let columns = RowColumns(model: model, rowWidth: rowWidth)
                 GroupHeading(Text(verbatim: Words.collections), isFirst: true)
-                ForEach(0..<nested.count, id: \.self) { index in
-                    if let row = nested.row(at: index), row.id != id {
-                        NestedCollectionRow(model: model, row: row, columns: columns)
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<listing.count, id: \.self) { index in
+                        NestedCollectionSlot(model: model, nested: nested, index: index, columns: columns)
                     }
                 }
                 GroupHeading(Text(verbatim: Words.items))
@@ -250,6 +162,32 @@ struct CollectionContents: View {
         } action: {
             rowWidth = $0 > 0 ? $0 : nil
         }
+        .onAppear { if nested == nil { read() } }
+        .onChange(of: model.listing?.query.sort) { read() }
+    }
+
+    private func read() {
+        nested = NestedCollections(source: model.services.listings, parent: id, sort: model.listing?.query.sort)
+    }
+}
+
+/// One nested collection's place on its parent's page: its row once it is read.
+private struct NestedCollectionSlot: View {
+    let model: ShellModel
+    let nested: NestedCollections
+    let index: Int
+    let columns: RowColumns
+
+    var body: some View {
+        Group {
+            if let row = nested.listing?.row(at: index) {
+                NestedCollectionRow(model: model, row: row, columns: columns)
+            } else {
+                Color.clear.frame(height: RowHeight.list)
+            }
+        }
+        .onAppear { nested.rowAppeared(index) }
+        .onDisappear { nested.rowDisappeared(index) }
     }
 }
 

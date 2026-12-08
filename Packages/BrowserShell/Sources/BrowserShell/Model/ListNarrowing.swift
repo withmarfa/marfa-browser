@@ -162,10 +162,7 @@ public enum PlaceQuery {
         switch place {
         case .library: tier = .library
         case .feed: tier = .feed
-        case .type(let id):
-            types = [id]
-            // The collection type's list starts with the collections no other holds; the rest show under them.
-            if id == CollectionQueries.type { filters.filter = CollectionQueries.topLevel }
+        case .type(let id): types = [id]
         case .tag(let name): tags.insert(name, at: 0)
         case .collection(let id):
             guard let member = FilterText.condition("edge[in-collection]", "eq", id) else { return nil }

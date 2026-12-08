@@ -145,7 +145,7 @@ struct RowColumns {
             shown = [.time]
         } else if model.place == .bin {
             shown = [.type, .deleted] + (retentionDays == nil ? [] : [.expires])
-        } else if model.place == .type(BarPlace.collectionType) {
+        } else if model.listsCollections {
             shown = [.count, .time]
         } else {
             let chosen: [Column] = model.layout.columns.map {
@@ -312,10 +312,14 @@ struct ItemRowView: View {
         ListRow(highlight: highlight(selected: selected)) {
             ItemTypeIcon(type: row.type, names: names)
         } name: {
-            HStack(spacing: Spacing.step8) {
-                RowName(Text(verbatim: RowText.name(row)))
-                if !columns.shown.contains(.tier), row.state != .active, model.place != .bin {
-                    TierLabel(Text(verbatim: Words.stateName(row.state)), style: .outline)
+            if model.listsCollections, !columns.isCompact {
+                CollectionName(row: row)
+            } else {
+                HStack(spacing: Spacing.step8) {
+                    RowName(Text(verbatim: RowText.name(row)))
+                    if !columns.shown.contains(.tier), row.state != .active, model.place != .bin {
+                        TierLabel(Text(verbatim: Words.stateName(row.state)), style: .outline)
+                    }
                 }
             }
         } columns: {
@@ -338,6 +342,29 @@ struct ItemRowView: View {
     private func highlight(selected: Bool) -> RowHighlight {
         if selected { return .selected }
         return model.navigation.openItemID == row.id ? .current : .none
+    }
+}
+
+/// A collection's name on the list of every collection, then its description, which starts at the same place on every
+/// row.
+private struct CollectionName: View {
+    let row: ItemRow
+
+    var body: some View {
+        HStack(spacing: RowSize.list.spacing) {
+            HStack(spacing: Spacing.step8) {
+                RowName(Text(verbatim: RowText.name(row)), isFavourite: row.tags.contains(ShellModel.favouriteTag))
+                if row.state != .active {
+                    TierLabel(Text(verbatim: Words.stateName(row.state)), style: .outline)
+                }
+            }
+            .frame(width: PartSize.nameMinimum, alignment: .leading)
+            Text(verbatim: row.preview ?? "")
+                .foregroundStyle(DesignColor.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

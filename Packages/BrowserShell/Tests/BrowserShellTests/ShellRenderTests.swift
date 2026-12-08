@@ -69,7 +69,7 @@ import enum Marfa.Tier
             "K14-Collections", at: .type(BarPlace.collectionType), folder: folder, name: name,
             colorScheme: colorScheme
         ) {
-            for id in ["c3", "c1", "c2"] { $0.recentItems.record(id) }
+            for id in ["c3", "c1", "c2"] { $0.recentlyOpened.record(id) }
         }
         try await draw(
             "K14-Collections-No-Recent", at: .type(BarPlace.collectionType), folder: folder, name: name,
@@ -412,7 +412,6 @@ enum RenderWorld {
             if let filter = filters.filter, filter.hasPrefix("backref[parent-of] eq ") {
                 return parents[row.id].map { filter.hasSuffix("\"\($0)\"") } ?? false
             }
-            if filters.filter?.hasPrefix(CollectionQueries.topLevel) == true { return parents[row.id] == nil }
             if let filter = filters.filter, filter.hasPrefix("edge[in-collection] eq ") {
                 return members.contains { filter.hasSuffix("\"\($0.key)\"") && $0.value.contains(row.id) }
             }

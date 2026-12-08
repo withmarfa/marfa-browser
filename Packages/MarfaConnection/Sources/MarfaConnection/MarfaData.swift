@@ -62,17 +62,13 @@ public final class MarfaData: ItemListingSource {
                 return CopyOrServerListing(
                     first: LiveListing(copy: copy, place: place, query: query, details: details),
                     fallback: { [copy, details, server] query in
-                        PagedListing(copy: copy, query: query, details: details, following: .items) { query, cursor in
+                        PagedListing(copy: copy, query: query, details: details, following: .marfaItems) {
+                            query, cursor in
                             // The query read now, which a change of narrowing may have made since.
                             guard
                                 case .items(let now) = try PlaceReading.reading(of: place, narrowedBy: query.filters)
                             else { return ItemPage(items: [], next: nil) }
                             return try await Self.page(of: now, sort: query.sort, from: cursor, on: server)
-                        }
-                    },
-                    offline: { [copy, details] query in
-                        Self.offlineQuery(query).map {
-                            LiveListing(copy: copy, place: place, query: $0, details: details)
                         }
                     })
             case .items, .none:
@@ -129,38 +125,6 @@ public final class MarfaData: ItemListingSource {
             }
         }
         return expression.conditions.contains(where: intoTheItem)
-    }
-
-    /// What the copy can show of `query` while the Marfa cannot be reached: the query without its conditions that an
-    /// item has no edge of a type into it, so every such item shows, or `nil` where it asks for another edge into the
-    /// item, which only the Marfa answers.
-    nonisolated static func offlineQuery(_ query: ItemQuery) -> ItemQuery? {
-        guard let filter = query.filters.filter, let expression = try? FilterExpression(decoding: filter) else {
-            return query
-        }
-        func intoTheItem(_ condition: FilterCondition) -> Bool {
-            if case .edge(_, .backref) = condition.field { return true }
-            return false
-        }
-        var kept: [FilterNode] = []
-        for node in expression.conditions {
-            switch node {
-            case .condition(let condition) where intoTheItem(condition):
-                guard condition.operator == .notExists, expression.join == .all else { return nil }
-            case .group(let group)
-            where group.conditions.contains(where: {
-                if case .condition(let condition) = $0 { return intoTheItem(condition) }
-                return false
-            }):
-                return nil
-            default:
-                kept.append(node)
-            }
-        }
-        var offline = query
-        offline.filters.filter =
-            kept.isEmpty ? nil : try? FilterExpression(join: expression.join, conditions: kept).encoded()
-        return offline
     }
 
     /// One page of what `filters` select, read from the Marfa itself.
