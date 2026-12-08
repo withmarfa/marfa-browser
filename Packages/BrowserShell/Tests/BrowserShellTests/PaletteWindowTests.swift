@@ -6,21 +6,23 @@ import Testing
 
 @testable import BrowserShell
 
-/// Where the keyboard goes as the palette and its Actions open, in a real window that is made but never shown.
+/// The palette in a real window that is made but never shown: where it sits, and where the keyboard goes as it and its
+/// Actions open.
 ///
 /// Keys are sent to the window as AppKit sends them, each after one display pass, which is what AppKit runs before it
 /// takes the next event. So a key that a test sends straight after a change is a key pressed straight after it.
-@MainActor @Suite(.serialized) struct PaletteFocusTests {
+@MainActor @Suite(.serialized) struct PaletteWindowTests {
     private let paletteField = String(localized: DesignWords.searchItemsPrompt.text)
     private let actionsField = String(localized: DesignWords.searchActionsPrompt.text)
 
-    private func makeWindow(_ rig: Rig) -> NSWindow {
+    private func makeWindow(_ rig: Rig, bar: WindowBar = .standard) -> NSWindow {
         let window = KeyWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(
-            rootView: ShellWindow(model: rig.model, homeAttention: { AnyView(EmptyView()) }))
+            rootView: ShellWindow(model: rig.model, homeAttention: { AnyView(EmptyView()) })
+                .environment(\.windowBar, bar))
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         return window
     }
@@ -71,6 +73,24 @@ import Testing
 
     private func type(_ text: String, in window: NSWindow) {
         for character in text { press(String(character), in: window) }
+    }
+
+    /// K09 draws the palette's top 108 points below the top of a window 900 high.
+    @Test(arguments: [WindowBar.standard, .native])
+    func thePaletteSitsTwelvePercentDownFromTheWindowsTop(bar: WindowBar) async throws {
+        let rig = makeRig(place: .allItems)
+        let window = makeWindow(rig, bar: bar)
+        defer { window.close() }
+        try await settle(window)
+        rig.model.openPalette(.items)
+        try await settle(window)
+
+        let field = try #require(textField(paletteField, in: window.contentView))
+        let content = try #require(window.contentView)
+        let frame = field.convert(field.bounds, to: content)
+        let middle = content.isFlipped ? frame.midY : content.bounds.height - frame.midY
+        let top = middle - PartSize.paletteField / 2
+        #expect(abs(top - 108) <= 1, "\(top)")
     }
 
     @Test(arguments: [Place.home, .allItems])

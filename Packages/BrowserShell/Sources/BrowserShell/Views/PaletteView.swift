@@ -22,9 +22,11 @@ private struct PaletteHost: ViewModifier {
         content
             .overlay {
                 if model.palette.isShown {
+                    // Placed from the window's own top, not below the title bar's safe area, in either bar.
                     GeometryReader { proxy in
                         PaletteLayer(model: model, room: proxy.size)
                     }
+                    .ignoresSafeArea()
                     .transition(.opacity)
                 }
             }
