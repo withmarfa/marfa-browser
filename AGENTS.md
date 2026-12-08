@@ -286,17 +286,22 @@ Writing section of Apple's Human Interface Guidelines.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
-- **Parts with no system equivalent:** `Desk`, `PageSheet` and `PageColumn` (the page on its desk), `BottomBar`,
-  `SelectionBar`, `OpeningRow`, `Panel` (with `PanelPlace`, `PanelLinks`, `Outline` and `Tags`), `Notice`, `ItemBar`,
-  `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle` and `CollectionHeading`. Build such a part once in
-  `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the system's control wherever
+- **Parts with no system equivalent:** `Desk`, `PageSheet` and `PageColumn` (the page on its desk), `PageContainer`
+  (a page's column, scroll view and insets), `BottomBar` (the formatting bar, the players and the selection bar are
+  all built on it), `SelectionBar`, `ListRow` and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel`
+  (with `PanelPlace`, `PanelLinks`, `Outline` and `Tags`), `Notice`, `FloatingNotice`, `SurfaceGroup` (the hairline
+  group of Home's notices and the settings rows), `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`,
+  `FilterRow`, `PageTitle` and `CollectionHeading`. Build such a part once in `BrowserDesign`, with previews in light
+  and dark, and never style one on a screen. Use the system's control wherever
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
   `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page shows the floating `Panel`
   below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
 - **What Settings sets:** the `windowTint`, `interfaceStyle`, `typeIconStyle` and `appAccent` environment values.
 
 To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
-`swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the browser
+`swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the
+editor's formatting bar at each width, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` of
+`Packages/ItemEditor` the same way. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
 `BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The bar and the
 search field are the system's, so they are not drawn.
