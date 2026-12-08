@@ -80,6 +80,14 @@ struct Live {
         return try #require(item?["id"] as? String)
     }
 
+    /// The IDs of the active items `filter` selects on the server.
+    func serverIDs(_ filter: String) async throws -> Set<String> {
+        let server = try Server(url: url, key: key)
+        var filters = ListFilters()
+        filters.filter = filter
+        return Set(try await server.listItems(filters).items.map(\.id))
+    }
+
     /// Moves the item to the Bin on the server directly, as another device would.
     func serverTrash(_ id: String) async throws {
         _ = try await send("DELETE", "items/\(id)")
@@ -209,7 +217,7 @@ struct LiveServerTests {
     ) async throws {
         let tag = "s316-live-\(UUID().uuidString.prefix(8).lowercased())"
 
-        let id = try await backend.createItem(type: "core.note", tier: .feed, title: tag)
+        let id = try await backend.make(NewItemDraft(type: "core.note", title: tag, tier: .feed)).id
         made.append(id)
         #expect(try await live.serverHolds(id) { $0.tier == .feed && $0.title == tag })
 
@@ -230,7 +238,7 @@ struct LiveServerTests {
 
         let file = folder.appending(path: "\(tag).txt")
         try Data("A file the live test adds and deletes.".utf8).write(to: file)
-        let fileID = try await backend.addFile(file)
+        let fileID = try await backend.addFile(file, to: nil).id
         made.append(fileID)
         #expect(try await live.serverHolds(fileID) { $0.state == .active })
 
@@ -340,7 +348,7 @@ struct LiveOrganisingTests {
         var viewIDs: [String] = []
         var failure: (any Error)?
         do {
-            try await exercise(live, copy, backend, keeper, made: &made, views: &viewIDs)
+            try await exercise(live, copy, backend, keeper, folder: folder, made: &made, views: &viewIDs)
         } catch {
             failure = error
         }
@@ -358,7 +366,7 @@ struct LiveOrganisingTests {
     }
 
     private func exercise(
-        _ live: Live, _ copy: WorkingCopy, _ backend: MarfaShellBackend, _ keeper: CountingKeeper,
+        _ live: Live, _ copy: WorkingCopy, _ backend: MarfaShellBackend, _ keeper: CountingKeeper, folder: URL,
         made: inout [String], views: inout [String]
     ) async throws {
         let tag = "s321-live-\(UUID().uuidString.prefix(8).lowercased())"
@@ -413,13 +421,13 @@ struct LiveOrganisingTests {
         #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
 
         // Delete Collection: the preview names every depth of `parent-of` and the comment on it, and its member stays.
-        let member = try await backend.createItem(type: "core.note", tier: .library, title: nil)
+        let member = try await backend.make(NewItemDraft(type: "core.note", tier: .library)).id
         made.append(member)
         let nested = try await backend.createCollection(titled: "Live nested \(tag)")
         made.append(nested)
         let deeper = try await backend.createCollection(titled: "Live deeper \(tag)")
         made.append(deeper)
-        let comment = try await backend.createItem(type: "core.note", tier: .library, title: nil)
+        let comment = try await backend.make(NewItemDraft(type: "core.note", tier: .library)).id
         made.append(comment)
         _ = try await keeper.write { copy in
             _ = try await copy.edges.create(from: member, to: trip, type: "in-collection")
@@ -449,8 +457,39 @@ struct LiveOrganisingTests {
                 $0.type == "core.bookmark" && $0.properties["url"]?.string == address.absoluteString
             })
 
+        // Making an item: one create with the ID made here, its text as typed, its tags, tier and collection, then
+        // the parent's edge; and a file added to a collection joins it.
+        let shelf = try await backend.createCollection(titled: "Live shelf \(tag)")
+        made.append(shelf)
+        let parentNote = try await backend.make(NewItemDraft(type: "core.note", title: "Live parent \(tag)")).id
+        made.append(parentNote)
+        let text = "  Line one\r\n\tcafe\u{301}  \n"
+        let child = try await backend.make(
+            NewItemDraft(
+                type: "core.note", title: "Live made \(tag)", body: text, tags: [tag], tier: .feed,
+                collections: [shelf], parent: parentNote))
+        made.append(child.id)
+        #expect(child.parentRefusal == nil)
+        #expect(
+            try await live.serverHolds(child.id) {
+                $0.tier == .feed && $0.tags.contains(tag) && $0.properties["body"] == .string(text)
+                    && $0.properties["title"] == .string("Live made \(tag)")
+            })
+        while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
+        #expect(try await live.serverIDs("edge[in-collection] eq \"\(shelf)\"") == [child.id])
+        #expect(try await live.serverIDs("backref[parent-of] eq \"\(parentNote)\"") == [child.id])
+        let file = folder.appending(path: "live-\(tag).txt")
+        try Data("Live file \(tag)".utf8).write(to: file)
+        #expect(try await backend.copies(of: [file]) == [.notHeld])
+        let added = try await backend.addFile(file, to: shelf)
+        made.append(added.id)
+        #expect(added.collectionRefusal == nil)
+        while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
+        #expect(try await live.serverIDs("edge[in-collection] eq \"\(shelf)\"") == [child.id, added.id])
+        #expect(try await backend.copies(of: [file]) == [.held(count: 1)])
+
         // Change Type: a note with no title becomes a collection once it has one.
-        let plain = try await backend.createItem(type: "core.note", tier: .library, title: nil)
+        let plain = try await backend.make(NewItemDraft(type: "core.note", tier: .library)).id
         made.append(plain)
         let needed = try await backend.fieldsNeeded(by: "core.collection", for: plain)
         #expect(needed.map(\.name) == ["title"])
@@ -483,7 +522,7 @@ struct LivePropertyTests {
         var made: [String] = []
         var failure: (any Error)?
         do {
-            let id = try await backend.createItem(type: "core.note", tier: .library, title: nil)
+            let id = try await backend.make(NewItemDraft(type: "core.note", tier: .library)).id
             made.append(id)
             #expect(try await live.serverHolds(id) { _ in true })
             let first = try #require(try await live.serverItem(id))

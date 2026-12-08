@@ -191,7 +191,7 @@ enum PaletteCommands {
     static let go: [BrowserCommand] = [.goHome, .goAllItems, .goLibrary, .goFeed, .goBin]
 
     /// The commands of the Add group, in the order given.
-    static let add: [BrowserCommand] = [.newItem, .newCollection, .addWebAddress]
+    static let add: [BrowserCommand] = [.newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress]
 
     /// Commands the palette never lists: the ones that open or switch the palette itself, and those only a list or a
     /// window can mean.
@@ -216,6 +216,8 @@ enum PaletteCommands {
         case BrowserCommand.putBack.id: .restore
         case BrowserCommand.emptyBin.id: .emptyBin
         case BrowserCommand.newItem.id: .newItem
+        case BrowserCommand.quickAdd.id: .quickAdd
+        case BrowserCommand.addFiles.id: .addFiles
         case BrowserCommand.newCollection.id: .newCollection
         case BrowserCommand.renameCollection.id: .rename
         case BrowserCommand.deleteCollection.id: .delete

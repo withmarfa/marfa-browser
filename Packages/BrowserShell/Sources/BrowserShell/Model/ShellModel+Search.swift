@@ -35,8 +35,20 @@ extension ShellModel {
     }
 
     /// Opens the palette in `mode`, or switches the open palette to `mode`.
+    ///
+    /// Only one of the palette and Quick Add shows. Quick Add holding nothing typed closes as Esc closes it; Quick Add
+    /// holding words stays, with them, and the palette does not open, because nothing typed goes without the person's
+    /// choice.
     func openPalette(_ mode: PaletteMode) {
-        if !palette.isShown { palette.recents = recentListing() }
+        if let quickAdd {
+            guard !quickAdd.holdsWords else { return }
+            quickAdd.cancel()
+        }
+        if !palette.isShown {
+            palette.recents = recentListing()
+            paletteNewType = MarfaTypes.note
+            Task { paletteNewType = await paletteMakeType() }
+        }
         palette.show(mode)
     }
 
@@ -288,25 +300,34 @@ extension ShellModel {
         Task { await apply(isOn ? .addTag(Self.favouriteTag) : .removeTag(Self.favouriteTag), to: [id]) }
     }
 
-    /// Makes a note named `title`, offline too, and opens it.
+    /// Makes an item named `title`, offline too, and opens it: the palette's Return with nothing found.
     ///
-    /// It is the palette's Return with nothing found. Making an item with an ID of the app's own, the new item's page
-    /// and Quick Add replace this with one create path.
+    /// It goes through the one create path, with an ID made on this Mac. On a type's page it makes that type when a
+    /// title is all the type needs, and otherwise a note.
     func makeItem(titled title: String) {
         palette.hide(fading: false)
         Task {
+            let type = await paletteMakeType()
+            let draft = NewItemDraft(type: type, title: title, tier: place == .feed ? .feed : .library)
             do {
-                let id = try await backend.createItem(type: Self.noteType, tier: .library, title: title)
-                open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
+                let made = try await backend.make(draft)
+                recentTypes.made(type)
+                open(made.id, as: newItemOpening)
             } catch {
-                showProblem(Words.couldNotMake)
+                showProblem(Words.makingProblem(error))
             }
         }
     }
 
-    /// The type the palette's Return with nothing found makes.
-    nonisolated static let noteType = "core.note"
+    /// The type the palette's Return with nothing found makes: the type shown when a title is all it needs, or a note.
+    func paletteMakeType() async -> String {
+        let shown = newItemType
+        guard shown != MarfaTypes.note, let form = try? await backend.form(for: shown), form.needsOnlyTitle else {
+            return MarfaTypes.note
+        }
+        return shown
+    }
 
     /// The type's name the palette's offer uses, such as Note.
-    var newItemTypeName: String { typeNames.label(Self.noteType) }
+    var newItemTypeName: String { typeNames.label(paletteNewType) }
 }

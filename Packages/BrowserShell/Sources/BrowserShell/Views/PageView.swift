@@ -38,7 +38,8 @@ struct PageView: View {
     }
 }
 
-/// The short message at the foot of the window, with the button that undoes the action it names.
+/// The short message at the foot of the window, with the button that undoes the action it names, or opens the item it
+/// names.
 struct NoticeBar: View {
     let model: ShellModel
 
@@ -46,9 +47,7 @@ struct NoticeBar: View {
         if let notice = model.notice {
             FloatingNotice(
                 Text(verbatim: notice.text), tone: notice.kind == .problem ? .problem : .done,
-                actions: notice.undo.map { undo in
-                    [.init(Text(verbatim: undo.title)) { Task { await model.undo(undo) } }]
-                } ?? []
+                actions: actions(for: notice)
             ) {
                 model.dismissNotice()
             }
@@ -56,5 +55,16 @@ struct NoticeBar: View {
             .padding(.bottom, Spacing.step16)
             .transition(.motion(from: .bottom))
         }
+    }
+
+    private func actions(for notice: ShellNotice) -> [FloatingNotice.Action] {
+        var actions: [FloatingNotice.Action] = []
+        if let undo = notice.undo {
+            actions.append(.init(Text(verbatim: undo.title)) { Task { await model.undo(undo) } })
+        }
+        if let itemID = notice.opens {
+            actions.append(.init(Text(verbatim: Words.noticeOpen)) { model.openFromNotice(itemID) })
+        }
+        return actions
     }
 }

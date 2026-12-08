@@ -404,22 +404,6 @@ struct StatesTests {
         #expect(rig.model.notice?.undo?.action == .restore)
     }
 
-    @Test func droppingFilesAddsThemAndSaysHowManyWereAdded() async {
-        let rig = Rig()
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
-        #expect(rig.backend.added.count == 2)
-        #expect(rig.model.notice?.text == "Added 2 files.")
-    }
-
-    @Test func aNewItemIsMadeAsTheTypeOfThePlaceAndOpened() async {
-        let rig = Rig(place: .type("core.file"))
-        await rig.model.loadCatalog()
-        rig.model.sync()
-        await rig.model.newItem()
-        #expect(rig.backend.created == ["core.file"])
-        #expect(rig.model.navigation.openItemID == "made-1")
-    }
-
     @Test func theWindowTitleFollowsTheTypeTab() async {
         let rig = Rig()
         rig.backend.typeList = [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]

@@ -13,6 +13,8 @@ struct ShellNotice: Identifiable, Equatable {
     var kind: Kind = .info
     /// The words of an item action that can be undone, for the button that undoes it.
     var undo: UndoStep?
+    /// The item the notice's Open button opens, such as one just added.
+    var opens: String?
 
     static func == (lhs: ShellNotice, rhs: ShellNotice) -> Bool { lhs.id == rhs.id }
 }

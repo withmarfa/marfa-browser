@@ -1,0 +1,83 @@
+import BrowserCore
+import BrowserDesign
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The dialog that adds files, drawn from its model.
+struct AddFilesSheet: View {
+    let model: AddFilesModel
+    let names: TypeNames
+    let onCancel: @MainActor () -> Void
+    @State private var isTargeted = false
+
+    var body: some View {
+        @Bindable var model = model
+        AddFilesDialog(
+            title: Text(verbatim: Words.addFilesTitle(model.rows.count, to: model.destination?.name)),
+            detail: detail, rows: model.rows,
+            face: { row in
+                .init(
+                    name: row.name,
+                    size: row.size.map { Text($0, format: .byteCount(style: .file)) },
+                    icon: names.entry(row.type)?.icon, family: names.family(row.type), isHeld: row.isHeld,
+                    isSkipped: model.isSkipped(row))
+            }, heldWords: Text(verbatim: Words.alreadyInMarfa),
+            skip: model.check == .unavailable ? nil : (Text(verbatim: Words.skipFilesInMarfa), $model.skipHeld),
+            cancel: Text(DesignWords.cancel), action: Text(DesignWords.addFiles(count: model.toAdd.count)),
+            canAdd: !model.toAdd.isEmpty && !model.isAdding, canCancel: !model.isAdding, isTargeted: isTargeted,
+            onCancel: onCancel, onAdd: { Task { await model.add() } }
+        )
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            guard !files.isEmpty else { return false }
+            return model.append(files)
+        } isTargeted: {
+            isTargeted = $0 && !model.isAdding
+        }
+        .interactiveDismissDisabled(model.isAdding)
+        .onAppear { model.start() }
+    }
+
+    private var detail: Text? {
+        switch model.check {
+        case .unavailable: Text(verbatim: Words.copiesUnchecked)
+        case .checking, .done:
+            model.heldCount > 0 ? Text(verbatim: Words.filesHeld(model.heldCount, of: model.rows.count)) : nil
+        }
+    }
+}
+
+extension View {
+    /// Hosts Add Files in the window.
+    ///
+    /// The file chooser shows while `model.isChoosingFiles` is set, and the dialog in the system sheet while
+    /// `model.addingFiles` is set. Escape on the dialog cancels it, adding nothing, except while files are being added.
+    func addFiles(model: ShellModel) -> some View {
+        modifier(AddFilesHost(model: model))
+    }
+}
+
+private struct AddFilesHost: ViewModifier {
+    @Bindable var model: ShellModel
+
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(
+                isPresented: $model.isChoosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true
+            ) { result in
+                guard case .success(let files) = result else { return }
+                Task { await model.filesChosen(files) }
+            }
+            .sheet(item: dialog) { dialog in
+                AddFilesSheet(model: dialog, names: model.typeNames, onCancel: model.cancelAddingFiles)
+                    .presentationPreventsAppTermination(false)
+            }
+    }
+
+    /// Presents the dialog, and cancels it when the system dismisses it, as on Escape.
+    private var dialog: Binding<AddFilesModel?> {
+        Binding(
+            get: { model.addingFiles },
+            set: { value in if value == nil, model.addingFiles != nil { model.cancelAddingFiles() } })
+    }
+}

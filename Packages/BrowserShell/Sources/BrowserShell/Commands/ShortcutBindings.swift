@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import SwiftUI
 
 /// The shortcut each command has now: the person's own choice where there is one, else the command's default.
@@ -21,9 +22,16 @@ public struct ShortcutBindings: Sendable {
     /// Command-Delete is also how a text field deletes to the start of a line. A menu item's shortcut is taken before
     /// the text field sees the key, so a delete command has its shortcut only while the list has focus, and the key
     /// reaches the text at any other time.
-    public func shortcut(for command: BrowserCommand, listHasFocus: Bool) -> CommandShortcut? {
+    ///
+    /// While Quick Add shows, a shortcut on a key Quick Add answers itself, such as Command-Return for Add and Open, is
+    /// left off, because the menu bar takes a key before Quick Add's field sees it.
+    public func shortcut(for command: BrowserCommand, listHasFocus: Bool, quickAddShows: Bool = false)
+        -> CommandShortcut?
+    {
         if !listHasFocus, BrowserShell.needsListFocus(command) { return nil }
-        return shortcut(for: command)
+        guard let shortcut = shortcut(for: command) else { return nil }
+        if quickAddShows, QuickAddKey(shortcut.keyEquivalent, modifiers: shortcut.eventModifiers) != nil { return nil }
+        return shortcut
     }
 
     /// The commands of `catalog` that share a shortcut with another, which a menu cannot tell apart.
@@ -52,9 +60,9 @@ extension CommandShortcut {
 extension View {
     /// Gives the view the command's shortcut, when it has one now.
     @ViewBuilder func keyboardShortcut(
-        _ command: BrowserCommand, bindings: ShortcutBindings, listHasFocus: Bool
+        _ command: BrowserCommand, bindings: ShortcutBindings, listHasFocus: Bool, quickAddShows: Bool
     ) -> some View {
-        if let shortcut = bindings.shortcut(for: command, listHasFocus: listHasFocus) {
+        if let shortcut = bindings.shortcut(for: command, listHasFocus: listHasFocus, quickAddShows: quickAddShows) {
             keyboardShortcut(shortcut.keyEquivalent, modifiers: shortcut.eventModifiers)
         } else {
             self

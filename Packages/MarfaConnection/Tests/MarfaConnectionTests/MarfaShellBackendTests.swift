@@ -30,6 +30,16 @@ final class ScriptedServer: ServerItems {
         var version: Int64?
     }
 
+    /// What the server answers for each file's bytes, by file name, and what it was asked.
+    var fileMatches: [String: FileMatch] = [:]
+    private(set) var filesAsked: [[URL]] = []
+
+    func itemsHoldingBytes(of files: [URL]) async throws -> [FileMatch] {
+        filesAsked.append(files)
+        if offline { throw MarfaError.noConnection(message: "The server cannot be reached.") }
+        return files.map { fileMatches[$0.lastPathComponent] ?? .held(hash: "sha256:0", items: [], more: false) }
+    }
+
     func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup] {
         statsAsked.append(filters)
         if statsFail { throw MarfaError.noConnection(message: "The server cannot be reached.") }
@@ -314,11 +324,10 @@ struct ItemActionTests {
 
     @Test func aNewItemIsMadeInTheTierAsked() async throws {
         let rig = try Rig()
-        let id = try await rig.backend.createItem(type: "core.note", tier: .library, title: nil)
+        let id = try await rig.backend.make(NewItemDraft(type: "core.note", title: "Fern", tier: .library)).id
         let made = try #require(try await rig.fake.copy.items.get(id))
         #expect(made.type == "core.note")
         #expect(made.tier == .library)
-        #expect(made.title == nil)
     }
 }
 
@@ -738,19 +747,6 @@ struct SearchTests {
     }
 }
 
-@MainActor
-struct CreateItemTests {
-    @Test func aNewItemTakesItsTitleInOneQueuedWrite() async throws {
-        let rig = try Rig()
-        let id = try await rig.backend.createItem(type: "core.note", tier: .library, title: "azulejo workshop booking")
-        let item = try #require(try await rig.fake.copy.items.get(id))
-        #expect(item.type == "core.note")
-        #expect(item.title == "azulejo workshop booking")
-        #expect(item.tier == .library)
-        #expect(rig.keeper.writes == 1)
-    }
-}
-
 /// Each write the browser window makes is sent through the keeper, with no editor open, no sign-out and no Sync
 /// Now.
 @MainActor
@@ -813,7 +809,7 @@ struct ShellWriteSendingTests {
 
     @Test func aNewItemIsWrittenThroughTheKeeper() async throws {
         let rig = try Rig()
-        _ = try await rig.backend.createItem(type: "core.note", tier: .feed, title: nil)
+        _ = try await rig.backend.make(NewItemDraft(type: "core.note", title: "Fern", tier: .feed))
         #expect(rig.keeper.writes == 1)
         #expect(rig.fake.writes.count == 1)
     }
@@ -841,7 +837,7 @@ struct ShellWriteSendingTests {
         let file = FileManager.default.temporaryDirectory.appending(path: "shell-\(UUID().uuidString).txt")
         try Data("hello".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
-        await #expect(throws: (any Error).self) { try await rig.backend.addFile(file) }
+        await #expect(throws: (any Error).self) { try await rig.backend.addFile(file, to: nil) }
         #expect(rig.keeper.writes == 0)
     }
 

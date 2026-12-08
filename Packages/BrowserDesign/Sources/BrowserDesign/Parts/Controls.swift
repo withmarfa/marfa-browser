@@ -98,7 +98,9 @@ public struct IconButton: View {
 
 /// An icon alone that opens the Mac's own menu, such as More.
 ///
-/// The system draws the menu and does not say when it is open, so the button has no open state.
+/// The system draws the menu and does not say when it is open, so the button has no open state. Its label holds its
+/// name as text, drawn as the icon alone, so the Mac's menu button and assistive apps name it by that word and never
+/// by an item of the menu.
 public struct IconMenu<Content: View>: View {
     private let symbol: Symbol
     private let name: Words
@@ -121,8 +123,13 @@ public struct IconMenu<Content: View>: View {
         Menu {
             content
         } label: {
-            SymbolIcon(symbol, size: iconSize ?? size.iconSize)
-                .iconButtonFace(size: size, isOn: false, tint: .quiet)
+            Label {
+                Text(name)
+            } icon: {
+                SymbolIcon(symbol, size: iconSize ?? size.iconSize)
+                    .iconButtonFace(size: size, isOn: false, tint: .quiet)
+            }
+            .labelStyle(.iconOnly)
         }
         .menuStyle(.button)
         .buttonStyle(.borderless)

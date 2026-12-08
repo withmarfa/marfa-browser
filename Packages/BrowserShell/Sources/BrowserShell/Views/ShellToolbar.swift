@@ -490,39 +490,18 @@ struct DisplayItems: View {
     }
 }
 
-/// Makes a new item of a type the person may make: the types they make most, then the rest under Other.
+/// New: the button opens Quick Add for the type shown, and its menu is the New menu.
 struct NewItemMenu: View {
     let model: ShellModel?
-    @Environment(\.typeIconStyle) private var iconStyle
 
     var body: some View {
-        let menu = NewMenuTypes(types: model?.types ?? [], counts: model?.marfaTypeCounts.own)
         Menu {
-            ForEach(menu.listed) { entry in item(entry) }
-            if !menu.other.isEmpty {
-                Divider()
-                Menu(Words.otherTypes) {
-                    ForEach(menu.other) { entry in item(entry) }
-                }
-            }
+            if let model { NewMenuContent(model: model) }
         } label: {
             Label(DesignWords.new, symbol: .plus)
         } primaryAction: {
             if let model { Task { await model.newItem() } }
         }
         .help(Words.newItem)
-    }
-
-    private func item(_ entry: NewMenuTypes.Entry) -> some View {
-        Button {
-            if let model { Task { await model.newItem(type: entry.id) } }
-        } label: {
-            Label {
-                Text(verbatim: entry.name)
-            } icon: {
-                let names = model?.typeNames ?? TypeNames([])
-                MenuTypeIcon.image(names.entry(entry.id)?.icon, family: names.family(entry.id), style: iconStyle)
-            }
-        }
     }
 }
