@@ -150,7 +150,10 @@ a dependency between two feature packages. When a package needs something from a
   the tag picker. Text typed into the tag picker is a search, not data, so the picker going, or Done on the Add Tag
   sheet, keeps none of it. The picker registers only while a tag write the person chose (Add as New Tag or a row) is
   under way, so a quit, a sign-out or the picker going waits for that write or reports it, and never sends it again. A
-  new item's page never adds by itself: when it goes any other way, what was typed is reported.
+  new item's page never adds by itself: when it goes any other way, what was typed is reported. From the start of Add
+  until the page goes, nothing on it can be changed (`NewItemModel.isLocked`), so nothing typed then is taken and lost.
+  Cancel is dimmed and nothing offers Discard, which cannot stop the create: a leave waits for the Add and goes ahead
+  once the item exists, a window closes without asking, and a failed Add unlocks the page with why.
 - Escape on a sheet is the person's choice, so it keeps nothing. SwiftUI dismisses a sheet on Escape by setting its
   binding to `nil`, without running its Cancel button, so a sheet with text is presented through
   `ShellModel.dismissing(_:)`, which cancels the shown sheet (`ShownSheet`) before its view goes. The app takes a sheet
