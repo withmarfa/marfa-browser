@@ -17,19 +17,12 @@ struct ConversationPage: View {
     }
 
     var body: some View {
-        ScrollView {
-            PageColumn(.reading) {
-                Text(verbatim: RowText.name(row))
-                    .textStyle(.largeTitle)
-                    .padding(.top, Spacing.step32)
-                Text(verbatim: "\(ItemWords.edited) \(ItemFacts.when(row.updated))")
-                    .textStyle(.callout)
-                    .foregroundStyle(DesignColor.textSecondary)
-                    .padding(.top, Spacing.step6)
-                messages
-                    .padding(.top, Spacing.step24)
-                    .padding(.bottom, Spacing.step32)
-            }
+        PageContainer(.reading, top: .item) {
+            ItemHeading(
+                Text(verbatim: RowText.name(row)),
+                line: ItemHeadingChoice(line: .edited(row.updated)).lineText().map { Text(verbatim: $0) })
+            messages
+                .padding(.top, Spacing.step24)
         }
         .task(id: ReadKey(itemID: row.id, updated: row.updated)) { await model.load(row.id, from: reader) }
     }
@@ -37,11 +30,12 @@ struct ConversationPage: View {
     @ViewBuilder private var messages: some View {
         switch model.state {
         case .loading:
-            ProgressView(ItemWords.readingMessages).frame(maxWidth: .infinity)
+            LoadingSpinner(Text(verbatim: ItemWords.readingMessages))
         case .failed:
-            ViewerProblem(title: ItemWords.cantReadMessages, hint: ItemWords.cantReadMessagesHint)
+            EmptyState(
+                Text(verbatim: ItemWords.cantReadMessages), detail: Text(verbatim: ItemWords.cantReadMessagesHint))
         case .ready where model.messages.isEmpty:
-            ViewerProblem(title: ItemWords.noMessages, hint: ItemWords.noMessagesHint)
+            EmptyState(Text(verbatim: ItemWords.noMessages), detail: Text(verbatim: ItemWords.noMessagesHint))
         case .ready:
             LazyVStack(alignment: .leading, spacing: Spacing.step16) {
                 ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in

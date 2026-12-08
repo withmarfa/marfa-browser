@@ -2,7 +2,7 @@ import Testing
 
 @testable import BrowserDesign
 
-struct LoadingSpinnerTests {
+@MainActor struct LoadingSpinnerTests {
     @Test func theSpinnerWaitsThirtyHundredthsOfASecondBeforeShowing() {
         #expect(LoadingSpinner.delay == 0.3)
     }

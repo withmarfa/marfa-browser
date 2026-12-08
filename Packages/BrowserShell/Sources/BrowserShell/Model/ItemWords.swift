@@ -24,8 +24,4 @@ enum ItemWords {
     static func dayAndTime(_ day: String, _ time: String) -> String {
         String(localized: "\(day), \(time)", bundle: .module)
     }
-
-    static func recordedOn(_ when: String) -> String {
-        String(localized: "Recorded \(when)", bundle: .module)
-    }
 }

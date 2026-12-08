@@ -290,7 +290,7 @@ Writing section of Apple's Human Interface Guidelines.
   `BarSearchField`, `BarStatusButton` and `MarfaMarkButton`, and `BarSearchToggle` for the Native bar's search),
   `BottomBar` (the formatting bar, the players and the selection bar are all built on it), `SelectionBar`, `ListRow`
   and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
-  and `Tags`), `Notice`, `FloatingNotice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
+  and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
   `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, the
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
   `ActionsPanel`) and `ShortcutText`, a command's keys as the Mac writes them.

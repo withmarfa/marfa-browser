@@ -38,7 +38,6 @@ enum Words {
     static var newItem: String { String(localized: "New Item", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
     static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
-    static var dismiss: String { String(localized: "Dismiss", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }
 
     // MARK: Narrowing

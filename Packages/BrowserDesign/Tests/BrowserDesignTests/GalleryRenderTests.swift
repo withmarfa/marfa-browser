@@ -30,6 +30,7 @@ import Testing
             ("Panel", AnyView(PanelGallery())), ("PanelProperties", AnyView(PanelPropertiesGallery())),
             ("TagPicker", AnyView(TagPickerGallery())), ("Tokens", AnyView(TokenGallery())),
             ("Controls", AnyView(ControlsGallery())), ("Notice", AnyView(NoticeGallery())),
+            ("Advice", AnyView(AdviceGallery())),
             ("ItemBar", AnyView(ItemBarGallery())), ("TypeTabs", AnyView(TypeTabsGallery())),
             ("PageTitle", AnyView(PageTitleGallery())), ("StatusPopover", AnyView(StatusPopoverGallery())),
             ("FilterEditor", AnyView(FilterEditorGallery())), ("ListRow", AnyView(ListRowGallery())),

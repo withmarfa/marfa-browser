@@ -56,6 +56,22 @@ enum ShellDates {
         return ItemWords.dayAndTime(day(date, now: now, calendar: calendar, locale: locale), time)
     }
 
+    /// The day and the time inside a sentence, as an item's heading says them: `today at 09:14`, `yesterday at 18:52`
+    /// or `on 2 December at 15:02`, with the year for a day of an earlier year.
+    static func inSentence(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let time = format(date, "jmm", calendar, locale)
+        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.todayAt(time) }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(date, inSameDayAs: yesterday)
+        {
+            return ItemWords.yesterdayAt(time)
+        }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        return ItemWords.onDayAt(format(date, sameYear ? "dMMMM" : "dMMMMy", calendar, locale), time)
+    }
+
     /// The time of day, for a row under the heading of its day.
     static func timeOfDay(
         _ date: Date, calendar: Calendar = .current, locale: Locale = .current

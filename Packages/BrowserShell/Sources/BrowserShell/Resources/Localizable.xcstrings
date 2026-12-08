@@ -397,17 +397,6 @@
         }
       }
     },
-    "Dismiss" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dismiss"
-          }
-        }
-      }
-    },
     "Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1790,17 +1779,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This file can’t be played."
-          }
-        }
-      }
-    },
-    "Recorded %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recorded %@"
           }
         }
       }
