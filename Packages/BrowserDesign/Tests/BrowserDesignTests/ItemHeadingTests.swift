@@ -50,6 +50,97 @@ import Testing
         #expect(abs(added - TextStyle.largeTitle.linePoints) <= 1)
     }
 
+    /// A SwiftUI update while an input method composes leaves the composition alone, and only committed text reaches
+    /// the binding.
+    @Test func titleFieldKeepsComposedInput() throws {
+        let title = Title("")
+        let (host, editor) = try editing(title)
+        editor.insertText("x", replacementRange: Self.noRange)
+        editor.setMarkedText("k", selectedRange: NSRange(location: 1, length: 0), replacementRange: Self.noRange)
+        #expect(title.value == "x")
+        update(host, title)
+        #expect(editor.hasMarkedText())
+        #expect(title.value == "x")
+        update(host, title)
+        editor.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: Self.noRange)
+        editor.insertText("漢", replacementRange: Self.noRange)
+        let field = try #require(textField(in: host))
+        #expect(field.stringValue == "x漢")
+        #expect(title.value == "x漢")
+    }
+
+    /// A title that differs from the field's only in how a character is composed is a different title, and shows.
+    @Test func titleFieldShowsNewBytes() throws {
+        let composed = "caf\u{E9}"
+        let decomposed = "cafe\u{301}"
+        let title = Title(composed)
+        let host = hosted(title)
+        let field = try #require(textField(in: host))
+        #expect(Array(field.stringValue.utf8) == Array(composed.utf8))
+        title.value = decomposed
+        update(host, title)
+        #expect(textField(in: host) === field)
+        #expect(Array(field.stringValue.utf8) == Array(decomposed.utf8))
+    }
+
+    /// Undo and redo in the field reach the binding.
+    @Test func titleFieldUndoReachesBinding() throws {
+        let title = Title("")
+        let (_, editor) = try editing(title)
+        editor.insertText("abc", replacementRange: Self.noRange)
+        #expect(title.value == "abc")
+        let undo = try #require(editor.undoManager)
+        #expect(undo.canUndo)
+        undo.undo()
+        #expect(editor.string != "abc")
+        #expect(title.value == editor.string)
+        undo.redo()
+        #expect(editor.string == "abc")
+        #expect(title.value == "abc")
+    }
+
+    private static let noRange = NSRange(location: NSNotFound, length: 0)
+
+    /// A title the tests change and read, as a page's model holds it.
+    private final class Title {
+        var value: String
+        init(_ value: String) { self.value = value }
+    }
+
+    private func editable(_ title: Title) -> AnyView {
+        AnyView(
+            ItemHeading(
+                title: Binding(get: { title.value }, set: { title.value = $0 }), placeholder: "Title"
+            )
+            .frame(width: Self.width))
+    }
+
+    /// Lays out an editable heading in a window that is never shown.
+    private func hosted(_ title: Title) -> NSHostingView<AnyView> {
+        let host = NSHostingView(rootView: editable(title))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        return host
+    }
+
+    /// Gives the heading the title as it is now, as SwiftUI does after the binding changes.
+    private func update(_ host: NSHostingView<AnyView>, _ title: Title) {
+        host.rootView = editable(title)
+        host.layoutSubtreeIfNeeded()
+    }
+
+    /// Lays out an editable heading and starts editing its title, returning the field editor.
+    private func editing(_ title: Title) throws -> (NSHostingView<AnyView>, NSTextView) {
+        let host = hosted(title)
+        let field = try #require(textField(in: host))
+        #expect(field.window?.makeFirstResponder(field) == true)
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        return (host, editor)
+    }
+
     private func heading(_ title: String) -> ItemHeading<EmptyView> {
         ItemHeading(title: .constant(title), placeholder: "Title", line: Text(verbatim: "Edited today at 09:14"))
     }

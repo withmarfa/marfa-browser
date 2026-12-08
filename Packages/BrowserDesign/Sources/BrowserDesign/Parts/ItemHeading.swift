@@ -149,7 +149,8 @@ struct TitleField: NSViewRepresentable {
     }
 
     private func update(_ field: NSTextField) {
-        if field.stringValue != text { field.stringValue = text }
+        // Setting the text while an input method composes commits the composition early.
+        if !Self.isComposing(field), !field.stringValue.utf8.elementsEqual(text.utf8) { field.stringValue = text }
         if field.placeholderAttributedString?.string != placeholder {
             field.placeholderAttributedString = NSAttributedString(
                 string: placeholder,
@@ -180,6 +181,10 @@ struct TitleField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
+    private static func isComposing(_ field: NSTextField) -> Bool {
+        (field.currentEditor() as? NSTextView)?.hasMarkedText() == true
+    }
+
     /// The design's Large Title, in AppKit: the system's text style, which carries its own line height.
     private static var font: NSFont {
         let style = NSFont.preferredFont(forTextStyle: .largeTitle).fontDescriptor
@@ -190,7 +195,10 @@ struct TitleField: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
+        private static let undoNames: [Notification.Name] = [.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange]
+
         var parent: TitleField
+        private weak var field: NSTextField?
 
         init(parent: TitleField) {
             self.parent = parent
@@ -198,7 +206,41 @@ struct TitleField: NSViewRepresentable {
 
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }
-            parent.text = field.stringValue
+            write(field)
+        }
+
+        // Undo and redo change the field editor's text with no `controlTextDidChange` or `NSText.didChangeNotification`.
+        func controlTextDidBeginEditing(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField, let undo = field.currentEditor()?.undoManager
+            else { return }
+            stopObservingUndo()
+            self.field = field
+            for name in Self.undoNames {
+                NotificationCenter.default.addObserver(self, selector: #selector(didUndo(_:)), name: name, object: undo)
+            }
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            stopObservingUndo()
+        }
+
+        @objc private func didUndo(_ notification: Notification) {
+            guard let field, field.currentEditor() != nil else { return }
+            write(field)
+        }
+
+        private func stopObservingUndo() {
+            for name in Self.undoNames {
+                NotificationCenter.default.removeObserver(self, name: name, object: nil)
+            }
+            field = nil
+        }
+
+        /// Gives the binding the field's text once an input method has committed it.
+        private func write(_ field: NSTextField) {
+            guard !TitleField.isComposing(field) else { return }
+            let text = field.stringValue
+            if !parent.text.utf8.elementsEqual(text.utf8) { parent.text = text }
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
