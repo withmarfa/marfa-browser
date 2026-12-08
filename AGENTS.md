@@ -405,7 +405,10 @@ updating or removing a program) asks first, then stops it and waits for it to en
 own update, offered only when the Marfa open in the window is this Mac's. Removing the Marfa open in the window closes
 it first, as "Use a Different Marfa…" does, and the setup window shows once it is removed. The connector host's Marfa
 lists it until it is asked to forget it, so a host taken off this Mac, or made for an install that did not finish, that
-its Marfa still lists is kept in the app's settings and shown with Try Again until its Marfa forgets it. A Debug build
+its Marfa still lists is kept in the app's settings, one for each Marfa, and shown with Try Again until its Marfa
+forgets it. After an install that did not finish, the Marfa is asked to forget its host only when a read of the host on
+this Mac says it is not linked here: when the read fails, nothing is forgotten and Try Again reads again. A quit waits
+for that forget step `forgetLimitAtQuit` at most, and the host stays on record. A Debug build
 installs and removes only in the test root and test home `local-install.sh` names (`MARFA_INSTALL_TEST_HOME` for the
 host, which always installs with `--no-service`), but the host's `uninstall` and `status` in plugins v0.0.29 and earlier
 act on the launchd job `so.marfa.connector-host` whatever home they run with, so a Debug build refuses to remove a host

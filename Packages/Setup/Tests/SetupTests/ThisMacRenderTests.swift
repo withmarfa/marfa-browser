@@ -66,6 +66,10 @@ import Testing
                 "Y10c-Host-Still-Listed-Elsewhere",
                 { $0.connectorHost = .stillListed(StillListed(id: "host-1", origin: "https://work.marfa.so")) }
             ),
+            (
+                "Y10c-Host-May-Be-Listed",
+                { $0.connectorHost = .mayBeListed(StillListed(id: "host-1", origin: "http://localhost:8613")) }
+            ),
             ("Y10c-Host-Not-This-Build", { _ in }),
             (
                 "Y10d-Marfa-Stopped",
