@@ -21,33 +21,26 @@ public struct QuickAddView: View {
             typeIcon: model.icon(of: model.type), typeLabel: Text(verbatim: model.label(of: model.type)),
             typeMenu: { typeMenu }, tierMenu: { tierMenu }, words: words, title: $model.title,
             titleSelection: $selection, chips: chips, chosenChip: chosenChip, token: token,
-            endText: $model.endText, focus: $focus, rows: rows, matches: matches, chosenMatch: model.chosenMatch,
+            endText: $model.endText, focus: $focus, keyboard: Self.keyboard(for: model.cursor), rows: rows,
+            matches: matches, chosenMatch: model.chosenMatch,
             failure: model.failure.map { Text(verbatim: $0) }, canAdd: model.canAdd,
             addHelp: model.problem.map { Text(verbatim: Words.newItemProblem($0)) }, isBusy: model.isAdding,
             onChooseChip: { model.place(.chip($0)) }, onChooseMatch: { model.choose(match: $0) },
-            onKey: { key, caretAtEnd in model.press(key, caretAtEnd: caretAtEnd) },
-            onTypeAtEnd: { characters in
-                model.place(.end)
-                model.endText += characters
-            }
+            onKey: { key, caretAtEnd in model.press(key, caretAtEnd: caretAtEnd) }
         )
-        .onAppear {
-            model.appear()
-            focus = .title
-        }
+        .onAppear { model.appear() }
         .onDisappear { model.disappear() }
-        .onChange(of: model.cursor) { _, cursor in focus = Self.focus(for: cursor) }
         .onChange(of: focus) { _, focus in
+            // A click into a field moves the cursor there. A chosen chip keeps the keyboard in the field at the end.
             switch focus {
             case .title: if model.cursor != .title { model.place(.title) }
-            case .end:
-                if case .chip = model.cursor { model.place(.end) } else if model.cursor == .title { model.place(.end) }
+            case .end: if model.cursor == .title { model.place(.end) }
             case .chips, nil: break
             }
         }
     }
 
-    private static func focus(for cursor: QuickAddModel.Cursor) -> QuickAddFocus {
+    private static func keyboard(for cursor: QuickAddModel.Cursor) -> QuickAddFocus {
         switch cursor {
         case .title: .title
         case .chip: .chips

@@ -23,7 +23,7 @@ public enum QuickAddFocus: Hashable, Sendable {
     case title
     /// The field after the chips, where a chip is typed.
     case end
-    /// A chosen chip: the line takes the keys, and no caret shows.
+    /// A chosen chip: the field after the chips takes the keys, and no caret shows.
     case chips
 }
 
@@ -157,6 +157,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
     private let token: Text?
     private let endText: Binding<String>
     private let focus: FocusState<QuickAddFocus?>.Binding
+    private let keyboard: QuickAddFocus
     private let rows: [QuickAddKeyRow]
     private let matches: [QuickAddMatch]
     private let chosenMatch: Int
@@ -167,7 +168,6 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
     private let onChooseChip: @MainActor (Int) -> Void
     private let onChooseMatch: @MainActor (Int) -> Void
     private let onKey: @MainActor (QuickAddKey, Bool) -> Bool
-    private let onTypeAtEnd: @MainActor (String) -> Void
 
     /// Creates Quick Add.
     ///
@@ -183,7 +183,8 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
     ///   - chosenChip: The chip the cursor is on, drawn in the accent tint with an accent edge.
     ///   - token: What starts the chip being typed, such as `#` or a field's name, or `nil` with none being typed.
     ///   - endText: The words of the chip being typed.
-    ///   - focus: Which place has the keyboard.
+    ///   - focus: Which text field has the keyboard, as a click into one says.
+    ///   - keyboard: Which place has the keyboard: its field takes it from the first frame it shows.
     ///   - rows: The key rows.
     ///   - matches: What matches the chip being typed, shown in the row that says so.
     ///   - chosenMatch: The match Return chooses.
@@ -194,17 +195,16 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
     ///   - onChooseChip: Chooses a chip, as a click on it does.
     ///   - onChooseMatch: Chooses a match, as a click on it does.
     ///   - onKey: Answers a key and says whether it did; the second value is whether the title's caret is at its end.
-    ///   - onTypeAtEnd: Types characters at the line's end, as typing with a chip chosen does.
     public init(
         typeIcon: QuickAddIcon, typeLabel: Text, @ViewBuilder typeMenu: () -> TypeMenu,
         @ViewBuilder tierMenu: () -> TierMenu,
         words: QuickAddWords, title: Binding<String>, titleSelection: Binding<TextSelection?>, chips: [QuickAddChip],
         chosenChip: Int?, token: Text?, endText: Binding<String>, focus: FocusState<QuickAddFocus?>.Binding,
-        rows: [QuickAddKeyRow], matches: [QuickAddMatch], chosenMatch: Int, failure: Text?, canAdd: Bool,
+        keyboard: QuickAddFocus, rows: [QuickAddKeyRow], matches: [QuickAddMatch], chosenMatch: Int, failure: Text?,
+        canAdd: Bool,
         addHelp: Text?,
         isBusy: Bool, onChooseChip: @escaping @MainActor (Int) -> Void,
-        onChooseMatch: @escaping @MainActor (Int) -> Void, onKey: @escaping @MainActor (QuickAddKey, Bool) -> Bool,
-        onTypeAtEnd: @escaping @MainActor (String) -> Void
+        onChooseMatch: @escaping @MainActor (Int) -> Void, onKey: @escaping @MainActor (QuickAddKey, Bool) -> Bool
     ) {
         self.typeIcon = typeIcon
         self.typeLabel = typeLabel
@@ -218,6 +218,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         self.token = token
         self.endText = endText
         self.focus = focus
+        self.keyboard = keyboard
         self.rows = rows
         self.matches = matches
         self.chosenMatch = chosenMatch
@@ -228,7 +229,6 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         self.onChooseChip = onChooseChip
         self.onChooseMatch = onChooseMatch
         self.onKey = onKey
-        self.onTypeAtEnd = onTypeAtEnd
     }
 
     public var body: some View {
@@ -302,10 +302,6 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             endField
         }
         .frame(minHeight: PartSize.control, alignment: .topLeading)
-        .focusable(chosenChip != nil)
-        .focused(focus, equals: .chips)
-        .focusEffectDisabled()
-        .modifier(QuickAddKeys(onKey: { key in onKey(key, true) }, onCharacters: onTypeAtEnd))
     }
 
     private var titleField: some View {
@@ -319,7 +315,8 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                 .textFieldStyle(.plain)
                 .font(Self.titleFont(empty: empty))
                 .focused(focus, equals: .title)
-                .modifier(QuickAddKeys(onKey: { key in onKey(key, caretAtEnd) }, onCharacters: nil))
+                .modifier(QuickAddKeys(onKey: { key in onKey(key, caretAtEnd) }))
+                .takesKeyboard(keyboard == .title)
         }
         .padding(.vertical, (PartSize.control - TextStyle.title2.linePoints) / 2)
     }
@@ -342,7 +339,8 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                 TextField(text: endText) { Text(verbatim: "") }
                     .textFieldStyle(.plain)
                     .focused(focus, equals: .end)
-                    .modifier(QuickAddKeys(onKey: { key in onKey(key, true) }, onCharacters: nil))
+                    .modifier(QuickAddKeys(onKey: { key in onKey(key, true) }))
+                    .takesKeyboard(keyboard != .title, showsCaret: keyboard != .chips)
             }
             .frame(minWidth: Spacing.step8)
         }
@@ -537,54 +535,52 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
 }
 
 /// Sends Quick Add's own keys to whoever answers them, and lets every other key through to the field.
+///
+/// Only the keys named here are read. `KeyPress` gives a key typed with Option as the key's own character, so a
+/// character is never taken from it: the field types what the keyboard layout and its input method make.
 private struct QuickAddKeys: ViewModifier {
     let onKey: @MainActor (QuickAddKey) -> Bool
-    /// Takes plain characters typed here, or `nil` where the field types them.
-    let onCharacters: (@MainActor (String) -> Void)?
 
     func body(content: Content) -> some View {
-        content
-            .onKeyPress(
-                keys: [.leftArrow, .rightArrow, .delete, .upArrow, .downArrow, .return, .escape, .tab], phases: .down
-            ) { press in
-                guard let key = Self.key(press) else { return .ignored }
-                return onKey(key) ? .handled : .ignored
-            }
-            .onKeyPress(phases: .down) { press in
-                guard let onCharacters, press.modifiers.isDisjoint(with: [.command, .control]),
-                    !press.characters.isEmpty,
-                    press.characters.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) })
-                else { return .ignored }
-                onCharacters(press.characters)
-                return .handled
-            }
-    }
-
-    private static func key(_ press: KeyPress) -> QuickAddKey? {
-        QuickAddKey(press.key, modifiers: press.modifiers)
+        content.onKeyPress(
+            keys: [
+                .leftArrow, .rightArrow, .delete, QuickAddKey.deleteKey, .upArrow, .downArrow, .return, .escape, .tab,
+            ],
+            phases: .down
+        ) { press in
+            guard let key = QuickAddKey(press.key, modifiers: press.modifiers) else { return .ignored }
+            return onKey(key) ? .handled : .ignored
+        }
     }
 }
 
 extension QuickAddKey {
     /// The Quick Add key that `key` with `modifiers` stands for, or `nil` for a key Quick Add lets through.
     ///
-    /// A menu shortcut that is one of these must not take the key while Quick Add shows.
+    /// Only the forms Quick Add answers count: an arrow, Delete or Esc alone; Return alone, with Shift or with
+    /// Command; Tab alone, with Shift or with Option. A menu shortcut that is one of these must not take the key while
+    /// Quick Add shows. Caps Lock and the keypad and function flags an arrow carries change nothing.
     public init?(_ key: KeyEquivalent, modifiers: EventModifiers) {
-        let shift = modifiers.contains(.shift)
-        let command = modifiers.contains(.command)
-        let option = modifiers.contains(.option)
-        switch key {
-        case .leftArrow where !command && !option: self = .left
-        case .rightArrow where !command && !option: self = .right
-        case .delete where !command && !option: self = .delete
-        case .upArrow: self = .up
-        case .downArrow: self = .down
-        case .return: self = command ? .commandReturn : shift ? .shiftReturn : .returnKey
-        case .escape: self = .escape
-        case .tab: self = option ? .optionTab : shift ? .shiftTab : .tab
+        let modifiers = modifiers.intersection([.shift, .control, .option, .command])
+        switch (key, modifiers) {
+        case (.leftArrow, []): self = .left
+        case (.rightArrow, []): self = .right
+        case (.delete, []), (Self.deleteKey, []): self = .delete
+        case (.upArrow, []): self = .up
+        case (.downArrow, []): self = .down
+        case (.return, []): self = .returnKey
+        case (.return, .shift): self = .shiftReturn
+        case (.return, .command): self = .commandReturn
+        case (.escape, []): self = .escape
+        case (.tab, []): self = .tab
+        case (.tab, .shift): self = .shiftTab
+        case (.tab, .option): self = .optionTab
         default: return nil
         }
     }
+
+    /// The Delete key as `KeyPress` gives it on the Mac: U+007F, where `KeyEquivalent.delete` is U+0008.
+    static let deleteKey = KeyEquivalent("\u{7F}")
 }
 
 /// Lays its views out on one line, left to right, and leaves out whole every view that does not fit.
@@ -691,9 +687,10 @@ struct QuickAddGallery: View {
                 addText: Text(verbatim: "Add Text"), add: Text(verbatim: "Add"),
                 addAndOpen: Text(verbatim: "Add and Open")),
             title: title, titleSelection: $selection, chips: chips, chosenChip: chosen, token: token,
-            endText: end ?? $end, focus: $focus, rows: rows, matches: matching ? matches : [], chosenMatch: 0,
+            endText: end ?? $end, focus: $focus, keyboard: .title, rows: rows, matches: matching ? matches : [],
+            chosenMatch: 0,
             failure: nil, canAdd: canAdd, addHelp: nil, isBusy: false, onChooseChip: { _ in },
-            onChooseMatch: { _ in }, onKey: { _, _ in true }, onTypeAtEnd: { _ in })
+            onChooseMatch: { _ in }, onKey: { _, _ in true })
     }
 }
 

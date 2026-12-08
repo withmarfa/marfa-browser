@@ -114,12 +114,14 @@ public final class QuickAddModel {
 
     public private(set) var type: String
     /// The title, as typed.
+    ///
+    /// A field writes its text back unchanged as it takes it from the model, so only a change counts as typing.
     public var title: String = "" {
-        didSet { titleChanged(from: oldValue) }
+        didSet { if title != oldValue { titleChanged(from: oldValue) } }
     }
     /// What the field at the line's end holds: a token's words while one is typed.
     public var endText: String = "" {
-        didSet { endTextChanged() }
+        didSet { if endText != oldValue { endTextChanged() } }
     }
     public private(set) var chips: [Chip] = []
     public private(set) var token: Token?
