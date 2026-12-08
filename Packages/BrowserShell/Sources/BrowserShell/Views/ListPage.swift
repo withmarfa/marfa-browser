@@ -563,14 +563,13 @@ struct ListSelectionBar: View {
 /// What an empty Marfa shows: the ways things arrive.
 struct EmptyMarfaView: View {
     let model: ShellModel
-    @State private var choosingFiles = false
 
     var body: some View {
         EmptyMarfa(
             Text(DesignWords.emptyMarfaTitle), detail: Text(DesignWords.emptyMarfaDetail),
             ways: [
                 ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
-                    choosingFiles = true
+                    model.chooseFilesToAdd()
                 },
                 ArrivalWay(.emptyMarfaPlugin, symbol: .plugin, detail: Text(verbatim: Words.wayPlugin)) {
                     model.go(to: .yourMarfa(.plugins))
@@ -580,10 +579,5 @@ struct EmptyMarfaView: View {
                 },
             ]
         )
-        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {
-            result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            Task { await model.addFiles(urls) }
-        }
     }
 }
