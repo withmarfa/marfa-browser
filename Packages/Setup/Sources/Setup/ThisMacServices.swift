@@ -1,0 +1,196 @@
+import Foundation
+import Marfa
+import MarfaAPI
+import MarfaInstall
+
+/// What installs and looks after the connector host on this Mac: `LocalConnectorHost`, or a stand-in in a test.
+public protocol ConnectorHostInstalling: Sendable {
+    func install(
+        link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
+    ) async throws(InstallFailure)
+    func status() async throws(InstallFailure) -> ConnectorHostStatus?
+    func checkForUpdate() async throws(InstallFailure) -> ConnectorHostUpdate
+    func update() async throws(InstallFailure)
+    func setDailyUpdates(_ on: Bool) async throws(InstallFailure)
+    func remove() async throws(InstallFailure)
+}
+
+extension LocalConnectorHost: ConnectorHostInstalling {}
+
+/// Why the open Marfa refused or failed a call, in words a person can read.
+public struct ControlFailure: Error, Sendable, Hashable {
+    public let reason: String
+    /// Whether the Marfa holds no such thing, such as a host already deleted.
+    public let isNotFound: Bool
+
+    public init(reason: String, isNotFound: Bool = false) {
+        self.reason = reason
+        self.isNotFound = isNotFound
+    }
+}
+
+/// A connector host the open Marfa made, and its one-time link.
+public struct NewConnectorHost: Sendable, Hashable {
+    public let id: String
+    public let link: URL
+
+    public init(id: String, link: URL) {
+        self.id = id
+        self.link = link
+    }
+}
+
+/// The release a Marfa runs, the newest it found, and how far an update to it has come.
+public struct ServerUpdate: Sendable, Hashable {
+    /// How the last update ended.
+    public enum Outcome: Sendable, Hashable {
+        case succeeded
+        case failed
+        case rolledBack
+    }
+
+    /// The last update that finished.
+    public struct Finished: Sendable, Hashable {
+        public let outcome: Outcome
+        /// The release the update moved to, or tried to.
+        public let release: String
+        public let finishedAt: Date
+        public let reason: String?
+
+        public init(outcome: Outcome, release: String, finishedAt: Date, reason: String? = nil) {
+            self.outcome = outcome
+            self.release = release
+            self.finishedAt = finishedAt
+            self.reason = reason
+        }
+    }
+
+    /// The release the server runs.
+    public let release: String
+    /// The newest release found, or `nil` where none was.
+    public let newest: String?
+    /// Whether ``newest`` is newer than ``release``.
+    public let isAvailable: Bool
+    /// Whether the server moves to a newer release itself, as one installed as a service does.
+    public let updatesItself: Bool
+    /// Whether an update is under way.
+    public let isMoving: Bool
+    /// The release an update under way moves to.
+    public let movingTo: String?
+    public let last: Finished?
+
+    public init(
+        release: String, newest: String?, isAvailable: Bool, updatesItself: Bool, isMoving: Bool = false,
+        movingTo: String? = nil, last: Finished? = nil
+    ) {
+        self.release = release
+        self.newest = newest
+        self.isAvailable = isAvailable
+        self.updatesItself = updatesItself
+        self.isMoving = isMoving
+        self.movingTo = movingTo
+        self.last = last
+    }
+}
+
+/// What This Mac asks of the Marfa open in the window: making and deleting its connector host, and the server's own
+/// updates.
+public protocol MarfaControl: Sendable {
+    /// The address the Marfa signs in at.
+    var address: URL { get }
+    func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost
+    func deleteConnectorHost(id: String) async throws(ControlFailure)
+    func updateStatus() async throws(ControlFailure) -> ServerUpdate
+    func startUpdate() async throws(ControlFailure) -> ServerUpdate
+}
+
+/// The open Marfa, reached through its server with the owner's sign-in.
+public struct ServerControl: MarfaControl {
+    public let address: URL
+    private let server: Server
+
+    public init(server: Server, address: URL) {
+        self.server = server
+        self.address = address
+    }
+
+    public func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
+        let made: ConnectorHostLink
+        do {
+            made = try await server.createConnectorHost(named: name)
+        } catch {
+            throw Self.failure(error)
+        }
+        guard let link = URL(string: made.link) else {
+            throw ControlFailure(reason: "The Marfa answered with a link this app cannot read.")
+        }
+        return NewConnectorHost(id: made.host.id, link: link)
+    }
+
+    public func deleteConnectorHost(id: String) async throws(ControlFailure) {
+        do {
+            try await server.deleteConnectorHost(id: id)
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    public func updateStatus() async throws(ControlFailure) -> ServerUpdate {
+        do {
+            return ServerUpdate(try await server.updateStatus())
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    public func startUpdate() async throws(ControlFailure) -> ServerUpdate {
+        do {
+            return ServerUpdate(try await server.startUpdate())
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    private static func failure(_ error: MarfaError) -> ControlFailure {
+        ControlFailure(reason: error.message, isNotFound: error.connectorRefusal == .connectorHostNotFound)
+    }
+}
+
+extension ServerUpdate {
+    init(_ status: UpdateStatus) {
+        let last = status.last.flatMap { finished -> Finished? in
+            let outcome: Outcome? =
+                switch finished.outcome {
+                case .succeeded: .succeeded
+                case .failed: .failed
+                case .rolledBack: .rolledBack
+                case .other: nil
+                }
+            return outcome.map {
+                Finished(outcome: $0, release: finished.release, finishedAt: finished.finishedAt, reason: finished.reason)
+            }
+        }
+        self.init(
+            release: status.release, newest: status.latest?.release, isAvailable: status.isAvailable,
+            updatesItself: status.method == .server, isMoving: status.progress.state != .idle,
+            movingTo: status.progress.release, last: last)
+    }
+}
+
+/// Whether two addresses name the same Marfa: the same scheme, host and port, with every name for this Mac's loopback
+/// taken as one.
+enum SameMarfa {
+    static func matches(_ text: String?, _ address: URL?) -> Bool {
+        guard let text, let address, let other = URL(string: text) else { return false }
+        return key(other) == key(address)
+    }
+
+    private static func key(_ url: URL) -> String? {
+        guard let scheme = url.scheme?.lowercased(), var host = url.host(percentEncoded: false)?.lowercased() else {
+            return nil
+        }
+        if ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) { host = "localhost" }
+        let port = url.port ?? (scheme == "https" ? 443 : 80)
+        return "\(scheme)://\(host):\(port)"
+    }
+}

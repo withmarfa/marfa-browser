@@ -2,19 +2,29 @@ import Foundation
 import MarfaInstall
 import Observation
 
-/// What installs Marfa on this Mac: `LocalMarfa`, or a stand-in in a test.
+/// What installs and looks after Marfa on this Mac: `LocalMarfa`, or a stand-in in a test.
 public protocol MarfaInstalling: Sendable {
     var configuration: InstallConfiguration { get }
     func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
         -> InstallReport
     func setupLink() async throws(InstallFailure) -> SetupLink?
+    func status() async throws(InstallFailure) -> LocalMarfa.Status
+    func start() async throws(InstallFailure)
+    func stop() async throws(InstallFailure)
+    /// Takes Marfa off this Mac, keeping its data, its settings and the `marfa` command line.
+    func removeKeepingData() async throws(InstallFailure)
 }
 
-extension LocalMarfa: MarfaInstalling {}
+extension LocalMarfa: MarfaInstalling {
+    public func removeKeepingData() async throws(InstallFailure) {
+        try await remove()
+    }
+}
 
 /// The programs Marfa Browser installs on this Mac, and the work under way on them, for the whole app.
 ///
-/// An install goes on when the window that started it closes, so every window that shows it reads the same state.
+/// An install, an update or a removal goes on when the window or page that started it closes, so every window that
+/// shows it reads the same state. What This Mac shows, and the work it starts, are in `LocalPrograms+ThisMac.swift`.
 @MainActor
 @Observable
 public final class LocalPrograms {
@@ -65,18 +75,60 @@ public final class LocalPrograms {
     /// Where Marfa is installed, or `nil` when this build may not install it.
     public var configuration: InstallConfiguration? { installer?.configuration }
 
-    private let installer: (any MarfaInstalling)?
+    /// Marfa on this Mac as This Mac last read it, and the work under way on it.
+    public internal(set) var thisMacMarfa = MarfaState.unknown
+    /// Why the last thing asked of Marfa on this Mac did not happen, or how its last update ended badly.
+    public internal(set) var marfaProblem: MarfaProblem?
+    /// The open Marfa's own update status, while the open Marfa is this Mac's.
+    public internal(set) var serverUpdate: ServerUpdate?
+    /// The connector host on this Mac as This Mac last read it, and the work under way on it.
+    public internal(set) var connectorHost = HostState.unknown
+    /// The connector host's newest release, as the last check found it.
+    public internal(set) var hostCheck: HostUpdateCheck?
+    /// Why the last thing asked of the connector host did not happen.
+    public internal(set) var hostProblem: HostProblem?
+    /// Whether a check for a newer connector host is under way.
+    public internal(set) var isCheckingHost = false
+    /// The daily check's setting while a change to it is under way.
+    public internal(set) var dailyUpdatesChange: Bool?
+
+    let installer: (any MarfaInstalling)?
+    let host: (any ConnectorHostInstalling)?
+    let hostArguments: [String]
+    let pollInterval: Duration
+    let updateLimit: Duration
+    let now: @Sendable () -> Date
+    var jobs: [JobSlot: Job] = [:]
+    @ObservationIgnored var marfaReads = 0
+    @ObservationIgnored var hostReads = 0
+    @ObservationIgnored var hasCheckedHost = false
     private var run: (id: UUID, task: Task<Result<InstallReport, InstallFailure>, Never>)?
 
-    /// - Parameter installer: What installs Marfa, or `nil` when this build may not install it.
-    public init(installer: (any MarfaInstalling)?) {
+    /// - Parameters:
+    ///   - installer: What installs Marfa, or `nil` when this build may not install it.
+    ///   - host: What installs the connector host, or `nil` when this build may not install it.
+    ///   - hostArguments: What the host's installer takes after its link, such as `--no-service`.
+    ///   - pollInterval: How long to wait between reads of an update under way.
+    ///   - updateLimit: How long an update may take before This Mac stops waiting for its outcome.
+    public init(
+        installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
+        pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.installer = installer
+        self.host = host
+        self.hostArguments = hostArguments
+        self.pollInterval = pollInterval
+        self.updateLimit = updateLimit
+        self.now = now
     }
 
     /// Installs Marfa and starts it, or waits for the install already under way.
     ///
     /// An install of a build that may not install returns a refusal and changes nothing.
     public func installMarfa() async -> Result<InstallReport, InstallFailure> {
+        if let run { return await run.task.value }
+        if let job = jobs[.marfa] { await job.task.value }
         if let run { return await run.task.value }
         guard let installer else {
             return .failure(InstallFailure(stage: .downloading, kind: .notStarted, reason: ""))
@@ -102,6 +154,7 @@ public final class LocalPrograms {
             case .success(let report): marfa = .installed(report)
             case .failure(let failure): marfa = .failed(failure)
             }
+            thisMacMarfa = .unknown
         }
         return result
     }
@@ -121,26 +174,49 @@ public final class LocalPrograms {
             dontQuit: Words.actionDontQuit.string)
     }
 
-    /// Decides a quit: while Marfa installs, `ask` puts ``quitQuestion`` first, then `rest` decides the rest of the
-    /// quit, such as the app's unsaved text.
+    /// Whether work is under way that a quit asks about first: installing Marfa, or installing, updating or removing a
+    /// program from This Mac.
+    public var hasWorkToFinish: Bool { quitQuestion != nil }
+
+    /// What a quit asks about the work under way, or `nil` when nothing under way needs asking about.
+    public var quitQuestion: InstallQuitQuestion? {
+        if isInstalling { return Self.quitQuestion }
+        let asking = jobs.values.map(\.work).filter(\.asksAtQuit)
+        guard let work = asking.first else { return nil }
+        let (title, message): (Words, Words) =
+            switch work {
+            case .installingHost: (.quitHostInstallTitle, .quitHostInstallMessage)
+            case .updatingHost: (.quitHostUpdateTitle, .quitHostUpdateMessage)
+            case .removingHost: (.quitHostRemoveTitle, .quitRemoveMessage)
+            default: (.quitMarfaRemoveTitle, .quitRemoveMessage)
+            }
+        return InstallQuitQuestion(
+            title: title.string, message: message.string, quit: Words.actionQuit.string,
+            dontQuit: Words.actionDontQuit.string)
+    }
+
+    /// Decides a quit: while work is under way that must finish, `ask` puts ``quitQuestion`` first, then `rest` decides
+    /// the rest of the quit, such as the app's unsaved text.
     ///
-    /// Once both say quit, the install stops, and this returns only after it has ended, so no program it started
-    /// outlives the app. Don't Quit at either question leaves the install going, and the install goes on while
-    /// `ask` waits for the answer.
+    /// Once both say quit, the work stops, and this returns only after it has ended, so no program it started
+    /// outlives the app. Don't Quit at either question leaves the work going, and the work goes on while `ask` waits
+    /// for the answer.
     public func decideQuit(
         asking ask: @MainActor (InstallQuitQuestion) async -> Bool, then rest: @MainActor () async -> Bool
     ) async -> Bool {
-        if isInstalling, !(await ask(Self.quitQuestion)) { return false }
+        if let question = quitQuestion, !(await ask(question)) { return false }
         guard await rest() else { return false }
-        await stopInstalling()
+        await stopWork()
         return true
     }
 
-    /// Stops the install under way, and returns once it and every program it started have ended.
-    public func stopInstalling() async {
-        guard let run else { return }
-        run.task.cancel()
-        _ = await run.task.value
+    /// Stops the install and every piece of This Mac's work under way, and returns once they and every program they
+    /// started have ended.
+    public func stopWork() async {
+        run?.task.cancel()
+        for job in jobs.values { job.task.cancel() }
+        if let run { _ = await run.task.value }
+        for job in jobs.values { await job.task.value }
     }
 
     /// A new one-time link that claims the Marfa installed here, or `nil` once it has an owner.
@@ -179,14 +255,27 @@ public struct InstallQuitQuestion: Sendable, Hashable {
 
 extension LocalPrograms {
     /// The programs of this Mac's own Marfa: `marfa` in `~/.local/bin` and the server in `~/marfa-server`, started at
-    /// login.
+    /// login, and the connector host as its own installer puts it.
     public static func onThisMac() -> LocalPrograms {
-        LocalPrograms(installer: LocalMarfa())
+        LocalPrograms(installer: LocalMarfa(), host: LocalConnectorHost())
     }
 
-    /// The programs in the test root ``testConfiguration(environment:)`` names, or none to install when it names none.
+    /// The programs in the test root ``testConfiguration(environment:)`` names, or none to install when it names none,
+    /// and the connector host in the home ``testHostConfiguration(environment:)`` names, with no service.
     public static func inTestRoot(environment: [String: String]) -> LocalPrograms {
-        LocalPrograms(installer: testConfiguration(environment: environment).map { LocalMarfa(configuration: $0) })
+        LocalPrograms(
+            installer: testConfiguration(environment: environment).map { LocalMarfa(configuration: $0) },
+            host: testHostConfiguration(environment: environment).map { LocalConnectorHost(configuration: $0) },
+            hostArguments: ["--no-service"])
+    }
+
+    /// Where a build that may not touch the person's own connector host installs one, or `nil` without
+    /// `local-install.sh`'s `MARFA_INSTALL_TEST_HOME`.
+    ///
+    /// The host goes in that home folder, as if it were the person's.
+    public static func testHostConfiguration(environment: [String: String]) -> InstallConfiguration? {
+        guard let home = environment["MARFA_INSTALL_TEST_HOME"], !home.isEmpty else { return nil }
+        return InstallConfiguration(home: URL(filePath: home, directoryHint: .isDirectory))
     }
 
     /// Where a build that may not touch the person's own Marfa installs, or `nil` without all three settings.
