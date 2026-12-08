@@ -1,0 +1,394 @@
+import Foundation
+import MarfaInstall
+import Synchronization
+import Testing
+
+@testable import Setup
+
+/// Holds calls until the test opens it; a held call that is canceled lets go at once and says so.
+final class HeldCalls: Sendable {
+    private let state = Mutex<(isOpen: Bool, waiting: [UUID: CheckedContinuation<Bool, Never>])>((false, [:]))
+
+    /// Waits until the gate opens, and answers `false` when the task was canceled first.
+    func pass() async -> Bool {
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let resumeNow = state.withLock { state -> Bool in
+                    if state.isOpen { return true }
+                    state.waiting[id] = continuation
+                    return false
+                }
+                if resumeNow { continuation.resume(returning: true) }
+            }
+        } onCancel: {
+            state.withLock { $0.waiting.removeValue(forKey: id) }?.resume(returning: false)
+        }
+    }
+
+    var waitingCount: Int { state.withLock { $0.waiting.count } }
+
+    func open() {
+        let waiting = state.withLock { state in
+            state.isOpen = true
+            defer { state.waiting = [:] }
+            return Array(state.waiting.values)
+        }
+        for continuation in waiting { continuation.resume(returning: true) }
+    }
+}
+
+private let canceled = InstallFailure(stage: .removing, kind: .canceled, reason: "canceled")
+
+/// Marfa on this Mac, as the test sets it, recording each call; a call waits on `gate` while one is set.
+final class FakeLocalMarfa: MarfaInstalling {
+    let configuration: InstallConfiguration
+
+    struct State {
+        var status: LocalMarfa.Status = .notInstalled
+        var statusFailure: InstallFailure?
+        var startFailure: InstallFailure?
+        var stopFailure: InstallFailure?
+        var removeFailure: InstallFailure?
+        var calls: [String] = []
+        var gate: HeldCalls?
+    }
+
+    let state = Mutex(State())
+
+    init(status: LocalMarfa.Status = .notInstalled, home: String = "/Users/mira") {
+        var configuration = InstallConfiguration(home: URL(filePath: home, directoryHint: .isDirectory))
+        configuration.name = "marfa"
+        self.configuration = configuration
+        state.withLock { $0.status = status }
+    }
+
+    func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
+
+    var calls: [String] { state.withLock { $0.calls } }
+
+    private func call(_ name: String) async throws(InstallFailure) {
+        let gate = state.withLock { state -> HeldCalls? in
+            state.calls.append(name)
+            return state.gate
+        }
+        if let gate, !(await gate.pass()) { throw canceled }
+    }
+
+    func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
+        -> InstallReport
+    {
+        try await call("install")
+        return try! report()
+    }
+
+    func setupLink() async throws(InstallFailure) -> SetupLink? { nil }
+
+    func status() async throws(InstallFailure) -> LocalMarfa.Status {
+        let (status, failure) = state.withLock { ($0.status, $0.statusFailure) }
+        if let failure { throw failure }
+        return status
+    }
+
+    func start() async throws(InstallFailure) {
+        try await call("start")
+        if let failure = state.withLock({ $0.startFailure }) { throw failure }
+        state.withLock {
+            if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: true)) }
+        }
+    }
+
+    func stop() async throws(InstallFailure) {
+        try await call("stop")
+        if let failure = state.withLock({ $0.stopFailure }) { throw failure }
+        state.withLock {
+            if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: false)) }
+        }
+    }
+
+    func removeKeepingData() async throws(InstallFailure) {
+        try await call("remove")
+        if let failure = state.withLock({ $0.removeFailure }) { throw failure }
+        state.withLock { $0.status = .removedKeepingData }
+    }
+}
+
+/// The connector host on this Mac, as the test sets it, recording each call; a call waits on `gate` while one is set.
+final class FakeHost: ConnectorHostInstalling {
+    struct State {
+        var status: ConnectorHostStatus?
+        /// What the host reports once installed.
+        var installs: ConnectorHostStatus?
+        var installFailure: InstallFailure?
+        var statusFailure: InstallFailure?
+        var update = try! hostUpdate(release: "0.4.2", newest: "0.4.2")
+        var checkFailure: InstallFailure?
+        var updateFailure: InstallFailure?
+        var updates: ConnectorHostStatus?
+        var dailyFailure: InstallFailure?
+        var removeFailure: InstallFailure?
+        var calls: [String] = []
+        var links: [URL] = []
+        var arguments: [[String]] = []
+        var gate: HeldCalls?
+    }
+
+    let state = Mutex(State())
+
+    func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
+
+    var calls: [String] { state.withLock { $0.calls } }
+
+    private func call(_ name: String) async throws(InstallFailure) {
+        let gate = state.withLock { state -> HeldCalls? in
+            state.calls.append(name)
+            return state.gate
+        }
+        if let gate, !(await gate.pass()) { throw canceled }
+    }
+
+    func install(
+        link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
+    ) async throws(InstallFailure) {
+        state.withLock {
+            $0.links.append(link)
+            $0.arguments.append(arguments)
+        }
+        try await call("install")
+        if let failure = state.withLock({ $0.installFailure }) { throw failure }
+        state.withLock { $0.status = $0.installs }
+    }
+
+    func status() async throws(InstallFailure) -> ConnectorHostStatus? {
+        let (status, failure) = state.withLock { ($0.status, $0.statusFailure) }
+        if let failure { throw failure }
+        return status
+    }
+
+    func checkForUpdate() async throws(InstallFailure) -> ConnectorHostUpdate {
+        state.withLock { $0.calls.append("check") }
+        let (update, failure) = state.withLock { ($0.update, $0.checkFailure) }
+        if let failure { throw failure }
+        return update
+    }
+
+    func update() async throws(InstallFailure) {
+        try await call("update")
+        if let failure = state.withLock({ $0.updateFailure }) { throw failure }
+        state.withLock { if let updates = $0.updates { $0.status = updates } }
+    }
+
+    func setDailyUpdates(_ on: Bool) async throws(InstallFailure) {
+        try await call(on ? "updates on" : "updates off")
+        if let failure = state.withLock({ $0.dailyFailure }) { throw failure }
+        state.withLock { $0.status = $0.status?.with(dailyUpdates: on) }
+    }
+
+    func remove() async throws(InstallFailure) {
+        try await call("remove")
+        if let failure = state.withLock({ $0.removeFailure }) { throw failure }
+        state.withLock { $0.status = nil }
+    }
+}
+
+/// The open Marfa, as the test sets it: the hosts it makes and deletes, and its own update status, read by read.
+final class FakeControl: MarfaControl {
+    let address: URL
+
+    struct State {
+        var createFailure: ControlFailure?
+        var made = NewConnectorHost(id: "host-1", link: URL(string: "https://mira.marfa.so/connector-hosts/link#code")!)
+        var deleteFailures: [ControlFailure] = []
+        /// Every host asked to be deleted, and those deleted.
+        var deleted: [String] = []
+        var forgotten: [String] = []
+        var created: [String] = []
+        /// Each read of the update status takes the next answer; the last one repeats.
+        var reads: [Result<ServerUpdate, ControlFailure>] = []
+        var started: Result<ServerUpdate, ControlFailure>?
+        var startCount = 0
+        /// While set, each read of the update status waits on it.
+        var held: HeldCalls?
+        /// While set, each delete waits on it, as a Marfa that does not answer.
+        var deleteGate: HeldCalls?
+    }
+
+    let state = Mutex(State())
+
+    init(_ address: String = "http://localhost:8613") {
+        self.address = URL(string: address)!
+    }
+
+    func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
+
+    func createConnectorHost(named name: String) async throws(ControlFailure) -> NewConnectorHost {
+        let (failure, made) = state.withLock { state in
+            state.created.append(name)
+            return (state.createFailure, state.made)
+        }
+        if let failure { throw failure }
+        return made
+    }
+
+    /// A canceled task's call fails, as a real request does.
+    func deleteConnectorHost(id: String) async throws(ControlFailure) {
+        if let gate = state.withLock({ $0.deleteGate }), !(await gate.pass()) {
+            throw ControlFailure(reason: "canceled")
+        }
+        let failure = state.withLock { state -> ControlFailure? in
+            state.deleted.append(id)
+            if Task.isCancelled { return ControlFailure(reason: "canceled") }
+            return state.deleteFailures.isEmpty ? nil : state.deleteFailures.removeFirst()
+        }
+        if let failure { throw failure }
+        state.withLock { $0.forgotten.append(id) }
+    }
+
+    func updateStatus() async throws(ControlFailure) -> ServerUpdate {
+        if let held = state.withLock({ $0.held }), !(await held.pass()) {
+            throw ControlFailure(reason: "canceled")
+        }
+        let read = state.withLock { state -> Result<ServerUpdate, ControlFailure> in
+            if state.reads.count > 1 { return state.reads.removeFirst() }
+            return state.reads.first ?? .failure(ControlFailure(reason: "no answer set"))
+        }
+        return try read.get()
+    }
+
+    func startUpdate() async throws(ControlFailure) -> ServerUpdate {
+        let started = state.withLock { state in
+            state.startCount += 1
+            return state.started
+        }
+        guard let started else { throw ControlFailure(reason: "not ready") }
+        return try started.get()
+    }
+}
+
+/// What `marfa server status --json` reports for an install that only this Mac reaches.
+func serverStatus(
+    running: Bool = true, answering: Bool = true, autostart: String = "on", access: String = "local",
+    address: String = "http://localhost:8613", release: String = "0.0.137"
+) throws -> ServerStatus {
+    let text = """
+        {"dir": "/Users/mira/marfa-server", "name": "marfa", "runtime": "native", "release": "\(release)",
+         "running_release": \(running ? "\"\(release)\"" : "null"), "service": "the launchd agent so.marfa.server.marfa",
+         "running": \(running), "answering": \(answering && running), "healthy": \(answering && running),
+         "claimed": true, "address": "\(address)", "port": 8613, "access": "\(access)", "autostart": "\(autostart)",
+         "log": ""}
+        """
+    return try JSONDecoder().decode(ServerStatus.self, from: Data(text.utf8))
+}
+
+/// What `marfa-connector-host status --json` reports.
+func hostStatus(
+    linked: Bool = true, origin: String? = "http://localhost:8613", release: String = "0.4.2", id: String = "host-1",
+    running: Bool = true, dailyUpdates: Bool = true, service: Bool = true
+) throws -> ConnectorHostStatus {
+    let text = """
+        {"linked": \(linked), "name": "Mira’s Mac", "id": "\(id)", "origin": \(origin.map { "\"\($0)\"" } ?? "null"),
+         "release": "\(release)", "files": "/Users/mira/Library/Application Support/Marfa/Connector Host",
+         "daily_updates": \(dailyUpdates), "service": \(service ? #"{"installed": true, "file": "x.plist"}"# : "null"),
+         "running": \(running)}
+        """
+    return try JSONDecoder().decode(ConnectorHostStatus.self, from: Data(text.utf8))
+}
+
+/// What `marfa-connector-host update --check --json` reports.
+func hostUpdate(release: String, newest: String) throws -> ConnectorHostUpdate {
+    let text = #"{"release": "\#(release)", "newest": "\#(newest)", "available": \#(release != newest)}"#
+    return try JSONDecoder().decode(ConnectorHostUpdate.self, from: Data(text.utf8))
+}
+
+extension ServerStatus {
+    func with(running: Bool) -> ServerStatus {
+        try! serverStatus(
+            running: running, autostart: autostart, access: access, address: address, release: release ?? "")
+    }
+}
+
+extension ConnectorHostStatus {
+    func with(dailyUpdates: Bool) -> ConnectorHostStatus {
+        try! hostStatus(
+            linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running,
+            dailyUpdates: dailyUpdates, service: service != nil)
+    }
+}
+
+/// 8 December 2026, 09:02 in London.
+let checkTime = Date(timeIntervalSince1970: 1_796_720_520)
+
+@MainActor
+func thisMac(
+    marfa: FakeLocalMarfa? = FakeLocalMarfa(), host: FakeHost? = FakeHost(), arguments: [String] = [],
+    records: UserDefaults? = nil, personsHostIsLoaded: Bool = false, forgetLimitAtQuit: Duration = .seconds(5)
+) -> LocalPrograms {
+    LocalPrograms(
+        installer: marfa, host: host, hostArguments: arguments, records: records,
+        personsHostIsLoaded: { personsHostIsLoaded }, pollInterval: .milliseconds(1), updateLimit: .seconds(5),
+        forgetLimitAtQuit: forgetLimitAtQuit, now: { checkTime })
+}
+
+/// Settings that count how often each key is written.
+final class CountingRecords: UserDefaults, @unchecked Sendable {
+    private let writes = Mutex<[String: Int]>([:])
+
+    convenience init() {
+        let name = "LocalProgramsTests.\(UUID().uuidString)"
+        self.init(suiteName: name)!
+        removePersistentDomain(forName: name)
+    }
+
+    func writes(of key: String) -> Int { writes.withLock { $0[key, default: 0] } }
+
+    override func set(_ value: Any?, forKey key: String) {
+        writes.withLock { $0[key, default: 0] += 1 }
+        super.set(value, forKey: key)
+    }
+
+    override func removeObject(forKey key: String) {
+        writes.withLock { $0[key, default: 0] += 1 }
+        super.removeObject(forKey: key)
+    }
+}
+
+/// Settings of their own for one test, as the app keeps them between runs.
+func records() -> UserDefaults {
+    let name = "LocalProgramsTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name) ?? .standard
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}
+
+@MainActor
+final class Closes {
+    var count = 0
+    var problem: String?
+}
+
+@MainActor
+func context(_ control: FakeControl? = FakeControl(), closes: Closes = Closes()) -> ThisMacContext {
+    ThisMacContext(
+        control: control,
+        closeOpenMarfa: {
+            closes.count += 1
+            return closes.problem
+        }, appName: "Marfa Browser", hostName: "Mira’s Mac")
+}
+
+/// The calendar the rows are worked out in: London's.
+let london: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/London") ?? .gmt
+    return calendar
+}()
+
+/// The time of the check, as the rows write it.
+@MainActor
+var checkedAt: String { ThisMacRows.time(checkTime, calendar: london, locale: Locale(identifier: "en_GB")) }
+
+@MainActor
+func rows(_ programs: LocalPrograms, _ context: ThisMacContext) -> ThisMacRows {
+    ThisMacRows(
+        programs: programs, context: context, now: checkTime, calendar: london, locale: Locale(identifier: "en_GB"))
+}

@@ -92,6 +92,60 @@ enum Words: String, CaseIterable, Sendable {
     // MARK: the window
     case windowTitle = "window.title"
 
+    // MARK: This Mac
+    case actionCheckForUpdates = "action.checkForUpdates"
+    case actionRemove = "action.remove"
+    case actionShowInFinder = "action.showInFinder"
+    case actionStart = "action.start"
+    case actionStop = "action.stop"
+    case actionUpdate = "action.update"
+    case quitHostInstallMessage = "quit.hostInstallMessage"
+    case quitHostInstallTitle = "quit.hostInstallTitle"
+    case quitHostRemoveTitle = "quit.hostRemoveTitle"
+    case quitHostUpdateMessage = "quit.hostUpdateMessage"
+    case quitHostUpdateTitle = "quit.hostUpdateTitle"
+    case quitMarfaRemoveTitle = "quit.marfaRemoveTitle"
+    case quitRemoveMessage = "quit.removeMessage"
+    case pageTitle = "page.title"
+    case pageMarfa = "page.marfa"
+    case pageHost = "page.host"
+    case marfaName = "marfa.name"
+    case marfaRunning = "marfa.running"
+    case marfaStopped = "marfa.stopped"
+    case marfaNotAnswering = "marfa.notAnswering"
+    case marfaReachLogin = "marfa.reachLogin"
+    case marfaReachNoLogin = "marfa.reachNoLogin"
+    case marfaFiles = "marfa.files"
+    case marfaRemoveRow = "marfa.removeRow"
+    case marfaCaption = "marfa.caption"
+    case marfaUpdateUnknown = "marfa.updateUnknown"
+    case stopMarfaTitle = "stopMarfa.title"
+    case stopMarfaMessage = "stopMarfa.message"
+    case removeMarfaTitle = "removeMarfa.title"
+    case removeMarfaMessage = "removeMarfa.message"
+    case workInstalling = "work.installing"
+    case workRemoving = "work.removing"
+    case workStarting = "work.starting"
+    case workStopping = "work.stopping"
+    case workUpdating = "work.updating"
+    case hostName = "host.name"
+    case hostNotInstalled = "host.notInstalled"
+    case hostNotThisBuild = "host.notThisBuild"
+    case hostWhat = "host.what"
+    case hostFailed = "host.failed"
+    case hostLinked = "host.linked"
+    case hostNotLinked = "host.notLinked"
+    case hostNotRunning = "host.notRunning"
+    case hostStillListed = "host.stillListed"
+    case hostRemovedListingUnknown = "host.removedListingUnknown"
+    case hostMayBeListed = "host.mayBeListed"
+    case hostPersonsHostRuns = "host.personsHostRuns"
+    case hostDailyUpdates = "host.dailyUpdates"
+    case hostDailyUpdatesDetail = "host.dailyUpdatesDetail"
+    case hostRemoveRow = "host.removeRow"
+    case hostCaption = "host.caption"
+    case removeHostTitle = "removeHost.title"
+
     /// The words as a string.
     var string: String { String(localized: String.LocalizationValue(rawValue), bundle: .module) }
 }
@@ -104,9 +158,45 @@ extension Words {
 
     /// The catalog keys of the words below.
     static let formattedKeys: Set<String> = [
-        "allow.say", "allow.title", "owner.say", "owner.sayElsewhere", "ready.say", "refusal.noMarfa",
-        "refusal.notAllowed", "refusal.notInApplications", "refusal.otherAddress", "refusal.tooNew",
-        "refusal.tooOld", "signIn.say", "thisMac.say",
+        "allow.say",
+        "allow.title",
+        "host.checked",
+        "host.checkedToday",
+        "host.linkRefused",
+        "host.linkedTo",
+        "host.mayBeListedElsewhere",
+        "host.named",
+        "host.stillListedElsewhere",
+        "marfa.filesAt",
+        "marfa.filesInHome",
+        "marfa.named",
+        "marfa.reachOtherLogin",
+        "marfa.reachOtherNoLogin",
+        "owner.say",
+        "owner.sayElsewhere",
+        "page.lead",
+        "problem.dailyNotChanged",
+        "problem.notChecked",
+        "problem.notRemoved",
+        "problem.notStarted",
+        "problem.notStopped",
+        "problem.notUpdated",
+        "problem.rolledBack",
+        "problem.unreadable",
+        "problem.updateFailed",
+        "ready.say",
+        "refusal.noMarfa",
+        "refusal.notAllowed",
+        "refusal.notInApplications",
+        "refusal.otherAddress",
+        "refusal.tooNew",
+        "refusal.tooOld",
+        "removeMarfa.messageOpen",
+        "signIn.say",
+        "stopMarfa.messageOpen",
+        "thisMac.say",
+        "update.available",
+        "work.updatingTo",
     ]
 
     static func allowSay(_ host: String) -> String {
@@ -197,6 +287,172 @@ extension Words {
                 "thisMac.say",
                 defaultValue:
                     "\(app) installs Marfa and starts it. It runs on this Mac, and only this Mac can reach it.",
+                bundle: bundle))
+    }
+
+    static func pageLead(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "page.lead",
+                defaultValue:
+                    "Programs \(app) installed on this Mac. It keeps them up to date, and removes them when you ask.",
+                bundle: bundle))
+    }
+
+    static func marfaNamed(_ release: String) -> String {
+        String(localized: LocalizedStringResource("marfa.named", defaultValue: "Marfa \(release)", bundle: bundle))
+    }
+
+    static func marfaReachOtherLogin(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "marfa.reachOtherLogin",
+                defaultValue: "It starts when you log in, and other devices reach it at \(address).", bundle: bundle))
+    }
+
+    static func marfaReachOtherNoLogin(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "marfa.reachOtherNoLogin",
+                defaultValue: "It doesn’t start when you log in. Other devices reach it at \(address).", bundle: bundle)
+        )
+    }
+
+    static func filesInHome(_ folder: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "marfa.filesInHome", defaultValue: "In \(folder), in your home folder.", bundle: bundle))
+    }
+
+    static func filesAt(_ folder: String) -> String {
+        String(localized: LocalizedStringResource("marfa.filesAt", defaultValue: "In \(folder).", bundle: bundle))
+    }
+
+    static func available(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "update.available", defaultValue: "Version \(release) is available.", bundle: bundle))
+    }
+
+    static func workUpdatingTo(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "work.updatingTo", defaultValue: "Updating to \(release)", bundle: bundle))
+    }
+
+    static func unreadable(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.unreadable", defaultValue: "Its state can’t be read. \(reason)", bundle: bundle))
+    }
+
+    static func notStarted(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.notStarted", defaultValue: "It didn’t start. \(reason)", bundle: bundle))
+    }
+
+    static func notStopped(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.notStopped", defaultValue: "It didn’t stop. \(reason)", bundle: bundle))
+    }
+
+    static func notRemoved(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.notRemoved", defaultValue: "It wasn’t removed. \(reason)", bundle: bundle))
+    }
+
+    static func notUpdated(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.notUpdated", defaultValue: "It didn’t update. \(reason)", bundle: bundle))
+    }
+
+    static func notChecked(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.notChecked", defaultValue: "It couldn’t check for updates. \(reason)", bundle: bundle))
+    }
+
+    static func dailyNotChanged(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.dailyNotChanged", defaultValue: "The daily check didn’t change. \(reason)", bundle: bundle))
+    }
+
+    static func updateFailed(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.updateFailed", defaultValue: "The update to \(release) didn’t finish. The log says why.",
+                bundle: bundle))
+    }
+
+    static func rolledBack(_ release: String, back: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "problem.rolledBack",
+                defaultValue: "The update to \(release) didn’t finish, so it went back to \(back).", bundle: bundle))
+    }
+
+    static func stopMarfaMessageOpen(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "stopMarfa.messageOpen", defaultValue: "\(app) can’t reach your Marfa until it starts again.",
+                bundle: bundle))
+    }
+
+    static func removeMarfaMessageOpen(_ app: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "removeMarfa.messageOpen",
+                defaultValue:
+                    "\(app) closes it first. Its folder, with everything your Marfa holds, stays until you delete it.",
+                bundle: bundle))
+    }
+
+    static func hostNamed(_ release: String) -> String {
+        String(
+            localized: LocalizedStringResource("host.named", defaultValue: "Connector host \(release)", bundle: bundle))
+    }
+
+    static func hostLinkedTo(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource("host.linkedTo", defaultValue: "Linked to \(address).", bundle: bundle))
+    }
+
+    static func hostCheckedToday(_ time: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.checkedToday", defaultValue: "Up to date, checked today at \(time).", bundle: bundle))
+    }
+
+    static func hostChecked(_ date: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.checked", defaultValue: "Up to date, checked \(date).", bundle: bundle))
+    }
+
+    static func hostStillListedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.stillListedElsewhere", defaultValue: "Removed from this Mac. \(address) still lists it.",
+                bundle: bundle))
+    }
+
+    static func hostMayBeListedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.mayBeListedElsewhere",
+                defaultValue: "The install didn’t finish. \(address) may still list the connector host.",
+                bundle: bundle))
+    }
+
+    static func hostLinkRefused(_ reason: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.linkRefused", defaultValue: "Your Marfa didn’t make a host for this Mac: \(reason)",
                 bundle: bundle))
     }
 }

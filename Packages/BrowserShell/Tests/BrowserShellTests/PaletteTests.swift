@@ -67,6 +67,14 @@ struct PaletteCommandsTests {
         #expect(rig.model.paletteEntries.first == .place(.type("core.note"), title: "Notes"))
     }
 
+    @Test func aSectionOfYourMarfaThatAnotherPackageAddsCanBeReachedByName() {
+        let thisMac = YourMarfaSection(rawValue: "this-mac")
+        let rig = Rig(panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        rig.model.openPalette(.commands)
+        rig.model.palette.type("this mac")
+        #expect(rig.model.paletteEntries.first == .place(.yourMarfa(thisMac), title: "This Mac"))
+    }
+
     @Test func aCommandThatCannotRunRanksAfterOneThatCan() {
         let found = PaletteResults.narrow(
             [BrowserCommand.archive, .addTag], to: "a", title: \.title,

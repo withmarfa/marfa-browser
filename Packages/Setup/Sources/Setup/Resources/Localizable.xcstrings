@@ -23,6 +23,17 @@
         }
       }
     },
+    "action.checkForUpdates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for Updates"
+          }
+        }
+      }
+    },
     "action.continue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -111,6 +122,17 @@
         }
       }
     },
+    "action.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
     "action.setUpOne" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set One Up"
+          }
+        }
+      }
+    },
+    "action.showInFinder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
           }
         }
       }
@@ -144,6 +177,28 @@
         }
       }
     },
+    "action.start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      }
+    },
+    "action.stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        }
+      }
+    },
     "action.stopInstalling" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,6 +217,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "action.update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
           }
         }
       }
@@ -243,6 +309,259 @@
         }
       }
     },
+    "host.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing the host stops its connectors. They can then run on another machine."
+          }
+        }
+      }
+    },
+    "host.checked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to date, checked %@."
+          }
+        }
+      }
+    },
+    "host.checkedToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to date, checked today at %@."
+          }
+        }
+      }
+    },
+    "host.dailyUpdates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update automatically"
+          }
+        }
+      }
+    },
+    "host.dailyUpdatesDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The host checks once a day."
+          }
+        }
+      }
+    },
+    "host.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It couldn’t be installed. The log says why."
+          }
+        }
+      }
+    },
+    "host.linkRefused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Marfa didn’t make a host for this Mac: %@"
+          }
+        }
+      }
+    },
+    "host.linked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to your Marfa."
+          }
+        }
+      }
+    },
+    "host.linkedTo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked to %@."
+          }
+        }
+      }
+    },
+    "host.mayBeListed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The install didn’t finish. Your Marfa may still list the connector host."
+          }
+        }
+      }
+    },
+    "host.mayBeListedElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The install didn’t finish. %@ may still list the connector host."
+          }
+        }
+      }
+    },
+    "host.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connector host"
+          }
+        }
+      }
+    },
+    "host.named" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connector host %@"
+          }
+        }
+      }
+    },
+    "host.notInstalled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. It runs your plugins’ connectors on this Mac."
+          }
+        }
+      }
+    },
+    "host.notLinked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not linked to a Marfa."
+          }
+        }
+      }
+    },
+    "host.notRunning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It isn’t running."
+          }
+        }
+      }
+    },
+    "host.notThisBuild" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed. This build installs it only into a test folder, and none is set."
+          }
+        }
+      }
+    },
+    "host.personsHostRuns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build doesn’t remove a connector host while your own connector host runs."
+          }
+        }
+      }
+    },
+    "host.removeRow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the host from this Mac"
+          }
+        }
+      }
+    },
+    "host.removedListingUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from this Mac. Your Marfa may still list it."
+          }
+        }
+      }
+    },
+    "host.stillListed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from this Mac, but your Marfa still lists it."
+          }
+        }
+      }
+    },
+    "host.stillListedElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from this Mac. %@ still lists it."
+          }
+        }
+      }
+    },
+    "host.what" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It runs your plugins’ connectors on this Mac."
+          }
+        }
+      }
+    },
     "installing.say" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -283,6 +602,171 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Don’t have a Marfa?"
+          }
+        }
+      }
+    },
+    "marfa.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing Marfa stops it and takes the program off this Mac. Its folder, with everything your Marfa holds, stays until you delete it."
+          }
+        }
+      }
+    },
+    "marfa.files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its files"
+          }
+        }
+      }
+    },
+    "marfa.filesAt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@."
+          }
+        }
+      }
+    },
+    "marfa.filesInHome" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@, in your home folder."
+          }
+        }
+      }
+    },
+    "marfa.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa"
+          }
+        }
+      }
+    },
+    "marfa.named" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa %@"
+          }
+        }
+      }
+    },
+    "marfa.notAnswering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running, but not answering."
+          }
+        }
+      }
+    },
+    "marfa.reachLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It starts when you log in, and only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.reachNoLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It doesn’t start when you log in. Only this Mac can reach it."
+          }
+        }
+      }
+    },
+    "marfa.reachOtherLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It starts when you log in, and other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.reachOtherNoLogin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It doesn’t start when you log in. Other devices reach it at %@."
+          }
+        }
+      }
+    },
+    "marfa.removeRow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Marfa from this Mac"
+          }
+        }
+      }
+    },
+    "marfa.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running."
+          }
+        }
+      }
+    },
+    "marfa.stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped."
+          }
+        }
+      }
+    },
+    "marfa.updateUnknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It didn’t say whether its update finished."
           }
         }
       }
@@ -364,6 +848,215 @@
         }
       }
     },
+    "page.host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connector Host"
+          }
+        }
+      }
+    },
+    "page.lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programs %@ installed on this Mac. It keeps them up to date, and removes them when you ask."
+          }
+        }
+      }
+    },
+    "page.marfa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa"
+          }
+        }
+      }
+    },
+    "page.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac"
+          }
+        }
+      }
+    },
+    "problem.dailyNotChanged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The daily check didn’t change. %@"
+          }
+        }
+      }
+    },
+    "problem.notChecked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It couldn’t check for updates. %@"
+          }
+        }
+      }
+    },
+    "problem.notRemoved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It wasn’t removed. %@"
+          }
+        }
+      }
+    },
+    "problem.notStarted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It didn’t start. %@"
+          }
+        }
+      }
+    },
+    "problem.notStopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It didn’t stop. %@"
+          }
+        }
+      }
+    },
+    "problem.notUpdated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It didn’t update. %@"
+          }
+        }
+      }
+    },
+    "problem.rolledBack" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update to %1$@ didn’t finish, so it went back to %2$@."
+          }
+        }
+      }
+    },
+    "problem.unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its state can’t be read. %@"
+          }
+        }
+      }
+    },
+    "problem.updateFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update to %@ didn’t finish. The log says why."
+          }
+        }
+      }
+    },
+    "quit.hostInstallMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitting stops the install. You can install the host again later."
+          }
+        }
+      }
+    },
+    "quit.hostInstallTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop installing the connector host and quit?"
+          }
+        }
+      }
+    },
+    "quit.hostRemoveTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop removing the connector host and quit?"
+          }
+        }
+      }
+    },
+    "quit.hostUpdateMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitting stops the update. The host keeps the version it has."
+          }
+        }
+      }
+    },
+    "quit.hostUpdateTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop updating the connector host and quit?"
+          }
+        }
+      }
+    },
+    "quit.marfaRemoveTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop removing Marfa and quit?"
+          }
+        }
+      }
+    },
     "quit.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,6 +1064,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitting stops the install. You can set Marfa up again later."
+          }
+        }
+      }
+    },
+    "quit.removeMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitting stops the removal. You can remove it again later."
           }
         }
       }
@@ -573,6 +1277,50 @@
         }
       }
     },
+    "removeHost.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the connector host from this Mac?"
+          }
+        }
+      }
+    },
+    "removeMarfa.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its folder, with everything your Marfa holds, stays until you delete it."
+          }
+        }
+      }
+    },
+    "removeMarfa.messageOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ closes it first. Its folder, with everything your Marfa holds, stays until you delete it."
+          }
+        }
+      }
+    },
+    "removeMarfa.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Marfa from this Mac?"
+          }
+        }
+      }
+    },
     "setUp.another" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -716,6 +1464,39 @@
         }
       }
     },
+    "stopMarfa.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing can reach it until it starts again."
+          }
+        }
+      }
+    },
+    "stopMarfa.messageOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can’t reach your Marfa until it starts again."
+          }
+        }
+      }
+    },
+    "stopMarfa.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Marfa?"
+          }
+        }
+      }
+    },
     "thisMac.files" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -804,6 +1585,17 @@
         }
       }
     },
+    "update.available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ is available."
+          }
+        }
+      }
+    },
     "wait.answer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -833,6 +1625,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set Up Marfa"
+          }
+        }
+      }
+    },
+    "work.installing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing"
+          }
+        }
+      }
+    },
+    "work.removing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing"
+          }
+        }
+      }
+    },
+    "work.starting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting"
+          }
+        }
+      }
+    },
+    "work.stopping" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopping"
+          }
+        }
+      }
+    },
+    "work.updating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating"
+          }
+        }
+      }
+    },
+    "work.updatingTo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating to %@"
           }
         }
       }

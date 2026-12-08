@@ -100,6 +100,14 @@ final class SteppedInstaller: MarfaInstalling {
         if let failure = linkFailure.withLock({ $0 }) { throw failure }
         return links.withLock { $0.isEmpty ? nil : $0.removeFirst() }
     }
+
+    func status() async throws(InstallFailure) -> LocalMarfa.Status { .notInstalled }
+
+    func start() async throws(InstallFailure) {}
+
+    func stop() async throws(InstallFailure) {}
+
+    func removeKeepingData() async throws(InstallFailure) {}
 }
 
 /// The browser, as the setup window opens it: each request waits until the test answers it.

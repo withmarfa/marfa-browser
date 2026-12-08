@@ -89,13 +89,14 @@ extension AppMain {
     }
 }
 
-/// Holds the app back from quitting until every text field has saved, and until an install it stops has ended.
+/// Holds the app back from quitting until every text field has saved, and until the work on this Mac's programs it
+/// stops has ended.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's text fields, set when the first window appears.
     var unsavedText: UnsavedText?
     /// The app's sign-outs, which a quit stops before the text fields save, set when the first window appears.
     var signOuts: SignOutRunner?
-    /// The programs the app installs, whose install a quit asks about and stops, set when the first window appears.
+    /// The programs the app installs, whose work a quit asks about and stops, set when the first window appears.
     var programs: LocalPrograms?
     // Decides a quit Apple Event as the Quit command does.
     private var root: AppRoot?
@@ -155,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         if isDeciding { return .terminateCancel }
         guard !quitDecided, let unsavedText, let signOuts,
-            unsavedText.count > 0 || signOuts.isRunning || programs?.isInstalling == true
+            unsavedText.count > 0 || signOuts.isRunning || programs?.hasWorkToFinish == true
         else {
             return .terminateNow
         }
@@ -166,10 +167,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// Asks whether to stop an install under way, stops the sign-outs and flushes the text fields, and when one cannot
-    /// keep its text, asks whether to quit anyway; once the quit goes ahead, stops the install and waits for it to end.
+    /// Asks whether to stop the work under way on this Mac's programs, stops the sign-outs and flushes the text fields,
+    /// and when one cannot keep its text, asks whether to quit anyway; once the quit goes ahead, stops that work and waits
+    /// for it to end.
     ///
-    /// Don't Quit ends the quit and leaves the install going. Quit Anyway acknowledges what the alert listed, so no
+    /// Don't Quit ends the quit and leaves the work going. Quit Anyway acknowledges what the alert listed, so no
     /// window asks again.
     func decideQuit() async -> Bool {
         guard let unsavedText, let signOuts else { return true }
@@ -184,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let quits =
             if let programs {
-                await programs.decideQuit(asking: Self.confirmStopInstalling, then: decideText)
+                await programs.decideQuit(asking: Self.confirmStopWork, then: decideText)
             } else {
                 await decideText()
             }
@@ -205,9 +207,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return await ask(alert) == .alertSecondButtonReturn
     }
 
-    /// Asks whether to stop installing Marfa and quit.
+    /// Asks whether to stop the work under way on this Mac's programs and quit.
     @MainActor
-    private static func confirmStopInstalling(_ question: InstallQuitQuestion) async -> Bool {
+    private static func confirmStopWork(_ question: InstallQuitQuestion) async -> Bool {
         let alert = NSAlert()
         alert.messageText = question.title
         alert.informativeText = question.message

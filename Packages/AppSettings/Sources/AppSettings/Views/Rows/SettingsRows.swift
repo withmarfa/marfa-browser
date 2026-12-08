@@ -105,33 +105,15 @@ extension EnvironmentValues {
     @Entry var settingsPaneTitle = ""
 }
 
-/// A heading, a group of rows with a hairline between them (``SurfaceGroup``), and at most one quiet line under the
-/// group.
-///
-/// The heading's words and the caption start ``Spacing/textEdge`` in from the group's edge, where a row's words start.
+/// A heading, a group of rows with a hairline between them, and at most one quiet line under the group: a
+/// ``SurfaceSection``, as every settings page draws one.
 struct SettingsSection<Content: View>: View {
     var title: String?
     var caption: String?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.step8) {
-            if let title {
-                Text(title)
-                    .textStyle(.headline)
-                    .foregroundStyle(DesignColor.text)
-                    .padding(.horizontal, Spacing.textEdge)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            SurfaceGroup(content: content)
-            if let caption {
-                Text(caption)
-                    .textStyle(.callout)
-                    .foregroundStyle(DesignColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Spacing.textEdge)
-            }
-        }
+        SurfaceSection(title.map { Text($0) }, caption: caption.map { Text($0) }, content: content)
     }
 }
 
@@ -144,7 +126,7 @@ extension View {
 }
 
 /// A row with a name, an optional line under it that wraps, and its control ending ``Spacing/textEdge`` in from the
-/// group's edge.
+/// group's edge: a ``SurfaceRow``, so a settings row is drawn as every other row of a group.
 ///
 /// A line that names a file or folder is cut in the middle instead of wrapping, with `cutsNoteInMiddle`.
 struct SettingsRow<Control: View>: View {
@@ -155,26 +137,13 @@ struct SettingsRow<Control: View>: View {
     @ViewBuilder let control: () -> Control
 
     var body: some View {
-        HStack(alignment: .center, spacing: Spacing.step16) {
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(title)
-                    .textStyle(.body)
-                    .foregroundStyle(DesignColor.text)
-                if let note {
-                    Text(note)
-                        .textStyle(.callout)
-                        .foregroundStyle(isError ? DesignColor.needsYou : DesignColor.textSecondary)
-                        .lineLimit(cutsNoteInMiddle ? 1 : nil)
-                        .truncationMode(.middle)
-                }
+        SurfaceRow(Text(title)) {
+            if let note {
+                RowDetail(Text(note), tone: isError ? .needsYou : .quiet, cutsInMiddle: cutsNoteInMiddle)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } trailing: {
             control()
-                .fixedSize()
         }
-        .padding(.vertical, Spacing.step8)
-        .settingsRow()
     }
 }
 

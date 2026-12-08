@@ -36,16 +36,95 @@ public struct SurfaceGroup<Content: View>: View {
     }
 }
 
+/// A heading, a ``SurfaceGroup`` of rows, and at most one quiet line under the group: a section of a settings page.
+///
+/// The heading's words and the caption start ``Spacing/textEdge`` in from the group's edge, where a row's words start.
+public struct SurfaceSection<Content: View>: View {
+    private let title: Text?
+    private let caption: Text?
+    private let content: Content
+
+    /// - Parameters:
+    ///   - title: The section's name, in the headline style.
+    ///   - caption: One quiet line under the group, which wraps.
+    ///   - content: The group's rows.
+    public init(_ title: Text? = nil, caption: Text? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.caption = caption
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.step8) {
+            if let title {
+                title
+                    .textStyle(.headline)
+                    .foregroundStyle(DesignColor.text)
+                    .padding(.horizontal, Spacing.textEdge)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            SurfaceGroup { content }
+            if let caption {
+                caption
+                    .textStyle(.callout)
+                    .foregroundStyle(DesignColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Spacing.textEdge)
+            }
+        }
+    }
+}
+
 /// A row of a ``SurfaceGroup`` that names a thing: its name, a line under it, and what it shows or does at its end.
 ///
-/// A lead, such as a tile, sits before the name; a trailing control, such as a toggle or buttons, after it.
-public struct SurfaceRow<Lead: View, Trailing: View>: View {
+/// A lead, such as a ``RowTile``, sits before the name; a trailing control, such as a toggle or buttons, after it, at
+/// its own size. The line under the name is a ``RowDetail``, or any view such as a ``RowStatus``. The row is at least
+/// a settings row high and grows with a line that wraps; the settings window's rows are drawn with it too.
+public struct SurfaceRow<Lead: View, Detail: View, Trailing: View>: View {
     private let name: Text
-    private let detail: Text?
     private let lead: Lead
+    private let detail: Detail
     private let trailing: Trailing
 
     /// Creates the row.
+    ///
+    /// - Parameters:
+    ///   - name: What the row is.
+    ///   - lead: What sits before the name.
+    ///   - detail: What sits under the name.
+    ///   - trailing: What sits at the row's end.
+    public init(
+        _ name: Text, @ViewBuilder lead: () -> Lead, @ViewBuilder detail: () -> Detail,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.name = name
+        self.lead = lead()
+        self.detail = detail()
+        self.trailing = trailing()
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            lead.padding(.trailing, Spacing.step12)
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                name.textStyle(.body).foregroundStyle(DesignColor.text)
+                detail
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+                .fixedSize()
+                .padding(.leading, Spacing.step16)
+        }
+        .padding(.vertical, Spacing.step8)
+        .padding(.horizontal, Spacing.textEdge)
+        .scaledFrame(minHeight: RowHeight.settings)
+    }
+}
+
+extension SurfaceRow where Detail == RowDetail? {
+    /// Creates the row with a plain line under its name.
     ///
     /// - Parameters:
     ///   - name: What the row is.
@@ -55,42 +134,129 @@ public struct SurfaceRow<Lead: View, Trailing: View>: View {
     public init(
         _ name: Text, detail: Text? = nil, @ViewBuilder lead: () -> Lead, @ViewBuilder trailing: () -> Trailing
     ) {
-        self.name = name
-        self.detail = detail
-        self.lead = lead()
-        self.trailing = trailing()
-    }
-
-    public var body: some View {
-        HStack(spacing: Spacing.step12) {
-            lead
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                name.textStyle(.body).foregroundStyle(DesignColor.text)
-                if let detail {
-                    detail.textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
-                }
-            }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
-        }
-        .padding(.vertical, Spacing.step8)
-        .padding(.horizontal, Spacing.textEdge)
-        .scaledFrame(minHeight: RowHeight.settings)
+        self.init(name, lead: lead, detail: { detail.map { RowDetail($0) } }, trailing: trailing)
     }
 }
 
-extension SurfaceRow where Lead == EmptyView, Trailing == EmptyView {
+extension SurfaceRow where Lead == EmptyView, Detail == RowDetail?, Trailing == EmptyView {
     /// Creates a row with only its name and the line under it.
     public init(_ name: Text, detail: Text? = nil) {
         self.init(name, detail: detail, lead: { EmptyView() }, trailing: { EmptyView() })
     }
 }
 
-extension SurfaceRow where Lead == EmptyView {
+extension SurfaceRow where Lead == EmptyView, Detail == RowDetail? {
     /// Creates a row with a trailing control and no lead.
     public init(_ name: Text, detail: Text? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.init(name, detail: detail, lead: { EmptyView() }, trailing: trailing)
+    }
+}
+
+extension SurfaceRow where Lead == EmptyView {
+    /// Creates a row with any view under its name, a trailing control and no lead.
+    public init(_ name: Text, @ViewBuilder detail: () -> Detail, @ViewBuilder trailing: () -> Trailing) {
+        self.init(name, lead: { EmptyView() }, detail: detail, trailing: trailing)
+    }
+}
+
+/// The colour of a ``RowDetail``.
+public enum RowDetailTone: Sendable {
+    /// The secondary gray.
+    case quiet
+    /// Something needs the person: orange, never red.
+    case needsYou
+}
+
+/// The line under the name of a ``SurfaceRow``, in the callout style.
+///
+/// It wraps, or with `cutsInMiddle` stays on one line cut in the middle, as a path to a file is.
+public struct RowDetail: View {
+    private let text: Text
+    private let tone: RowDetailTone
+    private let cutsInMiddle: Bool
+
+    public init(_ text: Text, tone: RowDetailTone = .quiet, cutsInMiddle: Bool = false) {
+        self.text = text
+        self.tone = tone
+        self.cutsInMiddle = cutsInMiddle
+    }
+
+    public var body: some View {
+        text
+            .textStyle(.callout)
+            .foregroundStyle(tone == .needsYou ? DesignColor.needsYou : DesignColor.textSecondary)
+            .lineLimit(cutsInMiddle ? 1 : nil)
+            .truncationMode(.middle)
+    }
+}
+
+/// The square before the name of a ``SurfaceRow`` that holds its icon, 28 round-cornered on the control fill.
+public struct RowTile: View {
+    private let symbol: Symbol
+
+    public init(_ symbol: Symbol) {
+        self.symbol = symbol
+    }
+
+    public var body: some View {
+        SymbolIcon(symbol, size: PartSize.smallIcon)
+            .foregroundStyle(DesignColor.textSecondary)
+            .frame(width: PartSize.rowTile, height: PartSize.rowTile)
+            .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.field))
+            .accessibilityHidden(true)
+    }
+}
+
+/// How a ``RowStatus`` stands, which sets what sits before its words.
+public enum RowStatusTone: Sendable, Hashable {
+    /// A gray dot: nothing is wrong, and nothing is happening.
+    case quiet
+    /// A green dot: running, succeeded or up to date.
+    case good
+    /// An orange dot: it needs the person, or it failed.
+    case needsYou
+    /// A small spinner in place of the dot: work is under way.
+    case working
+}
+
+/// How something is doing, in a row: a dot, or a small spinner while work is under way, and a few words.
+///
+/// The words are in the secondary gray, or orange too with `says` when the status needs the person.
+public struct RowStatus: View {
+    private let words: Text
+    private let tone: RowStatusTone
+    private let says: Bool
+
+    /// - Parameters:
+    ///   - words: What the status says, such as "Installing".
+    ///   - tone: How it stands.
+    ///   - says: Whether the words take the orange of ``RowStatusTone/needsYou`` too.
+    public init(_ words: Text, tone: RowStatusTone = .quiet, says: Bool = false) {
+        self.words = words
+        self.tone = tone
+        self.says = says
+    }
+
+    public var body: some View {
+        HStack(spacing: Spacing.step6) {
+            if tone == .working {
+                ProgressView().controlSize(.mini)
+            } else {
+                Circle().fill(dotColor).frame(width: PartSize.statusDot, height: PartSize.statusDot)
+            }
+            words
+                .textStyle(.callout)
+                .foregroundStyle(says && tone == .needsYou ? DesignColor.needsYou : DesignColor.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var dotColor: Color {
+        switch tone {
+        case .quiet, .working: DesignColor.textTertiary
+        case .good: DesignColor.done
+        case .needsYou: DesignColor.attention
+        }
     }
 }
 
@@ -108,11 +274,37 @@ struct SurfaceGroupGallery: View {
             }
             SurfaceGroup {
                 SurfaceRow(Text(verbatim: "Its files"), detail: Text(verbatim: "In marfa-server, in your home folder."))
-                SurfaceRow(Text(verbatim: "Marfa"), detail: Text(verbatim: "Running, version 0.0.137")) {
-                    SymbolIcon(.cloud, size: PartSize.icon, box: PartSize.tile)
-                        .foregroundStyle(DesignColor.textSecondary)
+                SurfaceRow(Text(verbatim: "Marfa 0.0.137"), detail: Text(verbatim: "Running.")) {
+                    RowTile(.server)
                 } trailing: {
                     CommandButton(.done, isSmall: true, action: nothing)
+                }
+            }
+            SurfaceGroup {
+                SurfaceRow(Text(verbatim: "Connector host")) {
+                    RowTile(.devices)
+                } detail: {
+                    RowStatus(
+                        Text(verbatim: "It couldn’t be installed. The log says why."), tone: .needsYou, says: true)
+                } trailing: {
+                    CommandButton(.done, isSmall: true, action: nothing)
+                }
+                SurfaceRow(Text(verbatim: "Connector host 0.4.1"), detail: Text(verbatim: "Linked to your Marfa.")) {
+                    RowTile(.devices)
+                } trailing: {
+                    RowStatus(Text(verbatim: "Updating to 0.4.2"), tone: .working)
+                }
+                SurfaceRow(Text(verbatim: "A path"), detail: nil) {
+                    EmptyView()
+                } trailing: {
+                    RowStatus(Text(verbatim: "Running"), tone: .good)
+                }
+                SurfaceRow(Text(verbatim: "A path that is cut")) {
+                    RowDetail(
+                        Text(verbatim: "/Users/mira/Library/Application Support/Marfa/Connector Host/logs"),
+                        cutsInMiddle: true)
+                } trailing: {
+                    EmptyView()
                 }
             }
             SurfaceGroup {

@@ -189,6 +189,7 @@ extension ShellModel {
     /// The places the commands mode finds by name when words are typed: Your Marfa, each type, view and tag.
     private var placeEntries: [PaletteEntry] {
         [PaletteEntry.place(.yourMarfa(.overview), title: DesignWords.yourMarfa.string)]
+            + services.panes.yourMarfaPlaces.map { .place(.yourMarfa($0.section), title: $0.title) }
             + types.map { .place(.type($0.id), title: $0.plural) }
             + savedViews.map { .place(.view($0.id), title: $0.title) }
             + tags.map { .place(.tag($0.name), title: $0.name) }

@@ -179,15 +179,30 @@ public struct PaneProviders {
     public var editor: @MainActor (_ itemID: String, _ heading: ItemHeadingLines) -> AnyView
     /// The content of one of Your Marfa's sections.
     public var yourMarfa: @MainActor (_ section: YourMarfaSection) -> AnyView
+    /// The sections of Your Marfa that other packages add, which the palette finds by name.
+    public var yourMarfaPlaces: [YourMarfaPlace]
 
     public init(
         editor: @escaping @MainActor (_ itemID: String, _ heading: ItemHeadingLines) -> AnyView = { _, _ in
             AnyView(EmptyView())
         },
-        yourMarfa: @escaping @MainActor (_ section: YourMarfaSection) -> AnyView = { _ in AnyView(EmptyView()) }
+        yourMarfa: @escaping @MainActor (_ section: YourMarfaSection) -> AnyView = { _ in AnyView(EmptyView()) },
+        yourMarfaPlaces: [YourMarfaPlace] = []
     ) {
         self.editor = editor
         self.yourMarfa = yourMarfa
+        self.yourMarfaPlaces = yourMarfaPlaces
+    }
+}
+
+/// A section of Your Marfa that a package adds, and the name the palette finds it by.
+public struct YourMarfaPlace: Hashable, Sendable {
+    public let section: YourMarfaSection
+    public let title: String
+
+    public init(_ section: YourMarfaSection, title: String) {
+        self.section = section
+        self.title = title
     }
 }
 

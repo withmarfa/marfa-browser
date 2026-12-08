@@ -160,6 +160,7 @@ public enum CommandKind: Sendable, CaseIterable {
 /// words alone say what it does, at a row's end or in a dialog's foot, is at least 80 wide, so pass `minimumWidth: 0`
 /// for a button anywhere else, such as one in a popover.
 public struct CommandButton<Label: View>: View {
+    @Environment(\.isEnabled) private var isEnabled
     private let kind: CommandKind
     private let role: ButtonRole?
     private let isSmall: Bool
@@ -211,10 +212,11 @@ extension CommandButton {
     /// The label in the colour the design gives its words, and in the system's own where it gives none.
     @ViewBuilder private var words: some View {
         // The Mac draws a button's destructive role in red only inside menus and alerts, so a bordered command button
-        // draws the role's red itself. A plain one stays grey, as the design's page does.
+        // draws the role's red itself, and leaves a disabled one to the system's dimmed words. A plain one stays grey,
+        // as the design's page does.
         switch kind {
         case .plain: label.foregroundStyle(DesignColor.textSecondary)
-        case _ where role == .destructive: label.foregroundStyle(DesignColor.destructive)
+        case _ where role == .destructive && isEnabled: label.foregroundStyle(DesignColor.destructive)
         case .standard, .main: label
         }
     }

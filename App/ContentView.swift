@@ -24,6 +24,7 @@ struct ContentView: View {
                     if !root.isSetupShown { UnopenedMessage(.notOpen { openSetup(knownAddress: nil) }) }
                 }
                 .onAppear { openSetupOnce(knownAddress: nil) }
+                .onChange(of: root.programs.isRemovingMarfa) { openSetupOnce(knownAddress: nil) }
             }
         }
         .background(BrowserWindowMarker(windows: root.browserWindows))
@@ -38,9 +39,10 @@ struct ContentView: View {
         openWindow(id: SetupView.windowID)
     }
 
-    /// Opens the setup window when no Marfa is open, unless it is on screen already.
+    /// Opens the setup window when no Marfa is open, unless it is on screen already, or once This Mac has finished
+    /// removing the Marfa that was open.
     private func openSetupOnce(knownAddress: String?) {
-        guard !root.isSetupShown else { return }
+        guard !root.isSetupShown, !root.programs.isRemovingMarfa else { return }
         openSetup(knownAddress: knownAddress)
     }
 }

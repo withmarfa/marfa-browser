@@ -10,6 +10,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.134"),
+        .package(path: "../BrowserCore"),
         .package(path: "../BrowserDesign"),
     ],
     targets: [
@@ -17,7 +18,9 @@ let package = Package(
             name: "Setup",
             dependencies: [
                 .product(name: "Marfa", package: "marfa-swift"),
+                .product(name: "MarfaAPI", package: "marfa-swift"),
                 .product(name: "MarfaInstall", package: "marfa-swift"),
+                .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
             ],
             resources: [.process("Resources")],
@@ -33,6 +36,7 @@ let package = Package(
             dependencies: [
                 "Setup", .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "MarfaInstall", package: "marfa-swift"),
+                .product(name: "BrowserCore", package: "BrowserCore"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),

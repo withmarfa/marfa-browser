@@ -45,7 +45,6 @@ public final class OwnerModels {
     public let addresses: AddressesModel
     public let cloudLink: CloudLinkModel
     public let folders: FoldersModel
-    public let thisMac: ThisMacModel
 
     public init(
         context: OwnerContext, sources lent: OwnerSources, dismissals: any AttentionDismissals = MemoryDismissals()
@@ -69,7 +68,6 @@ public final class OwnerModels {
         addresses = AddressesModel(context: context)
         cloudLink = CloudLinkModel(context: context)
         folders = FoldersModel(context: context, source: lent.folders)
-        thisMac = ThisMacModel()
     }
 
     /// Registers every model that holds text the owner typed with the app's list of fields to save before it quits.
