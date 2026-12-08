@@ -36,11 +36,12 @@ struct ItemHeadingChoice: Equatable {
 
     /// The line's words, such as "Edited today at 09:14".
     func lineText(now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String? {
-        line.map { line in
+        func when(_ date: Date) -> String { ShellDates.inSentence(date, now: now, calendar: calendar, locale: locale) }
+        return line.map { line in
             switch line {
-            case .edited(let date): String(localized: DesignWords.edited(Self.when(date, now, calendar, locale)))
-            case .saved(let date): String(localized: DesignWords.saved(Self.when(date, now, calendar, locale)))
-            case .recorded(let date): String(localized: DesignWords.recorded(Self.when(date, now, calendar, locale)))
+            case .edited(let date): String(localized: DesignWords.edited(when(date)))
+            case .saved(let date): String(localized: DesignWords.saved(when(date)))
+            case .recorded(let date): String(localized: DesignWords.recorded(when(date)))
             }
         }
     }
@@ -50,20 +51,6 @@ struct ItemHeadingChoice: Equatable {
         ItemHeadingLines(
             line: lineText().map { Text(verbatim: $0) },
             detail: link.map { AnyView(HeadingLink($0, shown: Self.shown($0))) })
-    }
-
-    /// A time as the line says it: `today at 09:14`, `yesterday at 18:52`, or `on 2 December at 15:02`, with the year
-    /// for a day of an earlier year.
-    static func when(_ date: Date, _ now: Date, _ calendar: Calendar, _ locale: Locale) -> String {
-        let time = format(date, "jmm", calendar, locale)
-        if calendar.isDate(date, inSameDayAs: now) { return ItemWords.todayAt(time) }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-            calendar.isDate(date, inSameDayAs: yesterday)
-        {
-            return ItemWords.yesterdayAt(time)
-        }
-        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        return ItemWords.onDayAt(format(date, sameYear ? "dMMMM" : "dMMMMy", calendar, locale), time)
     }
 
     /// `text` as a web address, or `nil` when there is none or it is not an `http` or `https` address.
@@ -82,31 +69,5 @@ struct ItemHeadingChoice: Equatable {
         if text.lowercased().hasPrefix("www.") { text = String(text.dropFirst(4)) }
         if text.hasSuffix("/") { text = String(text.dropLast()) }
         return text
-    }
-
-    private static func format(_ date: Date, _ template: String, _ calendar: Calendar, _ locale: Locale) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
-    }
-}
-
-extension ItemWords {
-    /// `today at 09:14`, inside a sentence such as "Edited today at 09:14".
-    static func todayAt(_ time: String) -> String {
-        String(localized: "today at \(time)", table: "ItemPage", bundle: .module)
-    }
-
-    /// `yesterday at 18:52`, inside a sentence.
-    static func yesterdayAt(_ time: String) -> String {
-        String(localized: "yesterday at \(time)", table: "ItemPage", bundle: .module)
-    }
-
-    /// `on 2 December at 15:02`, inside a sentence.
-    static func onDayAt(_ day: String, _ time: String) -> String {
-        String(localized: "on \(day) at \(time)", table: "ItemPage", bundle: .module)
     }
 }

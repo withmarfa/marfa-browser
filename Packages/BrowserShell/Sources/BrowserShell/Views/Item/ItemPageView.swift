@@ -350,7 +350,7 @@ struct ItemFileHost<Editor: View>: View {
         case .audio:
             AudioViewer(
                 url: url, title: RowText.name(row),
-                recorded: ItemHeadingChoice.of(row, lineage: [], kind: .audio, properties: [:]).lineText(),
+                recorded: ItemHeadingChoice(line: .recorded(row.occurred)).lineText(),
                 itemID: itemID, reader: reader, files: files)
         case .video: VideoViewer(url: url)
         }

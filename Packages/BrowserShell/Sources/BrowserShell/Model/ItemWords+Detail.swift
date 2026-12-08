@@ -53,6 +53,21 @@ extension ItemWords {
         String(localized: "Reading the messages…", table: "ItemPage", bundle: .module)
     }
 
+    /// `today at 09:14`, inside a sentence such as "Edited today at 09:14".
+    static func todayAt(_ time: String) -> String {
+        String(localized: "today at \(time)", table: "ItemPage", bundle: .module)
+    }
+
+    /// `yesterday at 18:52`, inside a sentence.
+    static func yesterdayAt(_ time: String) -> String {
+        String(localized: "yesterday at \(time)", table: "ItemPage", bundle: .module)
+    }
+
+    /// `on 2 December at 15:02`, inside a sentence.
+    static func onDayAt(_ day: String, _ time: String) -> String {
+        String(localized: "on \(day) at \(time)", table: "ItemPage", bundle: .module)
+    }
+
     /// A picture's size in pixels, such as `4032 × 3024`.
     static func dimensions(width: Int, height: Int) -> String {
         String(localized: "\(width) × \(height)", table: "ItemPage", bundle: .module)
