@@ -171,8 +171,10 @@ a dependency between two feature packages. When a package needs something from a
   so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
   calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply
   could not run. Quit Anyway calls `UnsavedText.wentAhead()`, so no window asks again on the way out; Don't Quit calls
-  `quitStopped()`. A quit from the Dock or a logout comes as an Apple Event, not the menu command, so a window's dialog
-  can still come first there.
+  `quitStopped()`. While Marfa installs, a quit first asks whether to stop the install
+  (`LocalPrograms.decideQuit(asking:then:)`); once the quit goes ahead it stops the install and replies only after the
+  install's programs have ended. A quit from the Dock or a logout comes as an Apple Event, not the menu command, so a
+  window's dialog can still come first there.
 - A window whose editor holds text not acknowledged asks before it closes, with SwiftUI's `dismissalConfirmationDialog`
   (`EditorSession.closeQuestion`). The view takes the question once for each render and gives the same question to the
   message and to Close, so Close acknowledges only what the message named. The message names only files that hold the
