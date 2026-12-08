@@ -168,6 +168,12 @@ struct ItemViewerTests {
     ("<picture><source srcset=\"https://example.com/a.webp\"><img src=\"a.jpg\"></picture>", true),
     ("<div style=\"background: url('https://example.com/a.png')\"></div>", true),
     ("<base href=\"https://example.com/\"><img src=\"a.jpg\">", true),
+    ("<style>body { background: url('https://example.com/a.png') }</style>", true),
+    ("<style>p::before { content: ''; background-image: url('https://example.com/a.png') }</style><p>Text</p>", true),
+    ("<video poster=\"https://example.com/a.jpg\"></video>", true),
+    ("<input type=\"image\" src=\"https://example.com/a.png\">", true),
+    ("<svg><image href=\"https://example.com/a.png\" width=\"1\" height=\"1\"/></svg>", true),
+    ("<style>body { background: url('own.png') }</style>", false),
     ("<img src=\"photo.jpg\"><p>https://example.com is a site</p>", false),
     ("<p>No pictures</p>", false),
 ])
@@ -190,8 +196,9 @@ func aPageSaysWhetherItHasPicturesFromWebsites(html: String, expected: Bool) asy
     #expect(found == expected)
 }
 
-/// A saved page with a picture on a website and one beside its own copy: the website's loads only when the rules allow
-/// it, and the page's own always does.
+/// A saved page with pictures, a style sheet and a frame on a website, and a picture beside its own copy: the website's
+/// pictures load only when the rules allow them, its style sheet and frame never do, and the page's own picture always
+/// loads.
 @MainActor @Test(arguments: [false, true])
 func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
     let server = try await PictureServer.start()
@@ -201,7 +208,11 @@ func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
     defer { try? FileManager.default.removeItem(at: folder) }
     try PictureServer.png.write(to: folder.appending(path: "own.png"))
     let file = folder.appending(path: "Page.html")
-    let html = "<img id=web src=\"http://127.0.0.1:\(server.port)/a.png\"><img id=own src=\"own.png\">"
+    let site = "http://127.0.0.1:\(server.port)"
+    let html = """
+        <link rel="stylesheet" href="\(site)/style.css"><style>body { background: url("\(site)/b.png") }</style>
+        <img id=web src="\(site)/a.png"><img id=own src="own.png"><iframe src="\(site)/frame"></iframe>
+        """
     try Data(html.utf8).write(to: file)
     var configuration = WebPage.Configuration()
     configuration.defaultNavigationPreferences.allowsContentJavaScript = false
@@ -219,10 +230,12 @@ func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
     }
     #expect(try await width("own") == 1, "The page's own copy of a file always loads.")
     #expect(try await width("web") == (webPictures ? 1 : 0))
-    #expect(server.requests == (webPictures ? 1 : 0), "A blocked picture never reaches the website.")
+    #expect(
+        Set(server.paths) == (webPictures ? ["/a.png", "/b.png"] : []),
+        "Only pictures reach the website, and only when allowed: never a style sheet or a frame.")
 }
 
-/// Serves one 1 by 1 PNG over HTTP on this Mac, and counts the requests it answers.
+/// Serves one 1 by 1 PNG over HTTP on this Mac for every request, and keeps the path of each.
 @MainActor
 private final class PictureServer {
     nonisolated static let png =
@@ -231,7 +244,8 @@ private final class PictureServer {
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
         ) ?? Data()
     private let listener: NWListener
-    private(set) var requests = 0
+    /// The path of each request it answered.
+    private(set) var paths: [String] = []
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
     private init(listener: NWListener) { self.listener = listener }
@@ -242,8 +256,10 @@ private final class PictureServer {
         let server = PictureServer(listener: try NWListener(using: parameters))
         server.listener.newConnectionHandler = { connection in
             connection.start(queue: .main)
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
-                MainActor.assumeIsolated { server.requests += 1 }
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, _, _ in
+                let request = String(decoding: data ?? Data(), as: UTF8.self)
+                let path = request.split(separator: " ").dropFirst().first.map(String.init) ?? ""
+                MainActor.assumeIsolated { server.paths.append(path) }
                 let head =
                     "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: \(png.count)\r\n"
                     + "Connection: close\r\n\r\n"

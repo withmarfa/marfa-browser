@@ -326,13 +326,21 @@ struct WebPageViewer: View {
 
     /// Says whether the page shows a picture from a website.
     ///
-    /// It counts an image, a picture's source or an inline style that names an `http` or `https` address. Pictures a
-    /// style sheet names are not counted.
+    /// It counts an image, a picture's source, a video's poster, an image button, an SVG image, and a background, list
+    /// marker or border image from any style the page applies, at an `http` or `https` address. A style sheet on a
+    /// website never loads, so the pictures it names are not counted.
     static let findsWebPictures = """
         const web = (value) => /(^|[\\s,("'])https?:\\/\\//i.test(value || '')
+        const resolved = (value) => { try { return new URL(value, document.baseURI).href } catch { return '' } }
+        const styled = (element, pseudo) => {
+          const style = getComputedStyle(element, pseudo)
+          return web(style.backgroundImage) || web(style.listStyleImage) || web(style.borderImageSource)
+        }
         return Array.from(document.images).some((image) => web(image.src) || web(image.getAttribute('srcset')))
           || Array.from(document.querySelectorAll('picture source[srcset]')).some((source) => web(source.getAttribute('srcset')))
-          || Array.from(document.querySelectorAll('[style*="url("]')).some((element) => web(element.getAttribute('style')))
+          || Array.from(document.querySelectorAll('video[poster], input[type=image][src]')).some((element) => web(element.poster || element.src))
+          || Array.from(document.querySelectorAll('image')).some((image) => web(resolved(image.getAttribute('href') || image.getAttribute('xlink:href'))))
+          || Array.from(document.querySelectorAll('*')).some((element) => styled(element, null) || styled(element, '::before') || styled(element, '::after'))
         """
 
     var body: some View {
@@ -355,7 +363,8 @@ struct WebPageViewer: View {
             noticeDismissed = false
         }
         .task(id: LoadKey(url: url, loadsWebPictures: loadsWebPictures)) {
-            page = await Self.makePage(for: url, webPictures: loadsWebPictures)
+            // A cancelled load makes no page, and leaves the page the next load makes.
+            if let made = await Self.makePage(for: url, webPictures: loadsWebPictures) { page = made }
         }
     }
 
