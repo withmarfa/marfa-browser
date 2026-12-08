@@ -26,8 +26,8 @@ struct EditorPageTests {
     }
 
     /// Waits until the page holds the text it was given and answers that it has nothing to report.
-    private func settle(_ controller: EditorPageController) async -> PageHandOver {
-        await controller.handOver()
+    private func settle(_ controller: EditorPageController) async -> PageHandOver? {
+        await controller.loaded(timeout: .seconds(120))
     }
 
     @Test(arguments: [true, false])

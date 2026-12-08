@@ -172,7 +172,7 @@ struct EditorSettingsTests {
         await model.start()
         defer { Task { await model.stop() } }
         let web = model.controller.webView
-        #expect(await model.controller.handOver() == .nothing)
+        #expect(await model.controller.loaded() == .nothing)
         // The controller skips a setter WebKit no longer offers, so this is what notices: reading the key of a
         // missing setter would end the test run with an exception instead of failing this test.
         for (setter, key) in [
@@ -211,7 +211,7 @@ struct EditorSettingsTests {
         await model.start()
         defer { Task { await model.stop() } }
         let web = model.controller.webView
-        #expect(await model.controller.handOver() == .nothing)
+        #expect(await model.controller.loaded() == .nothing)
         let spelling = "toggleContinuousSpellChecking:"
         try #require(web.responds(to: NSSelectorFromString(spelling)), "WebKit no longer offers \(spelling)")
         #expect(Self.state(of: spelling, in: web) == true, "Check Spelling is on by default.")
@@ -254,7 +254,7 @@ struct EditorSettingsTests {
         await model.start()
         defer { Task { await model.stop() } }
         let web = model.controller.webView
-        #expect(await model.controller.handOver() == .nothing)
+        #expect(await model.controller.loaded() == .nothing)
         #expect(Self.state(of: "toggleContinuousSpellChecking:", in: web) == true)
 
         try await type(" omw Thier done", into: web)

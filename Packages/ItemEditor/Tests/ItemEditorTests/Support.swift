@@ -413,3 +413,12 @@ final class TitlePage: EditorPageDriving {
         return .text(field)
     }
 }
+
+extension EditorPageController {
+    /// Waits until the page has loaded and holds its text, then gives what it holds that it has not reported, or `nil`
+    /// when it did not load within `timeout`.
+    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver? {
+        guard await eventually(timeout: timeout, { self.showsText }) else { return nil }
+        return await handOver()
+    }
+}

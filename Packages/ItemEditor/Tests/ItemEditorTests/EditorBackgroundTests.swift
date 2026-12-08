@@ -23,7 +23,7 @@ struct EditorBackgroundTests {
 
         web.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
         controller.show("Some text")
-        #expect(await controller.handOver() == .nothing)
+        #expect(await controller.loaded() == .nothing)
         let picture = try await web.takeSnapshot(configuration: nil)
         let bitmap = try #require(
             picture.cgImage(forProposedRect: nil, context: nil, hints: nil).map(NSBitmapImageRep.init(cgImage:)))
