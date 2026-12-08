@@ -93,13 +93,17 @@ final class FakeLocalMarfa: MarfaInstalling {
     func start() async throws(InstallFailure) {
         try await call("start")
         if let failure = state.withLock({ $0.startFailure }) { throw failure }
-        state.withLock { if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: true)) } }
+        state.withLock {
+            if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: true)) }
+        }
     }
 
     func stop() async throws(InstallFailure) {
         try await call("stop")
         if let failure = state.withLock({ $0.stopFailure }) { throw failure }
-        state.withLock { if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: false)) } }
+        state.withLock {
+            if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: false)) }
+        }
     }
 
     func removeKeepingData() async throws(InstallFailure) {
@@ -288,7 +292,8 @@ func hostUpdate(release: String, newest: String) throws -> ConnectorHostUpdate {
 
 extension ServerStatus {
     func with(running: Bool) -> ServerStatus {
-        try! serverStatus(running: running, autostart: autostart, access: access, address: address, release: release ?? "")
+        try! serverStatus(
+            running: running, autostart: autostart, access: access, address: address, release: release ?? "")
     }
 }
 

@@ -34,7 +34,10 @@ import Testing
         let panes: [(String, AnyView)] = [
             ("general", AnyView(GeneralPane(preferences: preferences, links: OpenLinksModel(), updates: nil))),
             ("account", AnyView(AccountPane(model: account, preferences: preferences))),
-            ("appearance", AnyView(AppearancePane(preferences: preferences, icon: AppIconStore(defaults: scratch.defaults)))),
+            (
+                "appearance",
+                AnyView(AppearancePane(preferences: preferences, icon: AppIconStore(defaults: scratch.defaults)))
+            ),
             ("editor", AnyView(EditorPane(preferences: preferences))),
             ("search", AnyView(SearchPane(preferences: preferences, recentlyOpened: recent))),
             ("shortcuts", AnyView(ShortcutsPane(store: store))),

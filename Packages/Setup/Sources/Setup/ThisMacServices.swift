@@ -167,7 +167,8 @@ extension ServerUpdate {
                 case .other: nil
                 }
             return outcome.map {
-                Finished(outcome: $0, release: finished.release, finishedAt: finished.finishedAt, reason: finished.reason)
+                Finished(
+                    outcome: $0, release: finished.release, finishedAt: finished.finishedAt, reason: finished.reason)
             }
         }
         self.init(

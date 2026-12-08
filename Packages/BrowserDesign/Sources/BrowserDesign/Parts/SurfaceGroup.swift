@@ -167,8 +167,9 @@ public enum RowDetailTone: Sendable {
     case needsYou
 }
 
-/// The line under a ``SurfaceRow``'s name, in the callout style: it wraps, or with `cutsInMiddle` stays on one line
-/// cut in the middle, as a file's path is.
+/// The line under the name of a ``SurfaceRow``, in the callout style.
+///
+/// It wraps, or with `cutsInMiddle` stays on one line cut in the middle, as a path to a file is.
 public struct RowDetail: View {
     private let text: Text
     private let tone: RowDetailTone
@@ -189,7 +190,7 @@ public struct RowDetail: View {
     }
 }
 
-/// The square before a ``SurfaceRow``'s name that holds its icon: 28 round-cornered, on the control fill.
+/// The square before the name of a ``SurfaceRow`` that holds its icon, 28 round-cornered on the control fill.
 public struct RowTile: View {
     private let symbol: Symbol
 
@@ -283,7 +284,8 @@ struct SurfaceGroupGallery: View {
                 SurfaceRow(Text(verbatim: "Connector host")) {
                     RowTile(.devices)
                 } detail: {
-                    RowStatus(Text(verbatim: "It couldn’t be installed. The log says why."), tone: .needsYou, says: true)
+                    RowStatus(
+                        Text(verbatim: "It couldn’t be installed. The log says why."), tone: .needsYou, says: true)
                 } trailing: {
                     CommandButton(.done, isSmall: true, action: nothing)
                 }
@@ -298,7 +300,9 @@ struct SurfaceGroupGallery: View {
                     RowStatus(Text(verbatim: "Running"), tone: .good)
                 }
                 SurfaceRow(Text(verbatim: "A path that is cut")) {
-                    RowDetail(Text(verbatim: "/Users/mira/Library/Application Support/Marfa/Connector Host/logs"), cutsInMiddle: true)
+                    RowDetail(
+                        Text(verbatim: "/Users/mira/Library/Application Support/Marfa/Connector Host/logs"),
+                        cutsInMiddle: true)
                 } trailing: {
                     EmptyView()
                 }

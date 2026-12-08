@@ -60,14 +60,16 @@ import Testing
                 "Y10c-Host-Still-Listed",
                 {
                     $0.connectorHost = .stillListed(
-                        StillListed(id: "host-1", origin: "http://localhost:8613", reason: "The Marfa isn’t answering."))
+                        StillListed(id: "host-1", origin: "http://localhost:8613", reason: "The Marfa isn’t answering.")
+                    )
                 }
             ),
             ("Y10c-Host-Not-This-Build", { _ in }),
             (
                 "Y10d-Marfa-Stopped",
                 {
-                    $0.thisMacMarfa = .installed(try! serverStatus(running: false, autostart: "off", release: "0.0.133"))
+                    $0.thisMacMarfa = .installed(
+                        try! serverStatus(running: false, autostart: "off", release: "0.0.133"))
                     $0.connectorHost = .notInstalled
                 }
             ),
@@ -116,9 +118,11 @@ import Testing
             let programs = thisMac(marfa: FakeLocalMarfa(), host: host)
             programs.connectorHost = host == nil ? .notInstalled : .unknown
             arrange(programs)
-            let control = FakeControl(frame.hasPrefix("Y10d-Marfa-Update") ? "http://localhost:8613" : "https://mira.marfa.so")
+            let control = FakeControl(
+                frame.hasPrefix("Y10d-Marfa-Update") ? "http://localhost:8613" : "https://mira.marfa.so")
             let page = ThisMacContent(
-                programs: programs, context: context(frame.hasPrefix("Y10b") || frame == "Y10-This-Mac" ? FakeControl() : control),
+                programs: programs,
+                context: context(frame.hasPrefix("Y10b") || frame == "Y10-This-Mac" ? FakeControl() : control),
                 question: .constant(nil))
             try write(page, to: folder.appending(path: "\(frame)-\(name).png"), in: colorScheme)
         }

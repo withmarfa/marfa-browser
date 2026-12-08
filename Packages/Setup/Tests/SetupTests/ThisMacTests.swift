@@ -160,7 +160,8 @@ import Testing
         let row = rows(programs, page).host
         #expect(row.name == "Connector host 0.4.1")
         #expect(row.line == RowLine(words: "Linked to your Marfa. Version 0.4.2 is available."))
-        #expect(row.end == .buttons([RowButton(action: .checkForUpdates), RowButton(action: .updateHost, isMain: true)]))
+        #expect(
+            row.end == .buttons([RowButton(action: .checkForUpdates), RowButton(action: .updateHost, isMain: true)]))
     }
 
     @Test func updatingShowsTheReleaseItMovesToThenChecksAgain() async throws {
@@ -214,10 +215,15 @@ import Testing
         await programs.setHostDailyUpdates(false)
         #expect(host.calls.contains("updates off"))
         #expect(!rows(programs, page).dailyUpdates)
-        host.set { $0.dailyFailure = InstallFailure(stage: .connectorHostSettings, kind: .refused, reason: "read-only") }
+        host.set {
+            $0.dailyFailure = InstallFailure(stage: .connectorHostSettings, kind: .refused, reason: "read-only")
+        }
         await programs.setHostDailyUpdates(true)
         #expect(!rows(programs, page).dailyUpdates)
-        #expect(programs.hostProblem == .dailyUpdatesNotChanged(InstallFailure(stage: .connectorHostSettings, kind: .refused, reason: "read-only")))
+        #expect(
+            programs.hostProblem
+                == .dailyUpdatesNotChanged(
+                    InstallFailure(stage: .connectorHostSettings, kind: .refused, reason: "read-only")))
     }
 
     @Test func aHostLinkedToAnotherMarfaSaysSo() async throws {
@@ -226,7 +232,9 @@ import Testing
         let programs = thisMac(host: host)
         let page = context()
         await programs.readThisMac(open: page.control)
-        #expect(rows(programs, page).host.line == RowLine(words: "Linked to work.marfa.so. Up to date, checked today at \(checkedAt)."))
+        #expect(
+            rows(programs, page).host.line
+                == RowLine(words: "Linked to work.marfa.so. Up to date, checked today at \(checkedAt)."))
     }
 
     @Test func removeUninstallsThenTheMarfaForgetsTheHost() async throws {
@@ -252,7 +260,8 @@ import Testing
         await programs.removeHost(on: control)
         #expect(
             programs.connectorHost
-                == .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613", reason: "The Marfa isn’t answering.")))
+                == .stillListed(
+                    StillListed(id: "host-1", origin: "http://localhost:8613", reason: "The Marfa isn’t answering.")))
         let row = rows(programs, page).host
         #expect(row.line == RowLine(words: "Removed from this Mac, but your Marfa still lists it.", needsYou: true))
         #expect(row.end == .buttons([RowButton(action: .retryUnlisting)]))
@@ -301,7 +310,8 @@ import Testing
         await programs.removeHost(on: control)
         #expect(control.state.withLock { $0.deleted }.isEmpty)
         #expect(programs.connectorHost == .installed(try hostStatus()))
-        #expect(rows(programs, page).host.line == RowLine(words: "It wasn’t removed. launchctl refused", needsYou: true))
+        #expect(
+            rows(programs, page).host.line == RowLine(words: "It wasn’t removed. launchctl refused", needsYou: true))
     }
 
     @Test func aBuildWithNoTestHomeOffersNoInstall() async {
@@ -309,7 +319,9 @@ import Testing
         let page = context()
         await programs.readThisMac(open: page.control)
         let row = rows(programs, page).host
-        #expect(row.line == RowLine(words: "Not installed. This build installs it only into a test folder, and none is set."))
+        #expect(
+            row.line
+                == RowLine(words: "Not installed. This build installs it only into a test folder, and none is set."))
         #expect(row.end == .buttons([RowButton(action: .install, isEnabled: false)]))
     }
 
@@ -317,7 +329,9 @@ import Testing
         #expect(LocalPrograms.testHostConfiguration(environment: [:]) == nil)
         let configuration = try #require(
             LocalPrograms.testHostConfiguration(environment: ["MARFA_INSTALL_TEST_HOME": "/Users/mira/.mi-abc/home"]))
-        #expect(configuration.connectorHost.path(percentEncoded: false) == "/Users/mira/.mi-abc/home/.local/bin/marfa-connector-host")
+        #expect(
+            configuration.connectorHost.path(percentEncoded: false)
+                == "/Users/mira/.mi-abc/home/.local/bin/marfa-connector-host")
         let programs = LocalPrograms.inTestRoot(environment: ["MARFA_INSTALL_TEST_HOME": "/Users/mira/.mi-abc/home"])
         #expect(programs.hostArguments == ["--no-service"])
         #expect(programs.canInstallHost)
@@ -354,11 +368,19 @@ import Testing
     }
 
     @Test(arguments: [
-        (true, false, "on", "local", "Running, but not answering. It starts when you log in, and only this Mac can reach it."),
+        (
+            true, false, "on", "local",
+            "Running, but not answering. It starts when you log in, and only this Mac can reach it."
+        ),
         (false, false, "off", "local", "Stopped. It doesn’t start when you log in. Only this Mac can reach it."),
-        (true, true, "on", "tailscale", "Running. It starts when you log in, and other devices reach it at mac.tail.ts.net."),
+        (
+            true, true, "on", "tailscale",
+            "Running. It starts when you log in, and other devices reach it at mac.tail.ts.net."
+        ),
     ])
-    func eachStateHasItsLine(running: Bool, answering: Bool, autostart: String, access: String, line: String) async throws {
+    func eachStateHasItsLine(running: Bool, answering: Bool, autostart: String, access: String, line: String)
+        async throws
+    {
         let status = try serverStatus(
             running: running, answering: answering, autostart: autostart, access: access,
             address: access == "local" ? "http://localhost:8613" : "https://mac.tail.ts.net")
@@ -395,7 +417,9 @@ import Testing
         let page = context(FakeControl("https://mira.marfa.so"))
         await programs.readThisMac(open: page.control)
         await programs.stopMarfa()
-        #expect(try #require(rows(programs, page).marfa).line == RowLine(words: "It didn’t stop. launchctl refused", needsYou: true))
+        #expect(
+            try #require(rows(programs, page).marfa).line
+                == RowLine(words: "It didn’t stop. launchctl refused", needsYou: true))
     }
 
     @Test func updatesAreOfferedOnlyWhenTheOpenMarfaIsThisMacs() async throws {
@@ -417,8 +441,10 @@ import Testing
 
     @Test func anUpdateShowsUpdatingUntilTheServerSaysItFinishedThroughADroppedConnection() async throws {
         let control = FakeControl()
-        let before = ServerUpdate.Finished(outcome: .succeeded, release: "0.0.137", finishedAt: checkTime.addingTimeInterval(-86_400))
-        let ready = ServerUpdate(release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, last: before)
+        let before = ServerUpdate.Finished(
+            outcome: .succeeded, release: "0.0.137", finishedAt: checkTime.addingTimeInterval(-86_400))
+        let ready = ServerUpdate(
+            release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, last: before)
         let moving = ServerUpdate(
             release: "0.0.137", newest: "0.0.139", isAvailable: true, updatesItself: true, isMoving: true,
             movingTo: "0.0.139", last: before)
@@ -465,9 +491,12 @@ import Testing
         await programs.readThisMac(open: control)
         control.set { $0.reads = [.success(back)] }
         await programs.updateMarfa(using: control)
-        #expect(programs.marfaProblem == .rolledBack(release: "0.0.139", back: "0.0.137", reason: "health check failed"))
+        #expect(
+            programs.marfaProblem == .rolledBack(release: "0.0.139", back: "0.0.137", reason: "health check failed"))
         let row = try #require(rows(programs, page).marfa)
-        #expect(row.line == RowLine(words: "The update to 0.0.139 didn’t finish, so it went back to 0.0.137.", needsYou: true))
+        #expect(
+            row.line
+                == RowLine(words: "The update to 0.0.139 didn’t finish, so it went back to 0.0.137.", needsYou: true))
         #expect(row.end.buttons?.first == RowButton(action: .showMarfaLog))
     }
 
@@ -526,7 +555,9 @@ import Testing
         #expect(!removed)
         #expect(marfa.calls.isEmpty)
         #expect(programs.thisMacMarfa == .installed(try serverStatus()))
-        #expect(try #require(rows(programs, page).marfa).line == RowLine(words: "It wasn’t removed. “Shopping” could not be saved.", needsYou: true))
+        #expect(
+            try #require(rows(programs, page).marfa).line
+                == RowLine(words: "It wasn’t removed. “Shopping” could not be saved.", needsYou: true))
     }
 
     @Test func whileMarfaIsRemovedTheSetupWindowWaits() async throws {
@@ -558,11 +589,20 @@ import Testing
         await settle { gate.waitingCount == 1 }
         #expect(programs.hasWorkToFinish)
         var asked: [InstallQuitQuestion] = []
-        let stays = await programs.decideQuit { asked.append($0); return false } then: { true }
+        let stays = await programs.decideQuit {
+            asked.append($0)
+            return false
+        } then: {
+            true
+        }
         #expect(!stays)
         #expect(asked.first?.title == "Stop installing the connector host and quit?")
         #expect(programs.isWorkingOnHost)
-        let quits = await programs.decideQuit { _ in true } then: { true }
+        let quits = await programs.decideQuit { _ in
+            true
+        } then: {
+            true
+        }
         #expect(quits)
         #expect(!programs.isWorkingOnHost)
         await install.value

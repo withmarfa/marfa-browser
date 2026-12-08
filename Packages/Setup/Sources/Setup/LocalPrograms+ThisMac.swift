@@ -313,7 +313,9 @@ extension LocalPrograms {
         }.value
     }
 
-    private func followUpdate(status: ServerStatus, control: any MarfaControl, to release: String?, before: ServerUpdate.Finished?) {
+    private func followUpdate(
+        status: ServerStatus, control: any MarfaControl, to release: String?, before: ServerUpdate.Finished?
+    ) {
         thisMacMarfa = .working(status, .updating(to: release))
         startJob(.marfa, .followingUpdate) { [self] in
             await follow(control, before: before)
@@ -339,7 +341,8 @@ extension LocalPrograms {
             switch last.outcome {
             case .succeeded: break
             case .failed: marfaProblem = .updateFailed(release: last.release, reason: last.reason)
-            case .rolledBack: marfaProblem = .rolledBack(release: last.release, back: outcome.release, reason: last.reason)
+            case .rolledBack:
+                marfaProblem = .rolledBack(release: last.release, back: outcome.release, reason: last.reason)
             }
         } else if !Task.isCancelled {
             marfaProblem = .updateUnknown
@@ -490,7 +493,8 @@ extension LocalPrograms {
             try await control.deleteConnectorHost(id: id)
             return .notInstalled
         } catch {
-            return error.isNotFound ? .notInstalled : .stillListed(StillListed(id: id, origin: origin, reason: error.reason))
+            return error.isNotFound
+                ? .notInstalled : .stillListed(StillListed(id: id, origin: origin, reason: error.reason))
         }
     }
 

@@ -245,7 +245,8 @@ struct ThisMacRows {
                 end: .buttons(canRetry ? [RowButton(action: .retryUnlisting)] : []))
         case .unlisting:
             return ProgramRow(
-                name: name, line: RowLine(words: Words.hostStillListed.string), end: .working(Words.workRemoving.string))
+                name: name, line: RowLine(words: Words.hostStillListed.string), end: .working(Words.workRemoving.string)
+            )
         }
     }
 
@@ -285,7 +286,9 @@ struct ThisMacRows {
         let check = programs.hostCheck
         let available = check?.update.available == true
         var buttons = [RowButton(action: .checkForUpdates, isEnabled: !programs.isCheckingHost)]
-        if available { buttons.append(RowButton(action: .updateHost, isMain: true, isEnabled: !programs.isCheckingHost)) }
+        if available {
+            buttons.append(RowButton(action: .updateHost, isMain: true, isEnabled: !programs.isCheckingHost))
+        }
         if let problem = programs.hostProblem {
             return ProgramRow(
                 name: hostName(status), line: RowLine(words: words(for: problem), needsYou: true),
@@ -322,7 +325,8 @@ struct ThisMacRows {
     /// A time of day as this Mac writes it.
     static func time(_ date: Date, calendar: Calendar, locale: Locale) -> String {
         date.formatted(
-            Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
+            Date.FormatStyle(
+                date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
     }
 
     private func words(for problem: HostProblem) -> String {

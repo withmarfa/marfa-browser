@@ -269,10 +269,10 @@ extension LocalPrograms {
             hostArguments: ["--no-service"])
     }
 
-    /// Where a build that may not touch the person's own connector host installs one, or `nil` without
-    /// `local-install.sh`'s `MARFA_INSTALL_TEST_HOME`.
+    /// Where a build that may not touch the person's own connector host installs one.
     ///
-    /// The host goes in that home folder, as if it were the person's.
+    /// It is `nil` without the `MARFA_INSTALL_TEST_HOME` that `local-install.sh` sets. The host goes in that home
+    /// folder, as if it were the person's.
     public static func testHostConfiguration(environment: [String: String]) -> InstallConfiguration? {
         guard let home = environment["MARFA_INSTALL_TEST_HOME"], !home.isEmpty else { return nil }
         return InstallConfiguration(home: URL(filePath: home, directoryHint: .isDirectory))

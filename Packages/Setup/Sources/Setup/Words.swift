@@ -287,7 +287,12 @@ extension Words {
     }
 
     static func pageLead(_ app: String) -> String {
-        String(localized: LocalizedStringResource("page.lead", defaultValue: "Programs \(app) installed on this Mac. It keeps them up to date, and removes them when you ask.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "page.lead",
+                defaultValue:
+                    "Programs \(app) installed on this Mac. It keeps them up to date, and removes them when you ask.",
+                bundle: bundle))
     }
 
     static func marfaNamed(_ release: String) -> String {
@@ -295,15 +300,24 @@ extension Words {
     }
 
     static func marfaReachOtherLogin(_ address: String) -> String {
-        String(localized: LocalizedStringResource("marfa.reachOtherLogin", defaultValue: "It starts when you log in, and other devices reach it at \(address).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "marfa.reachOtherLogin",
+                defaultValue: "It starts when you log in, and other devices reach it at \(address).", bundle: bundle))
     }
 
     static func marfaReachOtherNoLogin(_ address: String) -> String {
-        String(localized: LocalizedStringResource("marfa.reachOtherNoLogin", defaultValue: "It doesn’t start when you log in. Other devices reach it at \(address).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "marfa.reachOtherNoLogin",
+                defaultValue: "It doesn’t start when you log in. Other devices reach it at \(address).", bundle: bundle)
+        )
     }
 
     static func filesInHome(_ folder: String) -> String {
-        String(localized: LocalizedStringResource("marfa.filesInHome", defaultValue: "In \(folder), in your home folder.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "marfa.filesInHome", defaultValue: "In \(folder), in your home folder.", bundle: bundle))
     }
 
     static func filesAt(_ folder: String) -> String {
@@ -311,78 +325,122 @@ extension Words {
     }
 
     static func available(_ release: String) -> String {
-        String(localized: LocalizedStringResource("update.available", defaultValue: "Version \(release) is available.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "update.available", defaultValue: "Version \(release) is available.", bundle: bundle))
     }
 
     static func workUpdatingTo(_ release: String) -> String {
-        String(localized: LocalizedStringResource("work.updatingTo", defaultValue: "Updating to \(release)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "work.updatingTo", defaultValue: "Updating to \(release)", bundle: bundle))
     }
 
     static func unreadable(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.unreadable", defaultValue: "Its state can’t be read. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.unreadable", defaultValue: "Its state can’t be read. \(reason)", bundle: bundle))
     }
 
     static func notStarted(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.notStarted", defaultValue: "It didn’t start. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.notStarted", defaultValue: "It didn’t start. \(reason)", bundle: bundle))
     }
 
     static func notStopped(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.notStopped", defaultValue: "It didn’t stop. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.notStopped", defaultValue: "It didn’t stop. \(reason)", bundle: bundle))
     }
 
     static func notRemoved(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.notRemoved", defaultValue: "It wasn’t removed. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.notRemoved", defaultValue: "It wasn’t removed. \(reason)", bundle: bundle))
     }
 
     static func notUpdated(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.notUpdated", defaultValue: "It didn’t update. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.notUpdated", defaultValue: "It didn’t update. \(reason)", bundle: bundle))
     }
 
     static func notChecked(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.notChecked", defaultValue: "It couldn’t check for updates. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.notChecked", defaultValue: "It couldn’t check for updates. \(reason)", bundle: bundle))
     }
 
     static func dailyNotChanged(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("problem.dailyNotChanged", defaultValue: "The daily check didn’t change. \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.dailyNotChanged", defaultValue: "The daily check didn’t change. \(reason)", bundle: bundle))
     }
 
     static func updateFailed(_ release: String) -> String {
-        String(localized: LocalizedStringResource("problem.updateFailed", defaultValue: "The update to \(release) didn’t finish. The log says why.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.updateFailed", defaultValue: "The update to \(release) didn’t finish. The log says why.",
+                bundle: bundle))
     }
 
     static func rolledBack(_ release: String, back: String) -> String {
-        String(localized: LocalizedStringResource("problem.rolledBack", defaultValue: "The update to \(release) didn’t finish, so it went back to \(back).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "problem.rolledBack",
+                defaultValue: "The update to \(release) didn’t finish, so it went back to \(back).", bundle: bundle))
     }
 
     static func stopMarfaMessageOpen(_ app: String) -> String {
-        String(localized: LocalizedStringResource("stopMarfa.messageOpen", defaultValue: "\(app) can’t reach your Marfa until it starts again.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "stopMarfa.messageOpen", defaultValue: "\(app) can’t reach your Marfa until it starts again.",
+                bundle: bundle))
     }
 
     static func removeMarfaMessageOpen(_ app: String) -> String {
-        String(localized: LocalizedStringResource("removeMarfa.messageOpen", defaultValue: "\(app) closes it first. Its folder, with everything your Marfa holds, stays until you delete it.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "removeMarfa.messageOpen",
+                defaultValue:
+                    "\(app) closes it first. Its folder, with everything your Marfa holds, stays until you delete it.",
+                bundle: bundle))
     }
 
     static func hostNamed(_ release: String) -> String {
-        String(localized: LocalizedStringResource("host.named", defaultValue: "Connector host \(release)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource("host.named", defaultValue: "Connector host \(release)", bundle: bundle))
     }
 
     static func hostLinkedTo(_ address: String) -> String {
-        String(localized: LocalizedStringResource("host.linkedTo", defaultValue: "Linked to \(address).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource("host.linkedTo", defaultValue: "Linked to \(address).", bundle: bundle))
     }
 
     static func hostCheckedToday(_ time: String) -> String {
-        String(localized: LocalizedStringResource("host.checkedToday", defaultValue: "Up to date, checked today at \(time).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "host.checkedToday", defaultValue: "Up to date, checked today at \(time).", bundle: bundle))
     }
 
     static func hostChecked(_ date: String) -> String {
-        String(localized: LocalizedStringResource("host.checked", defaultValue: "Up to date, checked \(date).", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "host.checked", defaultValue: "Up to date, checked \(date).", bundle: bundle))
     }
 
     static func hostStillListedElsewhere(_ address: String) -> String {
-        String(localized: LocalizedStringResource("host.stillListedElsewhere", defaultValue: "Removed from this Mac. \(address) still lists it.", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "host.stillListedElsewhere", defaultValue: "Removed from this Mac. \(address) still lists it.",
+                bundle: bundle))
     }
 
     static func hostLinkRefused(_ reason: String) -> String {
-        String(localized: LocalizedStringResource("host.linkRefused", defaultValue: "Your Marfa didn’t make a host for this Mac: \(reason)", bundle: bundle))
+        String(
+            localized: LocalizedStringResource(
+                "host.linkRefused", defaultValue: "Your Marfa didn’t make a host for this Mac: \(reason)",
+                bundle: bundle))
     }
 }
