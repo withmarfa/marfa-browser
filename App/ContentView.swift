@@ -19,8 +19,11 @@ struct ContentView: View {
             } else if let problem = root.problem {
                 UnopenedWindow(title: AppMain.appName) { UnopenedMessage(.noMarfa(reason: problem)) }
             } else {
-                UnopenedWindow(title: AppMain.appName) { UnopenedMessage(.notOpen { openSetup(knownAddress: nil) }) }
-                    .onAppear { openSetupOnce(knownAddress: nil) }
+                // The setup window says what to do while it is up, so this window says nothing then.
+                UnopenedWindow(title: AppMain.appName) {
+                    if !root.isSetupShown { UnopenedMessage(.notOpen { openSetup(knownAddress: nil) }) }
+                }
+                .onAppear { openSetupOnce(knownAddress: nil) }
             }
         }
         .background(BrowserWindowMarker(windows: root.browserWindows))
@@ -160,7 +163,9 @@ private struct ConnectionView: View {
         case .needsSignIn:
             // The sign-in ended, or was never made: the setup window asks for it again, with the address filled.
             UnopenedWindow(title: address) {
-                UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
+                if !root.isSetupShown {
+                    UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
+                }
             }
             .onAppear { if !root.isSetupShown { openSetup(SetupFlow.fieldText(for: connection.address)) } }
         case .open:
