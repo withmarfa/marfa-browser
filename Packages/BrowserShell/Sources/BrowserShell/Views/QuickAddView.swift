@@ -147,6 +147,7 @@ private struct QuickAddOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             if let quickAdd = model.quickAdd {
+                // Placed from the window's own top, not below the title bar's safe area, in either bar, as the palette is.
                 GeometryReader { window in
                     ZStack(alignment: .top) {
                         Color.clear
@@ -157,6 +158,7 @@ private struct QuickAddOverlay: ViewModifier {
                             .padding(.top, window.size.height * Self.topShare)
                     }
                 }
+                .ignoresSafeArea()
                 .transition(.opacity)
             }
         }
