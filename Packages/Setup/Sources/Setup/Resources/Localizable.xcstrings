@@ -408,6 +408,28 @@
         }
       }
     },
+    "host.mayBeListed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The install didn’t finish. Your Marfa may still list the connector host."
+          }
+        }
+      }
+    },
+    "host.mayBeListedElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The install didn’t finish. %@ may still list the connector host."
+          }
+        }
+      }
+    },
     "host.name" : {
       "extractionState" : "manual",
       "localizations" : {

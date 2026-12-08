@@ -97,9 +97,10 @@ public final class LocalPrograms {
     let hostArguments: [String]
     let records: UserDefaults?
     let personsHostIsLoaded: @Sendable () async -> Bool
-    @ObservationIgnored var hostRecordInMemory: StillListed?
+    @ObservationIgnored var hostRecordsInMemory: [StillListed] = []
     let pollInterval: Duration
     let updateLimit: Duration
+    let forgetLimitAtQuit: Duration
     let now: @Sendable () -> Date
     var jobs: [JobSlot: Job] = [:]
     @ObservationIgnored var marfaReads = 0
@@ -111,17 +112,18 @@ public final class LocalPrograms {
     ///   - installer: What installs Marfa, or `nil` when this build may not install it.
     ///   - host: What installs the connector host, or `nil` when this build may not install it.
     ///   - hostArguments: What the host's installer takes after its link, such as `--no-service`.
-    ///   - records: The app's settings, which keep the linked connector host this Mac last had until its Marfa forgets
-    ///     it; `nil` keeps it only while the app runs.
+    ///   - records: The app's settings, which keep each Marfa's linked connector host this Mac had until that Marfa
+    ///     forgets it; `nil` keeps them only while the app runs.
     ///   - personsHostIsLoaded: Whether the person's own connector host runs, which a build that may not touch it never
     ///     removes a host beside.
     ///   - pollInterval: How long to wait between reads of an update under way.
     ///   - updateLimit: How long an update may take before This Mac stops waiting for its outcome.
+    ///   - forgetLimitAtQuit: How long a quit that stops a host install waits for the Marfa to forget the host it made.
     public init(
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
         records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },
         pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
-        now: @escaping @Sendable () -> Date = { Date() }
+        forgetLimitAtQuit: Duration = .seconds(5), now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.installer = installer
         self.host = host
@@ -130,6 +132,7 @@ public final class LocalPrograms {
         self.personsHostIsLoaded = personsHostIsLoaded
         self.pollInterval = pollInterval
         self.updateLimit = updateLimit
+        self.forgetLimitAtQuit = forgetLimitAtQuit
         self.now = now
     }
 

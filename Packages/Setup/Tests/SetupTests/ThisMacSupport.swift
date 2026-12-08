@@ -209,6 +209,8 @@ final class FakeControl: MarfaControl {
         var startCount = 0
         /// While set, each read of the update status waits on it.
         var held: HeldCalls?
+        /// While set, each delete waits on it, as a Marfa that does not answer.
+        var deleteGate: HeldCalls?
     }
 
     let state = Mutex(State())
@@ -230,6 +232,9 @@ final class FakeControl: MarfaControl {
 
     /// A canceled task's call fails, as a real request does.
     func deleteConnectorHost(id: String) async throws(ControlFailure) {
+        if let gate = state.withLock({ $0.deleteGate }), !(await gate.pass()) {
+            throw ControlFailure(reason: "canceled")
+        }
         let failure = state.withLock { state -> ControlFailure? in
             state.deleted.append(id)
             if Task.isCancelled { return ControlFailure(reason: "canceled") }
@@ -316,12 +321,35 @@ let checkTime = Date(timeIntervalSince1970: 1_796_720_520)
 @MainActor
 func thisMac(
     marfa: FakeLocalMarfa? = FakeLocalMarfa(), host: FakeHost? = FakeHost(), arguments: [String] = [],
-    records: UserDefaults? = nil, personsHostIsLoaded: Bool = false
+    records: UserDefaults? = nil, personsHostIsLoaded: Bool = false, forgetLimitAtQuit: Duration = .seconds(5)
 ) -> LocalPrograms {
     LocalPrograms(
         installer: marfa, host: host, hostArguments: arguments, records: records,
         personsHostIsLoaded: { personsHostIsLoaded }, pollInterval: .milliseconds(1), updateLimit: .seconds(5),
-        now: { checkTime })
+        forgetLimitAtQuit: forgetLimitAtQuit, now: { checkTime })
+}
+
+/// Settings that count how often each key is written.
+final class CountingRecords: UserDefaults, @unchecked Sendable {
+    private let writes = Mutex<[String: Int]>([:])
+
+    convenience init() {
+        let name = "LocalProgramsTests.\(UUID().uuidString)"
+        self.init(suiteName: name)!
+        removePersistentDomain(forName: name)
+    }
+
+    func writes(of key: String) -> Int { writes.withLock { $0[key, default: 0] } }
+
+    override func set(_ value: Any?, forKey key: String) {
+        writes.withLock { $0[key, default: 0] += 1 }
+        super.set(value, forKey: key)
+    }
+
+    override func removeObject(forKey key: String) {
+        writes.withLock { $0[key, default: 0] += 1 }
+        super.removeObject(forKey: key)
+    }
 }
 
 /// Settings of their own for one test, as the app keeps them between runs.

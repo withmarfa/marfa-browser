@@ -49,6 +49,7 @@ enum RowAction: Hashable {
     case checkForUpdates
     case updateHost
     case retryUnlisting
+    case settleHost
 }
 
 /// A button at a row's end.
@@ -255,6 +256,14 @@ struct ThisMacRows {
             return ProgramRow(
                 name: name, line: RowLine(words: Words.hostStillListed.string), end: .working(Words.workRemoving.string)
             )
+        case .mayBeListed(let listed):
+            let canSettle = SameMarfa.matches(listed.origin, context.control?.address)
+            let words =
+                canSettle
+                ? Words.hostMayBeListed.string : Words.hostMayBeListedElsewhere(Self.shown(listed.origin ?? ""))
+            let buttons =
+                canSettle ? [RowButton(action: .settleHost, isMain: true, isEnabled: !programs.isWorkingOnHost)] : []
+            return ProgramRow(name: name, line: RowLine(words: words, needsYou: true), end: .buttons(buttons))
         }
     }
 

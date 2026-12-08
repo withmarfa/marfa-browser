@@ -138,6 +138,7 @@ enum Words: String, CaseIterable, Sendable {
     case hostNotRunning = "host.notRunning"
     case hostStillListed = "host.stillListed"
     case hostRemovedListingUnknown = "host.removedListingUnknown"
+    case hostMayBeListed = "host.mayBeListed"
     case hostPersonsHostRuns = "host.personsHostRuns"
     case hostDailyUpdates = "host.dailyUpdates"
     case hostDailyUpdatesDetail = "host.dailyUpdatesDetail"
@@ -163,6 +164,7 @@ extension Words {
         "host.checkedToday",
         "host.linkRefused",
         "host.linkedTo",
+        "host.mayBeListedElsewhere",
         "host.named",
         "host.stillListedElsewhere",
         "marfa.filesAt",
@@ -437,6 +439,13 @@ extension Words {
             localized: LocalizedStringResource(
                 "host.stillListedElsewhere", defaultValue: "Removed from this Mac. \(address) still lists it.",
                 bundle: bundle))
+    }
+
+    static func hostMayBeListedElsewhere(_ address: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "host.mayBeListedElsewhere",
+                defaultValue: "The install didn’t finish. \(address) may still list the connector host.", bundle: bundle))
     }
 
     static func hostLinkRefused(_ reason: String) -> String {

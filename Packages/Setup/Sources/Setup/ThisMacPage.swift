@@ -164,6 +164,9 @@ struct ThisMacContent: View {
         case .retryUnlisting:
             guard let control = context.control else { return }
             Task { await programs.retryUnlisting(on: control) }
+        case .settleHost:
+            guard let control = context.control else { return }
+            Task { await programs.settleHost(on: control) }
         }
     }
 }
@@ -223,7 +226,7 @@ private struct ProgramRowView: View {
         case .update, .updateHost: Words.actionUpdate.string
         case .showMarfaLog, .showHostLog: Words.actionShowLog.string
         case .install: Words.actionInstall.string
-        case .tryAgain, .retryUnlisting: Words.actionTryAgain.string
+        case .tryAgain, .retryUnlisting, .settleHost: Words.actionTryAgain.string
         case .checkForUpdates: Words.actionCheckForUpdates.string
         }
     }

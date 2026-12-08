@@ -5,6 +5,14 @@ import Testing
 
 @testable import Setup
 
+/// Makes the next host install fail, and the host's state unreadable.
+private func failInstallUnread(_ host: FakeHost) {
+    host.set {
+        $0.installFailure = InstallFailure(stage: .installing, kind: .refused, reason: "no service")
+        $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file")
+    }
+}
+
 /// The connector host's states, as frame Y10b draws them, and each way its work can fail.
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ConnectorHostTests {
     @Test func aHostNotInstalledOffersInstall() async {
@@ -345,6 +353,126 @@ import Testing
         await programs.retryUnlisting(on: control)
         #expect(control.state.withLock { $0.forgotten } == ["host-1"])
         #expect(programs.connectorHost == .notInstalled)
+    }
+
+    @Test func aFailedInstallWhoseHostCannotBeReadForgetsNothingAndSaysTheMarfaMayStillListIt() async throws {
+        let kept = records()
+        let host = FakeHost()
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: kept)
+        let page = context(control)
+        await programs.readThisMac(open: control)
+        failInstallUnread(host)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+
+        let listed = StillListed(id: "host-1", origin: "http://localhost:8613")
+        #expect(control.state.withLock { $0.deleted }.isEmpty, "A host this Mac could not read may be linked here.")
+        #expect(programs.connectorHost == .mayBeListed(listed))
+        let row = rows(programs, page).host
+        #expect(
+            row.line
+                == RowLine(words: "The install didn’t finish. Your Marfa may still list the connector host.", needsYou: true))
+        #expect(row.end == .buttons([RowButton(action: .settleHost, isMain: true)]))
+
+        host.set { $0.statusFailure = nil }
+        let next = thisMac(host: host, records: kept)
+        await next.readThisMac(open: control)
+        #expect(next.connectorHost == .stillListed(listed), "The record outlives the app.")
+    }
+
+    @Test func tryAgainAfterAnUnreadHostKeepsAHostLinkedHere() async throws {
+        let host = FakeHost()
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: records())
+        await programs.readThisMac(open: control)
+        failInstallUnread(host)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        host.set {
+            $0.statusFailure = nil
+            $0.status = try? hostStatus()
+        }
+        await programs.settleHost(on: control)
+        #expect(control.state.withLock { $0.deleted }.isEmpty)
+        #expect(programs.connectorHost == .installed(try hostStatus()))
+    }
+
+    @Test func tryAgainAfterAnUnreadHostHasTheMarfaForgetAHostNotHere() async throws {
+        let kept = records()
+        let host = FakeHost()
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: kept)
+        await programs.readThisMac(open: control)
+        failInstallUnread(host)
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        await programs.settleHost(on: control)
+        #expect(control.state.withLock { $0.deleted }.isEmpty, "A read that fails again still forgets nothing.")
+
+        host.set { $0.statusFailure = nil }
+        await programs.settleHost(on: control)
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        #expect(programs.connectorHost == .notInstalled)
+        let next = thisMac(host: host, records: kept)
+        await next.readThisMac(open: control)
+        #expect(next.connectorHost == .notInstalled)
+    }
+
+    @Test func aQuitStopsWaitingForAMarfaThatDoesNotAnswerAndKeepsTheHostListed() async throws {
+        let kept = records()
+        let host = FakeHost()
+        let installGate = HeldCalls()
+        host.set { $0.gate = installGate }
+        let control = FakeControl()
+        let deleteGate = HeldCalls()
+        control.set { $0.deleteGate = deleteGate }
+        let programs = thisMac(host: host, records: kept, forgetLimitAtQuit: .milliseconds(50))
+        await programs.readThisMac(open: control)
+        let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
+        await settle { installGate.waitingCount == 1 }
+
+        let started = ContinuousClock.now
+        await programs.stopWork()
+        #expect(ContinuousClock.now - started < .seconds(3), "The quit waited on the Marfa.")
+        await install.value
+        #expect(deleteGate.waitingCount == 1)
+        #expect(control.state.withLock { $0.forgotten }.isEmpty)
+
+        let next = thisMac(host: host, records: kept)
+        await next.readThisMac(open: control)
+        #expect(next.connectorHost == .stillListed(StillListed(id: "host-1", origin: "http://localhost:8613")))
+        deleteGate.open()
+    }
+
+    @Test func installingAHostAfterOneStillListedElsewhereKeepsThatListing() async throws {
+        let kept = records()
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus(origin: "https://work.marfa.so", id: "host-9") }
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: kept)
+        await programs.readThisMac(open: control)
+        await programs.removeHost(on: control)
+        let elsewhere = StillListed(id: "host-9", origin: "https://work.marfa.so")
+        #expect(programs.connectorHost == .stillListed(elsewhere))
+
+        host.set { $0.installs = try? hostStatus() }
+        await programs.installHost(on: control, named: "Mira’s Mac")
+        #expect(programs.connectorHost == .installed(try hostStatus()))
+        await programs.removeHost(on: control)
+        #expect(control.state.withLock { $0.forgotten } == ["host-1"])
+        #expect(programs.connectorHost == .stillListed(elsewhere), "The other Marfa still lists its host.")
+
+        let next = thisMac(host: host, records: kept)
+        await next.readThisMac(open: control)
+        #expect(next.connectorHost == .stillListed(elsewhere))
+    }
+
+    @Test func readingALinkedHostWritesItsRecordOnlyWhenItChanges() async throws {
+        let kept = CountingRecords()
+        let host = FakeHost()
+        host.set { $0.status = try? hostStatus() }
+        let control = FakeControl()
+        let programs = thisMac(host: host, records: kept)
+        for _ in 0..<3 { await programs.readThisMac(open: control) }
+        #expect(kept.writes(of: LocalPrograms.hostRecordsKey) == 1)
     }
 
     @Test func aHostStillListedIsShownAgainAfterTheAppQuitsUntilItsMarfaForgetsIt() async throws {
