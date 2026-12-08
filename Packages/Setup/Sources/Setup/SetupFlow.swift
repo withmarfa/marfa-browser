@@ -1,0 +1,411 @@
+import AuthenticationServices
+import Foundation
+import Marfa
+import MarfaInstall
+import Observation
+import SwiftUI
+
+/// The setup window's steps: signing in, setting up a Marfa on this Mac, and claiming one that runs elsewhere.
+///
+/// The app holds one for its one setup window, so a step under way, such as an install or a visit to the browser, is
+/// still there when the window opens again.
+@MainActor
+@Observable
+public final class SetupFlow {
+    /// A step of the window.
+    public enum Step: Sendable, Hashable {
+        /// The address, for a Marfa that has an owner or one to claim (S5, S6, S8, S9).
+        case signIn
+        /// Waiting for the owner to allow the app in the browser (S7).
+        case allow
+        /// Where the new Marfa runs (S10).
+        case setUp
+        /// What installing on this Mac does (S11, S11b).
+        case thisMac
+        /// Installing on this Mac (S12).
+        case installing
+        /// The install did not finish (S13).
+        case notInstalled(InstallFailure)
+        /// Waiting for the owner to be chosen on Marfa's page in the browser (S14).
+        case chooseOwner
+        /// The Marfa on this Mac is set up and open (S15).
+        case ready(InstallReport)
+        /// The address of a Marfa on another computer, to claim (S16, S17).
+        case claim
+    }
+
+    /// Why the address step did not go on, said under the field.
+    public struct Refusal: Sendable, Hashable {
+        public let words: String
+        /// Whether the person must change something before trying again; drawn in red, with the field's edge.
+        public let needsChange: Bool
+    }
+
+    /// Why this Mac cannot have Marfa installed now (S11b).
+    public enum InstallBlock: Sendable, Hashable {
+        /// The app is in neither Applications folder.
+        case notInApplications
+        /// This build may install only into a test folder, and none is named.
+        case notThisBuild
+    }
+
+    /// Where a visit to the browser started, which decides where the window goes when it ends.
+    enum Origin: Sendable, Hashable {
+        case signIn
+        case claim
+        case thisMac
+    }
+
+    public private(set) var step = Step.signIn
+    /// The address field's text.
+    public var address = "" {
+        didSet { if address != oldValue { refusal = nil } }
+    }
+    public private(set) var refusal: Refusal?
+    /// Whether the typed address is being read, so the field cannot change.
+    public private(set) var isChecking = false
+    /// The address of a Marfa this Mac opened before and whose sign-in ended, while the window offers it again.
+    public private(set) var knownAddress: String?
+    /// Set once the Marfa is open and the person is done here, so the window closes and the browser opens.
+    public private(set) var isFinished = false
+    /// The Marfa the browser shows the page of, while the window waits on it.
+    public private(set) var visitedHost: String?
+    /// Whether the window waits on the browser.
+    public var isWaiting: Bool { browserTask != nil }
+
+    /// The programs installed on this Mac, which every window shares.
+    public let programs: LocalPrograms
+    /// The app's name, as the window's words say it.
+    public let appName: String
+
+    private let services: SetupServices
+    private var origin = Origin.signIn
+    private var browserTask: Task<Void, Never>?
+    private var attempt = 0
+    private var request: SignInRequest?
+    private var installed: InstallReport?
+
+    public init(programs: LocalPrograms, services: SetupServices, appName: String) {
+        self.programs = programs
+        self.services = services
+        self.appName = appName
+    }
+
+    // MARK: Opening the window
+
+    /// Starts at the address, empty, or filled with a Marfa whose sign-in ended.
+    ///
+    /// A visit to the browser or an install under way goes on, and the window shows it.
+    public func start(knownAddress: String? = nil) {
+        guard !isWaiting, !programs.isInstalling, !isChecking else { return }
+        self.knownAddress = knownAddress
+        address = knownAddress ?? ""
+        refusal = nil
+        installed = nil
+        isFinished = false
+        step = .signIn
+    }
+
+    /// Once the window has closed for a finished setup, the Marfa's window comes forward and the next setup starts
+    /// afresh.
+    public func finishShown() {
+        isFinished = false
+        start()
+        services.showMarfa()
+    }
+
+    /// Ends a wait on the browser as Cancel does, once the window has closed; an install goes on.
+    public func windowClosed() {
+        if isWaiting { cancelVisit() }
+    }
+
+    // MARK: Moving between steps
+
+    /// Set One Up, under the address (S5 to S10).
+    public func setUpOne() { move(to: .setUp) }
+
+    /// Sign In, under the choices of where Marfa runs (S10 to S5).
+    public func signInInstead() { move(to: .signIn) }
+
+    /// On this Mac (S10 to S11).
+    public func chooseThisMac() { move(to: .thisMac) }
+
+    /// On another computer (S10 to S16).
+    public func chooseAnotherComputer() { move(to: .claim) }
+
+    /// Back, from S11, S13 or S16.
+    public func back() {
+        switch step {
+        case .thisMac, .claim: move(to: .setUp)
+        case .notInstalled: move(to: .thisMac)
+        default: break
+        }
+    }
+
+    /// Use a Different Marfa…: closes the Marfa whose sign-in ended, saving its text first, and asks for an address.
+    public func useDifferentMarfa() async {
+        if let problem = await services.closeMarfa() {
+            refusal = Refusal(words: problem, needsChange: false)
+            return
+        }
+        knownAddress = nil
+        address = ""
+        move(to: .signIn)
+    }
+
+    private func move(to next: Step) {
+        guard !isChecking, !isWaiting else { return }
+        refusal = nil
+        step = next
+    }
+
+    // MARK: The address
+
+    /// Continue (S5) or Continue in Browser (S16): reads what answers at the address, then opens the browser or says
+    /// why not.
+    public func continueWithAddress(using browser: @escaping SignInBrowser) async {
+        guard step == .signIn || step == .claim, !isChecking,
+            !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return }
+        let from = step
+        refusal = nil
+        isChecking = true
+        let answer = await services.check(address)
+        isChecking = false
+        guard step == from else { return }
+        let origin: Origin = from == .claim ? .claim : .signIn
+        switch answer {
+        case .notAnAddress(let reason):
+            refusal = Refusal(words: reason, needsChange: true)
+        case .checked(let url, let check):
+            switch check {
+            case .signIn: visit(.signIn(address: url), from: origin, waitingAt: .allow, using: browser)
+            case .claim: visit(.signIn(address: url), from: origin, waitingAt: .chooseOwner, using: browser)
+            case .claimNeedsAddress: refusal = Refusal(words: Words.refusalNoAddressYet.string, needsChange: true)
+            case .otherAddress(let other, _):
+                refusal = Refusal(words: Words.refusalOtherAddress(Self.shown(other)), needsChange: true)
+            case .tooOld(let served, let oldest):
+                refusal = Refusal(words: Words.refusalTooOld(served, oldest: oldest), needsChange: true)
+            case .tooNew: refusal = Refusal(words: Words.refusalTooNew(appName), needsChange: false)
+            case .ownerUnknown: refusal = Refusal(words: Words.refusalOwnerUnknown.string, needsChange: false)
+            case .notMarfa: refusal = Refusal(words: Words.refusalNoMarfa(appName), needsChange: true)
+            case .unreachable(let unreachable):
+                switch unreachable.reason {
+                case .notFound: refusal = Refusal(words: Words.refusalNoMarfa(appName), needsChange: true)
+                case .canceled: break
+                default: refusal = Refusal(words: Words.refusalCantReach.string, needsChange: false)
+                }
+            }
+        }
+    }
+
+    // MARK: Installing on this Mac
+
+    /// Why Install cannot go ahead, or `nil` when it can.
+    public var installBlock: InstallBlock? {
+        if programs.configuration == nil { return .notThisBuild }
+        return services.isInApplications() ? nil : .notInApplications
+    }
+
+    /// Install (S11) or Try Again (S13): installs Marfa, then opens its setup link in the browser.
+    public func install(using browser: @escaping SignInBrowser) async {
+        switch step {
+        case .thisMac, .notInstalled: break
+        default: return
+        }
+        guard installBlock == nil else { return }
+        refusal = nil
+        step = .installing
+        let result = await programs.installMarfa()
+        guard step == .installing else { return }
+        switch result {
+        case .success(let report):
+            installed = report
+            if let link = report.setupURL {
+                visit(
+                    .setupLink(address: report.address, link: link), from: .thisMac, waitingAt: .chooseOwner,
+                    using: browser)
+            } else {
+                visit(.signIn(address: report.address), from: .thisMac, waitingAt: .allow, using: browser)
+            }
+        case .failure(let failure) where failure.kind == .canceled:
+            step = .thisMac
+        case .failure(let failure):
+            step = .notInstalled(failure)
+        }
+    }
+
+    /// Cancel (S12): stops the install and every program it started.
+    public func cancelInstall() {
+        programs.cancelInstall()
+    }
+
+    // MARK: The browser
+
+    /// Open Page Again (S7, S14): ends the visit under way and opens the page again; for a Marfa on this Mac, with a
+    /// new setup link, since a link works once.
+    public func openPageAgain(using browser: @escaping SignInBrowser) async {
+        guard let request, step == .allow || step == .chooseOwner else { return }
+        let (origin, waitStep) = (origin, step)
+        attempt += 1
+        let earlier = browserTask
+        earlier?.cancel()
+        await earlier?.value
+        guard case .setupLink(let address, _) = request else {
+            visit(request, from: origin, waitingAt: waitStep, using: browser)
+            return
+        }
+        do throws(InstallFailure) {
+            if let link = try await programs.freshSetupLink() {
+                visit(.setupLink(address: address, link: link), from: origin, waitingAt: .chooseOwner, using: browser)
+            } else {
+                visit(.signIn(address: address), from: origin, waitingAt: .allow, using: browser)
+            }
+        } catch {
+            browserTask = nil
+            returnToAddress(of: request, saying: Refusal(words: error.summary, needsChange: false))
+        }
+    }
+
+    /// Cancel (S7, S14), or the window closing while it waits: ends the visit and goes back to where it started.
+    public func cancelVisit() {
+        attempt += 1
+        browserTask?.cancel()
+        browserTask = nil
+        visitedHost = nil
+        switch origin {
+        case .signIn: step = .signIn
+        case .claim: step = .claim
+        case .thisMac: step = .thisMac
+        }
+    }
+
+    /// The browser the window signs in through: the app's sign-in, in the window's web authentication session.
+    public func browser(_ session: WebAuthenticationSession) -> SignInBrowser {
+        let signIn = services.signIn
+        return { request in await signIn(request, session) }
+    }
+
+    /// Whether the window asks before it closes: while Marfa installs, unless the app is quitting and asks itself.
+    public var asksBeforeClosing: Bool {
+        step == .installing && !services.isQuitting()
+    }
+
+    /// Whether the page the window waits on asks for the setup code first: a claim of a Marfa that runs elsewhere.
+    public var asksForSetupCode: Bool {
+        guard step == .chooseOwner, case .signIn? = request else { return false }
+        return true
+    }
+
+    /// Done (S15).
+    public func done() {
+        isFinished = true
+    }
+
+    /// The Backups page, from S15.
+    public func turnOnBackups() {
+        services.openBackups()
+    }
+
+    /// Opens `request` in the browser and waits at `waitStep`: ``Step/allow`` for a Marfa with an owner, and
+    /// ``Step/chooseOwner`` for one the visit claims.
+    private func visit(
+        _ request: SignInRequest, from origin: Origin, waitingAt waitStep: Step,
+        using browser: @escaping SignInBrowser
+    ) {
+        attempt += 1
+        let attempt = attempt
+        self.request = request
+        self.origin = origin
+        visitedHost = Self.shown(request.address)
+        refusal = nil
+        step = waitStep
+        browserTask = Task { [weak self] in
+            let outcome = await browser(request)
+            self?.settle(outcome, attempt: attempt)
+        }
+    }
+
+    private func settle(_ outcome: SignInOutcome, attempt: Int) {
+        guard attempt == self.attempt, let request else { return }
+        browserTask = nil
+        switch outcome {
+        case .opened:
+            visitedHost = nil
+            if origin == .thisMac, let installed {
+                step = .ready(installed)
+            } else {
+                isFinished = true
+            }
+        case .canceled where origin == .thisMac:
+            // Open Page Again takes the person back to the page they closed.
+            break
+        case .canceled:
+            visitedHost = nil
+            step = origin == .claim ? .claim : .signIn
+        case .denied:
+            returnToAddress(of: request, saying: Refusal(words: Words.refusalNotAllowed(appName), needsChange: false))
+        case .failed(let reason):
+            returnToAddress(of: request, saying: Refusal(words: reason, needsChange: false))
+        }
+    }
+
+    /// Back at an address step, filled with the Marfa the visit was for, saying why.
+    private func returnToAddress(of request: SignInRequest, saying refusal: Refusal) {
+        visitedHost = nil
+        if origin == .thisMac {
+            address = request.address.absoluteString
+            step = .signIn
+        } else {
+            step = origin == .claim ? .claim : .signIn
+        }
+        self.refusal = refusal
+    }
+
+    #if DEBUG
+    // Puts the window at a step as it stands mid-flow, for previews and the render tests.
+    func show(
+        _ step: Step, address: String = "", refusal: Refusal? = nil, isChecking: Bool = false,
+        visitedHost: String? = nil, knownAddress: String? = nil, request: SignInRequest? = nil
+    ) {
+        self.address = address
+        self.step = step
+        self.refusal = refusal
+        self.isChecking = isChecking
+        self.visitedHost = visitedHost
+        self.knownAddress = knownAddress
+        self.request = request
+    }
+    #endif
+
+    // MARK: Words
+
+    /// An address as the window says it: its host, and its port when it has one.
+    static func shown(_ url: URL) -> String {
+        let host = url.host(percentEncoded: false) ?? url.absoluteString
+        return url.port.map { "\(host):\($0)" } ?? host
+    }
+
+    /// A Marfa's address as the address field shows it: its host alone for plain `https`, and the whole address
+    /// otherwise, so it reads back to the same Marfa.
+    public static func fieldText(for url: URL) -> String {
+        guard url.scheme == "https", url.port == nil, let host = url.host(percentEncoded: false) else {
+            return url.absoluteString
+        }
+        return host
+    }
+
+    /// Where the Marfa installed on this Mac answers, as S15 says it.
+    public static func shownAddress(of report: InstallReport) -> String { shown(report.address) }
+
+    /// The file S15's Keep a Copy of marfa.env shows in the Finder.
+    public static func settingsFile(of report: InstallReport) -> URL {
+        URL(filePath: report.dir, directoryHint: .isDirectory).appending(
+            path: "marfa.env", directoryHint: .notDirectory)
+    }
+
+    /// Whether S15 offers to turn on backups.
+    public static func needsBackups(_ report: InstallReport) -> Bool {
+        report.backups?.status != "ok"
+    }
+}
