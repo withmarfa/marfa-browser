@@ -48,8 +48,9 @@ a dependency between two feature packages. When a package needs something from a
   read one at a time for a saved view and the Bin, which it reads from the server.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
-  item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and
-  panel make. `MarfaShellBackend` implements it.
+  item actions, deletes, making items (`ItemMaking`: one queued create with an ID made on this Mac) and adding files,
+  search, files, card thumbnails, counts by type, and the reads an item's page and panel make.
+  `MarfaShellBackend` implements it.
 - `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is
   quitting, which any field that asks before its window closes reads. `letGo` saves a field whose view went and hands
   what it cannot keep to `tellNotKept`.
@@ -276,7 +277,7 @@ Writing section of Apple's Human Interface Guidelines.
 
 - **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
   `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one
-  duration, curve and distance for a part that comes and goes). Write no color and no number on a screen that a token covers. The accent is
+  duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day). Write no color and no number on a screen that a token covers. The accent is
   the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
@@ -293,7 +294,8 @@ Writing section of Apple's Human Interface Guidelines.
   and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
   `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, `CardMosaic` (a collection's card preview), the
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
-  `ActionsPanel`) and `ShortcutText`, a command's keys as the Mac writes them.
+  `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow` and `ShortcutText`, a command's
+  keys as the Mac writes them.
   Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
   system's control wherever
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and

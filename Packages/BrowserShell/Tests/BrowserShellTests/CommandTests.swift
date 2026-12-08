@@ -35,6 +35,31 @@ struct CommandTests {
         #expect(bindings.shortcut(for: .putBack, listHasFocus: true) == BrowserCommand.putBack.defaultShortcut)
     }
 
+    @Test func whileQuickAddShowsAShortcutOnAKeyItAnswersIsLeftOff() {
+        let commandReturn = CommandShortcut("\r")
+        let bindings = ShortcutBindings(overrides: [
+            BrowserCommand.archive.id: commandReturn,
+            BrowserCommand.goBin.id: CommandShortcut("\t", [.option]),
+        ])
+        #expect(bindings.shortcut(for: .archive, listHasFocus: false) == commandReturn)
+        #expect(bindings.shortcut(for: .archive, listHasFocus: false, quickAddShows: true) == nil)
+        #expect(bindings.shortcut(for: .goBin, listHasFocus: false, quickAddShows: true) == nil)
+        #expect(
+            bindings.shortcut(for: .quickAdd, listHasFocus: false, quickAddShows: true)
+                == BrowserCommand.quickAdd.defaultShortcut)
+        #expect(
+            bindings.shortcut(for: .goHome, listHasFocus: false, quickAddShows: true)
+                == BrowserCommand.goHome.defaultShortcut)
+    }
+
+    @Test func quickAddAndAddFilesAreInTheFileMenuOnTheirOwnKeys() {
+        #expect(BrowserCommand.quickAdd.menu == .file)
+        #expect(BrowserCommand.quickAdd.defaultShortcut == CommandShortcut("n", [.command, .shift]))
+        #expect(BrowserCommand.addFiles.menu == .file)
+        #expect(BrowserCommand.addFiles.defaultShortcut == CommandShortcut("o"))
+        #expect(BrowserCommand.addFiles.title == "Add Files…")
+    }
+
     @Test func aShortcutThatDeletesNothingIsLiveWhereverTheFocusIs() {
         let bindings = ShortcutBindings()
         #expect(bindings.shortcut(for: .archive, listHasFocus: false) == BrowserCommand.archive.defaultShortcut)
@@ -57,7 +82,10 @@ struct CommandTests {
         #expect(BrowserCommand.moveToFeed.defaultShortcut == CommandShortcut("f", [.command, .option, .shift]))
         #expect(BrowserCommand.copyLink.defaultShortcut == CommandShortcut("c", [.command, .option, .shift]))
         #expect(BrowserCommand.openItem.defaultShortcut == CommandShortcut("\u{F701}"))
-        #expect(!catalog.commands.contains { $0.defaultShortcut == CommandShortcut("o") })
+        #expect(
+            catalog.commands.filter { $0.defaultShortcut == CommandShortcut("o") }.map(\.id) == [
+                BrowserCommand.addFiles.id
+            ])
     }
 
     @Test func openOnCommandDownIsLiveOnlyWhileTheListHasFocus() {

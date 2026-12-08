@@ -1450,6 +1450,28 @@
           }
         }
       }
+    },
+    "making.collectionGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A collection it was to join is no longer in your Marfa."
+          }
+        }
+      }
+    },
+    "making.notCreatable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items of this type can’t be made in Marfa Browser."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

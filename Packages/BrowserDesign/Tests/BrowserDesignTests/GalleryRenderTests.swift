@@ -39,6 +39,8 @@ import Testing
             ("PageContainer", AnyView(PageContainerGallery())), ("ItemHeading", AnyView(ItemHeadingGallery())),
             ("Bar", AnyView(BarGallery())), ("Palette", AnyView(PaletteGallery())),
             ("ActionsPanel", AnyView(ActionsPanelGallery())),
+            ("QuickAdd", AnyView(QuickAddGallery())), ("AddFilesDialog", AnyView(AddFilesDialogGallery())),
+            ("NewItemPlace", AnyView(NewItemPlaceGallery())),
             ("CardMosaic", AnyView(CardMosaicGallery())),
         ]
         for (part, gallery) in galleries {

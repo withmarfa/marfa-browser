@@ -60,6 +60,9 @@ public struct ShellCommands: Commands {
     public var body: some Commands {
         CommandGroup(replacing: .newItem) {
             item(.newItem)
+            item(.quickAdd)
+            item(.addFiles)
+            Divider()
             item(.openItem)
             item(.openInNewWindow)
             item(.quickLook)
@@ -119,7 +122,9 @@ public struct ShellCommands: Commands {
             if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
             shell?.perform(known)
         }
-        .keyboardShortcut(known, bindings: bindings, listHasFocus: listHasFocus == true)
+        .keyboardShortcut(
+            known, bindings: bindings, listHasFocus: listHasFocus == true, quickAddShows: shell?.quickAdd != nil
+        )
         .disabled(shell.map { !$0.isEnabled(known) } ?? true)
     }
 

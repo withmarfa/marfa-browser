@@ -19,6 +19,8 @@ protocol ServerItems {
     func binVersions(of ids: [String]) async throws -> [String: Int64]
     /// How many items the server holds that `filters` select, for each type they have, in one request.
     func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup]
+    /// The items the server holds with each file's bytes, in the order of `files`.
+    func itemsHoldingBytes(of files: [URL]) async throws -> [FileMatch]
     /// How many days the server keeps an item in the Bin, from its `trash_retention_days` setting.
     func trashRetentionDays() async throws -> Int
 }
@@ -66,6 +68,11 @@ struct CopyServerItems: ServerItems {
     func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup] {
         guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
         return try await server.itemStats(by: .type, filters: filters)
+    }
+
+    func itemsHoldingBytes(of files: [URL]) async throws -> [FileMatch] {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        return try await server.itemsHoldingBytes(of: files)
     }
 
     func trashRetentionDays() async throws -> Int {
@@ -527,24 +534,6 @@ public final class MarfaShellBackend: ShellBackend {
 
     private static var purgeChangedReason: String {
         Words.deletePurgeChanged.string
-    }
-
-    public func createItem(type: String, tier: Tier, title: String?) async throws -> String {
-        var properties: JSONObject = [:]
-        if let title {
-            let field = (try? await copy.catalog.itemType(type))?.titleField ?? "title"
-            properties[field] = .string(title)
-        }
-        let draft = Draft(type: type, properties: properties, tier: tier)
-        let write = try await keeper.write { try await $0.items.create(draft) }
-        guard let id = write.itemId else { throw ItemMissing() }
-        return id
-    }
-
-    public func addFile(_ file: URL) async throws -> String {
-        let added = try await keeper.write { try await $0.items.addFile(file) }
-        guard let id = added.item.itemId else { throw ItemMissing() }
-        return id
     }
 
     // MARK: ItemSearch

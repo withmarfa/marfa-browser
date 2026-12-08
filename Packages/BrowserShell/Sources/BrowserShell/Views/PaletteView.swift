@@ -31,7 +31,7 @@ private struct PaletteHost: ViewModifier {
                 }
             }
             .animation(
-                model.palette.changeFades ? PaletteMotion.animation(reduceMotion: reduceMotion) : nil,
+                model.palette.changeFades ? Motion.fade(reduceMotion: reduceMotion) : nil,
                 value: model.palette.isShown
             )
             .onChange(of: model.navigation.paletteRequest) { takeRequest() }

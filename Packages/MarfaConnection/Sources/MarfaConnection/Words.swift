@@ -71,6 +71,10 @@ enum Words: String, CaseIterable, Sendable {
     case organiseRenamedElsewhere = "organise.renamedElsewhere"
     case organiseTypeUnknown = "organise.typeUnknown"
 
+    // MARK: making
+    case makingCollectionGone = "making.collectionGone"
+    case makingNotCreatable = "making.notCreatable"
+
     // MARK: permission
     case permissionAuditRead = "permission.auditRead"
     case permissionBackupsManage = "permission.backupsManage"

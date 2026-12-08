@@ -278,6 +278,24 @@ public enum PartSize {
     public static let actionsGap: CGFloat = Spacing.step8
     /// The most actions the panel shows before its list scrolls above the field.
     public static let actionsRows = 10
+    /// Quick Add, as wide as the card draws it when it has the room.
+    public static let quickAdd: CGFloat = 680
+    /// The column of a key row's key and its word in Quick Add.
+    public static let quickAddKeyLabel: CGFloat = 92
+    /// A row of what a key offers in Quick Add.
+    public static let quickAddKeyRow: CGFloat = 30
+    /// An offer in a Quick Add key row, at most, cut with an ellipsis beyond it.
+    public static let quickAddOffer: CGFloat = 200
+    /// A chip's value in Quick Add, at most, cut with an ellipsis beyond it.
+    public static let quickAddChipValue: CGFloat = 280
+    /// The name of a property a new item's type requires, before its control.
+    public static let requiredFieldLabel: CGFloat = 100
+    /// The adding files dialog.
+    public static let addFilesDialog: CGFloat = 520
+    /// The accent edge the adding files dialog shows inside its own while files are dragged over it.
+    public static let addFilesDropEdge: CGFloat = 4
+    /// The files the adding files dialog lists before its list scrolls.
+    public static let addFilesRows = 6
 }
 
 /// The widths of a page's column, not counting its side margins.

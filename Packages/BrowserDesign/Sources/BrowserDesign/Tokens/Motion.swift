@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The one motion of the window: how a floating part, a bar or a row comes and goes.
+/// The motion of the window: how a floating part, a bar or a row comes and goes.
 ///
 /// A part rises or slides 8 points and fades in, over 0.2 seconds on one curve, and leaves the same way, while the
-/// layout around it moves on the same curve. With Reduce Motion on, the part and the layout change at once. Hover,
-/// selection and tab changes have no motion.
+/// layout around it moves on the same curve. A part used all day, such as the palette or Quick Add, only fades, over
+/// 0.12 seconds. With Reduce Motion on, the part and the layout change at once. Hover, selection and tab changes have
+/// no motion.
 public enum Motion {
     /// How long a part takes to come or go.
     public static let duration: TimeInterval = 0.2
@@ -16,6 +17,14 @@ public enum Motion {
     /// The curve for a change, or none with Reduce Motion on, so the layout changes at once.
     public static func animation(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : animation
+    }
+
+    /// How long a part used all day, such as the palette or Quick Add, takes to fade in or out, with no movement.
+    public static let fadeDuration: TimeInterval = 0.12
+
+    /// The fade of a part used all day, or none with Reduce Motion on, so it comes and goes at once.
+    public static func fade(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: fadeDuration)
     }
 
     /// Where a part is drawn while it is away: `distance` toward the edge it comes from.

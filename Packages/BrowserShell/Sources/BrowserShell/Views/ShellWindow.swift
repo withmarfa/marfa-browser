@@ -22,6 +22,8 @@ struct ShellWindow: View {
         .motion(value: model.notice)
         .windowChrome(model: model, title: WindowTitle.text(for: model))
         .palette(model: model)
+        .quickAdd(model: model)
+        .addFiles(model: model)
         .onChange(of: model.place) { model.rememberPlace() }
         .focusedSceneValue(\.shell, model)
         // Escape dismisses a sheet through its binding without running Cancel, so these bindings cancel the sheet.
@@ -44,9 +46,10 @@ struct ShellWindow: View {
         // A quit ends the question as Cancel does, rather than being refused without a word.
         .dialogPreventsAppTermination(false)
         .quickLookPreview(Bindable(model).previewURL)
+        // A drop while files are being added is refused, so it is never taken and then lost.
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
-            guard !files.isEmpty else { return false }
+            guard !files.isEmpty, model.takesDroppedFiles else { return false }
             Task { await model.addFiles(files) }
             return true
         }

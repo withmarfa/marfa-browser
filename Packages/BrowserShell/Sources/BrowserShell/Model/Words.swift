@@ -12,7 +12,6 @@ enum Words {
     static var feed: String { String(localized: "Feed", bundle: .module) }
     static var bin: String { String(localized: "Bin", bundle: .module) }
     static var tags: String { String(localized: "Tags", bundle: .module) }
-    static var otherTypes: String { String(localized: "Other", bundle: .module) }
     static var places: String { String(localized: "Places", bundle: .module) }
     static var items: String { String(localized: "Items", bundle: .module) }
     static var item: String { String(localized: "Item", bundle: .module) }
@@ -511,7 +510,6 @@ enum Words {
     static var couldNotShowFile: String { String(localized: "The file could not be shown.", bundle: .module) }
     static var noLink: String { String(localized: "This item has no link yet.", bundle: .module) }
     static var linkCopied: String { String(localized: "Link copied.", bundle: .module) }
-    static var couldNotMake: String { String(localized: "The item could not be made.", bundle: .module) }
 
     static func filesAdded(_ count: Int) -> String {
         count == 1

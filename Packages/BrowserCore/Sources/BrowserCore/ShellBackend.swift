@@ -317,10 +317,6 @@ public protocol ItemActions: AnyObject, Sendable {
     /// Deletes for good the items `plan` names, each only at its version, and nothing else. Only the server can do it,
     /// and nothing undoes it.
     func purge(_ plan: PurgePlan) async -> BatchResult
-    /// Makes a new item of `type`, named `title` when one is given, and returns its ID.
-    func createItem(type: String, tier: Tier, title: String?) async throws -> String
-    /// Adds a file as a new item and returns its ID.
-    func addFile(_ file: URL) async throws -> String
 }
 
 /// Finds items by the words they hold.
@@ -354,5 +350,5 @@ public protocol ItemCounting: AnyObject, Sendable {
 ///
 /// The shell draws from it, the data layer implements it, and the app connects the two when it composes the window.
 public typealias ShellBackend =
-    ItemCatalog & ItemActions & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading & ItemPreviewing
+    ItemCatalog & ItemActions & ItemMaking & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading & ItemPreviewing
     & ItemCounting & ItemPropertyEditing & BinSettings

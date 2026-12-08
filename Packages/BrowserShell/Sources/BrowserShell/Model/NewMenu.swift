@@ -1,9 +1,13 @@
 import BrowserCore
+import Foundation
 
-/// The types the New menu offers: the ones the person makes most, then the rest.
-struct NewMenuTypes: Equatable {
-    /// The most types the menu lists before its Other submenu.
-    static let mostListed = 8
+/// What the New menu offers: a new item of the type shown, the types made most recently, then every type.
+///
+/// Add Files and Add Web Address sit between Recent and All Types; they are commands, not types, so the menu's view
+/// adds them.
+struct NewMenu: Equatable {
+    /// The most types Recent lists.
+    static let recentShown = 4
 
     struct Entry: Equatable, Identifiable {
         var id: String
@@ -11,36 +15,35 @@ struct NewMenuTypes: Equatable {
         var name: String
     }
 
-    /// The types listed in the menu itself: those with most items first, then those with none, in the catalog's order.
-    var listed: [Entry]
-    /// The types in the Other submenu, in the catalog's order.
-    var other: [Entry]
+    /// The type New Item (⌘N) makes.
+    var first: Entry?
+    /// The types made most recently that can still be made, newest first, without the first.
+    var recent: [Entry]
+    /// Every type that can be made, by name, for All Types.
+    var all: [Entry]
 
-    /// Splits the types the person may make.
-    ///
     /// - Parameters:
     ///   - types: The catalog.
-    ///   - counts: How many items each type has, or `nil` while the Marfa cannot count, when the catalog's order stands.
-    init(types: [TypeEntry], counts: [String: Int]?) {
+    ///   - shown: The type New Item makes: the type shown, or a note.
+    ///   - recent: The types made most recently in this Marfa, newest first.
+    init(types: [TypeEntry], shown: String, recent: [String]) {
         var seen = Set<String>()
         let creatable = types.filter { $0.creatable && seen.insert($0.id).inserted }
         let names = Self.names(of: creatable)
-        let entries = creatable.map { Entry(id: $0.id, name: names[$0.id] ?? $0.label) }
-        let used = counts.map { counts in
-            entries.enumerated()
-                .filter { (counts[$0.element.id] ?? 0) > 0 }
-                .sorted {
-                    let (a, b) = (counts[$0.element.id] ?? 0, counts[$1.element.id] ?? 0)
-                    return a != b ? a > b : $0.offset < $1.offset
-                }
-                .map(\.element)
+        let entries = Dictionary(
+            creatable.map { ($0.id, Entry(id: $0.id, name: names[$0.id] ?? $0.label)) }, uniquingKeysWith: { a, _ in a }
+        )
+        first = entries[shown]
+        var listed: [Entry] = []
+        for id in recent where id != shown && !listed.contains(where: { $0.id == id }) {
+            if let entry = entries[id] { listed.append(entry) }
+            if listed.count == Self.recentShown { break }
         }
-        // A type nobody has made yet follows the ones made, so a Marfa with few items still lists eight.
-        let ordered =
-            used.map { used in used + entries.filter { entry in !used.contains { $0.id == entry.id } } } ?? entries
-        listed = Array(ordered.prefix(Self.mostListed))
-        let shown = Set(listed.map(\.id))
-        other = entries.filter { !shown.contains($0.id) }
+        self.recent = listed
+        all = entries.values.sorted {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
     }
 
     /// What a type Marfa ships is called after its label when a plugin's type has the same label.

@@ -487,8 +487,10 @@ final class RenderBackend: ShellBackend {
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
     func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan { await base.purgePlan(of: shown) }
     func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
-    func createItem(type: String, tier: Tier, title: String?) async throws -> String { "" }
-    func addFile(_ file: URL) async throws -> String { "" }
+    func form(for type: String) async throws -> NewItemForm { NewItemForm(type: type) }
+    func make(_ draft: NewItemDraft) async throws -> MadeItem { MadeItem(id: "") }
+    func addFile(_ file: URL, to collection: String?) async throws -> AddedFile { AddedFile(id: "") }
+    func copies(of files: [URL]) async throws -> [FileCopies] { files.map { _ in .notHeld } }
     func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {
         try await base.saveView(titled: title, as: query, idempotencyKey: idempotencyKey)
     }
