@@ -364,6 +364,97 @@ struct QuickAddAddingTests {
         #expect(rig.outcome.added.map(\.2) == [true])
     }
 
+    @Test func commandReturnFinishesAChipBeingTypedBeforeAdding() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles #")
+        rig.typeAtEnd("garden")
+        rig.model.press(.commandReturn)
+        await rig.model.action?.value
+        let draft = try #require(rig.backend.made.first)
+        #expect(draft.title == "Tiles")
+        #expect(draft.tags == ["garden"])
+        #expect(rig.outcome.added.map(\.2) == [true])
+    }
+
+    @Test func addAndOpenFinishesAChipBeingTypedBeforeAdding() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles #")
+        rig.typeAtEnd("garden")
+        await rig.model.add(open: true)
+        #expect(rig.backend.made.first?.tags == ["garden"])
+    }
+
+    @Test func aReopenedParentIsKeptByCommandReturn() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles")
+        rig.model.choose(offer: .init(id: "p", type: "core.note", title: "Lisbon in May"))
+        rig.model.place(.chip(0))
+        rig.model.press(.returnKey)
+        #expect(rig.model.token?.editing != nil)
+        // The search for the chip's words answers with another item, which must not take the parent's place.
+        try await reach { !rig.model.matches.isEmpty }
+        rig.model.press(.commandReturn)
+        await rig.model.action?.value
+        #expect(rig.backend.made.first?.parent == "p")
+    }
+
+    @Test func returnOnAReopenedChipLeftAsItWasPutsItBack() async throws {
+        let rig = try await QuickRig()
+        rig.type("Tiles")
+        rig.model.choose(offer: .init(id: "p", type: "core.note", title: "Lisbon in May"))
+        rig.model.place(.chip(0))
+        rig.model.press(.returnKey)
+        try await reach { !rig.model.matches.isEmpty }
+        rig.model.press(.returnKey)
+        #expect(rig.model.token == nil)
+        #expect(rig.model.chips.map(\.kind) == [.parent(id: "p")])
+    }
+
+    @Test func aChipWithNothingToChooseIsLeftAsItIsAndNothingIsAdded() async throws {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm])
+        rig.type("Tiles /")
+        rig.typeAtEnd("zzz")
+        #expect(rig.model.matches.isEmpty)
+        rig.model.press(.commandReturn)
+        await rig.model.action?.value
+        await rig.model.add(open: false)
+        #expect(rig.backend.made.isEmpty)
+        #expect(rig.outcome.added.isEmpty)
+        #expect(rig.model.token?.prefix == .property)
+        #expect(rig.model.endText == "zzz")
+        #expect(rig.model.title == "Tiles ")
+    }
+
+    @Test func aParentFoundForEarlierWordsIsNotChosenByAKey() async throws {
+        let rig = try await QuickRig(offers: [.init(id: "o", type: "core.note", title: "The open item")])
+        rig.type("Tiles @")
+        #expect(rig.model.matches.map(\.title) == ["The open item"])
+        rig.typeAtEnd("Lis")
+        rig.model.press(.commandReturn)
+        await rig.model.action?.value
+        #expect(rig.backend.made.isEmpty)
+        #expect(rig.model.token?.words == "Lis")
+        try await reach { rig.model.matches.map(\.title) != ["The open item"] }
+        rig.model.press(.commandReturn)
+        await rig.model.action?.value
+        #expect(rig.backend.made.first?.parent == "hit")
+    }
+
+    @Test func addTextFinishesAChipBeingTypedOrHandsNothingOn() async throws {
+        let rig = try await QuickRig(forms: ["core.note": QuickRig.noteForm], withAddText: true)
+        rig.type("Tiles #")
+        rig.typeAtEnd("garden")
+        rig.model.press(.shiftReturn)
+        #expect(rig.outcome.addText.map(\.tags) == [["garden"]])
+
+        let stuck = try await QuickRig(forms: ["core.note": QuickRig.noteForm], withAddText: true)
+        stuck.type("Tiles /")
+        stuck.typeAtEnd("zzz")
+        stuck.model.press(.shiftReturn)
+        #expect(stuck.outcome.addText.isEmpty)
+        #expect(stuck.model.endText == "zzz")
+    }
+
     @Test func aFailedAddKeepsEverythingTypedAndSaysWhy() async throws {
         let rig = try await QuickRig()
         rig.backend.makeError = NewItemProblem.needs(label: "Species")

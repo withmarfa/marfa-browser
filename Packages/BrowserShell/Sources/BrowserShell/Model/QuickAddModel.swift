@@ -152,6 +152,8 @@ public final class QuickAddModel {
     @ObservationIgnored private var searching: Task<Void, Never>?
     @ObservationIgnored private var formRead: Task<Void, Never>?
     @ObservationIgnored private var settingText = false
+    /// The words `matches` were found for, which lag what is typed while a search is under way.
+    @ObservationIgnored private var matchedWords: String?
     /// The Add a key started, which a test waits for.
     @ObservationIgnored var action: Task<Void, Never>?
 
@@ -424,7 +426,7 @@ public final class QuickAddModel {
 
     private func returnKey() -> Bool {
         if token != nil {
-            commitChosen()
+            finishTypedChip()
             return true
         }
         if case .chip(let index) = cursor {
@@ -477,9 +479,10 @@ public final class QuickAddModel {
 
     /// Makes the item, and closes once it is made.
     ///
-    /// A failure leaves everything typed in place, with why.
+    /// A chip being typed is finished first, as Return finishes it; while one is left open with nothing to choose,
+    /// nothing is made. A failure leaves everything typed in place, with why.
     public func add(open: Bool) async {
-        guard canAdd else { return }
+        guard !isAdding, finishTypedChip(), canAdd else { return }
         let draft = draft
         isAdding = true
         failure = nil
@@ -501,8 +504,10 @@ public final class QuickAddModel {
     }
 
     /// Hands what was typed to the new item's page, and closes.
+    ///
+    /// A chip being typed is finished first; while one is left open with nothing to choose, nothing is handed on.
     public func addText() {
-        guard let onAddText, !isAdding else { return }
+        guard let onAddText, !isAdding, finishTypedChip() else { return }
         let draft = draft
         clear()
         onAddText(draft)
@@ -635,7 +640,24 @@ public final class QuickAddModel {
 
     private func setMatches(_ rows: [Match]) {
         matches = rows
+        matchedWords = token?.words
         chosenMatch = 0
+    }
+
+    /// Finishes the chip being typed as a key does, and says whether no chip is left open.
+    ///
+    /// A reopened chip left as it was goes back as it was. A key never chooses a match found for earlier words, which
+    /// still show while the search for the words typed now is under way.
+    @discardableResult
+    private func finishTypedChip() -> Bool {
+        guard let token else { return true }
+        if let editing = token.editing, endText == editing.chip.value {
+            chips.insert(editing.chip, at: min(editing.index, chips.count))
+            finishToken()
+            return true
+        }
+        if matchedWords == token.words { commitChosen() }
+        return self.token == nil
     }
 
     private func commitChosen() {
