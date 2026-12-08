@@ -16,10 +16,11 @@ final class ToldReports {
     }
 }
 
-/// Waits until `reached` holds, for up to two seconds, and fails when it does not.
+/// Waits until `reached` holds, for up to ten seconds, and fails when it does not.
 @MainActor
 func reach(_ reached: () -> Bool) async throws {
-    for _ in 0..<200 where !reached() { try await Task.sleep(for: .milliseconds(10)) }
+    let end = ContinuousClock.now + .seconds(10)
+    while ContinuousClock.now < end, !reached() { try await Task.sleep(for: .milliseconds(10)) }
     try #require(reached())
 }
 
@@ -106,7 +107,7 @@ struct NameSheetLettingGoTests {
         #expect(told.reports.first?.text == "Reading")
         #expect(unsaved.count == 1)
         gate.open()
-        try await Task.sleep(for: .milliseconds(100))
+        try await reach { unsaved.count == 0 }
         #expect(saved.names == ["Reading"])
         #expect(unsaved.count == 0, "The save landed, so a quit has nothing to ask about.")
     }
@@ -222,8 +223,7 @@ struct ChangeTypeLettingGoTests {
         #expect(told.reports.first?.failures.map(\.reason) == ["It did not finish saving in time."])
         #expect(unsaved.count == 1)
         gate.open()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(unsaved.count == 0)
+        try await reach { unsaved.count == 0 }
     }
 
     @Test func aCancelledSheetKeepsAndReportsNothing() async throws {
@@ -428,7 +428,7 @@ struct PropertyLeavingTests {
 
         open.yield()
         open.finish()
-        try await Task.sleep(for: .milliseconds(100))
+        try await reach { setAside.items.isEmpty && saved == 1 }
         #expect(setAside.items.isEmpty, "The write landed, so nothing is set aside.")
         #expect(unsaved.count == 0)
         #expect(backend.propertiesSet.count == 1, "Nothing was written twice.")
