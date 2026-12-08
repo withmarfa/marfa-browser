@@ -3,9 +3,10 @@ import SwiftUI
 /// A notice that floats over a page: what happened, the actions it needs, and Dismiss, on a floating surface.
 ///
 /// It is solid with the floating shadow, or Liquid Glass, as the `interfaceStyle` environment value says, with corners
-/// of 12 and its words 14 in from each side. The message, the actions and Dismiss share one line while they fit;
-/// otherwise the message wraps to as many lines as it needs and the actions move under it, so no word of the message
-/// is ever cut. The actions are small gray buttons in the order given, and Dismiss is the small cross at the end.
+/// of 12 and its words 14 in from each side. It is as wide as it is given. The message, the actions and Dismiss share
+/// one line while they fit; otherwise the message wraps to as many lines as it needs and the actions move under it,
+/// wrapping onto as many lines as they need, so the actions never widen the notice and no word of the message is cut.
+/// The actions are small gray buttons in the order given, and Dismiss is the small cross at the end.
 ///
 /// It comes and goes with the window's motion, from `edge`. Animate the change that shows it with `motion(value:)` on
 /// the container whose layout it moves.
@@ -67,7 +68,7 @@ public struct FloatingNotice: View {
                 icon
                 message.fixedSize()
                 Spacer(minLength: 0)
-                buttons
+                HStack(spacing: Spacing.step6) { buttons }.fixedSize()
                 dismiss
             }
             VStack(alignment: .trailing, spacing: Spacing.step8) {
@@ -79,7 +80,8 @@ public struct FloatingNotice: View {
                     dismiss
                 }
                 if !actions.isEmpty {
-                    buttons
+                    FlowLayout(spacing: Spacing.step6, alignment: .trailing) { buttons }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
@@ -101,14 +103,11 @@ public struct FloatingNotice: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: Spacing.step6) {
-            ForEach(actions.indices, id: \.self) { index in
-                CommandButton(isSmall: true, minimumWidth: 0, action: actions[index].perform) {
-                    actions[index].title
-                }
+        ForEach(actions.indices, id: \.self) { index in
+            CommandButton(isSmall: true, minimumWidth: 0, action: actions[index].perform) {
+                actions[index].title
             }
         }
-        .fixedSize()
     }
 
     @ViewBuilder private var dismiss: some View {
