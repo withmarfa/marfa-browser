@@ -12,17 +12,6 @@
         }
       }
     },
-    "A connector keeps this item, so it’s meant to be read only. You can still edit it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A connector keeps this item, so it’s meant to be read only. You can still edit it."
-          }
-        }
-      }
-    },
     "A copy of your text is in %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -745,6 +734,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your text stays here."
+          }
+        }
+      }
+    },
+    "A connector keeps this item, so it’s meant to be read only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A connector keeps this item, so it’s meant to be read only."
+          }
+        }
+      }
+    },
+    "You can still edit it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can still edit it."
           }
         }
       }

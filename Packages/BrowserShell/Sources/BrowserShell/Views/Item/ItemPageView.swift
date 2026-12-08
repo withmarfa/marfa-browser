@@ -152,17 +152,9 @@ struct ItemPageView: View {
                 LoadingSpinner(Text(verbatim: Words.reading))
             }
         case .missing:
-            ContentUnavailableView {
-                Label {
-                    Text(verbatim: Words.itemGone)
-                } icon: {
-                    Image(symbol: .warning)
-                }
-            } description: {
-                Text(verbatim: Words.itemGoneHint)
-            } actions: {
-                Button(Words.closeItem, action: context.actions.close)
-            }
+            EmptyState(
+                Text(verbatim: Words.itemGone), detail: Text(verbatim: Words.itemGoneHint),
+                actionTitle: Text(verbatim: Words.closeItem), actionSymbol: nil, onAction: context.actions.close)
         case .present(let row), .inBin(let row):
             let inBin: Bool = if case .inBin = status { true } else { false }
             let itemID = watcher.itemID
@@ -177,7 +169,8 @@ struct ItemPageView: View {
                     // One editor for both states, so an item moved to the Bin while open keeps its editor and the
                     // text typed into it.
                     if Self.showsEditor(for: itemID, inBin: inBin, editorOpenFor: editorOpenFor) {
-                        context.panes.editor(itemID).id(itemID).onAppear { editorOpenFor = itemID }
+                        context.panes.editor(itemID, heading(for: row).lines()).id(itemID)
+                            .onAppear { editorOpenFor = itemID }
                     }
                 }
             }
@@ -190,6 +183,14 @@ struct ItemPageView: View {
     /// editor is open keeps that editor, which holds what the person typed and says the text can't be saved.
     static func showsEditor(for itemID: String, inBin: Bool, editorOpenFor: String?) -> Bool {
         !inBin || editorOpenFor == itemID
+    }
+
+    /// What the heading shows under the title for `row`, from its kind and the properties the page has read.
+    private func heading(for row: ItemRow) -> ItemHeadingChoice {
+        ItemHeadingChoice.of(
+            row, lineage: ItemPageKind.lineage(of: row.type, in: context.types),
+            kind: ItemPageKind.of(type: row.type, in: context.types),
+            properties: detail.detail(for: row.id)?.properties ?? [:])
     }
 
     private var binNote: some View {
@@ -348,7 +349,8 @@ struct ItemFileHost<Editor: View>: View {
         case .webPage: WebPageViewer(url: url)
         case .audio:
             AudioViewer(
-                url: url, title: RowText.name(row), recorded: ItemWords.recordedOn(ItemFacts.when(row.occurred)),
+                url: url, title: RowText.name(row),
+                recorded: ItemHeadingChoice.of(row, lineage: [], kind: .audio, properties: [:]).lineText(),
                 itemID: itemID, reader: reader, files: files)
         case .video: VideoViewer(url: url)
         }

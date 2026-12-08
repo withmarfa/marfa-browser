@@ -117,7 +117,7 @@ struct World {
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: PaneProviders(editor: {
                 ItemEditor.pane(
-                    for: $0, documents: documents, unsavedText: unsaved, preferences: preferences,
+                    for: $0, heading: $1, documents: documents, unsavedText: unsaved, preferences: preferences,
                     navigation: navigation)
             }),
             instanceHost: connection.opened?.instance.address.host(), shortcut: { $0.defaultShortcut })

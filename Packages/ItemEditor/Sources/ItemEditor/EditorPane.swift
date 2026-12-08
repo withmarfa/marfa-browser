@@ -2,9 +2,11 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// The editor for one item: its title above its text, with the formatting bar below.
+/// The editor for one item: its heading above its text, with the formatting bar floating at the foot.
 struct EditorPane: View {
     let itemID: String
+    /// What the heading shows under the title, which the shell chooses.
+    let heading: ItemHeadingLines
     let documents: any ItemDocumentSource
     let unsavedText: UnsavedText
     let preferences: AppPreferences
@@ -18,9 +20,9 @@ struct EditorPane: View {
     var body: some View {
         Group {
             if let model = slot.editor {
-                EditorContent(model: model, preferences: preferences, unsavedText: unsavedText)
+                EditorContent(model: model, heading: heading, preferences: preferences, unsavedText: unsavedText)
             } else {
-                ProgressView().controlSize(.small)
+                LoadingSpinner()
             }
         }
         .task(id: itemID) {
@@ -37,6 +39,7 @@ struct EditorPane: View {
 
 private struct EditorContent: View {
     @Bindable var model: EditorModel
+    let heading: ItemHeadingLines
     let preferences: AppPreferences
     let unsavedText: UnsavedText
 
@@ -45,31 +48,28 @@ private struct EditorContent: View {
         // SwiftUI asks this at the start of a quit, before the app's delegate, and a Close there would quit with no
         // flush. The app's Quit command sets `quitting` first, so the quit's alert asks instead.
         let asksOnClose = session.hasTextNotKept && !unsavedText.quitting
-        VStack(spacing: 0) {
-            notices
+        Group {
             switch session.phase {
             case .opening:
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingSpinner()
             case .notHereYet:
-                ContentUnavailableView(
-                    String(localized: "Not on This Mac Yet", bundle: .module), systemImage: "arrow.down.circle",
-                    description: Text(
+                EmptyState(
+                    Text("Not on This Mac Yet", bundle: .module),
+                    detail: Text(
                         "This item hasn’t reached this Mac yet. It shows here once your Marfa has finished filling it.",
                         bundle: .module))
             case .unavailable(let reason):
-                ContentUnavailableView(
-                    String(localized: "Can’t Open This Item", bundle: .module), systemImage: "exclamationmark.triangle",
-                    description: Text(reason))
+                EmptyState(Text("Can’t Open This Item", bundle: .module), reason: Text(verbatim: reason))
             case .gone where !session.canEdit:
-                ContentUnavailableView(
-                    String(localized: "Item Not Found", bundle: .module), systemImage: "questionmark.folder",
-                    description: Text(
-                        "This item was deleted, or it isn’t on this Mac.", bundle: .module))
+                EmptyState(
+                    Text("Item Not Found", bundle: .module),
+                    detail: Text("This item was deleted, or it isn’t on this Mac.", bundle: .module))
             case .ready, .gone:
                 editor
             }
         }
-        .motion(value: NoticesShown(linkNote: model.linkNote, notices: session.notices.map(\.id)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .top) { notices }
         .task { await watchForeground() }
         .confirmationDialog(
             String(localized: "Open Which Item?", bundle: .module),
@@ -97,27 +97,31 @@ private struct EditorContent: View {
         }
     }
 
+    /// The column the heading and the text share, as wide as the Editor settings say.
+    ///
+    /// The page sets its text in the same column, with the same margins, so the title and the text start at the same
+    /// place at every width.
+    private var column: PageWidth { preferences.editorPageWidth.column }
+
+    /// The heading stays put above the text, which scrolls in its own web view under it.
     private var editor: some View {
-        VStack(spacing: 0) {
-            TextField(
-                String(localized: "Title", bundle: .module), text: Bindable(model.session).title, axis: .vertical
-            )
-            .textFieldStyle(.plain)
-            .font(.largeTitle.bold())
-            .lineLimit(1...4)
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .disabled(model.leaving)
-            .onSubmit { model.controller.focus() }
+        PageContainer(column, top: .item) {
             if model.session.readOnly {
-                Text(
-                    "A connector keeps this item, so it’s meant to be read only. You can still edit it.",
-                    bundle: .module
-                )
-                .font(.callout).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24).padding(.top, 4)
+                Notices {
+                    Notice(
+                        Text("A connector keeps this item, so it’s meant to be read only.", bundle: .module),
+                        detail: Text("You can still edit it.", bundle: .module))
+                }
+                .padding(.bottom, Spacing.step24)
             }
+            ItemHeading(
+                title: Bindable(model.session).title, placeholder: Text("Title", bundle: .module), line: heading.line,
+                onSubmit: { model.controller.focus() }
+            ) {
+                if let detail = heading.detail { detail }
+            }
+            .disabled(model.leaving)
+        } scrolling: {
             EditorWebView(controller: model.controller)
         }
         .bottomBar {
@@ -126,25 +130,28 @@ private struct EditorContent: View {
         }
     }
 
-    /// The link note and the session's notices above the editor, newest last.
+    /// The link note and the session's notices, newest last, floating at the top of the page under the item's bar.
     ///
-    /// They take their place in the layout and push the title and the text down.
+    /// They float over the heading in the column's width, so they never move the title or the text, and come and go
+    /// on the window's motion.
     ///
     /// A notice that only shows acknowledges nothing: only its Dismiss does, through the session.
-    @ViewBuilder private var notices: some View {
+    private var notices: some View {
         let notices = model.session.notices
-        VStack(spacing: Spacing.step8) {
-            if let note = model.linkNote {
-                FloatingNotice(Text(note), edge: .top) { model.linkNote = nil }
-            }
-            ForEach(notices) { notice in
-                FloatingNotice(Text(notice.message), actions: actions(for: notice), edge: .top) {
-                    model.session.dismiss(notice)
+        return PageColumn(column) {
+            VStack(spacing: Spacing.step8) {
+                if let note = model.linkNote {
+                    FloatingNotice(Text(note), edge: .top) { model.linkNote = nil }
+                }
+                ForEach(notices) { notice in
+                    FloatingNotice(Text(notice.message), actions: actions(for: notice), edge: .top) {
+                        model.session.dismiss(notice)
+                    }
                 }
             }
         }
-        .padding(.horizontal, Spacing.step16)
-        .padding(.top, model.linkNote == nil && notices.isEmpty ? 0 : Spacing.step8)
+        .padding(.top, Spacing.step8)
+        .motion(value: NoticesShown(linkNote: model.linkNote, notices: notices.map(\.id)))
     }
 
     /// What the person can do about a notice, in the order the notice offers it.
@@ -187,7 +194,7 @@ private struct EditorContent: View {
     }
 }
 
-/// Which notices show, so the editor moves its layout on the window's motion when one comes or goes.
+/// Which notices show, so a notice comes and goes on the window's motion.
 private struct NoticesShown: Equatable {
     let linkNote: String?
     let notices: [UUID]

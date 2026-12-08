@@ -58,7 +58,7 @@ public struct ItemWindowView: View {
         if value.instanceID == backend.instanceID {
             content
         } else {
-            ContentUnavailableView(Words.otherMarfa, systemImage: "externaldrive.badge.xmark")
+            EmptyState(Text(verbatim: Words.otherMarfa))
         }
     }
 
@@ -75,6 +75,8 @@ public struct ItemWindowView: View {
                     besideList: false, panelShown: $panelShown, tagPickerShown: $tagPickerShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
+                // The notice moves the page's inset, so the page and the notice move together, as in the main window.
+                .motion(value: notice)
             } else {
                 LoadingSpinner()
             }
@@ -84,22 +86,16 @@ public struct ItemWindowView: View {
         .frame(minWidth: 480, minHeight: 360)
     }
 
+    /// The window's short message, floating at its foot as the main window's is.
     @ViewBuilder private var noticeBar: some View {
         if let notice {
-            HStack(spacing: Spacing.step12) {
-                Text(verbatim: notice).lineLimit(2)
-                Spacer(minLength: 0)
-                Button(Words.dismiss, systemImage: "xmark") { self.notice = nil }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-            }
-            .padding(.horizontal, Spacing.step16)
-            .padding(.vertical, Spacing.step8)
-            .background(.bar)
-            .task(id: notice) {
-                try? await Task.sleep(for: .seconds(8))
-                if !Task.isCancelled { self.notice = nil }
-            }
+            FloatingNotice(Text(verbatim: notice), onDismiss: { self.notice = nil })
+                .padding(.horizontal, Spacing.step16)
+                .padding(.bottom, Spacing.step16)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(8))
+                    if !Task.isCancelled { self.notice = nil }
+                }
         }
     }
 

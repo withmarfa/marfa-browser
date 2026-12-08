@@ -25,13 +25,19 @@ public enum PageTop: Sendable, CaseIterable {
 /// or room for the floating bottom bar when the page shows one, so the last row can scroll clear of the bar. A `foot`,
 /// such as Home's status line, stays at the bottom of the sheet under the scroll view, in the same column.
 ///
+/// A page whose main part scrolls by itself, such as an item's text in its own web view, takes the form that does not
+/// scroll (``init(_:top:spacing:content:scrolling:)``): the column holds only what stays put at the top, such as the
+/// item's heading, and the part that scrolls fills the rest of the sheet from edge to edge.
+///
 /// Put it inside a ``PageSheet``. To scroll to a row, wrap it in a `ScrollViewReader`.
 public struct PageContainer<Content: View, Foot: View>: View {
     private let width: PageWidth
     private let top: PageTop
     private let spacing: CGFloat
     private let hasBottomBar: Bool
+    private let scrolls: Bool
     private let content: Content
+    /// What stays at the bottom of the sheet in the form that scrolls, or the part that scrolls by itself.
     private let foot: Foot
 
     /// Creates a page.
@@ -51,26 +57,64 @@ public struct PageContainer<Content: View, Foot: View>: View {
         self.top = top
         self.spacing = spacing
         self.hasBottomBar = hasBottomBar
+        self.scrolls = true
         self.content = content()
         self.foot = foot()
     }
 
+    /// Creates a page whose main part scrolls by itself.
+    ///
+    /// The column holds `content` and does not scroll. `scrolling` fills the sheet under it from edge to edge, so it
+    /// can keep its own column and scroll under a floating bottom bar. It keeps its own room at its foot: 24, or
+    /// `PartSize.bottomBarRoom` under a floating bottom bar, as the form that scrolls keeps.
+    ///
+    /// - Parameters:
+    ///   - width: The kind of page, which sets the column's greatest width.
+    ///   - top: Where the page's first part sits under the sheet's top.
+    ///   - spacing: The space between the parts in the column.
+    ///   - content: What stays put in the column at the top, such as an item's heading.
+    ///   - scrolling: The part that scrolls by itself, such as an item's text in its web view.
+    public init(
+        _ width: PageWidth, top: PageTop, spacing: CGFloat = 0, @ViewBuilder content: () -> Content,
+        @ViewBuilder scrolling: () -> Foot
+    ) {
+        self.width = width
+        self.top = top
+        self.spacing = spacing
+        self.hasBottomBar = false
+        self.scrolls = false
+        self.content = content()
+        self.foot = scrolling()
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
+            if scrolls {
+                ScrollView {
+                    PageColumn(width, spacing: spacing) {
+                        content
+                    }
+                    .padding(.top, top.inset)
+                    .padding(.bottom, PageFoot.room(hasBottomBar: hasBottomBar))
+                }
+                PageColumn(width) { foot }
+            } else {
                 PageColumn(width, spacing: spacing) {
                     content
                 }
                 .padding(.top, top.inset)
-                .padding(.bottom, Self.footRoom(hasBottomBar: hasBottomBar))
+                foot
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            PageColumn(width) { foot }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+}
 
-    /// The room kept clear under the page's last part.
-    static func footRoom(hasBottomBar: Bool) -> CGFloat {
+/// The room a page keeps clear under its last part.
+enum PageFoot {
+    /// 24, or room for the floating bottom bar when the page shows one, so the last line can scroll clear of the bar.
+    static func room(hasBottomBar: Bool) -> CGFloat {
         hasBottomBar ? PartSize.bottomBarRoom : Spacing.step24
     }
 }
@@ -120,8 +164,8 @@ struct PageContainerGallery: View {
             sheet {
                 PageContainer(.reading, top: .item, hasBottomBar: true) {
                     ItemHeading(
-                        title: .constant("Lisbon in May: what we decided"), placeholder: Text(verbatim: "Title"),
-                        edited: Text(Words.edited("just now")))
+                        Text(verbatim: "Walk from Belém to Cais do Sodré"),
+                        line: Text(Words.recorded("yesterday at 11:48")))
                     Text(verbatim: "Four nights in Lisbon, 14 to 18 May. We stay in Alfama and keep two days free.")
                         .textStyle(.reading)
                         .padding(.top, Spacing.step24)
@@ -134,6 +178,21 @@ struct PageContainerGallery: View {
                     }
                 }
             }
+            sheet {
+                PageContainer(.reading, top: .item) {
+                    ItemHeading(
+                        title: .constant("Lisbon in May: what we decided"), placeholder: Text(verbatim: "Title"),
+                        line: Text(Words.edited("just now")))
+                } scrolling: {
+                    ScrollView {
+                        PageColumn(.reading) {
+                            Text(verbatim: "The text scrolls under the heading, which stays put. ")
+                                .textStyle(.reading)
+                                .padding(.vertical, Spacing.step24)
+                        }
+                    }
+                }
+            }
         }
         .foregroundStyle(DesignColor.text)
         .frame(width: 900)
@@ -142,7 +201,7 @@ struct PageContainerGallery: View {
     }
 
     private func sheet(@ViewBuilder _ content: () -> some View) -> some View {
-        PageSheet { content() }.frame(height: 300)
+        PageSheet { content() }.frame(height: 260)
     }
 
     private var rows: some View {
