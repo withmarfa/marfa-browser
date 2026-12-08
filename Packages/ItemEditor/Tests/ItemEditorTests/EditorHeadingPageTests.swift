@@ -395,14 +395,30 @@ struct EditorHeadingPlaceTests {
         repeating: "A paragraph of the item's text, long enough to scroll the page.\n\n", count: 30)
 
     /// The boxes of the ink in a picture, in points from its top left: the title's line, then the line under it.
-    private func ink(in bitmap: NSBitmapImageRep, points: CGSize) -> [CGRect] {
-        let scale = CGFloat(bitmap.pixelsWide) / points.width
+    ///
+    /// It reads the picture's bytes, not a color for each pixel, which takes long enough to hold up the other tests on
+    /// the main actor.
+    private func ink(in bitmap: NSBitmapImageRep, points: CGSize) throws -> [CGRect] {
+        let image = try #require(bitmap.cgImage)
+        let width = image.width
+        let height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        try pixels.withUnsafeMutableBytes { bytes in
+            let context = try #require(
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let scale = CGFloat(width) / points.width
         var rows: [(top: Int, bottom: Int, left: Int, right: Int)] = []
         var open: (top: Int, bottom: Int, left: Int, right: Int)?
-        for y in 0..<bitmap.pixelsHigh {
+        for y in 0..<height {
             var left = Int.max
             var right = -1
-            for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+            // More than half opaque.
+            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 127 {
                 left = min(left, x)
                 right = max(right, x)
             }
@@ -436,7 +452,7 @@ struct EditorHeadingPlaceTests {
         host.layoutSubtreeIfNeeded()
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        return ink(in: bitmap, points: Self.size)
+        return try ink(in: bitmap, points: Self.size)
     }
 
     /// Takes from the page's width the room a scroll bar always shown takes, keeping the web view's own.
@@ -459,7 +475,7 @@ struct EditorHeadingPlaceTests {
         let picture = try await page.controller.webView.takeSnapshot(configuration: nil)
         let bitmap = try #require(
             picture.cgImage(forProposedRect: nil, context: nil, hints: nil).map(NSBitmapImageRep.init(cgImage:)))
-        return ink(in: bitmap, points: Self.size)
+        return try ink(in: bitmap, points: Self.size)
     }
 
     @Test(arguments: [false, true])

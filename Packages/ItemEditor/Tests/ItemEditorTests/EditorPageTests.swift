@@ -8,19 +8,22 @@ import WebKit
 @MainActor
 struct EditorPageTests {
     /// Markdown of exactly `count` characters, made of headings, lists, marks, links and tables, as a long item is.
+    ///
+    /// It counts the text as it grows, since counting a long string's characters reads all of it, and the tests that
+    /// build one share the main actor with every other test.
     static func markdown(characters count: Int, structured: Bool = true) -> String {
         var text = ""
+        var length = 0
         var n = 0
-        while text.count < count {
+        while length < count {
             n += 1
-            guard structured else {
-                text +=
-                    "Paragraph \(n) of plain writing, about as long as a few lines of a note. It has commas, a second sentence and a third, so that it reads like a person wrote it and not like a list of numbers. It ends here.\n\n"
-                continue
-            }
-            text +=
-                "## Section \(n)\n\nA paragraph with **bold**, *italic*, `code`, a [[Plan]] and a [site](https://example.com/\(n)).\n\n"
-            text += "- first point \(n)\n- second point\n\n| Name | Value |\n| --- | --- |\n| Plan\\|Label | \(n) |\n\n"
+            let piece =
+                structured
+                ? "## Section \(n)\n\nA paragraph with **bold**, *italic*, `code`, a [[Plan]] and a [site](https://example.com/\(n)).\n\n"
+                    + "- first point \(n)\n- second point\n\n| Name | Value |\n| --- | --- |\n| Plan\\|Label | \(n) |\n\n"
+                : "Paragraph \(n) of plain writing, about as long as a few lines of a note. It has commas, a second sentence and a third, so that it reads like a person wrote it and not like a list of numbers. It ends here.\n\n"
+            text += piece
+            length += piece.count
         }
         return String(text.prefix(count))
     }

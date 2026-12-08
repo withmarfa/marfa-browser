@@ -144,7 +144,8 @@ struct EditorUnkeptTextTests {
 
         unsaved.wentAhead()
         #expect(!editor.hasTextNotKept, "After Quit Anyway, no window asks again.")
-        #expect(await unsaved.flushAll().canProceed)
+        let afterwards = await unsaved.flushAll()
+        #expect(afterwards.canProceed, "The next quit does not ask: \(afterwards.failures)")
     }
 
     @Test func textThatChangesAfterItWasAcknowledgedIsAskedAboutAgain() async throws {
