@@ -407,8 +407,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/withmarfa/marfa-swift";
 			requirement = {
-				kind = exactVersion;
-				version = 0.0.133;
+				kind = revision;
+				revision = 71465c4a82a78ede3c5996c3c35f42d245bcfbe2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

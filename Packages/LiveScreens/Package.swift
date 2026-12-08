@@ -7,7 +7,7 @@ let package = Package(
     name: "LiveScreens",
     platforms: [.macOS(.v27)],
     dependencies: [
-        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.133"),
+        .package(url: "https://github.com/withmarfa/marfa-swift", revision: "71465c4a82a78ede3c5996c3c35f42d245bcfbe2"),
         .package(path: "../BrowserCore"),
         .package(path: "../BrowserDesign"),
         .package(path: "../BrowserShell"),
