@@ -15,8 +15,8 @@ enum ItemWords {
     static var source: String { String(localized: "Source", bundle: .module) }
     static var today: String { String(localized: "Today", bundle: .module) }
     static var yesterday: String { String(localized: "Yesterday", bundle: .module) }
-    static var fileShowsWhenPutBack: String {
-        String(localized: "The file shows once the item is put back.", bundle: .module)
+    static var fileShowsWhenRestored: String {
+        String(localized: "The file shows once the item is restored.", bundle: .module)
     }
     static var playbackProblem: String { String(localized: "This file can’t be played.", bundle: .module) }
     static var webPicturesNotLoaded: String {

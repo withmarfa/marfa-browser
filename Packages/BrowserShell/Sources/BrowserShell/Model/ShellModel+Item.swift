@@ -7,7 +7,7 @@ import Marfa
 /// Every closure goes through the paths the shell already has to the data layer.
 struct ItemPageActions {
     var close: @MainActor @Sendable () -> Void
-    var putBack: @MainActor @Sendable () -> Void
+    var restore: @MainActor @Sendable () -> Void
     var setTier: @MainActor @Sendable (Tier) -> Void
     var setArchived: @MainActor @Sendable (Bool) -> Void
     /// Adds the favourite tag to the item or takes it off, and returns whether the change was made.
@@ -54,7 +54,7 @@ extension ShellModel {
             place == .bin ? nil : { @MainActor [self] in open(id, as: .ownWindow) }
         return ItemPageActions(
             close: { [self] in closeItem() },
-            putBack: { [self] in Task { await apply(.restore, to: [id]) } },
+            restore: { [self] in Task { await apply(.restore, to: [id]) } },
             setTier: { [self] tier in Task { await apply(.setTier(tier), to: [id]) } },
             setArchived: { [self] archived in Task { await apply(archived ? .archive : .unarchive, to: [id]) } },
             setFavourite: { [self] on in await setFavourite(on, of: id) },

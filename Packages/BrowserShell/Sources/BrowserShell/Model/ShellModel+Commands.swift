@@ -1,8 +1,16 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 
 extension ShellModel {
+    /// The command's words where the browser is now.
+    ///
+    /// In the Bin, Move to Bin deletes the chosen items permanently, so it says Delete there.
+    func title(of command: BrowserCommand) -> String {
+        command.id == BrowserCommand.moveToBin.id && place == .bin ? DesignWords.delete.string : command.title
+    }
+
     /// Whether the command can run now.
     ///
     /// A menu item or a palette row that cannot run is dimmed, never hidden.
@@ -20,7 +28,7 @@ extension ShellModel {
         case .archive: return hasTargets && place != .bin
         case .unarchive: return hasTargets && place != .bin
         case .moveToBin: return hasTargets && (place != .bin || link.canAskServer)
-        case .putBack: return hasTargets && place == .bin
+        case .restore: return hasTargets && place == .bin
         case .emptyBin: return place == .bin && link.canAskServer && (listing?.count ?? 0) > 0
         case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
@@ -70,7 +78,7 @@ extension ShellModel {
         case .unarchive: Task { await apply(.unarchive, to: targets) }
         case .addTag: openTagPicker()
         case .moveToBin: requestDelete(targets)
-        case .putBack: Task { await apply(.restore, to: targets) }
+        case .restore: Task { await apply(.restore, to: targets) }
         case .selectAllItems: selectAll()
         case .toggleInfo: infoPanelShown.toggle()
         case .emptyBin: requestEmptyBin()

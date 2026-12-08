@@ -29,17 +29,29 @@ struct CommandTests {
 
     @Test func theBinCommandsUseTheDesignsWordsAndKeepTheirKeys() {
         #expect(BrowserCommand.moveToBin.title == "Move to Bin")
-        #expect(BrowserCommand.putBack.title == "Restore")
+        #expect(BrowserCommand.restore.title == "Restore")
         #expect(BrowserCommand.moveToBin.defaultShortcut == CommandShortcut("\u{7F}"))
-        #expect(BrowserCommand.putBack.defaultShortcut == CommandShortcut("\u{7F}", [.command, .option]))
+        #expect(BrowserCommand.restore.defaultShortcut == CommandShortcut("\u{7F}", [.command, .option]))
+    }
+
+    @Test func moveToBinSaysDeleteInTheBinWhereItDeletesPermanently() {
+        #expect(Rig(place: .allItems).model.title(of: .moveToBin) == "Move to Bin")
+        #expect(Rig(place: .bin).model.title(of: .moveToBin) == "Delete")
+        #expect(Rig(place: .bin).model.title(of: .restore) == "Restore")
+    }
+
+    @Test func whatARestoreSaysUsesTheDesignsWord() {
+        #expect(Words.done(.restore, count: 1) == "Restored.")
+        #expect(Words.done(.restore, count: 3) == "3 items restored.")
+        #expect(ItemWords.fileShowsWhenRestored == "The file shows once the item is restored.")
     }
 
     @Test func aDeleteShortcutIsLiveOnlyWhileTheListHasFocus() {
         let bindings = ShortcutBindings()
         #expect(bindings.shortcut(for: .moveToBin, listHasFocus: true) == BrowserCommand.moveToBin.defaultShortcut)
         #expect(bindings.shortcut(for: .moveToBin, listHasFocus: false) == nil)
-        #expect(bindings.shortcut(for: .putBack, listHasFocus: false) == nil)
-        #expect(bindings.shortcut(for: .putBack, listHasFocus: true) == BrowserCommand.putBack.defaultShortcut)
+        #expect(bindings.shortcut(for: .restore, listHasFocus: false) == nil)
+        #expect(bindings.shortcut(for: .restore, listHasFocus: true) == BrowserCommand.restore.defaultShortcut)
     }
 
     @Test func whileQuickAddShowsAShortcutOnAKeyItAnswersIsLeftOff() {

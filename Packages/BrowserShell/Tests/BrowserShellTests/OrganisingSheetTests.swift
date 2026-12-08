@@ -318,7 +318,7 @@ struct OrganisingSheetTests {
         await rig.model.prepareDeleteCollection("c1")
         #expect(rig.model.confirmation == nil)
         #expect(rig.model.notice?.kind == .problem)
-        #expect(rig.model.notice?.text.hasPrefix("Nothing was deleted") == true)
+        #expect(rig.model.notice?.text.hasPrefix("Nothing was moved to the Bin") == true)
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
         #expect(rig.model.place == .collection("c1"))

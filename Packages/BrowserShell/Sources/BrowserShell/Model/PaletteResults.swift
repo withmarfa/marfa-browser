@@ -213,7 +213,7 @@ enum PaletteCommands {
         case BrowserCommand.archive.id: .archive
         case BrowserCommand.unarchive.id: .unarchive
         case BrowserCommand.moveToBin.id: .moveToBin
-        case BrowserCommand.putBack.id: .restore
+        case BrowserCommand.restore.id: .restore
         case BrowserCommand.emptyBin.id: .emptyBin
         case BrowserCommand.newItem.id: .newItem
         case BrowserCommand.quickAdd.id: .quickAdd

@@ -73,7 +73,7 @@ extension BrowserCommand {
     public static let moveToBin = BrowserCommand(
         id: "item.delete", title: DesignWords.moveToBin.string,
         defaultShortcut: CommandShortcut("\u{7F}"), menu: .file)
-    public static let putBack = BrowserCommand(
+    public static let restore = BrowserCommand(
         id: "item.put-back", title: DesignWords.restore.string,
         defaultShortcut: CommandShortcut("\u{7F}", [.command, .option]), menu: .file)
     public static let selectAllItems = BrowserCommand(
@@ -110,7 +110,7 @@ extension BrowserShell {
         .searchCommands, .quickAdd, .addFiles, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList,
         .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
-        .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
+        .moveToBin, .restore, .selectAllItems, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
         .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,
     ]
 
@@ -119,12 +119,12 @@ extension BrowserShell {
     /// It holds, whatever shortcut the person gave them, for the commands that delete and for Open, whose ⌘↓ moves to
     /// the end of the text in a text field.
     static func needsListFocus(_ command: BrowserCommand) -> Bool {
-        [BrowserCommand.moveToBin.id, BrowserCommand.putBack.id, BrowserCommand.openItem.id].contains(command.id)
+        [BrowserCommand.moveToBin.id, BrowserCommand.restore.id, BrowserCommand.openItem.id].contains(command.id)
     }
 
     /// The commands that change items.
     static let itemChanges: [BrowserCommand] = [
-        .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag, .moveToBin, .putBack, .emptyBin, .newItem,
+        .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag, .moveToBin, .restore, .emptyBin, .newItem,
         .deleteView, .deleteCollection, .changeType, .addWebAddress, .newCollection,
     ]
 

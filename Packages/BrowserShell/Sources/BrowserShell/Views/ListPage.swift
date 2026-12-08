@@ -561,7 +561,7 @@ struct ListSelectionBar: View {
     private var actions: [SelectionAction] {
         if model.place == .bin {
             return [
-                SelectionAction(.restore, showsWord: true) { model.perform(.putBack) },
+                SelectionAction(.restore, showsWord: true) { model.perform(.restore) },
                 SelectionAction(.delete) { model.perform(.moveToBin) },
             ]
         }

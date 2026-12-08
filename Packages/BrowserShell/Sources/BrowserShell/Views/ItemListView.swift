@@ -404,7 +404,7 @@ struct RowMenu: View {
 
     var body: some View {
         if row.state == .trashed {
-            CommandItem(.restore) { act(.putBack) }
+            CommandItem(.restore) { act(.restore) }
             Divider()
             CommandItem(.delete) { act(.moveToBin) }
         } else {

@@ -364,13 +364,13 @@
         }
       }
     },
-    "Delete %lld items?" : {
+    "Move %lld items to the Bin?" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete %lld items?"
+            "value" : "Move %lld items to the Bin?"
           }
         }
       }
@@ -397,13 +397,13 @@
         }
       }
     },
-    "Delete this item?" : {
+    "Move this item to the Bin?" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete this item?"
+            "value" : "Move this item to the Bin?"
           }
         }
       }
@@ -1618,13 +1618,13 @@
         }
       }
     },
-    "Nothing was deleted, because what goes to the Bin can’t be read. %@" : {
+    "Nothing was moved to the Bin, because what goes with it can’t be read. %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was deleted, because what goes to the Bin can’t be read. %@"
+            "value" : "Nothing was moved to the Bin, because what goes with it can’t be read. %@"
           }
         }
       }
@@ -1636,6 +1636,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld of the items can’t be deleted. %@"
+          }
+        }
+      }
+    },
+    "%lld of the items can’t be moved to the Bin. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of the items can’t be moved to the Bin. %@"
           }
         }
       }
@@ -1772,13 +1783,13 @@
         }
       }
     },
-    "The file shows once the item is put back." : {
+    "The file shows once the item is restored." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The file shows once the item is put back."
+            "value" : "The file shows once the item is restored."
           }
         }
       }
@@ -1805,13 +1816,13 @@
         }
       }
     },
-    "%lld items put back." : {
+    "%lld items restored." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld items put back."
+            "value" : "%lld items restored."
           }
         }
       }
@@ -1827,13 +1838,13 @@
         }
       }
     },
-    "Put back." : {
+    "Restored." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Put back."
+            "value" : "Restored."
           }
         }
       }
@@ -1944,17 +1955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline"
-          }
-        }
-      }
-    },
-    "Put Back" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put Back"
           }
         }
       }

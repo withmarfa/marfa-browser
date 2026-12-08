@@ -36,6 +36,7 @@ struct DeleteTests {
 
         let asked = try #require(rig.model.confirmation)
         #expect(asked.kind == .moveToBin)
+        #expect(Words.confirmTitle(asked) == "Move this item to the Bin?")
         #expect(Words.confirmButton(asked.kind) == "Move to Bin")
         #expect(asked.preview?.othersCount == 3)
         #expect(rig.backend.deleted.isEmpty)
@@ -104,7 +105,7 @@ struct DeleteTests {
 
         let asked = try #require(rig.model.confirmation)
         let message = Words.confirmMessage(asked, names: rig.model.typeNames)
-        #expect(message.contains("1 of the items can’t be deleted. The item is no longer here."))
+        #expect(message.contains("1 of the items can’t be moved to the Bin. The item is no longer here."))
     }
 
     @Test func deletingForGoodAnItemTheBinNoLongerHoldsSaysSoWithoutAsking() async throws {
@@ -369,7 +370,7 @@ struct ListKeyTests {
 
     @Test func aCommandThatChangesItemsRunsOnceForEachPress() {
         #expect(BrowserShell.runsOncePerPress(.moveToBin))
-        #expect(BrowserShell.runsOncePerPress(.putBack))
+        #expect(BrowserShell.runsOncePerPress(.restore))
         #expect(BrowserShell.runsOncePerPress(.archive))
         #expect(!BrowserShell.runsOncePerPress(.back))
         #expect(!BrowserShell.runsOncePerPress(.goHome))

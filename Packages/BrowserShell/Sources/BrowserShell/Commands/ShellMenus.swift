@@ -81,7 +81,7 @@ public struct ShellCommands: Commands {
             item(.archive)
             item(.unarchive)
             item(.moveToBin)
-            item(.putBack)
+            item(.restore)
             item(.emptyBin)
             if let closeMarfa {
                 Divider()
@@ -118,7 +118,7 @@ public struct ShellCommands: Commands {
 
     @ViewBuilder private func item(_ command: BrowserCommand) -> some View {
         let known = catalog.command(id: command.id) ?? command
-        Button(known.title) {
+        Button(shell?.title(of: known) ?? known.title) {
             if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
             shell?.perform(known)
         }
