@@ -58,6 +58,7 @@ public final class AnywherePanel {
         defaults: UserDefaults = .standard, bringForward: @escaping @MainActor () -> Void
     ) {
         shell = ShellModel(services: services, backend: backend, setAside: setAside, defaults: defaults)
+        shell.showsPages = false
         self.host = host ?? FloatingPanel()
         self.backend = backend
         self.decorate = decorate

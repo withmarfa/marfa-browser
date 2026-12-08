@@ -61,6 +61,14 @@ private struct PanelRig {
 
 @MainActor
 struct AnywherePanelTests {
+    /// The panel has no page to open, so its Quick Add offers no Add Text.
+    @Test func quickAddInThePanelOffersNoAddText() {
+        let rig = PanelRig()
+        #expect(!rig.shell.showsPages)
+        #expect(rig.shell.quickAddText == nil)
+        #expect(rig.rig.model.quickAddText != nil)
+    }
+
     @Test func searchItemsShowsThePaletteOnItemsInThePanelAndLeavesTheBrowserWhereItIs() {
         let rig = PanelRig()
         rig.panel.showSearch()
