@@ -51,24 +51,39 @@ body {
 
 /* The text column is the reading width itself, with the margins outside it, centred, as the heading's column is
    (`PageColumn`), so the title and the text start at the same place at every width. InkKit's own inset counts the
-   margins inside the reading width. Set on the root, where `setSettings` sets the width. */
+   margins inside the reading width. Set on the root, where `setSettings` sets the width.
+
+   The column is centred in the web view's whole width (`100vw`), as the app's own heading is, not in the room a scroll
+   bar leaves. With the Mac's scroll bars always shown, as with a mouse, the page's bar takes its width from the page,
+   and a column centred in what is left would sit half a bar to the left of the app's heading, and move when the text
+   grows past the window. The bar takes its room from the right margin instead: `100vw - 100%` is its width. */
 .inkkit-root {
   --inkkit-column-inset: max(
     var(--inkkit-padding-inline),
-    calc((100% - var(--inkkit-reading-width)) / 2)
+    calc((100vw - var(--inkkit-reading-width)) / 2)
   );
+}
+
+.inkkit-root .ProseMirror,
+.inkkit-root .inkkit-plain {
+  padding-inline-end: max(0px, calc(var(--inkkit-column-inset) - (100vw - 100%)));
 }
 
 /* The item's heading: its title, the line under it and a bookmark's link, in the text's own column, so the title and
    the text start at the same place at every width. It is in the page so that it scrolls away with the text. The app
-   sets every size and color on it from its design tokens (`setHeading`); it is hidden until then. */
+   sets every size and color on it from its design tokens (`setHeading`); it is hidden until then.
+
+   Each part takes back how far CSS draws its words lower than the app does (its lead) and how far its box ends lower
+   (its foot), so its words and the parts under it sit where the app draws them. */
 #heading {
+  --heading-column-inset: max(
+    var(--inkkit-padding-inline),
+    calc((100vw - var(--heading-reading-width, var(--inkkit-reading-width))) / 2)
+  );
   box-sizing: border-box;
   padding: var(--heading-top, 0) 0 0;
-  padding-inline: max(
-    var(--inkkit-padding-inline),
-    calc((100% - var(--heading-reading-width, var(--inkkit-reading-width))) / 2)
-  );
+  padding-inline-start: var(--heading-column-inset);
+  padding-inline-end: max(0px, calc(var(--heading-column-inset) - (100vw - 100%)));
   font-family: -apple-system, system-ui, sans-serif;
   cursor: default;
 }
@@ -78,7 +93,7 @@ body {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  margin: 0;
+  margin: calc(-1 * var(--heading-title-lead, 0px)) 0 calc(-1 * var(--heading-title-foot, 0px));
   padding: 0;
   border: 0;
   outline: 0;
@@ -111,7 +126,8 @@ body {
 }
 
 #heading .heading-line {
-  margin: var(--heading-line-gap) 0 0;
+  margin: calc(var(--heading-line-gap) - var(--heading-line-lead, 0px)) 0
+    calc(-1 * var(--heading-line-foot, 0px));
   color: var(--heading-secondary, GrayText);
   font-size: var(--heading-line-size);
   line-height: var(--heading-line-height);
@@ -125,7 +141,8 @@ body {
   gap: var(--heading-icon-gap);
   width: fit-content;
   max-width: 100%;
-  margin: var(--heading-link-gap) 0 0;
+  margin: calc(var(--heading-link-gap) - var(--heading-link-lead, 0px)) 0
+    calc(-1 * var(--heading-link-foot, 0px));
   color: var(--inkkit-accent-color);
   font-size: var(--heading-link-size);
   line-height: var(--heading-link-height);

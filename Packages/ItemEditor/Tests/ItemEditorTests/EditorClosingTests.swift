@@ -21,11 +21,62 @@ struct EditorClosingTests {
     }
 
     private static func model(
-        _ document: FakeDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ reports: UnkeptTextReports?
+        _ document: FakeDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ reports: UnkeptTextReports?,
+        folder: URL? = nil
     ) throws -> EditorModel {
         EditorModel(
-            folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved, links: NoLinks(),
-            navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(), reports: reports)
+            folder: try folder ?? #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved,
+            links: NoLinks(), navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(),
+            reports: reports)
+    }
+
+    /// A page folder whose page says it is ready, then never finishes taking in the item's title or text, as a page on a
+    /// busy Mac may still be when its window closes.
+    ///
+    /// After it says it is ready, it says its title is out of view, which tells the test the app has heard it is ready.
+    /// It keeps every call it has not answered: WebKit answers a call whose promise it collects as if the page threw.
+    private static func pageThatNeverTakesInTheItem(in scratch: Scratch) throws -> URL {
+        try FileManager.default.createDirectory(at: scratch.directory, withIntermediateDirectories: true)
+        let page = """
+            <!doctype html><title>Taking in the item</title><script>
+            const unanswered = []
+            const never = () => new Promise((resolve) => unanswered.push(resolve))
+            window.editor = {
+              setItem() {}, setSettings() {}, setHeading() {}, setHostActive() {},
+              showTitle: never, flushTitle: never, load: never, reload: never, flush: never,
+            }
+            webkit.messageHandlers.host.postMessage({ type: 'ready' })
+            webkit.messageHandlers.host.postMessage({ type: 'titleVisibility', visible: false })
+            </script>
+            """
+        try Data(page.utf8).write(to: scratch.directory.appending(path: "index.html"))
+        return scratch.directory
+    }
+
+    /// A page folder whose page fails as it takes in the item's text, then hands over `typed` when asked.
+    private static func pageWhoseLoadFails(in scratch: Scratch, typed: String) throws -> URL {
+        try FileManager.default.createDirectory(at: scratch.directory, withIntermediateDirectories: true)
+        let page = """
+            <!doctype html><title>Failing to take in the item</title><script>
+            const fail = () => { throw new Error('The text did not load') }
+            window.editor = {
+              setItem() {}, setSettings() {}, setHeading() {}, setHostActive() {},
+              showTitle: () => 'shown', flushTitle: () => null, load: fail, reload: fail,
+              flush: () => \(typed.debugDescription),
+            }
+            webkit.messageHandlers.host.postMessage({ type: 'ready' })
+            </script>
+            """
+        try Data(page.utf8).write(to: scratch.directory.appending(path: "index.html"))
+        return scratch.directory
+    }
+
+    /// A page folder whose page never says it is ready, as a page still loading on a busy Mac.
+    private static func pageThatNeverLoads(in scratch: Scratch) throws -> URL {
+        try FileManager.default.createDirectory(at: scratch.directory, withIntermediateDirectories: true)
+        try Data("<!doctype html><title>Still loading</title>".utf8)
+            .write(to: scratch.directory.appending(path: "index.html"))
+        return scratch.directory
     }
 
     @Test func textTypedThenClosedAtOnceIsSaved() async throws {
@@ -41,9 +92,90 @@ struct EditorClosingTests {
         await model.close()
 
         #expect(document.current?.title == "Typed just before closing")
-        #expect(told.reports.isEmpty)
+        #expect(told.reports.isEmpty, "Nothing is reported: \(told.reports)")
         #expect(scratch.files.isEmpty)
         #expect(unsaved.count == 0)
+    }
+
+    /// A window can close before its page has loaded, as on a busy Mac.
+    ///
+    /// Nothing could be typed in a page that never showed the item, so the close waits for no page and reports nothing.
+    @Test func anItemClosedBeforeItsPageHasLoadedIsSavedAndNothingIsReported() async throws {
+        let scratch = Scratch()
+        let page = Scratch()
+        defer {
+            scratch.remove()
+            page.remove()
+        }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let told = Told()
+        let model = try Self.model(
+            document, unsaved, scratch.rescue, told.reporting, folder: try Self.pageThatNeverLoads(in: page))
+        await model.start()
+        model.session.title = "Typed just before closing"
+
+        await model.close()
+
+        #expect(document.current?.title == "Typed just before closing")
+        #expect(told.reports.isEmpty, "Nothing was typed in the page: \(told.reports)")
+        #expect(scratch.files.isEmpty)
+        #expect(unsaved.count == 0, "The next quit does not ask.")
+    }
+
+    /// A page can say it is ready and still be taking in the item when the window closes, as on a busy Mac.
+    ///
+    /// Nothing could be typed in what the page has not shown, so the close waits for no answer and reports nothing.
+    @Test func anItemClosedWhileItsPageTakesInTheItemIsSavedAndNothingIsReported() async throws {
+        let scratch = Scratch()
+        let page = Scratch()
+        defer {
+            scratch.remove()
+            page.remove()
+        }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let told = Told()
+        let model = try Self.model(
+            document, unsaved, scratch.rescue, told.reporting, folder: try Self.pageThatNeverTakesInTheItem(in: page))
+        await model.start()
+        model.session.title = "Typed just before closing"
+        #expect(
+            await eventually(timeout: .seconds(60)) { !model.controller.headingPlace.titleIsVisible },
+            "The page is ready, and has been given the item.")
+
+        await model.close()
+
+        #expect(document.current?.title == "Typed just before closing")
+        #expect(told.reports.isEmpty, "Nothing was typed in the page: \(told.reports)")
+        #expect(scratch.files.isEmpty)
+        #expect(unsaved.count == 0, "The next quit does not ask.")
+    }
+
+    /// A page that failed as it took in the text may still show part of it, so the close asks it for what it holds.
+    @Test func anItemClosedAfterItsPageFailedToTakeInTheTextKeepsWhatThePageHolds() async throws {
+        let scratch = Scratch()
+        let page = Scratch()
+        defer {
+            scratch.remove()
+            page.remove()
+        }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let told = Told()
+        let typed = "Typed in a page that failed to load\n"
+        let model = try Self.model(
+            document, unsaved, scratch.rescue, told.reporting,
+            folder: try Self.pageWhoseLoadFails(in: page, typed: typed))
+        await model.start()
+        #expect(
+            await eventually(timeout: .seconds(60)) { model.controller.showsText },
+            "The page ran its load, though it failed.")
+
+        await model.close()
+
+        #expect(document.current?.body == typed, "What the page held is saved.")
+        #expect(told.reports.isEmpty, "Nothing is reported: \(told.reports)")
     }
 
     @Test func aFailedSaveOnCloseIsReportedAtOnceAndCountsAsTold() async throws {

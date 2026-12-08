@@ -317,12 +317,19 @@ func item(
 }
 
 /// Waits until `condition` holds, polling, and says whether it did before `timeout`.
+///
+/// The limit counts only the time the wait had its turns on the main actor. The tests run side by side there, and one
+/// that holds the main actor up holds up the work `condition` waits for as much as the wait itself: counting the stall
+/// would end the wait with that work a few turns from done.
 @MainActor
 func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async -> Bool {
-    let end = ContinuousClock.now + timeout
-    while ContinuousClock.now < end {
+    let poll = Duration.milliseconds(10)
+    var left = timeout
+    while left > .zero {
         if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(10))
+        let asleep = ContinuousClock.now
+        try? await Task.sleep(for: poll)
+        left -= min(ContinuousClock.now - asleep, poll * 5)
     }
     return condition()
 }
@@ -411,5 +418,14 @@ final class TitlePage: EditorPageDriving {
         guard hasTypingOnItsWay else { return .nothing }
         hasTypingOnItsWay = false
         return .text(field)
+    }
+}
+
+extension EditorPageController {
+    /// Waits until the page has loaded and holds its text, then gives what it holds that it has not reported, or `nil`
+    /// when it did not load within `timeout`.
+    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver? {
+        guard await eventually(timeout: timeout, { self.showsText }) else { return nil }
+        return await handOver()
     }
 }

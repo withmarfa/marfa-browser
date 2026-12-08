@@ -32,7 +32,7 @@ struct EditorHeadingPageTests {
         func settle() async -> Bool {
             let controller = controller
             guard await eventually(timeout: .seconds(30), { controller.headingPlace.isDrawn }) else { return false }
-            return await controller.handOver() == .nothing
+            return await controller.loaded(timeout: .seconds(30)) == .nothing
         }
 
         @discardableResult
@@ -305,11 +305,26 @@ struct EditorHeadingPageTests {
         #expect(try await style("#heading textarea", "lineHeight") == "\(Int(TextStyle.largeTitle.linePoints))px")
         #expect(try await style("#heading textarea", "fontWeight") == "700")
         #expect(try await style("#heading .heading-line", "fontSize") == "\(Int(TextStyle.callout.pointSize))px")
-        #expect(try await style("#heading .heading-line", "marginTop") == "\(Int(Spacing.step6))px")
-        #expect(try await style("#heading .heading-link", "marginTop") == "\(Int(Spacing.step16))px")
+        // Each part's gap is the design's, less the room CSS puts above its words (its lead).
+        func gap(_ part: String) async throws -> Double {
+            try await page.number(
+                """
+                (() => {
+                  const style = getComputedStyle(document.querySelector('#heading .heading-\(part)'))
+                  return parseFloat(style.marginTop)
+                    + parseFloat(getComputedStyle(document.querySelector('#heading')).getPropertyValue('--heading-\(part)-lead'))
+                })()
+                """)
+        }
+        #expect(abs(try await gap("line") - Double(Spacing.step6)) < 0.02)
+        #expect(abs(try await gap("link") - Double(Spacing.step16)) < 0.02)
         #expect(try await style("#heading", "paddingTop") == "\(Int(PageTop.item.inset))px")
         let top = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().top")
-        #expect(top == Double(PageTop.item.inset))
+        let lead = try await page.number(
+            "-parseFloat(getComputedStyle(document.querySelector('#heading textarea')).marginTop)")
+        // WebKit lays out in 1/64 of a point.
+        #expect(abs(top + lead - Double(PageTop.item.inset)) < 0.02, "The title's first line starts at the top inset.")
+        #expect(lead > 0 && lead < 1, "Only the half of the line's room CSS puts above it, \(lead), is taken back.")
         let wordsScript = """
             const heading = document.querySelector('#heading')
             return [
@@ -363,21 +378,47 @@ struct EditorHeadingPageTests {
 /// The page's heading against the design's own `ItemHeading`, which stands in for it while the page loads and which a
 /// new item's page shows before the item is added: the words are drawn in the same place, so nothing jumps when one
 /// gives way to the other.
+///
+/// With the Mac's scroll bars always shown, as with a mouse, the page's scroll bar takes its width from the page, and
+/// the app's heading has none beside it. AppKit reads that setting once for each process, so a test cannot turn it on:
+/// these take the same room from the page as such a bar does (`scrollBarRoom`) while the web view keeps its width. A Mac
+/// set so, such as CI's runner, also draws a real bar beside the page here, since the text is longer than the page.
 @MainActor
 struct EditorHeadingPlaceTests {
     private static let size = CGSize(width: 900, height: 220)
     private static let title = "Lisbon in May: what we decided"
     private static let line = "Edited today at 09:14"
+    /// The room WebKit's scroll bar takes from the page when the Mac shows scroll bars always.
+    private static let scrollBarRoom = 17
+    /// Text longer than the page, so the page scrolls.
+    private static let body = String(
+        repeating: "A paragraph of the item's text, long enough to scroll the page.\n\n", count: 30)
 
     /// The boxes of the ink in a picture, in points from its top left: the title's line, then the line under it.
-    private func ink(in bitmap: NSBitmapImageRep, points: CGSize) -> [CGRect] {
-        let scale = CGFloat(bitmap.pixelsWide) / points.width
+    ///
+    /// It reads the picture's bytes, not a color for each pixel, which takes long enough to hold up the other tests on
+    /// the main actor.
+    private func ink(in bitmap: NSBitmapImageRep, points: CGSize) throws -> [CGRect] {
+        let image = try #require(bitmap.cgImage)
+        let width = image.width
+        let height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        try pixels.withUnsafeMutableBytes { bytes in
+            let context = try #require(
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let scale = CGFloat(width) / points.width
         var rows: [(top: Int, bottom: Int, left: Int, right: Int)] = []
         var open: (top: Int, bottom: Int, left: Int, right: Int)?
-        for y in 0..<bitmap.pixelsHigh {
+        for y in 0..<height {
             var left = Int.max
             var right = -1
-            for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+            // More than half opaque.
+            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 127 {
                 left = min(left, x)
                 right = max(right, x)
             }
@@ -411,36 +452,71 @@ struct EditorHeadingPlaceTests {
         host.layoutSubtreeIfNeeded()
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        return ink(in: bitmap, points: Self.size)
+        return try ink(in: bitmap, points: Self.size)
     }
 
-    private func page() async throws -> [CGRect] {
+    /// Takes from the page's width the room a scroll bar always shown takes, keeping the web view's own.
+    private static func takeScrollBarRoom(_ page: EditorHeadingPageTests.Page) async throws {
+        try await page.run(
+            "document.documentElement.style.marginRight = room + 'px'", ["room": Self.scrollBarRoom])
+    }
+
+    /// The ink of the page's heading, with the room a scroll bar takes or without.
+    private func page(besideAScrollBar: Bool) async throws -> [CGRect] {
         let page = try EditorHeadingPageTests.Page(
-            title: Self.title, body: "", width: Self.size.width, height: Self.size.height)
+            title: Self.title, body: Self.body, width: Self.size.width, height: Self.size.height)
         defer { page.controller.teardown() }
         page.controller.webView.appearance = NSAppearance(named: .aqua)
         // The Editor settings at their defaults, so the column is the reading width.
         page.controller.apply(EditorTextSettings(try untouchedPreferences()))
         page.controller.apply(EditorHeadingPageTests.heading(line: Self.line))
         #expect(await page.settle())
+        if besideAScrollBar { try await Self.takeScrollBarRoom(page) }
         let picture = try await page.controller.webView.takeSnapshot(configuration: nil)
         let bitmap = try #require(
             picture.cgImage(forProposedRect: nil, context: nil, hints: nil).map(NSBitmapImageRep.init(cgImage:)))
-        return ink(in: bitmap, points: Self.size)
+        return try ink(in: bitmap, points: Self.size)
     }
 
-    @Test func thePageDrawsTheHeadingWhereTheDesignsHeadingIsDrawn() async throws {
+    @Test(arguments: [false, true])
+    func thePageDrawsTheHeadingWhereTheDesignsHeadingIsDrawn(besideAScrollBar: Bool) async throws {
         let native = try native()
-        let page = try await page()
+        let page = try await page(besideAScrollBar: besideAScrollBar)
         try #require(native.count >= 2 && page.count >= 2, "Each draws a title and a line: \(native) \(page)")
         for (name, index) in [("title", 0), ("line", 1)] {
             let a = native[index]
             let b = page[index]
-            #expect(abs(a.minX - b.minX) <= 1, "The \(name) starts at \(a.minX) natively and \(b.minX) in the page.")
-            #expect(abs(a.minY - b.minY) <= 1, "The \(name)'s top is \(a.minY) natively and \(b.minY) in the page.")
-            #expect(abs(a.maxY - b.maxY) <= 1, "The \(name)'s foot is \(a.maxY) natively and \(b.maxY) in the page.")
-            #expect(abs(a.maxX - b.maxX) <= 2, "The \(name) ends at \(a.maxX) natively and \(b.maxX) in the page.")
+            let words = besideAScrollBar ? "Beside a scroll bar, the \(name)" : "The \(name)"
+            #expect(abs(a.minX - b.minX) <= 1, "\(words) starts at \(a.minX) natively and \(b.minX) in the page.")
+            #expect(abs(a.minY - b.minY) <= 1, "\(words)'s top is \(a.minY) natively and \(b.minY) in the page.")
+            #expect(abs(a.maxY - b.maxY) <= 1, "\(words)'s foot is \(a.maxY) natively and \(b.maxY) in the page.")
+            #expect(abs(a.maxX - b.maxX) <= 2, "\(words) ends at \(a.maxX) natively and \(b.maxX) in the page.")
         }
+    }
+
+    /// Beside a scroll bar, the text keeps the title's column: it starts and ends where the title does.
+    @Test func theTextKeepsTheTitlesColumnBesideAScrollBar() async throws {
+        let page = try EditorHeadingPageTests.Page(title: Self.title, body: Self.body, width: 900, height: 300)
+        defer { page.controller.teardown() }
+        page.controller.apply(EditorTextSettings(try untouchedPreferences()))
+        #expect(await page.settle())
+        try await Self.takeScrollBarRoom(page)
+
+        @MainActor func box(_ selector: String) async throws -> [Double] {
+            let script = """
+                const r = document.querySelector(selector).getBoundingClientRect()
+                return [r.left, r.right]
+                """
+            let box = try await page.run(script, ["selector": selector]) as? [Double]
+            return try #require(box)
+        }
+        let title = try await box("#heading textarea")
+        let text = try await box("#editor p")
+        let column = Double(PageWidth.reading.rawValue)
+        #expect(abs(title[0] - (900 - column) / 2) < 0.5, "The title starts at \(title[0]).")
+        #expect(abs(title[1] - title[0] - column) < 0.5, "The title's column is \(title[1] - title[0]) wide.")
+        #expect(abs(text[0] - title[0]) < 0.5, "The text starts at \(text[0]) and the title at \(title[0]).")
+        #expect(abs(text[1] - title[1]) < 0.5, "The text ends at \(text[1]) and the title at \(title[1]).")
     }
 }
 

@@ -42,7 +42,12 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private var isReady = false
     private var generation = 0
     private var hasText = false
+    /// Whether the text has gone to the page as it loaded this time.
     private var loadedOnce = false
+    /// Whether the page has taken in a text as it loaded this time.
+    private var textIsShown = false
+    /// Whether the page has taken in a text, in this load or one before it.
+    private var hasShownText = false
     private var latest = ""
     private var settings: EditorTextSettings?
     private var heading: EditorHeading?
@@ -127,6 +132,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// Whether the page is ready and the person may still change it.
     private var takesInput: Bool { isReady && !webView.locked }
 
+    /// Whether the page has loaded and taken in the text.
+    var showsText: Bool { isReady && textIsShown }
+
     // MARK: Page calls
 
     /// Calls `window.editor.<expression>` in the page.
@@ -150,7 +158,22 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private func pushText() {
         let function = loadedOnce ? "reload" : "load"
         loadedOnce = true
-        call("\(function)(text, generation, true)", ["text": latest, "generation": generation])
+        webView.callAsyncJavaScript(
+            "return window.editor.\(function)(text, generation, true)",
+            arguments: ["text": latest, "generation": generation], in: nil, in: .page
+        ) { [weak self] result in
+            guard let self else { return }
+            // A load that threw ran in the page, and may have shown part of the text, so the page is asked for it. A
+            // call that did not reach the page, as when its process ended, showed nothing.
+            if case .failure(let error) = result,
+                (error as NSError).domain != WKError.errorDomain
+                    || (error as NSError).code != WKError.javaScriptExceptionOccurred.rawValue
+            {
+                return
+            }
+            self.textIsShown = true
+            self.hasShownText = true
+        }
     }
 
     func format(_ format: Format, argument: String? = nil) {
@@ -355,7 +378,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     // MARK: Handing over
 
     public func handOver() async -> PageHandOver {
-        guard hasText else { return .nothing }
+        // A page that has not taken in the text yet, such as one still loading for the first time, has shown nothing
+        // the person could have changed. Waiting for it would only fail when it is slow, as on a busy Mac, and report
+        // typing that never was. One that loads again after it ended may have held typing, so it is still asked.
+        guard hasText, hasShownText else { return .nothing }
         return await handOver("window.editor.flush(generation)") { ["generation": self.generation] }
     }
 
@@ -537,6 +563,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         let hadText = hasText
         isReady = false
         loadedOnce = false
+        textIsShown = false
         titleIsShown = false
         headingPlace.isDrawn = false
         headingPlace.titleIsVisible = true

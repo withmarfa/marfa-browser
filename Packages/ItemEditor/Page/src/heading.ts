@@ -7,7 +7,13 @@ export interface PageColour {
 }
 
 /** What the heading shows apart from the title, and how it is drawn. The app takes every size and color from its design
- *  tokens, so the page copies none by hand. Sizes are points, which are CSS pixels in the web view. */
+ *  tokens, so the page copies none by hand. Sizes are points, which are CSS pixels in the web view.
+ *
+ *  The app sizes a text to its first line's own height, rounded up to a whole point, plus the line spacing for each
+ *  line after it, and draws the first line at the top. CSS gives every line the whole line spacing, with half the
+ *  room beyond the font's height above the words. So each style says how far CSS draws the words lower than the app
+ *  (`lead`), and how far its box for them ends lower (`foot`, which is less than 0 when it ends higher), and the page
+ *  takes both back. */
 export interface Heading {
   /** What the title's field shows while the title is empty. */
   placeholder: string
@@ -19,11 +25,13 @@ export interface Heading {
   topInset: number
   checksSpelling: boolean
   look: {
-    title: { size: number; line: number }
-    line: { size: number; line: number; gap: number }
+    title: { size: number; line: number; lead: number; foot: number }
+    line: { size: number; line: number; lead: number; foot: number; gap: number }
     link: {
       size: number
       line: number
+      lead: number
+      foot: number
       gap: number
       icon: string | null
       iconSize: number
@@ -149,6 +157,9 @@ export class ItemHeading {
     const set = (name: string, value: unknown) => {
       if (isLength(value)) style.setProperty(name, `${value}px`)
     }
+    const shift = (name: string, value: unknown) => {
+      if (typeof value === 'number' && Number.isFinite(value)) style.setProperty(name, `${value}px`)
+    }
     const paint = (name: string, value: PageColour) => {
       if (colour.test(value?.light) && colour.test(value?.dark))
         style.setProperty(name, `light-dark(${value.light}, ${value.dark})`)
@@ -156,11 +167,17 @@ export class ItemHeading {
     set('--heading-top', heading.topInset)
     set('--heading-title-size', look.title.size)
     set('--heading-title-line', look.title.line)
+    shift('--heading-title-lead', look.title.lead)
+    shift('--heading-title-foot', look.title.foot)
     set('--heading-line-size', look.line.size)
     set('--heading-line-height', look.line.line)
+    shift('--heading-line-lead', look.line.lead)
+    shift('--heading-line-foot', look.line.foot)
     set('--heading-line-gap', look.line.gap)
     set('--heading-link-size', look.link.size)
     set('--heading-link-height', look.link.line)
+    shift('--heading-link-lead', look.link.lead)
+    shift('--heading-link-foot', look.link.foot)
     set('--heading-link-gap', look.link.gap)
     set('--heading-icon-size', look.link.iconSize)
     set('--heading-icon-gap', look.link.iconGap)

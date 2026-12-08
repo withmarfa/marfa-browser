@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Observation
+import SwiftUI
 
 /// What the editor page draws of an item's heading apart from its title, and how.
 ///
@@ -43,7 +44,22 @@ struct EditorHeading: Equatable, Sendable {
     ]
 
     private static func style(_ style: TextStyle) -> [String: Any] {
-        ["size": Double(style.pointSize), "line": Double(style.linePoints)]
+        let weight: NSFont.Weight =
+            switch style.weight {
+            case .bold: .bold
+            case .semibold: .semibold
+            default: .regular
+            }
+        let font = NSFont.systemFont(ofSize: style.pointSize, weight: weight)
+        // The font's own height. A line's room beyond it goes only between lines in SwiftUI, which sizes a text to its
+        // first line's height rounded up to a whole point, plus the line spacing for each line after it. CSS puts half
+        // that room above each line and half under it.
+        let own = font.ascender - font.descender + font.leading
+        let lead = (style.linePoints - own) / 2
+        return [
+            "size": Double(style.pointSize), "line": Double(style.linePoints), "lead": Double(lead),
+            "foot": Double(style.linePoints - lead - own.rounded(.up)),
+        ]
     }
 
     private static func colour(_ token: PageWordColor) -> Any {
