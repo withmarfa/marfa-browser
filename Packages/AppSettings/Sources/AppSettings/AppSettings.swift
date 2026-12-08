@@ -16,7 +16,7 @@ public enum AppSettings {
 ///
 /// To add a pane, add a case here and its view to ``AppSettingsView/detail``.
 enum SettingsPane: String, CaseIterable, Hashable {
-    case general, account, appearance, editor, shortcuts
+    case general, account, appearance, editor, search, shortcuts
 
     var title: String {
         switch self {
@@ -24,6 +24,7 @@ enum SettingsPane: String, CaseIterable, Hashable {
         case .account: Words.account
         case .appearance: Words.appearance
         case .editor: Words.editor
+        case .search: Words.search
         case .shortcuts: Words.shortcuts
         }
     }
@@ -34,6 +35,7 @@ enum SettingsPane: String, CaseIterable, Hashable {
         case .account: .person
         case .appearance: .paintbrush
         case .editor: .edit
+        case .search: .search
         case .shortcuts: .keyboard
         }
     }
@@ -55,13 +57,14 @@ public struct AppSettingsView: View {
     private let links: OpenLinksModel
     private let updates: (any UpdateControl)?
     private let account: AccountModel
+    private let recentlyOpened: RecentlyOpenedModel
     @State private var pane: SettingsPane
 
     /// - Parameters:
     ///   - updates: The updater, or `nil` in a build that has none, which then shows no update controls.
     public init(
         preferences: AppPreferences, shortcuts: ShortcutStore, icon: AppIconStore, links: OpenLinksModel,
-        updates: (any UpdateControl)?, account: AccountModel
+        updates: (any UpdateControl)?, account: AccountModel, recentlyOpened: RecentlyOpenedModel
     ) {
         self.preferences = preferences
         self.shortcuts = shortcuts
@@ -69,6 +72,7 @@ public struct AppSettingsView: View {
         self.links = links
         self.updates = updates
         self.account = account
+        self.recentlyOpened = recentlyOpened
         _pane = State(initialValue: SettingsPane(stored: preferences.settingsPane))
     }
 
@@ -98,6 +102,7 @@ public struct AppSettingsView: View {
         case .account: AccountPane(model: account, preferences: preferences)
         case .appearance: AppearancePane(preferences: preferences, icon: icon)
         case .editor: EditorPane(preferences: preferences)
+        case .search: SearchPane(preferences: preferences, recentlyOpened: recentlyOpened)
         case .shortcuts: ShortcutsPane(store: shortcuts)
         }
     }

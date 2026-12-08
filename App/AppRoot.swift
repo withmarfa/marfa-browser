@@ -54,6 +54,9 @@ final class AppRoot {
     let shortcuts: ShortcutStore
     let appIcon: AppIconStore
     let openLinks = OpenLinksModel()
+    /// The open Marfa's recently opened items, which the Search pane counts and clears.
+    @ObservationIgnored private(set) lazy var recentlyOpened = RecentlyOpenedModel(
+        instanceID: { [weak self] in self?.connection?.opened?.instance.id }, defaults: defaults)
     /// The Account pane's model, which reads the open Marfa through the package and exports it on its schedule.
     @ObservationIgnored private(set) lazy var account = AccountModel(
         control: MarfaAccount(

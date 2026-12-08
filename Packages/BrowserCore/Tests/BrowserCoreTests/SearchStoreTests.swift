@@ -50,6 +50,18 @@ struct RecentItemsTests {
         #expect(first.ids == ["1"])
     }
 
+    @Test func itCountsWhatItKeepsAndClearForgetsThem() throws {
+        let (defaults, remove) = try scratch()
+        defer { remove() }
+        let recent = RecentItems(instanceID: "a", limit: 3, defaults: defaults)
+        #expect(recent.count == 0)
+        for id in ["1", "2", "2", "3", "4"] { recent.record(id) }
+        #expect(recent.count == 3)
+        recent.clear()
+        #expect(recent.count == 0)
+        #expect(RecentItems(instanceID: "a", defaults: defaults).count == 0)
+    }
+
     @Test func everyWindowOfAMarfaReadsTheSame() throws {
         let (defaults, remove) = try scratch()
         defer { remove() }
@@ -76,6 +88,45 @@ struct SearchPreferencesTests {
         #expect(second.searchScope == .library)
         #expect(!second.showsMatchingLine)
     }
+
+    @Test func onlyBestMatchCanOrderResultsYet() {
+        #expect(SearchOrder.allCases.filter(\.isAvailable) == [.bestMatch])
+    }
+
+    @Test func recentlyOpenedShowsUntilTurnedOff() throws {
+        let suite = "SearchPreferencesTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = AppPreferences(defaults: defaults)
+        #expect(first.showsRecentlyOpened)
+        first.showsRecentlyOpened = false
+        #expect(!AppPreferences(defaults: defaults).showsRecentlyOpened)
+    }
+}
+
+@MainActor
+struct ReopenWindowsTests {
+    @Test func windowsReopenByDefaultAndAppKitIsToldSo() throws {
+        let suite = "ReopenWindowsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.reopensWindows)
+        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == true)
+    }
+
+    @Test func turningItOffTellsAppKitAndLasts() throws {
+        let suite = "ReopenWindowsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        AppPreferences(defaults: defaults).reopensWindows = false
+        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == false)
+        let next = AppPreferences(defaults: defaults)
+        #expect(!next.reopensWindows)
+        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == false)
+        next.reopensWindows = true
+        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == true)
+    }
 }
 
 @MainActor
@@ -85,5 +136,12 @@ struct PaletteRequestTests {
         hub.askForPalette(.items)
         #expect(hub.takePaletteRequest() == .items)
         #expect(hub.takePaletteRequest() == nil)
+    }
+
+    @Test func aProblemToTellIsTakenOnce() {
+        let hub = NavigationHub()
+        hub.tell("Couldn’t add it.")
+        #expect(hub.takeProblemRequest() == "Couldn’t add it.")
+        #expect(hub.takeProblemRequest() == nil)
     }
 }

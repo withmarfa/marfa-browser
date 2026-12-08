@@ -3,7 +3,7 @@ import BrowserDesign
 import ItemLinks
 import SwiftUI
 
-/// The app's version and updates, and how it opens.
+/// The app's version and updates, and how it opens, including whether its windows open again after it quits.
 struct GeneralPane: View {
     @Bindable var preferences: AppPreferences
     let links: OpenLinksModel
@@ -39,6 +39,7 @@ struct GeneralPane: View {
                     title: Words.openAnItem, selection: $preferences.itemOpening, choices: ItemOpening.choices,
                     name: \.title)
                 OpenLinksRow(model: links)
+                SettingsToggleRow(title: Words.reopenWindows, isOn: $preferences.reopensWindows)
             }
         }
     }
