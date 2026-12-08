@@ -20,8 +20,9 @@ extension View {
     ///
     /// SwiftUI has no say in where the buttons sit, and the title bar leaves them at the middle of its own 32 points,
     /// so AppKit moves them, and again after every change that lays the title bar out afresh: a resize, a change of key
-    /// window and leaving full screen. In full screen the buttons are AppKit's. When the view goes, the buttons go back
-    /// where they were.
+    /// window, leaving full screen, and any time AppKit moves the title bar or a button itself, as it does when the
+    /// window's title or appearance changes. In full screen the buttons are AppKit's. When the view goes, the buttons go
+    /// back where they were.
     ///
     /// - Parameters:
     ///   - height: The bar's height.
@@ -57,12 +58,22 @@ private struct WindowButtonsPlacement: NSViewRepresentable {
         var height = PartSize.bar
         var onRoom: (CGFloat) -> Void = { _ in }
         private var observers: [any NSObjectProtocol] = []
+        /// What tells of AppKit moving the title bar or its buttons, which it does whenever it lays the title bar out
+        /// again, such as when the window's title or appearance changes.
+        private var frameObservers: [any NSObjectProtocol] = []
+        /// The views whose frames are watched, and whether each told of its frame changes before.
+        private var watched: [(view: NSView, posted: Bool)] = []
         /// Where the title bar and its buttons were before they were moved, to put them back.
         private var original: (height: CGFloat, buttons: [NSWindow.ButtonType: CGFloat])?
         private weak var placedWindow: NSWindow?
+        private var isPlacementPending = false
+        /// How many placements in a row AppKit's moves made that each had to move something back, so that AppKit and
+        /// this never move the buttons back and forth for ever.
+        private var movesInARow = 0
 
         isolated deinit {
             observers.forEach(NotificationCenter.default.removeObserver)
+            frameObservers.forEach(NotificationCenter.default.removeObserver)
         }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -98,14 +109,35 @@ private struct WindowButtonsPlacement: NSViewRepresentable {
         private static let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
 
         func place() {
-            guard let window else { return }
+            movesInARow = 0
+            placeButtons()
+        }
+
+        /// Places the buttons after AppKit has moved one, once AppKit's own layout has finished: a frame written while
+        /// AppKit lays the title bar out is laid out again at once.
+        private func placeAfterAppKit() {
+            guard !isPlacementPending else { return }
+            isPlacementPending = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                isPlacementPending = false
+                guard movesInARow < 4 else { return }
+                if placeButtons() { movesInARow += 1 } else { movesInARow = 0 }
+            }
+        }
+
+        /// Places the title bar's container and its buttons, and says whether anything had to move.
+        @discardableResult private func placeButtons() -> Bool {
+            guard let window else { return false }
             if window.styleMask.contains(.fullScreen) {
+                unwatch()
                 onRoom(0)
-                return
+                return false
             }
             guard let container = window.standardWindowButton(.closeButton)?.superview?.superview else {
+                unwatch()
                 onRoom(PartSize.windowButtons)
-                return
+                return false
             }
             if original == nil || placedWindow !== window {
                 var buttons: [NSWindow.ButtonType: CGFloat] = [:]
@@ -115,25 +147,58 @@ private struct WindowButtonsPlacement: NSViewRepresentable {
                 original = (container.frame.height, buttons)
                 placedWindow = window
             }
-            // The title bar's container grows to the bar's height, so the buttons have room at its middle.
+            // The title bar's container grows to the bar's height, so the buttons have room at its middle. A frame is
+            // written only when it differs, so once everything is in place nothing is placed again.
+            var moved = false
             var frame = container.frame
-            if frame.height != height {
-                frame.origin.y = window.frame.height - height
-                frame.size.height = height
+            frame.origin.y = window.frame.height - height
+            frame.size.height = height
+            if container.frame != frame {
                 container.frame = frame
+                moved = true
             }
             var trailing: CGFloat = 0
+            var buttons: [NSView] = []
             for kind in Self.kinds {
                 guard let button = window.standardWindowButton(kind) else { continue }
+                buttons.append(button)
                 var origin = button.frame.origin
                 origin.y = ((container.frame.height - button.frame.height) / 2).rounded()
-                button.setFrameOrigin(origin)
+                if button.frame.origin != origin {
+                    button.setFrameOrigin(origin)
+                    moved = true
+                }
                 trailing = max(trailing, button.convert(button.bounds, to: nil).maxX)
             }
+            watch([container] + buttons)
             onRoom(trailing > 0 ? trailing + Spacing.windowButtonsTrail : PartSize.windowButtons)
+            return moved
+        }
+
+        /// Places the buttons again whenever AppKit moves one of `views`.
+        private func watch(_ views: [NSView]) {
+            guard watched.map(\.view) != views else { return }
+            unwatch()
+            watched = views.map { ($0, $0.postsFrameChangedNotifications) }
+            frameObservers = views.map { view in
+                view.postsFrameChangedNotifications = true
+                return NotificationCenter.default.addObserver(
+                    forName: NSView.frameDidChangeNotification, object: view, queue: nil
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.placeAfterAppKit() }
+                }
+            }
+        }
+
+        private func unwatch() {
+            frameObservers.forEach(NotificationCenter.default.removeObserver)
+            frameObservers = []
+            for (view, posted) in watched { view.postsFrameChangedNotifications = posted }
+            watched = []
         }
 
         func restore() {
+            unwatch()
             guard let original, let window = placedWindow else { return }
             self.original = nil
             placedWindow = nil
