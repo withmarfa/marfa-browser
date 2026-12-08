@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// An item's heading at the top of its page: its title in Large Title, the line under it that says when the item was
@@ -5,7 +6,7 @@ import SwiftUI
 ///
 /// It has two forms. In the editable form the title is a plain text field the person types into, with no box, so the
 /// heading reads as it does when the item is only read; in the read-only form it is text. A long title wraps to four
-/// lines in the field and to as many as it needs as text. The line, such as "Edited today at 09:14", is Callout in the
+/// lines in the field, which scrolls past them while the person types, and to as many as it needs as text. The line, such as "Edited today at 09:14", is Callout in the
 /// quiet gray, 6 under the title, and the detail starts 16 under the line. Put it at the top of a ``PageColumn``, in
 /// the column the item's text is read in.
 ///
@@ -13,7 +14,7 @@ import SwiftUI
 /// and says what Return does.
 public struct ItemHeading<Detail: View>: View {
     private enum Title {
-        case field(Binding<String>, placeholder: Text, onSubmit: @MainActor () -> Void)
+        case field(Binding<String>, placeholder: String, onSubmit: @MainActor () -> Void)
         case text(Text)
     }
 
@@ -31,7 +32,7 @@ public struct ItemHeading<Detail: View>: View {
     ///   - onSubmit: What Return in the title does, such as moving to the item's text.
     ///   - detail: What shows under the line, such as a ``HeadingLink``.
     public init(
-        title: Binding<String>, placeholder: Text, line: Text? = nil,
+        title: Binding<String>, placeholder: String, line: Text? = nil,
         onSubmit: @escaping @MainActor () -> Void = {}, @ViewBuilder detail: () -> Detail
     ) {
         self.title = .field(title, placeholder: placeholder, onSubmit: onSubmit)
@@ -57,8 +58,6 @@ public struct ItemHeading<Detail: View>: View {
         VStack(alignment: .leading, spacing: Spacing.step16) {
             VStack(alignment: .leading, spacing: Spacing.step6) {
                 titleView
-                    .textStyle(.largeTitle)
-                    .foregroundStyle(DesignColor.text)
                 if let line {
                     line
                         .textStyle(.callout)
@@ -73,12 +72,11 @@ public struct ItemHeading<Detail: View>: View {
     @ViewBuilder private var titleView: some View {
         switch title {
         case .field(let text, let placeholder, let onSubmit):
-            TextField(text: text, prompt: placeholder, axis: .vertical) { placeholder }
-                .textFieldStyle(.plain)
-                .lineLimit(1...ItemHeadingLimit.titleLines)
-                .onSubmit(onSubmit)
+            TitleField(text: text, placeholder: placeholder, onSubmit: onSubmit)
         case .text(let text):
             text
+                .textStyle(.largeTitle)
+                .foregroundStyle(DesignColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
@@ -94,7 +92,7 @@ extension ItemHeading where Detail == EmptyView {
     ///   - line: When the item was edited or saved, or `nil` for an item with no saved time.
     ///   - onSubmit: What Return in the title does, such as moving to the item's text.
     public init(
-        title: Binding<String>, placeholder: Text, line: Text? = nil, onSubmit: @escaping @MainActor () -> Void = {}
+        title: Binding<String>, placeholder: String, line: Text? = nil, onSubmit: @escaping @MainActor () -> Void = {}
     ) {
         self.init(title: title, placeholder: placeholder, line: line, onSubmit: onSubmit) { EmptyView() }
     }
@@ -109,10 +107,106 @@ extension ItemHeading where Detail == EmptyView {
     }
 }
 
-/// How many lines the title field of an ``ItemHeading`` grows to.
-enum ItemHeadingLimit {
+/// The title's field, in AppKit.
+///
+/// SwiftUI's vertical text field is as tall as its lines, but SwiftUI snaps its frame to the screen's pixels, which
+/// can leave it a fraction of a point shorter than its last line, and AppKit then draws no last line. This field
+/// rounds its height up to a whole point, so it shows every line it makes room for.
+struct TitleField: NSViewRepresentable {
     /// The most lines a title takes in its field before it scrolls inside the field.
-    static let titleLines = 4
+    static let lines = 4
+
+    @Binding var text: String
+    let placeholder: String
+    let onSubmit: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField()
+        field.isEditable = true
+        field.isSelectable = true
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = false
+        field.cell?.wraps = true
+        field.cell?.isScrollable = false
+        field.lineBreakMode = .byWordWrapping
+        field.maximumNumberOfLines = Self.lines
+        field.font = Self.font
+        field.textColor = NSColor(named: ColorAsset.text.rawValue, bundle: DesignResources.bundle)
+        field.delegate = context.coordinator
+        update(field)
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.parent = self
+        update(field)
+        let isEnabled = context.environment.isEnabled
+        if !isEnabled, field.currentEditor() != nil { field.window?.makeFirstResponder(nil) }
+        field.isEnabled = isEnabled
+    }
+
+    private func update(_ field: NSTextField) {
+        if field.stringValue != text { field.stringValue = text }
+        if field.placeholderAttributedString?.string != placeholder {
+            field.placeholderAttributedString = NSAttributedString(
+                string: placeholder,
+                attributes: [
+                    .font: Self.font,
+                    .foregroundColor: NSColor(named: ColorAsset.textTertiary.rawValue, bundle: DesignResources.bundle)
+                        ?? .placeholderTextColor,
+                ])
+            field.setAccessibilityLabel(placeholder)
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView field: NSTextField, context: Context) -> CGSize? {
+        guard let cell = field.cell?.copy() as? NSCell else { return nil }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? .greatestFiniteMagnitude
+        // SwiftUI lays out the field's alignment rectangle, and the field draws its text in its wider frame.
+        let insets = field.alignmentRectInsets
+        let bounds = NSRect(
+            x: 0, y: 0, width: width + insets.left + insets.right, height: .greatestFiniteMagnitude)
+        cell.stringValue = text.isEmpty ? placeholder : text
+        let size = cell.cellSize(forBounds: bounds)
+        cell.stringValue = Array(repeating: "M", count: Self.lines).joined(separator: "\n")
+        let most = cell.cellSize(forBounds: bounds).height
+        return CGSize(
+            width: width == .greatestFiniteMagnitude ? (size.width - insets.left - insets.right).rounded(.up) : width,
+            height: min(size.height, most).rounded(.up))
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    /// The design's Large Title, in AppKit: the system's text style, which carries its own line height.
+    private static var font: NSFont {
+        let style = NSFont.preferredFont(forTextStyle: .largeTitle).fontDescriptor
+        return NSFont(
+            descriptor: style.addingAttributes([.traits: [NSFontDescriptor.TraitKey.weight: NSFont.Weight.bold]]),
+            size: 0) ?? .systemFont(ofSize: TextStyle.largeTitle.pointSize, weight: .bold)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: TitleField
+
+        init(parent: TitleField) {
+            self.parent = parent
+        }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            parent.text = field.stringValue
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
+            parent.onSubmit()
+            return true
+        }
+    }
 }
 
 /// The link under a bookmark's heading: the link icon and the address without its scheme, in the accent, on one line.
@@ -161,18 +255,18 @@ struct ItemHeadingGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step32) {
             ItemHeading(
-                title: $title, placeholder: Text(verbatim: "Title"), line: Text(Words.edited("today at 09:14")))
+                title: $title, placeholder: "Title", line: Text(Words.edited("today at 09:14")))
             ItemHeading(
-                title: .constant("Tram 28: the full route"), placeholder: Text(verbatim: "Title"),
+                title: .constant("Tram 28: the full route"), placeholder: "Title",
                 line: Text(Words.saved("yesterday at 18:52"))
             ) {
                 if let url = URL(string: "https://carris.pt/en/tram-28") {
                     HeadingLink(url, shown: "carris.pt/en/tram-28")
                 }
             }
-            ItemHeading(title: $long, placeholder: Text(verbatim: "Title"), line: Text(Words.edited("just now")))
-            ItemHeading(title: $word, placeholder: Text(verbatim: "Title"))
-            ItemHeading(title: $empty, placeholder: Text(verbatim: "Title"))
+            ItemHeading(title: $long, placeholder: "Title", line: Text(Words.edited("just now")))
+            ItemHeading(title: $word, placeholder: "Title")
+            ItemHeading(title: $empty, placeholder: "Title")
             ItemHeading(
                 Text(verbatim: "Walk from Belém to Cais do Sodré"), line: Text(Words.recorded("yesterday at 11:48")))
         }

@@ -181,7 +181,7 @@ struct PageContainerGallery: View {
             sheet {
                 PageContainer(.reading, top: .item) {
                     ItemHeading(
-                        title: .constant("Lisbon in May: what we decided"), placeholder: Text(verbatim: "Title"),
+                        title: .constant("Lisbon in May: what we decided"), placeholder: "Title",
                         line: Text(Words.edited("just now")))
                 } scrolling: {
                     ScrollView {

@@ -115,7 +115,7 @@ private struct EditorContent: View {
                 .padding(.bottom, Spacing.step24)
             }
             ItemHeading(
-                title: Bindable(model.session).title, placeholder: Text("Title", bundle: .module), line: heading.line,
+                title: Bindable(model.session).title, placeholder: String(localized: "Title", bundle: .module), line: heading.line,
                 onSubmit: { model.controller.focus() }
             ) {
                 if let detail = heading.detail { detail }
