@@ -44,7 +44,9 @@ private struct WindowButtonsPlacement: NSViewRepresentable {
         view.onRoom = { room in
             if self.room != room { self.room = room }
         }
-        view.place()
+        // Placing reports the room, which writes the bar's state, and SwiftUI must not have its state written while
+        // it updates a view.
+        Task { @MainActor [weak view] in view?.place() }
     }
 
     static func dismantleNSView(_ view: PlacementView, coordinator: ()) {
