@@ -24,14 +24,6 @@ extension ShellModel {
     /// What the New menu offers now.
     var newMenu: NewMenu { NewMenu(types: types, shown: newItemType, recent: recentTypes.types) }
 
-    /// New Item (⌘N) and New in the bar.
-    ///
-    /// They open the new item's page once it exists; until then they open Quick Add with the type, the one quick way to
-    /// make an item.
-    func newItem(type: String? = nil) async {
-        showQuickAdd(type: type)
-    }
-
     /// Shows Quick Add (⇧⌘N) for a new item of `type`, or of the type shown.
     ///
     /// Quick Add already showing stays as it is, with what was typed. The palette closes at once, so only one shows.
@@ -46,7 +38,7 @@ extension ShellModel {
             unsaved: services.unsavedText,
             onAdded: { [weak self] made, draft, open in self?.added(made, from: draft, open: open) },
             onClose: { [weak self] in self?.closeQuickAdd(fading: true) },
-            onAddText: nil)
+            onAddText: quickAddText)
     }
 
     /// What `@` offers before anything is typed: the collection shown and the item open.
@@ -62,7 +54,7 @@ extension ShellModel {
     }
 
     /// Quick Add goes: with a fade on Esc, and at once after Add, as the person moves on.
-    private func closeQuickAdd(fading: Bool) {
+    func closeQuickAdd(fading: Bool) {
         quickAddFadesOut = fading
         quickAdd = nil
     }

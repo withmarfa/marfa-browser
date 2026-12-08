@@ -40,7 +40,7 @@ import Testing
             ("Bar", AnyView(BarGallery())), ("Palette", AnyView(PaletteGallery())),
             ("ActionsPanel", AnyView(ActionsPanelGallery())),
             ("QuickAdd", AnyView(QuickAddGallery())), ("AddFilesDialog", AnyView(AddFilesDialogGallery())),
-            ("NewItemPlace", AnyView(NewItemPlaceGallery())),
+            ("NewItemPlace", AnyView(NewItemPlaceGallery())), ("PlainTextArea", AnyView(PlainTextAreaGallery())),
             ("CardMosaic", AnyView(CardMosaicGallery())),
         ]
         for (part, gallery) in galleries {

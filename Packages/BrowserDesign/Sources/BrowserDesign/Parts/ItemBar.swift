@@ -24,9 +24,11 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
         let cancel: Text
         let add: Text
         let canAdd: Bool
+        let canCancel: Bool
         let addHelp: Text?
         let onCancel: @MainActor () -> Void
         let onAdd: @MainActor () -> Void
+        let onUnavailable: (@MainActor () -> Void)?
     }
 
     /// Creates an item's bar.
@@ -82,10 +84,22 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
             HStack(spacing: Spacing.step6) {
                 CommandButton(isSmall: true, minimumWidth: 0, action: making.onCancel) { making.cancel }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(!making.canCancel)
                 CommandButton(.main, isSmall: true, minimumWidth: 0, action: making.onAdd) { making.add }
-                    .keyboardShortcut(.return, modifiers: .command)
+                    .keyboardShortcut(making.canAdd ? Self.add : nil)
                     .disabled(!making.canAdd)
                     .help(making.canAdd ? Text(verbatim: "") : making.addHelp ?? Text(verbatim: ""))
+                    .background {
+                        // A dimmed button takes no shortcut, so ⌘↩ reaches what is missing through a button not drawn.
+                        if !making.canAdd, let onUnavailable = making.onUnavailable {
+                            Button(action: onUnavailable) { EmptyView() }
+                                .keyboardShortcut(Self.add)
+                                .buttonStyle(.plain)
+                                .opacity(0)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
             .padding(.leading, Spacing.step4)
         }
@@ -93,6 +107,8 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
         .padding(.horizontal, Spacing.textEdge)
         .frame(height: PartSize.bar)
     }
+
+    private static var add: KeyboardShortcut { KeyboardShortcut(.return, modifiers: .command) }
 
     private var itemBar: some View {
         HStack(spacing: Spacing.step4) {
@@ -128,7 +144,7 @@ extension ItemBar where MoreMenu == EmptyView {
     /// Creates the bar of a new item, not made yet: the type's icon and what is being made, then Info, Cancel and Add.
     ///
     /// Add is dimmed until the item can be made, and its tip then says why, such as Species is required. Esc runs
-    /// Cancel and ⌘↩ runs Add.
+    /// Cancel and ⌘↩ runs Add, or `onUnavailable` while Add is dimmed.
     ///
     /// - Parameters:
     ///   - name: What is being made, such as New Plant.
@@ -137,14 +153,17 @@ extension ItemBar where MoreMenu == EmptyView {
     ///   - cancel: Cancel.
     ///   - add: Add.
     ///   - canAdd: Whether the item can be made.
+    ///   - canCancel: Whether Cancel is available. It is dimmed while the item is being made, which Cancel can't stop.
     ///   - addHelp: Why it cannot, as Add's tip.
     ///   - onCancel: Leaves the new item.
     ///   - onAdd: Makes the item.
+    ///   - onUnavailable: What ⌘↩ does while Add is dimmed, such as moving to the first empty required field.
     ///   - lead: The type's icon, 16 square.
     public init(
         new name: Text, panelIsShown: Bool, onPanel: @escaping @MainActor () -> Void, cancel: Text, add: Text,
-        canAdd: Bool, addHelp: Text?, onCancel: @escaping @MainActor () -> Void,
-        onAdd: @escaping @MainActor () -> Void, @ViewBuilder lead: () -> Lead
+        canAdd: Bool, canCancel: Bool = true, addHelp: Text?, onCancel: @escaping @MainActor () -> Void,
+        onAdd: @escaping @MainActor () -> Void, onUnavailable: (@MainActor () -> Void)? = nil,
+        @ViewBuilder lead: () -> Lead
     ) {
         self.name = name
         isArchived = false
@@ -156,7 +175,8 @@ extension ItemBar where MoreMenu == EmptyView {
         self.lead = lead()
         menu = EmptyView()
         making = Making(
-            cancel: cancel, add: add, canAdd: canAdd, addHelp: addHelp, onCancel: onCancel, onAdd: onAdd)
+            cancel: cancel, add: add, canAdd: canAdd, canCancel: canCancel, addHelp: addHelp, onCancel: onCancel,
+            onAdd: onAdd, onUnavailable: onUnavailable)
     }
 }
 

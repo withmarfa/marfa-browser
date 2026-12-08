@@ -120,7 +120,7 @@ private struct ListContent: View {
         } else {
             EmptyState(
                 Text(DesignWords.emptyListTitle), detail: Text(DesignWords.emptyListDetail),
-                actionTitle: Text(DesignWords.newItem), onAction: { Task { await model.newItem() } })
+                actionTitle: Text(DesignWords.newItem), onAction: { model.newItem() })
         }
     }
 }

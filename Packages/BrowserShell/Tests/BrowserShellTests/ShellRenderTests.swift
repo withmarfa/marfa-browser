@@ -507,6 +507,7 @@ final class RenderBackend: ShellBackend {
     func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {
         RenderWorld.found(text)
     }
+    func search(_ text: String, types: Set<String>, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? { nil }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {

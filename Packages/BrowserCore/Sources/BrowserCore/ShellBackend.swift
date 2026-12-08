@@ -324,6 +324,9 @@ public protocol ItemActions: AnyObject, Sendable {
 public protocol ItemSearch: AnyObject, Sendable {
     /// The best matches for `text`, best first, at most `limit`, in one tier or, with `nil`, in both.
     func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem]
+    /// The best matches for `text` among the items of `types` and the types beneath them, best first, at most `limit`,
+    /// such as the collections a new item's Collections menu finds.
+    func search(_ text: String, types: Set<String>, limit: Int) async throws -> [FoundItem]
 }
 
 /// Gives a file to Quick Look, a drag and the Share menu.

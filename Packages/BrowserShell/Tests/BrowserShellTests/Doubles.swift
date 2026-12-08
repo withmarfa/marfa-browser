@@ -402,6 +402,14 @@ final class FakeBackend: ShellBackend {
             ?? [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
     }
 
+    /// The searches made among some types, each with its types.
+    private(set) var typeSearches: [(text: String, types: Set<String>)] = []
+
+    func search(_ text: String, types: Set<String>, limit: Int) async throws -> [FoundItem] {
+        typeSearches.append((text, types))
+        return Array((searchHits[text] ?? []).filter { types.contains($0.row.type) }.prefix(limit))
+    }
+
     /// Lets every held search answer.
     func releaseSearches() {
         let waiting = waitingSearches

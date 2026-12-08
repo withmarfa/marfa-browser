@@ -10,7 +10,7 @@ extension ShellModel {
         let hasTargets = !targets.isEmpty
         let single = targets.count == 1
         switch command {
-        case .back: return navigation.canGoBack
+        case .back: return canGoBack
         case .forward: return navigation.canGoForward
         case .openItem: return single
         case .openInNewWindow: return single && place != .bin
@@ -24,7 +24,8 @@ extension ShellModel {
         case .emptyBin: return place == .bin && link.canAskServer && (listing?.count ?? 0) > 0
         case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
-        case .toggleInfo, .closeItem: return navigation.openItemID != nil
+        case .toggleInfo: return navigation.openItemID != nil
+        case .closeItem: return navigation.openItemID != nil || newItem != nil
         case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
         case .saveAsView: return canSaveAsView
         case .deleteView: return viewID != nil && link.canAskServer
@@ -42,7 +43,7 @@ extension ShellModel {
         case .back: back()
         case .forward: forward()
         case .searchItems: openPalette(.items)
-        case .newItem: Task { await newItem() }
+        case .newItem: newItem()
         case .quickAdd: showQuickAdd()
         case .addFiles: chooseFilesToAdd()
         case .searchCommands: openPalette(.commands)
