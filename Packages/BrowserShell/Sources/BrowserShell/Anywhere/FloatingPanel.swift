@@ -34,8 +34,10 @@ public final class FloatingPanel: FloatingPanelHosting {
         host.sizingOptions = [.preferredContentSize]
         host.view.wantsLayer = true
         host.view.layer?.backgroundColor = .clear
-        let panel = KeyPanel(contentViewController: host)
-        panel.styleMask = [.borderless, .nonactivatingPanel]
+        // Made non-activating from the start: the window server takes the panel's activation behaviour when it is made.
+        let panel = KeyPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.contentViewController = host
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
