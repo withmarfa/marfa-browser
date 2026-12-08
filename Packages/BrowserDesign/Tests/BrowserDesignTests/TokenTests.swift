@@ -67,7 +67,10 @@ import Testing
         #expect(try ratio(.textTertiary) >= 4.5)
     }
 
-    @Test(arguments: [ColorAsset.line, .lineStrong, .controlFill, .hover, .current, .textSecondary, .textTertiary])
+    @Test(arguments: [
+        ColorAsset.line, .lineStrong, .controlFill, .controlFillStrong, .hover, .current, .textSecondary,
+        .textTertiary,
+    ])
     func increaseContrastGivesEachColorItsOwnValues(asset: ColorAsset) throws {
         for dark in [false, true] {
             #expect(try Self.value(asset, dark: dark, high: true) != Self.value(asset, dark: dark, high: false))
