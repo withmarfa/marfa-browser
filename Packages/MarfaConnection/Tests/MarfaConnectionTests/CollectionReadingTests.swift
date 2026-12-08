@@ -25,7 +25,7 @@ struct CollectionReadingTests {
             throw MarfaError.invalid(message: "The copy does not hold parent-of whole.")
         }
         var madeFallback = 0
-        let listing = CopyOrServerListing(first: refusing) {
+        let listing = CopyOrServerListing(first: refusing) { _ in
             madeFallback += 1
             return self.paged(fake.copy) { _, _ in ItemPage(items: Self.items(["x", "y", "z"])) }
         }
@@ -40,7 +40,7 @@ struct CollectionReadingTests {
         let fake = Fixtures.fake(Self.items(["a", "b"]))
         let answering = paged(fake.copy) { _, _ in ItemPage(items: Self.items(["a", "b"])) }
         var madeFallback = 0
-        let listing = CopyOrServerListing(first: answering) {
+        let listing = CopyOrServerListing(first: answering) { _ in
             madeFallback += 1
             return self.paged(fake.copy) { _, _ in ItemPage(items: []) }
         }
@@ -55,7 +55,7 @@ struct CollectionReadingTests {
         let fake = Fixtures.fake(Self.items(["a"]))
         let offline = paged(fake.copy) { _, _ in throw MarfaError.noConnection(message: "Offline.") }
         var madeFallback = 0
-        let listing = CopyOrServerListing(first: offline) {
+        let listing = CopyOrServerListing(first: offline) { _ in
             madeFallback += 1
             return self.paged(fake.copy) { _, _ in ItemPage(items: []) }
         }
@@ -69,7 +69,7 @@ struct CollectionReadingTests {
         let fake = Fixtures.fake(Self.items(["a"]))
         let refusing = paged(fake.copy) { _, _ in throw MarfaError.invalid(message: "No.") }
         let fallback = paged(fake.copy) { _, _ in ItemPage(items: []) }
-        let listing = CopyOrServerListing(first: refusing) { fallback }
+        let listing = CopyOrServerListing(first: refusing) { _ in fallback }
         #expect(await eventually { listing.readsTheMarfa })
 
         var changed = ItemQuery()
@@ -77,6 +77,50 @@ struct CollectionReadingTests {
         listing.change(to: changed)
         #expect(listing.query == changed)
         #expect(fallback.query == changed)
+    }
+
+    @Test func whileTheMarfaCannotBeReachedTheListingShowsWhatTheCopyHoldsAndTryAgainAsksTheMarfaAgain() async throws {
+        let fake = Fixtures.fake(Self.items(["a"]))
+        let refusing = paged(fake.copy) { _, _ in throw MarfaError.invalid(message: "No.") }
+        var marfaReads = 0
+        var offlineQueries: [ItemQuery] = []
+        let listing = CopyOrServerListing(
+            first: refusing,
+            fallback: { _ in
+                marfaReads += 1
+                return self.paged(fake.copy) { _, _ in throw MarfaError.noConnection(message: "Offline.") }
+            },
+            offline: { query in
+                offlineQueries.append(query)
+                return self.paged(fake.copy) { _, _ in ItemPage(items: Self.items(["held"])) }
+            })
+
+        #expect(await eventually { listing.source == .offline && listing.count == 1 })
+        #expect(listing.error == nil)
+        #expect(listing.id(at: 0) == "held")
+        #expect(marfaReads == 1)
+
+        await listing.refresh()
+        #expect(marfaReads == 2, "Try Again asks the Marfa again.")
+        #expect(await eventually { listing.source == .offline && offlineQueries.count == 2 })
+    }
+
+    @Test func offlineTheTopLevelShowsEveryCollectionAndANestedReadShowsNothing() throws {
+        var top = ItemQuery()
+        top.filters.filter = "backref[parent-of] not_exists"
+        #expect(try #require(MarfaData.offlineQuery(top)).filters.filter == nil)
+
+        var narrowed = ItemQuery()
+        narrowed.filters.filter = "backref[parent-of] not_exists AND tags contains \"trip\""
+        #expect(try #require(MarfaData.offlineQuery(narrowed)).filters.filter == "tags contains \"trip\"")
+
+        var nested = ItemQuery()
+        nested.filters.filter = "backref[parent-of] eq \"c1\""
+        #expect(MarfaData.offlineQuery(nested) == nil)
+
+        var anyOf = ItemQuery()
+        anyOf.filters.filter = "backref[parent-of] not_exists OR tags contains \"trip\""
+        #expect(MarfaData.offlineQuery(anyOf) == nil, "Dropping one side of an OR would narrow it.")
     }
 
     @Test func onlyAFilterWithAnEdgeIntoTheItemNeedsTheFallback() {
@@ -138,5 +182,52 @@ struct CollectionReadingTests {
 
         let noServer = MarfaShellBackend(instanceID: "i", address: address, data: data)
         #expect(await noServer.binRetentionDays() == nil, "A copy with no Marfa cannot read the setting.")
+    }
+}
+
+/// Collections read by the edges between them, and the Bin's setting, on a real Marfa named by the environment.
+///
+/// It only reads.
+@Suite(.enabled(if: Live.isConfigured), .serialized)
+@MainActor
+struct LiveCollectionReadingTests {
+    private static let topLevel = ListFilters(
+        types: ["core.collection"], filter: "backref[parent-of] not_exists")
+
+    /// The top-level collections as the Marfa's pages give them, read to the last page.
+    private func fromTheMarfa(_ live: Live) async throws -> Set<String> {
+        let server = try Server(url: live.url, key: live.key)
+        var ids: Set<String> = []
+        var cursor: String?
+        repeat {
+            let page = try await MarfaData.page(of: Self.topLevel, sort: nil, from: cursor, on: server)
+            ids.formUnion(page.items.map(\.id))
+            cursor = page.next
+        } while cursor != nil
+        return ids
+    }
+
+    @Test func theTopLevelCollectionsAreTheSameFromTheCopyAndFromTheMarfa() async throws {
+        let live = try #require(Live())
+        let folder = try Live.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (copy, _, _) = try await live.backend(in: folder, filling: ["core.collection"])
+        let marfa = try await fromTheMarfa(live)
+        #expect(!marfa.isEmpty)
+        do {
+            let held = try await copy.items.list(Self.topLevel)
+            #expect(Set(held.rows.map(\.id)) == marfa, "The copy answered the edge into the item.")
+        } catch MarfaError.invalid {
+            // The copy does not hold parent-of whole, which is when the listing reads the Marfa's pages instead.
+        }
+    }
+
+    @Test func theBinsSettingIsRead() async throws {
+        let live = try #require(Live())
+        let folder = try Live.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (_, backend, _) = try await live.backend(in: folder)
+        let days = try #require(await backend.binRetentionDays())
+        #expect(days >= 0)
     }
 }
