@@ -401,13 +401,17 @@ set `SETUP_RENDER_DIR` and run the `SetupRenderTests` of `Packages/Setup`.
 This Mac (`ThisMacPage`, reached from the palette until Your Marfa has its sidebar) shows Marfa on this Mac when one is
 installed, and the connector host always. Every install, update, stop and removal runs in `LocalPrograms`, never in the
 view, so leaving the page or closing the window does not stop it, and a quit during work that must finish (installing,
-updating or removing a program) asks first, then stops it and waits for it to end. Marfa updates through the server's own
-update, offered only when the Marfa open in the window is this Mac's. Removing the Marfa open in the window closes it
-first, as "Use a Different Marfa…" does, and the setup window shows once it is removed. A Debug build looks after only
-the test root and test home `local-install.sh` names (`MARFA_INSTALL_TEST_HOME` for the host, which installs with
-`--no-service`). To draw every state without a window, set `THIS_MAC_RENDER_DIR` and run the `ThisMacRenderTests` of
-`Packages/Setup`; set `APP_SETTINGS_RENDER_DIR` and run the `SettingsRenderTests` of `Packages/AppSettings` to draw the
-settings window's panes.
+updating or removing a program) asks first, then stops it and waits for it to end. Marfa updates through the server's
+own update, offered only when the Marfa open in the window is this Mac's. Removing the Marfa open in the window closes
+it first, as "Use a Different Marfa…" does, and the setup window shows once it is removed. The connector host's Marfa
+lists it until it is asked to forget it, so a host taken off this Mac, or made for an install that did not finish, that
+its Marfa still lists is kept in the app's settings and shown with Try Again until its Marfa forgets it. A Debug build
+installs and removes only in the test root and test home `local-install.sh` names (`MARFA_INSTALL_TEST_HOME` for the
+host, which always installs with `--no-service`), but the host's `uninstall` and `status` in plugins v0.0.29 and earlier
+act on the launchd job `so.marfa.connector-host` whatever home they run with, so a Debug build refuses to remove a host
+while that job is loaded. To draw every state without a window, set `THIS_MAC_RENDER_DIR` and run the
+`ThisMacRenderTests` of `Packages/Setup`; set `APP_SETTINGS_RENDER_DIR` and run the `SettingsRenderTests` of
+`Packages/AppSettings` to draw the settings window's panes.
 
 `AppRoot.client(redirect:)` asks for the owner's access with `.owner(name:redirect:)`. The browser returns to the app's
 bundle identifier as a URL scheme, which `App/Info.plist` claims. `App/Info.plist` also claims the `marfa` scheme with

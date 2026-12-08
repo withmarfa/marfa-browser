@@ -111,9 +111,9 @@ final class AppRoot {
 
         #if DEBUG
         // A Debug build installs Marfa only into the test root `local-install.sh` names, never the person's own.
-        programs = LocalPrograms.inTestRoot(environment: environment)
+        programs = LocalPrograms.inTestRoot(environment: environment, records: defaults)
         #else
-        programs = LocalPrograms.onThisMac()
+        programs = LocalPrograms.onThisMac(records: defaults)
         #endif
 
         #if DEBUG
