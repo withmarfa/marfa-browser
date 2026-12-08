@@ -9,6 +9,13 @@ import Testing
         #expect(PartSize.textButtonMinimum == 80)
     }
 
+    @Test func aShortcutIsWrittenAsTheMenuWritesIt() {
+        #expect(ShortcutKeys("c", [.option, .shift, .command]).glyphs == "⌥⇧⌘C")
+        #expect(ShortcutKeys("\u{F701}", .command).glyphs == "⌘↓")
+        #expect(ShortcutKeys("\u{F708}").glyphs == "F5")
+        #expect(ShortcutKeys("\u{F70F}", .control).glyphs == "⌃F12")
+    }
+
     @Test func theFilterEditorAsksAllOrAnyFromTwoConditions() {
         #expect(!FilterEditor<Condition, EmptyView>.showsMatch(count: 1))
         #expect(FilterEditor<Condition, EmptyView>.showsMatch(count: 2))

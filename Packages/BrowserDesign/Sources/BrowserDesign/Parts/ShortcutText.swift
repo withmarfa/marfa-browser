@@ -53,8 +53,16 @@ public struct ShortcutKeys: Hashable, Sendable {
         case "\u{F701}": "↓"
         case "\u{F702}": "←"
         case "\u{F703}": "→"
-        default: String(key).uppercased()
+        default: functionKeyName(of: key) ?? String(key).uppercased()
         }
+    }
+
+    /// F1 to F12 for a function key, which a menu's key equivalent names from `\u{F704}`.
+    private static func functionKeyName(of key: Character) -> String? {
+        guard key.unicodeScalars.count == 1, let value = key.unicodeScalars.first?.value,
+            (0xF704...0xF70F).contains(value)
+        else { return nil }
+        return "F\(value - 0xF704 + 1)"
     }
 }
 
