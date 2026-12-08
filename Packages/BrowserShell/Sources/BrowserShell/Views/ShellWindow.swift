@@ -22,6 +22,7 @@ struct ShellWindow: View {
         .motion(value: model.notice)
         .windowChrome(model: model, title: WindowTitle.text(for: model))
         .palette(model: model)
+        .takesHandedRequests(model: model)
         .quickAdd(model: model)
         .addFiles(model: model)
         .onChange(of: model.place) { model.rememberPlace() }
@@ -61,9 +62,6 @@ struct ShellWindow: View {
         .onChange(of: model.navigation.place) { model.sync() }
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }
-        // A problem met where no window shows it, such as in the panel over another app.
-        .onChange(of: model.navigation.problemRequest) { takeProblem() }
-        .task { takeProblem() }
         .onChange(of: model.pendingWindow) { _, value in
             guard let value else { return }
             model.pendingWindow = nil
@@ -77,10 +75,6 @@ struct ShellWindow: View {
 
     /// The least a main window is, which the bar fits with its places folded and the field at its least.
     nonisolated static let minimumSize = CGSize(width: 640, height: 420)
-
-    private func takeProblem() {
-        if let problem = model.navigation.takeProblemRequest() { model.showProblem(problem) }
-    }
 
     private var deleting: Binding<Bool> {
         Binding(get: { model.deleteProgress != nil }, set: { _ in })

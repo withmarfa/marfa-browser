@@ -52,6 +52,13 @@ extension ShellModel {
         palette.show(mode)
     }
 
+    /// Takes what the app handed to a browser window and acts on it here: the palette it asked for, then a problem to
+    /// tell.
+    func takeHandedRequests() {
+        if let mode = navigation.takePaletteRequest() { openPalette(mode) }
+        if let problem = navigation.takeProblemRequest() { showProblem(problem) }
+    }
+
     /// One listing of every recently opened item, which the palette orders by when each was opened, or `nil` where the
     /// person chose not to show them.
     private func recentListing() -> (any ItemListing)? {

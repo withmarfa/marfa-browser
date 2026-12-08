@@ -5,8 +5,7 @@ import Marfa
 import SwiftUI
 
 extension View {
-    /// Shows the window's palette over this view while it is open, and takes a request to open it from outside the
-    /// window, such as Search Items from another app.
+    /// Shows the window's palette over this view while it is open.
     ///
     /// The page behind stays at full strength, with no veil; a click outside the palette closes it.
     func palette(model: ShellModel) -> some View {
@@ -34,12 +33,6 @@ private struct PaletteHost: ViewModifier {
                 model.palette.changeFades ? Motion.fade(reduceMotion: reduceMotion) : nil,
                 value: model.palette.isShown
             )
-            .onChange(of: model.navigation.paletteRequest) { takeRequest() }
-            .onAppear { takeRequest() }
-    }
-
-    private func takeRequest() {
-        if let mode = model.navigation.takePaletteRequest() { model.openPalette(mode) }
     }
 }
 
