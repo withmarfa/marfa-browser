@@ -63,4 +63,10 @@ struct SearchPaneTests {
         #expect(!Words.reopenWindows.isEmpty)
         #expect(Words.itemCount(24).hasPrefix("24 "))
     }
+
+    /// The count of recently opened items takes the catalog's plural rule, so one reads "1 item".
+    @Test func oneRecentlyOpenedItemIsOneItem() {
+        #expect(Words.itemCount(1) == "1 item")
+        #expect(Words.itemCount(2) == "2 items")
+    }
 }
