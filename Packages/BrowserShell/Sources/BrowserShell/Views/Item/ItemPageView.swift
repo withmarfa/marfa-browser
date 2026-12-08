@@ -14,6 +14,8 @@ struct ItemPageContext {
     let actions: ItemPageActions
     /// What changes the item's properties and tags.
     let editing: PanelEditing
+    /// Whether a saved web page loads its pictures from websites.
+    let webPictures: WebPictureLoading
 }
 
 /// The open item: its bar, its page and its panel.
@@ -164,7 +166,7 @@ struct ItemPageView: View {
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
                     holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
                     inBin: inBin, files: context.files, reader: context.reader, facts: fileFacts,
-                    openItem: context.actions.openItem
+                    openItem: context.actions.openItem, webPictures: context.webPictures
                 ) {
                     // One editor for both states, so an item moved to the Bin while open keeps its editor and the
                     // text typed into it.
@@ -280,6 +282,7 @@ struct ItemFileHost<Editor: View>: View {
     let reader: any ItemReading
     let facts: ItemFileFactsModel
     let openItem: ((String) -> Void)?
+    let webPictures: WebPictureLoading
     @ViewBuilder let editor: Editor
     @State private var load = ItemFileLoad()
 
@@ -344,7 +347,7 @@ struct ItemFileHost<Editor: View>: View {
         case .standard, .conversation: EmptyView()
         case .picture: PictureViewer(url: url)
         case .pdf: PDFViewer(url: url, facts: facts)
-        case .webPage: WebPageViewer(url: url)
+        case .webPage: WebPageViewer(url: url, pictures: webPictures)
         case .audio:
             AudioViewer(
                 url: url, title: RowText.name(row),

@@ -211,7 +211,8 @@ import enum Marfa.ItemState
                     properties: PropertyEditModel(
                         editing: backend, unsaved: unsaved,
                         setAside: SetAsideChanges(editing: backend, unsaved: unsaved)),
-                    unsaved: unsaved)),
+                    unsaved: unsaved),
+                webPictures: .ask),
             beside: item.beside, panel: item.panel
         )
         .environment(\.deskWidth, item.desk ?? item.width)

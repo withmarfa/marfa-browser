@@ -262,11 +262,22 @@ struct SavedPageNavigation: WebPage.NavigationDeciding {
 
 /// A saved web page, read without running its scripts, loading nothing from the network and keeping no page data,
 /// with the bottom bar's zoom.
+///
+/// The one exception is its pictures from websites, as Settings > General > Load pictures from websites says: Always
+/// loads them, Never doesn't, and Ask shows a notice whose Load Pictures loads them for this page while it shows. A
+/// change of the setting applies to the page at once, which loads again.
 struct WebPageViewer: View {
     let url: URL
+    let pictures: WebPictureLoading
     @State private var page: WebPage?
     /// The page's zoom, where Fit is the page at its own size, which already fits the width.
     @State private var zoom: Double? = 1
+    /// Whether the person chose Load Pictures on this page's notice.
+    @State private var picturesChosen = false
+    /// Whether the loaded page shows pictures from websites, which the notice offers to load.
+    @State private var hasWebPictures = false
+    @State private var noticeDismissed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What the zoom follows: the zoom chosen, and each load, which draws the page again at its own size.
     private struct ZoomKey: Hashable {
@@ -274,19 +285,53 @@ struct WebPageViewer: View {
         let isLoading: Bool
     }
 
-    /// Blocks every load, then lets through only files in the folder that holds the saved page's own copy.
-    static func rules(for file: URL) -> String {
+    /// What makes the page again: the file, and whether its pictures from websites may load.
+    private struct LoadKey: Hashable {
+        let url: URL
+        let loadsWebPictures: Bool
+    }
+
+    private var loadsWebPictures: Bool {
+        switch pictures {
+        case .always: true
+        case .never: false
+        case .ask: picturesChosen
+        }
+    }
+
+    private var showsNotice: Bool {
+        pictures == .ask && !picturesChosen && hasWebPictures && !noticeDismissed
+    }
+
+    /// Blocks every load, then lets through only files in the folder that holds the saved page's own copy, and, with
+    /// `webPictures`, pictures from websites.
+    static func rules(for file: URL, webPictures: Bool = false) -> String {
         let folder = file.deletingLastPathComponent().absoluteString
-        let rules: [[String: Any]] = [
+        var rules: [[String: Any]] = [
             ["trigger": ["url-filter": ".*"], "action": ["type": "block"]],
             [
                 "trigger": ["url-filter": "^" + NSRegularExpression.escapedPattern(for: folder)],
                 "action": ["type": "ignore-previous-rules"],
             ],
         ]
+        if webPictures {
+            rules.append([
+                "trigger": ["url-filter": "^https?://", "resource-type": ["image"]],
+                "action": ["type": "ignore-previous-rules"],
+            ])
+        }
         let data = (try? JSONSerialization.data(withJSONObject: rules)) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
+
+    /// Says whether the page shows a picture from a website: an image, a picture's source or an inline style that
+    /// names an `http` or `https` address. Pictures a style sheet names are not counted.
+    static let findsWebPictures = """
+        const web = (value) => /(^|[\\s,("'])https?:\\/\\//i.test(value || '')
+        return Array.from(document.images).some((image) => web(image.src) || web(image.getAttribute('srcset')))
+          || Array.from(document.querySelectorAll('picture source[srcset]')).some((source) => web(source.getAttribute('srcset')))
+          || Array.from(document.querySelectorAll('[style*="url("]')).some((element) => web(element.getAttribute('style')))
+        """
 
     var body: some View {
         Group {
@@ -294,30 +339,64 @@ struct WebPageViewer: View {
                 WebView(page)
                     .bottomBar { ZoomBar(zoom: $zoom) }
                     .task(id: ZoomKey(zoom: zoom, isLoading: page.isLoading)) { await apply(zoom, to: page) }
+                    .task(id: page.isLoading) { await readPictures(of: page) }
+                    .overlay(alignment: .top) { notice }
+                    .animation(Motion.animation(reduceMotion: reduceMotion), value: showsNotice)
             } else {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
         }
-        .task(id: url) {
+        .onChange(of: url) {
             page = nil
-            var configuration = WebPage.Configuration()
-            configuration.defaultNavigationPreferences.allowsContentJavaScript = false
-            configuration.websiteDataStore = .nonPersistent()
-            // Compiled into the copy's own folder, which goes when the viewer removes its copy.
-            let store = WKContentRuleListStore(
-                url: url.deletingLastPathComponent().appending(path: "Rules", directoryHint: .isDirectory))
-            if let list = try? await store?.compileContentRuleList(
-                forIdentifier: "saved-page", encodedContentRuleList: Self.rules(for: url))
-            {
-                configuration.userContentController.add(list)
-            } else {
-                configuration.loadsSubresources = false
-            }
-            guard !Task.isCancelled else { return }
-            let made = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: url))
-            _ = made.load(URLRequest(url: url))
-            page = made
+            picturesChosen = false
+            hasWebPictures = false
+            noticeDismissed = false
         }
+        .task(id: LoadKey(url: url, loadsWebPictures: loadsWebPictures)) {
+            page = await Self.makePage(for: url, webPictures: loadsWebPictures)
+        }
+    }
+
+    @ViewBuilder private var notice: some View {
+        if showsNotice {
+            FloatingNotice(
+                Text(verbatim: ItemWords.webPicturesNotLoaded),
+                actions: [.init(Text(verbatim: ItemWords.loadPictures)) { picturesChosen = true }], edge: .top,
+                onDismiss: { noticeDismissed = true }
+            )
+            .padding(.horizontal, Spacing.step16)
+            .padding(.top, Spacing.step16)
+        }
+    }
+
+    private static func makePage(for url: URL, webPictures: Bool) async -> WebPage? {
+        var configuration = WebPage.Configuration()
+        configuration.defaultNavigationPreferences.allowsContentJavaScript = false
+        configuration.websiteDataStore = .nonPersistent()
+        // Compiled into the copy's own folder, which goes when the viewer removes its copy.
+        let store = WKContentRuleListStore(
+            url: url.deletingLastPathComponent().appending(path: "Rules", directoryHint: .isDirectory))
+        if let list = try? await store?.compileContentRuleList(
+            forIdentifier: webPictures ? "saved-page-web-pictures" : "saved-page",
+            encodedContentRuleList: rules(for: url, webPictures: webPictures))
+        {
+            configuration.userContentController.add(list)
+        } else {
+            configuration.loadsSubresources = false
+        }
+        guard !Task.isCancelled else { return nil }
+        let made = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: url))
+        _ = made.load(URLRequest(url: url))
+        return made
+    }
+
+    /// Reads whether the loaded page shows pictures from websites, from the app's own script world, since the page's
+    /// own scripts do not run.
+    private func readPictures(of page: WebPage) async {
+        guard !page.isLoading else { return }
+        let found = try? await page.callJavaScript(Self.findsWebPictures, contentWorld: .defaultClient) as? Bool
+        guard !Task.isCancelled else { return }
+        hasWebPictures = found ?? false
     }
 
     /// Sets the page's CSS zoom from the app's own script world, since the page's own scripts do not run.

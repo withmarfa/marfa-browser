@@ -639,6 +639,17 @@
         }
       }
     },
+    "Load Pictures" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load Pictures"
+          }
+        }
+      }
+    },
     "Marfa saves the address as a bookmark." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -800,6 +811,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Order"
+          }
+        }
+      }
+    },
+    "Pictures from websites aren’t loaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures from websites aren’t loaded."
           }
         }
       }

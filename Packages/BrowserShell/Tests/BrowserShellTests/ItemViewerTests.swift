@@ -1,6 +1,8 @@
 import BrowserCore
 import Foundation
+import Network
 import Testing
+import WebKit
 
 import enum Marfa.Completeness
 
@@ -115,17 +117,150 @@ struct ItemViewerTests {
 
 @MainActor @Test func aSavedPageMayLoadOnlyFilesBesideItsOwnCopy() throws {
     let file = URL(filePath: "/tmp/Marfa.Browser/Quick Look/42/A1B2/Page (1).html")
-    let data = try #require(WebPageViewer.rules(for: file).data(using: .utf8))
-    let rules = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: [String: String]]])
-    let pattern = try #require(rules.last?["trigger"]?["url-filter"])
+    let rules = try savedPageRules(WebPageViewer.rules(for: file))
+    #expect(rules.count == 2, "No picture from a website loads unless the setting allows it.")
+    let pattern = try #require((rules.last?["trigger"] as? [String: Any])?["url-filter"] as? String)
     let regex = try NSRegularExpression(pattern: pattern)
     func allowed(_ url: String) -> Bool {
         regex.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
     }
-    #expect(rules.first?["action"]?["type"] == "block")
+    #expect((rules.first?["action"] as? [String: String])?["type"] == "block")
     #expect(allowed(file.absoluteString))
     #expect(allowed(file.deletingLastPathComponent().appending(path: "image.png").absoluteString))
     #expect(!allowed("file:///Users/someone/Documents/secret.png"))
     #expect(!allowed("file:///tmp/MarfaxBrowser/Quick%20Look/42/A1B2/image.png"))
     #expect(!allowed("https://example.com/pixel.gif"))
+}
+
+@MainActor @Test func picturesFromWebsitesLoadOnlyAsPicturesAndOnlyWhenAllowed() throws {
+    let file = URL(filePath: "/tmp/Marfa.Browser/Quick Look/42/A1B2/Page.html")
+    let rules = try savedPageRules(WebPageViewer.rules(for: file, webPictures: true))
+    #expect(rules.count == 3)
+    let trigger = try #require(rules.last?["trigger"] as? [String: Any])
+    #expect(trigger["resource-type"] as? [String] == ["image"], "A script, a style sheet or a frame stays blocked.")
+    #expect((rules.last?["action"] as? [String: String])?["type"] == "ignore-previous-rules")
+    let regex = try NSRegularExpression(pattern: try #require(trigger["url-filter"] as? String))
+    func matches(_ url: String) -> Bool {
+        regex.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
+    }
+    #expect(matches("https://example.com/photo.jpg") && matches("http://example.com/photo.jpg"))
+    #expect(!matches("file:///Users/someone/Documents/secret.png"))
+    #expect(!matches("data:image/png;base64,AAAA"))
+}
+
+/// WebKit compiles both rule lists, so a saved page never falls back to loading no file at all.
+@MainActor @Test func webKitCompilesTheRulesOfASavedPage() async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "SavedPageRules-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = try #require(WKContentRuleListStore(url: folder))
+    let file = folder.appending(path: "Page.html")
+    for (identifier, webPictures) in [("saved-page", false), ("saved-page-web-pictures", true)] {
+        _ = try await store.compileContentRuleList(
+            forIdentifier: identifier, encodedContentRuleList: WebPageViewer.rules(for: file, webPictures: webPictures))
+    }
+}
+
+/// The notice that offers to load pictures from websites shows only for a page that has some.
+@MainActor @Test(arguments: [
+    ("<img src=\"https://example.com/a.jpg\">", true),
+    ("<img src=\"photo.jpg\" srcset=\"photo.jpg 1x, https://example.com/a@2x.jpg 2x\">", true),
+    ("<picture><source srcset=\"https://example.com/a.webp\"><img src=\"a.jpg\"></picture>", true),
+    ("<div style=\"background: url('https://example.com/a.png')\"></div>", true),
+    ("<base href=\"https://example.com/\"><img src=\"a.jpg\">", true),
+    ("<img src=\"photo.jpg\"><p>https://example.com is a site</p>", false),
+    ("<p>No pictures</p>", false),
+])
+func aPageSaysWhetherItHasPicturesFromWebsites(html: String, expected: Bool) async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "SavedPage-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appending(path: "Page.html")
+    try Data("<!doctype html><html><head></head><body>\(html)</body></html>".utf8).write(to: file)
+    var configuration = WebPage.Configuration()
+    configuration.defaultNavigationPreferences.allowsContentJavaScript = false
+    configuration.websiteDataStore = .nonPersistent()
+    let store = try #require(WKContentRuleListStore(url: folder.appending(path: "Rules")))
+    let rules = try await store.compileContentRuleList(
+        forIdentifier: "saved-page", encodedContentRuleList: WebPageViewer.rules(for: file))
+    configuration.userContentController.add(try #require(rules))
+    let page = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: file))
+    for try await _ in page.load(URLRequest(url: file)) {}
+    let found = try await page.callJavaScript(WebPageViewer.findsWebPictures, contentWorld: .defaultClient) as? Bool
+    #expect(found == expected)
+}
+
+/// A saved page with a picture on a website and one beside its own copy: the website's loads only when the rules allow
+/// it, and the page's own always does.
+@MainActor @Test(arguments: [false, true])
+func aPictureFromAWebsiteLoadsOnlyWhenAllowed(webPictures: Bool) async throws {
+    let server = try await PictureServer.start()
+    defer { server.stop() }
+    let folder = FileManager.default.temporaryDirectory.appending(path: "SavedPage-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try PictureServer.png.write(to: folder.appending(path: "own.png"))
+    let file = folder.appending(path: "Page.html")
+    let html = "<img id=web src=\"http://127.0.0.1:\(server.port)/a.png\"><img id=own src=\"own.png\">"
+    try Data(html.utf8).write(to: file)
+    var configuration = WebPage.Configuration()
+    configuration.defaultNavigationPreferences.allowsContentJavaScript = false
+    configuration.websiteDataStore = .nonPersistent()
+    let store = try #require(WKContentRuleListStore(url: folder.appending(path: "Rules")))
+    let rules = try await store.compileContentRuleList(
+        forIdentifier: "saved-page", encodedContentRuleList: WebPageViewer.rules(for: file, webPictures: webPictures))
+    configuration.userContentController.add(try #require(rules))
+    let page = WebPage(configuration: configuration, navigationDecider: SavedPageNavigation(file: file))
+    for try await _ in page.load(URLRequest(url: file)) {}
+    func width(_ id: String) async throws -> Int? {
+        try await page.callJavaScript(
+            "return document.getElementById(id).naturalWidth", arguments: ["id": id], contentWorld: .defaultClient)
+            as? Int
+    }
+    #expect(try await width("own") == 1, "The page's own copy of a file always loads.")
+    #expect(try await width("web") == (webPictures ? 1 : 0))
+    #expect(server.requests == (webPictures ? 1 : 0), "A blocked picture never reaches the website.")
+}
+
+/// Serves one 1 by 1 PNG over HTTP on this Mac, and counts the requests it answers.
+@MainActor
+private final class PictureServer {
+    static let png = Data(
+        base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    ) ?? Data()
+    private let listener: NWListener
+    private(set) var requests = 0
+    var port: UInt16 { listener.port?.rawValue ?? 0 }
+
+    private init(listener: NWListener) { self.listener = listener }
+
+    static func start() async throws -> PictureServer {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let server = PictureServer(listener: try NWListener(using: parameters))
+        server.listener.newConnectionHandler = { connection in
+            connection.start(queue: .main)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                MainActor.assumeIsolated { server.requests += 1 }
+                let head = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: \(png.count)\r\nConnection: close\r\n\r\n"
+                connection.send(
+                    content: Data(head.utf8) + png, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        await withCheckedContinuation { (ready: CheckedContinuation<Void, Never>) in
+            server.listener.stateUpdateHandler = { state in
+                if case .ready = state { ready.resume() }
+            }
+            server.listener.start(queue: .main)
+        }
+        server.listener.stateUpdateHandler = nil
+        return server
+    }
+
+    func stop() { listener.cancel() }
+}
+
+private func savedPageRules(_ json: String) throws -> [[String: Any]] {
+    let data = try #require(json.data(using: .utf8))
+    return try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
 }
