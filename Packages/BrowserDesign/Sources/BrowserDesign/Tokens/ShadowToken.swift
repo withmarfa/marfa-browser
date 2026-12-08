@@ -46,7 +46,7 @@ public struct ShadowToken: Sendable, Equatable {
     /// A dialog the app draws itself.
     public static let dialog = ShadowToken(
         offset: 24, blur: 60, light: Strength(ring: 0.2, shadow: 0.28), dark: Strength(ring: 0.2, shadow: 0.5))
-    /// The command list.
+    /// The palette and Quick Add.
     public static let command = ShadowToken(
         offset: 24, blur: 70, light: Strength(ring: 0.22, shadow: 0.3), dark: Strength(ring: 0.2, shadow: 0.6))
 

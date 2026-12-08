@@ -498,7 +498,7 @@ enum Words {
     static var closeItem: String { String(localized: "Close", bundle: .module) }
     static var otherMarfa: String { String(localized: "This window belongs to another Marfa", bundle: .module) }
 
-    // MARK: Search and the command list
+    // MARK: Search, columns and views
     static var searchFailed: String { String(localized: "Search did not finish", bundle: .module) }
     static var typeGroup: String { String(localized: "Type", bundle: .module) }
     static var viewOrderNotApplied: String {

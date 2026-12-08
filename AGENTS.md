@@ -158,8 +158,8 @@ a dependency between two feature packages. When a package needs something from a
   refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
   `.dialogPreventsAppTermination(false)`. A quit ends such a dialog without running a button, as a dismissal does. A
   report's alert is only hidden (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and
-  shows again when the quit stops (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete progress sheet still refuse a quit:
-  the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
+  shows again when the quit stops (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete
+  progress sheet still refuse a quit: the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
   so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
   calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply
