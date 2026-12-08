@@ -264,7 +264,8 @@ extension LocalPrograms {
     func keep(_ listed: StillListed) {
         var records = hostRecords
         guard !records.contains(listed) else { return }
-        records.removeAll { $0.origin == listed.origin }
+        let marfa = listed.origin.flatMap { URL(string: $0) }
+        records.removeAll { $0.origin == listed.origin || SameMarfa.matches($0.origin, marfa) }
         records.append(listed)
         hostRecords = records
     }
