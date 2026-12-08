@@ -189,8 +189,7 @@ struct BarGallery: View {
             bar(tint: .sand, current: nil, status: nil, isInYourMarfa: true)
             bar(tint: .sky, current: .collections, status: .warning).frame(width: 820)
             HStack(spacing: Spacing.step16) {
-                BarSearchToggle(text: .constant(""), isOpen: .constant(false), onSubmit: nothing)
-                BarSearchToggle(text: .constant("lisbon"), isOpen: .constant(true), onSubmit: nothing)
+                BarSearchToggle(open: nothing)
             }
             .padding(Spacing.step16)
             .background(DesignColor.sheet)
@@ -217,7 +216,7 @@ struct BarGallery: View {
                 Text(Words.items), places: Sample.allCases, current: current,
                 currentName: current?.name ?? Text(Words.yourMarfa), name: \.name, choose: { _ in })
         } field: {
-            BarSearchField(text: .constant(""), onSubmit: nothing)
+            BarSearchField(open: nothing)
         } trailing: {
             BarStatusButton(status, name: Text(Words.cantConnect), isShown: .constant(false)) { EmptyView() }
             IconMenu(.display, .display) { Text(Words.list) }.disabled(isInYourMarfa)

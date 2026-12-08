@@ -54,6 +54,8 @@ public enum Words: String, CaseIterable, Sendable {
     case restoreDefaults = "button.restoreDefaults"
     case restoreThisVersion = "button.restoreThisVersion"
     case runNow = "button.runNow"
+    case run = "button.run"
+    case actions = "button.actions"
     case saveAsView = "button.saveAsView"
     case sendAgain = "button.sendAgain"
     case showAll = "button.showAll"
@@ -92,6 +94,8 @@ public enum Words: String, CaseIterable, Sendable {
     case openBesideTheList = "menu.openBesideTheList"
     case openInNewWindow = "menu.openInNewWindow"
     case quickAdd = "menu.quickAdd"
+    case searchItems = "menu.searchItems"
+    case searchCommands = "menu.searchCommands"
     case removeFromFavourites = "menu.removeFromFavourites"
     case renameCommand = "menu.rename"
     case saveAsViewCommand = "menu.saveAsView"
@@ -107,6 +111,10 @@ public enum Words: String, CaseIterable, Sendable {
 
     case display = "heading.display"
     case go = "heading.go"
+    case addHeading = "heading.add"
+    case commands = "heading.commands"
+    case inTheText = "heading.inTheText"
+    case titles = "heading.titles"
     case openItems = "heading.openItems"
     case recent = "heading.recent"
     case recentlyOpened = "heading.recentlyOpened"
@@ -184,6 +192,7 @@ public enum Words: String, CaseIterable, Sendable {
     case emptyMarfaDetail = "message.emptyMarfaDetail"
     case emptyMarfaPlugin = "message.emptyMarfaPlugin"
     case emptyMarfaTitle = "message.emptyMarfaTitle"
+    case noResults = "message.noResults"
     case gettingYourMarfa = "message.gettingYourMarfa"
     case gettingYourMarfaDetail = "message.gettingYourMarfaDetail"
     case keptOnThisMac = "message.keptOnThisMac"
@@ -224,6 +233,12 @@ public enum Words: String, CaseIterable, Sendable {
 
     /// What every search field says before anything is typed, wherever it is.
     case search = "placeholder.search"
+    /// The palette's field while it finds items.
+    case searchItemsPrompt = "placeholder.searchItems"
+    /// The palette's field while it finds commands.
+    case searchCommandsPrompt = "placeholder.searchCommands"
+    /// The Actions panel's field.
+    case searchActionsPrompt = "placeholder.searchActions"
 
     // MARK: The bottom bar's controls
 
@@ -464,6 +479,16 @@ extension Words {
         LocalizedStringResource("bar.pageOf", defaultValue: "\(page) of \(count)", bundle: bundle)
     }
 
+    /// "New Note “azulejo workshop booking”", the palette's offer when nothing is found: Return makes the item.
+    public static func newItemNamed(type: String, title: String) -> LocalizedStringResource {
+        LocalizedStringResource("message.newItemNamed", defaultValue: "New \(type) “\(title)”", bundle: bundle)
+    }
+
+    /// "9 results", which VoiceOver says when the palette's results change.
+    public static func resultCount(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("message.resultCount", defaultValue: "\(count) results", bundle: bundle)
+    }
+
     /// The catalog keys of the words above.
     static let formattedKeys: Set<String> = [
         "button.addFilesCount", "message.itemsSelected", "message.selectedCount", "message.changesWaiting",
@@ -472,7 +497,7 @@ extension Words {
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",
         "message.catchUp", "message.startedAt", "message.andMore", "message.itemCount", "message.binKeeps",
         "message.binExpiresInDays", "message.deleteAlertTitle", "message.notAcceptedRequired",
-        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf",
+        "message.binAlertTitle", "message.willOverwrite", "bar.pageOf", "message.newItemNamed", "message.resultCount",
     ]
 }
 
