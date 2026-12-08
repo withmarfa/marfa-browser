@@ -34,9 +34,10 @@ extension ShellModel {
 
     /// Shows Quick Add (⇧⌘N) for a new item of `type`, or of the type shown.
     ///
-    /// Quick Add already showing stays as it is, with what was typed.
+    /// Quick Add already showing stays as it is, with what was typed. The palette closes at once, so only one shows.
     func showQuickAdd(type: String? = nil) {
         guard quickAdd == nil else { return }
+        if palette.isShown { palette.hide(fading: false) }
         quickAddFadesOut = true
         let backend = backend
         quickAdd = QuickAddModel(

@@ -717,6 +717,38 @@ struct ShellMakingTests {
         #expect(rig.model.quickAdd?.offersAddText == false)
     }
 
+    @Test func quickAddClosesThePaletteAtOnce() async {
+        let rig = Rig()
+        await rig.model.loadCatalog()
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tiles")
+        rig.model.showQuickAdd()
+        #expect(rig.model.quickAdd != nil)
+        #expect(!rig.model.palette.isShown)
+        #expect(!rig.model.palette.changeFades)
+    }
+
+    /// The palette closes an empty Quick Add as Esc does, and does not open over one that holds words.
+    @Test func thePaletteClosesAnEmptyQuickAddAndWaitsForOneWithWords() async throws {
+        let rig = Rig()
+        await rig.model.loadCatalog()
+        rig.model.showQuickAdd()
+        try #require(rig.model.quickAdd).appear()
+        rig.model.openPalette(.items)
+        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.palette.isShown)
+
+        rig.model.palette.hide(fading: false)
+        rig.model.showQuickAdd()
+        let quick = try #require(rig.model.quickAdd)
+        quick.appear()
+        quick.title = "Ask about the tile workshop"
+        rig.model.openPalette(.commands)
+        #expect(rig.model.quickAdd === quick)
+        #expect(quick.title == "Ask about the tile workshop")
+        #expect(!rig.model.palette.isShown)
+    }
+
     @Test func quickAddInTheFeedStartsInTheFeed() async {
         let rig = Rig(place: .feed)
         await rig.model.loadCatalog()

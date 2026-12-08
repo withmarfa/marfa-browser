@@ -35,7 +35,15 @@ extension ShellModel {
     }
 
     /// Opens the palette in `mode`, or switches the open palette to `mode`.
+    ///
+    /// Only one of the palette and Quick Add shows. Quick Add holding nothing typed closes as Esc closes it; Quick Add
+    /// holding words stays, with them, and the palette does not open, because nothing typed goes without the person's
+    /// choice.
     func openPalette(_ mode: PaletteMode) {
+        if let quickAdd {
+            guard !quickAdd.holdsWords else { return }
+            quickAdd.cancel()
+        }
         if !palette.isShown {
             palette.recents = recentListing()
             paletteNewType = MarfaTypes.note
