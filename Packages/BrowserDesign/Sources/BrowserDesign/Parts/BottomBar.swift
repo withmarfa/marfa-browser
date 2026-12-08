@@ -222,7 +222,7 @@ struct BottomBarPlace: Layout {
 }
 
 extension EnvironmentValues {
-    @Entry var barIsFolded = false
+    @Entry public var barIsFolded = false
     /// The room a floating panel takes at the trailing side of the page under it, which a folded bottom bar keeps
     /// clear of.
     @Entry var floatingPanelRoom: CGFloat = 0

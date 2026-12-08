@@ -14,11 +14,12 @@ enum Appearance: String, CaseIterable, Identifiable {
     var appearance: Appearance = .light {
         didSet { NSApp.appearance = appearance.nsAppearance }
     }
+    var page: Page = .formatting
+    var ground: Ground = .glass
     var kind: BarKind = .formatting
     var interactive = true
-    /// When set, the app shows one variant at a time and saves a picture of each, in light and dark, to this folder.
+    /// When set, the app shows each page of round 2 in turn and saves a picture of it to this folder, then quits.
     let shootFolder: URL?
-    var shootVariant: Variant = .currentClassic
 
     init() {
         let arguments = CommandLine.arguments
@@ -39,27 +40,106 @@ struct GlassBarVariantsApp: App {
     }
 
     var body: some Scene {
-        Window("Glass Bar Variants", id: "main") {
-            Group {
-                if model.shootFolder != nil {
-                    ShootView(model: model)
-                } else {
-                    ComparisonView(model: model)
+        Window("Bar Explorations", id: "main") {
+            RootView(model: model)
+                .onAppear {
+                    NSApp.appearance = model.appearance.nsAppearance
+                    NSApp.activate()
+                }
+                .task { if model.shootFolder != nil { await shoot() } }
+        }
+        .defaultSize(width: 1440, height: 1000)
+    }
+
+    private func shoot() async {
+        guard let folder = model.shootFolder else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? await Task.sleep(for: .seconds(1.5))
+        let pages = Page.allCases.filter { $0 != .glass }
+        for ground in [Ground.glass, .classic] {
+            for appearance in Appearance.allCases {
+                for (index, page) in pages.enumerated() {
+                    model.ground = ground
+                    model.appearance = appearance
+                    model.page = page
+                    try? await Task.sleep(for: .seconds(1.2))
+                    guard let window = NSApp.windows.first(where: { $0.isVisible }) else { continue }
+                    let name = String(
+                        format: "R2 %d %@, %@ (%@).png", index + 1, page.title, ground.rawValue, appearance.rawValue)
+                    let process = Process()
+                    process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                    process.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appending(path: name).path]
+                    try? process.run()
+                    process.waitUntilExit()
                 }
             }
-            .onAppear {
-                NSApp.appearance = model.appearance.nsAppearance
-                NSApp.activate()
-            }
         }
-        .defaultSize(width: 1380, height: 980)
-        .windowResizability(model.shootFolder != nil ? .contentSize : .automatic)
+        NSApp.terminate(nil)
     }
 }
 
-/// Every variant side by side, with the switches.
-struct ComparisonView: View {
+/// The sidebar of pages, grouped by round, and the page chosen.
+struct RootView: View {
     @Bindable var model: Model
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: Binding(get: { model.page }, set: { if let page = $0 { model.page = page } })) {
+                ForEach(["Round 1: the glass", "Round 2: polish"], id: \.self) { round in
+                    Section(round) {
+                        ForEach(Page.allCases.filter { $0.round == round }) { page in
+                            Text(page.title).tag(page)
+                        }
+                    }
+                }
+            }
+            .navigationSplitViewColumnWidth(200)
+        } detail: {
+            Group {
+                if model.page == .glass {
+                    GlassPage(model: model)
+                } else {
+                    OptionsPage(page: model.page).ground(model.ground)
+                }
+            }
+            .background(DesignColor.desk)
+            .navigationTitle(model.page.title)
+            .toolbar {
+                ToolbarItem {
+                    Picker("Appearance", selection: $model.appearance) {
+                        ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                if model.page == .glass {
+                    ToolbarItem {
+                        Picker("Bar", selection: $model.kind) {
+                            ForEach(BarKind.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .fixedSize()
+                    }
+                    ToolbarItem {
+                        Toggle("Glass reacts to the pointer", isOn: $model.interactive).toggleStyle(.checkbox)
+                    }
+                } else {
+                    ToolbarItem {
+                        Picker("Bars", selection: $model.ground) {
+                            ForEach(Ground.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                    }
+                }
+            }
+        }
+        .preferredColorScheme(model.appearance.scheme)
+    }
+}
+
+/// Round 1: every glass variant side by side.
+struct GlassPage: View {
+    let model: Model
 
     var body: some View {
         ScrollView {
@@ -70,27 +150,6 @@ struct ComparisonView: View {
             }
             .padding(20)
         }
-        .background(DesignColor.desk)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Appearance", selection: $model.appearance) {
-                    ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-            }
-            ToolbarItem {
-                Picker("Bar", selection: $model.kind) {
-                    ForEach(BarKind.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .fixedSize()
-            }
-            ToolbarItem {
-                Toggle("Glass reacts to the pointer", isOn: $model.interactive)
-                    .toggleStyle(.checkbox)
-            }
-        }
-        .preferredColorScheme(model.appearance.scheme)
     }
 }
 
@@ -123,56 +182,6 @@ struct VariantCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(DesignColor.line) }
         }
-    }
-}
-
-/// For the saved pictures: one variant, with the open bar and the folded bar.
-struct ShootView: View {
-    let model: Model
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(model.shootVariant.number).font(.headline)
-                Text(model.shootVariant.title).font(.headline)
-                Spacer()
-                Text(model.appearance.rawValue).foregroundStyle(.secondary)
-            }
-            Text(model.shootVariant.detail).font(.callout).foregroundStyle(.secondary)
-            ForEach([BarKind.formatting, .folded]) { kind in
-                PageUnderBar()
-                    .bottomBar { VariantBar(variant: model.shootVariant, kind: kind, interactive: false) }
-                    .frame(height: 260)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(DesignColor.line) }
-            }
-        }
-        .padding(20)
-        .frame(width: 760)
-        .background(DesignColor.desk)
-        .preferredColorScheme(model.appearance.scheme)
-        .task { await shoot() }
-    }
-
-    private func shoot() async {
-        guard let folder = model.shootFolder else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? await Task.sleep(for: .seconds(1.5))
-        for appearance in Appearance.allCases {
-            for (index, variant) in Variant.allCases.enumerated() {
-                model.appearance = appearance
-                model.shootVariant = variant
-                try? await Task.sleep(for: .seconds(1.2))
-                guard let window = NSApp.windows.first(where: { $0.isVisible }) else { continue }
-                let name = String(format: "%02d %@ %@ (%@).png", index + 1, variant.number, variant.title, appearance.rawValue)
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-                process.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appending(path: name).path]
-                try? process.run()
-                process.waitUntilExit()
-            }
-        }
-        NSApp.terminate(nil)
     }
 }
 
