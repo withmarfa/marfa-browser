@@ -36,6 +36,8 @@ struct ItemPageView: View {
     @State private var favourite = FavouriteToggle()
     /// The item whose editor this page has shown.
     @State private var editorOpenFor: String?
+    /// The item's title while its page has scrolled its heading out of view, which the bar then shows.
+    @State private var scrolledTitle: String?
 
     var body: some View {
         let status = watcher.status
@@ -48,6 +50,7 @@ struct ItemPageView: View {
             page(status)
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .readsScrolledItemTitle(into: $scrolledTitle)
         .modifier(PanelPlacement(isShown: $panelShown) { panel })
         // A value typed in the panel is saved when its item is no longer shown; one that cannot be is set aside.
         .onChange(of: watcher.itemID) { [edits = context.editing.properties] in Task { await edits.leave() } }
@@ -83,7 +86,9 @@ struct ItemPageView: View {
         let toggleStar: @MainActor @Sendable () -> Void = { [self] in toggleFavourite() }
         let isFavourite = favourite.isOn(row.id, read: detail.detail(for: row.id)?.isFavourite)
         return ItemBar(
-            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name), archived: row.state == .archived,
+            name: Text(verbatim: holdsFile ? RowText.name(row) : look.name),
+            // A file's bar names the file already.
+            scrolledTitle: holdsFile ? nil : scrolledTitle, archived: row.state == .archived,
             isFavourite: isFavourite ?? false,
             panelIsShown: panelShown, onFavourite: isFavourite == nil ? nil : toggleStar,
             onPanel: togglePanel,

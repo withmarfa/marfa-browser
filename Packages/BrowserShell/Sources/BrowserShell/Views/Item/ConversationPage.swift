@@ -20,7 +20,9 @@ struct ConversationPage: View {
         PageContainer(.reading, top: .item) {
             ItemHeading(
                 Text(verbatim: RowText.name(row)),
-                line: ItemHeadingChoice(line: .edited(row.updated)).lineText().map { Text(verbatim: $0) })
+                line: ItemHeadingChoice(line: .edited(row.updated)).lineText().map { Text(verbatim: $0) }
+            )
+            .itemHeading(scrollsAwayAs: RowText.name(row))
             messages
                 .padding(.top, Spacing.step24)
         }
