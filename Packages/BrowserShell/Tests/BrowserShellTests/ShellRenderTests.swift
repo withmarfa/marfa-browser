@@ -17,11 +17,11 @@ import enum Marfa.Tier
 ///
 ///     BROWSER_SHELL_RENDER_DIR=/tmp/shell swift test --disable-keychain --filter ShellRenderTests
 ///
-/// Each page is drawn at the size of a 1440 by 900 window under its bar. The bar itself, the window's search field and
-/// the glass are the system's, and are checked in the app.
+/// Each page is drawn in a 1440 by 900 window with the Standard bar, as the design draws it. The window's own buttons,
+/// the Native bar and the glass are the system's, and are checked in the app.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"] != nil))
 @MainActor struct ShellRenderTests {
-    static let size = NSSize(width: 1440, height: 848)
+    static let size = NSSize(width: 1440, height: 900)
 
     @Test(arguments: [ColorScheme.light, .dark])
     func drawsEveryPage(colorScheme: ColorScheme) async throws {
@@ -82,6 +82,46 @@ import enum Marfa.Tier
         }
     }
 
+    /// The bar on a deep tint, where its words turn white, and in a narrow window, where the places fold into one menu.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheBar(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        try await draw("F10-Bar-Navy", at: .allItems, folder: folder, name: name, colorScheme: colorScheme, tint: .navy)
+        try await draw(
+            "F10-Bar-Narrow", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme,
+            size: NSSize(width: 820, height: 600))
+        try await draw(
+            "F10-Bar-Your-Marfa", at: .yourMarfa(.overview), folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// The window before its Marfa opens: opening, signing in and out of reach, on the desk with the bar dimmed.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsTheUnopenedWindow(colorScheme: ColorScheme) throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let address = "marfa.example.com"
+        let states: [(String, UnopenedState)] = [
+            ("Opening", .opening(address)),
+            ("Sign-In", .signIn(address) {}),
+            (
+                "Unreachable",
+                .unreachable(address, reason: "request to https://marfa.example.com failed: the connection was refused")
+                {}
+            ),
+        ]
+        for (label, state) in states {
+            try write(
+                UnopenedWindow(title: address) { UnopenedMessage(state) },
+                to: folder.appending(path: "N6-Unopened-\(label)-\(name).png"), in: colorScheme,
+                size: NSSize(width: 1040, height: 700))
+        }
+    }
+
     /// A list with a notice and a selection bar floating over it, as the window stacks them, with Reduce Transparency
     /// and Increase Contrast forced on, in the glass style.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -116,7 +156,8 @@ import enum Marfa.Tier
 
     private func draw(
         _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
-        colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, change: (ShellModel) -> Void = { _ in }
+        colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, tint: WindowTint = .sky,
+        change: (ShellModel) -> Void = { _ in }
     ) async throws {
         let rig = RenderRig(world: world, place: place)
         await rig.model.loadCatalog()
@@ -127,7 +168,7 @@ import enum Marfa.Tier
         if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
         await readWhatTheCardsShow(rig.model)
         try write(
-            PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }),
+            PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).environment(\.windowTint, tint),
             to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme, size: size)
     }
 

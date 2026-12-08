@@ -157,6 +157,11 @@ public enum InterfaceStyleChoice: String, Hashable, Sendable, CaseIterable {
     case classic, glass
 }
 
+/// The window's bar: the app's own, drawn on the desk, or the system's toolbar over the page.
+public enum ToolbarStyleChoice: String, Hashable, Sendable, CaseIterable {
+    case standard, native
+}
+
 /// Whether a type's icon is drawn in its family's color or in gray.
 public enum TypeIconChoice: String, Hashable, Sendable, CaseIterable {
     case colour, grey
@@ -189,6 +194,7 @@ public final class AppPreferences {
         public static let windowTint = "preferences.windowTint"
         public static let accent = "preferences.accent"
         public static let interfaceStyle = "preferences.interfaceStyle"
+        public static let toolbarStyle = "preferences.toolbarStyle"
         public static let typeIconStyle = "preferences.typeIconStyle"
         public static let editorFont = "preferences.editorFont"
         public static let editorCodeFont = "preferences.editorCodeFont"
@@ -212,6 +218,7 @@ public final class AppPreferences {
     public static let defaultWindowTint = TintChoice.sky
     public static let defaultAccent = AccentChoice.system
     public static let defaultInterfaceStyle = InterfaceStyleChoice.classic
+    public static let defaultToolbarStyle = ToolbarStyleChoice.standard
     public static let defaultTypeIconStyle = TypeIconChoice.colour
     public static let defaultEditorFont = systemFont
     public static let defaultEditorCodeFont = systemFont
@@ -243,6 +250,9 @@ public final class AppPreferences {
         interfaceStyle =
             defaults.string(forKey: Key.interfaceStyle).flatMap(InterfaceStyleChoice.init(rawValue:))
             ?? Self.defaultInterfaceStyle
+        toolbarStyle =
+            defaults.string(forKey: Key.toolbarStyle).flatMap(ToolbarStyleChoice.init(rawValue:))
+            ?? Self.defaultToolbarStyle
         typeIconStyle =
             defaults.string(forKey: Key.typeIconStyle).flatMap(TypeIconChoice.init(rawValue:))
             ?? Self.defaultTypeIconStyle
@@ -315,6 +325,11 @@ public final class AppPreferences {
 
     public var interfaceStyle: InterfaceStyleChoice {
         didSet { defaults.set(interfaceStyle.rawValue, forKey: Key.interfaceStyle) }
+    }
+
+    /// The bar of every main window, which changes in the windows that are open.
+    public var toolbarStyle: ToolbarStyleChoice {
+        didSet { defaults.set(toolbarStyle.rawValue, forKey: Key.toolbarStyle) }
     }
 
     public var typeIconStyle: TypeIconChoice {

@@ -470,6 +470,7 @@ struct AppearancePreferencesTests {
         #expect(preferences.windowTint == .sky)
         #expect(preferences.accent == .system)
         #expect(preferences.interfaceStyle == .classic)
+        #expect(preferences.toolbarStyle == .standard)
         #expect(preferences.typeIconStyle == .colour)
         #expect(preferences.startingPlace == .home)
         #expect(preferences.lastPlace(in: "a") == nil)
@@ -483,6 +484,7 @@ struct AppearancePreferencesTests {
         first.windowTint = .custom(ColourValue(red: 0x5B / 255, green: 0x3A / 255, blue: 0x5E / 255))
         first.accent = .orange
         first.interfaceStyle = .glass
+        first.toolbarStyle = .native
         first.typeIconStyle = .grey
         first.startingPlace = .whereYouLeftOff
         first.setLastPlace(.type("core.note"), in: "a")
@@ -491,6 +493,7 @@ struct AppearancePreferencesTests {
         #expect(second.windowTint == first.windowTint)
         #expect(second.accent == .orange)
         #expect(second.interfaceStyle == .glass)
+        #expect(second.toolbarStyle == .native)
         #expect(second.typeIconStyle == .grey)
         #expect(second.startingPlace == .whereYouLeftOff)
         #expect(second.lastPlace(in: "a") == .type("core.note"))
@@ -506,6 +509,7 @@ struct AppearancePreferencesTests {
         defaults.set("mauve", forKey: AppPreferences.Key.windowTint)
         defaults.set("custom:zzzzzz", forKey: AppPreferences.Key.accent)
         defaults.set("frosted", forKey: AppPreferences.Key.interfaceStyle)
+        defaults.set("floating", forKey: AppPreferences.Key.toolbarStyle)
         defaults.set("rainbow", forKey: AppPreferences.Key.typeIconStyle)
         defaults.set("anywhere", forKey: AppPreferences.Key.startingPlace)
         defaults.set(Data("not a place".utf8), forKey: AppPreferences.Key.lastPlace("a"))
@@ -513,6 +517,7 @@ struct AppearancePreferencesTests {
         #expect(preferences.windowTint == .sky)
         #expect(preferences.accent == .system)
         #expect(preferences.interfaceStyle == .classic)
+        #expect(preferences.toolbarStyle == .standard)
         #expect(preferences.typeIconStyle == .colour)
         #expect(preferences.startingPlace == .home)
         #expect(preferences.lastPlace(in: "a") == nil)

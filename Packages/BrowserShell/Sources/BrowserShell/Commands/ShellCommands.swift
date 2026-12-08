@@ -124,6 +124,6 @@ extension BrowserShell {
 
     /// The commands of the foundation that the shell runs.
     static let foundationCommands: [BrowserCommand] = [
-        .newItem, .search, .openInNewWindow, .toggleSidebar, .back, .forward,
+        .newItem, .search, .openInNewWindow, .back, .forward,
     ]
 }

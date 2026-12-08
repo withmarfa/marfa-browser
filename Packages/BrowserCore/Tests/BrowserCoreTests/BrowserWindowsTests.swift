@@ -21,6 +21,14 @@ struct BrowserWindowsTests {
         #expect(windows.window(ordered: [item]) === browser)
     }
 
+    @Test func aBrowserWindowNeverJoinsWindowTabs() {
+        let windows = BrowserWindows()
+        let browser = makeWindow()
+        windows.add(browser)
+        #expect(browser.tabbingMode == .disallowed)
+        #expect(makeWindow().tabbingMode != .disallowed)
+    }
+
     @Test func theFrontMostBrowserWindowWins() {
         let windows = BrowserWindows()
         let first = makeWindow()

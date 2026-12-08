@@ -3,67 +3,172 @@ import BrowserDesign
 import Marfa
 import SwiftUI
 
-/// The window's bar: back and forward and the four places, then one group for each function.
+// The window's bar, in two forms that share their controls: the Standard bar the design draws on the desk, and the
+// Native bar, the system's toolbar over the page. Every slot is always there, and a control with nothing to do is
+// dimmed, so nothing on the bar moves on its own. Every button is also a menu command.
+//
+// A bar with no model is the bar of a window whose Marfa is not open yet: every control is dimmed.
+
+/// The Standard bar: Back and Forward, the places, the search field, then the status, Display, New and the Marfa mark.
+struct StandardBar: View {
+    let model: ShellModel?
+
+    var body: some View {
+        BarRow {
+            BackForward(model: model, iconSize: IconSize.barNavigation)
+        } places: {
+            BarPlaces(
+                Text(Words.places), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
+                name: { Text($0.name) }, isAvailable: { place in model?.isAvailable(place) ?? true },
+                choose: { model?.choose($0) })
+        } foldedPlaces: {
+            BarPlaceMenu(
+                Text(Words.places), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
+                currentName: Text(BarPlace.currentName(of: model)), name: { Text($0.name) },
+                isAvailable: { place in model?.isAvailable(place) ?? true }, choose: { model?.choose($0) })
+        } field: {
+            BarSearchField(
+                text: SearchBinding.text(of: model), focusRequests: model?.searchFocusRequests ?? 0,
+                onSubmit: { model?.submitSearch() })
+        } trailing: {
+            StatusSlot(model: model)
+            IconMenu(.display, .display) {
+                if let model { DisplayItems(model: model) }
+            }
+            .disabled(!DisplayItems.isAvailable(in: model))
+            NewItemMenu(model: model)
+                .menuStyle(.button)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .labelStyle(.titleAndIcon)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            MarfaMarkButton(isCurrent: model?.isInYourMarfa ?? false) { model?.go(to: .yourMarfa(.overview)) }
+        }
+        .disabled(model == nil)
+    }
+}
+
+/// The Native bar: the system's toolbar with no band, with the same controls as its items over the page.
 ///
-/// The groups are the status, Display or the open item's buttons, New, and Your Marfa. A fixed spacer follows each
-/// group, inside the group's own condition, so each group has its own background and a hidden group leaves no gap.
-///
-/// The bar shows no title, because the places and the page already name where the browser is. Search is the window's
-/// own field, which the system puts in the bar. When the bar runs out of room, Display and New fold into its overflow
-/// menu before the places do. Every button is also a menu command.
-struct ShellToolbar: ToolbarContent {
-    let model: ShellModel
+/// Back, Forward and the places lead. The trailing group is, in order, the status, Search (a magnifying glass that
+/// opens into a field), Display, New and Your Marfa. A toolbar's items take no modifier as a whole, so each item's
+/// content is dimmed before the window's Marfa opens.
+struct NativeToolbar: ToolbarContent {
+    let model: ShellModel?
 
     var body: some ToolbarContent {
+        // Back and Forward are plain buttons in one group: AppKit lays a `ControlGroup`'s buttons out after the
+        // navigation items that follow it.
         ToolbarItemGroup(placement: .navigation) {
-            Button(Words.back, systemImage: Symbol.back.systemName) { model.back() }
-                .disabled(!model.navigation.canGoBack)
+            Button(Words.back, systemImage: Symbol.back.systemName) { model?.back() }
+                .disabled(model?.navigation.canGoBack != true)
                 .help(Words.back)
-            Button(Words.forward, systemImage: Symbol.forward.systemName) { model.forward() }
-                .disabled(!model.navigation.canGoForward)
+            Button(Words.forward, systemImage: Symbol.forward.systemName) { model?.forward() }
+                .disabled(model?.navigation.canGoForward != true)
                 .help(Words.forward)
         }
         ToolbarItem(placement: .navigation) {
-            PlacePicker(model: model)
+            ToolbarPlaces(model: model)
+                .disabled(model == nil)
         }
-        .visibilityPriority(.high)
-        if model.heldChanges.showsButton(status: SyncStatus(model: model), setAside: model.setAside.items.count) {
-            ToolbarItem(placement: .primaryAction) {
-                StatusButton(model: model)
-            }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        }
-        if model.navigation.openItemID != nil {
-            ToolbarItemGroup(placement: .primaryAction) {
-                ItemShareButtons(model: model)
-                Button(Words.properties, systemImage: Symbol.info.systemName) { model.perform(.toggleInfo) }
-                    .help(Words.properties)
-            }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        } else if model.listing != nil || model.place == .home {
-            ToolbarItem(placement: .primaryAction) {
-                DisplayMenu(model: model)
-            }
-            .visibilityPriority(.low)
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-        }
+        ToolbarSpacer(.flexible, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
-            NewItemMenu(model: model)
+            StatusSlot(model: model)
+                .disabled(model == nil)
         }
-        .visibilityPriority(.low)
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .primaryAction) {
+            BarSearchToggle(
+                text: SearchBinding.text(of: model), isOpen: SearchBinding.isOpen(of: model),
+                focusRequests: model?.searchFocusRequests ?? 0, onSubmit: { model?.submitSearch() }
+            )
+            .disabled(model == nil)
+        }
+        .sharedBackgroundVisibility(model?.searchShowsField == true ? .visible : .automatic)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItemGroup(placement: .primaryAction) {
+            Menu {
+                if let model { DisplayItems(model: model) }
+            } label: {
+                Label(DesignWords.display, symbol: .display)
+            }
+            .menuIndicator(.hidden)
+            .help(Text(DesignWords.display))
+            .disabled(!DisplayItems.isAvailable(in: model))
+            NewItemMenu(model: model)
+                .disabled(model == nil)
+        }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
             Button {
-                model.go(to: .yourMarfa(.overview))
+                model?.go(to: .yourMarfa(.overview))
             } label: {
                 Label {
                     Text(DesignWords.yourMarfa)
                 } icon: {
-                    Image(symbol: .gearFilled).foregroundStyle(.tint)
+                    MarfaMark()
                 }
             }
             .help(Text(DesignWords.yourMarfa))
+            .disabled(model == nil)
         }
+    }
+}
+
+/// Back and Forward, each dimmed when there is nowhere to go.
+private struct BackForward: View {
+    let model: ShellModel?
+    let iconSize: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            IconButton(.back, .back, iconSize: iconSize) { model?.back() }
+                .disabled(model?.navigation.canGoBack != true)
+            IconButton(.forward, .forward, iconSize: iconSize) { model?.forward() }
+                .disabled(model?.navigation.canGoForward != true)
+        }
+    }
+}
+
+/// The places in the system's toolbar, as the system's segmented control.
+private struct ToolbarPlaces: View {
+    let model: ShellModel?
+
+    var body: some View {
+        Picker(selection: selection) {
+            ForEach(BarPlace.allCases, id: \.self) { place in
+                Text(place.name).tag(Optional(place))
+                    .selectionDisabled(model.map { !$0.isAvailable(place) } ?? false)
+            }
+        } label: {
+            Text(Words.places)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var selection: Binding<BarPlace?> {
+        Binding(
+            get: { model.flatMap { BarPlace($0.place) } },
+            set: { chosen in
+                guard let model, let chosen, chosen != BarPlace(model.place) else { return }
+                model.choose(chosen)
+            })
+    }
+}
+
+/// What the bar's search reads and writes, which is the window's own search.
+@MainActor
+private enum SearchBinding {
+    static func text(of model: ShellModel?) -> Binding<String> {
+        Binding(get: { model?.searchText ?? "" }, set: { model?.type(inSearch: $0) })
+    }
+
+    static func isOpen(of model: ShellModel?) -> Binding<Bool> {
+        Binding(get: { model?.searchShowsField ?? false }, set: { model?.setSearchOpen($0) })
     }
 }
 
@@ -109,35 +214,55 @@ enum BarPlace: Hashable, CaseIterable {
         case .collections: .type(Self.collectionType)
         }
     }
+
+    /// What the places' menu says in a narrow window: the current place, or where the browser is when it is at none.
+    @MainActor static func currentName(of model: ShellModel?) -> DesignWords {
+        guard let model else { return .home }
+        if let place = BarPlace(model.place) { return place.name }
+        return model.isInYourMarfa ? .yourMarfa : .search
+    }
 }
 
-/// The places as one segmented control, which the bar folds into its overflow menu when the window is narrow.
-struct PlacePicker: View {
-    let model: ShellModel
-
-    var body: some View {
-        Picker(selection: selection) {
-            ForEach(BarPlace.allCases, id: \.self) { place in
-                Text(place.name).tag(Optional(place))
-                    .selectionDisabled(place.destination(in: model) == nil)
-            }
-        } label: {
-            Text(Words.places)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
+extension ShellModel {
+    /// Whether a place on the bar can be gone to now.
+    func isAvailable(_ place: BarPlace) -> Bool {
+        place.destination(in: self) != nil
     }
 
-    private var selection: Binding<BarPlace?> {
-        Binding(
-            get: { BarPlace(model.place) },
-            set: { chosen in
-                guard let chosen, chosen != BarPlace(model.place), let place = chosen.destination(in: model) else {
-                    return
-                }
-                model.go(to: place)
-            })
+    /// Goes to a place on the bar, if it can be gone to.
+    func choose(_ place: BarPlace) {
+        guard let destination = place.destination(in: self) else { return }
+        go(to: destination)
+    }
+
+    var isInYourMarfa: Bool {
+        if case .yourMarfa = place { true } else { false }
+    }
+}
+
+/// The status slot: empty while all is well, else an icon alone, gray while the first catch-up runs and orange when
+/// something is wrong, with the popover that says what is wrong, what still works and which changes wait or were
+/// refused.
+struct StatusSlot: View {
+    let model: ShellModel?
+    @State private var isShown = false
+
+    var body: some View {
+        let status = model.flatMap(SyncStatus.init(model:))
+        let held = model?.heldChanges.changes ?? []
+        let setAside = model?.setAside.items.count ?? 0
+        let shows = model?.heldChanges.showsButton(status: status, setAside: setAside) ?? false
+        BarStatusButton(
+            shows
+                ? (StatusRows.barShowsWarning(status: status, held: held, setAside: setAside) ? .warning : .working)
+                : nil,
+            name: StatusRows.barName(status: status, held: held, setAside: setAside), isShown: $isShown
+        ) {
+            if let model { StatusPanel(model: model, status: status, held: held) }
+        }
+        .task(id: isShown) {
+            if isShown, let model { await model.heldChanges.refresh() }
+        }
     }
 }
 
@@ -187,39 +312,6 @@ extension SyncStatus {
         switch self {
         case .catchingUp: Text(DesignWords.gettingYourMarfaDetail)
         case .offline, .stopped, .signInRefused: Text(DesignWords.cantConnectDetail)
-        }
-    }
-}
-
-/// The status on the bar, with the popover that says what is wrong, what still works and which changes wait or were
-/// refused.
-struct StatusButton: View {
-    let model: ShellModel
-    @State private var isShown = false
-
-    var body: some View {
-        let status = SyncStatus(model: model)
-        let held = model.heldChanges.changes
-        let setAside = model.setAside.items.count
-        Button {
-            isShown.toggle()
-        } label: {
-            Label {
-                StatusRows.barName(status: status, held: held, setAside: setAside)
-            } icon: {
-                Image(
-                    symbol: StatusRows.barShowsWarning(status: status, held: held, setAside: setAside)
-                        ? .warning : .sync)
-            }
-            .labelStyle(.titleAndIcon)
-        }
-        .foregroundStyle(DesignColor.textSecondary)
-        .help(StatusRows.barName(status: status, held: held, setAside: setAside))
-        .popover(isPresented: $isShown, arrowEdge: .bottom) {
-            StatusPanel(model: model, status: status, held: held)
-        }
-        .task(id: isShown) {
-            if isShown { await model.heldChanges.refresh() }
         }
     }
 }
@@ -300,78 +392,78 @@ struct StatusPanel: View {
     }
 }
 
-/// The Display menu: how the list shows, where items open, its order, columns and grouping.
-struct DisplayMenu: View {
+/// What the Display menu holds: how the list shows, where items open, its order, columns and grouping.
+struct DisplayItems: View {
     let model: ShellModel
+
+    /// Whether the place has anything to show differently: a list or Home, but not an item that fills the page.
+    @MainActor static func isAvailable(in model: ShellModel?) -> Bool {
+        guard let model, !model.itemFillsPage else { return false }
+        return model.listing != nil || model.place == .home
+    }
 
     var body: some View {
         let choices = DisplayChoices(model: model)
-        Menu {
-            if choices.showsLayout {
-                Section {
-                    Picker(selection: Bindable(model).display) {
-                        Label(DesignWords.list, symbol: .list).tag(ListDisplay.list)
-                        Label(DesignWords.gallery, symbol: .gallery).tag(ListDisplay.gallery)
-                    } label: {
-                        Text(DesignWords.showAs)
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } header: {
-                    Text(DesignWords.showAs)
-                }
-            }
+        if choices.showsLayout {
             Section {
-                Picker(selection: opening) {
-                    Label(DesignWords.fullPane, symbol: .window).tag(ItemOpening.fullPane)
-                    Label(DesignWords.besideTheList, symbol: .sidebarTrailing).tag(ItemOpening.besideList)
+                Picker(selection: Bindable(model).display) {
+                    Label(DesignWords.list, symbol: .list).tag(ListDisplay.list)
+                    Label(DesignWords.gallery, symbol: .gallery).tag(ListDisplay.gallery)
                 } label: {
-                    Text(DesignWords.openItems)
+                    Text(DesignWords.showAs)
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             } header: {
+                Text(DesignWords.showAs)
+            }
+        }
+        Section {
+            Picker(selection: opening) {
+                Label(DesignWords.fullPane, symbol: .window).tag(ItemOpening.fullPane)
+                Label(DesignWords.besideTheList, symbol: .sidebarTrailing).tag(ItemOpening.besideList)
+            } label: {
                 Text(DesignWords.openItems)
             }
-            if choices.showsOrder {
-                Divider()
-                Picker(selection: sort) {
-                    Text(DesignWords.sortCreated).tag(SortChoice.created)
-                    Text(DesignWords.sortEdited).tag(SortChoice.edited)
-                    Text(DesignWords.sortDate).tag(SortChoice.date)
-                } label: {
-                    Label(DesignWords.sortBy, symbol: .sort)
-                }
-            }
-            if choices.showsColumns {
-                Menu {
-                    ForEach(ListColumn.allCases, id: \.self) { column in
-                        Toggle(Words.columnName(column), isOn: shows(column))
-                    }
-                    Divider()
-                    Toggle(isOn: layout(\.showsColumnLabels)) { Text(DesignWords.showColumnLabels) }
-                } label: {
-                    Label(DesignWords.columns, symbol: .columns)
-                }
-            }
-            if choices.showsGrouping || choices.showsArchived { Divider() }
-            if choices.showsGrouping {
-                Toggle(isOn: layout(\.groupsByDay)) { Label(DesignWords.groupByDay, symbol: .recent) }
-            }
-            if choices.showsArchived {
-                Picker(selection: archived) {
-                    Text(DesignWords.archivedHide).tag(ArchivedItems.hide)
-                    Text(DesignWords.archivedShow).tag(ArchivedItems.show)
-                    Text(DesignWords.archivedOnly).tag(ArchivedItems.only)
-                } label: {
-                    Label(DesignWords.archivedItems, symbol: .archive)
-                }
-            }
-        } label: {
-            Label(DesignWords.display, symbol: .display)
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } header: {
+            Text(DesignWords.openItems)
         }
-        .menuIndicator(.hidden)
-        .help(Text(DesignWords.display))
+        if choices.showsOrder {
+            Divider()
+            Picker(selection: sort) {
+                Text(DesignWords.sortCreated).tag(SortChoice.created)
+                Text(DesignWords.sortEdited).tag(SortChoice.edited)
+                Text(DesignWords.sortDate).tag(SortChoice.date)
+            } label: {
+                Label(DesignWords.sortBy, symbol: .sort)
+            }
+        }
+        if choices.showsColumns {
+            Menu {
+                ForEach(ListColumn.allCases, id: \.self) { column in
+                    Toggle(Words.columnName(column), isOn: shows(column))
+                }
+                Divider()
+                Toggle(isOn: layout(\.showsColumnLabels)) { Text(DesignWords.showColumnLabels) }
+            } label: {
+                Label(DesignWords.columns, symbol: .columns)
+            }
+        }
+        if choices.showsGrouping || choices.showsArchived { Divider() }
+        if choices.showsGrouping {
+            Toggle(isOn: layout(\.groupsByDay)) { Label(DesignWords.groupByDay, symbol: .recent) }
+        }
+        if choices.showsArchived {
+            Picker(selection: archived) {
+                Text(DesignWords.archivedHide).tag(ArchivedItems.hide)
+                Text(DesignWords.archivedShow).tag(ArchivedItems.show)
+                Text(DesignWords.archivedOnly).tag(ArchivedItems.only)
+            } label: {
+                Label(DesignWords.archivedItems, symbol: .archive)
+            }
+        }
     }
 
     private var opening: Binding<ItemOpening> {
@@ -419,11 +511,11 @@ struct DisplayMenu: View {
 
 /// Makes a new item of a type the person may make: the types they make most, then the rest under Other.
 struct NewItemMenu: View {
-    let model: ShellModel
+    let model: ShellModel?
     @Environment(\.typeIconStyle) private var iconStyle
 
     var body: some View {
-        let menu = NewMenuTypes(types: model.types, counts: model.sidebarCounts.own)
+        let menu = NewMenuTypes(types: model?.types ?? [], counts: model?.marfaTypeCounts.own)
         Menu {
             ForEach(menu.listed) { entry in item(entry) }
             if !menu.other.isEmpty {
@@ -435,34 +527,21 @@ struct NewItemMenu: View {
         } label: {
             Label(DesignWords.new, symbol: .plus)
         } primaryAction: {
-            Task { await model.newItem() }
+            if let model { Task { await model.newItem() } }
         }
-        .labelStyle(.titleAndIcon)
         .help(Words.newItem)
     }
 
     private func item(_ entry: NewMenuTypes.Entry) -> some View {
         Button {
-            Task { await model.newItem(type: entry.id) }
+            if let model { Task { await model.newItem(type: entry.id) } }
         } label: {
             Label {
                 Text(verbatim: entry.name)
             } icon: {
-                MenuTypeIcon.image(
-                    model.typeNames.entry(entry.id)?.icon, family: model.typeNames.family(entry.id), style: iconStyle)
+                let names = model?.typeNames ?? TypeNames([])
+                MenuTypeIcon.image(names.entry(entry.id)?.icon, family: names.family(entry.id), style: iconStyle)
             }
-        }
-    }
-}
-
-/// Shares the open item's link.
-struct ItemShareButtons: View {
-    let model: ShellModel
-
-    var body: some View {
-        if let id = model.navigation.openItemID, let link = model.shareLink(of: id) {
-            ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
-                .help(Words.share)
         }
     }
 }

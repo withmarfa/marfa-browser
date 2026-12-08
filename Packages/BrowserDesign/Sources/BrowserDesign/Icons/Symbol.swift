@@ -34,7 +34,6 @@ public enum Symbol: String, CaseIterable, Sendable {
     case info = "info.circle"
     case close = "xmark"
     case check = "checkmark"
-    case sidebar = "sidebar.left"
     case sidebarTrailing = "sidebar.right"
     case list = "list.bullet"
     case gallery = "square.grid.2x2"

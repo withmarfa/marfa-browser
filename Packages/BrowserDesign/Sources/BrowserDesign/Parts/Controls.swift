@@ -46,8 +46,9 @@ extension View {
     }
 }
 
-/// An icon alone as a button: a bare circle, with its name as its tip.
+/// An icon alone as a button: a bare circle, with its name as its tip, faded while it is disabled.
 public struct IconButton: View {
+    @Environment(\.isEnabled) private var isEnabled
     private let symbol: Symbol
     private let name: Words
     private let size: IconButtonSize
@@ -81,8 +82,11 @@ public struct IconButton: View {
 
     public var body: some View {
         Button(action: action) {
+            // The system does not fade a borderless button's label, and a fade outside the button misses an
+            // offscreen rendering, so the label fades itself.
             SymbolIcon(symbol, size: iconSize ?? size.iconSize)
                 .iconButtonFace(size: size, isOn: isOn, tint: tint)
+                .opacity(isEnabled ? 1 : ControlFade.iconButton)
         }
         .buttonStyle(.borderless)
         .buttonBorderShape(.circle)

@@ -5,10 +5,15 @@ import AppKit
 /// Item windows and the settings window are never listed, so a shortcut that brings the browser forward cannot raise
 /// one of them. The browser window's view adds its window while it is open, and the window leaves the list when it
 /// closes.
+///
+/// A browser window never joins a window tab group: the Standard bar is drawn in the window's content, where AppKit's
+/// tab bar would sit over it.
 @MainActor
 public final class BrowserWindows {
     /// The identifier of the browser's scene, for opening a window of it.
-    public static let sceneID = "browser"
+    ///
+    /// The system keeps each window's frame under its scene's identifier.
+    public static let sceneID = "main"
 
     private let windows = NSHashTable<NSWindow>.weakObjects()
     private var closeObservers: [ObjectIdentifier: any NSObjectProtocol] = [:]
@@ -18,9 +23,10 @@ public final class BrowserWindows {
 
     public init() {}
 
-    /// Lists `window` as a browser window until it closes.
+    /// Lists `window` as a browser window until it closes, and keeps it out of window tabs.
     public func add(_ window: NSWindow) {
         guard closeObservers[ObjectIdentifier(window)] == nil else { return }
+        window.tabbingMode = .disallowed
         windows.add(window)
         closeObservers[ObjectIdentifier(window)] = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: window, queue: .main

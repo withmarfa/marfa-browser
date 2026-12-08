@@ -16,6 +16,7 @@ struct AppSettingsTests {
         #expect(TintChoice.presets.allSatisfy { !$0.name.isEmpty && !$0.summary.isEmpty })
         #expect(AccentChoice.presets.allSatisfy { !$0.name.isEmpty })
         #expect(InterfaceStyleChoice.allCases.allSatisfy { !$0.title.isEmpty })
+        #expect(ToolbarStyleChoice.allCases.allSatisfy { !$0.title.isEmpty })
         #expect(TypeIconChoice.allCases.allSatisfy { !$0.title.isEmpty })
         #expect(StartingPlace.allCases.allSatisfy { !$0.title.isEmpty })
         #expect(TintChoice.presets.map(\.windowTint) == WindowTint.presets)

@@ -73,9 +73,6 @@ extension BrowserCommand {
     public static let openInNewWindow = BrowserCommand(
         id: "item.open-in-new-window", title: "Open in New Window",
         defaultShortcut: CommandShortcut("o", [.command, .option]), menu: .file)
-    public static let toggleSidebar = BrowserCommand(
-        id: "sidebar.toggle", title: "Toggle Sidebar",
-        defaultShortcut: CommandShortcut("s", [.command, .control]), menu: .view)
     public static let back = BrowserCommand(
         id: "navigation.back", title: "Back", defaultShortcut: CommandShortcut("["), menu: .go)
     public static let forward = BrowserCommand(
@@ -87,7 +84,7 @@ extension BrowserCommand {
     ///
     /// A package's own commands are in its own `commands` array.
     public static let foundation: [BrowserCommand] = [
-        .newItem, .find, .search, .openInNewWindow, .toggleSidebar, .back, .forward, .settings,
+        .newItem, .find, .search, .openInNewWindow, .back, .forward, .settings,
     ]
 }
 

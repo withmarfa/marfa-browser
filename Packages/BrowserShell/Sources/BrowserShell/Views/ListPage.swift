@@ -303,7 +303,7 @@ private struct TypeRow: View {
 
     /// Reads the counts after a short wait, so a run of changes asks once.
     private func readCounts() async {
-        guard let query = model.typeCountQuery, model.tabCounts !== model.sidebarCounts else { return }
+        guard let query = model.typeCountQuery, model.tabCounts !== model.marfaTypeCounts else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         await model.typeCounts.load(query, from: model.backend)

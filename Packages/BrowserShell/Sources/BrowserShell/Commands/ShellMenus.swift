@@ -97,9 +97,6 @@ public struct ShellCommands: Commands {
             Divider()
             item(.toggleInfo)
         }
-        CommandGroup(replacing: .sidebar) {
-            item(.toggleSidebar)
-        }
         CommandMenu(Words.goMenu) {
             item(.back)
             item(.forward)

@@ -157,8 +157,6 @@ public enum PartSize {
     public static let nameMinimum: CGFloat = 320
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
-    /// Home's sidebar.
-    public static let sidebar: CGFloat = 232
     /// The list of sections in Your Marfa.
     public static let sectionList: CGFloat = 216
     /// How far the bottom bar sits above its page's foot.
@@ -257,6 +255,12 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
     case settings = 720
     /// A page with a table in Your Marfa.
     case table = 960
+}
+
+/// How faint a control is while it has nothing to do.
+public enum ControlFade {
+    /// An icon alone, such as Back on the bar.
+    public static let iconButton = 0.3
 }
 
 /// The corner radii, apart from a command's, which is a capsule.

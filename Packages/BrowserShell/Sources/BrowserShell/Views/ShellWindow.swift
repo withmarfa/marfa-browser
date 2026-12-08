@@ -3,51 +3,27 @@ import BrowserDesign
 import QuickLook
 import SwiftUI
 
-/// The main window: the optional sidebar and the page beside it.
+/// The main window: the bar and the page on the desk.
 struct ShellWindow: View {
     let model: ShellModel
     let homeAttention: @MainActor () -> AnyView
     @Environment(\.openWindow) private var openWindow
-    @State private var searchText = ""
-    @FocusState private var searchFocused: Bool
 
     var body: some View {
-        NavigationSplitView(columnVisibility: columns) {
-            SidebarView(model: model)
-                .navigationSplitViewColumnWidth(PartSize.sidebar)
-        } detail: {
-            // One container for the notice and the list's selection bar, which float over the same page. An inset,
-            // not a bar, so the page under them keeps no scroll edge effect and its rows show at full strength.
-            GlassEffectContainer {
-                PageView(model: model, homeAttention: homeAttention)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        NoticeBar(model: model)
-                    }
-            }
-            // The notice moves the page's inset, so the page and the notice move together.
-            .motion(value: model.notice)
-            .navigationTitle(WindowTitle.text(for: model))
-            .toolbar { ShellToolbar(model: model) }
+        // One container for the notice and the list's selection bar, which float over the same page. An inset, not a
+        // bar, so the page under them keeps no scroll edge effect and its rows show at full strength.
+        GlassEffectContainer {
+            PageView(model: model, homeAttention: homeAttention)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    NoticeBar(model: model)
+                }
         }
-        // The title stays the window's, for the Window menu, Mission Control and tabs, but not in the bar.
-        .toolbar(removing: .title)
-        .searchable(text: $searchText, placement: .toolbar, prompt: Text(DesignWords.search))
-        .searchFocused($searchFocused)
-        .onSubmit(of: .search) { model.go(to: .search(searchText)) }
-        .onChange(of: searchText) { _, text in
-            if case .search = model.place {
-            } else if !text.isEmpty {
-                model.go(to: .search(""))
-            }
-            model.search(text)
-        }
+        // The notice moves the page's inset, so the page and the notice move together.
+        .motion(value: model.notice)
+        .windowChrome(model: model, title: WindowTitle.text(for: model))
         .onChange(of: model.place) { _, place in
             model.rememberPlace()
-            if case .search(let text) = place {
-                if text != searchText, !text.isEmpty { searchText = text }
-            } else {
-                searchText = ""
-            }
+            model.searchFollows(place)
         }
         .focusedSceneValue(\.shell, model)
         // The command list holds no Marfa text, so a quit closes it. The other sheets still refuse a quit: the quit
@@ -84,7 +60,7 @@ struct ShellWindow: View {
         .task { await model.openStartPlace() }
         .task { await model.loadCatalog() }
         .task { model.sync() }
-        .task { await model.keepSidebarCounts() }
+        .task { await model.keepMarfaTypeCounts() }
         .task { await model.heldChanges.run() }
         .onChange(of: model.navigation.place) { model.sync() }
         .onChange(of: model.navigation.openItemID) { model.sync() }
@@ -97,14 +73,11 @@ struct ShellWindow: View {
         .onChange(of: model.link) { _, link in
             if link == .online { Task { await model.loadCatalog() } }
         }
-        .frame(minWidth: 640, minHeight: 420)
+        .frame(minWidth: ShellWindow.minimumSize.width, minHeight: ShellWindow.minimumSize.height)
     }
 
-    private var columns: Binding<NavigationSplitViewVisibility> {
-        Binding(
-            get: { model.sidebarVisible ? .all : .detailOnly },
-            set: { model.sidebarVisible = $0 != .detailOnly })
-    }
+    /// The least a main window is, which the bar fits with its places folded and the field at its least.
+    nonisolated static let minimumSize = CGSize(width: 640, height: 420)
 
     private var deleting: Binding<Bool> {
         Binding(get: { model.deleteProgress != nil }, set: { _ in })
@@ -155,5 +128,50 @@ enum WindowTitle {
         case .search: Words.search
         case .yourMarfa: Words.yourMarfa
         }
+    }
+}
+
+/// What every main window has round its page: its title for the Window menu, Mission Control and tabs, and its bar.
+///
+/// With the Standard bar the window keeps no toolbar: SwiftUI takes it away when it has no item, and the bar is drawn
+/// on the desk. With the Native bar the toolbar holds the bar's controls, with no background of its own. Either way
+/// the title is the window's only, not the bar's.
+private struct WindowChrome: ViewModifier {
+    let model: ShellModel?
+    let title: String
+    @Environment(\.windowBar) private var windowBar
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .toolbar {
+                if windowBar == .native { NativeToolbar(model: model) }
+            }
+            .toolbar(removing: .title)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+    }
+}
+
+extension View {
+    /// Gives a main window its title and its bar.
+    func windowChrome(model: ShellModel?, title: String) -> some View {
+        modifier(WindowChrome(model: model, title: title))
+    }
+}
+
+extension BrowserShell {
+    /// How much of the screen's room a new main window takes, across and down.
+    static let windowShare = CGSize(width: 0.89, height: 0.94)
+
+    /// The size a new main window opens at: most of the room the screen leaves for windows, and never less than the
+    /// window's least.
+    ///
+    /// On a 16-inch display at More Space that is about 1,830 by 1,250.
+    ///
+    /// - Parameter visible: The room the screen leaves for windows, without the menu bar and the Dock.
+    public static func defaultWindowSize(in visible: CGSize) -> CGSize {
+        CGSize(
+            width: max((visible.width * windowShare.width).rounded(), ShellWindow.minimumSize.width),
+            height: max((visible.height * windowShare.height).rounded(), ShellWindow.minimumSize.height))
     }
 }

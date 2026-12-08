@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where the browser is: what a window shows in its list and which sidebar entry is selected.
+/// Where the browser is: what a window shows, and which place on its bar is current.
 ///
 /// A place holds only identifiers, so it can be saved with a window and compared. Whoever draws a place reads what it
 /// stands for from the data layer.

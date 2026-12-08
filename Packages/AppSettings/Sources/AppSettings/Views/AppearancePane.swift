@@ -3,7 +3,8 @@ import BrowserCore
 import BrowserDesign
 import SwiftUI
 
-/// How the app looks: the colour scheme, the window's tint, the accent, the type icons and the icon in the Dock.
+/// How the app looks: the colour scheme, the floating parts, the main window's bar, the window's tint, the accent, the
+/// type icons and the icon in the Dock.
 ///
 /// Every change fades in over ``Motion/duration``.
 struct AppearancePane: View {
@@ -19,6 +20,10 @@ struct AppearancePane: View {
                 SettingsPopUpRow(
                     title: DesignWords.interfaceStyle.string, selection: animated($preferences.interfaceStyle),
                     choices: InterfaceStyleChoice.allCases, name: \.title)
+                // The open windows change bar at once, without fading: a bar cannot fade into a toolbar.
+                SettingsPopUpRow(
+                    title: Words.toolbar, selection: $preferences.toolbarStyle, choices: ToolbarStyleChoice.allCases,
+                    name: \.title)
                 SettingsRow(title: DesignWords.windowTint.string, note: preferences.windowTint.summary) {
                     tintSwatches
                 }

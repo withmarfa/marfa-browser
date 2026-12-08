@@ -16,16 +16,15 @@ struct ContentView: View {
             if let connection = root.connection {
                 ConnectionView(root: root, connection: connection)
             } else {
-                #if DEBUG
-                ContentUnavailableView(
-                    "No Marfa to open", systemImage: "externaldrive.badge.xmark",
-                    description: Text(root.problem ?? "Set MARFA_API_URL and MARFA_API_KEY."))
-                #else
-                AddressForm(root: root)
-                #endif
+                UnopenedWindow(title: AppMain.appName) {
+                    #if DEBUG
+                    UnopenedMessage(.noMarfa(reason: root.problem ?? "Set MARFA_API_URL and MARFA_API_KEY."))
+                    #else
+                    AddressForm(root: root)
+                    #endif
+                }
             }
         }
-        .frame(minWidth: 420, minHeight: 320)
         .background(BrowserWindowMarker(windows: root.browserWindows))
         .onAppear { root.browserWindows.open = { openWindow(id: BrowserWindows.sceneID) } }
         .modifier(SignOutDialog(prompt: root.signOutPrompt))
@@ -140,31 +139,26 @@ private struct ConnectionView: View {
             }
     }
 
+    /// The Marfa's address as the window names it.
+    private var address: String { connection.address.host() ?? connection.address.absoluteString }
+
     @ViewBuilder private var content: some View {
         switch connection.state {
         case .idle, .connecting:
-            ProgressView("Opening \(connection.address.host() ?? "Marfa")…")
+            UnopenedWindow(title: address) { UnopenedMessage(.opening(address)) }
                 .task { if case .idle = connection.state { await connection.open() } }
         case .needsSignIn:
-            ContentUnavailableView {
-                Label("Sign in to \(connection.address.host() ?? "Marfa")", systemImage: "person.badge.key")
-            } description: {
-                Text("You sign in in your browser, and the app never sees your password.")
-            } actions: {
-                Button("Sign In") { Task { await connection.signIn(using: webAuthenticationSession) } }
-                    .keyboardShortcut(.defaultAction)
+            UnopenedWindow(title: address) {
+                UnopenedMessage(
+                    .signIn(address) { Task { await connection.signIn(using: webAuthenticationSession) } })
             }
         case .open:
             if let shell = root.shell {
                 BrowserShellView(services: shell.services, backend: shell.backend, setAside: shell.setAside)
             }
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Could not open the Marfa", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Try Again") { Task { await connection.open() } }
+            UnopenedWindow(title: address) {
+                UnopenedMessage(.unreachable(address, reason: message) { Task { await connection.open() } })
             }
         }
     }
