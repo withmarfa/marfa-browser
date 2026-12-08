@@ -20,26 +20,23 @@ struct ItemListView<Header: View>: View {
     var body: some View {
         let columns = RowColumns(model: model, rowWidth: rowWidth)
         ScrollViewReader { proxy in
-            ScrollView {
-                PageColumn {
-                    header
-                    if columns.showsLabels {
-                        ColumnLabels(Text(DesignWords.columnName)) { columns.labels }
-                    }
-                    LazyVStack(spacing: 0) {
-                        ForEach(0..<listing.count, id: \.self) { index in
-                            RowSlot(model: model, listing: listing, index: index, columns: columns)
-                                .id(index)
-                        }
-                    }
-                    // The rows' own width, so a legacy scroller's width is not counted.
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.size.width
-                    } action: {
-                        rowWidth = $0 > 0 ? $0 : nil
+            PageContainer {
+                header
+                if columns.showsLabels {
+                    ColumnLabels(Text(DesignWords.columnName)) { columns.labels }
+                }
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<listing.count, id: \.self) { index in
+                        RowSlot(model: model, listing: listing, index: index, columns: columns)
+                            .id(index)
                     }
                 }
-                .padding(.bottom, Spacing.step48)
+                // The rows' own width, so a legacy scroller's width is not counted.
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    rowWidth = $0 > 0 ? $0 : nil
+                }
             }
             .focusable()
             .focused($focused)
