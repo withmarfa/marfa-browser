@@ -227,10 +227,6 @@ public final class AppPreferences {
         public static let searchScope = "preferences.searchScope"
         public static let showsMatchingLine = "preferences.showsMatchingLine"
         public static let showsRecentlyOpened = "preferences.showsRecentlyOpened"
-        public static let reopensWindows = "preferences.reopensWindows"
-        /// AppKit's own setting for whether an app's windows are kept when it quits, read from the app's domain before
-        /// the Mac's, which ``AppPreferences/reopensWindows`` writes to.
-        public static let quitAlwaysKeepsWindows = "NSQuitAlwaysKeepsWindows"
     }
 
     /// The stored name that means the Mac's own font: the system font for text, SF Mono for code.
@@ -259,7 +255,6 @@ public final class AppPreferences {
     public static let defaultSearchScope = SearchScope.libraryAndFeed
     public static let defaultShowsMatchingLine = true
     public static let defaultShowsRecentlyOpened = true
-    public static let defaultReopensWindows = true
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -308,8 +303,6 @@ public final class AppPreferences {
         showsMatchingLine = defaults.object(forKey: Key.showsMatchingLine) as? Bool ?? Self.defaultShowsMatchingLine
         showsRecentlyOpened =
             defaults.object(forKey: Key.showsRecentlyOpened) as? Bool ?? Self.defaultShowsRecentlyOpened
-        reopensWindows = defaults.object(forKey: Key.reopensWindows) as? Bool ?? Self.defaultReopensWindows
-        defaults.set(reopensWindows, forKey: Key.quitAlwaysKeepsWindows)
     }
 
     /// A stored font name with its surrounding space removed, or `nil` when none is stored or it is blank.
@@ -439,18 +432,6 @@ public final class AppPreferences {
     /// Whether the palette lists the items opened most recently before anything is typed.
     public var showsRecentlyOpened: Bool {
         didSet { defaults.set(showsRecentlyOpened, forKey: Key.showsRecentlyOpened) }
-    }
-
-    /// Whether the windows open when the app quits open again when it next starts, whatever the Mac's own setting to
-    /// close windows when quitting an app says.
-    ///
-    /// AppKit keeps the windows for restoring when ``Key/quitAlwaysKeepsWindows`` is set in the app's domain, so this
-    /// writes it there too, from the first time the preferences are read.
-    public var reopensWindows: Bool {
-        didSet {
-            defaults.set(reopensWindows, forKey: Key.reopensWindows)
-            defaults.set(reopensWindows, forKey: Key.quitAlwaysKeepsWindows)
-        }
     }
 
     /// The place a new main window of a Marfa opens on, from the person's choice.

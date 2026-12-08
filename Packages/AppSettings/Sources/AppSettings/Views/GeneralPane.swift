@@ -39,7 +39,6 @@ struct GeneralPane: View {
                     title: Words.openAnItem, selection: $preferences.itemOpening, choices: ItemOpening.choices,
                     name: \.title)
                 OpenLinksRow(model: links)
-                SettingsToggleRow(title: Words.reopenWindows, isOn: $preferences.reopensWindows)
             }
         }
     }

@@ -2126,17 +2126,6 @@
           }
         }
       }
-    },
-    "Reopen windows after quitting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reopen windows after quitting"
-          }
-        }
-      }
     }
   },
   "version" : "1.0"

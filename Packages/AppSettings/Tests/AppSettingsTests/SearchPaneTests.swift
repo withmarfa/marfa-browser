@@ -59,8 +59,7 @@ struct SearchPaneTests {
         #expect(RecentItems(instanceID: "a", defaults: scratch.defaults).count == 1)
     }
 
-    @Test func reopeningWindowsHasItsWords() {
-        #expect(!Words.reopenWindows.isEmpty)
+    @Test func theRecentlyOpenedCountHasItsWords() {
         #expect(Words.itemCount(24).hasPrefix("24 "))
     }
 

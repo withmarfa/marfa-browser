@@ -29,7 +29,6 @@ struct AppMain: App {
             WindowPlacement(.center, size: BrowserShell.defaultWindowSize(in: context.defaultDisplay.visibleRect.size))
         }
         .handlesExternalEvents(matching: ["*"])
-        .restorationBehavior(root.preferences.reopensWindows ? .automatic : .disabled)
         .commands {
             // A build with no feed and no key has no updater, so the menu item does not exist.
             if let updater = root.updater {
@@ -59,7 +58,6 @@ struct AppMain: App {
             }
             .unkeptTextReports(root.editorReports)
         }
-        .restorationBehavior(root.preferences.reopensWindows ? .automatic : .disabled)
         Settings {
             AppSettingsView(
                 preferences: root.preferences, shortcuts: root.shortcuts, icon: root.appIcon, links: root.openLinks,

@@ -71,7 +71,6 @@ enum Words {
     static func itemCount(_ count: Int) -> String {
         String(localized: "\(count) items", bundle: .module)
     }
-    static var reopenWindows: String { String(localized: "Reopen windows after quitting", bundle: .module) }
     static var anotherAppUses: String { String(localized: "Another app uses this shortcut.", bundle: .module) }
     static var noResults: String { String(localized: "No Results", bundle: .module) }
     static var replace: String { String(localized: "Replace", bundle: .module) }

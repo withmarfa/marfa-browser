@@ -105,31 +105,6 @@ struct SearchPreferencesTests {
 }
 
 @MainActor
-struct ReopenWindowsTests {
-    @Test func windowsReopenByDefaultAndAppKitIsToldSo() throws {
-        let suite = "ReopenWindowsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = AppPreferences(defaults: defaults)
-        #expect(preferences.reopensWindows)
-        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == true)
-    }
-
-    @Test func turningItOffTellsAppKitAndLasts() throws {
-        let suite = "ReopenWindowsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        AppPreferences(defaults: defaults).reopensWindows = false
-        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == false)
-        let next = AppPreferences(defaults: defaults)
-        #expect(!next.reopensWindows)
-        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == false)
-        next.reopensWindows = true
-        #expect(defaults.persistentDomain(forName: suite)?[AppPreferences.Key.quitAlwaysKeepsWindows] as? Bool == true)
-    }
-}
-
-@MainActor
 struct PaletteRequestTests {
     @Test func aRequestIsTakenOnce() {
         let hub = NavigationHub()
