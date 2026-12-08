@@ -53,26 +53,32 @@ struct StandardBar: View {
 /// The Native bar: the system's toolbar with no band, with the same controls as its items over the page.
 ///
 /// Back, Forward and the places lead. The trailing group is, in order, the status, Search (a magnifying glass that
-/// opens into a field), Display, New and Your Marfa.
+/// opens into a field), Display, New and Your Marfa. A toolbar's items take no modifier as a whole, so each item's
+/// content is dimmed before the window's Marfa opens.
 struct NativeToolbar: ToolbarContent {
     let model: ShellModel?
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             BackForward(model: model, iconSize: nil)
+                .disabled(model == nil)
         }
         ToolbarItem(placement: .navigation) {
             ToolbarPlaces(model: model)
+                .disabled(model == nil)
         }
         ToolbarSpacer(.flexible, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
             StatusSlot(model: model)
+                .disabled(model == nil)
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .primaryAction) {
             BarSearchToggle(
                 text: SearchBinding.text(of: model), isOpen: SearchBinding.isOpen(of: model),
-                focusRequests: model?.searchFocusRequests ?? 0, onSubmit: { model?.submitSearch() })
+                focusRequests: model?.searchFocusRequests ?? 0, onSubmit: { model?.submitSearch() }
+            )
+            .disabled(model == nil)
         }
         .sharedBackgroundVisibility(model?.searchShowsField == true ? .visible : .automatic)
         ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -86,6 +92,7 @@ struct NativeToolbar: ToolbarContent {
             .help(Text(DesignWords.display))
             .disabled(!DisplayItems.isAvailable(in: model))
             NewItemMenu(model: model)
+                .disabled(model == nil)
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
@@ -99,6 +106,7 @@ struct NativeToolbar: ToolbarContent {
                 }
             }
             .help(Text(DesignWords.yourMarfa))
+            .disabled(model == nil)
         }
     }
 }
@@ -113,10 +121,8 @@ private struct BackForward: View {
         if let iconSize {
             HStack(spacing: 0) {
                 IconButton(.back, .back, iconSize: iconSize) { model?.back() }
-                    .barFade()
                     .disabled(model?.navigation.canGoBack != true)
                 IconButton(.forward, .forward, iconSize: iconSize) { model?.forward() }
-                    .barFade()
                     .disabled(model?.navigation.canGoForward != true)
             }
         } else {
