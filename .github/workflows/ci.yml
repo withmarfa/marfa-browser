@@ -44,7 +44,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: Scripts/ci-changes.sh
 
-  # The image is the Swift release Xcode 27 ships, named by its multi-architecture digest so the tag cannot change under CI.
+  # The image is the Swift release Xcode 27 ships. The digest is the tag's multi-architecture index, so it cannot move.
   lint:
     name: Lint Swift
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}

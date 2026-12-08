@@ -1,5 +1,6 @@
 // Developer ID: the app is signed with a Developer ID Application identity, notarized, and put in a disk image that
-// Sparkle updates from. It is not sandboxed: the app runs install scripts that write to the person's own `~/.local/bin` and `~/Library/LaunchAgents`.
+// Sparkle updates from. It is not sandboxed: the app runs install scripts that write to the person's own `~/.local/bin`
+// and `~/Library/LaunchAgents`.
 
 ENABLE_APP_SANDBOX = NO
 
