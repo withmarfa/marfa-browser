@@ -294,8 +294,8 @@ Writing section of Apple's Human Interface Guidelines.
   and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
   `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, the
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
-  `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow` and `ShortcutText`, a command's
-  keys as the Mac writes them.
+  `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow`, `PlainTextArea` (a new item’s
+  text, held byte for byte before the item exists) and `ShortcutText`, a command’s keys as the Mac writes them.
   Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
   system's control wherever
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
