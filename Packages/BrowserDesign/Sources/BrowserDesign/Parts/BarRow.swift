@@ -103,8 +103,8 @@ enum BarRowRule {
 
     /// Where the bar's three groups go across `width`.
     ///
-    /// The field takes up to `fieldWidest`, and at least 160, and sits in the middle of the window while the groups
-    /// either side of it have room; otherwise it gives way to the wider group.
+    /// The field takes up to `fieldWidest`, and at least 160, and sits in the middle of the bar less its end inset, as
+    /// the design centres it, while the groups either side of it have room; otherwise it gives way to the wider group.
     static func frames(
         width: CGFloat, room: CGFloat, leading: CGFloat, trailing: CGFloat, fieldWidest: CGFloat
     ) -> (leading: CGFloat, field: ClosedRange<CGFloat>, trailing: CGFloat) {

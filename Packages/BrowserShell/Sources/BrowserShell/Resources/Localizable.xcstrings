@@ -2883,13 +2883,13 @@
         }
       }
     },
-    "You sign in in your browser, and the app never sees your password." : {
+    "You sign in with your web browser, and the app never sees your password." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You sign in in your browser, and the app never sees your password."
+            "value" : "You sign in with your web browser, and the app never sees your password."
           }
         }
       }

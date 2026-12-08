@@ -676,7 +676,7 @@ enum Words {
     }
 
     static var signInDetail: String {
-        String(localized: "You sign in in your browser, and the app never sees your password.", bundle: .module)
+        String(localized: "You sign in with your web browser, and the app never sees your password.", bundle: .module)
     }
 
     static var signIn: String { String(localized: "Sign In", bundle: .module) }
