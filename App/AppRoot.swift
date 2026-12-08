@@ -64,6 +64,8 @@ final class AppRoot {
             signOut: { [weak self] in await self?.signOut() }, unsavedText: unsavedText),
         defaults: defaults)
     @ObservationIgnored private let links: ItemLinkRouter
+    /// The panel Search Items and Quick Add show over another app, for the Marfa open now.
+    @ObservationIgnored var anywherePanel: AnywherePanel?
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     @ObservationIgnored private var exportSchedule: Task<Void, Never>?
@@ -201,6 +203,7 @@ final class AppRoot {
     /// ``unsavedProblem`` says which.
     func disconnect() async {
         guard await flushText() else { return }
+        closeAnywherePanel()
         await connection?.close()
         connection = nil
         composed = nil
@@ -214,7 +217,10 @@ final class AppRoot {
     /// Not Signed Out. When it signs out but a discarded new item stays on the Marfa, it names the item under Signed Out.
     func signOut() async {
         guard let connection else { return }
-        if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) { composed = nil }
+        if case .signedOut? = await signOuts.signOut(connection, flushing: unsavedText) {
+            composed = nil
+            closeAnywherePanel()
+        }
     }
 
     /// Quits, from the app's own Quit command, so the delegate flushes the text fields and asks before any window does.

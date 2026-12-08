@@ -82,8 +82,9 @@ public final class CarbonHotKeys: HotKeyRegistering {
         return lost
     }
 
-    /// Gives every registered shortcut back and asks the Mac for each again by the key that types it on the layout now in
-    /// use. A suspended registrar does nothing: ``resume()`` reads the key codes afresh.
+    /// Asks the Mac again for every registered shortcut, by the key that types it on the layout now in use.
+    ///
+    /// A suspended registrar does nothing: ``resume()`` reads the key codes afresh.
     private func followLayout() {
         guard !references.isEmpty else { return }
         var lost: [HotKeyToken: HotKeyRefusal] = [:]

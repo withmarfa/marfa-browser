@@ -165,6 +165,19 @@ struct PaletteSearchTests {
         #expect(sections.first?.entries.map(\.id) == ["item:b", "item:a"])
     }
 
+    @Test func recentlyOpenedItemsStayHiddenWhenThePersonTurnsThemOff() {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.model.open("a", as: .fullPane)
+        rig.preferences.showsRecentlyOpened = false
+        rig.model.openPalette(.items)
+        #expect(rig.model.paletteSections.isEmpty)
+        rig.model.palette.hide(fading: false)
+        rig.model.openPalette(.commands)
+        #expect(!rig.model.paletteSections.contains { $0.id == "recent" })
+        // They are still kept, for when the person turns them on again.
+        #expect(rig.model.recentItems.ids == ["a"])
+    }
+
     @Test func eachMarfaKeepsItsOwnRecentItems() {
         let defaults = UserDefaults(suiteName: "palette-\(UUID().uuidString)") ?? .standard
         let first = Rig(world: [.make("a")], instance: "one", defaults: defaults)

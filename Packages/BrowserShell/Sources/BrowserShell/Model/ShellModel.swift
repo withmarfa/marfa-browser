@@ -88,6 +88,9 @@ public final class ShellModel {
 
     /// The palette, which finds items and commands over the page.
     let palette: PaletteModel
+    /// Where a model with no window of its own, such as the panel over another app, sends what a window would do and
+    /// show; `nil` for a browser window's own model.
+    @ObservationIgnored var elsewhere: ShellElsewhere?
 
     // Panels and prompts.
     var infoPanelShown = false
@@ -511,6 +514,10 @@ public final class ShellModel {
             guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
         }
         recentItems.record(id)
+        if let elsewhere {
+            elsewhere.open(id, opening)
+            return
+        }
         switch opening {
         case .ownWindow where place == .bin:
             navigation.show(item: id)
@@ -567,6 +574,10 @@ public final class ShellModel {
     }
 
     func showProblem(_ text: String) {
+        if let elsewhere {
+            elsewhere.tell(text)
+            return
+        }
         post(ShellNotice(text: text, kind: .problem), lasting: false)
     }
 

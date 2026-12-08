@@ -119,7 +119,7 @@ struct PaletteView: View {
         PaletteFieldRow(
             finding: palette.mode == .items ? .items : .commands, count: palette.count,
             countIsAtLeast: palette.countIsAtLeast, isSearching: palette.isSearching,
-            switchMode: { palette.toggleMode() },
+            switchMode: { model.switchPaletteMode() },
             field: {
                 PaletteTextField(
                     text: Binding(get: { palette.text }, set: { palette.type($0) }),

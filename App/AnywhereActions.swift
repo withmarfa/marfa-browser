@@ -1,6 +1,8 @@
 import AppKit
 import AppSettings
 import BrowserCore
+import BrowserShell
+import SwiftUI
 
 extension AppRoot {
     /// Connects the shortcuts that work in any app to what they do, and asks the Mac for the ones the person set.
@@ -9,14 +11,52 @@ extension AppRoot {
         shortcuts.activateAnywhere()
     }
 
+    /// Takes the panel over another app down, keeping nothing, as the Marfa it works on closes.
+    func closeAnywherePanel() {
+        anywherePanel?.close()
+        anywherePanel = nil
+    }
+
     private func perform(_ action: AnywhereShortcut) {
         switch action {
         case .showApp:
             ShownWindow.bringForward(browserWindows)
         case .searchItems:
-            ShownWindow.bringForward(browserWindows)
-            navigation.askForPalette(.items)
+            // In Marfa Browser itself, the window's own palette opens, where its commands work too.
+            if NSApp.isActive, browserWindows.window(ordered: NSApp.orderedWindows) != nil {
+                ShownWindow.bringForward(browserWindows)
+                navigation.askForPalette(.items)
+            } else if let panel = panelForOpenMarfa() {
+                panel.showSearch()
+            } else {
+                ShownWindow.bringForward(browserWindows)
+                navigation.askForPalette(.items)
+            }
+        case .quickAdd:
+            if let panel = panelForOpenMarfa() {
+                Task { await panel.showQuickAdd() }
+            } else {
+                // With no Marfa open, the browser window says why.
+                ShownWindow.bringForward(browserWindows)
+            }
         }
+    }
+
+    /// The panel for the Marfa open now, made the first time and again for another Marfa, or `nil` while none is open.
+    private func panelForOpenMarfa() -> AnywherePanel? {
+        guard let shell else {
+            closeAnywherePanel()
+            return nil
+        }
+        if let anywherePanel, anywherePanel.serves(shell.backend) { return anywherePanel }
+        closeAnywherePanel()
+        let (preferences, windows) = (preferences, browserWindows)
+        let panel = AnywherePanel(
+            services: shell.services, backend: shell.backend, setAside: shell.setAside,
+            decorate: { AnyView($0.appearance(of: preferences)) },
+            bringForward: { ShownWindow.bringForward(windows) })
+        anywherePanel = panel
+        return panel
     }
 }
 
