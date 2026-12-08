@@ -3,7 +3,8 @@ import BrowserDesign
 import ItemLinks
 import SwiftUI
 
-/// The app's version and updates, and how it opens, including whether its windows open again after it quits.
+/// The app's version and updates, how it opens, including whether its windows open again after it quits, and whether
+/// saved web pages load pictures from websites.
 struct GeneralPane: View {
     @Bindable var preferences: AppPreferences
     let links: OpenLinksModel
@@ -39,6 +40,11 @@ struct GeneralPane: View {
                     title: Words.openAnItem, selection: $preferences.itemOpening, choices: ItemOpening.choices,
                     name: \.title)
                 OpenLinksRow(model: links)
+            }
+            SettingsSection(title: Words.privacy) {
+                SettingsPopUpRow(
+                    title: Words.loadPictures, note: Words.loadPicturesNote, selection: $preferences.webPictures,
+                    choices: WebPictureLoading.allCases, name: \.title)
             }
         }
     }

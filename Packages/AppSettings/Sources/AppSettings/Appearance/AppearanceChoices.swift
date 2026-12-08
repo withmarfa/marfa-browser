@@ -80,6 +80,67 @@ extension AccentChoice {
     }
 }
 
+extension HighlightChoice {
+    /// The color a highlight is drawn in, given the app's accent.
+    func colour(accent: AccentChoice) -> HighlightColour {
+        switch self {
+        case .yellow: .yellow
+        case .blue: .blue
+        case .green: .green
+        case .pink: .pink
+        case .orange: .orange
+        case .purple: .purple
+        case .accent: .accent(accent.nsColor)
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .yellow: Words.accentYellow
+        case .blue: Words.highlightBlue
+        case .green: Words.accentGreen
+        case .pink: Words.accentPink
+        case .orange: Words.accentOrange
+        case .purple: Words.accentPurple
+        case .accent: Words.highlightAccent
+        }
+    }
+}
+
+extension MenuStyleChoice {
+    var menuIcons: MenuIcons {
+        switch self {
+        case .withIcons: .shown
+        case .mac: .system
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .withIcons: Words.menuStyleWithIcons
+        case .mac: Words.accentSystem
+        }
+    }
+
+    /// The row's second line, which says what the choice does.
+    var note: String {
+        switch self {
+        case .withIcons: Words.menuStyleWithIconsNote
+        case .mac: Words.menuStyleMacNote
+        }
+    }
+}
+
+extension WebPictureLoading {
+    var title: String {
+        switch self {
+        case .ask: Words.ask
+        case .always: Words.always
+        case .never: Words.never
+        }
+    }
+}
+
 extension InterfaceStyleChoice {
     var style: InterfaceStyle {
         switch self {
@@ -145,7 +206,7 @@ extension StartingPlace {
 }
 
 /// Applies the person's appearance choices to a scene: the color scheme, the window tint, the interface style, the main
-/// window's bar, the type icons and the accent.
+/// window's bar, the type icons, the menu style, the interface's text size and the accent.
 private struct AppAppearance: ViewModifier {
     let preferences: AppPreferences
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -157,6 +218,8 @@ private struct AppAppearance: ViewModifier {
             .environment(\.interfaceStyle, preferences.interfaceStyle.style)
             .environment(\.windowBar, preferences.toolbarStyle.windowBar)
             .environment(\.typeIconStyle, preferences.typeIconStyle.style)
+            .environment(\.menuIcons, preferences.menuStyle.menuIcons)
+            .interfaceTextSize(CGFloat(preferences.interfaceTextSize))
             .appAccent(preferences.accent.color)
             .animation(motion, value: preferences.windowTint)
             .animation(motion, value: preferences.accent)

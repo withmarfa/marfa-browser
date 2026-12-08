@@ -12,6 +12,28 @@
         }
       }
     },
+    "Accent Colour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accent Colour"
+          }
+        }
+      }
+    },
+    "Always" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always"
+          }
+        }
+      }
+    },
     "Another app uses this shortcut." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,6 +52,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anywhere on This Mac"
+          }
+        }
+      }
+    },
+    "Ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue"
           }
         }
       }
@@ -641,6 +685,28 @@
         }
       }
     },
+    "Highlight colour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight colour"
+          }
+        }
+      }
+    },
+    "In saved web pages." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In saved web pages."
+          }
+        }
+      }
+    },
     "Keep opened files" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -729,6 +795,17 @@
         }
       }
     },
+    "Load pictures from websites" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load pictures from websites"
+          }
+        }
+      }
+    },
     "Loading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -791,6 +868,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Measuring"
+          }
+        }
+      }
+    },
+    "Menu style" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu style"
+          }
+        }
+      }
+    },
+    "Menus and Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus and Text"
+          }
+        }
+      }
+    },
+    "Menus show an icon beside each command." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus show an icon beside each command."
+          }
+        }
+      }
+    },
+    "Menus show each command’s name only, as the Mac does." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus show each command’s name only, as the Mac does."
           }
         }
       }
@@ -978,6 +1099,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pink"
+          }
+        }
+      }
+    },
+    "Privacy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
           }
         }
       }
@@ -1594,6 +1726,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "undo"
+          }
+        }
+      }
+    },
+    "With Icons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With Icons"
           }
         }
       }

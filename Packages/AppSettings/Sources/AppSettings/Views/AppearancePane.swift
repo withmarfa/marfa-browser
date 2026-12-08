@@ -4,7 +4,8 @@ import BrowserDesign
 import SwiftUI
 
 /// How the app looks: the colour scheme, the floating parts, the main window's bar, the window's tint, the accent, the
-/// type icons and the icon in the Dock.
+/// colour of a highlight in an item's text, the type icons, the icon in the Dock, the menus and the size of the
+/// interface's text.
 ///
 /// Every change fades in over ``Motion/duration``.
 struct AppearancePane: View {
@@ -30,10 +31,19 @@ struct AppearancePane: View {
             }
             SettingsSection(title: DesignWords.colour.string) {
                 SettingsRow(title: DesignWords.accentColour.string, note: preferences.accent.name) { accentSwatches }
+                SettingsRow(title: Words.highlightColour) { highlightPopUp }
                 SettingsPopUpRow(
                     title: Words.typeIcons, selection: animated($preferences.typeIconStyle),
                     choices: TypeIconChoice.allCases, name: \.title)
                 SettingsRow(title: Words.appIcon, note: Words.inTheDock) { iconTiles }
+            }
+            SettingsSection(title: Words.menusAndText) {
+                SettingsPopUpRow(
+                    title: Words.menuStyle, note: preferences.menuStyle.note, selection: $preferences.menuStyle,
+                    choices: MenuStyleChoice.allCases, name: \.title)
+                SettingsPopUpRow(
+                    title: Words.textSize, selection: $preferences.interfaceTextSize,
+                    choices: AppPreferences.interfaceTextSizes, name: { Words.points($0) })
             }
         }
         .onDisappear { colourPanel.close() }
@@ -153,6 +163,23 @@ struct AppearancePane: View {
                 Swatch(fill: fill, isSelected: isSelected, hasKeyboard: hasKeyboard)
             }
         )
+    }
+
+    // MARK: Highlight
+
+    /// The six colours and the accent, each with a swatch of how a highlight looks.
+    private var highlightPopUp: some View {
+        SettingsPopUp(title: Words.highlightColour, selection: $preferences.highlight) {
+            ForEach(HighlightChoice.allCases, id: \.self) { choice in
+                Label {
+                    Text(choice.title)
+                } icon: {
+                    Image(nsImage: choice.colour(accent: preferences.accent).swatch(size: IconSize.glyph))
+                }
+                .tag(choice)
+            }
+        }
+        .labelStyle(.titleAndIcon)
     }
 
     // MARK: App icon
