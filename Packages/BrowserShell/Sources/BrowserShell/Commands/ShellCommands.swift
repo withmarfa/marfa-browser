@@ -11,6 +11,15 @@ extension BrowserCommand {
         id: "search.commands", title: String(localized: "Search Commands", bundle: .module),
         defaultShortcut: CommandShortcut("k"), menu: .go)
 
+    /// Shows Quick Add, which makes an item in one line.
+    public static let quickAdd = BrowserCommand(
+        id: "item.quick-add", title: DesignWords.quickAdd.string,
+        defaultShortcut: CommandShortcut("n", [.command, .shift]), menu: .file)
+    /// Shows the Mac's file chooser, then the dialog that adds the chosen files.
+    public static let addFiles = BrowserCommand(
+        id: "item.add-files", title: DesignWords.addFilesCommand.string, defaultShortcut: CommandShortcut("o"),
+        menu: .file)
+
     public static let goHome = BrowserCommand(
         id: "go.home", title: String(localized: "Home", bundle: .module), defaultShortcut: CommandShortcut("1"),
         menu: .go)
@@ -98,7 +107,8 @@ extension BrowserShell {
     ///
     /// The app lists them with every package's commands, and the menus and the palette read them from there.
     public static let commands: [BrowserCommand] = [
-        .searchCommands, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList, .showAsGallery,
+        .searchCommands, .quickAdd, .addFiles, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList,
+        .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
         .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
         .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,

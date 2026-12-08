@@ -23,7 +23,7 @@ struct NewMenuContent: View {
             model.chooseFilesToAdd()
         } label: {
             Label {
-                Text(verbatim: Words.addFilesMenu)
+                Text(verbatim: BrowserCommand.addFiles.title)
             } icon: {
                 Image(symbol: .upload)
             }

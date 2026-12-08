@@ -25,7 +25,7 @@ extension ShellModel {
         case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
         case .toggleInfo, .closeItem: return navigation.openItemID != nil
-        case .newItem, .newCollection, .addWebAddress: return true
+        case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
         case .saveAsView: return canSaveAsView
         case .deleteView: return viewID != nil && link.canAskServer
         case .renameCollection: return collectionID != nil
@@ -43,6 +43,8 @@ extension ShellModel {
         case .forward: forward()
         case .searchItems: openPalette(.items)
         case .newItem: Task { await newItem() }
+        case .quickAdd: showQuickAdd()
+        case .addFiles: chooseFilesToAdd()
         case .searchCommands: openPalette(.commands)
         case .goHome: go(to: .home)
         case .goAllItems: go(to: .allItems)

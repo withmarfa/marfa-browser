@@ -561,18 +561,27 @@ private struct QuickAddKeys: ViewModifier {
     }
 
     private static func key(_ press: KeyPress) -> QuickAddKey? {
-        let shift = press.modifiers.contains(.shift)
-        let command = press.modifiers.contains(.command)
-        let option = press.modifiers.contains(.option)
-        switch press.key {
-        case .leftArrow: return command || option ? nil : .left
-        case .rightArrow: return command || option ? nil : .right
-        case .delete: return command || option ? nil : .delete
-        case .upArrow: return .up
-        case .downArrow: return .down
-        case .return: return command ? .commandReturn : shift ? .shiftReturn : .returnKey
-        case .escape: return .escape
-        case .tab: return option ? .optionTab : shift ? .shiftTab : .tab
+        QuickAddKey(press.key, modifiers: press.modifiers)
+    }
+}
+
+extension QuickAddKey {
+    /// The Quick Add key that `key` with `modifiers` stands for, or `nil` for a key Quick Add lets through.
+    ///
+    /// A menu shortcut that is one of these must not take the key while Quick Add shows.
+    public init?(_ key: KeyEquivalent, modifiers: EventModifiers) {
+        let shift = modifiers.contains(.shift)
+        let command = modifiers.contains(.command)
+        let option = modifiers.contains(.option)
+        switch key {
+        case .leftArrow where !command && !option: self = .left
+        case .rightArrow where !command && !option: self = .right
+        case .delete where !command && !option: self = .delete
+        case .upArrow: self = .up
+        case .downArrow: self = .down
+        case .return: self = command ? .commandReturn : shift ? .shiftReturn : .returnKey
+        case .escape: self = .escape
+        case .tab: self = option ? .optionTab : shift ? .shiftTab : .tab
         default: return nil
         }
     }

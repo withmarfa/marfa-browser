@@ -793,17 +793,6 @@
         }
       }
     },
-    "Other" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Other"
-          }
-        }
-      }
-    },
     "Place" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3264,17 +3253,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skipped %lld files already in your Marfa."
-          }
-        }
-      }
-    },
-    "Add Files…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Files…"
           }
         }
       }

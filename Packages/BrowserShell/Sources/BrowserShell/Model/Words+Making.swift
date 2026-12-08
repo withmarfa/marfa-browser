@@ -21,7 +21,7 @@ extension Words {
     static var quickAddNotAdded: String {
         String(localized: "Quick Add adds an item only when you choose Add.", bundle: .module)
     }
-    static var quickAddOpen: String { String(localized: "Open", bundle: .module) }
+    static var noticeOpen: String { String(localized: "Open", bundle: .module) }
 
     static func quickAddPlaceholder(_ type: String) -> String {
         String(localized: "New \(type)", bundle: .module)
@@ -68,7 +68,6 @@ extension Words {
     // MARK: The New menu
     static var newMenuRecent: String { String(localized: "Recent", bundle: .module) }
     static var newMenuAllTypes: String { String(localized: "All Types", bundle: .module) }
-    static var addFilesMenu: String { String(localized: "Add Files…", bundle: .module) }
 
     static func newType(_ name: String) -> String {
         String(localized: "New \(name)", bundle: .module)

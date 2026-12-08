@@ -108,6 +108,18 @@ struct PaletteCommandsTests {
         #expect(sections.first?.entries.map(\.id) == ["item:d", "item:c", "item:b"])
     }
 
+    @Test func theAddGroupListsNewItemThenQuickAddThenAddFiles() {
+        let rig = Rig()
+        rig.model.openPalette(.commands)
+        let add = rig.model.paletteSections.first { $0.id == "add" }?.entries ?? []
+        #expect(
+            Array(add.prefix(4)) == [
+                .command(.newItem), .command(.quickAdd), .command(.addFiles), .command(.newCollection),
+            ])
+        #expect(PaletteCommands.symbol(of: .quickAdd) == .bolt)
+        #expect(PaletteCommands.symbol(of: .addFiles) == .upload)
+    }
+
     @Test func wordsTypedListCommandsThenItemsByTitle() async {
         let rig = Rig()
         rig.backend.searchHits["new"] = [
