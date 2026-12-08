@@ -6,6 +6,8 @@ import Foundation
 enum NameSheetKind: Hashable, Identifiable {
     case saveAsView
     case newCollection
+    /// A collection the new item on its page joins once it is made.
+    case newCollectionToJoin
     /// A new name for the collection `id`, which starts as the name it has at `version`, the version it renames.
     case renameCollection(id: String, current: String, version: Int64)
     /// A page Marfa saves as a bookmark.
@@ -16,7 +18,7 @@ enum NameSheetKind: Hashable, Identifiable {
     var title: String {
         switch self {
         case .saveAsView: DesignWords.saveAsView.string
-        case .newCollection: Words.newCollection
+        case .newCollection, .newCollectionToJoin: Words.newCollection
         case .renameCollection: Words.renameCollection
         case .addWebAddress: Words.addWebAddress
         }
@@ -26,13 +28,13 @@ enum NameSheetKind: Hashable, Identifiable {
         switch self {
         case .saveAsView: Words.saveAsViewMessage
         case .addWebAddress: Words.addWebAddressMessage
-        case .newCollection, .renameCollection: nil
+        case .newCollection, .newCollectionToJoin, .renameCollection: nil
         }
     }
 
     var placeholder: String {
         switch self {
-        case .saveAsView, .newCollection, .renameCollection: Words.name
+        case .saveAsView, .newCollection, .newCollectionToJoin, .renameCollection: Words.name
         case .addWebAddress: Words.webAddress
         }
     }
@@ -41,7 +43,7 @@ enum NameSheetKind: Hashable, Identifiable {
     var mainButton: String {
         switch self {
         case .saveAsView: Words.save
-        case .newCollection: Words.create
+        case .newCollection, .newCollectionToJoin: Words.create
         case .renameCollection: DesignWords.rename.string
         case .addWebAddress: DesignWords.add.string
         }

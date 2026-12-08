@@ -147,7 +147,7 @@ public final class QuickAddModel {
     @ObservationIgnored private let unsaved: UnsavedText
     @ObservationIgnored private let onAdded: @MainActor (MadeItem, NewItemDraft, Bool) -> Void
     @ObservationIgnored private let onClose: @MainActor () -> Void
-    @ObservationIgnored private let onAddText: (@MainActor (NewItemDraft) -> Void)?
+    @ObservationIgnored private let onAddText: (@MainActor (NewItemDraft, _ names: [String: String]) -> Void)?
     @ObservationIgnored private var registration: UnsavedText.Registration?
     @ObservationIgnored private var isShown = false
     @ObservationIgnored private var adding: Task<Result<MadeItem, any Error>, Never>?
@@ -169,12 +169,14 @@ public final class QuickAddModel {
     ///   - search: Finds the items `@` matches, or `nil` where it cannot.
     ///   - onAdded: The item is made: the item, the draft it was made from, and whether the person asked to open it.
     ///   - onClose: Quick Add closes.
-    ///   - onAddText: Opens the new item's page with what was typed, or `nil` while there is no page to open.
+    ///   - onAddText: Opens the new item’s page with what was typed and the names of the parent and the collections
+    ///     its chips name, by ID, or `nil` where there is no page to open.
     public init(
         type: String, tier: Tier = .library, types: [TypeEntry], tags: [TagUse], recent: RecentTypes,
         offers: [Offer] = [], maker: any ItemMaking, search: (any ItemSearch)?, unsaved: UnsavedText,
         onAdded: @escaping @MainActor (MadeItem, NewItemDraft, Bool) -> Void,
-        onClose: @escaping @MainActor () -> Void, onAddText: (@MainActor (NewItemDraft) -> Void)? = nil
+        onClose: @escaping @MainActor () -> Void,
+        onAddText: (@MainActor (NewItemDraft, _ names: [String: String]) -> Void)? = nil
     ) {
         self.type = type
         firstType = type
@@ -511,8 +513,15 @@ public final class QuickAddModel {
     public func addText() {
         guard let onAddText, !isAdding, finishTypedChip() else { return }
         let draft = draft
+        var names: [String: String] = [:]
+        for chip in chips {
+            switch chip.kind {
+            case .parent(let id), .collection(let id): names[id] = chip.value
+            case .tag, .property: break
+            }
+        }
         clear()
-        onAddText(draft)
+        onAddText(draft, names)
     }
 
     // MARK: Typing

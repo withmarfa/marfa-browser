@@ -39,6 +39,20 @@ extension Words {
         String(localized: "Added “\(name)”, but it couldn’t go under its parent: \(reason)", bundle: .module)
     }
 
+    // MARK: A new item's page
+    static var newItemTitle: String { String(localized: "Title", bundle: .module) }
+    static var newItemText: String { String(localized: "Text", bundle: .module) }
+    static var newItemNotAdded: String {
+        String(localized: "A new item is added only when you choose Add.", bundle: .module)
+    }
+    static var newItemLeaveTitle: String { String(localized: "Discard this new item?", bundle: .module) }
+    static var newItemLeaveMessage: String {
+        String(localized: "What you’ve typed won’t be added to your Marfa.", bundle: .module)
+    }
+    static var keepEditing: String { String(localized: "Keep Editing", bundle: .module) }
+    static var yes: String { String(localized: "Yes", bundle: .module) }
+    static var no: String { String(localized: "No", bundle: .module) }
+
     // MARK: Why an item cannot be made yet
 
     static func newItemProblem(_ problem: NewItemProblem) -> String {

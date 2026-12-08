@@ -61,7 +61,7 @@ struct NativeToolbar: ToolbarContent {
         // navigation items that follow it.
         ToolbarItemGroup(placement: .navigation) {
             Button(Words.back, systemImage: Symbol.back.systemName) { model?.back() }
-                .disabled(model?.navigation.canGoBack != true)
+                .disabled(model?.canGoBack != true)
                 .help(Words.back)
             Button(Words.forward, systemImage: Symbol.forward.systemName) { model?.forward() }
                 .disabled(model?.navigation.canGoForward != true)
@@ -119,7 +119,7 @@ private struct BackForward: View {
     var body: some View {
         HStack(spacing: 0) {
             IconButton(.back, .back, iconSize: iconSize) { model?.back() }
-                .disabled(model?.navigation.canGoBack != true)
+                .disabled(model?.canGoBack != true)
             IconButton(.forward, .forward, iconSize: iconSize) { model?.forward() }
                 .disabled(model?.navigation.canGoForward != true)
         }
@@ -490,7 +490,7 @@ struct DisplayItems: View {
     }
 }
 
-/// New: the button opens Quick Add for the type shown, and its menu is the New menu.
+/// New: the button opens a new item’s page for the type shown, and its menu is the New menu.
 struct NewItemMenu: View {
     let model: ShellModel?
 
@@ -500,7 +500,7 @@ struct NewItemMenu: View {
         } label: {
             Label(DesignWords.new, symbol: .plus)
         } primaryAction: {
-            if let model { Task { await model.newItem() } }
+            model?.newItem()
         }
         .help(Words.newItem)
     }

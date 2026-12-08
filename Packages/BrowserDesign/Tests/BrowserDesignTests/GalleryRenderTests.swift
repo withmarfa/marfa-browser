@@ -40,7 +40,7 @@ import Testing
             ("Bar", AnyView(BarGallery())), ("Palette", AnyView(PaletteGallery())),
             ("ActionsPanel", AnyView(ActionsPanelGallery())),
             ("QuickAdd", AnyView(QuickAddGallery())), ("AddFilesDialog", AnyView(AddFilesDialogGallery())),
-            ("NewItemPlace", AnyView(NewItemPlaceGallery())),
+            ("NewItemPlace", AnyView(NewItemPlaceGallery())), ("PlainTextArea", AnyView(PlainTextAreaGallery())),
         ]
         for (part, gallery) in galleries {
             try write(

@@ -12,6 +12,7 @@ final class QuickAddOutcome {
     var added: [(MadeItem, NewItemDraft, Bool)] = []
     var closed = 0
     var addText: [NewItemDraft] = []
+    var addTextNames: [[String: String]] = []
 }
 
 @MainActor
@@ -35,8 +36,13 @@ private struct QuickRig {
         let recentTypes = RecentTypes(defaults: defaults, instanceID: "instance-a")
         for type in recent.reversed() { recentTypes.made(type) }
         let outcome = outcome
-        var addText: (@MainActor (NewItemDraft) -> Void)?
-        if withAddText { addText = { @MainActor draft in outcome.addText.append(draft) } }
+        var addText: (@MainActor (NewItemDraft, [String: String]) -> Void)?
+        if withAddText {
+            addText = { @MainActor draft, names in
+                outcome.addText.append(draft)
+                outcome.addTextNames.append(names)
+            }
+        }
         model = QuickAddModel(
             type: type, types: Self.types, tags: tags, recent: recentTypes, offers: offers, maker: backend,
             search: backend, unsaved: unsaved,
@@ -708,15 +714,6 @@ struct AddFilesModelTests {
 
 @MainActor
 struct ShellMakingTests {
-    @Test func newItemOpensQuickAddForTheTypeShownUntilThePageExists() async {
-        let rig = Rig(place: .type("core.task"))
-        rig.backend.typeList = QuickRig.types
-        await rig.model.loadCatalog()
-        await rig.model.newItem()
-        #expect(rig.model.quickAdd?.type == "core.task")
-        #expect(rig.model.quickAdd?.offersAddText == false)
-    }
-
     @Test func quickAddClosesThePaletteAtOnce() async {
         let rig = Rig()
         await rig.model.loadCatalog()
