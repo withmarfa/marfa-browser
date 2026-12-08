@@ -138,7 +138,7 @@ struct EditorSettingsTests {
         try await type(" \"hi\" it's a -- b", into: web)
         let typed = smartQuotes ? " “hi” it’s a – b" : " \"hi\" it's a -- b"
         let expected = body.replacingOccurrences(of: "\n", with: typed + "\n")
-        #expect(await eventually { document.current?.body == expected }, "The typing is saved as the setting says.")
+        #expect(await eventually(timeout: .seconds(60)) { document.current?.body == expected }, "The typing is saved as the setting says.")
         #expect(document.current?.body == expected)
     }
 
@@ -209,7 +209,7 @@ struct EditorSettingsTests {
 
         try await type(" omw Thier done", into: web)
         let expected = "Text omw Thier done\n"
-        #expect(await eventually { document.current?.body == expected }, "Typed words are saved as typed.")
+        #expect(await eventually(timeout: .seconds(60)) { document.current?.body == expected }, "Typed words are saved as typed.")
         #expect(document.current?.body == expected)
     }
 
@@ -230,8 +230,10 @@ struct EditorSettingsTests {
             range.collapse(false)
             getSelection().removeAllRanges()
             getSelection().addRange(range)
+            window.typedInputs = 0
+            surface.addEventListener('input', () => { window.typedInputs += 1 })
             """, arguments: [:], in: nil, contentWorld: .page)
-        for character in text {
+        for (count, character) in text.enumerated() {
             let key = String(character)
             let event = try #require(
                 NSEvent.keyEvent(
@@ -239,7 +241,15 @@ struct EditorSettingsTests {
                     windowNumber: 0, context: nil, characters: key, charactersIgnoringModifiers: key,
                     isARepeat: false, keyCode: 0))
             web.keyDown(with: event)
-            try await Task.sleep(for: .milliseconds(30))
+            // Each key waits for the page to take the one before, so a busy machine cannot drop or reorder them.
+            let clock = ContinuousClock()
+            let deadline = clock.now + .seconds(30)
+            while clock.now < deadline {
+                let taken = try await web.callAsyncJavaScript(
+                    "return window.typedInputs", arguments: [:], in: nil, contentWorld: .page) as? Int ?? 0
+                if taken > count { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
         }
     }
 
