@@ -39,27 +39,27 @@ struct FormattingControls: View {
     var body: some View {
         BottomBar(isFolded: $isFolded, hideName: Self.hideName, showName: Self.showName) {
             styleMenu
-            BarGap()
+            BarGap(width: Spacing.step4)
             buttons(Format.marks)
-            BarGap()
+            BarGap(width: Spacing.step4)
             buttons(Format.lists)
-            BarGap()
+            BarGap(width: Spacing.step4)
             buttons(Format.blocks)
         } narrow: {
             BarForm {
                 styleMenu
-                BarGap()
+                BarGap(width: Spacing.step4)
                 buttons(Format.marks)
-                BarGap()
+                BarGap(width: Spacing.step4)
                 buttons(Format.lists)
-                BarGap()
+                BarGap(width: Spacing.step4)
                 BarMore { choices(Format.blocks) }
             }
             BarForm {
                 styleMenu
-                BarGap()
+                BarGap(width: Spacing.step4)
                 buttons(Format.kept)
-                BarGap()
+                BarGap(width: Spacing.step4)
                 BarMore { choices(Format.marks.filter { !Format.kept.contains($0) } + Format.lists + Format.blocks) }
             }
         } folded: {
@@ -189,9 +189,8 @@ extension Format {
     /// The size the design draws the format's icon at.
     var iconSize: CGFloat {
         switch self {
-        case .bold, .italic: IconSize.glyph
-        case .strikethrough, .code: IconSize.button
-        default: IconSize.formatting
+        case .bold, .italic: IconSize.formatting
+        default: PartSize.icon
         }
     }
 }

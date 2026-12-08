@@ -128,11 +128,11 @@ public enum PartSize {
     /// The window's bar, and an item's own bar.
     public static let bar: CGFloat = 48
     /// The bottom bar.
-    public static let bottomBar: CGFloat = 44
+    public static let bottomBar: CGFloat = 40
     /// The bottom bar, folded.
     public static let bottomBarFolded: CGFloat = 32
     /// A button in the bottom bar.
-    public static let bottomBarButton: CGFloat = 32
+    public static let bottomBarButton: CGFloat = 28
     /// A button, an icon button, the search field and a place on the bar.
     public static let control: CGFloat = 28
     /// A pop-up, a field in a row and a value in the bottom bar's group.

@@ -56,6 +56,17 @@ import Testing
         }
     }
 
+    @Test(arguments: [ColorScheme.light, .dark], InterfaceStyle.allCases)
+    func drawsSelectionControls(colorScheme: ColorScheme, style: InterfaceStyle) throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "SelectionControls-\(style.rawValue)-\(colorScheme == .dark ? "dark" : "light").png"
+        try write(
+            SelectionBarGallery().environment(\.interfaceStyle, style), to: folder.appending(path: name),
+            in: colorScheme)
+    }
+
     /// The floating parts as one glass container, with Reduce Transparency and Increase Contrast forced on.
     @Test(arguments: [ColorScheme.light, .dark])
     func drawsTheGlassPartsUnderAccessibilitySettings(colorScheme: ColorScheme) throws {

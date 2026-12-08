@@ -7,6 +7,7 @@ import SwiftUI
 public struct Waveform: View {
     private let levels: [Float]
     private let played: Double
+    private let inBar: Bool
 
     /// Creates a waveform.
     ///
@@ -14,9 +15,10 @@ public struct Waveform: View {
     ///   - levels: How loud each stretch of the recording is, from 0 to 1, from its start. Any number of them: the
     ///     bars take the loudest level of the stretch each covers.
     ///   - played: How much of the recording has played, from 0 to 1.
-    public init(levels: [Float], played: Double) {
+    public init(levels: [Float], played: Double, inBar: Bool = false) {
         self.levels = levels
         self.played = played
+        self.inBar = inBar
     }
 
     public var body: some View {
@@ -35,9 +37,9 @@ public struct Waveform: View {
                     context.fill(Self.path(index, level, in: size), with: .foreground)
                 }
             }
-            .foregroundStyle(.tint)
+            .foregroundStyle(inBar ? AnyShapeStyle(DesignColor.textSecondary) : AnyShapeStyle(.tint))
         }
-        .frame(height: PartSize.waveform)
+        .frame(height: inBar ? 18 : PartSize.waveform)
         .accessibilityHidden(true)
     }
 

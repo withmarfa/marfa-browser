@@ -534,7 +534,8 @@ final class Playback {
 /// The bottom bar of a recording: skip back, play, skip forward, the time, the length and the speed.
 struct PlayBar: View {
     let playback: Playback
-    @State private var isFolded = false
+    let levels: [Float]
+    @Binding var isFolded: Bool
     @State private var scrubbed: Double?
     @State private var isDragging = false
     private static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
@@ -543,11 +544,16 @@ struct PlayBar: View {
         BottomBar(isFolded: $isFolded) {
             BarButton(.skipBack, .skipBack) { playback.skip(-15) }
             BarButton(
-                playback.isPlaying ? .pause : .play, .play, role: .main, iconSize: IconSize.glyph
+                playback.isPlaying ? .pause : .play, playback.isPlaying ? .pause : .play, role: .main,
+                iconSize: IconSize.glyph
             ) { playback.toggle() }
             BarButton(.skipForward, .skipForward) { playback.skip(15) }
             BarReading(Text(verbatim: Playback.clock(scrubbed ?? playback.time)))
-            scrubber
+            if levels.isEmpty {
+                scrubber
+            } else {
+                waveformScrubber
+            }
             BarReading(Text(verbatim: Playback.clock(playback.duration)))
             Menu {
                 ForEach(Self.speeds, id: \.self) { value in
@@ -562,11 +568,56 @@ struct PlayBar: View {
             .fixedSize()
             .accessibilityLabel(Text(DesignWords.speed))
         } folded: {
-            BarButton(playback.isPlaying ? .pause : .play, .play, role: .main, iconSize: IconSize.mark) {
-                playback.toggle()
+            Button(action: playback.toggle) {
+                ZStack {
+                    Circle().stroke(DesignColor.controlFillStrong, lineWidth: 2)
+                    Circle().trim(from: 0, to: played)
+                        .stroke(DesignColor.textSecondary, lineWidth: 2)
+                        .rotationEffect(.degrees(-90))
+                    SymbolIcon(playback.isPlaying ? .pause : .play, size: IconSize.crumbChevron)
+                }
+                .frame(width: 22, height: 22)
             }
-            BarReading(Text(verbatim: Playback.clock(playback.time)))
+            .buttonStyle(BarIconButtonStyle())
+            .help(Text(playback.isPlaying ? DesignWords.pause : .play))
+            .accessibilityLabel(Text(playback.isPlaying ? DesignWords.pause : .play))
         }
+    }
+
+    private var played: Double {
+        guard playback.duration > 0 else { return 0 }
+        return min(max((scrubbed ?? playback.time) / playback.duration, 0), 1)
+    }
+
+    private var waveformScrubber: some View {
+        GeometryReader { geometry in
+            Waveform(levels: levels, played: played, inBar: true)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { scrubbed = position(at: $0.location.x, width: geometry.size.width) }
+                        .onEnded {
+                            playback.seek(to: position(at: $0.location.x, width: geometry.size.width))
+                            scrubbed = nil
+                        })
+        }
+        .frame(width: 240, height: PartSize.bottomBarButton)
+        .focusable()
+        .onKeyPress(.leftArrow) {
+            playback.skip(-1)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            playback.skip(1)
+            return .handled
+        }
+        .accessibilityRepresentation { scrubber }
+        .disabled(playback.duration <= 0)
+    }
+
+    private func position(at x: CGFloat, width: CGFloat) -> Double {
+        min(max(x / max(width, 1), 0), 1) * playback.duration
     }
 
     /// The system's slider, which seeks when a drag is let go or at once on a key press, and shows the time it is held at while it is dragged.
@@ -610,6 +661,7 @@ struct AudioViewer: View {
     let files: any ItemFileAccess
     @State private var playback: Playback?
     @State private var levels: [Float] = []
+    @State private var isFolded = false
     @State private var transcript = TranscriptModel()
 
     var body: some View {
@@ -626,7 +678,7 @@ struct AudioViewer: View {
                         }
                         TranscriptList(transcript: transcript)
                     }
-                    .bottomBar { PlayBar(playback: playback) }
+                    .bottomBar { PlayBar(playback: playback, levels: levels, isFolded: $isFolded) }
                 }
             } else {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
@@ -637,7 +689,11 @@ struct AudioViewer: View {
             made.onTick = { [transcript] time in transcript.follow(time) }
             playback = made
         }
-        .task(id: url) { levels = await WaveformLevels.read(url) ?? [] }
+        .task(id: url) {
+            levels = []
+            let measured = await WaveformLevels.read(url)
+            if !Task.isCancelled { levels = measured ?? [] }
+        }
         .task(id: itemID) { await transcript.load(itemID, reader: reader, files: files) }
     }
 }

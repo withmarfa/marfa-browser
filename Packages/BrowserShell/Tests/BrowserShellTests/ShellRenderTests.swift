@@ -268,6 +268,27 @@ import enum Marfa.Tier
         }
     }
 
+    @Test(arguments: [ColorScheme.light, .dark], InterfaceStyle.allCases)
+    func drawsAudioControls(colorScheme: ColorScheme, style: InterfaceStyle) async throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let sound = folder.appending(path: "\(UUID().uuidString).wav")
+        try WaveformLevelsTests.tone(seconds: 2, loudFirstHalf: true).write(to: sound)
+        defer { try? FileManager.default.removeItem(at: sound) }
+        let playback = Playback(url: sound)
+        let levels = try #require(await WaveformLevels.read(sound))
+        playback.seek(to: 1)
+        let gallery = VStack(spacing: Spacing.step16) {
+            PlayBar(playback: playback, levels: levels, isFolded: .constant(false))
+            PlayBar(playback: playback, levels: [], isFolded: .constant(false))
+            PlayBar(playback: playback, levels: levels, isFolded: .constant(true))
+        }
+        .padding(Spacing.step16)
+        .environment(\.interfaceStyle, style)
+        let name = "AudioControls-\(style.rawValue)-\(colorScheme == .dark ? "dark" : "light").png"
+        try write(gallery, to: folder.appending(path: name), in: colorScheme, size: NSSize(width: 720, height: 220))
+    }
+
     private func draw(
         _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
         colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, tint: WindowTint = .sky,
