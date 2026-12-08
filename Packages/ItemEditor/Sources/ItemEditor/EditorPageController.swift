@@ -197,7 +197,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         call("setSettings(settings)", ["settings": settings.page])
     }
 
-    private static let log = Logger(subsystem: "com.withmarfa.browser", category: "ItemEditor")
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "ItemEditor", category: "ItemEditor")
 
     /// Lets the page's sheet show behind the text, so the text sits on the same ground as the heading above it.
     ///

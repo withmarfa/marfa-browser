@@ -25,6 +25,9 @@ A Debug build signs in with an API key from the environment instead of the brows
 `MarfaBrowser` scheme, clear **Shared** for the copy, and add `MARFA_API_URL` and `MARFA_API_KEY` under **Run >
 Arguments > Environment Variables**. Don't set them in the shared scheme, because it is committed.
 
+A Debug build shows as Marfa Browser Debug and has its own bundle identifier, so it keeps its settings and local copies
+apart from an installed Marfa Browser.
+
 To contribute, read [AGENTS.md](AGENTS.md). It covers the layout of the code, the rules, and how to build, test, and
 release the app.
 

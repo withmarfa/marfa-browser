@@ -352,15 +352,20 @@ class VerifyAppTests(unittest.TestCase):
         self.directory = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.directory, ignore_errors=True)
         names = subprocess.run(["bash", str(HERE / "app-info.sh")], capture_output=True, text=True, check=True).stdout
-        self.bundle_id = dict(line.split("=", 1) for line in names.splitlines())["APP_BUNDLE_ID"]
+        values = dict(line.split("=", 1) for line in names.splitlines())
+        self.bundle_id = values["APP_BUNDLE_ID"]
+        self.product = values["APP_PRODUCT"]
+        self.display_name = values["APP_DISPLAY_NAME"]
 
-    def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False, url_types=None):
-        app = self.directory / "Test.app"
+    def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False, url_types=None,
+                 name=None, display_name=None):
+        app = self.directory / f"{name or self.product}.app"
         shutil.rmtree(app, ignore_errors=True)
         (app / "Contents/MacOS").mkdir(parents=True)
         shutil.copy("/usr/bin/true", app / "Contents/MacOS/Test")
         info = {
-            "CFBundleIdentifier": self.bundle_id, "CFBundleExecutable": "Test", "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": self.bundle_id, "CFBundleExecutable": "Test",
+            "CFBundleDisplayName": display_name or self.display_name, "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "10200399",
             "SUVerifyUpdateBeforeExtraction": True, "SUEnableAutomaticChecks": True,
             "SUPublicEDKey": public_key or self.KEY, "SUFeedURL": self.FEED + "appcast.xml",
@@ -396,6 +401,16 @@ class VerifyAppTests(unittest.TestCase):
     def test_an_app_with_no_group_and_none_set_passes(self):
         result = self.verify(self.make_app())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_app_bundle_with_another_name_is_refused(self):
+        result = self.verify(self.make_app(name="MarfaBrowser"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('The app is named "MarfaBrowser.app"', result.stdout)
+
+    def test_an_app_showing_another_name_is_refused(self):
+        result = self.verify(self.make_app(display_name="Marfa Browser Debug"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CFBundleDisplayName", result.stdout)
 
     def test_an_app_that_does_not_claim_the_marfa_scheme_is_refused(self):
         app = self.make_app(url_types=[{"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": [self.bundle_id]}])

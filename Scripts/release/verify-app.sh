@@ -25,7 +25,9 @@ expect() {
   [ "$got" = "$want" ] || fail "$key is \"$got\", not \"$want\"."
 }
 
+[ "$(basename "$app")" = "$APP_PRODUCT.app" ] || fail "The app is named \"$(basename "$app")\", not \"$APP_PRODUCT.app\"."
 expect CFBundleIdentifier "$APP_BUNDLE_ID"
+expect CFBundleDisplayName "$APP_DISPLAY_NAME"
 expect CFBundleShortVersionString "$version"
 expect CFBundleVersion "$build"
 # The sign-in returns to the bundle identifier as a scheme, and `marfa` links open the app, both with the Editor role.

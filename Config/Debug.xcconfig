@@ -14,3 +14,9 @@ KEYCHAIN_ACCESS_GROUP =
 ENTITLEMENTS_NAME = Plain
 UPDATE_FEED_URL =
 UPDATE_PUBLIC_KEY =
+
+// A Debug build is a different app to macOS: its own settings, its own local copies in Application Support, and its own
+// sign-in URL scheme, so a build under test never reads or leaves data in the released app's. It still claims `marfa`
+// links, as App/Info.plist says.
+PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser.debug
+APP_DISPLAY_NAME = Marfa Browser Debug
