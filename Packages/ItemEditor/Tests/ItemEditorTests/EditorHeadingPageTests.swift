@@ -351,3 +351,77 @@ struct EditorHeadingPlaceTests {
         }
     }
 }
+
+/// Draws the item's page as the real editor page draws it, heading and text, at rest and scrolled, to pictures.
+///
+/// It runs only when `ITEM_EDITOR_RENDER_DIR` names a folder to write to, as `FormattingBarRenderTests` does. Each
+/// picture is the web view alone on the sheet's color: the item's bar above it is the shell's, and is drawn by
+/// `ItemBarGallery` in `BrowserDesign`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"] != nil))
+@MainActor struct EditorHeadingRenderTests {
+    private static let body = """
+        Four nights in Lisbon, 14 to 18 May. Inês and Tom join us for the weekend, and we keep two days free.
+
+        ## Getting there
+
+        The morning flight lands before noon. Take the metro to Baixa-Chiado, then walk up to the flat in Alfama.
+
+        - Passports and the adaptor
+        - The good camera
+        - Walking shoes
+
+        ## What we decided
+
+        Tram 28 on the first afternoon, Belém on the second day, and Sintra by train if the weather holds. Dinner is \
+        booked for Saturday at eight.
+
+        ## Still open
+
+        Whether to hire a car for the coast, and who brings the guidebook. Tom thinks the train is enough, and he is \
+        probably right.
+
+        ## Notes
+
+        The flat has a washing machine. The market closes at two on Sunday. The viewpoint is best an hour before dusk.
+        """
+
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], [CGFloat(1_000), 560])
+    func drawsTheItemsPage(appearance: NSAppearance.Name, width: CGFloat) async throws {
+        let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let size = CGSize(width: width, height: 520)
+        let page = try EditorHeadingPageTests.Page(
+            title: "Lisbon in May: what we decided", body: Self.body, width: size.width, height: size.height)
+        defer { page.controller.teardown() }
+        let web = page.controller.webView
+        web.appearance = NSAppearance(named: appearance)
+        let window = NSWindow(contentRect: web.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.appearance = NSAppearance(named: appearance)
+        window.contentView = web
+        page.controller.apply(EditorTextSettings(try untouchedPreferences()))
+        #expect(await page.settle())
+        let name = "ItemPage-\(appearance == .darkAqua ? "dark" : "light")-\(width < 800 ? "narrow" : "default")"
+
+        try await write(web, as: "\(name)-at-rest", in: folder, appearance: appearance)
+        try await page.run("window.scrollTo(0, 200)")
+        try await write(web, as: "\(name)-scrolled", in: folder, appearance: appearance)
+    }
+
+    private func write(
+        _ web: WKWebView, as name: String, in folder: URL, appearance: NSAppearance.Name
+    ) async throws {
+        let picture = try await web.takeSnapshot(configuration: nil)
+        let size = picture.size
+        let drawn = NSImage(size: size, flipped: false) { rect in
+            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+                NSColor(DesignColor.sheet).setFill()
+                rect.fill()
+            }
+            picture.draw(in: rect)
+            return true
+        }
+        let bitmap = try #require(drawn.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        try #require(bitmap.representation(using: .png, properties: [:]))
+            .write(to: folder.appending(path: "\(name).png"))
+    }
+}
