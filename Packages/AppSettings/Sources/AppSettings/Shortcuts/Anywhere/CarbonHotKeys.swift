@@ -12,12 +12,15 @@ import Foundation
 /// Each shortcut is registered exclusively, so the Mac refuses one another app holds. The Mac's own symbolic hot keys
 /// are refused too, since they act before any app sees the key. The app registers only while it runs and takes a
 /// shortcut back when it is cleared or changed.
+///
+/// Carbon takes a key code, not a character, so each shortcut is registered again by the key that types its character
+/// whenever the keyboard layout changes.
 @MainActor
 public final class CarbonHotKeys: HotKeyRegistering {
     private static let signature: OSType = 0x4D42_484B  // "MBHK"
 
     private struct Registration {
-        let code: UInt32
+        let key: Character
         let modifiers: UInt32
         let handler: @MainActor () -> Void
     }
@@ -26,6 +29,9 @@ public final class CarbonHotKeys: HotKeyRegistering {
     private var references: [UInt32: EventHotKeyRef] = [:]
     private var nextID: UInt32 = 1
     private var handlerReference: EventHandlerRef?
+    private var layoutObserver: (any NSObjectProtocol)?
+
+    public var layoutChanged: (@MainActor ([HotKeyToken: HotKeyRefusal]) -> Void)?
 
     /// Registers nothing until the first shortcut.
     public init() {}
@@ -41,15 +47,15 @@ public final class CarbonHotKeys: HotKeyRegistering {
         -> HotKeyToken
     {
         try check(shortcut)
-        guard let code = KeyCodes.code(for: shortcut.key) else { throw .unavailable }
-        let modifiers = Self.carbonModifiers(of: shortcut.modifiers)
+        let registration = Registration(
+            key: shortcut.key, modifiers: Self.carbonModifiers(of: shortcut.modifiers), handler: handler)
         try installHandler()
 
         let id = nextID
-        let reference = try Self.registerWithMac(code: code, modifiers: modifiers, id: id)
+        let reference = try Self.registerWithMac(registration, id: id)
         nextID += 1
         references[id] = reference
-        registrations[id] = Registration(code: code, modifiers: modifiers, handler: handler)
+        registrations[id] = registration
         return HotKeyToken(id)
     }
 
@@ -67,8 +73,7 @@ public final class CarbonHotKeys: HotKeyRegistering {
         var lost: [HotKeyToken: HotKeyRefusal] = [:]
         for (id, registration) in registrations where references[id] == nil {
             do {
-                references[id] = try Self.registerWithMac(
-                    code: registration.code, modifiers: registration.modifiers, id: id)
+                references[id] = try Self.registerWithMac(registration, id: id)
             } catch {
                 registrations[id] = nil
                 lost[HotKeyToken(id)] = error
@@ -77,12 +82,33 @@ public final class CarbonHotKeys: HotKeyRegistering {
         return lost
     }
 
-    private static func registerWithMac(code: UInt32, modifiers: UInt32, id: UInt32) throws(HotKeyRefusal)
+    /// Gives every registered shortcut back and asks the Mac for each again by the key that types it on the layout now in
+    /// use. A suspended registrar does nothing: ``resume()`` reads the key codes afresh.
+    private func followLayout() {
+        guard !references.isEmpty else { return }
+        var lost: [HotKeyToken: HotKeyRefusal] = [:]
+        for (id, reference) in references {
+            UnregisterEventHotKey(reference)
+            references[id] = nil
+            guard let registration = registrations[id] else { continue }
+            do {
+                references[id] = try Self.registerWithMac(registration, id: id)
+            } catch {
+                registrations[id] = nil
+                lost[HotKeyToken(id)] = error
+            }
+        }
+        layoutChanged?(lost)
+    }
+
+    private static func registerWithMac(_ registration: Registration, id: UInt32) throws(HotKeyRefusal)
         -> EventHotKeyRef
     {
+        guard let code = KeyCodes.code(for: registration.key) else { throw .unavailable }
+        if SystemHotKeys.holds(code: code, modifiers: registration.modifiers) { throw .keptByTheMac }
         var reference: EventHotKeyRef?
         let status = RegisterEventHotKey(
-            code, modifiers, EventHotKeyID(signature: signature, id: id), GetApplicationEventTarget(),
+            code, registration.modifiers, EventHotKeyID(signature: signature, id: id), GetApplicationEventTarget(),
             OptionBits(kEventHotKeyExclusive), &reference)
         guard status == noErr, let reference else {
             throw status == OSStatus(eventHotKeyExistsErr) ? .heldByAnotherApp : .unavailable
@@ -103,7 +129,7 @@ public final class CarbonHotKeys: HotKeyRegistering {
         return result
     }
 
-    /// Installs the one handler for every key press this app registered, once.
+    /// Installs the one handler for every key press this app registered, and the watch on the keyboard layout, once.
     ///
     /// The handler keeps this object alive for the life of the app, which is as long as the shortcuts work.
     private func installHandler() throws(HotKeyRefusal) {
@@ -126,6 +152,12 @@ public final class CarbonHotKeys: HotKeyRegistering {
                 return noErr
             }, 1, &spec, Unmanaged.passRetained(self).toOpaque(), &handlerReference)
         guard status == noErr else { throw .unavailable }
+        layoutObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.followLayout() }
+        }
     }
 }
 

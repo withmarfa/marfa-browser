@@ -4,11 +4,12 @@ import Observation
 
 /// An action the person can start from any app on this Mac.
 ///
-/// To add one, such as Quick Add, add a case here with its words, and give ``AnywhereShortcuts/perform`` its action.
-/// The pane, the storage and the registration need nothing else.
+/// To add one, add a case here with its words, and give ``AnywhereShortcuts/perform`` its action. The pane, the storage
+/// and the registration need nothing else.
 public enum AnywhereShortcut: String, CaseIterable, Hashable, Sendable, Identifiable {
     case showApp = "anywhere.show-app"
     case searchItems = "anywhere.search-items"
+    case quickAdd = "anywhere.quick-add"
 
     public var id: String { rawValue }
 
@@ -17,6 +18,7 @@ public enum AnywhereShortcut: String, CaseIterable, Hashable, Sendable, Identifi
         switch self {
         case .showApp: Words.anywhereShowApp
         case .searchItems: Words.anywhereSearchItems
+        case .quickAdd: Words.anywhereQuickAdd
         }
     }
 }
@@ -64,6 +66,10 @@ public protocol HotKeyRegistering: AnyObject {
     /// Asks the Mac again for what ``suspend()`` gave back, and answers why the Mac no longer gives a token's shortcut,
     /// for instance because another app took it meanwhile.
     func resume() -> [HotKeyToken: HotKeyRefusal]
+
+    /// Called once the registrar has asked the Mac again for each shortcut after the keyboard layout changed, with why
+    /// the Mac no longer gives a token's shortcut, such as a character the new layout does not type.
+    var layoutChanged: (@MainActor ([HotKeyToken: HotKeyRefusal]) -> Void)? { get set }
 }
 
 /// The shortcuts that work in any app while Marfa Browser is open: each one is off until the person sets it.
@@ -96,6 +102,7 @@ public final class AnywhereShortcuts {
         self.registrar = registrar
         self.defaults = defaults
         chosen = Self.load(from: defaults)
+        registrar.layoutChanged = { [weak self] lost in self?.layoutChanged(lost) }
     }
 
     /// The shortcut the Mac holds for an action now, or `nil` when it has none.
@@ -153,14 +160,27 @@ public final class AnywhereShortcuts {
     public func resume() {
         guard isSuspended else { return }
         isSuspended = false
+        retryChoices(excluding: lose(registrar.resume()))
+    }
+
+    /// The keyboard layout changed, and the registrar asked the Mac again for each shortcut by the key that types it
+    /// now: one the new layout cannot type shows the line of a shortcut refused at launch, and a choice no key typed
+    /// before is asked for again.
+    private func layoutChanged(_ refused: [HotKeyToken: HotKeyRefusal]) {
+        retryChoices(excluding: lose(refused))
+    }
+
+    /// Takes each token the Mac no longer gives off the actions that held it, keeping the choice and why, and answers
+    /// which actions lost one.
+    private func lose(_ refused: [HotKeyToken: HotKeyRefusal]) -> Set<AnywhereShortcut> {
         var lost: Set<AnywhereShortcut> = []
-        for (token, refusal) in registrar.resume() {
+        for (token, refusal) in refused {
             guard let action = active.first(where: { $0.value.token == token })?.key else { continue }
             active[action] = nil
             refusals[action] = refusal
             lost.insert(action)
         }
-        retryChoices(excluding: lost)
+        return lost
     }
 
     /// What the person chose for an action, whether or not the Mac holds it now.
