@@ -202,7 +202,13 @@ final class AppRoot {
                         for: $0, heading: $1, documents: documents, unsavedText: unsavedText, preferences: preferences,
                         navigation: navigation, links: editorLinks, reports: editorReports)
                 },
-                yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),
+                yourMarfa: { [weak self] section in
+                    if section == .thisMac, let self {
+                        return AnyView(ThisMacPage(programs: programs, context: thisMacContext(connection, instance)))
+                    }
+                    return OwnerPages.pane(for: section, server: connection.server)
+                },
+                yourMarfaPlaces: [YourMarfaPlace(.thisMac, title: ThisMacPage.title)]),
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
@@ -411,6 +417,15 @@ final class AppRoot {
         guard connection != nil else { return nil }
         await disconnect()
         return connection == nil ? nil : unsavedProblem ?? ""
+    }
+
+    /// What This Mac needs: the open Marfa, to make and delete its connector host and to update it when it is this Mac's,
+    /// and how to close it before it is removed.
+    private func thisMacContext(_ connection: Connection, _ instance: Connection.Instance) -> ThisMacContext {
+        ThisMacContext(
+            control: connection.server.map { ServerControl(server: $0, address: instance.address) },
+            closeOpenMarfa: { [weak self] in await self?.closeForAnotherMarfa() }, appName: bundleDisplayName,
+            hostName: Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
     }
 
     /// Brings a browser window forward, opening one when none is open.

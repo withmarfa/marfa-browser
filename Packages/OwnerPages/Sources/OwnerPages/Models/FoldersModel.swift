@@ -143,12 +143,3 @@ public final class FoldersModel {
         }
     }
 }
-
-/// The page for this Mac's own settings: what stays on this Mac and does not belong to the Marfa.
-///
-/// Another piece fills it, and until then the page shows that nothing is here yet.
-@MainActor @Observable
-public final class ThisMacModel {
-    public init() {}
-    public var isEmpty: Bool { true }
-}

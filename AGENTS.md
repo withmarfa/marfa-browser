@@ -26,7 +26,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
 | `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
-| `Packages/Setup/` | The setup window: signing in, setting up a Marfa on this Mac and claiming one elsewhere (`SetupFlow`, `SetupView`), and `LocalPrograms`, the app-wide holder of the programs the app installs on this Mac, over marfa-swift's `MarfaInstall`. `AppRoot` gives it the sign-in, the address check and closing a Marfa as closures (`SetupServices`). |
+| `Packages/Setup/` | The setup window: signing in, setting up a Marfa on this Mac and claiming one elsewhere (`SetupFlow`, `SetupView`); This Mac, the page of Your Marfa that looks after Marfa and the connector host on this Mac (`ThisMacPage`, adding `YourMarfaSection.thisMac`); and `LocalPrograms`, the app-wide holder of those programs and of every install, update, stop and removal under way on them, over marfa-swift's `MarfaInstall`. `AppRoot` gives it the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`, `ThisMacContext`). |
 | `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
@@ -35,8 +35,8 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
 Dependencies between packages are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`,
-`ItemLinks` and `OwnerPages` depend on `BrowserCore`, `AppSettings` depends on `BrowserCore` and `ItemLinks`, and
-`Setup` depends only on marfa-swift and `BrowserDesign`. Any
+`ItemLinks`, `OwnerPages` and `Setup` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and
+`ItemLinks`. Any
 package that draws a screen may also depend on `BrowserDesign`, which depends on no other package. Do not add
 a dependency between two feature packages. When a package needs something from another, put the type or protocol in
 `BrowserCore` and let `AppRoot` connect them.
@@ -44,7 +44,9 @@ a dependency between two feature packages. When a package needs something from a
 ### The shared types
 
 - `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin or a section of
-  Your Marfa. Search is not a place: the palette finds items and commands over the page.
+  Your Marfa. Search is not a place: the palette finds items and commands over the page. A package adds a section of
+  Your Marfa with a static `YourMarfaSection` of its own, and `AppRoot` lists it in `PaneProviders.yourMarfaPlaces`
+  (`YourMarfaPlace`), so the palette finds it by name.
 - `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin, which it reads from the server.
@@ -346,7 +348,9 @@ Writing section of Apple's Human Interface Guidelines.
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
   `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow`, `PlainTextArea` (a new item’s
   text, held byte for byte before the item exists), `ShortcutText`, a command’s keys as the Mac writes them,
-  `SurfaceRow` and `ChoiceRow` (a named row and a choice that leads on, in a `SurfaceGroup`), and the setup window's
+  `SurfaceSection` (a heading, a `SurfaceGroup` and a caption: a section of a settings page), `SurfaceRow` (a named row,
+  with `RowDetail`, `RowTile` and `RowStatus`, a dot or a small spinner and a few words; the settings window's rows are
+  drawn with it) and `ChoiceRow` (a choice that leads on, in a `SurfaceGroup`), and the setup window's
   parts: `SetupWindow` (with `SetupLastLine`), `LabelField` (a field with its label inside the box), `WaitLine`,
   `Steps` and `WaitingLabel` (a command's words that give way to a spinner).
   Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
@@ -393,6 +397,17 @@ Marfa…". It reads the typed address first (`Server.checkAddress()`), so the pe
 claiming, and the password and setup code are only ever typed on Marfa's own page. A Marfa it installs is claimed
 through its one-time setup link (`Connection.signIn(throughSetupLink:using:)`). To draw every step without a window,
 set `SETUP_RENDER_DIR` and run the `SetupRenderTests` of `Packages/Setup`.
+
+This Mac (`ThisMacPage`, reached from the palette until Your Marfa has its sidebar) shows Marfa on this Mac when one is
+installed, and the connector host always. Every install, update, stop and removal runs in `LocalPrograms`, never in the
+view, so leaving the page or closing the window does not stop it, and a quit during work that must finish (installing,
+updating or removing a program) asks first, then stops it and waits for it to end. Marfa updates through the server's own
+update, offered only when the Marfa open in the window is this Mac's. Removing the Marfa open in the window closes it
+first, as "Use a Different Marfa…" does, and the setup window shows once it is removed. A Debug build looks after only
+the test root and test home `local-install.sh` names (`MARFA_INSTALL_TEST_HOME` for the host, which installs with
+`--no-service`). To draw every state without a window, set `THIS_MAC_RENDER_DIR` and run the `ThisMacRenderTests` of
+`Packages/Setup`; set `APP_SETTINGS_RENDER_DIR` and run the `SettingsRenderTests` of `Packages/AppSettings` to draw the
+settings window's panes.
 
 `AppRoot.client(redirect:)` asks for the owner's access with `.owner(name:redirect:)`. The browser returns to the app's
 bundle identifier as a URL scheme, which `App/Info.plist` claims. `App/Info.plist` also claims the `marfa` scheme with
