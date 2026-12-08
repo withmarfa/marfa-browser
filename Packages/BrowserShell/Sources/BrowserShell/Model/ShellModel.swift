@@ -514,16 +514,18 @@ public final class ShellModel {
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
     func open(_ id: String, as opening: ItemOpening? = nil) {
+        // A model with no window hands the item to the browser window, which opens it as its own setting says.
+        if let elsewhere {
+            recentItems.record(id)
+            elsewhere.open(id, opening)
+            return
+        }
         let opening = opening ?? services.preferences.itemOpening
         let inThisWindow = opening != .ownWindow || place == .bin
         if inThisWindow {
             guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
         }
         recentItems.record(id)
-        if let elsewhere {
-            elsewhere.open(id, opening)
-            return
-        }
         switch opening {
         case .ownWindow where place == .bin:
             navigation.show(item: id)
