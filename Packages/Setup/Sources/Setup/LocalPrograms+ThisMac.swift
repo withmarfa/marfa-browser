@@ -482,7 +482,7 @@ extension LocalPrograms {
         return await unlist(listed, on: control) ? nil : .stillListed(listed)
     }
 
-    /// `task`'s value, or `nil` when the calling task is stopped and `task` has not answered within `limit` of that.
+    /// Waits for the value of `task`, or gives `nil` once the calling task is stopped and `limit` passes without it.
     private static func value<Value: Sendable>(
         of task: Task<Value, Never>, limitOnceStopped limit: Duration
     ) async -> Value? {
@@ -596,7 +596,7 @@ extension LocalPrograms {
                 connectorHost = .stillListed(listed)
                 return
             }
-            connectorHost = await unlist(listed, on: control) ? listedState(open: control.address) : .stillListed(listed)
+            connectorHost = await unlisted(listed, on: control)
         }.value
     }
 
@@ -607,8 +607,13 @@ extension LocalPrograms {
         else { return }
         connectorHost = .unlisting(listed)
         await startJob(.host, .removingHost) { [self] in
-            connectorHost = await unlist(listed, on: control) ? listedState(open: control.address) : .stillListed(listed)
+            connectorHost = await unlisted(listed, on: control)
         }.value
+    }
+
+    /// Asks the Marfa to forget `listed`, then shows the next host still listed, or `listed` when the Marfa kept it.
+    private func unlisted(_ listed: StillListed, on control: any MarfaControl) async -> HostState {
+        await unlist(listed, on: control) ? listedState(open: control.address) : .stillListed(listed)
     }
 
     /// Asks the Marfa to forget `listed`, forgets it here once the Marfa has, and says whether it did.

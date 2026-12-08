@@ -369,9 +369,8 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(control.state.withLock { $0.deleted }.isEmpty, "A host this Mac could not read may be linked here.")
         #expect(programs.connectorHost == .mayBeListed(listed))
         let row = rows(programs, page).host
-        #expect(
-            row.line
-                == RowLine(words: "The install didn’t finish. Your Marfa may still list the connector host.", needsYou: true))
+        let words = "The install didn’t finish. Your Marfa may still list the connector host."
+        #expect(row.line == RowLine(words: words, needsYou: true))
         #expect(row.end == .buttons([RowButton(action: .settleHost, isMain: true)]))
 
         host.set { $0.statusFailure = nil }

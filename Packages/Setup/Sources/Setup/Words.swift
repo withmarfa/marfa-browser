@@ -445,7 +445,8 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "host.mayBeListedElsewhere",
-                defaultValue: "The install didn’t finish. \(address) may still list the connector host.", bundle: bundle))
+                defaultValue: "The install didn’t finish. \(address) may still list the connector host.",
+                bundle: bundle))
     }
 
     static func hostLinkRefused(_ reason: String) -> String {
