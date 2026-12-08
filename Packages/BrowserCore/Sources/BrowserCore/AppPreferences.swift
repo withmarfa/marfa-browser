@@ -405,7 +405,9 @@ public final class AppPreferences {
         didSet { defaults.set(continuesLists, forKey: Key.continuesLists) }
     }
 
-    /// The order the palette lists the items it finds in. Only ``SearchOrder/bestMatch`` changes anything yet.
+    /// The order the palette lists the items it finds in.
+    ///
+    /// Only ``SearchOrder/bestMatch`` changes anything yet.
     public var searchOrder: SearchOrder {
         didSet { defaults.set(searchOrder.rawValue, forKey: Key.searchOrder) }
     }

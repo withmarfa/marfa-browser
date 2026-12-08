@@ -174,7 +174,8 @@ private struct ActionsMotionModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(
-                isShown || reduceMotion ? 1 : ActionsMotion.closedScale, anchor: .bottomTrailing)
+                isShown || reduceMotion ? 1 : ActionsMotion.closedScale, anchor: .bottomTrailing
+            )
             .opacity(isShown ? 1 : 0)
             .allowsHitTesting(isShown)
             .accessibilityHidden(!isShown)
@@ -195,18 +196,24 @@ struct ActionsPanelGallery: View {
     }
 
     private func panel(query: String, rows: Bool) -> some View {
-        ActionsPanel(item: .init(icon: "lucide:bookmark", family: .clay, title: Text(verbatim: "Tram 28: the full route"))) {
+        ActionsPanel(
+            item: .init(icon: "lucide:bookmark", family: .clay, title: Text(verbatim: "Tram 28: the full route"))
+        ) {
             if !rows {
                 PaletteQuietLine(Text(Words.noResults))
             } else if query.isEmpty {
                 ActionsRow(.open, shortcut: ShortcutKeys("\r"), isChosen: true, action: nothing)
                 ActionsRow(.openInNewWindow, shortcut: ShortcutKeys("\r", .command), isChosen: false, action: nothing)
-                ActionsRow(.copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false, action: nothing)
+                ActionsRow(
+                    .copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false,
+                    action: nothing)
                 ActionsRow(.addToFavourites, shortcut: ShortcutKeys("d", .command), isChosen: false, action: nothing)
                 ActionsSeparator()
                 ActionsRow(.moveToBin, shortcut: ShortcutKeys("\u{7F}", .command), isChosen: false, action: nothing)
             } else {
-                ActionsRow(.copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: true, action: nothing)
+                ActionsRow(
+                    .copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: true, action: nothing
+                )
             }
         } field: {
             PaletteTextField(text: .constant(query), prompt: .searchActionsPrompt, in: .actions)

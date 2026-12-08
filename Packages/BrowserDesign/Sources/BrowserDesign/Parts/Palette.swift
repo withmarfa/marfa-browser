@@ -24,13 +24,6 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
     private let foot: Foot
     private let panel: Panel
 
-    /// How the palette comes and goes on Esc: a fade over 0.12 seconds with no movement.
-    ///
-    /// It closes at once on Open and Run, and with Reduce Motion it comes at once.
-    public static func appearance(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeOut(duration: 0.12)
-    }
-
     /// Creates the palette.
     ///
     /// - Parameters:
@@ -70,6 +63,19 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
                 .padding(.bottom, PartSize.paletteBarInset + PartSize.paletteBar + PartSize.actionsGap)
         }
         .floatingSurface(in: shape, shadow: .command)
+    }
+}
+
+/// How the palette comes and goes: a fade over 0.12 seconds with no movement, as it opens and on Esc.
+///
+/// It closes at once on Open and Run, and with Reduce Motion it comes and goes at once.
+public enum PaletteMotion {
+    /// How long the palette takes to fade in or out.
+    public static let duration: TimeInterval = 0.12
+
+    /// The fade, or none with Reduce Motion on.
+    public static func animation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: duration)
     }
 }
 
@@ -565,7 +571,10 @@ struct PaletteGallery: View {
             "lucide:image", .sky, [.init("tram", isMatch: true), .init("-28.jpg", isMatch: false)],
             [.init("In the picture: 28 Prazeres", isMatch: false)], false, "Yesterday"
         ),
-        ("lucide:square-check", .leaf, [.init("Buy ", isMatch: false), .init("tram", isMatch: true)], nil, false, "28 Nov"),
+        (
+            "lucide:square-check", .leaf, [.init("Buy ", isMatch: false), .init("tram", isMatch: true)], nil, false,
+            "28 Nov"
+        ),
     ]
 
     var body: some View {
@@ -598,19 +607,25 @@ struct PaletteGallery: View {
             }
             PaletteHeading(Text(Words.inTheText), isFirst: false)
             PaletteItemRow(
-                icon: "lucide:sticky-note", family: .gold, title: [.init("Lisbon in May: what we decided", isMatch: false)],
+                icon: "lucide:sticky-note", family: .gold,
+                title: [.init("Lisbon in May: what we decided", isMatch: false)],
                 line: [.init("five minutes from the stop on ", isMatch: false), .init("Tram", isMatch: true)],
                 feed: nil, when: Text(verbatim: "09:14"), isChosen: false, action: nothing)
         } foot: {
             PaletteBar {
                 PaletteBarButton(Text(Words.open), shortcut: ShortcutKeys("\r"), action: nothing)
-                PaletteBarButton(Text(Words.actions), shortcut: ShortcutKeys("j", .command), isOn: true, action: nothing)
+                PaletteBarButton(
+                    Text(Words.actions), shortcut: ShortcutKeys("j", .command), isOn: true, action: nothing)
             }
         } panel: {
-            ActionsPanel(item: .init(icon: "lucide:bookmark", family: .clay, title: Text(verbatim: "Tram 28: the full route"))) {
+            ActionsPanel(
+                item: .init(icon: "lucide:bookmark", family: .clay, title: Text(verbatim: "Tram 28: the full route"))
+            ) {
                 ActionsRow(.open, shortcut: ShortcutKeys("\r"), isChosen: true, action: nothing)
                 ActionsRow(.openInNewWindow, shortcut: ShortcutKeys("\r", .command), isChosen: false, action: nothing)
-                ActionsRow(.copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false, action: nothing)
+                ActionsRow(
+                    .copyLink, shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false,
+                    action: nothing)
                 ActionsRow(.addToFavourites, shortcut: ShortcutKeys("d", .command), isChosen: false, action: nothing)
                 ActionsSeparator()
                 ActionsRow(.moveToBin, shortcut: ShortcutKeys("\u{7F}", .command), isChosen: false, action: nothing)
