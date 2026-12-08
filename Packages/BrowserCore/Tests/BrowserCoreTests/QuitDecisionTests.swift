@@ -115,10 +115,12 @@ struct QuitDecisionTests {
         let text = UnsavedText()
         var flushes = 0
         var stopped = 0
-        _ = text.register("Note", flush: { @MainActor in
-            flushes += 1
-            return .kept
-        }, quitStopped: { stopped += 1 })
+        _ = text.register(
+            "Note",
+            flush: { @MainActor in
+                flushes += 1
+                return .kept
+            }, quitStopped: { stopped += 1 })
         var quit = Quit(text: text)
         quit.workUnderWay = true
         quit.stopsWork = false

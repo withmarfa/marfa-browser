@@ -15,7 +15,9 @@ public final class QuitDecision {
     public struct Work {
         /// Whether work is under way that a quit asks about before it goes on.
         public var isUnderWay: @MainActor () -> Bool
-        /// Asks whether to stop that work and quit, and answers `true` to quit. Asked only while work is under way.
+        /// Asks whether to stop that work and quit.
+        ///
+        /// It answers `true` to quit, and is asked only while work is under way.
         public var askToStop: @MainActor () async -> Bool
         /// Stops the work, and returns once it and every program it started have ended.
         public var stop: @MainActor () async -> Void
@@ -80,8 +82,10 @@ public final class QuitDecision {
         text.quitStarted(answer: answer)
     }
 
-    /// Asks about the work on this Mac's programs, saves the text, asks whether to quit anyway when some could not be
-    /// kept, and once the quit goes ahead stops the work. Answers whether the app quits.
+    /// Decides the quit, and answers whether the app quits.
+    ///
+    /// It asks about the work on this Mac's programs, saves the text, asks whether to quit anyway when some could not
+    /// be kept, and once the quit goes ahead stops the work.
     ///
     /// A quit that stops tells every field and every asker (``UnsavedText/quitStopped()``). A call while a quit is
     /// deciding answers `false` and changes nothing, so it never stops the quit under way.
