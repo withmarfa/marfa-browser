@@ -329,6 +329,10 @@ public enum PartSize {
     public static let labelField: CGFloat = 50
     /// The dot of a step still to come.
     public static let stepDot: CGFloat = 5
+    /// The square before a row's name that holds its icon.
+    public static let rowTile: CGFloat = 28
+    /// The dot of a row's status.
+    public static let statusDot: CGFloat = 7
 }
 
 /// The widths of a page's column, not counting its side margins.
