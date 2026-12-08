@@ -80,9 +80,9 @@ struct CardPicturesTests {
         try? await Task.sleep(for: .milliseconds(50))
         #expect(files.calls == 4)
         for _ in 0..<8 {
+            // A release with no read held does nothing, and the read it was meant for would never end.
+            try await reach { files.heldCount > 0 }
             files.releaseOne()
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(10))
         }
         for task in tasks { _ = await task.value }
         #expect(files.calls == 8)

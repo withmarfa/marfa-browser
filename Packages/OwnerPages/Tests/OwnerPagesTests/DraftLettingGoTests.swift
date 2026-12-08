@@ -83,8 +83,7 @@ struct DraftLettingGoTests {
         #expect(unsaved.count == 1)
         open.yield()
         open.finish()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(unsaved.count == 0, "The save landed, so a quit has nothing to ask about.")
+        #expect(await eventually { unsaved.count == 0 }, "The save landed, so a quit has nothing to ask about.")
     }
 
     @Test func aDraftLetGoKeepsNothingAndTellsNothing() async throws {

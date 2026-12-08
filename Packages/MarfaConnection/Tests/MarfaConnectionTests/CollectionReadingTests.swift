@@ -93,9 +93,8 @@ struct CollectionReadingTests {
 
         #expect(await eventually { listing.readsTheMarfa && listing.error != nil })
         #expect(listing.count == 0)
-        // The copy's opening update may read once more; the count starts after it.
-        try await Task.sleep(for: PagedListing.settle * 2)
-        #expect(await eventually { !listing.isLoading })
+        // The copy's opening update reads once more; the count starts after it.
+        #expect(await eventually { marfaReads.withLock { $0 } == 2 && !listing.isLoading })
         let before = marfaReads.withLock { $0 }
 
         await listing.refresh()
@@ -114,9 +113,8 @@ struct CollectionReadingTests {
             return ItemPage(items: Self.items(["x"]))
         }
         #expect(await eventually { listing.count == 1 })
-        // The copy's opening update may read once more; the count starts after it.
-        try await Task.sleep(for: PagedListing.settle * 2)
-        #expect(await eventually { !listing.isLoading })
+        // The copy's opening update reads once more; the count starts after it.
+        #expect(await eventually { reads.withLock { $0 } == 2 && !listing.isLoading })
         let first = reads.withLock { $0 }
 
         for _ in 0..<5 {
