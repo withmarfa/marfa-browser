@@ -1310,6 +1310,11 @@ public final class EditorSession {
             return
         }
         let titleIsSettled = await offerTitle(of: text)
+        // A save can be queued while the page answers for the title.
+        guard !hasQueued else {
+            heldBack = text
+            return
+        }
         for part in EditorPart.allCases where !(part == .title && titleIsSettled) {
             let incoming = Self.value(of: part, in: text)
             var state = states[part, default: State()]

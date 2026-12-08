@@ -186,6 +186,25 @@ struct EditorSessionTests {
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed elsewhere, then here"), readAt: 2)])
     }
 
+    @Test func aSaveQueuedWhileThePageAnswersForTheTitleKeepsTheBody() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        document.answer = .queued
+        let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        page.whileOffered = {
+            page.whileOffered = nil
+            editor.bodyEdited("Mine")
+            await editor.save()
+        }
+
+        document.change(title: "Renamed elsewhere", body: "Theirs")
+
+        #expect(await eventually { page.offered == ["Renamed elsewhere"] && document.saves.count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(editor.body == "Mine", "Nothing is replaced while a save of this editor waits in the queue.")
+    }
+
     @Test func aTitleAnInputMethodIsComposingIsLeftUntilItIsDone() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

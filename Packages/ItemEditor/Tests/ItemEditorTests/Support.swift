@@ -352,6 +352,8 @@ final class TitlePage: EditorPageDriving {
     var isComposing = false
     /// What the page answers when asked for its title, in place of its own answer.
     var titleHandOver: PageHandOver?
+    /// What happens in the session while the page answers an offer.
+    var whileOffered: (@MainActor () async -> Void)?
     /// The titles the session set without asking, and those it offered.
     private(set) var set: [String] = []
     private(set) var offered: [String] = []
@@ -385,6 +387,7 @@ final class TitlePage: EditorPageDriving {
         offered.append(title)
         // The answer takes a turn to come back, as it does from the page's own process.
         await Task.yield()
+        await whileOffered?()
         if isComposing { return .composing }
         tell()
         guard field.utf8.elementsEqual(expected.utf8) else { return .typed }
