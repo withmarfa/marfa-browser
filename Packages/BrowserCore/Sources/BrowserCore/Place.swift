@@ -23,8 +23,6 @@ public enum Place: Hashable, Sendable, Codable {
     case view(String)
     /// Items that were deleted and not yet removed for good.
     case bin
-    /// The results of a search for these words.
-    case search(String)
     /// The owner's pages for looking after the Marfa.
     case yourMarfa(YourMarfaSection)
 }

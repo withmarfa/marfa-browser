@@ -29,6 +29,8 @@ public final class NavigationHub {
     public private(set) var openItemID: String?
     /// The latest request to open an item, until the shell takes it with ``takeOpenRequest()``.
     public private(set) var openRequest: OpenRequest?
+    /// The latest request to show the palette, until a browser window takes it with ``takePaletteRequest()``.
+    public private(set) var paletteRequest: PaletteMode?
 
     private struct Stop: Hashable {
         var place: Place
@@ -98,6 +100,23 @@ public final class NavigationHub {
         defer { openRequest = nil }
         return openRequest
     }
+
+    /// Asks a browser window to show the palette in `mode`, as Search Items does from another app.
+    public func askForPalette(_ mode: PaletteMode) {
+        paletteRequest = mode
+    }
+
+    /// The pending palette request, which is then cleared.
+    public func takePaletteRequest() -> PaletteMode? {
+        defer { paletteRequest = nil }
+        return paletteRequest
+    }
+}
+
+/// What the palette finds: the Marfa's items, or the app's commands and places.
+public enum PaletteMode: Hashable, Sendable {
+    case items
+    case commands
 }
 
 /// Builds the views a package supplies to the shell, so the shell depends on none of them.
