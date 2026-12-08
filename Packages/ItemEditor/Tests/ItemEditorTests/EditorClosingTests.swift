@@ -34,11 +34,13 @@ struct EditorClosingTests {
     /// busy Mac may still be when its window closes.
     ///
     /// After it says it is ready, it says its title is out of view, which tells the test the app has heard it is ready.
+    /// It keeps every call it has not answered: WebKit answers a call whose promise it collects as if the page threw.
     private static func pageThatNeverTakesInTheItem(in scratch: Scratch) throws -> URL {
         try FileManager.default.createDirectory(at: scratch.directory, withIntermediateDirectories: true)
         let page = """
             <!doctype html><title>Taking in the item</title><script>
-            const never = () => new Promise(() => {})
+            const unanswered = []
+            const never = () => new Promise((resolve) => unanswered.push(resolve))
             window.editor = {
               setItem() {}, setSettings() {}, setHeading() {}, setHostActive() {},
               showTitle: never, flushTitle: never, load: never, reload: never, flush: never,
