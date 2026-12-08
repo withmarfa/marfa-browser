@@ -260,6 +260,36 @@ struct PageContainerGallery: View {
                     }
                 }
             }
+            // A folded bar tucks into the page's corner: a player's, then a PDF's beside a floating panel.
+            sheet {
+                PageContainer(.reading, top: .item, hasBottomBar: true) {
+                    ItemHeading(
+                        Text(verbatim: "Call with the builder"), line: Text(Words.recorded("yesterday at 11:48")))
+                }
+                .bottomBar {
+                    BottomBar(isFolded: .constant(true)) {
+                        EmptyView()
+                    } folded: {
+                        BarButton(.play, .play, role: .main, iconSize: IconSize.mark) {}
+                        BarReading(Text(verbatim: "1:54"))
+                    }
+                }
+            }
+            sheet {
+                PageContainer(.reading, top: .item, hasBottomBar: true) {
+                    ItemHeading(Text(verbatim: "Boiler service certificate"))
+                }
+                .bottomBar {
+                    BottomBar(isFolded: .constant(true)) {
+                        EmptyView()
+                    } folded: {
+                        BarValue(Text(Words.page(1, of: 3)), .page) {}
+                    }
+                }
+                .floatingPanel(isShown: true) {
+                    Panel { Tags(["household", "2026"]) }
+                }
+            }
             sheet {
                 PageContainer(.reading, top: .flush) {
                     Advice(Text(verbatim: "A connector keeps this item, so it’s meant to be read only."))
