@@ -255,7 +255,7 @@ struct EditorSessionTests {
         document.answer = .server
         document.change(body: "Second", tell: false)
         document.change(body: "Second", tell: false)
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await takesAnswers(editor, for: .body))
         editor.bodyEdited("Third")
         await editor.save()
         #expect(document.saves.last == .init(edit: DocumentEdit(body: "Third"), readAt: 3))
