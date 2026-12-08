@@ -14,7 +14,8 @@ enum Appearance: String, CaseIterable, Identifiable {
     var appearance: Appearance = .light {
         didSet { NSApp.appearance = appearance.nsAppearance }
     }
-    var page: Page = .formatting
+    var page: Page = .final
+    var finalHeight: CGFloat = 40
     var ground: Ground = .glass
     var kind: BarKind = .formatting
     var interactive = true
@@ -55,7 +56,7 @@ struct GlassBarVariantsApp: App {
         guard let folder = model.shootFolder else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? await Task.sleep(for: .seconds(1.5))
-        let pages = Page.allCases.filter { $0 != .glass }
+        let pages = CommandLine.arguments.contains("--final") ? [Page.final] : Page.allCases.filter { $0 != .glass && $0 != .final }
         for ground in [Ground.glass, .classic] {
             for appearance in Appearance.allCases {
                 for (index, page) in pages.enumerated() {
@@ -85,7 +86,7 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: Binding(get: { model.page }, set: { if let page = $0 { model.page = page } })) {
-                ForEach(["Round 1: the glass", "Round 2: polish"], id: \.self) { round in
+                ForEach(["Round 3: final pass", "Round 2: polish", "Round 1: the glass"], id: \.self) { round in
                     Section(round) {
                         ForEach(Page.allCases.filter { $0.round == round }) { page in
                             Text(page.title).tag(page)
@@ -98,6 +99,8 @@ struct RootView: View {
             Group {
                 if model.page == .glass {
                     GlassPage(model: model)
+                } else if model.page == .final {
+                    FinalPage().environment(\.finalBarHeight, model.finalHeight).ground(model.ground)
                 } else {
                     OptionsPage(page: model.page).ground(model.ground)
                 }
@@ -123,6 +126,16 @@ struct RootView: View {
                         Toggle("Glass reacts to the pointer", isOn: $model.interactive).toggleStyle(.checkbox)
                     }
                 } else {
+                    if model.page == .final {
+                        ToolbarItem {
+                            Picker("Bar height", selection: $model.finalHeight) {
+                                Text("40 high").tag(CGFloat(40))
+                                Text("44 high").tag(CGFloat(44))
+                            }
+                            .pickerStyle(.segmented)
+                            .fixedSize()
+                        }
+                    }
                     ToolbarItem {
                         Picker("Bars", selection: $model.ground) {
                             ForEach(Ground.allCases) { Text($0.rawValue).tag($0) }

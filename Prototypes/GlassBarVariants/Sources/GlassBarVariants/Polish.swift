@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A page of the prototype, in the sidebar.
 enum Page: String, CaseIterable, Identifiable {
-    case glass, formatting, folded, player, selection, progress
+    case glass, formatting, folded, player, selection, progress, final
     var id: Self { self }
 
     var title: String {
@@ -14,10 +14,17 @@ enum Page: String, CaseIterable, Identifiable {
         case .player: "Audio player"
         case .selection: "Selection bar"
         case .progress: "Progress and context"
+        case .final: "All bars, final pass"
         }
     }
 
-    var round: String { self == .glass ? "Round 1: the glass" : "Round 2: polish" }
+    var round: String {
+        switch self {
+        case .glass: "Round 1: the glass"
+        case .final: "Round 3: final pass"
+        default: "Round 2: polish"
+        }
+    }
 
     var summary: String {
         switch self {
@@ -27,6 +34,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .player: "A waveform or a progress line instead of the slider between the two times."
         case .selection: "A squarer word button, and less room before Close."
         case .progress: "Places in the app that could show progress or context in a bar."
+        case .final: "Each bar today, then its final form."
         }
     }
 }
@@ -52,6 +60,7 @@ struct Option: Identifiable {
         case .player: player
         case .selection: selection
         case .progress: progress
+        case .final: []
         }
     }
 
