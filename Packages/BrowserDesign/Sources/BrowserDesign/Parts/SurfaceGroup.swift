@@ -3,8 +3,9 @@ import SwiftUI
 /// Rows in one hairline group: a rounded rectangle on the sheet's color with a hairline edge, and a hairline between
 /// each row and the next.
 ///
-/// Home's notices and the settings rows are drawn in it. Each view in `content` is one row; the group adds no inset, so
-/// each row keeps its own height and edges. With no rows, draw no group.
+/// Home's notices, the ways things arrive in an empty Marfa and the settings rows are drawn in it. Each view in
+/// `content` is one row; the group adds no inset, so each row keeps its own height and edges. With no rows, draw no
+/// group.
 public struct SurfaceGroup<Content: View>: View {
     private let content: Content
 
