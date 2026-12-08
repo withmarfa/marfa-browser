@@ -68,7 +68,8 @@ public protocol HotKeyRegistering: AnyObject {
     func resume() -> [HotKeyToken: HotKeyRefusal]
 
     /// Called once the registrar has asked the Mac again for each shortcut after the keyboard layout changed, with why
-    /// the Mac no longer gives a token's shortcut, such as a character the new layout does not type.
+    /// the Mac no longer gives a token's shortcut, such as a character the new layout does not type. It is called with
+    /// no shortcut held too, from the first registration asked for, and never while suspended.
     var layoutChanged: (@MainActor ([HotKeyToken: HotKeyRefusal]) -> Void)? { get set }
 }
 

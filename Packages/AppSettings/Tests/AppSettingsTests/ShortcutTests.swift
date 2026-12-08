@@ -30,6 +30,9 @@ final class FakeRegistrar: HotKeyRegistering {
     var refusalWhileSuspended: HotKeyRefusal = .heldByAnotherApp
 
     var isSuspended: Bool { suspendCount > resumeCount }
+    /// Whether a layout change reaches the owner: as with ``CarbonHotKeys``, from the first registration asked for,
+    /// whatever its answer.
+    private(set) var watchesLayout = false
     var heldShortcuts: [CommandShortcut] { held.values.map(\.shortcut) }
 
     func check(_ shortcut: CommandShortcut) throws(HotKeyRefusal) {
@@ -59,6 +62,7 @@ final class FakeRegistrar: HotKeyRegistering {
     func register(_ shortcut: CommandShortcut, handler: @escaping @MainActor () -> Void) throws(HotKeyRefusal)
         -> HotKeyToken
     {
+        watchesLayout = true
         try check(shortcut)
         if let refusal = refused[shortcut] { throw refusal }
         if held.values.contains(where: { $0.shortcut == shortcut }) { throw .heldByAnotherApp }
@@ -81,14 +85,16 @@ final class FakeRegistrar: HotKeyRegistering {
     var layoutChanged: (@MainActor ([HotKeyToken: HotKeyRefusal]) -> Void)?
 
     /// Switches to a keyboard layout that types none of `untypable`: each held shortcut among them is lost, as the Mac
-    /// refuses it, and every other is kept.
+    /// refuses it, and every other is kept. As with ``CarbonHotKeys``, the owner hears of it even with nothing held,
+    /// but not while suspended or before any registration.
     func changeLayout(untypable: Set<CommandShortcut>) {
+        for shortcut in untypable { refused[shortcut] = .unavailable }
+        guard watchesLayout, !isSuspended else { return }
         var lost: [HotKeyToken: HotKeyRefusal] = [:]
         for (token, entry) in held where untypable.contains(entry.shortcut) {
             held[token] = nil
             lost[token] = .unavailable
         }
-        for shortcut in untypable { refused[shortcut] = .unavailable }
         layoutChanged?(lost)
     }
 }
