@@ -32,12 +32,53 @@ public enum RowSize: Sendable, CaseIterable {
 }
 
 /// How a row is filled, because a row's state is a fill and never a line.
+///
+/// Every row draws its state with `rowFill(_:isHovered:radius:)`, so a list row and a row that opens fill alike.
 public enum RowHighlight: Sendable {
     case none
     /// The open row, or the current place.
     case current
     /// One of the selected rows.
     case selected
+
+    /// The fill a row in this state takes, with the pointer over it or not.
+    ///
+    /// A selected row is the accent tint, or the current fill while its list does not have the keyboard in the key
+    /// window (``SelectionFillStyle``). The pointer changes only a row with no other state.
+    func fill(isHovered: Bool) -> RowFill {
+        switch self {
+        case .selected: .selection
+        case .current: .current
+        case .none: isHovered ? .hover : .clear
+        }
+    }
+}
+
+/// The fills a row's state is drawn in.
+enum RowFill: Sendable, Equatable {
+    case clear, hover, selection, current
+
+    var style: AnyShapeStyle {
+        switch self {
+        case .clear: AnyShapeStyle(.clear)
+        case .hover: AnyShapeStyle(DesignColor.hover)
+        case .selection: AnyShapeStyle(.selectionFill)
+        case .current: AnyShapeStyle(DesignColor.current)
+        }
+    }
+}
+
+extension View {
+    /// Fills this row for its state, in a rounded rectangle of `radius`, and lets the whole shape take clicks.
+    ///
+    /// - Parameters:
+    ///   - highlight: Whether the row is selected, current or neither.
+    ///   - isHovered: Whether the pointer is over the row.
+    ///   - radius: The row's corner radius, such as ``RowSize/radius``.
+    public func rowFill(_ highlight: RowHighlight, isHovered: Bool, radius: CGFloat) -> some View {
+        background(highlight.fill(isHovered: isHovered).style, in: .rect(cornerRadius: radius))
+            .contentShape(.rect(cornerRadius: radius))
+    }
 }
 
 /// A row that can hold others: a type with types under it, or a collection with collections in it.
@@ -46,6 +87,9 @@ public enum RowHighlight: Sendable {
 /// the icon becomes a gray chevron in the same spot: clicking the chevron shows or hides what is inside, and
 /// clicking the name opens the row's place. A row that holds nothing changes only its fill under the pointer.
 /// Draw what is inside as rows one `level` deeper.
+///
+/// Show what is inside by default: start `isExpanded` at `true`, so a type with types under it opens with them
+/// showing, and the person hides them with the chevron.
 ///
 /// A row on its own takes the keyboard: Tab (with the Mac's full keyboard access) focuses it, Return or Space opens
 /// its place, and, for a row that holds others, the right arrow shows what is inside and the left arrow hides it. A
@@ -119,8 +163,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
         .padding(.leading, size.edge + CGFloat(level) * Spacing.nestedStep)
         .padding(.trailing, size.edge)
         .frame(height: size.height)
-        .background(fill, in: .rect(cornerRadius: size.radius))
-        .contentShape(.rect(cornerRadius: size.radius))
+        .rowFill(highlight, isHovered: showsChevron ?? isHovered, radius: size.radius)
         .onTapGesture(perform: open)
         .onHover { isHovered = $0 }
         .modifier(RowKeyboard(isOff: inList, isExpanded: isExpanded, open: open))
@@ -169,14 +212,6 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
             .onTapGesture { isExpanded.wrappedValue.toggle() }
         } else {
             lead.frame(width: size.iconSize, height: size.iconSize)
-        }
-    }
-
-    private var fill: AnyShapeStyle {
-        switch highlight {
-        case .selected: AnyShapeStyle(.selectionFill)
-        case .current: AnyShapeStyle(DesignColor.current)
-        case .none: AnyShapeStyle(showsChevron ?? isHovered ? DesignColor.hover : .clear)
         }
     }
 }

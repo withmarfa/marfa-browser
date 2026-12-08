@@ -104,6 +104,14 @@ import Testing
         #expect(Row.keyAction(.upArrow, isExpanded: nil) == nil)
     }
 
+    @Test func aRowsStateWinsOverThePointer() {
+        #expect(RowHighlight.none.fill(isHovered: false) == .clear)
+        #expect(RowHighlight.none.fill(isHovered: true) == .hover)
+        #expect(RowHighlight.selected.fill(isHovered: true) == .selection)
+        #expect(RowHighlight.current.fill(isHovered: true) == .current)
+        #expect(RowHighlight.current.fill(isHovered: false) == .current)
+    }
+
     private struct Condition: Identifiable {
         var id: Int
     }
