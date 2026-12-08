@@ -314,7 +314,9 @@ editor's formatting bar at each width, set `ITEM_EDITOR_RENDER_DIR` and run the 
 `Packages/ItemEditor` the same way. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
 `BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. The pages are drawn
-with the Standard bar; the window's own buttons and the Native bar are the system's, so they are checked in the app.
+with the Standard bar; the window's own buttons and the Native bar are the system's, so they are not drawn.
+`WindowButtonsTests` (`BrowserDesign`) and `NativeToolbarOrderTests` (`BrowserShell`) check where they sit in a real
+window that is never shown, and how they look is checked in the app.
 
 To draw the same screens and the item pages with the real items of a test Marfa, set `MARFA_API_URL`, `MARFA_API_KEY`
 and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy between runs) and run
