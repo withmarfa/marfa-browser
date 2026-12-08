@@ -12,4 +12,14 @@ struct ExcerptTests {
         #expect(runs.map(\.text).joined() == "write <b>this</b> in plan & more")
         #expect(runs.filter(\.isMatch).map(\.text) == ["plan"])
     }
+
+    @Test func anExcerptThatOnlyRepeatsTheTitleSaysNothingMore() {
+        let title = "Book club: pick the next book"
+        let same = SearchExcerpt(html: "<mark>Book</mark> club: pick the next <mark>book</mark>")
+        #expect(!PaletteResults.excerpt(same, saysMoreThan: title))
+        #expect(!PaletteResults.excerpt(SearchExcerpt(html: "…pick  the NEXT <mark>book</mark>…"), saysMoreThan: title))
+        #expect(PaletteResults.excerpt(SearchExcerpt(html: "the <mark>book</mark> for March"), saysMoreThan: title))
+        #expect(PaletteResults.excerpt(same, saysMoreThan: nil))
+        #expect(!PaletteResults.excerpt(SearchExcerpt(html: " … "), saysMoreThan: nil))
+    }
 }

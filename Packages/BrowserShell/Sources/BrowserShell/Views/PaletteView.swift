@@ -182,9 +182,12 @@ struct PaletteView: View {
         }
     }
 
-    /// The line under a result: the words round what was found, or the start of the item's text.
+    /// The line under a result: the words round what was found when they say more than the title, or else the start
+    /// of the item's text.
     private func line(of found: FoundItem, words: [String]) -> [MarkedRun]? {
-        if let excerpt = found.excerpt, model.services.preferences.showsMatchingLine {
+        if let excerpt = found.excerpt, model.services.preferences.showsMatchingLine,
+            PaletteResults.excerpt(excerpt, saysMoreThan: found.row.title)
+        {
             return PaletteResults.runs(of: excerpt)
         }
         return found.row.preview.map { PaletteResults.marked($0, words) }

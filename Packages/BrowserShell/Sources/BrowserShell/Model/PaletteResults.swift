@@ -97,6 +97,24 @@ enum PaletteResults {
         excerpt.runs.map { MarkedRun($0.text, isMatch: $0.isMatch) }
     }
 
+    /// Whether `excerpt` says more than `title`: Marfa gives the title itself as the excerpt when the match is there.
+    ///
+    /// Case, accents, spaces and the ellipses round an excerpt are not counted.
+    static func excerpt(_ excerpt: SearchExcerpt, saysMoreThan title: String?) -> Bool {
+        let text = plain(excerpt.runs.map(\.text).joined())
+        guard !text.isEmpty else { return false }
+        guard let title else { return true }
+        return !plain(title).contains(text)
+    }
+
+    private static func plain(_ text: String) -> String {
+        fold(text)
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "…."))
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     private static func joined(_ runs: [MarkedRun]) -> [MarkedRun] {
         runs.reduce(into: []) { joined, run in
             if let last = joined.last, last.isMatch == run.isMatch {
