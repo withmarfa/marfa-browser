@@ -179,7 +179,7 @@ enum Words {
 
     static func couldNotReadDelete(_ reason: String) -> String {
         String(
-            localized: "Nothing was moved to the Bin, because what goes with it can’t be read. \(reason)",
+            localized: "Nothing was moved to the Bin, because Marfa can’t tell what would go there. \(reason)",
             bundle: .module)
     }
 

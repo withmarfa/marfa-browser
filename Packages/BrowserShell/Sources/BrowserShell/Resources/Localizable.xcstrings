@@ -1618,13 +1618,13 @@
         }
       }
     },
-    "Nothing was moved to the Bin, because what goes with it can’t be read. %@" : {
+    "Nothing was moved to the Bin, because Marfa can’t tell what would go there. %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing was moved to the Bin, because what goes with it can’t be read. %@"
+            "value" : "Nothing was moved to the Bin, because Marfa can’t tell what would go there. %@"
           }
         }
       }
