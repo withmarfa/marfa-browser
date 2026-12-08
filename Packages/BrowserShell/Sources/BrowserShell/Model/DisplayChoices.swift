@@ -20,9 +20,11 @@ struct DisplayChoices: Equatable {
         showsLayout = isList
         showsOrder = isList && model.place != .bin
         showsViewOrder = showsOrder && { if case .view = model.place { true } else { false } }()
-        showsGrouping = isList
+        let isCollection = { if case .collection = model.place { true } else { false } }()
+        // A collection's items and the list of every collection sit under headings of their own, never under days.
+        showsGrouping = isList && !isCollection && !model.listsCollections
         showsArchived = isList && model.place != .bin
-        showsColumns =
-            isList && model.display == .list && model.place != .bin && BarPlace(model.place) != .collections
+        // The list of every collection fixes its columns to the items each holds and the date.
+        showsColumns = isList && model.display == .list && model.place != .bin && !model.listsCollections
     }
 }

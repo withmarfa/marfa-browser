@@ -82,6 +82,12 @@ public final class ShellModel {
     private(set) var homeFeed: (any ItemListing)?
     /// The collection the page shows, read for its name.
     private(set) var placeItem: (any ItemListing)?
+    /// The collections nested in the collection the page shows, made once for the page and again only when its sort
+    /// changes, so the page's header can come and go without reading them again.
+    private(set) var nestedCollections: NestedCollections?
+    /// How many days the Bin keeps an item, 0 when nothing expires, or `nil` before the setting is read or when it
+    /// cannot be.
+    private(set) var binRetentionDays: Int?
     /// One listing per item a menu asked about, each selecting that item only when it is a favourite.
     @ObservationIgnored private var favouriteProbes: [String: any ItemListing] = [:]
     @ObservationIgnored private var probeOrder: [String] = []
@@ -270,6 +276,11 @@ public final class ShellModel {
         tags = await backend.tags()
     }
 
+    /// Reads how long the Bin keeps an item, for its rule and its Expires column.
+    func readBinRetention() async {
+        binRetentionDays = await backend.binRetentionDays()
+    }
+
     // MARK: Keeping the page in step with navigation
 
     /// Brings the listings and the open item in step with where the navigation is.
@@ -292,6 +303,8 @@ public final class ShellModel {
             syncHome(place == .home)
             if case .collection(let id) = place {
                 placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
+                // Opening a collection's page opens the collection, so it leads the recent ones.
+                recentlyOpened.record(id)
             } else {
                 placeItem = nil
             }
@@ -311,6 +324,7 @@ public final class ShellModel {
     }
 
     private func updateListing() {
+        defer { keepNestedCollections() }
         let place = navigation.place
         var viewQuery: ItemQuery?
         if case .view(let id) = place {
@@ -330,6 +344,18 @@ public final class ShellModel {
                 readsBin
                 ? services.listings.listing(for: .bin, narrowedBy: query) : services.listings.listing(for: query)
         }
+    }
+
+    /// Keeps the nested collections made for the collection the page shows, in the sort its items have, and none for
+    /// another place.
+    private func keepNestedCollections() {
+        guard case .collection(let id) = navigation.place else {
+            nestedCollections = nil
+            return
+        }
+        let sort = listing?.query.sort
+        if let nestedCollections, nestedCollections.parent == id, nestedCollections.sort == sort { return }
+        nestedCollections = NestedCollections(source: services.listings, parent: id, sort: sort)
     }
 
     /// The query of every item with no narrowing, which the New menu and an unnarrowed type row count.
@@ -525,7 +551,7 @@ public final class ShellModel {
         if inThisWindow {
             guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
         }
-        recentItems.record(id)
+        recentlyOpened.record(id)
         switch opening {
         case .ownWindow where place == .bin:
             navigation.show(item: id)
@@ -540,7 +566,12 @@ public final class ShellModel {
 
     func openRow(at index: Int) {
         guard let id = listing?.id(at: index) else { return }
-        open(id)
+        openListed(id)
+    }
+
+    /// Opens an item of the list shown: on the list of every collection, the collection's page, and otherwise the item.
+    func openListed(_ id: String) {
+        if listsCollections { go(to: .collection(id)) } else { open(id) }
     }
 
     /// Closes the open item, or a new item's page, which is all Close does while one shows.

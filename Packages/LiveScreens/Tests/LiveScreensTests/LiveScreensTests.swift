@@ -279,6 +279,10 @@ struct Screens {
         for page in pages {
             if page.frame == "A01-collection" {
                 try await draw("A01-Collection-Open", at: .collection(page.itemID))
+                // Each picture has its own settings, so the visit is recorded as opening the page records it.
+                try await draw(
+                    "K14-Collections-Recent", at: .type(BarPlace.collectionType),
+                    change: { $0.recentlyOpened.record(page.itemID) })
                 continue
             }
             let beside = page.frame == "K06-picture"

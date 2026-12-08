@@ -298,6 +298,17 @@
         }
       }
     },
+    "Could not read the collections in this one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read the collections in this one"
+          }
+        }
+      }
+    },
     "Could not read this list" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1823,6 +1834,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ items"
+          }
+        }
+      }
+    },
+    "All Collections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Collections"
           }
         }
       }

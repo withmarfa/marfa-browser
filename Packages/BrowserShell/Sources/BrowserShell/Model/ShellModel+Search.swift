@@ -24,8 +24,14 @@ extension ShellModel {
     /// How many recently opened items the commands mode lists.
     nonisolated static let recentCommandRows = 3
 
-    /// The items this Marfa opened most recently.
+    /// The items this Marfa opened most recently, as many as the palette lists.
     var recentItems: RecentItems { RecentItems(instanceID: instanceID, defaults: defaults) }
+
+    /// The items this Marfa opened most recently, as many as are kept, which an item opened is recorded in, so the
+    /// Collections page finds collections among more than the palette lists.
+    var recentlyOpened: RecentItems {
+        RecentItems(instanceID: instanceID, limit: RecentItems.mostLimit, defaults: defaults)
+    }
 
     // MARK: Opening
 

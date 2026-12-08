@@ -89,8 +89,15 @@ private struct ListContent: View {
         .onChange(of: hasRows) { if $1 { spinnerShown = false } }
     }
 
-    private var header: some View {
+    @ViewBuilder private var header: some View {
         ListHeader(model: model, listing: listing, filtersShown: $filtersShown)
+        if !model.isItemBesideList {
+            if case .collection(let id) = model.place {
+                CollectionContents(model: model).id(id)
+            } else if model.listsCollections, model.display == .list, listing.count > 0 {
+                RecentCollectionsHeader(model: model)
+            }
+        }
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -149,6 +156,12 @@ struct ListHeader: View {
 
     private var count: Text { Text(listing.count, format: .number) }
 
+    /// The Bin's rule, under its title, once the Marfa has said how long it keeps an item and that items expire.
+    private var binRule: Text? {
+        guard BinExpiry.shows(model.binRetentionDays), let days = model.binRetentionDays else { return nil }
+        return Text(DesignWords.binKeeps(days: days))
+    }
+
     private func toggleFilters() { filtersShown = !showsFilters }
 
     @ViewBuilder private var top: some View {
@@ -199,7 +212,7 @@ struct ListHeader: View {
         case .view:
             ViewRow(model: model, listing: listing)
         case .bin:
-            PageTitle(Text(DesignWords.bin), count: count) {
+            PageTitle(Text(DesignWords.bin), count: count, detail: binRule) {
                 if listing.count > 0 {
                     CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) {
                         model.requestEmptyBin()
@@ -207,10 +220,12 @@ struct ListHeader: View {
                     .disabled(!model.isEnabled(.emptyBin))
                 }
             }
+            .task { await model.readBinRetention() }
         case .collection(let id):
             CollectionHeading(
                 Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""),
                 count: Text(verbatim: Words.itemCount(listing.count)),
+                description: model.placeItem?.row(at: 0)?.preview.map { Text(verbatim: $0) },
                 isFavourite: model.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
                 onFavourite: {

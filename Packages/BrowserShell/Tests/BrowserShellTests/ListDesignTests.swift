@@ -275,12 +275,26 @@ struct DisplayChoicesTests {
         #expect(choices.showsGrouping && choices.showsLayout)
     }
 
-    @Test func collectionsAndAGalleryHaveNoColumnChoice() {
+    @Test func theCollectionsListAndAGalleryHaveNoColumnChoice() {
         #expect(!DisplayChoices(model: Rig(place: .type(BarPlace.collectionType)).model).showsColumns)
         let rig = Rig(place: .library)
         #expect(DisplayChoices(model: rig.model).showsColumns)
         rig.model.display = .gallery
         #expect(!DisplayChoices(model: rig.model).showsColumns)
+    }
+
+    @Test func aCollectionsPageChoosesColumnsAndNeitherItNorTheCollectionsListGroupsByDay() {
+        let collection = DisplayChoices(model: Rig(place: .collection("c1")).model)
+        #expect(collection.showsColumns, "A collection's rows follow the chosen columns.")
+        #expect(!collection.showsGrouping)
+        #expect(collection.showsArchived && collection.showsOrder)
+
+        let rig = Rig(place: .type(BarPlace.collectionType))
+        #expect(!DisplayChoices(model: rig.model).showsGrouping)
+        rig.model.display = .gallery
+        #expect(!DisplayChoices(model: rig.model).showsGrouping)
+
+        #expect(DisplayChoices(model: Rig(place: .type("core.note")).model).showsGrouping)
     }
 }
 

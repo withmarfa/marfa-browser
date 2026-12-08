@@ -27,6 +27,9 @@ final class PagedListing: ItemListing {
         /// What can change the Bin: a row it shows, an item that went to the Bin or left the copy, and a trash, delete
         /// or restore waiting in the queue or just sent. An edit to an item out of the Bin reads nothing.
         case bin
+        /// What ``items`` follows, read again only once no change has come for ``PagedListing/settle``, because each
+        /// read asks the Marfa itself.
+        case marfaItems
     }
 
     private(set) var query: ItemQuery
@@ -54,7 +57,7 @@ final class PagedListing: ItemListing {
     private let following: Following
 
     static let margin = 25
-    /// How long the Bin's list waits for more changes before it reads again, so a run of them costs one read.
+    /// How long a list that settles waits for more changes before it reads again, so a run of them costs one read.
     static let settle = Duration.milliseconds(300)
     private static let binWrites: Set<WriteKind> = [.deleteItem, .trashNamedItem, .restoreItem]
 
@@ -124,11 +127,12 @@ final class PagedListing: ItemListing {
         case .parts(let parts):
             let rows = parts.rows
             switch following {
-            case .items:
+            case .items, .marfaItems:
                 let changed =
                     !rows.items.isEmpty || !rows.removedItems.isEmpty || !rows.edges.isEmpty
                     || !rows.removedEdges.isEmpty || parts.views
-                if changed { reread(keeping: items.count) }
+                guard changed else { return }
+                if following == .marfaItems { settle() } else { reread(keeping: items.count) }
             case .bin:
                 let shown = !rows.removedItems.isEmpty || rows.items.contains(where: shows)
                 if shown { settle() }
