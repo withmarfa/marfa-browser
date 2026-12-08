@@ -320,14 +320,17 @@ public final class AppPreferences {
         typeIconStyle =
             defaults.string(forKey: Key.typeIconStyle).flatMap(TypeIconChoice.init(rawValue:))
             ?? Self.defaultTypeIconStyle
-        highlight = defaults.string(forKey: Key.highlight).flatMap(HighlightChoice.init(rawValue:)) ?? Self.defaultHighlight
-        menuStyle = defaults.string(forKey: Key.menuStyle).flatMap(MenuStyleChoice.init(rawValue:)) ?? Self.defaultMenuStyle
+        highlight =
+            defaults.string(forKey: Key.highlight).flatMap(HighlightChoice.init(rawValue:)) ?? Self.defaultHighlight
+        menuStyle =
+            defaults.string(forKey: Key.menuStyle).flatMap(MenuStyleChoice.init(rawValue:)) ?? Self.defaultMenuStyle
         interfaceTextSize =
             (defaults.object(forKey: Key.interfaceTextSize) as? Int).flatMap {
                 Self.interfaceTextSizes.contains($0) ? $0 : nil
             } ?? Self.defaultInterfaceTextSize
         webPictures =
-            defaults.string(forKey: Key.webPictures).flatMap(WebPictureLoading.init(rawValue:)) ?? Self.defaultWebPictures
+            defaults.string(forKey: Key.webPictures).flatMap(WebPictureLoading.init(rawValue:))
+            ?? Self.defaultWebPictures
         editorFont = Self.familyName(defaults.string(forKey: Key.editorFont)) ?? Self.defaultEditorFont
         editorCodeFont = Self.familyName(defaults.string(forKey: Key.editorCodeFont)) ?? Self.defaultEditorCodeFont
         editorTextSize =
