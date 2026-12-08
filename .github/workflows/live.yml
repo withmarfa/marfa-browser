@@ -7,6 +7,8 @@ name: Live tests
 # `Scripts/live-tests.sh` sets `MARFA_LIVE_DELETES` to that server's address. AGENTS.md's Releasing section says to check
 # this workflow's last run, or run it, before tagging.
 on:
+  push:
+    branches: [s347/live-tests]
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
