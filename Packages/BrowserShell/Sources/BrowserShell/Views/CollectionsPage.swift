@@ -5,7 +5,8 @@ import SwiftUI
 
 /// What the list of every collection shows above its rows: the collections opened lately, then All Collections.
 ///
-/// With no recent collection, it shows nothing. The recent collections are read once the page appears, so drawing the page again reads nothing.
+/// With no recent collection, it shows nothing. The recent collections are read once the page appears, so drawing the
+/// page again reads nothing.
 struct RecentCollectionsHeader: View {
     let model: ShellModel
     @State private var recent: RecentCollections?
