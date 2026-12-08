@@ -160,7 +160,7 @@ extension ShellModel {
             leave.goAhead()
             return
         }
-        recentItems.record(made.id)
+        recentlyOpened.record(made.id)
         navigation.show(item: made.id)
         sync()
         await rowArrives(made.id)
