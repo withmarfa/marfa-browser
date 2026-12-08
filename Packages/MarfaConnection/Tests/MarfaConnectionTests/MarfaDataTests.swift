@@ -274,8 +274,7 @@ struct MarfaDataTests {
         }
         #expect(await eventually { listing.count == 1 })
         // The copy's opening update reads once more; the count starts after it.
-        try await Task.sleep(for: PagedListing.settle * 2)
-        #expect(await eventually { !listing.isLoading })
+        #expect(await eventually { reads.withLock { $0 } == 2 && !listing.isLoading })
         let first = reads.withLock { $0 }
 
         // An edit to an item out of the Bin, as the editor saves it.
