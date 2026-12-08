@@ -7,7 +7,7 @@ import Testing
 
 /// The Account settings against a test Marfa, through the same connection the app opens.
 ///
-/// They run only when `MARFA_LIVE_URL` and `MARFA_LIVE_KEY` name a test instance. They read from it and export it; they
+/// They run only when `MARFA_API_URL` and `MARFA_API_KEY` name a test instance. They read from it and export it; they
 /// change nothing on it.
 @MainActor
 @Suite(.enabled(if: Live.isConfigured), .serialized)

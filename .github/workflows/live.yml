@@ -1,0 +1,86 @@
+name: Live tests
+
+# The tests that prove a write reaches a real Marfa, which `ci.yml` skips: they run weekly and on demand against a
+# throwaway Marfa booted on the runner, the way marfa-swift's CI does. The Marfa is the release that the pinned
+# marfa-swift was made from, booted with marfa's own `core/scripts/server-up.sh`. No secret is read: the server, its
+# key and its data exist only for the run, and the tests that delete items for good run only because
+# `Scripts/live-tests.sh` sets `MARFA_LIVE_DELETES` to that server's address. AGENTS.md's Releasing section says to check
+# this workflow's last run, or run it, before tagging.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: live-tests
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live tests
+    # The organization runs at most five macOS jobs at once.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select -s /Applications/Xcode_27.1.app
+
+      - name: Test the live verdict check
+        run: Scripts/live-verdict.test.sh
+
+      # The marfa-swift this app pins decides the Marfa: that tag's `core.pin` is the marfa commit, and the tag's
+      # `scripts/release-archive.sh` fetches the release made from it, as marfa-swift's own CI does.
+      - name: Read the marfa-swift this app pins
+        id: pins
+        run: |
+          Scripts/check-pins.sh
+          version="$(sed -n 's|.*"https://github.com/withmarfa/marfa-swift", exact: "\([0-9.]*\)".*|\1|p' Packages/BrowserCore/Package.swift)"
+          [[ -n "${version}" ]] || { echo "::error::Packages/BrowserCore/Package.swift pins no marfa-swift version"; exit 1; }
+          echo "marfa_swift=v${version}" >>"${GITHUB_OUTPUT}"
+      - name: Check out the marfa-swift scripts at that tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: withmarfa/marfa-swift
+          ref: ${{ steps.pins.outputs.marfa_swift }}
+          path: .live/marfa-swift
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Read the marfa commit it pins
+        id: core
+        run: echo "sha=$(tr -d '[:space:]' <.live/marfa-swift/core.pin)" >>"${GITHUB_OUTPUT}"
+      # Only what `server-up.sh` and `server-down.sh` need.
+      - name: Check out marfa's server scripts at that commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: withmarfa/marfa
+          ref: ${{ steps.core.outputs.sha }}
+          path: .live/marfa
+          sparse-checkout: core/scripts
+          persist-credentials: false
+      - name: Fetch the marfa release at that commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .live/marfa-swift/scripts/release-archive.sh "${RUNNER_TEMP}/marfa-release"
+
+      - name: Run the live tests against a throwaway Marfa
+        env:
+          MARFA_SERVER_BIN: ${{ runner.temp }}/marfa-release/marfa-server
+          MARFA_CLI: ${{ runner.temp }}/marfa-release/marfa
+          MARFA_CORE_SCRIPTS: ${{ github.workspace }}/.live/marfa/core/scripts
+        run: Scripts/live-tests.sh "${RUNNER_TEMP}/live"
+
+      - name: Keep the logs of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs
+          path: |
+            ${{ runner.temp }}/live/*.log
+            ${{ runner.temp }}/live/*.jsonl
+          if-no-files-found: ignore
+          retention-days: 3

@@ -20,7 +20,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
-| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
+| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its live suites (`Live*Tests`) run only against a test Marfa that the environment names (see Live tests), because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: its bar, the lists, how an item opens, the window before its Marfa opens, and the app's commands. Also the panel (`Anywhere/`) that shows the palette and Quick Add over another app, on a shell model with no window. |
 | `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
@@ -457,6 +457,22 @@ uses the login keychain: it builds unsigned, with the settings above.
 
 Do not launch the app from an agent session: it opens a window.
 
+### Live tests
+
+The tests that send a write to a real Marfa skip themselves unless their environment names one. **Use a Marfa that can be
+lost**: they need a key with every owner permission, and some delete items for good. `Scripts/live-tests.sh` runs them all
+against a throwaway Marfa, and `live.yml` runs that script weekly and on demand, with no secret.
+
+| Suite | Needs | Writes or deletes |
+| --- | --- | --- |
+| `MarfaConnection`: `LiveAccountTests`, `LiveCollectionReadingTests` | `MARFA_API_URL`, `MARFA_API_KEY` | Nothing on the Marfa |
+| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views and collections they make, deleted for good; with `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` set, those items too |
+| `LiveScreens` | `MARFA_API_URL`, `MARFA_API_KEY`, `BROWSER_LIVE_RENDER_DIR` | Nothing on the Marfa; pictures in the folder |
+
+`xcodebuild` passes a variable to the tests only with the `TEST_RUNNER_` prefix; `swift test` passes the plain name, which
+the workflow and the script use. `swift test` exits 0 when every test skipped, so `Scripts/live-verdict.sh` reads the
+event stream and fails a run where none ran or any skipped.
+
 ## CI
 
 `ci.yml` has five jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift`,
@@ -479,7 +495,7 @@ the `feat`, `fix` and `perf` commits since the tag before; with no tag before, t
 `Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
 body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
 that body is then the notes as written. A manual run of the workflow is a dry run with ad hoc signing
-and a throwaway key, and publishes nothing. After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
+and a throwaway key, and publishes nothing. Before tagging, check that `live.yml`'s last run is green, or run it (`gh workflow run live.yml`). After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
 run. A pull request runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
 `Scripts/release/verify-app.sh adhoc` on it for every push to `main` that builds and for a pull request that changes what
 the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request that leaves `release` false is built in Debug only.
