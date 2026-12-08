@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import SwiftUI
 
 /// The editor for one item: its title above its text, with the formatting bar below.
@@ -118,71 +119,62 @@ private struct EditorContent: View {
             }
             EditorWebView(controller: model.controller)
         }
-        .overlay(alignment: .bottom) {
-            if preferences.showsFormattingBar {
-                FormattingBar(controller: model.controller, preferences: preferences)
-                    .disabled(model.leaving)
-            } else {
-                HStack {
-                    Spacer()
-                    Button {
-                        preferences.showsFormattingBar = true
-                    } label: {
-                        Label(String(localized: "Show Formatting Bar", bundle: .module), systemImage: "textformat")
-                            .labelStyle(.iconOnly)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(String(localized: "Show Formatting Bar", bundle: .module))
-                }
-                .padding(12)
-            }
+        .bottomBar {
+            FormattingBar(controller: model.controller, preferences: preferences)
+                .disabled(model.leaving)
         }
     }
 
+    /// The link note and the session's notices, floating at the top of the editor, newest last.
+    ///
+    /// A notice that only shows acknowledges nothing: only its Dismiss does, through the session.
     @ViewBuilder private var notices: some View {
-        if let note = model.linkNote {
-            row(Text(note)) {
-                Button(String(localized: "Dismiss", bundle: .module)) { model.linkNote = nil }
+        let notices = model.session.notices
+        VStack(spacing: Spacing.step8) {
+            if let note = model.linkNote {
+                FloatingNotice(Text(note), edge: .top) { model.linkNote = nil }
+            }
+            ForEach(notices) { notice in
+                FloatingNotice(Text(notice.message), actions: actions(for: notice), edge: .top) {
+                    model.session.dismiss(notice)
+                }
             }
         }
-        ForEach(model.session.notices) { notice in
-            row(Text(notice.message)) {
-                if notice.canTryAgain {
-                    Button(String(localized: "Try Again", bundle: .module)) { Task { await model.session.tryAgain() } }
-                }
-                if let text = model.session.unsentText(of: notice) {
-                    Button(String(localized: "Copy Text", bundle: .module)) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(text, forType: .string)
-                    }
-                }
-                if let file = notice.file {
-                    Button(String(localized: "Show in Finder", bundle: .module)) {
-                        NSWorkspace.shared.activateFileViewerSelecting([file])
-                    }
-                }
-                if case .keptAsCopy(let copy) = notice.kind {
-                    Button(String(localized: "Open the Copy", bundle: .module)) {
-                        model.open(LinkedItem(id: copy, title: ""))
-                    }
-                    if model.session.holdsTextOfACopy {
-                        Button(String(localized: "Show the Item’s Text", bundle: .module)) {
-                            Task { await model.session.showItemText() }
-                        }
-                    }
-                }
-                Button(String(localized: "Dismiss", bundle: .module)) { model.session.dismiss(notice) }
-            }
-        }
+        .padding(.horizontal, Spacing.step16)
+        .padding(.top, model.linkNote == nil && notices.isEmpty ? 0 : Spacing.step8)
+        .motion(value: NoticesShown(linkNote: model.linkNote, notices: notices.map(\.id)))
     }
 
-    private func row<Buttons: View>(_ message: Text, @ViewBuilder buttons: () -> Buttons) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            message.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            buttons()
+    /// What the person can do about a notice, in the order the notice offers it.
+    private func actions(for notice: EditorSession.Notice) -> [FloatingNotice.Action] {
+        var actions: [FloatingNotice.Action] = []
+        if notice.canTryAgain {
+            actions.append(.init(Text("Try Again", bundle: .module)) { Task { await model.session.tryAgain() } })
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.quaternary)
+        if let text = model.session.unsentText(of: notice) {
+            actions.append(
+                .init(Text("Copy Text", bundle: .module)) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                })
+        }
+        if let file = notice.file {
+            actions.append(
+                .init(Text("Show in Finder", bundle: .module)) {
+                    NSWorkspace.shared.activateFileViewerSelecting([file])
+                })
+        }
+        if case .keptAsCopy(let copy) = notice.kind {
+            actions.append(
+                .init(Text("Open the Copy", bundle: .module)) { model.open(LinkedItem(id: copy, title: "")) })
+            if model.session.holdsTextOfACopy {
+                actions.append(
+                    .init(Text("Show the Item’s Text", bundle: .module)) {
+                        Task { await model.session.showItemText() }
+                    })
+            }
+        }
+        return actions
     }
 
     /// Draws the links again when the app comes forward, since what they name may have changed meanwhile.
@@ -191,4 +183,10 @@ private struct EditorContent: View {
             model.controller.refreshLinks()
         }
     }
+}
+
+/// Which notices show, so the editor moves its layout on the window's motion when one comes or goes.
+private struct NoticesShown: Equatable {
+    let linkNote: String?
+    let notices: [UUID]
 }
