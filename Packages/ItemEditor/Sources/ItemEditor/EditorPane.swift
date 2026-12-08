@@ -126,8 +126,9 @@ private struct EditorContent: View {
         }
     }
 
-    /// The link note and the session's notices above the editor, newest last. They take their place in the layout and
-    /// push the title and the text down.
+    /// The link note and the session's notices above the editor, newest last.
+    ///
+    /// They take their place in the layout and push the title and the text down.
     ///
     /// A notice that only shows acknowledges nothing: only its Dismiss does, through the session.
     @ViewBuilder private var notices: some View {
