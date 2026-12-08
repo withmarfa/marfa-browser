@@ -17,7 +17,9 @@ private enum MakingTypes {
         ], titleField: "title", bodyField: "body")
     static let collection = ItemType(
         id: "core.collection", label: "Collection", plural: "Collections",
-        fields: [TypeField(name: "title", label: "Title", type: "string", required: true, declaredBy: "core.collection")],
+        fields: [
+            TypeField(name: "title", label: "Title", type: "string", required: true, declaredBy: "core.collection")
+        ],
         titleField: "title")
     static let plant = ItemType(
         id: "app.plant", label: "Plant", plural: "Plants",
@@ -161,7 +163,8 @@ struct MakingWriteTests {
             try await rig.backend.make(NewItemDraft(type: "app.plant", title: "Fern"))
         }
         await #expect(throws: NewItemProblem.needs(label: "Species")) {
-            try await rig.backend.make(NewItemDraft(type: "app.plant", title: "Fern", properties: ["species": .text("  ")]))
+            try await rig.backend.make(
+                NewItemDraft(type: "app.plant", title: "Fern", properties: ["species": .text("  ")]))
         }
         #expect(rig.keeper.writes == 0)
         #expect(rig.fake.writes.isEmpty)

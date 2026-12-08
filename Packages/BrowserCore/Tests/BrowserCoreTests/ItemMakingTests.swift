@@ -6,7 +6,8 @@ import Testing
 
 struct NewItemDraftTests {
     private let plant = NewItemForm(
-        type: "app.plant", fields: [
+        type: "app.plant",
+        fields: [
             NewItemField(name: "species", label: "Species", kind: .text, required: true),
             NewItemField(name: "height", label: "Height", kind: .number(isWhole: false)),
         ])

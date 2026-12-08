@@ -31,7 +31,8 @@ struct NewMenu: Equatable {
         let creatable = types.filter { $0.creatable && seen.insert($0.id).inserted }
         let names = Self.names(of: creatable)
         let entries = Dictionary(
-            creatable.map { ($0.id, Entry(id: $0.id, name: names[$0.id] ?? $0.label)) }, uniquingKeysWith: { a, _ in a })
+            creatable.map { ($0.id, Entry(id: $0.id, name: names[$0.id] ?? $0.label)) }, uniquingKeysWith: { a, _ in a }
+        )
         first = entries[shown]
         var listed: [Entry] = []
         for id in recent where id != shown && !listed.contains(where: { $0.id == id }) {

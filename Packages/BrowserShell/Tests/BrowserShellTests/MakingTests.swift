@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 import Testing
@@ -59,7 +60,8 @@ private struct QuickRig {
             NewItemField(name: "language", label: "Language", kind: .text),
             NewItemField(name: "notes", label: "Notes", kind: .text),
             NewItemField(
-                name: "mood", label: "Mood", kind: .choice([PropertyChoice(value: "calm"), PropertyChoice(value: "busy")])),
+                name: "mood", label: "Mood",
+                kind: .choice([PropertyChoice(value: "calm"), PropertyChoice(value: "busy")])),
             NewItemField(name: "due", label: "Due", kind: .date),
         ])
 
@@ -433,7 +435,8 @@ struct QuickAddUnsavedTextTests {
         await rig.model.disappear()?.value
         let report = try #require(rig.told.reports.first)
         #expect(
-            report.text == "Ask about the tile workshop now\nParent: Lisbon in May\nTag: lisbon-2027\nLanguage: Portuguese")
+            report.text
+                == "Ask about the tile workshop now\nParent: Lisbon in May\nTag: lisbon-2027\nLanguage: Portuguese")
         #expect(report.failures.map(\.reason) == [Words.quickAddNotAdded])
         #expect(rig.unsaved.count == 1)
         #expect(rig.backend.made.isEmpty)
@@ -668,7 +671,9 @@ struct ShellMakingTests {
         ]
         let menu = NewMenu(
             types: types, shown: "app.plant",
-            recent: ["core.note", "app.plant", "core.task", "core.image", "core.bookmark", "core.collection", "core.event"])
+            recent: [
+                "core.note", "app.plant", "core.task", "core.image", "core.bookmark", "core.collection", "core.event",
+            ])
         #expect(menu.first?.name == "Plant")
         #expect(menu.recent.map(\.id) == ["core.note", "core.task", "core.bookmark", "core.collection"])
         #expect(menu.all.map(\.name) == ["Bookmark", "Collection", "Event", "Note", "Plant", "Task"])

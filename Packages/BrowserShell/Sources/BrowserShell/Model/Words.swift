@@ -510,7 +510,6 @@ enum Words {
     static var couldNotShowFile: String { String(localized: "The file could not be shown.", bundle: .module) }
     static var noLink: String { String(localized: "This item has no link yet.", bundle: .module) }
     static var linkCopied: String { String(localized: "Link copied.", bundle: .module) }
-    static var couldNotMake: String { String(localized: "The item could not be made.", bundle: .module) }
 
     static func filesAdded(_ count: Int) -> String {
         count == 1

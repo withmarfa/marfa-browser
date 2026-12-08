@@ -32,8 +32,9 @@ extension ShellModel {
         showQuickAdd(type: type)
     }
 
-    /// Shows Quick Add (⇧⌘N) for a new item of `type`, or of the type shown. Quick Add already showing stays as it is,
-    /// with what was typed.
+    /// Shows Quick Add (⇧⌘N) for a new item of `type`, or of the type shown.
+    ///
+    /// Quick Add already showing stays as it is, with what was typed.
     func showQuickAdd(type: String? = nil) {
         guard quickAdd == nil else { return }
         let backend = backend
@@ -103,6 +104,17 @@ extension ShellModel {
         addingFiles = AddFilesModel(
             files: files, destination: destination, maker: backend,
             onDone: { [weak self] result in self?.filesAdded(result) })
+    }
+
+    /// What the file chooser gave: the files are opened for this app until the dialog is done with them.
+    func filesChosen(_ files: [URL]) async {
+        let scoped = files.filter { $0.startAccessingSecurityScopedResource() }
+        await addFiles(files)
+        if let addingFiles {
+            addingFiles.holdAccess(to: scoped)
+        } else {
+            for file in scoped { file.stopAccessingSecurityScopedResource() }
+        }
     }
 
     /// Cancel on the dialog: nothing is added.

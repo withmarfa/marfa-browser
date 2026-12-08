@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// added. In a collection, each file added joins it.
 @MainActor
 @Observable
-final class AddFilesModel {
+final class AddFilesModel: Identifiable {
     struct Row: Identifiable, Equatable {
         var id: URL { file }
         let file: URL
@@ -52,6 +52,8 @@ final class AddFilesModel {
     @ObservationIgnored private let onDone: @MainActor (AddFilesResult) -> Void
     @ObservationIgnored private var checking: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    /// Files the file chooser opened for this app, given back once the dialog is done with them.
+    @ObservationIgnored private var scoped: [URL] = []
 
     init(
         files: [URL], destination: Destination?, maker: any ItemMaking,
@@ -91,6 +93,17 @@ final class AddFilesModel {
     /// The dialog went without Add: nothing is added.
     func stop() {
         checking?.cancel()
+        releaseScoped()
+    }
+
+    /// Holds the file chooser's access to `files` until the dialog is done with them.
+    func holdAccess(to files: [URL]) {
+        scoped += files
+    }
+
+    private func releaseScoped() {
+        for file in scoped { file.stopAccessingSecurityScopedResource() }
+        scoped = []
     }
 
     private func startChecking(_ files: [URL]) {
@@ -106,7 +119,9 @@ final class AddFilesModel {
                     let answers = try await maker.copies(of: chunk)
                     guard let self, !Task.isCancelled else { return }
                     for (file, answer) in zip(chunk, answers) {
-                        if let index = self.rows.firstIndex(where: { $0.file == file }) { self.rows[index].copies = answer }
+                        if let index = self.rows.firstIndex(where: { $0.file == file }) {
+                            self.rows[index].copies = answer
+                        }
                     }
                 } catch {
                     self?.check = .unavailable
@@ -117,7 +132,9 @@ final class AddFilesModel {
         }
     }
 
-    /// Adds the files, each in its own writes, and says how it went. A file that fails never stops the others.
+    /// Adds the files, each in its own writes, and says how it went.
+    ///
+    /// A file that fails never stops the others.
     func add() async {
         guard !isAdding, !toAdd.isEmpty else { return }
         isAdding = true
@@ -134,6 +151,7 @@ final class AddFilesModel {
         }
         result.skipped = rows.count - toAdd.count
         isAdding = false
+        releaseScoped()
         onDone(result)
     }
 

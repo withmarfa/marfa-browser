@@ -1167,17 +1167,6 @@
         }
       }
     },
-    "The item could not be made." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item could not be made."
-          }
-        }
-      }
-    },
     "%@ also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3275,6 +3264,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skipped %lld files already in your Marfa."
+          }
+        }
+      }
+    },
+    "Add Files…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Files…"
           }
         }
       }

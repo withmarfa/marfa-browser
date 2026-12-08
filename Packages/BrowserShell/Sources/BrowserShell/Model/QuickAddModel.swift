@@ -1,25 +1,10 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Observation
+import SwiftUI
 
 import enum Marfa.Tier
-
-/// A key Quick Add answers itself, before the field it is typed in.
-public enum QuickAddKey: Hashable, Sendable {
-    case left
-    case right
-    case delete
-    case up
-    case down
-    case returnKey
-    case shiftReturn
-    case commandReturn
-    case escape
-    case tab
-    case shiftTab
-    /// Switches between the Library and the Feed.
-    case optionTab
-}
 
 /// Quick Add: a new item from one line, with what it is linked to as chips after the title.
 ///
@@ -226,6 +211,14 @@ public final class QuickAddModel {
 
     public var typeEntry: TypeEntry? { names.entry(type) }
 
+    /// A type's name in the singular.
+    public func label(of type: String) -> String { names.label(type) }
+
+    /// A type's icon and the family it is drawn in.
+    func icon(of type: String) -> QuickAddIcon {
+        QuickAddIcon(names.entry(type)?.icon, family: names.family(type))
+    }
+
     /// The tags the Tag row offers, most used first, without those already chosen.
     public var tagOffers: [String] {
         let chosen = Set(draft.tags)
@@ -304,7 +297,9 @@ public final class QuickAddModel {
 
     // MARK: Choosing
 
-    /// Makes the item a `type` from now on. Chips the new type has no field for stay, and say so as Add's reason.
+    /// Makes the item a `type` from now on.
+    ///
+    /// Chips the new type has no field for stay, and say so as Add's reason.
     public func choose(type id: String) {
         guard id != type, names.entry(id)?.creatable == true else { return }
         type = id
@@ -480,7 +475,9 @@ public final class QuickAddModel {
 
     // MARK: Adding
 
-    /// Makes the item, and closes once it is made. A failure leaves everything typed in place, with why.
+    /// Makes the item, and closes once it is made.
+    ///
+    /// A failure leaves everything typed in place, with why.
     public func add(open: Bool) async {
         guard canAdd else { return }
         let draft = draft
