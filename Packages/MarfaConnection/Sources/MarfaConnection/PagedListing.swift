@@ -23,8 +23,6 @@ final class PagedListing: ItemListing {
 
     /// Which changes in the copy read the pages again.
     enum Following: Sendable {
-        /// None: the pages are read once, as for a search.
-        case nothing
         /// The items, their links and the saved views, which a saved view lists from.
         case items
         /// What can change the Bin: a row it shows, an item that went to the Bin or left the copy, and a trash, delete
@@ -121,14 +119,12 @@ final class PagedListing: ItemListing {
 
     private func heard(_ update: CopyUpdate) {
         if connection != update.connection { connection = update.connection }
-        guard following != .nothing else { return }
         switch update.reread {
         case .everything:
             reread(keeping: items.count)
         case .parts(let parts):
             let rows = parts.rows
             switch following {
-            case .nothing: return
             case .items:
                 let changed =
                     !rows.items.isEmpty || !rows.removedItems.isEmpty || !rows.edges.isEmpty

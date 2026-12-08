@@ -496,8 +496,14 @@ public final class MarfaShellBackend: ShellBackend {
         Words.deletePurgeChanged.string
     }
 
-    public func createItem(type: String, tier: Tier) async throws -> String {
-        let write = try await keeper.write { try await $0.items.create(Draft(type: type, tier: tier)) }
+    public func createItem(type: String, tier: Tier, title: String?) async throws -> String {
+        var properties: JSONObject = [:]
+        if let title {
+            let field = (try? await copy.catalog.itemType(type))?.titleField ?? "title"
+            properties[field] = .string(title)
+        }
+        let draft = Draft(type: type, properties: properties, tier: tier)
+        let write = try await keeper.write { try await $0.items.create(draft) }
         guard let id = write.itemId else { throw ItemMissing() }
         return id
     }
@@ -510,8 +516,8 @@ public final class MarfaShellBackend: ShellBackend {
 
     // MARK: ItemSearch
 
-    public func search(_ text: String, limit: Int) async throws -> [FoundItem] {
-        let hits = try await copy.search(text, limit: limit)
+    public func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {
+        let hits = try await copy.search(text, filters: SearchFilters(tier: tier), limit: limit)
         return hits.rows.map { hit in
             FoundItem(row: details.row(for: hit.item), excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
         }
