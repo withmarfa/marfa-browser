@@ -68,7 +68,7 @@ extension ShellModel {
             },
             shareLink: shareLink(of: id),
             openInWindow: openInWindow,
-            moveToBin: { [self] in requestDelete([id]) }
+            moveToBin: { [self] in requestMoveToBin([id]) }
         )
     }
 }

@@ -26,6 +26,24 @@ struct DeleteTests {
         #expect(rig.model.selection.isEmpty)
     }
 
+    @Test func moveToBinOnAnItemFoundFromTheBinMovesItToTheBin() async throws {
+        let rig = Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
+        rig.model.sync()
+        rig.model.perform(.moveToBin, on: ItemRow.make("a"))
+        try await reach { rig.backend.deleted.map(\.named) == [["a"]] }
+        #expect(rig.backend.purgePlanned.isEmpty)
+        #expect(rig.model.notice?.text != Words.notShownInBin)
+    }
+
+    @Test func moveToBinOnAnItemOpenFromTheBinMovesItToTheBin() async throws {
+        let rig = Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
+        rig.model.sync()
+        let moveToBin = try #require(rig.model.itemActions(for: "a").moveToBin)
+        moveToBin()
+        try await reach { rig.backend.deleted.map(\.named) == [["a"]] }
+        #expect(rig.backend.purgePlanned.isEmpty)
+    }
+
     @Test func aDeleteThatTakesOtherItemsShowsThemAndWaitsForTheAnswer() async throws {
         let rig = selected()
         rig.backend.takenWithDelete = [

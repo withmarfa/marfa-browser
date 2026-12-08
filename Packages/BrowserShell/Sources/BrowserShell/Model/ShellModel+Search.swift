@@ -323,7 +323,7 @@ extension ShellModel {
         case .openInNewWindow: open(item.id, as: .ownWindow)
         case .copyLink: copyLink(of: item.id)
         case .favourite: setFavourite(item.id, isOn: !isFavourite(item.id))
-        case .moveToBin: requestDelete([item.id])
+        case .moveToBin: requestMoveToBin([item.id])
         }
     }
 

@@ -118,7 +118,7 @@ private struct CollectionMenu: View {
             if let link = model.shareLink(of: row.id) { Pasteboard.copy(link.absoluteString) }
         }
         Divider()
-        CommandItem(.moveToBin) { model.requestDelete([row.id]) }
+        CommandItem(.moveToBin) { model.requestMoveToBin([row.id]) }
     }
 
     private var isFavourite: Bool { row.tags.contains(ShellModel.favouriteTag) }
