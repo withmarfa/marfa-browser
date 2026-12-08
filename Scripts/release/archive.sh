@@ -39,7 +39,7 @@ case "$mode" in
 esac
 
 xcodebuild archive -quiet \
-  -project "$APP_PRODUCT.xcodeproj" -scheme "$APP_PRODUCT" -configuration Release -destination 'generic/platform=macOS' \
+  -project "$APP_PROJECT.xcodeproj" -scheme "$APP_PROJECT" -configuration Release -destination 'generic/platform=macOS' \
   -archivePath "$archive" -derivedDataPath "$derived" \
   -disableAutomaticPackageResolution \
   MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \

@@ -20,7 +20,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		4568FC05D5F1B1D2A7519224 /* MarfaBrowser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarfaBrowser.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4568FC05D5F1B1D2A7519224 /* Marfa Browser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Marfa Browser.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		582BF9E5C9B367EF39659D27 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		6365E2C3327A7F492BC0664B /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		7DCAFCCBF6CBBC63BD8BC3BF /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
@@ -85,7 +85,7 @@
 		F2574728F58B26CC7B00496C /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				4568FC05D5F1B1D2A7519224 /* MarfaBrowser.app */,
+				4568FC05D5F1B1D2A7519224 /* Marfa Browser.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -142,7 +142,7 @@
 				00CEAEF47DF8B18400FAC45C /* Updates */,
 			);
 			productName = MarfaBrowser;
-			productReference = 4568FC05D5F1B1D2A7519224 /* MarfaBrowser.app */;
+			productReference = 4568FC05D5F1B1D2A7519224 /* Marfa Browser.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

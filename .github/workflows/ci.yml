@@ -175,7 +175,7 @@ jobs:
             -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
             2>&1 | tee "${RUNNER_TEMP}/xcodebuild.log"
       - name: Check what the Debug build carries
-        run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/MarfaBrowser.app"
+        run: Scripts/check-build.sh "${RUNNER_TEMP}/derived/Build/Products/Debug/Marfa Browser.app"
 
       # The release scripts' tests, with the macOS-only ones that sign and read real bundles.
       - name: Test the release scripts

@@ -13,16 +13,15 @@ public struct TextRescue: Sendable {
         self.directory = directory
     }
 
-    /// The folder the app keeps unsaved text in, inside its Application Support folder.
-    ///
-    /// The App Store build is sandboxed with no access to the person's folders, so the files stay in the app's own
-    /// container, and the editor's notices show them in the Finder.
-    public static func standard(fileManager: FileManager = .default) -> TextRescue {
+    /// The folder the app keeps unsaved text in: `Unsaved Text` in a folder named for the app's display name, inside
+    /// Application Support, so a Debug build's rescued text never lands beside the released app's.
+    public static func standard(fileManager: FileManager = .default, bundle: Bundle = .main) -> TextRescue {
         let base =
             fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
+        let folder = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Marfa Browser"
         return TextRescue(
-            directory: base.appending(path: "Marfa Browser", directoryHint: .isDirectory).appending(
+            directory: base.appending(path: folder, directoryHint: .isDirectory).appending(
                 path: "Unsaved Text", directoryHint: .isDirectory))
     }
 

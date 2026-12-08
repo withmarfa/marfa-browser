@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Holds a built app to what a build from a clone promises: no keychain access group, no update feed and no key unless
-# the build was given them, and the two URL schemes the app claims. Reads the app's signature and Info.plist, and changes nothing.
+# Holds a Debug build to what a build from a clone promises: no keychain access group, no update feed and no key unless
+# the build was given them, a bundle identifier of its own, and the two URL schemes the app claims. Reads the app's
+# signature and Info.plist, and changes nothing.
 #
 #   Scripts/check-build.sh <app> [expected keychain access group]
 #
@@ -32,8 +33,13 @@ if [[ -z "${group}" ]]; then
   done
 fi
 
-# The sign-in returns to the bundle identifier as a scheme, and `marfa` links open the app, both with the Editor role.
+# A Debug build keeps its own bundle identifier, so it never shares the released app's settings or local copies.
+source "$(dirname "$0")/release/app-info.sh"
 bundle_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${plist}" 2>/dev/null || true)"
+[[ -n "${bundle_id}" && "${bundle_id}" != "${APP_BUNDLE_ID}" ]] \
+  || problems+=("the app has the released app's bundle identifier ${APP_BUNDLE_ID}, or none")
+
+# The sign-in returns to the bundle identifier as a scheme, and `marfa` links open the app, both with the Editor role.
 for entry in "0:${bundle_id}" "1:marfa"; do
   index="${entry%%:*}" scheme="${entry#*:}"
   [[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:${index}:CFBundleURLSchemes:0" "${plist}" 2>/dev/null || true)" == "${scheme}" ]] \

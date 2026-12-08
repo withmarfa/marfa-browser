@@ -222,6 +222,12 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
   `MARFA_API_URL` and `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key
   stays out of Git). `Config/Debug.xcconfig` empties the keychain access group and the update settings after
   `Local.xcconfig`, so a value there cannot reach a Debug build.
+- **A Debug build is a separate app to macOS.** Its bundle identifier is `com.withmarfa.browser.debug` and it shows as
+  "Marfa Browser Debug", so its settings, its local copies (`~/Library/Application Support/<bundle identifier>`), its
+  sign-in URL scheme and its log subsystem are its own, and a build under test never reads or leaves data in the released
+  app's (`com.withmarfa.browser`). Everything the app keys on its identity reads its bundle identifier or display name
+  from `Bundle.main`, never a literal: the unsaved-text folder is `Application Support/<display name>/Unsaved Text`. The bundle is `Marfa Browser.app` in both configurations; the project, its schemes and the app's Swift module
+  (`PRODUCT_MODULE_NAME`) keep the name `MarfaBrowser`, so quote every path to the app.
 - **The version is a git tag.** `MARKETING_VERSION` stays `0.0.0`, and a release build gets its version and build number
   from the tag (`Scripts/release/version.py`).
 - **Dependencies are pinned exactly:** `marfa-swift` in every package that uses it and in the project, and Sparkle in
@@ -333,8 +339,10 @@ and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy
 
 `AppRoot.client(redirect:)` asks for the owner's access with `.owner(name:redirect:)`. The browser returns to the app's
 bundle identifier as a URL scheme, which `App/Info.plist` claims. `App/Info.plist` also claims the `marfa` scheme with
-the Editor role, in Debug and Release, so the system opens `marfa://` links in the app. `AppRoot.open(url:)` is the one
-call every incoming URL goes through, and `ItemLinks` decides what a link does.
+the Editor role, in Debug and Release, so the system opens `marfa://` links in the app and a build under test can try
+them. A Debug build does not take the links from an app the person chose: macOS keeps the default app for a scheme by
+bundle identifier, and the app never takes the default without asking (`DefaultLinkOffer`). `AppRoot.open(url:)` is
+the one call every incoming URL goes through, and `ItemLinks` decides what a link does.
 
 ## Keychain access group
 
@@ -353,7 +361,7 @@ Run builds with no signing and no `Local.xcconfig`, which is what CI and a stran
 Scripts/lint.sh
 xcodebuild test -workspace MarfaBrowser.xcworkspace -scheme 'MarfaBrowser Tests' -configuration Debug -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath path/to/derived -disableAutomaticPackageResolution CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
-Scripts/check-build.sh path/to/derived/Build/Products/Debug/MarfaBrowser.app
+Scripts/check-build.sh "path/to/derived/Build/Products/Debug/Marfa Browser.app"
 ```
 
 That one command builds the app and every package's tests, runs the tests and leaves the Debug app in the derived data,
@@ -390,7 +398,8 @@ and a throwaway key, and publishes nothing. A pull request that changes the work
 `Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides. A change that leaves `release` false is built
 in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
 `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
-schemes.
+schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
+archive is `Marfa Browser.app` with the release's bundle identifier and display name.
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The

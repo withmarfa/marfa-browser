@@ -1,6 +1,9 @@
 // Settings every configuration shares. Debug.xcconfig and Release.xcconfig include this file.
 
-PRODUCT_NAME = MarfaBrowser
+// PRODUCT_NAME names the app bundle and its executable. The project, its scheme and the app's Swift module keep the name
+// without a space.
+PRODUCT_NAME = Marfa Browser
+PRODUCT_MODULE_NAME = MarfaBrowser
 APP_DISPLAY_NAME = Marfa Browser
 PRODUCT_BUNDLE_IDENTIFIER = com.withmarfa.browser
 
