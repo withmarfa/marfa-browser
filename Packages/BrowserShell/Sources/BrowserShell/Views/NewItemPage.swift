@@ -4,8 +4,10 @@ import SwiftUI
 
 import enum Marfa.Tier
 
-/// A new item on its own page (K11): a bar that says what is being made, with Info, Cancel and Add; the title; where
-/// the item lands; only the fields its type requires; then its text. The type's other fields are in the panel (K11c).
+/// A new item on its own page (K11).
+///
+/// A bar says what is being made, with Info, Cancel and Add; then come the title, where the item lands, only the fields
+/// its type requires, and its text. The type’s other fields are in the panel (K11c).
 ///
 /// It is drawn where the item will be once it is added, in the same column as the item's page, so Add turns it into the
 /// item's page where it stands.
@@ -93,10 +95,8 @@ struct NewItemPage: View {
             onPanel: { panelShown.toggle() }, cancel: Text(DesignWords.cancel), add: Text(DesignWords.add),
             canAdd: page.canAdd, addHelp: page.addReason.map { Text(verbatim: $0) },
             onCancel: { shell.cancelNewItem() }, onAdd: { Task { await shell.addNewItem() } },
-            onUnavailable: { page.showFirstMissing() }
-        ) {
-            TypeIcon(look.icon, family: look.family)
-        }
+            onUnavailable: { page.showFirstMissing() },
+            lead: { TypeIcon(look.icon, family: look.family) })
     }
 
     // MARK: Page
@@ -209,7 +209,8 @@ struct NewItemPage: View {
                             id: "parent", label: Text(verbatim: Words.quickAddParent),
                             links: [
                                 PanelLink(
-                                    id: parent, name: page.names[parent] ?? Words.untitled, icon: nil, family: .of(type: "", ancestors: []))
+                                    id: parent, name: page.names[parent] ?? Words.untitled, icon: nil,
+                                    family: .of(type: "", ancestors: []))
                             ])
                     ])
                 }

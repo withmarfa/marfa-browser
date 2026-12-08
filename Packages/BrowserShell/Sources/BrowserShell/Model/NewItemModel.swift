@@ -221,8 +221,10 @@ final class NewItemModel: Identifiable {
 
     // MARK: Adding
 
-    /// Makes the item. A failure leaves everything typed in place, with why; while something is missing, the
-    /// keyboard goes to it and nothing is made.
+    /// Makes the item.
+    ///
+    /// A failure leaves everything typed in place, with why. While something is missing, the keyboard goes to it and
+    /// nothing is made.
     ///
     /// - Returns: The item made, or `nil`.
     @discardableResult
@@ -262,8 +264,10 @@ final class NewItemModel: Identifiable {
         if form == nil, formRead == nil { readForm() }
     }
 
-    /// The page's view went. When no view of it shows a moment later, such as when its window closed, what was typed
-    /// is reported, never added. A view drawn again in another place shows it at once, and reports nothing.
+    /// The page’s view went.
+    ///
+    /// When no view of it shows a moment later, such as when its window closed, what was typed is reported, never
+    /// added. A view drawn again in another place shows it at once, and reports nothing.
     func disappear() {
         viewsShown -= 1
         Task { [weak self] in
@@ -282,7 +286,9 @@ final class NewItemModel: Identifiable {
         return unsaved.letGo(registration, item: Words.newType(typeName), text: { [weak self] in self?.typedText })
     }
 
-    /// The person chose to leave it: Cancel or a move away, confirmed. Nothing is kept or reported.
+    /// The person chose to leave it, with Cancel or a move away, and confirmed it.
+    ///
+    /// Nothing is kept or reported.
     func discard() {
         discarded = true
         formRead?.cancel()
