@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// It has no box: it reads as the page's text and fills the room it is given, scrolling inside itself. The text is held
 /// byte for byte as typed or pasted: it sets no rich text, and changes no typed word except as the Editor settings say
-/// (curly quotes and dashes), so line endings, tabs and how a character is composed stay as they came. Its text starts
-/// at the leading edge of its frame, so it lines up with a heading above it in the same column.
+/// (curly quotes and dashes), so line endings, tabs and how a character is composed stay as they came, and a paste adds
+/// no spaces. Its text starts at the leading edge of its frame, so it lines up with a heading above it in the same
+/// column. Disabled, it takes no typing.
 public struct PlainTextArea: NSViewRepresentable {
     @Binding private var text: String
     private let label: String
@@ -53,10 +54,12 @@ public struct PlainTextArea: NSViewRepresentable {
         view.isAutomaticLinkDetectionEnabled = false
         view.isAutomaticDataDetectionEnabled = false
         view.isAutomaticTextCompletionEnabled = false
+        // Smart insert adds a space around a word pasted next to another.
+        view.smartInsertDeleteEnabled = false
         view.textColor = Self.color
         view.insertionPointColor = .controlAccentColor
         view.string = text
-        update(host)
+        update(host, isEnabled: context.environment.isEnabled)
         return host
     }
 
@@ -65,13 +68,16 @@ public struct PlainTextArea: NSViewRepresentable {
         let view = host.textView
         // Setting the text while an input method composes commits the composition early.
         if !view.hasMarkedText(), !view.string.utf8.elementsEqual(text.utf8) { view.string = text }
-        update(host)
+        update(host, isEnabled: context.environment.isEnabled)
         host.request = keyboardRequest
         host.take()
     }
 
-    private func update(_ host: Host) {
+    /// While the field is disabled it takes no typing or paste, and its text can still be selected and copied.
+    private func update(_ host: Host, isEnabled: Bool) {
         let view = host.textView
+        view.isEditable = isEnabled
+        view.isSelectable = true
         let font = NSFont.systemFont(ofSize: fontSize)
         if view.font != font {
             view.font = font
