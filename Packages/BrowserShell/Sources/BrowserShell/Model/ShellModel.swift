@@ -101,6 +101,8 @@ public final class ShellModel {
     var changeTypeTarget: ChangeTypeTarget?
     /// Quick Add, while it shows.
     var quickAdd: QuickAddModel?
+    /// Whether Quick Add fades as it goes: on Esc it does, and after Add it goes at once.
+    var quickAddFadesOut = true
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.

@@ -44,6 +44,8 @@ import Testing
     @Test func reduceMotionChangesTheLayoutAtOnce() {
         #expect(Motion.animation(reduceMotion: true) == nil)
         #expect(Motion.animation(reduceMotion: false) == Motion.animation)
+        #expect(Motion.fade(reduceMotion: true) == nil)
+        #expect(Motion.fade(reduceMotion: false) == .easeOut(duration: 0.12))
     }
 
     @Test func aSheetsCornerFollowsTheWindowsButNeverFallsUnderASurface() {

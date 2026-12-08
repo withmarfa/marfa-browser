@@ -37,13 +37,14 @@ extension ShellModel {
     /// Quick Add already showing stays as it is, with what was typed.
     func showQuickAdd(type: String? = nil) {
         guard quickAdd == nil else { return }
+        quickAddFadesOut = true
         let backend = backend
         quickAdd = QuickAddModel(
             type: type ?? newItemType, tier: place == .feed ? .feed : .library, types: types, tags: tags,
             recent: recentTypes, offers: quickAddOffers, maker: backend, search: backend,
             unsaved: services.unsavedText,
             onAdded: { [weak self] made, draft, open in self?.added(made, from: draft, open: open) },
-            onClose: { [weak self] in self?.quickAdd = nil },
+            onClose: { [weak self] in self?.closeQuickAdd(fading: true) },
             onAddText: nil)
     }
 
@@ -59,9 +60,15 @@ extension ShellModel {
         return offers
     }
 
+    /// Quick Add goes: with a fade on Esc, and at once after Add, as the person moves on.
+    private func closeQuickAdd(fading: Bool) {
+        quickAddFadesOut = fading
+        quickAdd = nil
+    }
+
     /// Quick Add made an item: it opens when the person asked, and otherwise a notice says so with Open.
     private func added(_ made: MadeItem, from draft: NewItemDraft, open shouldOpen: Bool) {
-        quickAdd = nil
+        closeQuickAdd(fading: false)
         let name = RowText.name(title: draft.title)
         if let reason = made.parentRefusal {
             showProblem(Words.addedWithoutParent(name, reason: reason))
@@ -89,21 +96,27 @@ extension ShellModel {
         isChoosingFiles = true
     }
 
+    /// Whether files dropped now would be taken: not while the dialog is adding files, so a drop then is refused.
+    var takesDroppedFiles: Bool { addingFiles?.isAdding != true }
+
     /// Shows the dialog that adds `files`: chosen in the file chooser, or dropped on the window or a list.
     ///
-    /// Files dropped while the dialog shows join its list.
-    func addFiles(_ files: [URL]) async {
+    /// Files dropped while the dialog shows join its list, except while it is adding files.
+    ///
+    /// - Returns: Whether the files were taken.
+    @discardableResult
+    func addFiles(_ files: [URL]) async -> Bool {
         let files = files.filter(\.isFileURL)
-        guard !files.isEmpty else { return }
+        guard !files.isEmpty else { return false }
         if let addingFiles {
-            addingFiles.append(files)
-            return
+            return addingFiles.append(files)
         }
         var destination: AddFilesModel.Destination?
         if case .collection(let id) = place { destination = .init(id: id, name: collectionName) }
         addingFiles = AddFilesModel(
             files: files, destination: destination, maker: backend,
             onDone: { [weak self] result in self?.filesAdded(result) })
+        return true
     }
 
     /// What the file chooser gave: the files are opened for this app until the dialog is done with them.

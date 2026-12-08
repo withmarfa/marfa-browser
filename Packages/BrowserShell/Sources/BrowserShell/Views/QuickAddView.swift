@@ -138,7 +138,7 @@ extension View {
     /// Shows the window's Quick Add over its page while `model.quickAdd` is set.
     ///
     /// Its top is 12% down the window, and it is as wide as the card or the window less 24 at each side, with no veil.
-    /// It fades in, and a click outside closes it only while nothing is typed.
+    /// It fades in, fades out on Esc and goes at once after Add, and a click outside closes it only while nothing is typed.
     func quickAdd(model: ShellModel) -> some View {
         modifier(QuickAddOverlay(model: model))
     }
@@ -146,10 +146,10 @@ extension View {
 
 private struct QuickAddOverlay: ViewModifier {
     let model: ShellModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How far down the window Quick Add's top sits, as a share of the window's height.
     private static let topShare: CGFloat = 0.12
-    private static let fade: TimeInterval = 0.12
 
     func body(content: Content) -> some View {
         content.overlay {
@@ -167,6 +167,8 @@ private struct QuickAddOverlay: ViewModifier {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: Self.fade), value: model.quickAdd == nil)
+        .animation(
+            model.quickAdd != nil || model.quickAddFadesOut ? Motion.fade(reduceMotion: reduceMotion) : nil,
+            value: model.quickAdd == nil)
     }
 }

@@ -276,7 +276,7 @@ Writing section of Apple's Human Interface Guidelines.
 
 - **Tokens:** `DesignColor` (color sets with light and dark values), `TextStyle`, `Spacing`, `RowHeight`,
   `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one
-  duration, curve and distance for a part that comes and goes). Write no color and no number on a screen that a token covers. The accent is
+  duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day). Write no color and no number on a screen that a token covers. The accent is
   the system's tint, and `appAccent(_:)` sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
