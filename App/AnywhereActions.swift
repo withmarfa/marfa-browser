@@ -15,7 +15,7 @@ extension AppRoot {
             ShownWindow.bringForward(browserWindows)
         case .searchItems:
             ShownWindow.bringForward(browserWindows)
-            navigation.go(to: .search(""))
+            navigation.askForPalette(.items)
         }
     }
 }

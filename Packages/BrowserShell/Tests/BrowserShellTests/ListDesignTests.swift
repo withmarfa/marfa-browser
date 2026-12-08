@@ -303,7 +303,7 @@ struct BarPlaceTests {
         #expect(BarPlace(.view("v")) == .views)
         #expect(BarPlace(.collection("c")) == .collections)
         #expect(BarPlace(.type(BarPlace.collectionType)) == .collections)
-        #expect(BarPlace(.search("x")) == nil)
+        #expect(BarPlace(.yourMarfa(.overview)) == nil)
     }
 
     @Test func viewsHasNowhereToGoUntilThereIsAView() {

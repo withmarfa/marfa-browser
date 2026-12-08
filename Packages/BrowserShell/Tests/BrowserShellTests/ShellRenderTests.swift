@@ -319,7 +319,7 @@ final class RenderBackend: ShellBackend {
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
     func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan { await base.purgePlan(of: shown) }
     func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
-    func createItem(type: String, tier: Tier) async throws -> String { "" }
+    func createItem(type: String, tier: Tier, title: String?) async throws -> String { "" }
     func addFile(_ file: URL) async throws -> String { "" }
     func saveView(titled title: String, as query: ItemQuery, idempotencyKey: String) async throws -> NamedItem {
         try await base.saveView(titled: title, as: query, idempotencyKey: idempotencyKey)
@@ -335,7 +335,7 @@ final class RenderBackend: ShellBackend {
     func addWebAddress(_ address: URL) async throws -> String { try await base.addWebAddress(address) }
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] { [] }
     func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}
-    func search(_ text: String, limit: Int) async throws -> [FoundItem] { [] }
+    func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] { [] }
     func fileCopy(of itemID: String) async throws -> URL? { nil }
     func thumbnail(of itemID: String) async throws -> ItemThumbnail? { nil }
     func typeCounts(for query: ItemQuery) async throws -> [String: Int] {

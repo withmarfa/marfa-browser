@@ -444,16 +444,6 @@ struct StatesTests {
         #expect(rig.model.previewURL == URL(filePath: "/tmp/a.txt"))
     }
 
-    @Test func searchRunsAfterTheWordsAndClearsOnNone() async throws {
-        let rig = Rig()
-        rig.model.search("  plan ")
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(rig.backend.searched == ["plan"])
-        #expect(rig.model.searchHits.count == 1)
-        rig.model.search("   ")
-        #expect(rig.model.searchHits.isEmpty)
-    }
-
     @Test func aTagIsAddedToTheTargetsOnly() async {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
@@ -550,12 +540,9 @@ struct StartPlaceTests {
         #expect(rig.hub.openRequest?.itemID == "a")
     }
 
-    @Test func thePlaceShownIsKeptButASearchIsNot() {
+    @Test func thePlaceShownIsKept() {
         let rig = Rig(place: .home)
         rig.hub.go(to: .feed)
-        rig.model.rememberPlace()
-        #expect(rig.preferences.lastPlace(in: "instance-a") == .feed)
-        rig.hub.go(to: .search("lisbon"))
         rig.model.rememberPlace()
         #expect(rig.preferences.lastPlace(in: "instance-a") == .feed)
     }

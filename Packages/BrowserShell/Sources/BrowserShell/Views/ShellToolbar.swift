@@ -27,9 +27,7 @@ struct StandardBar: View {
                 currentName: Text(BarPlace.currentName(of: model)), name: { Text($0.name) },
                 isAvailable: { place in model?.isAvailable(place) ?? true }, choose: { model?.choose($0) })
         } field: {
-            BarSearchField(
-                text: SearchBinding.text(of: model), focusRequests: model?.searchFocusRequests ?? 0,
-                onSubmit: { model?.submitSearch() })
+            BarSearchField { model?.openSearchFromBar() }
         } trailing: {
             StatusSlot(model: model)
             IconMenu(.display, .display) {
@@ -53,7 +51,7 @@ struct StandardBar: View {
 /// The Native bar: the system's toolbar with no band, with the same controls as its items over the page.
 ///
 /// Back, Forward and the places lead. The trailing group is, in order, the status, Search (a magnifying glass that
-/// opens into a field), Display, New and Your Marfa. A toolbar's items take no modifier as a whole, so each item's
+/// opens the palette), Display, New and Your Marfa. A toolbar's items take no modifier as a whole, so each item's
 /// content is dimmed before the window's Marfa opens.
 struct NativeToolbar: ToolbarContent {
     let model: ShellModel?
@@ -80,13 +78,9 @@ struct NativeToolbar: ToolbarContent {
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .primaryAction) {
-            BarSearchToggle(
-                text: SearchBinding.text(of: model), isOpen: SearchBinding.isOpen(of: model),
-                focusRequests: model?.searchFocusRequests ?? 0, onSubmit: { model?.submitSearch() }
-            )
-            .disabled(model == nil)
+            BarSearchToggle { model?.openSearchFromBar() }
+                .disabled(model == nil)
         }
-        .sharedBackgroundVisibility(model?.searchShowsField == true ? .visible : .automatic)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
@@ -160,18 +154,6 @@ private struct ToolbarPlaces: View {
     }
 }
 
-/// What the bar's search reads and writes, which is the window's own search.
-@MainActor
-private enum SearchBinding {
-    static func text(of model: ShellModel?) -> Binding<String> {
-        Binding(get: { model?.searchText ?? "" }, set: { model?.type(inSearch: $0) })
-    }
-
-    static func isOpen(of model: ShellModel?) -> Binding<Bool> {
-        Binding(get: { model?.searchShowsField ?? false }, set: { model?.setSearchOpen($0) })
-    }
-}
-
 /// The four places on the bar.
 ///
 /// Items holds every list that is not a view or a collection, so the Library, the Feed, a type, a tag and the Bin all
@@ -192,7 +174,7 @@ enum BarPlace: Hashable, CaseIterable {
         case .collection: self = .collections
         case .type(let id) where id == Self.collectionType: self = .collections
         case .allItems, .library, .feed, .type, .tag, .bin: self = .items
-        case .search, .yourMarfa: return nil
+        case .yourMarfa: return nil
         }
     }
 
@@ -215,11 +197,10 @@ enum BarPlace: Hashable, CaseIterable {
         }
     }
 
-    /// What the places' menu says in a narrow window: the current place, or where the browser is when it is at none.
+    /// What the places' menu says in a narrow window: the current place, or Your Marfa, the one place not on the bar.
     @MainActor static func currentName(of model: ShellModel?) -> DesignWords {
         guard let model else { return .home }
-        if let place = BarPlace(model.place) { return place.name }
-        return model.isInYourMarfa ? .yourMarfa : .search
+        return BarPlace(model.place)?.name ?? .yourMarfa
     }
 }
 

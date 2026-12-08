@@ -287,28 +287,6 @@
         }
       }
     },
-    "Command" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Command"
-          }
-        }
-      }
-    },
-    "Command List" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Command List"
-          }
-        }
-      }
-    },
     "Connecting to your Marfa…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -793,17 +771,6 @@
         }
       }
     },
-    "No results" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No results"
-          }
-        }
-      }
-    },
     "Nothing in this Marfa yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1024,17 +991,6 @@
         }
       }
     },
-    "Run a command or go to a place" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Run a command or go to a place"
-          }
-        }
-      }
-    },
     "Save" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1046,17 +1002,6 @@
         }
       }
     },
-    "Search" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search"
-          }
-        }
-      }
-    },
     "Search did not finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1064,17 +1009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search did not finish"
-          }
-        }
-      }
-    },
-    "Searching…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Searching…"
           }
         }
       }
@@ -1541,17 +1475,6 @@
         }
       }
     },
-    "Try other words." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try other words."
-          }
-        }
-      }
-    },
     "Type" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1658,17 +1581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Untitled"
-          }
-        }
-      }
-    },
-    "View" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View"
           }
         }
       }
@@ -2934,6 +2846,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Marfa to open"
+          }
+        }
+      }
+    },
+    "Search Commands" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Commands"
           }
         }
       }

@@ -139,7 +139,18 @@ final class FakeBackend: ShellBackend {
     var fileURLs: [String: URL] = [:]
     var added: [URL] = []
     var searched: [String] = []
+    /// The tier each search looked in.
+    var searchedTiers: [Tier?] = []
+    /// What a search for particular words finds, in place of one hit.
+    var searchHits: [String: [FoundItem]] = [:]
+    /// Words whose search fails.
+    var searchFails: Set<String> = []
+    /// While set, each search waits until ``releaseSearches()``.
+    var holdsSearches = false
+    private var waitingSearches: [CheckedContinuation<Void, Never>] = []
     var created: [String] = []
+    /// The title each new item was made with.
+    var createdTitles: [String?] = []
     /// What a change to a property answers, and what was asked of it.
     var propertyAnswer: PropertyWrite = .saved
     /// Answers given in turn before ``propertyAnswer``.
@@ -323,8 +334,9 @@ final class FakeBackend: ShellBackend {
         changedTypes.append((itemID, type, fields))
     }
 
-    func createItem(type: String, tier: Tier) async throws -> String {
+    func createItem(type: String, tier: Tier, title: String?) async throws -> String {
         created.append(type)
+        createdTitles.append(title)
         return "made-\(created.count)"
     }
 
@@ -333,9 +345,20 @@ final class FakeBackend: ShellBackend {
         return "file-\(added.count)"
     }
 
-    func search(_ text: String, limit: Int) async throws -> [FoundItem] {
+    func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {
         searched.append(text)
-        return [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
+        searchedTiers.append(tier)
+        if holdsSearches { await withCheckedContinuation { waitingSearches.append($0) } }
+        if searchFails.contains(text) { throw MarfaError.noServer(message: "") }
+        return searchHits[text]
+            ?? [FoundItem(row: .make("hit"), excerpt: SearchExcerpt(runs: [.init(text: "…", isMatch: false)]))]
+    }
+
+    /// Lets every held search answer.
+    func releaseSearches() {
+        let waiting = waitingSearches
+        waitingSearches = []
+        for search in waiting { search.resume() }
     }
 
     func setProperty(_ name: String, to value: JSONValue?, of itemID: String, readAt version: Int64) async

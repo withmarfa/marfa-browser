@@ -3,9 +3,12 @@ import BrowserDesign
 import Foundation
 
 extension BrowserCommand {
-    /// Opens the command list.
-    public static let commandList = BrowserCommand(
-        id: "command-list", title: String(localized: "Command List", bundle: .module),
+    /// The down arrow as a menu's key equivalent names it.
+    static let downArrow: Character = "\u{F701}"
+
+    /// Opens the palette on commands, or switches the open palette to commands.
+    public static let searchCommands = BrowserCommand(
+        id: "search.commands", title: String(localized: "Search Commands", bundle: .module),
         defaultShortcut: CommandShortcut("k"), menu: .go)
 
     public static let goHome = BrowserCommand(
@@ -35,20 +38,20 @@ extension BrowserCommand {
         defaultShortcut: CommandShortcut(".", [.command, .shift]), menu: .view)
 
     public static let openItem = BrowserCommand(
-        id: "item.open", title: String(localized: "Open", bundle: .module), defaultShortcut: CommandShortcut("o"),
-        menu: .file)
+        id: "item.open", title: String(localized: "Open", bundle: .module),
+        defaultShortcut: CommandShortcut(Self.downArrow), menu: .file)
     public static let quickLook = BrowserCommand(
         id: "item.quick-look", title: String(localized: "Quick Look", bundle: .module),
         defaultShortcut: CommandShortcut("y"), menu: .file)
     public static let copyLink = BrowserCommand(
         id: "item.copy-link", title: String(localized: "Copy Link to Item", bundle: .module),
-        defaultShortcut: CommandShortcut("c", [.command, .option]), menu: .file)
+        defaultShortcut: CommandShortcut("c", [.command, .option, .shift]), menu: .file)
     public static let keepInLibrary = BrowserCommand(
         id: "item.keep", title: String(localized: "Move to Library", bundle: .module),
         defaultShortcut: CommandShortcut("l", [.command, .option]), menu: .file)
     public static let moveToFeed = BrowserCommand(
         id: "item.move-to-feed", title: String(localized: "Move to Feed", bundle: .module),
-        defaultShortcut: CommandShortcut("f", [.command, .option]), menu: .file)
+        defaultShortcut: CommandShortcut("f", [.command, .option, .shift]), menu: .file)
     public static let archive = BrowserCommand(
         id: "item.archive", title: String(localized: "Archive", bundle: .module),
         defaultShortcut: CommandShortcut("e"), menu: .file)
@@ -93,9 +96,9 @@ extension BrowserCommand {
 extension BrowserShell {
     /// The commands the shell adds to the foundation's.
     ///
-    /// The app lists them with every package's commands, and the menus and the command list read them from there.
+    /// The app lists them with every package's commands, and the menus and the palette read them from there.
     public static let commands: [BrowserCommand] = [
-        .commandList, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList, .showAsGallery,
+        .searchCommands, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList, .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
         .moveToBin, .putBack, .selectAllItems, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
         .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,
@@ -103,9 +106,10 @@ extension BrowserShell {
 
     /// Whether the command's shortcut is live only while the list has focus.
     ///
-    /// It holds for the commands that delete, whatever shortcut the person gave them.
+    /// It holds, whatever shortcut the person gave them, for the commands that delete and for Open, whose ⌘↓ moves to
+    /// the end of the text in a text field.
     static func needsListFocus(_ command: BrowserCommand) -> Bool {
-        command.id == BrowserCommand.moveToBin.id || command.id == BrowserCommand.putBack.id
+        [BrowserCommand.moveToBin.id, BrowserCommand.putBack.id, BrowserCommand.openItem.id].contains(command.id)
     }
 
     /// The commands that change items.
@@ -124,6 +128,6 @@ extension BrowserShell {
 
     /// The commands of the foundation that the shell runs.
     static let foundationCommands: [BrowserCommand] = [
-        .newItem, .search, .openInNewWindow, .back, .forward,
+        .newItem, .searchItems, .openInNewWindow, .back, .forward,
     ]
 }

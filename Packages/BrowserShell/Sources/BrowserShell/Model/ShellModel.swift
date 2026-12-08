@@ -86,21 +86,11 @@ public final class ShellModel {
     @ObservationIgnored private var favouriteProbes: [String: any ItemListing] = [:]
     @ObservationIgnored private var probeOrder: [String] = []
 
-    // Search.
-    private(set) var searchHits: [FoundItem] = []
-    private(set) var isSearching = false
-    private(set) var searchProblem: String?
-    @ObservationIgnored private var searchTask: Task<Void, Never>?
-    /// What is typed in the bar's search field, which `type(inSearch:)` changes.
-    var searchText = ""
-    /// Asks the bar's search field to take the keyboard each time it changes.
-    var searchFocusRequests = 0
-    /// Whether the system toolbar's search shows its field while it holds nothing.
-    var isSearchOpen = false
+    /// The palette, which finds items and commands over the page.
+    let palette: PaletteModel
 
     // Panels and prompts.
     var infoPanelShown = false
-    var commandListShown = false
     /// The small sheet that is open, if one is.
     var nameSheet: NameSheetKind?
     /// The items the Add Tag sheet's tag picker changes, while it is open.
@@ -194,6 +184,9 @@ public final class ShellModel {
         propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside)
         self.defaults = defaults
         instanceID = backend.instanceID
+        palette = PaletteModel { [backend, preferences = services.preferences] words in
+            try await backend.search(words, in: preferences.searchScope.tier, limit: Self.searchLimit)
+        }
         overview = services.listings.listing(
             for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
         display =
@@ -266,7 +259,6 @@ public final class ShellModel {
             previewURL = nil
             infoPanelShown = false
             panelTagPickerShown = false
-            if case .search(let text) = place { search(text) } else { cancelSearch() }
             syncHome(place == .home)
             if case .collection(let id) = place {
                 placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
@@ -486,6 +478,7 @@ public final class ShellModel {
     ///
     /// An item in the Bin opens in this window, which knows the Bin's row of an item the copy does not hold.
     func open(_ id: String, as opening: ItemOpening? = nil) {
+        recentItems.record(id)
         switch opening ?? services.preferences.itemOpening {
         case .ownWindow where place == .bin:
             navigation.show(item: id)
@@ -548,39 +541,6 @@ public final class ShellModel {
             guard !Task.isCancelled, let self, self.notice?.id == id else { return }
             self.notice = nil
         }
-    }
-
-    // MARK: Search
-
-    func search(_ text: String) {
-        searchTask?.cancel()
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            searchHits = []
-            isSearching = false
-            searchProblem = nil
-            return
-        }
-        isSearching = true
-        searchProblem = nil
-        searchTask = Task { [backend] in
-            do {
-                let hits = try await backend.search(trimmed, limit: 100)
-                guard !Task.isCancelled else { return }
-                searchHits = hits
-                isSearching = false
-            } catch {
-                guard !Task.isCancelled else { return }
-                searchHits = []
-                isSearching = false
-                searchProblem = Words.searchFailed
-            }
-        }
-    }
-
-    private func cancelSearch() {
-        searchTask?.cancel()
-        isSearching = false
     }
 
     // MARK: Changing items
@@ -882,7 +842,7 @@ public final class ShellModel {
     func newItem(type: String? = nil) async {
         let chosen = type ?? creatableType
         do {
-            let id = try await backend.createItem(type: chosen, tier: .library)
+            let id = try await backend.createItem(type: chosen, tier: .library, title: nil)
             open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
         } catch {
             showProblem(Words.couldNotMake)
