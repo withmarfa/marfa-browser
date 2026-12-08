@@ -73,7 +73,7 @@ extension ShellModel {
     /// It reads only the row and the one above, which the list has read with it, so a long list stays fast. Until the
     /// row above is read, the row has no heading.
     func dayGroup(startingAt index: Int, in listing: any ItemListing) -> DayGroup? {
-        guard layout.groupsByDay, let order = listOrder, let row = listing.row(at: index) else { return nil }
+        guard groupsByDay, let order = listOrder, let row = listing.row(at: index) else { return nil }
         let date = groupDate(of: row, order: order)
         let group = DayGroup(date, now: now())
         guard index > 0 else { return group }
@@ -83,6 +83,13 @@ extension ShellModel {
 }
 
 extension ShellModel {
+    /// Whether the list shown sits under the headings of its days: as the person chose, except in a collection, whose
+    /// items sit under the one heading Items, after the collections nested in it.
+    var groupsByDay: Bool {
+        if case .collection = place { return false }
+        return layout.groupsByDay
+    }
+
     /// The date a row is grouped by: the date the list shows, and in the Bin when the item was deleted.
     private func groupDate(of row: ItemRow, order: SortChoice) -> Date {
         place == .bin ? row.updated : RowText.date(of: row, sort: order)

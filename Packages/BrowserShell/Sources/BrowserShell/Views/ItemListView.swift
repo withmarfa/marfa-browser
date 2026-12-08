@@ -114,6 +114,7 @@ struct RowColumns {
         case tier
         case count
         case deleted
+        case expires
         case time
     }
 
@@ -127,6 +128,8 @@ struct RowColumns {
     /// Whether rows sit under the heading of their day, so the date column need say only the time.
     private let isGrouped: Bool
     private let now: Date
+    /// How many days the Bin keeps an item, where its Expires column shows.
+    private let retentionDays: Int?
 
     var isCompact: Bool { shown == [.time] }
 
@@ -135,13 +138,14 @@ struct RowColumns {
     ///   - rowWidth: The width of a row, or `nil` before it is known, when every column the place shows is kept.
     init(model: ShellModel, rowWidth: CGFloat? = nil) {
         sort = model.listOrder
-        isGrouped = model.layout.groupsByDay && sort != nil
+        isGrouped = model.groupsByDay && sort != nil
         now = model.now()
+        retentionDays = BinExpiry.shows(model.binRetentionDays) ? model.binRetentionDays : nil
         if model.isItemBesideList {
             shown = [.time]
         } else if model.place == .bin {
-            shown = [.type, .deleted]
-        } else if BarPlace(model.place) == .collections {
+            shown = [.type, .deleted] + (retentionDays == nil ? [] : [.expires])
+        } else if model.place == .type(BarPlace.collectionType) {
             shown = [.count, .time]
         } else {
             let chosen: [Column] = model.layout.columns.map {
@@ -190,7 +194,7 @@ struct RowColumns {
         case .source: ColumnWidth.source
         case .tier: ColumnWidth.tier
         case .count: ColumnWidth.count
-        case .deleted: ColumnWidth.date
+        case .deleted, .expires: ColumnWidth.date
         case .time: ColumnWidth.time
         }
     }
@@ -216,6 +220,7 @@ struct RowColumns {
                 case .tier: Text(DesignWords.columnTier)
                 case .count: Text(verbatim: Words.items)
                 case .deleted: Text(DesignWords.columnDeleted)
+                case .expires: Text(DesignWords.columnExpires)
                 case .time:
                     if let sort { Text(verbatim: Words.dateColumn(sort)) }
                 }
@@ -232,20 +237,39 @@ struct RowColumns {
     /// The row's columns.
     @ViewBuilder func cells(_ row: ItemRow, names: TypeNames) -> some View {
         ForEach(shown, id: \.self) { column in
-            ListCell(width: width(of: column), alignment: Self.alignment(column)) {
-                switch column {
-                case .type: Text(verbatim: names.label(row.type))
-                case .source: Text(verbatim: RowText.source(row) ?? "")
-                case .tier:
-                    if let label = RowText.tierLabel(row) {
-                        TierLabel(Text(verbatim: label.name), style: label.style)
-                    }
-                case .count:
-                    if let count = row.childCount { Text(count, format: .number) }
-                case .deleted: Text(verbatim: ShellDates.deleted(row.updated, now: now))
-                case .time:
-                    if let sort { Text(verbatim: time(RowText.date(of: row, sort: sort))) }
+            cell(column, of: row, names: names)
+        }
+    }
+
+    /// A collection's columns in line with the items beside it: its type and its date, with the other columns left
+    /// blank, since a collection's source and tier say nothing about what it holds.
+    @ViewBuilder func collectionCells(_ row: ItemRow, names: TypeNames) -> some View {
+        ForEach(shown, id: \.self) { column in
+            switch column {
+            case .type, .time: cell(column, of: row, names: names)
+            default: ListCell(width: width(of: column)) { EmptyView() }
+            }
+        }
+    }
+
+    @ViewBuilder private func cell(_ column: Column, of row: ItemRow, names: TypeNames) -> some View {
+        ListCell(width: width(of: column), alignment: Self.alignment(column)) {
+            switch column {
+            case .type: Text(verbatim: names.label(row.type))
+            case .source: Text(verbatim: RowText.source(row) ?? "")
+            case .tier:
+                if let label = RowText.tierLabel(row) {
+                    TierLabel(Text(verbatim: label.name), style: label.style)
                 }
+            case .count:
+                if let count = row.childCount { Text(count, format: .number) }
+            case .deleted: Text(verbatim: ShellDates.deleted(row.updated, now: now))
+            case .expires:
+                if let retentionDays {
+                    Text(verbatim: BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
+                }
+            case .time:
+                if let sort { Text(verbatim: time(RowText.date(of: row, sort: sort))) }
             }
         }
     }

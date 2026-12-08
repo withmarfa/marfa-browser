@@ -20,6 +20,13 @@ final class ScriptedServer: ServerItems {
     var typeGroups: [ItemStatsGroup] = []
     var statsFail = false
     private(set) var statsAsked: [ItemStatsFilters] = []
+    /// How many days the Bin keeps an item, or `nil` for a setting that cannot be read.
+    var retention: Int?
+
+    func trashRetentionDays() async throws -> Int {
+        guard let retention else { throw MarfaError.noConnection(message: "The server cannot be reached.") }
+        return retention
+    }
 
     private(set) var binAsked: [[String]] = []
     private(set) var purged: [Purge] = []

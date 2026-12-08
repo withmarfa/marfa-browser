@@ -88,9 +88,11 @@ final class FakeSource: ItemListingSource {
     var longList: Int?
     /// The IDs each tag is on, which a query that names tags selects from.
     var tagged: [String: Set<String>] = [:]
+    /// The rows a query selects, where a test answers it itself; `nil` leaves it to the world.
+    var answer: ((ItemQuery) -> [ItemRow]?)?
 
     func listing(for query: ItemQuery) -> any ItemListing {
-        let listing = FakeListing(query: query, rows: rows(for: query))
+        let listing = FakeListing(query: query, rows: answer?(query) ?? rows(for: query))
         if let longList, query.filters.filter == nil, query.filters.tier == nil, query.filters.types == nil {
             listing.fixedCount = longList
         }
@@ -173,6 +175,11 @@ final class FakeBackend: ShellBackend {
     private(set) var messagesAsked: [String?] = []
     /// A gate a read of the messages after a cursor waits at before it answers.
     var messageGates: [String?: AsyncStream<Void>] = [:]
+
+    /// How many days the Bin keeps an item, or `nil` for a setting that cannot be read.
+    var retention: Int?
+
+    func binRetentionDays() async -> Int? { retention }
 
     func types() async -> [TypeEntry] { typeList }
     func views() async -> [NamedItem] { viewList }

@@ -58,6 +58,17 @@ public final class MarfaData: ItemListingSource {
     public func listing(for place: Place, narrowedBy query: ItemQuery = ItemQuery()) -> any ItemListing {
         do {
             switch try PlaceReading.reading(of: place, narrowedBy: query.filters) {
+            case .items(let filters) where Self.needsServerFallback(filters.filter):
+                let copyListing = LiveListing(copy: copy, place: place, query: query, details: details)
+                return CopyOrServerListing(first: copyListing) { [weak self] in
+                    guard let self else { return copyListing }
+                    return paged(query, following: .items) { [server] query, cursor in
+                        // The query read now, which a change of narrowing may have made since.
+                        guard case .items(let now) = try PlaceReading.reading(of: place, narrowedBy: query.filters)
+                        else { return ItemPage(items: [], next: nil) }
+                        return try await Self.page(of: now, sort: query.sort, from: cursor, on: server)
+                    }
+                }
             case .items, .none:
                 return LiveListing(copy: copy, place: place, query: query, details: details)
             case .view(let id):
@@ -97,6 +108,32 @@ public final class MarfaData: ItemListingSource {
         let rows = try await copy.items.list(inView: id, limit: UInt32(pageSize), offset: offset)
         let next = rows.rows.count >= pageSize ? String(offset + UInt32(pageSize)) : nil
         return ItemPage(items: rows.rows, next: next, completeness: rows.completeness)
+    }
+
+    /// Whether `filter` holds an edge into the item listed, a `backref` condition, which the copy answers only where it
+    /// holds that edge type whole.
+    nonisolated static func needsServerFallback(_ filter: String?) -> Bool {
+        guard let filter, let expression = try? FilterExpression(decoding: filter) else { return false }
+        func intoTheItem(_ node: FilterNode) -> Bool {
+            switch node {
+            case .condition(let condition):
+                if case .edge(_, .backref) = condition.field { return true }
+                return false
+            case .group(let group): return group.conditions.contains(where: intoTheItem)
+            }
+        }
+        return expression.conditions.contains(where: intoTheItem)
+    }
+
+    /// One page of what `filters` select, read from the Marfa itself.
+    private nonisolated static func page(
+        of filters: ListFilters, sort: Sort?, from cursor: String?, on server: Server?
+    ) async throws -> ItemPage {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        var asked = filters
+        asked.limit = UInt32(pageSize)
+        let page = try await server.listItems(asked, sort: sort, after: cursor)
+        return ItemPage(items: page.items, next: page.next)
     }
 
     /// The bin is kept on the Marfa: offline it cannot be read, and the words say so.

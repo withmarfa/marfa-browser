@@ -39,6 +39,7 @@ import Testing
             ("PageContainer", AnyView(PageContainerGallery())), ("ItemHeading", AnyView(ItemHeadingGallery())),
             ("Bar", AnyView(BarGallery())), ("Palette", AnyView(PaletteGallery())),
             ("ActionsPanel", AnyView(ActionsPanelGallery())),
+            ("CardMosaic", AnyView(CardMosaicGallery())),
         ]
         for (part, gallery) in galleries {
             try write(

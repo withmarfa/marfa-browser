@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import MarfaAPI
 import UniformTypeIdentifiers
 
 /// The calls on items that the package's fake copy cannot make: a purge, a delete with its preview, and asking the
@@ -18,6 +19,8 @@ protocol ServerItems {
     func binVersions(of ids: [String]) async throws -> [String: Int64]
     /// How many items the server holds that `filters` select, for each type they have, in one request.
     func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup]
+    /// How many days the server keeps an item in the Bin, from its `trash_retention_days` setting.
+    func trashRetentionDays() async throws -> Int
 }
 
 /// The server-only calls of a working copy.
@@ -63,6 +66,29 @@ struct CopyServerItems: ServerItems {
     func typeStats(_ filters: ItemStatsFilters) async throws -> [ItemStatsGroup] {
         guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
         return try await server.itemStats(by: .type, filters: filters)
+    }
+
+    func trashRetentionDays() async throws -> Int {
+        guard let server else { throw MarfaError.noServer(message: Words.shellNoServer.string) }
+        let listing = try await server.settings()
+        guard let days = Self.retentionDays(in: listing.settings.map { ($0.key, $0.value) }) else {
+            throw MarfaError.invalid(message: "The server's settings hold no trash_retention_days.")
+        }
+        return days
+    }
+
+    /// The `trash_retention_days` setting among `settings`, as the instance runs on it now, or `nil` where it is
+    /// missing or not a whole number of days.
+    static func retentionDays(in settings: [(key: String, value: JSONValue)]) -> Int? {
+        guard let value = settings.first(where: { $0.key == "trash_retention_days" })?.value else { return nil }
+        let days: Int?
+        switch value {
+        case .integer(let whole): days = Int(exactly: whole)
+        case .number(let number): days = Int(exactly: number)
+        default: days = nil
+        }
+        guard let days, days >= 0 else { return nil }
+        return days
     }
 
     private static func escaped(_ text: String) -> String {
@@ -174,6 +200,13 @@ public final class MarfaShellBackend: ShellBackend {
 
     public func webURL(of itemID: String) -> URL? {
         ItemWebLink(origin: address.absoluteString, itemID: itemID)?.url
+    }
+
+    // MARK: BinSettings
+
+    /// Reads the setting each time the Bin shows, so a change the owner made elsewhere shows the next time.
+    public func binRetentionDays() async -> Int? {
+        try? await server.trashRetentionDays()
     }
 
     // MARK: ItemActions

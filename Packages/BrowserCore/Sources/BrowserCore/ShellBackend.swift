@@ -355,4 +355,4 @@ public protocol ItemCounting: AnyObject, Sendable {
 /// The shell draws from it, the data layer implements it, and the app connects the two when it composes the window.
 public typealias ShellBackend =
     ItemCatalog & ItemActions & ItemOrganising & ItemSearch & ItemFileAccess & ItemReading & ItemPreviewing
-    & ItemCounting & ItemPropertyEditing
+    & ItemCounting & ItemPropertyEditing & BinSettings

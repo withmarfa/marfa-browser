@@ -1849,6 +1849,17 @@
         }
       }
     },
+    "All Collections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Collections"
+          }
+        }
+      }
+    },
     "Collections" : {
       "extractionState" : "manual",
       "localizations" : {

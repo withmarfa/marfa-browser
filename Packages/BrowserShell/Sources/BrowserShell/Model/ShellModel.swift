@@ -82,6 +82,9 @@ public final class ShellModel {
     private(set) var homeFeed: (any ItemListing)?
     /// The collection the page shows, read for its name.
     private(set) var placeItem: (any ItemListing)?
+    /// How many days the Bin keeps an item, 0 when nothing expires, or `nil` before the setting is read or when it
+    /// cannot be.
+    private(set) var binRetentionDays: Int?
     /// One listing per item a menu asked about, each selecting that item only when it is a favourite.
     @ObservationIgnored private var favouriteProbes: [String: any ItemListing] = [:]
     @ObservationIgnored private var probeOrder: [String] = []
@@ -240,6 +243,11 @@ public final class ShellModel {
         tags = await backend.tags()
     }
 
+    /// Reads how long the Bin keeps an item, for its rule and its Expires column.
+    func readBinRetention() async {
+        binRetentionDays = await backend.binRetentionDays()
+    }
+
     // MARK: Keeping the page in step with navigation
 
     /// Brings the listings and the open item in step with where the navigation is.
@@ -262,6 +270,8 @@ public final class ShellModel {
             syncHome(place == .home)
             if case .collection(let id) = place {
                 placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
+                // Opening a collection's page opens the collection, so it leads the recent ones.
+                recentItems.record(id)
             } else {
                 placeItem = nil
             }

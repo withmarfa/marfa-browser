@@ -67,7 +67,15 @@ import enum Marfa.Tier
         }
         try await draw(
             "K14-Collections", at: .type(BarPlace.collectionType), folder: folder, name: name,
+            colorScheme: colorScheme
+        ) {
+            for id in ["c3", "c1", "c2"] { $0.recentItems.record(id) }
+        }
+        try await draw(
+            "K14-Collections-No-Recent", at: .type(BarPlace.collectionType), folder: folder, name: name,
             colorScheme: colorScheme)
+        try await draw("A01-Collection-Open", at: .collection("c2"), folder: folder, name: name, colorScheme: colorScheme)
+        try await draw("A01-Collection-Plain", at: .collection("c3"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K15-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme) {
             $0.selection.select(only: "t1", at: 1)
         }
@@ -270,6 +278,8 @@ import enum Marfa.Tier
             try #require(rig.model.listing != nil)
         }
         change(rig.model)
+        // The Bin reads its setting as its title appears, which a picture drawn off the screen does not wait for.
+        if place == .bin { await rig.model.readBinRetention() }
         // The made-up listing keeps its rows when its query changes, so a change of narrowing selects them again.
         if let fake = rig.model.listing as? FakeListing { fake.rows = RenderWorld.select(fake.query, from: world) }
         if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
@@ -344,6 +354,9 @@ enum RenderWorld {
         row("a9", "Why small tools last", "core.bookmark", .feed, "RSS", 80),
         row("c1", "Reading list", "core.collection", .library, nil, 90, children: 14),
         row("c2", "Lisbon trip", "core.collection", .library, nil, 100, children: 9),
+        row("c3", "Food in Lisbon", "core.collection", .library, nil, 120, children: 6),
+        row("c4", "Days out", "core.collection", .library, nil, 130, children: 4),
+        row("c5", "Paperwork 2026", "core.collection", .library, nil, 400, children: 0),
         row("r0", "Old flat listings, Rua da Rosa", "core.bookmark", .library, "Raindrop.io", 1.5, state: .archived),
         row(
             "r1", "Questions for the old letting agent", "core.note", .library, "Marfa Browser", 3, state: .archived),
@@ -358,7 +371,17 @@ enum RenderWorld {
         "a5": "Select a row, wait for the next sync, and the selection is gone even though the item is still there.",
         "a6": "Roast the aubergine halves cut side up until soft, then brush with the miso glaze.",
         "a7": "Rent, bills, the train pass and what is left for travel this year.",
+        "c1": "Books and long articles to get to",
+        "c2": "Everything for the trip",
+        "c3": "Where to eat, by neighbourhood",
+        "c4": "Sintra, Cascais, Belém",
     ]
+
+    /// Each nested collection's parent, by the `parent-of` edge from the parent.
+    static let parents = ["c3": "c2", "c4": "c2"]
+
+    /// The items in each collection.
+    static let members = ["c2": ["a0", "a1", "a4", "a8"], "c1": ["a2", "a9"], "c3": ["a6"]]
 
     static func row(
         _ id: String, _ title: String, _ type: String, _ tier: Tier, _ source: String?, _ hours: Double,
@@ -384,6 +407,13 @@ enum RenderWorld {
                     && (tags.contains("lisbon") ? row.title?.contains("Lisbon") == true : true)
             }
             if let filter = filters.filter, filter.hasPrefix("id ") { return filter.contains("\"\(row.id)\"") }
+            if let filter = filters.filter, filter.hasPrefix("backref[parent-of] eq ") {
+                return parents[row.id].map { filter.hasSuffix("\"\($0)\"") } ?? false
+            }
+            if filters.filter?.hasPrefix(CollectionQueries.topLevel) == true { return parents[row.id] == nil }
+            if let filter = filters.filter, filter.hasPrefix("edge[in-collection] eq ") {
+                return members.contains { filter.hasSuffix("\"\($0.key)\"") && $0.value.contains(row.id) }
+            }
             return true
         }
     }
@@ -437,6 +467,7 @@ final class RenderBackend: ShellBackend {
     init(readsViews: Bool = true) { self.readsViews = readsViews }
 
     func types() async -> [TypeEntry] { RenderWorld.types }
+    func binRetentionDays() async -> Int? { 60 }
     func views() async -> [NamedItem] {
         [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
     }
