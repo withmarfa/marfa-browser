@@ -54,7 +54,7 @@ struct PictureViewer: View {
     @concurrent private static func read(_ url: URL) async -> NSImage? { NSImage(contentsOf: url) }
 }
 
-/// The zoom of a picture: the bottom bar's minus, value and plus.
+/// The zoom of a picture or a saved web page: the bottom bar's minus, value and plus.
 struct ZoomBar: View {
     @Binding var zoom: Double?
     @State private var isFolded = false
@@ -99,15 +99,7 @@ struct ViewerProblem: View {
     var hint: String? = ItemWords.cantShowFileHint
 
     var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text(verbatim: title)
-            } icon: {
-                Image(symbol: .warning)
-            }
-        } description: {
-            if let hint { Text(verbatim: hint) }
-        }
+        EmptyState(Text(verbatim: title), detail: hint.map { Text(verbatim: $0) })
     }
 }
 
@@ -268,10 +260,19 @@ struct SavedPageNavigation: WebPage.NavigationDeciding {
     }
 }
 
-/// A saved web page, read without running its scripts, loading nothing from the network and keeping no page data.
+/// A saved web page, read without running its scripts, loading nothing from the network and keeping no page data,
+/// with the bottom bar's zoom.
 struct WebPageViewer: View {
     let url: URL
     @State private var page: WebPage?
+    /// The page's zoom, where Fit is the page at its own size, which already fits the width.
+    @State private var zoom: Double? = 1
+
+    /// What the zoom follows: the zoom chosen, and each load, which draws the page again at its own size.
+    private struct ZoomKey: Hashable {
+        let zoom: Double?
+        let isLoading: Bool
+    }
 
     /// Blocks every load, then lets through only files in the folder that holds the saved page's own copy.
     static func rules(for file: URL) -> String {
@@ -291,6 +292,8 @@ struct WebPageViewer: View {
         Group {
             if let page {
                 WebView(page)
+                    .bottomBar { ZoomBar(zoom: $zoom) }
+                    .task(id: ZoomKey(zoom: zoom, isLoading: page.isLoading)) { await apply(zoom, to: page) }
             } else {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
@@ -315,6 +318,13 @@ struct WebPageViewer: View {
             _ = made.load(URLRequest(url: url))
             page = made
         }
+    }
+
+    /// Sets the page's CSS zoom from the app's own script world, since the page's own scripts do not run.
+    private func apply(_ zoom: Double?, to page: WebPage) async {
+        _ = try? await page.callJavaScript(
+            "document.documentElement.style.zoom = String(zoom)", arguments: ["zoom": zoom ?? 1],
+            contentWorld: .defaultClient)
     }
 }
 
@@ -496,7 +506,8 @@ struct PlayBar: View {
 struct AudioViewer: View {
     let url: URL
     let title: String
-    let recorded: String
+    /// When it was recorded, such as "Recorded yesterday at 11:48".
+    let recorded: String?
     let itemID: String
     let reader: any ItemReading
     let files: any ItemFileAccess
@@ -510,23 +521,14 @@ struct AudioViewer: View {
                 if playback.failed {
                     ViewerProblem(title: ItemWords.playbackProblem, hint: nil)
                 } else {
-                    ScrollView {
-                        PageColumn(.sound) {
-                            Text(verbatim: title)
-                                .textStyle(.largeTitle)
+                    PageContainer(.sound, top: .item, hasBottomBar: true) {
+                        ItemHeading(Text(verbatim: title), line: recorded.map { Text(verbatim: $0) })
+                        if !levels.isEmpty {
+                            PlayedWaveform(levels: levels, playback: playback)
                                 .padding(.top, Spacing.step32)
-                            Text(verbatim: recorded)
-                                .textStyle(.callout)
-                                .foregroundStyle(DesignColor.textSecondary)
-                                .padding(.top, Spacing.step6)
-                            if !levels.isEmpty {
-                                PlayedWaveform(levels: levels, playback: playback)
-                                    .padding(.top, Spacing.step32)
-                            }
-                            TranscriptList(transcript: transcript)
                         }
+                        TranscriptList(transcript: transcript)
                     }
-                    .frame(maxHeight: .infinity, alignment: .top)
                     .bottomBar { PlayBar(playback: playback) }
                 }
             } else {
@@ -602,7 +604,7 @@ struct TranscriptRow: View {
         }
         .padding(.vertical, Spacing.step8)
         .padding(.horizontal, Spacing.textEdge)
-        .background(isCurrent ? DesignColor.current : .clear, in: .rect(cornerRadius: Radius.row))
+        .rowFill(isCurrent ? .current : .none, isHovered: false, radius: RowSize.list.radius)
         .padding(.horizontal, -Spacing.textEdge)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])

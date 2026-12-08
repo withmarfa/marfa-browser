@@ -29,6 +29,8 @@ public final class NavigationHub {
     public private(set) var openItemID: String?
     /// The latest request to open an item, until the shell takes it with ``takeOpenRequest()``.
     public private(set) var openRequest: OpenRequest?
+    /// The latest request to show the palette, until a browser window takes it with ``takePaletteRequest()``.
+    public private(set) var paletteRequest: PaletteMode?
 
     private struct Stop: Hashable {
         var place: Place
@@ -98,19 +100,54 @@ public final class NavigationHub {
         defer { openRequest = nil }
         return openRequest
     }
+
+    /// Asks a browser window to show the palette in `mode`, as Search Items does from another app.
+    public func askForPalette(_ mode: PaletteMode) {
+        paletteRequest = mode
+    }
+
+    /// The pending palette request, which is then cleared.
+    public func takePaletteRequest() -> PaletteMode? {
+        defer { paletteRequest = nil }
+        return paletteRequest
+    }
+}
+
+/// What the palette finds: the Marfa's items, or the app's commands and places.
+public enum PaletteMode: Hashable, Sendable {
+    case items
+    case commands
+}
+
+/// What an item's heading shows under its title, which the shell chooses from the item's kind and row.
+///
+/// The editor draws the title and saves it, but cannot read the item's row, so the shell gives it these with the
+/// item's ID and gives them again as the row changes, such as when a save moves the item's edited time.
+public struct ItemHeadingLines {
+    /// When the item was edited or saved, such as "Edited today at 09:14", or `nil` for an item with no saved time.
+    public var line: Text?
+    /// What shows under the line, such as a bookmark's link, or `nil` for nothing.
+    public var detail: AnyView?
+
+    public init(line: Text? = nil, detail: AnyView? = nil) {
+        self.line = line
+        self.detail = detail
+    }
 }
 
 /// Builds the views a package supplies to the shell, so the shell depends on none of them.
 ///
 /// The app fills each in when it composes the browser.
 public struct PaneProviders {
-    /// The editor for the item with this ID.
-    public var editor: @MainActor (_ itemID: String) -> AnyView
+    /// The editor for the item with this ID, with what its heading shows under the title.
+    public var editor: @MainActor (_ itemID: String, _ heading: ItemHeadingLines) -> AnyView
     /// The content of one of Your Marfa's sections.
     public var yourMarfa: @MainActor (_ section: YourMarfaSection) -> AnyView
 
     public init(
-        editor: @escaping @MainActor (_ itemID: String) -> AnyView = { _ in AnyView(EmptyView()) },
+        editor: @escaping @MainActor (_ itemID: String, _ heading: ItemHeadingLines) -> AnyView = { _, _ in
+            AnyView(EmptyView())
+        },
         yourMarfa: @escaping @MainActor (_ section: YourMarfaSection) -> AnyView = { _ in AnyView(EmptyView()) }
     ) {
         self.editor = editor

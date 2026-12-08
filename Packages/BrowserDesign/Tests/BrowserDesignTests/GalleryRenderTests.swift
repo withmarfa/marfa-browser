@@ -30,13 +30,15 @@ import Testing
             ("Panel", AnyView(PanelGallery())), ("PanelProperties", AnyView(PanelPropertiesGallery())),
             ("TagPicker", AnyView(TagPickerGallery())), ("Tokens", AnyView(TokenGallery())),
             ("Controls", AnyView(ControlsGallery())), ("Notice", AnyView(NoticeGallery())),
+            ("Advice", AnyView(AdviceGallery())),
             ("ItemBar", AnyView(ItemBarGallery())), ("TypeTabs", AnyView(TypeTabsGallery())),
             ("PageTitle", AnyView(PageTitleGallery())), ("StatusPopover", AnyView(StatusPopoverGallery())),
             ("FilterEditor", AnyView(FilterEditorGallery())), ("ListRow", AnyView(ListRowGallery())),
             ("Waveform", AnyView(WaveformGallery())), ("HomeParts", AnyView(HomePartsGallery())),
             ("SurfaceGroup", AnyView(SurfaceGroupGallery())), ("FloatingNotice", AnyView(FloatingNoticeGallery())),
             ("PageContainer", AnyView(PageContainerGallery())), ("ItemHeading", AnyView(ItemHeadingGallery())),
-            ("Bar", AnyView(BarGallery())),
+            ("Bar", AnyView(BarGallery())), ("Palette", AnyView(PaletteGallery())),
+            ("ActionsPanel", AnyView(ActionsPanelGallery())),
         ]
         for (part, gallery) in galleries {
             try write(

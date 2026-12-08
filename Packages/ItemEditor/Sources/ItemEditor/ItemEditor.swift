@@ -14,7 +14,7 @@ public enum ItemEditor {
         Bundle.module.url(forResource: "Editor", withExtension: nil)
     }
 
-    /// The editor for the item `itemID`.
+    /// The editor for the item `itemID`, whose heading shows `heading` under the title.
     ///
     /// It reads and saves through `documents` and registers each text field it shows with `unsavedText`. A link in the
     /// text opens through `navigation`, and `links` says what a link names and which titles to offer after `[[`.
@@ -24,13 +24,14 @@ public enum ItemEditor {
     /// elsewhere while it is open.
     @MainActor
     public static func pane(
-        for itemID: String, documents: any ItemDocumentSource, unsavedText: UnsavedText, preferences: AppPreferences,
-        navigation: NavigationHub, links: any ItemLinkSource = NoLinks(), rescue: TextRescue = .standard(),
+        for itemID: String, heading: ItemHeadingLines = ItemHeadingLines(), documents: any ItemDocumentSource,
+        unsavedText: UnsavedText, preferences: AppPreferences, navigation: NavigationHub,
+        links: any ItemLinkSource = NoLinks(), rescue: TextRescue = .standard(),
         reports: UnkeptTextReports? = nil
     ) -> AnyView {
         AnyView(
             EditorPane(
-                itemID: itemID, documents: documents, unsavedText: unsavedText, preferences: preferences,
-                navigation: navigation, links: links, rescue: rescue, reports: reports))
+                itemID: itemID, heading: heading, documents: documents, unsavedText: unsavedText,
+                preferences: preferences, navigation: navigation, links: links, rescue: rescue, reports: reports))
     }
 }

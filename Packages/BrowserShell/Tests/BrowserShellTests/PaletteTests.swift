@@ -1,0 +1,484 @@
+import BrowserCore
+import BrowserDesign
+import CoreGraphics
+import Foundation
+import Testing
+
+import struct Marfa.SearchExcerpt
+
+@testable import BrowserShell
+
+private func hit(_ id: String, title: String, excerpt: String? = nil) -> FoundItem {
+    FoundItem(
+        row: .make(id, title: title),
+        excerpt: excerpt.map { SearchExcerpt(runs: [.init(text: $0, isMatch: true)]) })
+}
+
+struct PaletteGroupingTests {
+    @Test func hitsWhoseTitleHoldsTheWordsComeFirstInMarfasOrder() {
+        let hits = [
+            hit("a", title: "Lisbon in May", excerpt: "the 28 tram"),
+            hit("b", title: "Tram 28: the full route"),
+            hit("c", title: "Household budget", excerpt: "tram passes"),
+            hit("d", title: "tram-28.jpg"),
+        ]
+        let grouped = PaletteResults.group(hits, by: ["tram"])
+        #expect(grouped.titles.map(\.id) == ["b", "d"])
+        #expect(grouped.text.map(\.id) == ["a", "c"])
+    }
+
+    @Test func aTitleHoldsTheWordsWhateverTheirCaseAndAccentsAndOrder() {
+        #expect(PaletteResults.titleHolds("Café São Bento", ["sao", "CAFE"]))
+        #expect(!PaletteResults.titleHolds("Café São Bento", ["cafe", "porto"]))
+        #expect(!PaletteResults.titleHolds(nil, ["cafe"]))
+    }
+
+    @Test func eachPlaceAWordStandsIsMarked() {
+        let runs = PaletteResults.marked("Tram 28 and trams", ["tram"])
+        #expect(
+            runs == [
+                MarkedRun("Tram", isMatch: true), MarkedRun(" 28 and ", isMatch: false),
+                MarkedRun("tram", isMatch: true),
+                MarkedRun("s", isMatch: false),
+            ])
+        #expect(PaletteResults.marked("São Bento", ["sao"]).first == MarkedRun("São", isMatch: true))
+        #expect(PaletteResults.marked("Nothing", ["tram"]) == [MarkedRun("Nothing", isMatch: false)])
+    }
+}
+
+@MainActor
+struct PaletteCommandsTests {
+    @Test func typingNarrowsToTitlesThatStartWithTheWordsFirst() {
+        let rig = Rig()
+        rig.model.openPalette(.commands)
+        rig.model.palette.type("arch")
+        let commands = rig.model.paletteSections.first { $0.id == "commands" }?.entries ?? []
+        #expect(commands.first == .command(.archive))
+    }
+
+    @Test func aPlaceCanBeReachedByName() async {
+        let rig = Rig()
+        rig.backend.tagList = [TagUse(name: "later", count: 3)]
+        await rig.model.loadCatalog()
+        rig.model.openPalette(.commands)
+        rig.model.palette.type("later")
+        #expect(rig.model.paletteEntries.first == .place(.tag("later"), title: "later"))
+        rig.model.palette.type("notes")
+        #expect(rig.model.paletteEntries.first == .place(.type("core.note"), title: "Notes"))
+    }
+
+    @Test func aCommandThatCannotRunRanksAfterOneThatCan() {
+        let found = PaletteResults.narrow(
+            [BrowserCommand.archive, .addTag], to: "a", title: \.title,
+            isEnabled: { $0.id != BrowserCommand.archive.id })
+        #expect(found == [.addTag, .archive])
+    }
+
+    @Test func theOpenItemsOwnCommandsComeFirst() async {
+        let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
+        rig.model.sync()
+        rig.model.open("a", as: .fullPane)
+        rig.model.openPalette(.commands)
+        let first = rig.model.paletteSections.first
+        #expect(first?.heading == "Lisbon in May")
+        #expect(first?.entries.first == .favourite(itemID: "a", isOn: false))
+        #expect(first?.entries.dropFirst().first == .command(.copyLink))
+        #expect(first?.entries.contains(.command(.moveToFeed)) == true)
+        #expect(first?.entries.last == .command(.moveToBin))
+        #expect(!rig.model.paletteSections.contains { $0.id == "recent" })
+    }
+
+    @Test func anItemInTheFeedOffersMoveToLibraryAndAnArchivedOneUnarchive() async {
+        let rig = Rig(world: [.make("a", tier: .feed, state: .archived)], place: .allItems)
+        rig.model.sync()
+        rig.model.open("a", as: .fullPane)
+        rig.model.openPalette(.commands)
+        let own = rig.model.paletteSections.first?.entries ?? []
+        #expect(own.contains(.command(.keepInLibrary)))
+        #expect(own.contains(.command(.unarchive)))
+        #expect(!own.contains(.command(.moveToFeed)))
+    }
+
+    @Test func withNoItemOpenTheCommandsStartWithWhatWasOpenedRecently() {
+        let rig = Rig(world: [.make("a"), .make("b"), .make("c"), .make("d")])
+        for id in ["a", "b", "c", "d"] { rig.model.recentItems.record(id) }
+        rig.model.openPalette(.commands)
+        let sections = rig.model.paletteSections
+        #expect(sections.map(\.id).prefix(3) == ["recent", "go", "add"])
+        #expect(sections.first?.entries.map(\.id) == ["item:d", "item:c", "item:b"])
+    }
+
+    @Test func wordsTypedListCommandsThenItemsByTitle() async {
+        let rig = Rig()
+        rig.backend.searchHits["new"] = [
+            hit("t", title: "New tenancy agreement.pdf"), hit("x", title: "Kitchen", excerpt: "new worktop"),
+        ]
+        rig.model.openPalette(.commands)
+        rig.model.palette.type("new")
+        await waitUntil { rig.model.palette.foundWords == "new" }
+        let sections = rig.model.paletteSections
+        #expect(sections.map(\.id) == ["commands", "items"])
+        #expect(sections.first?.entries.first == .command(.newItem))
+        #expect(sections.last?.entries.map(\.id) == ["item:t"])
+    }
+
+    @Test func gibberishFindsNoCommand() {
+        let rig = Rig()
+        rig.model.openPalette(.commands)
+        rig.model.palette.type("zzzz-not-a-command")
+        #expect(rig.model.paletteSections.first { $0.id == "commands" } == nil)
+    }
+
+    @Test func aCommandRowShowsTheShortcutThePersonSet() throws {
+        let chosen = CommandShortcut("j", [.command, .option])
+        let rig = Rig(shortcut: { $0.id == BrowserCommand.archive.id ? chosen : $0.defaultShortcut })
+        #expect(rig.model.services.shortcut(.archive)?.keys == ShortcutKeys("j", [.command, .option]))
+        #expect(rig.model.services.shortcut(.copyLink)?.keys.glyphs == "⌥⇧⌘C")
+    }
+}
+
+@MainActor
+struct PaletteSearchTests {
+    @Test func itOpensEmptyOnRecentlyOpenedItems() {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        rig.model.open("a", as: .fullPane)
+        rig.model.open("b", as: .fullPane)
+        rig.model.openPalette(.items)
+        rig.model.palette.type("x")
+        rig.model.palette.hide(fading: true)
+        rig.model.openPalette(.items)
+        #expect(rig.model.palette.text.isEmpty)
+        let sections = rig.model.paletteSections
+        #expect(sections.map(\.heading) == [DesignWords.recentlyOpened.string])
+        #expect(sections.first?.entries.map(\.id) == ["item:b", "item:a"])
+    }
+
+    @Test func eachMarfaKeepsItsOwnRecentItems() {
+        let defaults = UserDefaults(suiteName: "palette-\(UUID().uuidString)") ?? .standard
+        let first = Rig(world: [.make("a")], instance: "one", defaults: defaults)
+        let second = Rig(world: [.make("a"), .make("b")], instance: "two", defaults: defaults)
+        first.model.open("a", as: .fullPane)
+        second.model.open("b", as: .fullPane)
+        #expect(first.model.recentItems.ids == ["a"])
+        #expect(second.model.recentItems.ids == ["b"])
+    }
+
+    @Test func hitsAreSplitIntoTitlesAndInTheText() async {
+        let rig = Rig()
+        rig.backend.searchHits["tram"] = [
+            hit("a", title: "Lisbon in May", excerpt: "tram"), hit("b", title: "Tram 28"),
+        ]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tram")
+        await waitUntil { rig.model.palette.foundWords == "tram" }
+        let sections = rig.model.paletteSections
+        #expect(sections.map(\.id) == ["titles", "text"])
+        #expect(sections.map { $0.entries.map(\.id) } == [["item:b"], ["item:a"]])
+        #expect(rig.model.palette.count == 2)
+    }
+
+    @Test func theLastResultsStayUntilTheNewOnesArrive() async {
+        let rig = Rig()
+        rig.backend.searchHits["tr"] = [hit("a", title: "Tram")]
+        rig.backend.searchHits["tre"] = []
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tr")
+        await waitUntil { rig.model.palette.foundWords == "tr" }
+        rig.backend.holdsSearches = true
+        rig.model.palette.type("tre")
+        await waitUntil { rig.backend.searched.last == "tre" }
+        #expect(rig.model.paletteEntries.map(\.id) == ["item:a"])
+        #expect(!rig.model.palette.foundNothing)
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "tre" }
+        #expect(rig.model.paletteEntries.isEmpty)
+        #expect(rig.model.palette.foundNothing)
+    }
+
+    @Test func theFirstRowIsChosenAfterEachNewSetOfResults() async {
+        let rig = Rig()
+        rig.backend.searchHits["tram"] = [hit("a", title: "Tram"), hit("b", title: "Trams")]
+        rig.backend.searchHits["trams"] = [hit("b", title: "Trams"), hit("c", title: "Tram stops")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tram")
+        await waitUntil { rig.model.palette.foundWords == "tram" }
+        rig.model.palette.move(by: 1, in: rig.model.paletteEntries)
+        #expect(rig.model.chosenPaletteEntry?.id == "item:b")
+        rig.model.palette.type("trams")
+        await waitUntil { rig.model.palette.foundWords == "trams" }
+        #expect(rig.model.chosenPaletteEntry?.id == "item:b")
+        rig.model.palette.move(by: 1, in: rig.model.paletteEntries)
+        #expect(rig.model.chosenPaletteEntry?.id == "item:c")
+        rig.model.palette.type("tram")
+        await waitUntil { rig.model.palette.foundWords == "tram" }
+        #expect(rig.model.chosenPaletteEntry?.id == "item:a")
+    }
+
+    @Test func noResultsOnlyWhenTheSearchForTheWordsNowTypedFoundNothing() async {
+        let rig = Rig()
+        rig.backend.searchHits["azulejo"] = []
+        rig.model.openPalette(.items)
+        #expect(!rig.model.palette.foundNothing)
+        rig.backend.holdsSearches = true
+        rig.model.palette.type("azulejo")
+        #expect(!rig.model.palette.foundNothing)
+        await waitUntil { rig.backend.searched == ["azulejo"] }
+        #expect(!rig.model.palette.foundNothing)
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "azulejo" }
+        #expect(rig.model.palette.foundNothing)
+    }
+
+    @Test func noResultsStaysWhileTheNextSearchRunsAndMakesNothingUntilItAnswers() async {
+        let rig = Rig()
+        rig.backend.searchHits["azulejo"] = []
+        rig.backend.searchHits["azulejo w"] = []
+        rig.backend.searchHits["azulejo wo"] = [hit("a", title: "Azulejo workshop")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("azulejo")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.backend.holdsSearches = true
+
+        rig.model.palette.type("azulejo w")
+        await waitUntil { rig.backend.searched.last == "azulejo w" }
+        #expect(rig.model.palette.showsNothingFound)
+        #expect(!rig.model.palette.foundNothing)
+        rig.model.runChosenPaletteEntry()
+        #expect(rig.model.palette.isShown)
+        #expect(rig.backend.created.isEmpty)
+
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "azulejo w" }
+        #expect(rig.model.palette.foundNothing)
+
+        rig.model.palette.type("azulejo wo")
+        await waitUntil { rig.backend.searched.last == "azulejo wo" }
+        #expect(rig.model.palette.showsNothingFound)
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "azulejo wo" }
+        #expect(!rig.model.palette.showsNothingFound)
+        #expect(rig.model.paletteEntries.map(\.id) == ["item:a"])
+    }
+
+    @Test func actionsStaysOnItsItemWhenNewResultsStillHoldIt() async {
+        let rig = Rig()
+        rig.backend.searchHits["tr"] = [hit("a", title: "Tram"), hit("b", title: "Trams")]
+        rig.backend.searchHits["tra"] = [hit("b", title: "Trams"), hit("a", title: "Tram")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tr")
+        await waitUntil { rig.model.palette.foundWords == "tr" }
+        rig.backend.holdsSearches = true
+        rig.model.palette.type("tra")
+        await waitUntil { rig.backend.searched.last == "tra" }
+        rig.model.toggleActions()
+        #expect(rig.model.actionsItem?.id == "a")
+
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "tra" }
+        #expect(rig.model.palette.actionsShown)
+        #expect(rig.model.actionsItem?.id == "a")
+    }
+
+    @Test func actionsClosesWhenNewResultsNoLongerHoldItsItem() async {
+        let rig = Rig()
+        rig.backend.searchHits["tr"] = [hit("a", title: "Tram"), hit("b", title: "Trams")]
+        rig.backend.searchHits["trams"] = [hit("b", title: "Trams")]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tr")
+        await waitUntil { rig.model.palette.foundWords == "tr" }
+        rig.backend.holdsSearches = true
+        rig.model.palette.type("trams")
+        await waitUntil { rig.backend.searched.last == "trams" }
+        rig.model.toggleActions()
+        #expect(rig.model.actionsItem?.id == "a")
+
+        rig.backend.releaseSearches()
+        await waitUntil { rig.model.palette.foundWords == "trams" }
+        #expect(!rig.model.palette.actionsShown)
+        #expect(rig.model.chosenPaletteEntry?.id == "item:b")
+    }
+
+    @Test func aFullPageOfResultsCountsAsAtLeastThatMany() async {
+        let palette = PaletteModel(pageSize: 2) { words in
+            words == "tram" ? [hit("a", title: "Tram"), hit("b", title: "Trams")] : [hit("a", title: "Tram")]
+        }
+        palette.show(.items)
+        palette.type("tram")
+        await waitUntil { palette.foundWords == "tram" }
+        #expect(palette.count == 2)
+        #expect(palette.countIsAtLeast)
+        palette.type("trams")
+        await waitUntil { palette.foundWords == "trams" }
+        #expect(palette.count == 1)
+        #expect(!palette.countIsAtLeast)
+    }
+
+    @Test func aFailedSearchIsNotNothingFound() async {
+        let rig = Rig()
+        rig.backend.searchFails = ["tram"]
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tram")
+        await waitUntil { rig.model.palette.foundWords == "tram" }
+        #expect(rig.model.palette.searchFailed)
+        #expect(!rig.model.palette.foundNothing)
+        #expect(rig.model.palette.count == nil)
+    }
+
+    @Test func switchingModeKeepsTheWordsAndSearchesThemAgain() async {
+        let rig = Rig()
+        rig.model.openPalette(.items)
+        rig.model.palette.type("kitchen")
+        await waitUntil { rig.backend.searched == ["kitchen"] }
+        rig.model.perform(.searchCommands)
+        #expect(rig.model.palette.mode == .commands)
+        #expect(rig.model.palette.text == "kitchen")
+        await waitUntil { rig.backend.searched.count == 2 }
+        rig.model.palette.toggleMode()
+        #expect(rig.model.palette.mode == .items)
+        #expect(rig.model.palette.text == "kitchen")
+    }
+
+    @Test func searchItemsOpensThePaletteOnItems() {
+        let rig = Rig()
+        rig.model.perform(.searchItems)
+        #expect(rig.model.palette.isShown)
+        #expect(rig.model.palette.mode == .items)
+    }
+
+    @Test func theLibraryScopeSearchesTheLibraryOnly() async {
+        let rig = Rig()
+        rig.preferences.searchScope = .library
+        rig.model.openPalette(.items)
+        rig.model.palette.type("tram")
+        await waitUntil { !rig.backend.searchedTiers.isEmpty }
+        #expect(rig.backend.searchedTiers == [.library])
+    }
+
+    @Test func returnWithNothingFoundMakesANoteNamedWithTheWordsAndOpensIt() async {
+        let rig = Rig()
+        rig.backend.searchHits["azulejo workshop booking"] = []
+        rig.model.openPalette(.items)
+        rig.model.palette.type("  azulejo workshop booking ")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.model.runChosenPaletteEntry()
+        #expect(!rig.model.palette.isShown)
+        await waitUntil { !rig.backend.created.isEmpty && rig.hub.openItemID != nil }
+        #expect(rig.backend.created == ["core.note"])
+        #expect(rig.backend.createdTitles == ["azulejo workshop booking"])
+        #expect(rig.hub.openItemID == "made-1")
+    }
+
+    @Test func returnOpensTheChosenResultAndCloses() async {
+        let rig = Rig(world: [.make("hit")])
+        rig.model.openPalette(.items)
+        rig.model.palette.type("plan")
+        await waitUntil { rig.model.palette.foundWords == "plan" }
+        rig.model.runChosenPaletteEntry()
+        #expect(!rig.model.palette.isShown)
+        #expect(!rig.model.palette.changeFades)
+        #expect(rig.hub.openItemID == "hit")
+        #expect(rig.model.recentItems.ids == ["hit"])
+    }
+
+    @Test func commandReturnOpensTheChosenResultInAWindowOfItsOwn() async {
+        let rig = Rig(world: [.make("hit")])
+        rig.model.openPalette(.items)
+        rig.model.palette.type("plan")
+        await waitUntil { rig.model.palette.foundWords == "plan" }
+        rig.model.openChosenInNewWindow()
+        #expect(rig.model.pendingWindow?.itemID == "hit")
+    }
+}
+
+@MainActor
+struct PaletteChoiceTests {
+    private let entries: [PaletteEntry] = [.command(.goHome), .command(.goAllItems), .command(.goBin)]
+
+    @Test func theArrowsMoveTheChoiceAndStopAtTheEnds() {
+        let palette = PaletteModel { _ in [] }
+        #expect(palette.chosen(in: entries) == .command(.goHome))
+        palette.move(by: -1, in: entries)
+        #expect(palette.chosen(in: entries) == .command(.goHome))
+        palette.move(by: 1, in: entries)
+        palette.move(by: 1, in: entries)
+        palette.move(by: 1, in: entries)
+        #expect(palette.chosen(in: entries) == .command(.goBin))
+    }
+
+    @Test func thePointerChoosesOnlyWhenItMoves() {
+        let palette = PaletteModel { _ in [] }
+        let home = entries[0].id
+        let bin = entries[2].id
+        palette.pointer(at: CGPoint(x: 10, y: 10), over: bin)
+        #expect(palette.chosen(in: entries) == .command(.goHome))
+        // The list scrolls a row under the pointer, which has not moved.
+        palette.pointer(at: CGPoint(x: 10, y: 10), over: home)
+        palette.pointer(at: CGPoint(x: 10, y: 10), over: bin)
+        #expect(palette.chosen(in: entries) == .command(.goHome))
+        palette.pointer(at: CGPoint(x: 10, y: 14), over: bin)
+        #expect(palette.chosen(in: entries) == .command(.goBin))
+    }
+
+    @Test func escapeClosesActionsFirstThenThePalette() {
+        let palette = PaletteModel { _ in [] }
+        palette.show(.items)
+        palette.toggleActions(on: "item:a")
+        #expect(palette.actionsShown)
+        palette.escape()
+        #expect(!palette.actionsShown)
+        #expect(palette.isShown)
+        palette.escape()
+        #expect(!palette.isShown)
+        #expect(palette.changeFades)
+    }
+
+    @Test func actionsOpenOnlyForAResult() {
+        let palette = PaletteModel { _ in [] }
+        palette.show(.items)
+        palette.toggleActions(on: nil)
+        #expect(!palette.actionsShown)
+    }
+
+    @Test func thePointerLeavesTheChoiceAloneWhileActionsIsOpen() {
+        let palette = PaletteModel { _ in [] }
+        palette.show(.items)
+        palette.pointer(at: .zero, over: entries[0].id)
+        palette.toggleActions(on: entries[0].id)
+        palette.pointer(at: CGPoint(x: 5, y: 5), over: entries[2].id)
+        #expect(palette.chosen(in: entries) == .command(.goHome))
+    }
+
+    @Test func typingInActionsNarrowsByTheStartOfAWord() async {
+        let rig = Rig(world: [.make("hit")])
+        rig.model.openPalette(.items)
+        rig.model.palette.type("plan")
+        await waitUntil { rig.model.palette.foundWords == "plan" }
+        guard let item = rig.model.actionsItem else {
+            Issue.record("no result chosen")
+            return
+        }
+        #expect(rig.model.actions(for: item) == [[.open, .openInNewWindow, .copyLink, .favourite], [.moveToBin]])
+        rig.model.toggleActions()
+        rig.model.palette.typeAction("co")
+        #expect(rig.model.actions(for: item) == [[.copyLink]])
+        rig.model.palette.typeAction("export")
+        #expect(rig.model.actions(for: item).isEmpty)
+    }
+
+    @Test func anActionActsOnTheChosenResultAndCloses() async {
+        let rig = Rig(world: [.make("hit"), .make("other")])
+        rig.model.sync()
+        rig.model.openPalette(.items)
+        rig.model.palette.type("plan")
+        await waitUntil { rig.model.palette.foundWords == "plan" }
+        guard let item = rig.model.actionsItem else {
+            Issue.record("no result chosen")
+            return
+        }
+        rig.model.perform(.favourite, on: item)
+        #expect(!rig.model.palette.isShown)
+        await waitUntil { !rig.backend.applied.isEmpty }
+        #expect(rig.backend.applied.first?.0 == .addTag(ShellModel.favouriteTag))
+        #expect(rig.backend.applied.first?.1 == ["hit"])
+    }
+}

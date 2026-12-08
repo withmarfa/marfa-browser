@@ -209,9 +209,9 @@ struct LiveServerTests {
     ) async throws {
         let tag = "s316-live-\(UUID().uuidString.prefix(8).lowercased())"
 
-        let id = try await backend.createItem(type: "core.note", tier: .feed)
+        let id = try await backend.createItem(type: "core.note", tier: .feed, title: tag)
         made.append(id)
-        #expect(try await live.serverHolds(id) { $0.tier == .feed })
+        #expect(try await live.serverHolds(id) { $0.tier == .feed && $0.title == tag })
 
         #expect(await backend.apply(.setTier(.library), to: [id]).isComplete)
         #expect(try await live.serverHolds(id) { $0.tier == .library })
@@ -413,13 +413,13 @@ struct LiveOrganisingTests {
         #expect(try await live.serverHolds(trip) { $0.properties["title"]?.string == "Live Lisbon \(tag)" })
 
         // Delete Collection: the preview names every depth of `parent-of` and the comment on it, and its member stays.
-        let member = try await backend.createItem(type: "core.note", tier: .library)
+        let member = try await backend.createItem(type: "core.note", tier: .library, title: nil)
         made.append(member)
         let nested = try await backend.createCollection(titled: "Live nested \(tag)")
         made.append(nested)
         let deeper = try await backend.createCollection(titled: "Live deeper \(tag)")
         made.append(deeper)
-        let comment = try await backend.createItem(type: "core.note", tier: .library)
+        let comment = try await backend.createItem(type: "core.note", tier: .library, title: nil)
         made.append(comment)
         _ = try await keeper.write { copy in
             _ = try await copy.edges.create(from: member, to: trip, type: "in-collection")
@@ -450,7 +450,7 @@ struct LiveOrganisingTests {
             })
 
         // Change Type: a note with no title becomes a collection once it has one.
-        let plain = try await backend.createItem(type: "core.note", tier: .library)
+        let plain = try await backend.createItem(type: "core.note", tier: .library, title: nil)
         made.append(plain)
         let needed = try await backend.fieldsNeeded(by: "core.collection", for: plain)
         #expect(needed.map(\.name) == ["title"])
@@ -483,7 +483,7 @@ struct LivePropertyTests {
         var made: [String] = []
         var failure: (any Error)?
         do {
-            let id = try await backend.createItem(type: "core.note", tier: .library)
+            let id = try await backend.createItem(type: "core.note", tier: .library, title: nil)
             made.append(id)
             #expect(try await live.serverHolds(id) { _ in true })
             let first = try #require(try await live.serverItem(id))

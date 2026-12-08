@@ -9,53 +9,13 @@ import Testing
 
 @MainActor
 struct BarSearchTests {
-    @Test func typingInTheFieldGoesToSearchAndSearches() async throws {
-        let rig = Rig(place: .home)
-        rig.model.type(inSearch: "plan")
-        #expect(rig.hub.place == .search(""))
-        #expect(rig.model.searchText == "plan")
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(rig.backend.searched == ["plan"])
-    }
-
-    @Test func returnGoesToTheSearchForTheWords() {
-        let rig = Rig(place: .home)
-        rig.model.type(inSearch: "plan")
-        rig.model.submitSearch()
-        #expect(rig.hub.place == .search("plan"))
-    }
-
-    @Test func theSearchCommandOpensTheFieldWithTheKeyboard() {
+    @Test func theBarsSearchOpensThePaletteOnItems() {
         let rig = Rig(place: .allItems)
-        let requests = rig.model.searchFocusRequests
-        rig.model.perform(.search)
-        #expect(rig.hub.place == .search(""))
-        #expect(rig.model.searchFocusRequests == requests + 1)
-        #expect(rig.model.searchShowsField)
-    }
-
-    @Test func anotherPlaceEmptiesAndClosesTheField() {
-        let rig = Rig(place: .home)
-        rig.model.setSearchOpen(true)
-        rig.model.type(inSearch: "plan")
-        rig.model.searchFollows(.allItems)
-        #expect(rig.model.searchText.isEmpty)
-        #expect(!rig.model.searchShowsField)
-    }
-
-    @Test func closingTheToolbarsFieldEmptiesIt() {
-        let rig = Rig(place: .home)
-        rig.model.setSearchOpen(true)
-        rig.model.type(inSearch: "plan")
-        rig.model.setSearchOpen(false)
-        #expect(rig.model.searchText.isEmpty)
-        #expect(!rig.model.searchShowsField)
-    }
-
-    @Test func aSearchsWordsShowInTheField() {
-        let rig = Rig(place: .home)
-        rig.model.searchFollows(.search("lisbon"))
-        #expect(rig.model.searchText == "lisbon")
+        rig.model.openSearchFromBar()
+        #expect(rig.model.palette.isShown)
+        #expect(rig.model.palette.mode == .items)
+        #expect(rig.model.palette.text.isEmpty)
+        #expect(rig.hub.place == .allItems)
     }
 }
 
@@ -91,8 +51,6 @@ struct BarSlotTests {
         #expect(BarPlace.currentName(of: rig.model) == .items)
         rig.model.go(to: .yourMarfa(.overview))
         #expect(BarPlace.currentName(of: rig.model) == .yourMarfa)
-        rig.model.go(to: .search("x"))
-        #expect(BarPlace.currentName(of: rig.model) == .search)
     }
 }
 

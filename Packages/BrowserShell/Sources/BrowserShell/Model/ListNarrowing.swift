@@ -127,14 +127,14 @@ public enum TierChoice: String, Hashable, Sendable, Codable, CaseIterable {
 
 /// Makes the query a place lists.
 public enum PlaceQuery {
-    /// The query a place lists, or `nil` for a place that is not a plain list (Home, a search, Your Marfa).
+    /// The query a place lists, or `nil` for a place that is not a plain list (Home, Your Marfa).
     ///
     /// - Parameters:
     ///   - narrowing: What the person chose to narrow and order the list by.
     ///   - view: The query a saved view selects, for ``Place/view(_:)``.
     public static func query(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> ItemQuery? {
         switch place {
-        case .home, .search, .yourMarfa:
+        case .home, .yourMarfa:
             return nil
         case .view:
             // The view says which states it lists. Showing archived items adds them and takes nothing away; only

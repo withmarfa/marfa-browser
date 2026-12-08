@@ -65,6 +65,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         configuration.userContentController.addScriptMessageHandler(router, contentWorld: .page, name: "items")
         webView.navigationDelegate = router
         webView.uiDelegate = router
+        showSheetThrough()
         keepTypedWordsAsTyped()
         loadPage()
         watchers.append(
@@ -197,6 +198,21 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
 
     private static let log = Logger(subsystem: "com.withmarfa.browser", category: "ItemEditor")
+
+    /// Lets the page's sheet show behind the text, so the text sits on the same ground as the heading above it.
+    ///
+    /// The page itself is transparent, but the web view fills its frame with the system's text background, which in
+    /// dark mode is darker than the sheet. WebKit offers that choice on the Mac only as an undeclared setter, which
+    /// key-value coding reaches through the key, so it is used only when the web view answers to it, and a missing one
+    /// is logged as a fault.
+    private func showSheetThrough() {
+        webView.underPageBackgroundColor = .clear
+        guard webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) else {
+            Self.log.fault("WebKit no longer offers _setDrawsBackground:, so the text sits on its own background.")
+            return
+        }
+        webView.setValue(false, forKey: "drawsBackground")
+    }
 
     /// Keeps off the WebKit text checking that changes words as they are typed: smart quotes and dashes, text
     /// replacement and automatic spelling correction.

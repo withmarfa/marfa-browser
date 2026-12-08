@@ -3,16 +3,9 @@ import Foundation
 import Marfa
 
 extension ShellModel {
-    /// What the command list draws: the commands and places, each command with the shortcut it has now.
-    var commandList: CommandListModel {
-        CommandListModel(
-            catalog: services.commands, types: types, views: savedViews, tags: tags,
-            isEnabled: { isEnabled($0) }, shortcut: services.shortcut)
-    }
-
     /// Whether the command can run now.
     ///
-    /// A menu item or a command list entry that cannot run is dimmed, never hidden.
+    /// A menu item or a palette row that cannot run is dimmed, never hidden.
     func isEnabled(_ command: BrowserCommand) -> Bool {
         let hasTargets = !targets.isEmpty
         let single = targets.count == 1
@@ -48,9 +41,9 @@ extension ShellModel {
         switch command {
         case .back: back()
         case .forward: forward()
-        case .search: startSearch()
+        case .searchItems: openPalette(.items)
         case .newItem: Task { await newItem() }
-        case .commandList: commandListShown = true
+        case .searchCommands: openPalette(.commands)
         case .goHome: go(to: .home)
         case .goAllItems: go(to: .allItems)
         case .goLibrary: go(to: .library)
@@ -107,7 +100,12 @@ extension ShellModel {
 
     /// Puts the link of the one selected or open item on the pasteboard, as the app's link.
     func copyLink() {
-        guard let id = targets.first, let url = appLink(of: id) else {
+        copyLink(of: targets.first)
+    }
+
+    /// Puts the link of the item `id` on the pasteboard, as the app's link.
+    func copyLink(of id: String?) {
+        guard let id, let url = appLink(of: id) else {
             showProblem(Words.noLink)
             return
         }
@@ -201,15 +199,6 @@ extension ShellModel {
     func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
         NameSheetModel(kind, unsaved: services.unsavedText, save: nameSheetSave(for: kind)) { [weak self] in
             self?.nameSheet = nil
-        }
-    }
-
-    /// Runs the command a command list entry stands for, or goes to the place it stands for.
-    func run(_ entry: CommandListEntry) {
-        commandListShown = false
-        switch entry.kind {
-        case .command(let command): perform(command)
-        case .place(let place): go(to: place)
         }
     }
 }

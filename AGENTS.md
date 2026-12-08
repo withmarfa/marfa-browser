@@ -41,11 +41,11 @@ a dependency between two feature packages. When a package needs something from a
 
 ### The shared types
 
-- `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin, a search or a
-  section of Your Marfa.
+- `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin or a section of
+  Your Marfa. Search is not a place: the palette finds items and commands over the page.
 - `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
-  read one at a time for a saved view, a search and the Bin, which it reads from the server.
+  read one at a time for a saved view and the Bin, which it reads from the server.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
 - `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
   item actions, deletes, search, files, card thumbnails, counts by type, and the reads an item's page and
@@ -156,11 +156,10 @@ a dependency between two feature packages. When a package needs something from a
   with no button only by Escape, Close Marfa, a sign-out or a quit, and the last three save every field first.
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
   refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
-  `.dialogPreventsAppTermination(false)`, and the command list `.presentationPreventsAppTermination(false)`. A quit ends
-  such a dialog without running a button, as a dismissal does. A report's alert is only hidden
-  (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and shows again when the quit stops
-  (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete progress sheet still refuse a quit:
-  the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
+  `.dialogPreventsAppTermination(false)`. A quit ends such a dialog without running a button, as a dismissal does. A
+  report's alert is only hidden (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and
+  shows again when the quit stops (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete
+  progress sheet still refuse a quit: the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
   so the app owns the Quit command (`AppRoot.quit()`): it sets `UnsavedText.quitting`, which keeps that dialog away, and
   calls `terminate(_:)` synchronously in the menu's action, never from a main-actor task, where the delegate's reply
@@ -291,8 +290,10 @@ Writing section of Apple's Human Interface Guidelines.
   `BarSearchField`, `BarStatusButton` and `MarfaMarkButton`, and `BarSearchToggle` for the Native bar's search),
   `BottomBar` (the formatting bar, the players and the selection bar are all built on it), `SelectionBar`, `ListRow`
   and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
-  and `Tags`), `Notice`, `FloatingNotice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
-  `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle` and `CollectionHeading`.
+  and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
+  `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, the
+  palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
+  `ActionsPanel`) and `ShortcutText`, a command's keys as the Mac writes them.
   Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
   system's control wherever
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and

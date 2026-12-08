@@ -1,49 +1,312 @@
 import BrowserCore
+import BrowserDesign
+import Foundation
+import Marfa
 
-// The bar's search field, which both bars draw: what is typed goes to the Search place.
+// The palette: what it lists and what its rows and actions do. The bar's search field takes no typing and opens it.
+
+/// One action in the Actions panel.
+enum PaletteAction: String, CaseIterable, Hashable {
+    case open, openInNewWindow, copyLink, favourite, moveToBin
+
+    /// The groups the panel splits its actions into, by a hairline.
+    static let groups: [[PaletteAction]] = [[.open, .openInNewWindow, .copyLink, .favourite], [.moveToBin]]
+}
+
+extension SearchScope {
+    /// The tier a search looks in, or `nil` for both.
+    var tier: Tier? { self == .library ? .library : nil }
+}
 
 extension ShellModel {
-    /// Takes what is typed in the bar's search field: the first letter goes to the Search place, and each change
-    /// searches again.
-    func type(inSearch text: String) {
-        searchText = text
-        if case .search = place {
-        } else if !text.isEmpty {
-            go(to: .search(""))
-        }
-        search(text)
+    /// How many hits one search reads: one page.
+    nonisolated static let searchLimit = 100
+    /// How many recently opened items the commands mode lists.
+    nonisolated static let recentCommandRows = 3
+
+    /// The items this Marfa opened most recently.
+    var recentItems: RecentItems { RecentItems(instanceID: instanceID, defaults: defaults) }
+
+    // MARK: Opening
+
+    /// The bar's search field or its toolbar button: the palette on items.
+    func openSearchFromBar() {
+        openPalette(.items)
     }
 
-    /// Return in the search field: the Search place for what is typed.
-    func submitSearch() {
-        go(to: .search(searchText))
+    /// Opens the palette in `mode`, or switches the open palette to `mode`.
+    func openPalette(_ mode: PaletteMode) {
+        if !palette.isShown { palette.recents = recentListing() }
+        palette.show(mode)
     }
 
-    /// The Search command: the Search place, with the keyboard in the bar's field.
-    func startSearch() {
-        go(to: .search(""))
-        isSearchOpen = true
-        searchFocusRequests += 1
+    /// One listing of every recently opened item, which the palette orders by when each was opened.
+    private func recentListing() -> (any ItemListing)? {
+        let ids = recentItems.ids
+        guard !ids.isEmpty, let list = FilterText.list(ids) else { return nil }
+        let filters = ListFilters(states: [.active, .archived], filter: "id in \(list)")
+        let listing = services.listings.listing(for: ItemQuery(filters: filters))
+        listing.prefetch(0..<ids.count)
+        return listing
     }
 
-    /// Opens or closes the system toolbar's search field.
+    /// The recently opened items the copy holds, the most recent first.
     ///
-    /// Closing it empties it.
-    func setSearchOpen(_ isOpen: Bool) {
-        isSearchOpen = isOpen
-        if !isOpen, !searchText.isEmpty { type(inSearch: "") }
+    /// It reads only the few rows of the recent items' own listing.
+    var recentRows: [ItemRow] {
+        guard let listing = palette.recents else { return [] }
+        var rows: [String: ItemRow] = [:]
+        for index in 0..<listing.count {
+            if let row = listing.row(at: index) { rows[row.id] = row }
+        }
+        return recentItems.ids.compactMap { rows[$0] }
     }
 
-    /// Whether the system toolbar's search shows its field: while it is open or holds words.
-    var searchShowsField: Bool { isSearchOpen || !searchText.isEmpty }
+    // MARK: What it lists
 
-    /// Keeps the field in step with the place: a search's words show in it, and any other place empties it.
-    func searchFollows(_ place: Place) {
-        if case .search(let text) = place {
-            if text != searchText, !text.isEmpty { searchText = text }
-        } else {
-            searchText = ""
-            isSearchOpen = false
+    /// The palette's groups for its mode and the words typed.
+    var paletteSections: [PaletteSection] {
+        switch palette.mode {
+        case .items: itemSections
+        case .commands: commandSections
         }
     }
+
+    private var itemSections: [PaletteSection] {
+        // Until the first search answers, the recently opened items stay, as the last results do after it.
+        guard palette.foundWords != nil, !palette.words.isEmpty else {
+            let recent = recentRows.map { PaletteEntry.result(FoundItem(row: $0)) }
+            return recent.isEmpty
+                ? [] : [PaletteSection(id: "recent", heading: DesignWords.recentlyOpened.string, entries: recent)]
+        }
+        // The results stay those of the last words answered until the search for the words now typed answers.
+        let words = PaletteResults.words(palette.foundWords ?? "")
+        let grouped = PaletteResults.group(palette.found, by: words)
+        return [
+            PaletteSection(
+                id: "titles", heading: DesignWords.titles.string, entries: grouped.titles.map(PaletteEntry.result)),
+            PaletteSection(
+                id: "text", heading: DesignWords.inTheText.string, entries: grouped.text.map(PaletteEntry.result)),
+        ].filter { !$0.entries.isEmpty }
+    }
+
+    private var commandSections: [PaletteSection] {
+        let words = palette.words
+        guard words.isEmpty else {
+            let commands = PaletteResults.narrow(
+                listedCommands.map(PaletteEntry.command) + placeEntries, to: words, title: title(of:),
+                isEnabled: { entry in if case .command(let command) = entry { isEnabled(command) } else { true } })
+            let titled =
+                palette.foundWords == nil
+                ? []
+                : palette.found.filter {
+                    PaletteResults.titleHolds($0.row.title, PaletteResults.words(palette.foundWords ?? ""))
+                }
+            return [
+                PaletteSection(id: "commands", heading: DesignWords.commands.string, entries: commands),
+                PaletteSection(
+                    id: "items", heading: DesignWords.items.string, entries: titled.map { .namedItem($0.row) }),
+            ].filter { !$0.entries.isEmpty }
+        }
+        var sections: [PaletteSection] = []
+        var shown: Set<String> = []
+        if let item = openItemRow {
+            let own = ownCommands(of: item)
+            sections.append(PaletteSection(id: "item", heading: RowText.name(item), entries: own))
+            shown.formUnion(own.compactMap { if case .command(let command) = $0 { command.id } else { nil } })
+        } else {
+            let recent = recentRows.prefix(Self.recentCommandRows).map(PaletteEntry.namedItem)
+            if !recent.isEmpty {
+                sections.append(
+                    PaletteSection(id: "recent", heading: DesignWords.recentlyOpened.string, entries: Array(recent)))
+            }
+        }
+        let go =
+            PaletteCommands.go.compactMap(catalogued).map(PaletteEntry.command)
+            + [.place(.yourMarfa(.overview), title: DesignWords.yourMarfa.string)]
+        let add = PaletteCommands.add.compactMap(catalogued).map(PaletteEntry.command)
+        shown.formUnion((PaletteCommands.go + PaletteCommands.add).map(\.id))
+        let rest = listedCommands.filter { !shown.contains($0.id) && isEnabled($0) }.map(PaletteEntry.command)
+        sections.append(PaletteSection(id: "go", heading: DesignWords.go.string, entries: go))
+        sections.append(PaletteSection(id: "add", heading: DesignWords.addHeading.string, entries: add))
+        if !rest.isEmpty {
+            sections.append(PaletteSection(id: "rest", heading: DesignWords.commands.string, entries: rest))
+        }
+        return sections
+    }
+
+    /// The open item's row, while one is open and the copy holds it.
+    var openItemRow: ItemRow? {
+        guard navigation.openItemID != nil, let watcher else { return nil }
+        if case .present(let row) = watcher.status { return row }
+        return nil
+    }
+
+    /// The open item's own commands, the favourite first, each as the catalog has it now.
+    private func ownCommands(of item: ItemRow) -> [PaletteEntry] {
+        let commands = PaletteCommands.itemCommands(tier: item.tier, isArchived: item.state == .archived)
+            .compactMap(catalogued).map(PaletteEntry.command)
+        return [.favourite(itemID: item.id, isOn: isFavourite(item.id))] + commands
+    }
+
+    /// Every command the palette may list, in the catalog's order.
+    private var listedCommands: [BrowserCommand] {
+        services.commands.commands.filter { !PaletteCommands.unlisted.contains($0.id) }
+    }
+
+    /// The command as the catalog has it, or `nil` where the app does not offer it.
+    private func catalogued(_ command: BrowserCommand) -> BrowserCommand? {
+        services.commands.command(id: command.id)
+    }
+
+    /// The places the commands mode finds by name when words are typed: Your Marfa, each type, view and tag.
+    private var placeEntries: [PaletteEntry] {
+        [PaletteEntry.place(.yourMarfa(.overview), title: DesignWords.yourMarfa.string)]
+            + types.map { .place(.type($0.id), title: $0.plural) }
+            + savedViews.map { .place(.view($0.id), title: $0.title) }
+            + tags.map { .place(.tag($0.name), title: $0.name) }
+    }
+
+    /// The words a row shows, which the commands mode matches what is typed against.
+    func title(of entry: PaletteEntry) -> String {
+        switch entry {
+        case .result(let found): RowText.name(found.row)
+        case .namedItem(let row): RowText.name(row)
+        case .command(let command): command.title
+        case .place(_, let title): title
+        case .favourite(_, let isOn): (isOn ? DesignWords.removeFromFavourites : .addToFavourites).string
+        }
+    }
+
+    /// The rows in the order the list shows them.
+    var paletteEntries: [PaletteEntry] { paletteSections.flatMap(\.entries) }
+
+    /// The chosen row.
+    var chosenPaletteEntry: PaletteEntry? { palette.chosen(in: paletteEntries) }
+
+    /// The item Actions acts on: the chosen result, in the items mode.
+    var actionsItem: ItemRow? {
+        guard palette.mode == .items, let entry = chosenPaletteEntry else { return nil }
+        if case .result(let found) = entry { return found.row }
+        return nil
+    }
+
+    /// ⌘J or the Actions button: opens Actions on the chosen result, or closes it.
+    func toggleActions() {
+        palette.toggleActions(on: actionsItem == nil ? nil : chosenPaletteEntry?.id)
+    }
+
+    // MARK: Doing
+
+    /// Return: opens the chosen item, runs the chosen command, goes to the chosen place, or, with nothing found for the
+    /// words in the items mode, makes an item named with them.
+    func runChosenPaletteEntry() {
+        if palette.mode == .items, palette.foundNothing {
+            makeItem(titled: palette.words)
+        } else if let entry = chosenPaletteEntry {
+            run(entry)
+        }
+    }
+
+    /// Does what a row stands for.
+    ///
+    /// The palette closes first, at once, so a sheet a command opens is not under it.
+    func run(_ entry: PaletteEntry) {
+        switch entry {
+        case .result, .namedItem:
+            guard let id = entry.itemID else { return }
+            palette.hide(fading: false)
+            open(id)
+        case .command(let command):
+            guard isEnabled(command) else { return }
+            palette.hide(fading: false)
+            perform(command)
+        case .place(let place, _):
+            palette.hide(fading: false)
+            go(to: place)
+        case .favourite(let id, let isOn):
+            palette.hide(fading: false)
+            setFavourite(id, isOn: !isOn)
+        }
+    }
+
+    /// ⌘↩: opens the chosen item in a window of its own.
+    func openChosenInNewWindow() {
+        guard let id = chosenPaletteEntry?.itemID else { return }
+        palette.hide(fading: false)
+        open(id, as: .ownWindow)
+    }
+
+    /// The Actions panel's actions for `item` that match what is typed in its field, in their groups.
+    func actions(for item: ItemRow) -> [[PaletteAction]] {
+        PaletteAction.groups.map { group in
+            group.filter { PaletteResults.wordStarts(actionTitle($0, for: item), with: palette.actionsText) }
+        }.filter { !$0.isEmpty }
+    }
+
+    /// An action's words for `item`.
+    func actionTitle(_ action: PaletteAction, for item: ItemRow) -> String {
+        actionDesign(action, for: item).words.string
+    }
+
+    /// The design's command an action is drawn as.
+    func actionDesign(_ action: PaletteAction, for item: ItemRow) -> Command {
+        switch action {
+        case .open: .open
+        case .openInNewWindow: .openInNewWindow
+        case .copyLink: .copyLink
+        case .favourite: isFavourite(item.id) ? .removeFromFavourites : .addToFavourites
+        case .moveToBin: .moveToBin
+        }
+    }
+
+    /// The keys an action shows: Return and ⌘↩ for the two that open, and the catalog's own for the rest.
+    func actionKeys(_ action: PaletteAction) -> ShortcutKeys? {
+        switch action {
+        case .open: ShortcutKeys("\r")
+        case .openInNewWindow: ShortcutKeys("\r", .command)
+        case .copyLink: services.shortcut(.copyLink)?.keys
+        case .favourite: nil
+        case .moveToBin: services.shortcut(.moveToBin)?.keys
+        }
+    }
+
+    /// Runs an action on `item`, and closes the palette.
+    func perform(_ action: PaletteAction, on item: ItemRow) {
+        palette.hide(fading: false)
+        switch action {
+        case .open: open(item.id)
+        case .openInNewWindow: open(item.id, as: .ownWindow)
+        case .copyLink: copyLink(of: item.id)
+        case .favourite: setFavourite(item.id, isOn: !isFavourite(item.id))
+        case .moveToBin: requestDelete([item.id])
+        }
+    }
+
+    /// Adds the item to the favourites or takes it out.
+    func setFavourite(_ id: String, isOn: Bool) {
+        Task { await apply(isOn ? .addTag(Self.favouriteTag) : .removeTag(Self.favouriteTag), to: [id]) }
+    }
+
+    /// Makes a note named `title`, offline too, and opens it.
+    ///
+    /// It is the palette's Return with nothing found. Making an item with an ID of the app's own, the new item's page
+    /// and Quick Add replace this with one create path.
+    func makeItem(titled title: String) {
+        palette.hide(fading: false)
+        Task {
+            do {
+                let id = try await backend.createItem(type: Self.noteType, tier: .library, title: title)
+                open(id, as: services.preferences.itemOpening == .besideList ? .besideList : .fullPane)
+            } catch {
+                showProblem(Words.couldNotMake)
+            }
+        }
+    }
+
+    /// The type the palette's Return with nothing found makes.
+    nonisolated static let noteType = "core.note"
+
+    /// The type's name the palette's offer uses, such as Note.
+    var newItemTypeName: String { typeNames.label(Self.noteType) }
 }

@@ -314,10 +314,11 @@ struct ItemActionTests {
 
     @Test func aNewItemIsMadeInTheTierAsked() async throws {
         let rig = try Rig()
-        let id = try await rig.backend.createItem(type: "core.note", tier: .library)
+        let id = try await rig.backend.createItem(type: "core.note", tier: .library, title: nil)
         let made = try #require(try await rig.fake.copy.items.get(id))
         #expect(made.type == "core.note")
         #expect(made.tier == .library)
+        #expect(made.title == nil)
     }
 }
 
@@ -589,7 +590,7 @@ struct BinTests {
     private func binList(_ rig: Rig, _ bin: ScriptedBin) -> PagedListing {
         PagedListing(
             copy: rig.fake.copy, query: ItemQuery(),
-            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .nothing,
+            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .items,
             showing: MarfaData.binError
         ) { _, cursor in bin.page(after: cursor) }
     }
@@ -698,7 +699,7 @@ struct BinTests {
         let rig = try Rig()
         let listing = PagedListing(
             copy: rig.fake.copy, query: ItemQuery(),
-            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .nothing
+            details: RowDetails(copy: rig.fake.copy, sources: SourceNames(load: nil)), following: .items
         ) { [trashed = trashed("a")] _, cursor in
             cursor == nil ? ItemPage(items: [], next: "1") : ItemPage(items: [trashed], next: nil)
         }
@@ -715,7 +716,7 @@ struct SearchTests {
             ShellFixtures.item("a", title: "Weekly", body: "The plan for <next> week"),
             ShellFixtures.item("b", title: "Other"),
         ])
-        let hits = try await rig.backend.search("plan", limit: 10)
+        let hits = try await rig.backend.search("plan", in: nil, limit: 10)
         let hit = try #require(hits.first)
         #expect(hits.count == 1)
         #expect(hit.row.id == "a")
@@ -725,6 +726,28 @@ struct SearchTests {
         #expect(excerpt.runs.contains { $0.isMatch && $0.text.lowercased() == "plan" })
         #expect(excerpt.text.contains("<next>"))
         #expect(!excerpt.text.contains("<mark>"))
+    }
+
+    @Test func aSearchInOneTierFindsOnlyItsItems() async throws {
+        let rig = try Rig(items: [
+            ShellFixtures.item("a", title: "Tram passes", tier: .library),
+            ShellFixtures.item("b", title: "Tram route", tier: .feed),
+        ])
+        #expect(Set(try await rig.backend.search("tram", in: nil, limit: 10).map(\.id)) == ["a", "b"])
+        #expect(try await rig.backend.search("tram", in: .library, limit: 10).map(\.id) == ["a"])
+    }
+}
+
+@MainActor
+struct CreateItemTests {
+    @Test func aNewItemTakesItsTitleInOneQueuedWrite() async throws {
+        let rig = try Rig()
+        let id = try await rig.backend.createItem(type: "core.note", tier: .library, title: "azulejo workshop booking")
+        let item = try #require(try await rig.fake.copy.items.get(id))
+        #expect(item.type == "core.note")
+        #expect(item.title == "azulejo workshop booking")
+        #expect(item.tier == .library)
+        #expect(rig.keeper.writes == 1)
     }
 }
 
@@ -790,7 +813,7 @@ struct ShellWriteSendingTests {
 
     @Test func aNewItemIsWrittenThroughTheKeeper() async throws {
         let rig = try Rig()
-        _ = try await rig.backend.createItem(type: "core.note", tier: .feed)
+        _ = try await rig.backend.createItem(type: "core.note", tier: .feed, title: nil)
         #expect(rig.keeper.writes == 1)
         #expect(rig.fake.writes.count == 1)
     }

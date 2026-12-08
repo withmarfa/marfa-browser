@@ -178,7 +178,7 @@ final class AppRoot {
             panes: PaneProviders(
                 editor: {
                     ItemEditor.pane(
-                        for: $0, documents: documents, unsavedText: unsavedText, preferences: preferences,
+                        for: $0, heading: $1, documents: documents, unsavedText: unsavedText, preferences: preferences,
                         navigation: navigation, links: editorLinks, reports: editorReports)
                 },
                 yourMarfa: { OwnerPages.pane(for: $0, server: connection.server) }),

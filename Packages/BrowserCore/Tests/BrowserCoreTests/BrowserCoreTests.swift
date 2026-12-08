@@ -602,7 +602,7 @@ struct StartingPlaceTests {
 
 struct PlaceTests {
     @Test func aPlaceSurvivesEncoding() throws {
-        let places: [Place] = [.home, .type("note"), .yourMarfa(.signIns), .search("a b")]
+        let places: [Place] = [.home, .type("note"), .yourMarfa(.signIns), .tag("a b")]
         for place in places {
             let data = try JSONEncoder().encode(place)
             #expect(try JSONDecoder().decode(Place.self, from: data) == place)

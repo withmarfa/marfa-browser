@@ -30,8 +30,20 @@ body {
   --inkkit-selection-background: color-mix(in srgb, AccentColor 30%, transparent);
   --inkkit-inactive-selection-background: color-mix(in srgb, CanvasText 15%, transparent);
   --inkkit-reading-width: 46rem;
-  --inkkit-padding-top: 1.25rem;
-  --inkkit-padding-inline: clamp(1rem, 6vw, 3rem);
-  /* Room under the text for the formatting bar that floats over the window's bottom. */
-  --inkkit-padding-bottom: 6rem;
+  /* The item's heading sits above the web view, and its last line is 24 above the text, as the design draws it. */
+  --inkkit-padding-top: 24px;
+  /* The page's margins at each side, as the heading's column has (`Spacing.pageMargin`). */
+  --inkkit-padding-inline: 24px;
+  /* Room under the text for the formatting bar that floats over the page's foot (`PartSize.bottomBarRoom`). */
+  --inkkit-padding-bottom: 84px;
+}
+
+/* The text column is the reading width itself, with the margins outside it, centred, as the heading's column is
+   (`PageColumn`), so the title and the text start at the same place at every width. InkKit's own inset counts the
+   margins inside the reading width. Set on the root, where `setSettings` sets the width. */
+.inkkit-root {
+  --inkkit-column-inset: max(
+    var(--inkkit-padding-inline),
+    calc((100% - var(--inkkit-reading-width)) / 2)
+  );
 }

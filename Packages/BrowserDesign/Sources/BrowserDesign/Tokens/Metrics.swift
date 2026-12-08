@@ -237,6 +237,47 @@ public enum PartSize {
     public static let homeFavourites = 12
     /// The rows in a list on Home, such as the Feed's.
     public static let homeRows = 4
+
+    /// The palette, at most: the window less ``paletteMargin`` at each side where the window is narrower.
+    public static let palette: CGFloat = 720
+    /// The least room the palette leaves between itself and the window's sides and foot.
+    public static let paletteMargin: CGFloat = Spacing.step24
+    /// How far down the window the palette's top sits, as a share of the window's height.
+    public static let paletteTop: CGFloat = 0.12
+    /// The palette's field row.
+    public static let paletteField: CGFloat = 56
+    /// The most the palette's list is tall before it scrolls.
+    public static let paletteList: CGFloat = 460
+    /// A result in the palette: a name and one line under it.
+    public static let paletteItemRow: CGFloat = 48
+    /// A command in the palette.
+    public static let paletteCommandRow: CGFloat = RowHeight.list
+    /// A group heading in the palette.
+    public static let paletteHeading: CGFloat = 26
+    /// The palette's message when nothing is found.
+    public static let paletteEmpty: CGFloat = 160
+    /// The palette's mode button, a circle.
+    public static let paletteLens: CGFloat = 32
+    /// The magnifier in the palette's mode button.
+    public static let paletteLensGlyph: CGFloat = 16
+    /// The Command symbol in the palette's mode button.
+    public static let paletteLensCommand: CGFloat = 15
+    /// The capsule at the palette's foot.
+    public static let paletteBar: CGFloat = 32
+    /// A button in that capsule.
+    public static let paletteBarButton: CGFloat = 28
+    /// How far the capsule sits in from the palette's foot and its trailing side.
+    public static let paletteBarInset: CGFloat = 10
+    /// The room the list keeps clear at its end for the capsule.
+    public static let paletteBarRoom: CGFloat = 52
+    /// The Actions panel.
+    public static let actionsPanel: CGFloat = 300
+    /// The Actions panel's field.
+    public static let actionsField: CGFloat = 36
+    /// How far above the capsule's top the Actions panel's foot sits.
+    public static let actionsGap: CGFloat = Spacing.step8
+    /// The most actions the panel shows before its list scrolls above the field.
+    public static let actionsRows = 10
 }
 
 /// The widths of a page's column, not counting its side margins.
@@ -263,7 +304,7 @@ public enum ControlFade {
     public static let iconButton = 0.3
 }
 
-/// The corner radii, apart from a command's, which is a capsule.
+/// The corner radii, apart from a command button's, which is a capsule.
 public enum Radius {
     /// Tags, tiers, an item named in text and a stepper.
     public static let label: CGFloat = 5
@@ -277,6 +318,8 @@ public enum Radius {
     public static let surface: CGFloat = 10
     /// The panel and popovers.
     public static let float: CGFloat = 12
+    /// The palette and Quick Add, which float over the window.
+    public static let command: CGFloat = 20
     /// The corner of a macOS 27 window with a toolbar.
     ///
     /// Apple publishes no value: the macOS 27.2 SDK (`NSView.cornerConfiguration`) and WWDC26 session 289, "Modernize

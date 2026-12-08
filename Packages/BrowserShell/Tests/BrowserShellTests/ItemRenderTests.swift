@@ -28,6 +28,8 @@ import enum Marfa.ItemState
         var inBin = false
         var archived = false
         var notHere = false
+        /// An item that was deleted: the Marfa has read every item and this one is not among them.
+        var gone = false
         var detail: ItemDetail?
         var transcript: String?
         var messages: [ConversationMessage]?
@@ -118,7 +120,12 @@ import enum Marfa.ItemState
                     id: "3", author: "Ana", text: nil, sentAt: sample.addingTimeInterval(86_400 * 2),
                     attachment: linked("Tickets.pdf", "core.file")),
             ]),
+        Case(
+            name: "K05-bookmark-narrow", type: "core.bookmark", width: 420, beside: true,
+            detail: ItemDetail(
+                properties: ["url": .string("https://www.example.com/a/very/long/address/to/sintra-by-train/")])),
         Case(name: "N2-not-here", type: "core.note", notHere: true),
+        Case(name: "item-gone", type: "core.note", gone: true),
         Case(name: "bin-note", type: "core.note", inBin: true),
         Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
@@ -145,7 +152,7 @@ import enum Marfa.ItemState
         }
         if let messages = item.messages { backend.messagePages = [nil: MessagePage(messages: messages)] }
         let source = FakeSource()
-        if !item.notHere {
+        if !item.notHere, !item.gone {
             source.world = [
                 .make(
                     "item", title: "Sintra by train", type: item.type,
@@ -176,12 +183,18 @@ import enum Marfa.ItemState
                 id: "core.file.webpage", label: "Web Page", plural: "Web Pages", parent: "core.file",
                 icon: "lucide:globe", isFile: true),
         ])
-        let panes = PaneProviders(editor: { _ in
+        // The editor's own page draws its title as a field; this stands in for it, with the lines the shell chose.
+        let panes = PaneProviders(editor: { _, heading in
             AnyView(
-                PageColumn(.reading) {
-                    Text(verbatim: "Sintra by train").textStyle(.largeTitle).padding(.top, Spacing.step32)
-                    Text(verbatim: "The editor goes here.").padding(.top, Spacing.step12)
-                    Spacer()
+                PageContainer(.reading, top: .item) {
+                    ItemHeading(Text(verbatim: "Sintra by train"), line: heading.line) {
+                        if let detail = heading.detail { detail }
+                    }
+                } scrolling: {
+                    PageColumn(.reading) {
+                        Text(verbatim: "The editor goes here.").textStyle(.reading).padding(.top, Spacing.step24)
+                        Spacer()
+                    }
                 })
         })
         let actions = ItemPageActions(

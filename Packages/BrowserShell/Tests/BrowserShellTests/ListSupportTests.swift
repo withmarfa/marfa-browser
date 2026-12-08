@@ -67,10 +67,9 @@ struct PlaceQueryTests {
         #expect(PlaceQuery.query(for: .bin, narrowing: ListNarrowing())?.filters.states == [.trashed])
     }
 
-    @Test func homeSearchAndYourMarfaAreNotLists() {
+    @Test func homeAndYourMarfaAreNotLists() {
         let narrowing = ListNarrowing()
         #expect(PlaceQuery.query(for: .home, narrowing: narrowing) == nil)
-        #expect(PlaceQuery.query(for: .search("x"), narrowing: narrowing) == nil)
         #expect(PlaceQuery.query(for: .yourMarfa(.overview), narrowing: narrowing) == nil)
     }
 

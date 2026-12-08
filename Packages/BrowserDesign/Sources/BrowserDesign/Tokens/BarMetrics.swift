@@ -20,8 +20,6 @@ extension Spacing {
     /// The ring of the desk's colour round the attention dot on the Marfa mark, whose outer edge meets the mark's
     /// circle at its top right.
     public static let attentionRing: CGFloat = 2
-    /// The accent's glow round a field that has the keyboard, from the field's edge.
-    public static let focusGlow: CGFloat = 4
 }
 
 /// How faint a control on the bar is when it has nothing to do.
@@ -78,8 +76,6 @@ extension PartSize {
     public static let barMark: CGFloat = 20
     /// The dot on the mark when something needs the owner.
     public static let attentionDot: CGFloat = 8
-    /// The search field in the system's toolbar, open.
-    public static let toolbarField: CGFloat = 240
 }
 
 extension IconSize {
