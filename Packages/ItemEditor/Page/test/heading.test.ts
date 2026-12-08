@@ -145,6 +145,13 @@ test('Return moves to the text and adds no line to the title', () => {
   // Return that commits an input method's text is the input method's.
   field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }))
   expect(returns).toBe(1)
+  // WebKit ends the composition before the Return that commits it, and marks that Return with key code 229.
+  field.dispatchEvent(new CompositionEvent('compositionstart'))
+  field.dispatchEvent(new CompositionEvent('compositionend'))
+  const committing = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, cancelable: true })
+  field.dispatchEvent(committing)
+  expect(committing.defaultPrevented).toBe(false)
+  expect(returns).toBe(1)
 })
 
 // MARK: A title from the app

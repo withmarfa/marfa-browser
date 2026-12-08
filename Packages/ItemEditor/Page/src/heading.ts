@@ -123,7 +123,9 @@ export class ItemHeading {
       this.report()
     })
     this.field.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.isComposing || this.composing) return
+      // WebKit ends a composition before the Return that commits it, and gives that Return the key code 229.
+      if (event.key !== 'Enter' || event.isComposing || this.composing || event.keyCode === 229)
+        return
       event.preventDefault()
       this.onReturn()
     })
