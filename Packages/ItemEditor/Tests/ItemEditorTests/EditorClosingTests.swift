@@ -51,6 +51,24 @@ struct EditorClosingTests {
         return scratch.directory
     }
 
+    /// A page folder whose page fails as it takes in the item's text, then hands over `typed` when asked.
+    private static func pageWhoseLoadFails(in scratch: Scratch, typed: String) throws -> URL {
+        try FileManager.default.createDirectory(at: scratch.directory, withIntermediateDirectories: true)
+        let page = """
+            <!doctype html><title>Failing to take in the item</title><script>
+            const fail = () => { throw new Error('The text did not load') }
+            window.editor = {
+              setItem() {}, setSettings() {}, setHeading() {}, setHostActive() {},
+              showTitle: () => 'shown', flushTitle: () => null, load: fail, reload: fail,
+              flush: () => \(typed.debugDescription),
+            }
+            webkit.messageHandlers.host.postMessage({ type: 'ready' })
+            </script>
+            """
+        try Data(page.utf8).write(to: scratch.directory.appending(path: "index.html"))
+        return scratch.directory
+    }
+
     /// A page folder whose page never says it is ready, as a page still loading on a busy Mac.
     private static func pageThatNeverLoads(in scratch: Scratch) throws -> URL {
         try FileManager.default.createDirectory(at: scratch.directory, withIntermediateDirectories: true)
@@ -130,6 +148,32 @@ struct EditorClosingTests {
         #expect(told.reports.isEmpty, "Nothing was typed in the page: \(told.reports)")
         #expect(scratch.files.isEmpty)
         #expect(unsaved.count == 0, "The next quit does not ask.")
+    }
+
+    /// A page that failed as it took in the text may still show part of it, so the close asks it for what it holds.
+    @Test func anItemClosedAfterItsPageFailedToTakeInTheTextKeepsWhatThePageHolds() async throws {
+        let scratch = Scratch()
+        let page = Scratch()
+        defer {
+            scratch.remove()
+            page.remove()
+        }
+        let document = FakeDocument(item())
+        let unsaved = UnsavedText()
+        let told = Told()
+        let typed = "Typed in a page that failed to load\n"
+        let model = try Self.model(
+            document, unsaved, scratch.rescue, told.reporting,
+            folder: try Self.pageWhoseLoadFails(in: page, typed: typed))
+        await model.start()
+        #expect(
+            await eventually(timeout: .seconds(60)) { model.controller.showsText },
+            "The page ran its load, though it failed.")
+
+        await model.close()
+
+        #expect(document.current?.body == typed, "What the page held is saved.")
+        #expect(told.reports.isEmpty, "Nothing is reported: \(told.reports)")
     }
 
     @Test func aFailedSaveOnCloseIsReportedAtOnceAndCountsAsTold() async throws {

@@ -162,7 +162,15 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             "return window.editor.\(function)(text, generation, true)",
             arguments: ["text": latest, "generation": generation], in: nil, in: .page
         ) { [weak self] result in
-            guard let self, case .success = result else { return }
+            guard let self else { return }
+            // A load that threw ran in the page, and may have shown part of the text, so the page is asked for it. A
+            // call that did not reach the page, as when its process ended, showed nothing.
+            if case .failure(let error) = result,
+                (error as NSError).domain != WKError.errorDomain
+                    || (error as NSError).code != WKError.javaScriptExceptionOccurred.rawValue
+            {
+                return
+            }
             self.textIsShown = true
             self.hasShownText = true
         }
