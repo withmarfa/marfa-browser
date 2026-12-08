@@ -660,15 +660,9 @@ enum Words {
         String(localized: "Opening \(address)…", bundle: .module)
     }
 
-    static func signInTo(_ address: String) -> String {
-        String(localized: "Sign in to \(address)", bundle: .module)
-    }
-
-    static var signInDetail: String {
-        String(localized: "You sign in with your web browser, and the app never sees your password.", bundle: .module)
-    }
-
     static var signIn: String { String(localized: "Sign In", bundle: .module) }
+
+    static var useDifferentMarfa: String { String(localized: "Use a Different Marfa…", bundle: .module) }
 
     static func cantReach(_ address: String) -> String {
         String(localized: "Can’t reach \(address)", bundle: .module)

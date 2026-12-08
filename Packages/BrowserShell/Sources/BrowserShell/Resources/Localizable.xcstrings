@@ -2751,24 +2751,13 @@
         }
       }
     },
-    "Sign in to %@" : {
+    "Use a Different Marfa…" : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to %@"
-          }
-        }
-      }
-    },
-    "You sign in with your web browser, and the app never sees your password." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You sign in with your web browser, and the app never sees your password."
+            "value" : "Use a Different Marfa…"
           }
         }
       }

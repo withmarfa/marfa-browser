@@ -17,6 +17,7 @@
 		93A4376C309DAC6AA5E889BF /* ItemLinks in Frameworks */ = {isa = PBXBuildFile; productRef = 50692DCC91D7A007E9F2A8D7 /* ItemLinks */; };
 		65FFE1043B0AE6CC93E4BFF2 /* AppSettings in Frameworks */ = {isa = PBXBuildFile; productRef = DA6D30EE99BD0D4869BED86F /* AppSettings */; };
 		589294F96A027B2F041B144A /* OwnerPages in Frameworks */ = {isa = PBXBuildFile; productRef = 4B7CFD1EC6272E23EF0985C2 /* OwnerPages */; };
+		5E7A0C1D2B3F4A5D6E7F8A91 /* Setup in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7A0C1D2B3F4A5D6E7F8A92 /* Setup */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -65,6 +66,7 @@
 				93A4376C309DAC6AA5E889BF /* ItemLinks in Frameworks */,
 				65FFE1043B0AE6CC93E4BFF2 /* AppSettings in Frameworks */,
 				589294F96A027B2F041B144A /* OwnerPages in Frameworks */,
+				5E7A0C1D2B3F4A5D6E7F8A91 /* Setup in Frameworks */,
 				7D3F538C90F906496F99E89A /* Marfa in Frameworks */,
 				98A39A507828B451DCE35CD5 /* Updates in Frameworks */,
 			);
@@ -138,6 +140,7 @@
 				50692DCC91D7A007E9F2A8D7 /* ItemLinks */,
 				DA6D30EE99BD0D4869BED86F /* AppSettings */,
 				4B7CFD1EC6272E23EF0985C2 /* OwnerPages */,
+				5E7A0C1D2B3F4A5D6E7F8A92 /* Setup */,
 				7502368D03992E540C570947 /* Marfa */,
 				00CEAEF47DF8B18400FAC45C /* Updates */,
 			);
@@ -180,6 +183,7 @@
 				355F843AB06A475E6235FF38 /* XCLocalSwiftPackageReference "Packages/ItemLinks" */,
 				891A947D0E515A9064ECC261 /* XCLocalSwiftPackageReference "Packages/AppSettings" */,
 				DD957C8FBA3D064EE19FB2E5 /* XCLocalSwiftPackageReference "Packages/OwnerPages" */,
+				5E7A0C1D2B3F4A5D6E7F8A93 /* XCLocalSwiftPackageReference "Packages/Setup" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F2574728F58B26CC7B00496C /* Products */;
@@ -400,6 +404,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/OwnerPages;
 		};
+		5E7A0C1D2B3F4A5D6E7F8A93 /* XCLocalSwiftPackageReference "Packages/Setup" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Setup;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -463,6 +471,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = DD957C8FBA3D064EE19FB2E5 /* XCLocalSwiftPackageReference "Packages/OwnerPages" */;
 			productName = OwnerPages;
+		};
+		5E7A0C1D2B3F4A5D6E7F8A92 /* Setup */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E7A0C1D2B3F4A5D6E7F8A93 /* XCLocalSwiftPackageReference "Packages/Setup" */;
+			productName = Setup;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

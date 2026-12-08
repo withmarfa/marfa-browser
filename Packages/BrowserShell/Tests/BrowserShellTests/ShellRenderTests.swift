@@ -177,7 +177,8 @@ import enum Marfa.Tier
             "F10-Bar-Your-Marfa", at: .yourMarfa(.overview), folder: folder, name: name, colorScheme: colorScheme)
     }
 
-    /// The window before its Marfa opens: opening, signing in and out of reach, on the desk with the bar dimmed.
+    /// The window before its Marfa opens: opening (an empty sheet until the spinner's delay passes), no Marfa open and
+    /// out of reach, on the desk with the bar dimmed.
     @Test(arguments: [ColorScheme.light, .dark])
     func drawsTheUnopenedWindow(colorScheme: ColorScheme) throws {
         let folder = URL(
@@ -187,11 +188,12 @@ import enum Marfa.Tier
         let address = "marfa.example.com"
         let states: [(String, UnopenedState)] = [
             ("Opening", .opening(address)),
-            ("Sign-In", .signIn(address) {}),
+            ("Not-Open", .notOpen {}),
             (
                 "Unreachable",
-                .unreachable(address, reason: "request to https://marfa.example.com failed: the connection was refused")
-                {}
+                .unreachable(
+                    address, reason: "request to https://marfa.example.com failed: the connection was refused",
+                    tryAgain: {}, useDifferent: {})
             ),
         ]
         for (label, state) in states {

@@ -5,6 +5,7 @@ import BrowserShell
 import ItemEditor
 import ItemLinks
 import MarfaConnection
+import Setup
 import SwiftUI
 import Updates
 
@@ -58,6 +59,17 @@ struct AppMain: App {
             }
             .unkeptTextReports(root.editorReports)
         }
+        Window(SetupView.windowTitle, id: SetupView.windowID) {
+            SetupView(flow: root.setup)
+                .appearance(of: root.preferences)
+                .onAppear { root.isSetupShown = true }
+                .onDisappear { root.isSetupShown = false }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .defaultWindowPlacement { _, _ in WindowPlacement(.center) }
         Settings {
             AppSettingsView(
                 preferences: root.preferences, shortcuts: root.shortcuts, icon: root.appIcon, links: root.openLinks,

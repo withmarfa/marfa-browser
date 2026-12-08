@@ -26,6 +26,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
 | `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
+| `Packages/Setup/` | The setup window: signing in, setting up a Marfa on this Mac and claiming one elsewhere (`SetupFlow`, `SetupView`), and `LocalPrograms`, the app-wide holder of the programs the app installs on this Mac, over marfa-swift's `MarfaInstall`. `AppRoot` gives it the sign-in, the address check and closing a Marfa as closures (`SetupServices`). |
 | `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
@@ -34,7 +35,8 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
 Dependencies between packages are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`,
-`ItemLinks` and `OwnerPages` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and `ItemLinks`. Any
+`ItemLinks` and `OwnerPages` depend on `BrowserCore`, `AppSettings` depends on `BrowserCore` and `ItemLinks`, and
+`Setup` depends only on marfa-swift and `BrowserDesign`. Any
 package that draws a screen may also depend on `BrowserDesign`, which depends on no other package. Do not add
 a dependency between two feature packages. When a package needs something from another, put the type or protocol in
 `BrowserCore` and let `AppRoot` connect them.
@@ -220,10 +222,12 @@ Add a field or a type to `BrowserCore` only in a pull request that says why more
   `SWIFT_APPROACHABLE_CONCURRENCY` and `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` in `Config/Base.xcconfig`).
   Every target and test target of a new package lists the three in its `swiftSettings` with
   `.enableUpcomingFeature(_:)`. Mark work that must leave the caller's actor `@concurrent`.
-- **A Debug build never touches the login keychain and never updates itself.** It signs in with the key in
-  `MARFA_API_URL` and `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key
-  stays out of Git). `Config/Debug.xcconfig` empties the keychain access group and the update settings after
-  `Local.xcconfig`, so a value there cannot reach a Debug build.
+- **A Debug build never touches the login keychain and never updates itself.** It signs in through the browser into
+  `Keychain.memory`, which keeps the sign-in only while the app runs, or with the key in `MARFA_API_URL` and
+  `MARFA_API_KEY` from the environment of a personal copy of the scheme (not Shared, so the key stays out of Git). It
+  installs Marfa only into the test root that `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and
+  `MARFA_INSTALL_TEST_PORT` name, never the person's own. `Config/Debug.xcconfig` empties the keychain access group
+  and the update settings after `Local.xcconfig`, so a value there cannot reach a Debug build.
 - **A Debug build is a separate app to macOS.** Its bundle identifier is `com.withmarfa.browser.debug` and it shows as
   "Marfa Browser Debug", so its settings, its local copies (`~/Library/Application Support/<bundle identifier>`), its
   sign-in URL scheme and its log subsystem are its own, and a build under test never reads or leaves data in the released
@@ -307,7 +311,10 @@ Writing section of Apple's Human Interface Guidelines.
   `ItemBar`, `ItemHeading`, `Waveform`, `TypeTabs`, `FilterToken`, `FilterRow`, `PageTitle`, `CollectionHeading`, `CardMosaic` (a collection's card preview), the
   palette (`Palette`, with `PaletteFieldRow`, `PaletteLens`, `PaletteItemRow`, `PaletteCommandRow`, `PaletteBar` and
   `ActionsPanel`), `QuickAdd`, `AddFilesDialog`, `NewItemPlace`, `RequiredFieldRow`, `PlainTextArea` (a new item’s
-  text, held byte for byte before the item exists) and `ShortcutText`, a command’s keys as the Mac writes them.
+  text, held byte for byte before the item exists), `ShortcutText`, a command’s keys as the Mac writes them,
+  `SurfaceRow` and `ChoiceRow` (a named row and a choice that leads on, in a `SurfaceGroup`), and the setup window's
+  parts: `SetupWindow` (with `SetupLastLine`), `LabelField` (a field with its label inside the box), `WaitLine`,
+  `Steps` and `WaitingLabel` (a command's words that give way to a spinner).
   Build such a part once in `BrowserDesign`, with previews in light and dark, and never style one on a screen. Use the
   system's control wherever
   the system has one: `StatusPopover` and `FilterEditor` are only the content of the system `popover`, and
@@ -343,6 +350,13 @@ and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy
 `swift test --disable-keychain --package-path Packages/LiveScreens`. It only reads from the instance and opens no window.
 
 ## Sign-in
+
+Signing in, setting up a Marfa on this Mac and claiming one elsewhere happen in the setup window (`Packages/Setup`), a
+`Window` scene of its own. It opens when no Marfa is open or a sign-in has ended, and from the desk's "Use a Different
+Marfa…". It reads the typed address first (`Server.checkAddress()`), so the person never chooses between signing in and
+claiming, and the password and setup code are only ever typed on Marfa's own page. A Marfa it installs is claimed
+through its one-time setup link (`Connection.signIn(throughSetupLink:using:)`). To draw every step without a window,
+set `SETUP_RENDER_DIR` and run the `SetupRenderTests` of `Packages/Setup`.
 
 `AppRoot.client(redirect:)` asks for the owner's access with `.owner(name:redirect:)`. The browser returns to the app's
 bundle identifier as a URL scheme, which `App/Info.plist` claims. `App/Info.plist` also claims the `marfa` scheme with

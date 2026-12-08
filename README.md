@@ -21,9 +21,11 @@ You need Xcode 27.
 1. Clone the repository, and open `MarfaBrowser.xcworkspace`.
 1. Run the `MarfaBrowser` scheme.
 
-A Debug build signs in with an API key from the environment instead of the browser. To set it, duplicate the
-`MarfaBrowser` scheme, clear **Shared** for the copy, and add `MARFA_API_URL` and `MARFA_API_KEY` under **Run >
-Arguments > Environment Variables**. Don't set them in the shared scheme, because it is committed.
+A Debug build signs in through the browser and keeps the sign-in only while it runs, never in the keychain. To sign in
+with an API key instead, duplicate the `MarfaBrowser` scheme, clear **Shared** for the copy, and add `MARFA_API_URL` and
+`MARFA_API_KEY` under **Run > Arguments > Environment Variables**. Don't set them in the shared scheme, because it is
+committed. A Debug build installs Marfa on this Mac only into a test folder that `MARFA_INSTALL_TEST_ROOT`,
+`MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT` name.
 
 A Debug build shows as Marfa Browser Debug and has its own bundle identifier, so it keeps its settings and local copies
 apart from an installed Marfa Browser.
