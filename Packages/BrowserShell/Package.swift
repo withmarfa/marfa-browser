@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "BrowserShell", targets: ["BrowserShell"])
     ],
     dependencies: [
-        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.133"),
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.134"),
         .package(path: "../BrowserCore"),
         .package(path: "../BrowserDesign"),
     ],

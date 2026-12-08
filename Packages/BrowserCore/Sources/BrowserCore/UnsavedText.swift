@@ -65,13 +65,15 @@ public final class UnsavedText {
         var wentAway = false
     }
 
-    /// Whether the app's own Quit command is quitting, until the person chooses Don't Quit or the quit stops.
+    /// Whether the app's own quit (the Quit command or a quit Apple Event) is under way, until the person chooses
+    /// Don't Quit or the quit stops.
     ///
     /// A window that asks before it closes reads it, and asks nothing while it is set.
     public private(set) var quitting = false
 
     @ObservationIgnored private var entries: [UUID: Entry] = [:]
     @ObservationIgnored private let timeout: Duration
+    @ObservationIgnored private var quitAnswers: [@MainActor (Bool) -> Void] = []
 
     /// Shows the person at once text a field could not keep as its view went (``letGo(_:item:text:)``).
     ///
@@ -116,11 +118,15 @@ public final class UnsavedText {
         for entry in entries.values { entry.wentAhead?() }
     }
 
-    /// The app's own Quit command starts a quit, and says whether it did.
+    /// Starts the app's own quit, and says whether it started.
     ///
     /// A quit asked for while one is under way starts nothing, so it never quits without the first quit's answer.
+    ///
+    /// - Parameter answer: Told once whether the app quits: no from ``quitStopped()``, yes from ``quitEnded()``. A
+    ///   quit asked for while one is under way hears that quit's answer.
     @discardableResult
-    public func quitStarted() -> Bool {
+    public func quitStarted(answer: (@MainActor (Bool) -> Void)? = nil) -> Bool {
+        if let answer { quitAnswers.append(answer) }
         guard !quitting else { return false }
         quitting = true
         return true
@@ -131,7 +137,19 @@ public final class UnsavedText {
     /// Calling it when no quit is under way still tells each field, which does nothing a second time.
     public func quitStopped() {
         quitting = false
+        answerQuit(false)
         for entry in entries.values { entry.quitStopped?() }
+    }
+
+    /// The app is terminating, so everything that asked to quit hears that it quits.
+    public func quitEnded() {
+        answerQuit(true)
+    }
+
+    private func answerQuit(_ quits: Bool) {
+        let answers = quitAnswers
+        quitAnswers = []
+        for answer in answers { answer(quits) }
     }
 
     /// Removes a field.

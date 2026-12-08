@@ -154,6 +154,20 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "SetupTests"
+               BuildableName = "SetupTests"
+               BlueprintName = "SetupTests"
+               ReferencedContainer = "container:Packages/Setup">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "LiveScreensTests"
                BuildableName = "LiveScreensTests"
                BlueprintName = "LiveScreensTests"
@@ -256,6 +270,16 @@
                BuildableName = "OwnerPagesTests"
                BlueprintName = "OwnerPagesTests"
                ReferencedContainer = "container:Packages/OwnerPages">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "SetupTests"
+               BuildableName = "SetupTests"
+               BlueprintName = "SetupTests"
+               ReferencedContainer = "container:Packages/Setup">
             </BuildableReference>
          </TestableReference>
          <TestableReference

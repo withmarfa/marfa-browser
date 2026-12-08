@@ -135,6 +135,47 @@ struct UnsavedTextTests {
         #expect(unsaved.quitStarted(), "After Don't Quit, the next quit starts.")
     }
 
+    @Test func aQuitThatStopsAnswersEveryWaitingAskerNoOnce() {
+        let unsaved = UnsavedText()
+        var answers: [String] = []
+
+        #expect(unsaved.quitStarted { answers.append("dock \($0)") })
+        #expect(!unsaved.quitStarted { answers.append("logout \($0)") }, "A second quit waits for the first.")
+        #expect(answers.isEmpty, "Nobody is answered before the quit is decided.")
+
+        unsaved.quitStopped()
+        #expect(answers == ["dock false", "logout false"])
+
+        unsaved.quitStopped()
+        unsaved.quitEnded()
+        #expect(answers == ["dock false", "logout false"], "Each asker is answered once.")
+    }
+
+    @Test func aQuitThatEndsAnswersEveryWaitingAskerYesOnce() {
+        let unsaved = UnsavedText()
+        var answers: [String] = []
+
+        unsaved.quitStarted { answers.append("dock \($0)") }
+        unsaved.quitStarted { answers.append("script \($0)") }
+        unsaved.quitEnded()
+        #expect(answers == ["dock true", "script true"])
+
+        unsaved.quitStopped()
+        #expect(answers == ["dock true", "script true"], "Each asker is answered once.")
+    }
+
+    @Test func anAskerAfterAStoppedQuitHearsOnlyItsOwnQuit() {
+        let unsaved = UnsavedText()
+        var answers: [String] = []
+
+        unsaved.quitStarted { answers.append("first \($0)") }
+        unsaved.quitStopped()
+        unsaved.quitStarted { answers.append("second \($0)") }
+        unsaved.quitEnded()
+
+        #expect(answers == ["first false", "second true"])
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func onlyAFailureThatAnsweredInTimeIsToldItReachedTheReport() async throws {
         let unsaved = UnsavedText(timeout: .milliseconds(100))

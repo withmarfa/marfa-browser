@@ -34,4 +34,7 @@
    <FileRef
       location = "group:Packages/LiveScreens">
    </FileRef>
+   <FileRef
+      location = "group:Packages/Setup">
+   </FileRef>
 </Workspace>

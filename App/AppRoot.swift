@@ -1,5 +1,6 @@
 import AppKit
 import AppSettings
+import AuthenticationServices
 import BrowserCore
 import BrowserShell
 import Foundation
@@ -9,7 +10,10 @@ import Marfa
 import MarfaConnection
 import Observation
 import OwnerPages
+import Setup
+import SwiftUI
 import Updates
+import os
 
 /// What the app is made of: the connection to a Marfa, the services every package shares, and the updater.
 ///
@@ -63,6 +67,13 @@ final class AppRoot {
             connection: { [weak self] in self?.connection }, sync: { [weak self] in self?.shell?.sync },
             signOut: { [weak self] in await self?.signOut() }, unsavedText: unsavedText),
         defaults: defaults)
+    /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
+    let programs: LocalPrograms
+    /// The setup window's steps: signing in, and setting up or claiming a Marfa.
+    @ObservationIgnored private(set) lazy var setup = SetupFlow(
+        programs: programs, services: setupServices, appName: bundleDisplayName)
+    /// Whether the setup window is on screen, so the browser window does not open it a second time.
+    var isSetupShown = false
     @ObservationIgnored private let links: ItemLinkRouter
     /// The panel Search Items and Quick Add show over another app, for the Marfa open now.
     @ObservationIgnored var anywherePanel: AnywherePanel?
@@ -74,6 +85,7 @@ final class AppRoot {
     private let keychainAccessGroup: String?
 
     static let lastAddressKey = "lastAddress"
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "MarfaBrowser", category: "App")
 
     init(
         environment: [String: String] = ProcessInfo.processInfo.environment, bundle: Bundle = .main,
@@ -97,21 +109,25 @@ final class AppRoot {
         #endif
 
         #if DEBUG
-        // A Debug build signs in with the key from `MARFA_API_URL` and `MARFA_API_KEY`, so it reaches no keychain.
+        // A Debug build installs Marfa only into the test root `local-install.sh` names, never the person's own.
+        programs = LocalPrograms.inTestRoot(environment: environment)
+        #else
+        programs = LocalPrograms.onThisMac()
+        #endif
+
+        #if DEBUG
+        // A Debug build signs in with the key from `MARFA_API_URL` and `MARFA_API_KEY` when they name a Marfa, and
+        // otherwise through the browser into a sign-in it keeps only while it runs.
         do {
             connection = try Connection.fromEnvironment(
                 environment, stores: stores, fileCacheLimit: preferences.fileCacheLimit)
-            if connection == nil {
-                problem = "Set MARFA_API_URL and MARFA_API_KEY in the scheme's environment, then run again."
-            }
         } catch {
             problem = Connection.reason(for: error)
         }
-        #else
-        if let last = defaults.string(forKey: Self.lastAddressKey) {
+        #endif
+        if connection == nil, problem == nil, let last = defaults.string(forKey: Self.lastAddressKey) {
             try? connect(to: last)
         }
-        #endif
         watchFileCacheLimit()
         let account = account
         exportSchedule = Task { await account.runSchedule() }
@@ -223,7 +239,8 @@ final class AppRoot {
         }
     }
 
-    /// Quits, from the app's own Quit command, so the delegate flushes the text fields and asks before any window does.
+    /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script), so the
+    /// delegate flushes the text fields and asks before any window does.
     ///
     /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
     /// Setting `quitting` first keeps that dialog away, once the editor has drawn again with it.
@@ -234,10 +251,13 @@ final class AppRoot {
     /// delegate's later reply never ended, and it took every quit after it.
     ///
     /// `terminate(_:)` runs from a timer set once the run loop is about to wait, after the windows have drawn with
-    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a window's dialog.
-    /// A quit asked for while one is under way does nothing.
-    func quit(_ delegate: AppDelegate) {
-        guard unsavedText.quitStarted() else { return }
+    /// `quitting`. When it returns, something stopped the quit before the delegate was asked, such as a name sheet.
+    /// A quit asked for while one is under way starts nothing, and `answer` hears the first quit's decision.
+    ///
+    /// - Parameter answer: Told once whether the app quits: no at Don't Quit or when `terminate(_:)` returns, and yes
+    ///   from `applicationWillTerminate(_:)`.
+    func quit(_ delegate: AppDelegate, answer: (@MainActor (Bool) -> Void)? = nil) {
+        guard unsavedText.quitStarted(answer: answer) else { return }
         let unsavedText = unsavedText
         Task {
             guard await delegate.decideQuit() else { return }
@@ -248,6 +268,7 @@ final class AppRoot {
                 let terminate = Timer(timeInterval: 0, repeats: false) { _ in
                     MainActor.assumeIsolated {
                         NSApp.terminate(nil)
+                        Self.log.error("A quit the person chose was stopped before the app was asked.")
                         delegate.quitDecided = false
                         unsavedText.quitStopped()
                     }
@@ -279,7 +300,6 @@ final class AppRoot {
         StoreLocation.applicationSupport(bundleIdentifier: bundleIdentifier)
     }
 
-    #if !DEBUG
     /// What the app asks the Marfa for at sign-in: everything an owner can do, which the pages for looking after the
     /// Marfa need.
     private func client(redirect: URL?) -> Authorization.Client {
@@ -290,22 +310,115 @@ final class AppRoot {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundleIdentifier
     }
 
+    /// Where a sign-in through the browser is kept: the keychain for a Release build, and memory for a Debug build,
+    /// which never reaches the login keychain.
+    private var keychain: Keychain {
+        #if DEBUG
+        .memory
+        #else
+        AppKeychain.keychain(accessGroup: keychainAccessGroup)
+        #endif
+    }
+
     /// Makes the connection to the Marfa at `text`, remembers the address and starts opening it.
     ///
     /// - Throws: `AddressProblem` when `text` is not an address the app can use, with the reason to show.
     func connect(to text: String) throws(AddressProblem) {
-        let address = try MarfaAddress.parse(text)
+        let connection = try connection(to: MarfaAddress.parse(text))
+        Task { await connection.open() }
+    }
+
+    /// Makes the connection to the Marfa at `address` and remembers the address, without opening it.
+    private func connection(to address: URL) throws(AddressProblem) -> Connection {
         guard let redirect = AppKeychain.redirect(bundleIdentifier: bundleIdentifier) else { throw .notAnAddress }
         defaults.set(address.absoluteString, forKey: Self.lastAddressKey)
         let connection = Connection(
             address: address,
-            method: .browser(
-                client(redirect: redirect),
-                keychain: AppKeychain.keychain(accessGroup: keychainAccessGroup),
-                service: bundleIdentifier),
+            method: .browser(client(redirect: redirect), keychain: keychain, service: bundleIdentifier),
             stores: stores, fileCacheLimit: preferences.fileCacheLimit)
+        problem = nil
         self.connection = connection
-        Task { await connection.open() }
+        return connection
     }
-    #endif
+
+    // MARK: The setup window
+
+    /// What the setup window asks of the rest of the app.
+    private var setupServices: SetupServices {
+        var services = SetupServices(
+            check: { await Self.check($0) },
+            signIn: { [weak self] request, session in
+                await self?.signIn(request, session: session) ?? .canceled
+            },
+            isInApplications: {
+                LocalPrograms.isInApplications(
+                    Bundle.main.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser)
+            },
+            closeMarfa: { [weak self] in await self?.closeForAnotherMarfa() },
+            openBackups: { [weak self] in
+                self?.navigation.go(to: .yourMarfa(.overview))
+                self?.showBrowserWindow()
+            })
+        let unsavedText = unsavedText
+        services.isQuitting = { unsavedText.quitting }
+        services.showMarfa = { [weak self] in self?.showBrowserWindow() }
+        return services
+    }
+
+    /// Reads what answers at a typed address, before anything is kept.
+    nonisolated static func check(_ text: String) async -> AddressAnswer {
+        do {
+            let address = try MarfaAddress.parse(text)
+            let server = try Server(url: address, key: "")
+            return .checked(address, await server.checkAddress())
+        } catch let problem as AddressProblem {
+            return .notAnAddress(problem.description)
+        } catch {
+            return .notAnAddress(AddressProblem.notAnAddress.description)
+        }
+    }
+
+    /// Signs in to the Marfa a setup step names, through the browser: first closing another Marfa that is open, saving
+    /// its text.
+    private func signIn(_ request: SignInRequest, session: WebAuthenticationSession) async -> SignInOutcome {
+        let target: Connection
+        if let connection, !connection.usesKey, connection.address.absoluteString == request.address.absoluteString {
+            target = connection
+        } else {
+            if let problem = await closeForAnotherMarfa() { return .failed(problem) }
+            do throws(AddressProblem) {
+                target = try connection(to: request.address)
+            } catch {
+                return .failed(error.description)
+            }
+        }
+        let result =
+            switch request {
+            case .signIn: await target.signIn(using: session)
+            case .setupLink(_, let link): await target.signIn(throughSetupLink: link, using: session)
+            }
+        switch result {
+        case .opened: return .opened
+        case .canceled: return .canceled
+        case .busy: return .busy
+        case .denied: return .denied
+        case .failed(let reason): return .failed(reason)
+        }
+    }
+
+    /// Closes the Marfa open now, saving its text first, so another can be opened: `nil` once it closed, or why not.
+    private func closeForAnotherMarfa() async -> String? {
+        guard connection != nil else { return nil }
+        await disconnect()
+        return connection == nil ? nil : unsavedProblem ?? ""
+    }
+
+    /// Brings a browser window forward, opening one when none is open.
+    private func showBrowserWindow() {
+        if let window = browserWindows.window(ordered: NSApp.orderedWindows) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            browserWindows.open()
+        }
+    }
 }

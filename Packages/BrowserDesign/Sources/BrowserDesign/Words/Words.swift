@@ -343,6 +343,13 @@ public enum Words: String, CaseIterable, Sendable {
     case webhook = "marfa.webhook"
     case whereRecordsLand = "marfa.whereRecordsLand"
 
+    // MARK: Where a step stands, as VoiceOver says it
+
+    case stepDone = "step.done"
+    case stepStopped = "step.stopped"
+    case stepUnderWay = "step.underWay"
+    case stepWaiting = "step.waiting"
+
     /// The words, for a control or a text view.
     public var text: LocalizedStringResource {
         LocalizedStringResource(String.LocalizationValue(rawValue), bundle: Words.bundle)

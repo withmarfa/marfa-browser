@@ -47,7 +47,7 @@ import Testing
             ("ActionsPanel", AnyView(ActionsPanelGallery())),
             ("QuickAdd", AnyView(QuickAddGallery())), ("AddFilesDialog", AnyView(AddFilesDialogGallery())),
             ("NewItemPlace", AnyView(NewItemPlaceGallery())), ("PlainTextArea", AnyView(PlainTextAreaGallery())),
-            ("CardMosaic", AnyView(CardMosaicGallery())),
+            ("CardMosaic", AnyView(CardMosaicGallery())), ("SetupWindow", AnyView(SetupWindowGallery())),
         ]
         for (part, gallery) in galleries {
             try write(

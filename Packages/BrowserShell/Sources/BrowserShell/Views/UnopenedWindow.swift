@@ -33,11 +33,13 @@ public struct UnopenedWindow<Content: View>: View {
 public enum UnopenedState {
     /// The app is opening the Marfa at this address.
     case opening(String)
-    /// The Marfa at this address needs the owner to sign in.
-    case signIn(String, signIn: @MainActor () -> Void)
-    /// The Marfa at this address could not be reached, for this reason.
-    case unreachable(String, reason: String, tryAgain: @MainActor () -> Void)
-    /// A Debug build has no Marfa named in its environment.
+    /// No Marfa is open, and the setup window, where the person signs in or sets one up, is closed.
+    case notOpen(signIn: @MainActor () -> Void)
+    /// The Marfa at this address could not be reached, for this reason. Use a Different Marfa… closes it and asks
+    /// for another.
+    case unreachable(
+        String, reason: String, tryAgain: @MainActor () -> Void, useDifferent: @MainActor () -> Void)
+    /// The Marfa named in a Debug build's environment cannot be used, for this reason.
     case noMarfa(reason: String)
 }
 
@@ -52,15 +54,17 @@ public struct UnopenedMessage: View {
     public var body: some View {
         switch state {
         case .opening(let address):
-            EmptyState(Text(Words.opening(address)))
-        case .signIn(let address, let signIn):
+            LoadingSpinner(Text(Words.opening(address)))
+        case .notOpen(let signIn):
             EmptyState(
-                Text(Words.signInTo(address)), detail: Text(Words.signInDetail), actionTitle: Text(Words.signIn),
-                actionSymbol: nil, isDefaultAction: true, onAction: signIn)
-        case .unreachable(let address, let reason, let tryAgain):
+                Text(Words.noMarfaToOpen), actionTitle: Text(Words.signIn), actionSymbol: nil, isDefaultAction: true,
+                onAction: signIn)
+        case .unreachable(let address, let reason, let tryAgain, let useDifferent):
             EmptyState(
                 Text(Words.cantReach(address)), detail: Text(Words.cantReachDetail), reason: Text(verbatim: reason),
-                actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil, isDefaultAction: true, onAction: tryAgain)
+                actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil, isDefaultAction: true, onAction: tryAgain
+            )
+            .otherAction(Text(Words.useDifferentMarfa), action: useDifferent)
         case .noMarfa(let reason):
             EmptyState(Text(Words.noMarfaToOpen), detail: Text(verbatim: reason))
         }

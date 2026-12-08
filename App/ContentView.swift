@@ -5,6 +5,7 @@ import BrowserShell
 import ItemEditor
 import Marfa
 import MarfaConnection
+import Setup
 import SwiftUI
 
 struct ContentView: View {
@@ -14,21 +15,33 @@ struct ContentView: View {
     var body: some View {
         Group {
             if let connection = root.connection {
-                ConnectionView(root: root, connection: connection)
+                ConnectionView(root: root, connection: connection, openSetup: openSetup)
+            } else if let problem = root.problem {
+                UnopenedWindow(title: AppMain.appName) { UnopenedMessage(.noMarfa(reason: problem)) }
             } else {
+                // The setup window says what to do while it is up, so this window says nothing then.
                 UnopenedWindow(title: AppMain.appName) {
-                    #if DEBUG
-                    UnopenedMessage(.noMarfa(reason: root.problem ?? "Set MARFA_API_URL and MARFA_API_KEY."))
-                    #else
-                    AddressForm(root: root)
-                    #endif
+                    if !root.isSetupShown { UnopenedMessage(.notOpen { openSetup(knownAddress: nil) }) }
                 }
+                .onAppear { openSetupOnce(knownAddress: nil) }
             }
         }
         .background(BrowserWindowMarker(windows: root.browserWindows))
         .onAppear { root.browserWindows.open = { openWindow(id: BrowserWindows.sceneID) } }
         .modifier(SignOutDialog(prompt: root.signOutPrompt))
         .unkeptTextReports(root.editorReports)
+    }
+
+    /// Opens the setup window at the address, filled with a Marfa whose sign-in ended, or brings it forward.
+    private func openSetup(knownAddress: String?) {
+        if !root.isSetupShown { root.setup.start(knownAddress: knownAddress) }
+        openWindow(id: SetupView.windowID)
+    }
+
+    /// Opens the setup window when no Marfa is open, unless it is on screen already.
+    private func openSetupOnce(knownAddress: String?) {
+        guard !root.isSetupShown else { return }
+        openSetup(knownAddress: knownAddress)
     }
 }
 
@@ -123,7 +136,7 @@ private struct WindowCloseReader: NSViewRepresentable {
 private struct ConnectionView: View {
     let root: AppRoot
     let connection: Connection
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    let openSetup: (_ knownAddress: String?) -> Void
 
     var body: some View {
         content
@@ -142,60 +155,45 @@ private struct ConnectionView: View {
     /// The Marfa's address as the window names it.
     private var address: String { connection.address.host() ?? connection.address.absoluteString }
 
+    /// The title of a window that has not opened its Marfa: the app's name while the setup window is up.
+    private var windowTitle: String { root.isSetupShown ? AppMain.appName : address }
+
     @ViewBuilder private var content: some View {
         switch connection.state {
         case .idle, .connecting:
-            UnopenedWindow(title: address) { UnopenedMessage(.opening(address)) }
-                .task { if case .idle = connection.state { await connection.open() } }
-        case .needsSignIn:
-            UnopenedWindow(title: address) {
-                UnopenedMessage(
-                    .signIn(address) { Task { await connection.signIn(using: webAuthenticationSession) } })
+            // While the setup window is up it says what is happening, so this window names no Marfa behind it.
+            UnopenedWindow(title: windowTitle) {
+                if !root.isSetupShown { UnopenedMessage(.opening(address)) }
             }
+            .task { if case .idle = connection.state { await connection.open() } }
+        case .needsSignIn:
+            // The sign-in ended, or was never made: the setup window asks for it again, with the address filled, and
+            // this window names no Marfa while it is up.
+            UnopenedWindow(title: windowTitle) {
+                if !root.isSetupShown {
+                    UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
+                }
+            }
+            .onAppear { if !root.isSetupShown { openSetup(SetupFlow.fieldText(for: connection.address)) } }
         case .open:
             if let shell = root.shell {
                 BrowserShellView(services: shell.services, backend: shell.backend, setAside: shell.setAside)
             }
         case .failed(let message):
             UnopenedWindow(title: address) {
-                UnopenedMessage(.unreachable(address, reason: message) { Task { await connection.open() } })
+                UnopenedMessage(
+                    .unreachable(
+                        address, reason: message, tryAgain: { Task { await connection.open() } },
+                        useDifferent: {
+                            Task {
+                                await root.disconnect()
+                                if root.connection == nil { openSetup(nil) }
+                            }
+                        }))
             }
         }
     }
 }
-
-#if !DEBUG
-/// Asks for the address of the Marfa to open.
-private struct AddressForm: View {
-    let root: AppRoot
-    @State private var address = ""
-    @State private var problem: String?
-
-    var body: some View {
-        Form {
-            TextField("Marfa address", text: $address, prompt: Text("marfa.example.com"))
-                .onSubmit(submit)
-            if let problem {
-                Text(problem).foregroundStyle(.red)
-            }
-            Button("Connect", action: submit)
-                .keyboardShortcut(.defaultAction)
-                .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
-        }
-        .formStyle(.grouped)
-        .padding()
-    }
-
-    private func submit() {
-        do {
-            try root.connect(to: address)
-            problem = nil
-        } catch {
-            problem = error.description
-        }
-    }
-}
-#endif
 
 /// Lists the window this view is in as a browser window, so the shortcuts that work in any app find it.
 private struct BrowserWindowMarker: NSViewRepresentable {

@@ -157,24 +157,59 @@ public final class Connection {
         }
     }
 
+    /// How a sign-in through the browser ended.
+    public enum SignInResult: Sendable, Hashable {
+        /// The copy is open: the owner allowed the app, or the copy was open already and no sign-in started.
+        case opened
+        /// The browser was closed, or the sign-in was canceled, before the owner answered.
+        case canceled
+        /// The owner chose Don't Allow.
+        case denied
+        /// Another sign-in or open is under way, or a key connection has nothing to sign in to, so nothing happened.
+        case busy
+        /// The sign-in or the open failed, for the reason given.
+        case failed(String)
+    }
+
     /// Signs in through the browser, then opens the copy.
     ///
-    /// A key connection has nothing to sign in to.
-    public func signIn(using session: WebAuthenticationSession) async {
+    /// A key connection has nothing to sign in to, and an open copy starts no sign-in.
+    @discardableResult
+    public func signIn(using session: WebAuthenticationSession) async -> SignInResult {
         await signIn { authorization in try await authorization.signIn(using: session) }
     }
 
-    func signIn(performing signIn: (Authorization) async throws -> Credential) async {
-        guard !isConnecting, let authorization = try? authorization() else { return }
+    /// Signs in through a new Marfa's one-time setup link, so the person chooses the owner and allows the app in one
+    /// visit to the browser, then opens the copy.
+    ///
+    /// The link must be at this connection's address.
+    @discardableResult
+    public func signIn(throughSetupLink link: URL, using session: WebAuthenticationSession) async -> SignInResult {
+        await signIn { authorization in try await authorization.signIn(throughSetupLink: link, using: session) }
+    }
+
+    func signIn(performing signIn: (Authorization) async throws -> Credential) async -> SignInResult {
+        if opened != nil { return .opened }
+        guard !isConnecting, let authorization = try? authorization() else { return .busy }
         state = .connecting
         do {
             let credential = try await signIn(authorization)
             permissions = OwnerPermissions(credential: credential)
             try await openCopy(with: try Server(url: address, credential: credential))
+            return .opened
         } catch SignInError.canceled {
             state = .needsSignIn
+            return .canceled
+        } catch is CancellationError {
+            state = .needsSignIn
+            return .canceled
+        } catch SignInError.denied {
+            state = .needsSignIn
+            return .denied
         } catch {
             fail(error)
+            if case .failed(let reason) = state { return .failed(reason) }
+            return .failed(Self.reason(for: error))
         }
     }
 

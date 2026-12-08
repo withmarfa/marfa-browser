@@ -1,0 +1,390 @@
+import AppKit
+import AuthenticationServices
+import BrowserDesign
+import MarfaInstall
+import SwiftUI
+
+/// The setup window: signing in, setting up a Marfa on this Mac, and claiming one that runs elsewhere, one step at a
+/// time.
+///
+/// The app shows it as a `Window` scene of its own with ``SetupView/windowID``. When the browser returns by itself,
+/// the window comes forward and moves on. Closing it while it waits on the browser is Cancel and drops an address
+/// check under way; while Marfa installs, it asks first.
+public struct SetupView: View {
+    /// The scene's identifier, for `openWindow(id:)`.
+    public static let windowID = "setup"
+    /// The window's title, which the Window menu shows.
+    public static var windowTitle: String { Words.windowTitle.string }
+    @Bindable private var flow: SetupFlow
+    @Environment(\.webAuthenticationSession) private var session
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
+    @State private var room: CGFloat?
+
+    public init(flow: SetupFlow) {
+        self.flow = flow
+    }
+
+    public var body: some View {
+        SetupStepView(flow: flow, browser: flow.browser(session))
+            .environment(\.setupWindowRoom, room)
+            .background(ScreenFit(room: $room))
+            .navigationTitle(Text(verbatim: Words.windowTitle.string))
+            .windowMinimizeBehavior(.disabled)
+            .windowResizeBehavior(.disabled)
+            .windowFullScreenBehavior(.disabled)
+            .dismissalConfirmationDialog(
+                Text(verbatim: Words.stopTitle.string), shouldPresent: flow.asksBeforeClosing
+            ) {
+                Button(Words.actionStopInstalling.string, role: .destructive) { flow.cancelInstall() }
+                Button(Words.actionKeepInstalling.string, role: .cancel) {}
+            } message: {
+                Text(verbatim: Words.stopMessage.string)
+            }
+            .dialogPreventsAppTermination(false)
+            .onChange(of: flow.returnsFromBrowser) {
+                NSApplication.shared.activate()
+                openWindow(id: Self.windowID)
+            }
+            .onChange(of: flow.isFinished) { _, isFinished in
+                guard isFinished else { return }
+                dismissWindow(id: Self.windowID)
+                flow.finishShown()
+            }
+            .onDisappear { flow.windowClosed() }
+    }
+}
+
+/// One step of the setup window, drawn from the flow; the render tests draw it with no window.
+struct SetupStepView: View {
+    @Bindable var flow: SetupFlow
+    let browser: SignInBrowser
+    @FocusState private var choice: Int?
+
+    var body: some View {
+        switch flow.step {
+        case .signIn: address(title: Words.signInTitle.string, say: Words.signInSay(flow.appName))
+        case .claim: address(title: Words.claimTitle.string, say: Words.claimSay.string)
+        case .allow:
+            waiting(
+                title: Words.allowTitle(flow.appName), say: Words.allowSay(flow.visitedHost ?? ""),
+                words: Words.waitAnswer)
+        case .chooseOwner:
+            waiting(
+                title: Words.ownerTitle.string,
+                say: flow.asksForSetupCode ? Words.ownerSayElsewhere(flow.appName) : Words.ownerSay(flow.appName),
+                words: Words.waitFinish)
+        case .setUp: setUp
+        case .thisMac: thisMac
+        case .installing: installing
+        case .notInstalled(let failure): notInstalled(failure)
+        case .ready(let report): ready(report)
+        }
+    }
+
+    // MARK: S5, S6, S8, S9, S16, S17
+
+    private func address(title: String, say: String) -> some View {
+        let isClaim = flow.step == .claim
+        return SetupWindow(
+            title: Text(verbatim: title), say: Text(verbatim: say), step: key, asks: true,
+            under: flow.refusal?.words, isRefusal: flow.refusal?.needsChange ?? false,
+            last: isClaim
+                ? SetupLastLine(
+                    link: Text(verbatim: Words.actionBack.string), isCancel: true, isEnabled: !flow.isChecking
+                ) { flow.back() }
+                : flow.knownAddress != nil
+                    ? SetupLastLine(
+                        link: Text(verbatim: Words.actionUseDifferentMarfa.string), isEnabled: !flow.isChecking
+                    ) {
+                        Task { await flow.useDifferentMarfa() }
+                    }
+                    : SetupLastLine(
+                        Text(verbatim: Words.lastNoMarfa.string), link: Text(verbatim: Words.actionSetUpOne.string),
+                        isEnabled: !flow.isChecking
+                    ) { flow.setUpOne() }
+        ) {
+            LabelField(
+                Text(verbatim: Words.addressLabel.string), text: $flow.address,
+                isRefused: flow.refusal?.needsChange ?? false, onSubmit: continueWithAddress
+            )
+            .disabled(flow.isChecking)
+        } actions: {
+            CommandButton(.main, minimumWidth: PartSize.setupCommand, action: continueWithAddress) {
+                WaitingLabel(
+                    Text(verbatim: isClaim ? Words.actionContinueInBrowser.string : Words.actionContinue.string),
+                    isWaiting: flow.isChecking)
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(flow.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityValue(flow.isChecking ? Text(verbatim: Words.addressChecking.string) : Text(verbatim: ""))
+        }
+    }
+
+    private func continueWithAddress() {
+        guard !flow.isChecking else { return }
+        Task { await flow.continueWithAddress(using: browser) }
+    }
+
+    // MARK: S7, S14
+
+    private func waiting(title: String, say: String, words: Words) -> some View {
+        SetupWindow(
+            title: Text(verbatim: title), say: Text(verbatim: say), step: key,
+            last: SetupLastLine(link: Text(verbatim: Words.actionCancel.string), isCancel: true) {
+                flow.cancelVisit()
+            }
+        ) {
+            WaitLine(Text(verbatim: words.string))
+        } actions: {
+            CommandButton(.standard, minimumWidth: PartSize.setupCommand) {
+                Task { await flow.openPageAgain(using: browser) }
+            } label: {
+                Text(verbatim: Words.actionOpenPageAgain.string)
+            }
+            .disabled(flow.isReopening)
+        }
+    }
+
+    // MARK: S10
+
+    private var setUp: some View {
+        SetupWindow(
+            title: Text(verbatim: Words.setUpTitle.string), say: Text(verbatim: Words.setUpSay.string), step: key,
+            last: SetupLastLine(
+                Text(verbatim: Words.lastHaveOne.string), link: Text(verbatim: Words.actionSignIn.string)
+            ) { leaveChoices(flow.signInInstead) }
+        ) {
+            SurfaceGroup {
+                ChoiceRow(
+                    Text(verbatim: Words.setUpThisMac.string), detail: Text(verbatim: Words.setUpThisMacDetail.string),
+                    minHeight: PartSize.setupChoice
+                ) { leaveChoices(flow.chooseThisMac) }
+                .focused($choice, equals: 0)
+                ChoiceRow(
+                    Text(verbatim: Words.setUpAnother.string), detail: Text(verbatim: Words.setUpAnotherDetail.string),
+                    minHeight: PartSize.setupChoice
+                ) { leaveChoices(flow.chooseAnotherComputer) }
+                .focused($choice, equals: 1)
+            }
+            .onKeyPress(.downArrow) {
+                choice = 1
+                return .handled
+            }
+            .onKeyPress(.upArrow) {
+                choice = 0
+                return .handled
+            }
+            .onAppear { choice = 0 }
+        } actions: {
+            EmptyView()
+        }
+    }
+
+    /// Leaves S10 with no choice holding the keyboard: a row still focused as it fades out keeps it from the next
+    /// step's field, and takes Return from the next step's main button.
+    private func leaveChoices(_ move: () -> Void) {
+        choice = nil
+        move()
+    }
+
+    // MARK: S11, S11b
+
+    private var thisMac: some View {
+        let block = flow.installBlock
+        let blockWords: String? =
+            switch block {
+            case .notInApplications: Words.refusalNotInApplications(flow.appName)
+            case .notThisBuild: Words.refusalNotThisBuild.string
+            case nil: nil
+            }
+        return SetupWindow(
+            title: Text(verbatim: Words.thisMacTitle.string), say: Text(verbatim: Words.thisMacSay(flow.appName)),
+            step: key, under: blockWords ?? flow.refusal?.words,
+            isRefusal: blockWords != nil || (flow.refusal?.needsChange ?? false),
+            last: SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
+        ) {
+            SurfaceGroup {
+                SurfaceRow(
+                    Text(verbatim: Words.thisMacFiles.string), detail: Text(verbatim: Words.thisMacFilesDetail.string))
+                SurfaceRow(
+                    Text(verbatim: Words.thisMacLogin.string), detail: Text(verbatim: Words.thisMacLoginDetail.string))
+                SurfaceRow(
+                    Text(verbatim: Words.thisMacOthers.string),
+                    detail: Text(verbatim: Words.thisMacOthersDetail.string))
+            }
+        } actions: {
+            CommandButton(.main, minimumWidth: PartSize.setupCommand, action: install) {
+                Text(verbatim: Words.actionInstall.string)
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(block != nil)
+        }
+    }
+
+    private func install() {
+        Task { await flow.install(using: browser) }
+    }
+
+    // MARK: S12
+
+    private var installing: some View {
+        SetupWindow(
+            title: Text(verbatim: Words.installingTitle.string), say: Text(verbatim: Words.installingSay.string),
+            step: key, under: flow.programs.warnings.last
+        ) {
+            Steps(Self.steps(at: currentStage, stopped: nil))
+        } actions: {
+            CommandButton(.standard, minimumWidth: PartSize.setupCommand, action: flow.cancelInstall) {
+                Text(verbatim: Words.actionCancel.string)
+            }
+            .keyboardShortcut(.cancelAction)
+        }
+    }
+
+    private var currentStage: LocalPrograms.Stage {
+        if case .installing(let stage) = flow.programs.marfa { return stage }
+        return .downloading
+    }
+
+    // MARK: S13
+
+    private func notInstalled(_ failure: InstallFailure) -> some View {
+        let stage = LocalPrograms.Stage(failure.stage)
+        let started = stage == .starting
+        return SetupWindow(
+            title: Text(verbatim: started ? Words.notStartedTitle.string : Words.notInstalledTitle.string),
+            say: Text(verbatim: started ? Words.notStartedSay.string : Words.notInstalledSay.string), step: key,
+            under: flow.programs.warnings.last,
+            last: SetupLastLine(link: Text(verbatim: Words.actionBack.string), isCancel: true) { flow.back() }
+        ) {
+            Steps(Self.steps(at: stage, stopped: failure.summary))
+        } actions: {
+            if started, let log = flow.programs.configuration?.log {
+                CommandButton(.standard, minimumWidth: PartSize.setupCommand) {
+                    NSWorkspace.shared.open(log)
+                } label: {
+                    Text(verbatim: Words.actionShowLog.string)
+                }
+            }
+            CommandButton(.main, minimumWidth: PartSize.setupCommand, action: install) {
+                Text(verbatim: Words.actionTryAgain.string)
+            }
+            .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    // MARK: S15
+
+    private func ready(_ report: InstallReport) -> some View {
+        SetupWindow(
+            title: Text(verbatim: Words.readyTitle.string),
+            say: Text(verbatim: Words.readySay(SetupFlow.shownAddress(of: report))), step: key, isDone: true
+        ) {
+            if report.keepSettingsFile || SetupFlow.needsBackups(report) {
+                SurfaceGroup {
+                    if report.keepSettingsFile {
+                        ChoiceRow(
+                            Text(verbatim: Words.readyKeepSettings.string),
+                            detail: Text(verbatim: Words.readyKeepSettingsDetail.string),
+                            minHeight: PartSize.setupChoice
+                        ) {
+                            NSWorkspace.shared.activateFileViewerSelecting([SetupFlow.settingsFile(of: report)])
+                        }
+                    }
+                    if SetupFlow.needsBackups(report) {
+                        ChoiceRow(
+                            Text(verbatim: Words.readyBackups.string),
+                            detail: Text(verbatim: Words.readyBackupsDetail.string), minHeight: PartSize.setupChoice,
+                            action: flow.turnOnBackups)
+                    }
+                }
+            }
+        } actions: {
+            CommandButton(.main, minimumWidth: PartSize.setupCommand, action: flow.done) {
+                Text(verbatim: Words.actionDone.string)
+            }
+            .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    // MARK: Steps
+
+    /// Download, install and start, at `stage`: the ones before it done, it under way or stopped, the rest to come.
+    static func steps(at stage: LocalPrograms.Stage, stopped reason: String?) -> [StepItem] {
+        let all: [(LocalPrograms.Stage, Words)] = [
+            (.downloading, .stepDownload), (.installing, .stepInstall), (.starting, .stepStart),
+        ]
+        return all.map { each, words in
+            let state: StepState =
+                each < stage ? .done : each > stage ? .waiting : reason == nil ? .underWay : .stopped
+            let detail = each == stage && reason?.isEmpty == false ? reason.map { Text(verbatim: $0) } : nil
+            return StepItem(each.rawValue, Text(verbatim: words.string), state: state, detail: detail)
+        }
+    }
+
+    /// The step as the window's cross-fade knows it: the title, the sentence and the slot fade when it changes.
+    private var key: String {
+        switch flow.step {
+        case .signIn: "signIn"
+        case .allow: "allow"
+        case .setUp: "setUp"
+        case .thisMac: "thisMac"
+        case .installing: "installing"
+        case .notInstalled: "notInstalled"
+        case .chooseOwner: "chooseOwner"
+        case .ready: "ready"
+        case .claim: "claim"
+        }
+    }
+}
+
+/// Keeps the setup window on its screen: it gives the window the height of the screen's visible frame as its room, and
+/// moves the window up when it grows past the foot of that frame, such as at a larger text size.
+private struct ScreenFit: NSViewRepresentable {
+    @Binding var room: CGFloat?
+
+    func makeNSView(context: Context) -> ScreenFitView {
+        let view = ScreenFitView()
+        view.tell = { room = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: ScreenFitView, context: Context) {
+        view.tell = { room = $0 }
+    }
+}
+
+final class ScreenFitView: NSView {
+    var tell: (CGFloat) -> Void = { _ in }
+    private var room: CGFloat?
+    private var observers: [any NSObjectProtocol] = []
+
+    isolated deinit {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
+        guard let window else { return }
+        for name in [NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+            observers.append(
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.fit() }
+                })
+        }
+        fit()
+    }
+
+    private func fit() {
+        guard let window, let visible = window.screen?.visibleFrame else { return }
+        if room != visible.height {
+            room = visible.height
+            tell(visible.height)
+        }
+        let frame = SetupFlow.fitted(window.frame, in: visible)
+        if frame != window.frame { window.setFrame(frame, display: true) }
+    }
+}

@@ -47,6 +47,10 @@ public enum Spacing {
     public static let valueInset: CGFloat = 9
     /// Above and below the status popover's parts.
     public static let statusInset: CGFloat = 14
+    /// In from the edge of a field with its label inside the box.
+    public static let labelFieldInset: CGFloat = 14
+    /// The halo of a focused field with its label inside the box.
+    public static let focusHalo: CGFloat = 4
     /// Between a refused change's name and its reason, and the width of a vertical rule.
     public static let hairline: CGFloat = 1
 }
@@ -298,6 +302,33 @@ public enum PartSize {
     public static let addFilesDropEdge: CGFloat = 4
     /// The files the adding files dialog lists before its list scrolls.
     public static let addFilesRows = 6
+
+    /// The setup window's width.
+    public static let setupWindow: CGFloat = 400
+    /// The setup window's height on every step: as tall as its tallest, setting up on this Mac with a refusal.
+    public static let setupWindowHeight: CGFloat = 505
+    /// The setup window's one column, which every part in it shares.
+    public static let setupColumn: CGFloat = 300
+    /// The room above the setup window's mark, which holds the window's buttons.
+    public static let setupTop: CGFloat = 48
+    /// The room under the setup window's last line.
+    public static let setupFoot: CGFloat = 32
+    /// The Marfa mark at the top of the setup window.
+    public static let setupMark: CGFloat = 56
+    /// The tick on that mark once a Marfa is ready.
+    public static let setupMarkTick: CGFloat = 20
+    /// The least width of the words of a command in the setup window's foot, which makes the command 112 wide.
+    public static let setupCommand: CGFloat = 84
+    /// The setup window's last line.
+    public static let setupLastLine: CGFloat = 24
+    /// The line under the setup window's slot, which a step that asks for something keeps even when it is empty.
+    public static let setupUnder: CGFloat = 16
+    /// A choice row in the setup window.
+    public static let setupChoice: CGFloat = 60
+    /// A field with its label inside the box, and the line that waits in its place.
+    public static let labelField: CGFloat = 50
+    /// The dot of a step still to come.
+    public static let stepDot: CGFloat = 5
 }
 
 /// The widths of a page's column, not counting its side margins.

@@ -259,7 +259,8 @@ public struct ColumnLabels<Columns: View>: View {
     }
 }
 
-/// What a page shows when it holds nothing: what is missing, a line saying what to do, and one button.
+/// What a page shows when it holds nothing: what is missing, a line saying what to do, and one button, with a second
+/// one before it where there is another way on.
 ///
 /// It sits in the middle of the page, lifted 60 above it. A technical reason, such as why a Marfa could not be
 /// reached, goes on a quieter line under the detail, and can be selected and copied.
@@ -271,6 +272,7 @@ public struct EmptyState: View {
     private let actionSymbol: Symbol?
     private let isDefaultAction: Bool
     private let onAction: (@MainActor () -> Void)?
+    private var other: (title: Text, action: @MainActor () -> Void)?
 
     /// Creates the message.
     ///
@@ -315,13 +317,18 @@ public struct EmptyState: View {
                     .textSelection(.enabled)
             }
             if let actionTitle, let onAction {
-                CommandButton(isDefaultAction ? .main : .standard, action: onAction) {
-                    HStack(spacing: Spacing.step6) {
-                        if let actionSymbol { SymbolIcon(actionSymbol, size: IconSize.smallButton) }
-                        actionTitle
+                HStack(spacing: Spacing.step8) {
+                    if let other {
+                        CommandButton(.standard, action: other.action) { other.title }
                     }
+                    CommandButton(isDefaultAction ? .main : .standard, action: onAction) {
+                        HStack(spacing: Spacing.step6) {
+                            if let actionSymbol { SymbolIcon(actionSymbol, size: IconSize.smallButton) }
+                            actionTitle
+                        }
+                    }
+                    .keyboardShortcut(isDefaultAction ? .defaultAction : nil)
                 }
-                .keyboardShortcut(isDefaultAction ? .defaultAction : nil)
                 .padding(.top, Spacing.tight)
             }
             Color.clear.frame(height: PartSize.emptyLift)
@@ -329,6 +336,13 @@ public struct EmptyState: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The message with a second button before its own, such as "Use a Different Marfa…" beside Try Again.
+    public func otherAction(_ title: Text, action: @escaping @MainActor () -> Void) -> EmptyState {
+        var message = self
+        message.other = (title, action)
+        return message
     }
 }
 
