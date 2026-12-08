@@ -13,6 +13,7 @@
     "placeholder.searchItems" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search items" } } } },
     "placeholder.searchCommands" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search commands" } } } },
     "placeholder.searchActions" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search actions" } } } },
+    "key.space" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Space" } } } },
     "message.newItemNamed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New %1$@ “%2$@”" } } } },
     "message.resultCount" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld result" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld results" } } } } } } },
     "button.add" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Add" } } } },

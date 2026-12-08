@@ -53,6 +53,7 @@ public struct ShortcutKeys: Hashable, Sendable {
         case "\u{F701}": "↓"
         case "\u{F702}": "←"
         case "\u{F703}": "→"
+        case " ": String(localized: Words.spaceKey.text)
         default: functionKeyName(of: key) ?? String(key).uppercased()
         }
     }

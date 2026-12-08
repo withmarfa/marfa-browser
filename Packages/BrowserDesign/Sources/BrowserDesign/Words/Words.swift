@@ -240,6 +240,11 @@ public enum Words: String, CaseIterable, Sendable {
     /// The Actions panel's field.
     case searchActionsPrompt = "placeholder.searchActions"
 
+    // MARK: Keys
+
+    /// The Space bar, as a shortcut writes it.
+    case spaceKey = "key.space"
+
     // MARK: The bottom bar's controls
 
     case fit = "bar.fit"
