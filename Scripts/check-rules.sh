@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# The Code Review Rules in AGENTS.md that a script can hold. `Scripts/lint.sh` runs it, on Linux and on the Mac, so it
+# uses only the grep, sed, awk and find that GNU and BSD share. Every failure prints the file and line, and the run
+# lists them all before it exits 1.
+#
+#   Scripts/check-rules.sh [root]    # root defaults to the repository; the test points it at a scratch tree
+set -euo pipefail
+
+root="$(cd "${1:-$(dirname "$0")/..}" && pwd)"
+cd "${root}"
+
+failed=0
+
+report() {
+  echo "check-rules.sh: $1" >&2
+  shift
+  if (($#)); then
+    printf '%s\n' "$@" >&2
+  fi
+  failed=1
+}
+
+# search <pattern> <dir>...: the Swift lines that match, as file:line:text, leaving out build output.
+search() {
+  local pattern="$1"
+  shift
+  local dirs=() dir
+  for dir in "$@"; do
+    [[ -d "${dir}" ]] && dirs+=("${dir}")
+  done
+  ((${#dirs[@]})) || return 0
+  grep -rnE --include='*.swift' --exclude-dir=.build --exclude-dir=node_modules -e "${pattern}" "${dirs[@]}" || true
+}
+
+# Each package's Sources folder, and App/, which are the code that ships.
+shipped=(App)
+for dir in Packages/*/Sources; do
+  [[ -d "${dir}" ]] && shipped+=("${dir}")
+done
+
+# --- A singleton, a global store or a second path to the server -------------------------------------------------
+
+found="$(search 'static[[:space:]]+(let|var)[[:space:]]+shared([^[:alnum:]_]|$)' "${shipped[@]}")"
+if [[ -n "${found}" ]]; then
+  report "no singleton or global store: hold the value in an instance and pass it in from AppRoot:" "${found}"
+fi
+
+others=()
+for dir in Packages/*; do
+  [[ -d "${dir}" && "${dir}" != Packages/MarfaConnection ]] && others+=("${dir}")
+done
+found="$(search 'URLSession' App "${others[@]}")"
+if [[ -n "${found}" ]]; then
+  report "only Packages/MarfaConnection reaches the server, through marfa-swift; ask it instead of using URLSession:" "${found}"
+fi
+
+# --- Swift's own rules ------------------------------------------------------------------------------------------
+
+found="$(search '#available' App Packages)"
+if [[ -n "${found}" ]]; then
+  report "no #available: the app is macOS 27 only:" "${found}"
+fi
+
+found="$(search '(^|[^[:alnum:]_])try!' "${shipped[@]}")"
+if [[ -n "${found}" ]]; then
+  report "no try! in App or Sources: handle the error or let it throw:" "${found}"
+fi
+
+# --- Every target and test target: Swift 6 and the three upcoming features of the app's concurrency settings -----
+
+# The three in AGENTS.md "Rules for the code", which names the app's matching build settings in Config/Base.xcconfig.
+features="NonisolatedNonsendingByDefault InferIsolatedConformances MemberImportVisibility"
+
+# Prints one line per missing setting, as `line<TAB>target<TAB>what`. A target is a `.target(`, `.testTarget(`,
+# `.executableTarget(` or `.macro(` call; its text runs until its parentheses close.
+missing_settings() {
+  awk -v features="${features}" '
+    function strip(text) {
+      gsub(/"[^"]*"/, "\"\"", text)
+      sub(/\/\/.*/, "", text)
+      return text
+    }
+    function count(text, char,    n, i) {
+      n = 0
+      for (i = 1; i <= length(text); i++) if (substr(text, i, 1) == char) n++
+      return n
+    }
+    function finish(    n, names, i, name) {
+      if (index(block, ".swiftLanguageMode(.v6)") == 0) print start "\t" target "\t.swiftLanguageMode(.v6)"
+      n = split(features, names, " ")
+      for (i = 1; i <= n; i++) {
+        name = ".enableUpcomingFeature(\"" names[i] "\")"
+        if (index(block, name) == 0) print start "\t" target "\t" name
+      }
+      open = 0
+    }
+    {
+      line = $0
+      if (!open && line ~ /^[[:space:]]*\.(target|testTarget|executableTarget|macro)\(/) {
+        open = 1; depth = 0; block = ""; start = NR; target = "?"
+      }
+      if (open) {
+        if (target == "?" && match(line, /name:[[:space:]]*"[^"]*"/)) {
+          target = substr(line, RSTART, RLENGTH)
+          sub(/^name:[[:space:]]*"/, "", target)
+          sub(/"$/, "", target)
+        }
+        block = block "\n" line
+        text = strip(line)
+        depth += count(text, "(") - count(text, ")")
+        if (depth <= 0) finish()
+      }
+    }
+  ' "$1"
+}
+
+for manifest in Packages/*/Package.swift; do
+  [[ -f "${manifest}" ]] || continue
+  while IFS="$(printf '\t')" read -r line target what; do
+    report "${manifest}:${line}: target \"${target}\" lacks ${what}; every target and test target sets Swift 6 and the three upcoming features"
+  done < <(missing_settings "${manifest}")
+done
+
+# --- A package depends only on what AGENTS.md allows -----------------------------------------------------------
+
+# Every package may use BrowserCore, except BrowserCore and BrowserDesign, which depend on no package. A package that
+# draws may use BrowserDesign. AppSettings may also use ItemLinks. LiveScreens, which holds tests only and draws the
+# real screens from live data, may use the two feature packages it draws and the connection that feeds them.
+allowed_dependency() {
+  local package="$1" dependency="$2"
+  case "${dependency}" in
+    BrowserCore)
+      case "${package}" in BrowserCore | BrowserDesign) return 1 ;; *) return 0 ;; esac
+      ;;
+    BrowserDesign)
+      case "${package}" in AppSettings | BrowserShell | ItemEditor | OwnerPages | Setup | LiveScreens) return 0 ;; *) return 1 ;; esac
+      ;;
+    ItemLinks)
+      [[ "${package}" == AppSettings ]]
+      ;;
+    BrowserShell | ItemEditor | MarfaConnection)
+      [[ "${package}" == LiveScreens ]]
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+for manifest in Packages/*/Package.swift; do
+  [[ -f "${manifest}" ]] || continue
+  package="$(basename "$(dirname "${manifest}")")"
+  while IFS= read -r hit; do
+    [[ -n "${hit}" ]] || continue
+    line="${hit%%:*}"
+    dependency="$(printf '%s' "${hit#*:}" | sed -E 's/.*path:[[:space:]]*"([^"]*)".*/\1/' | sed -E 's|/+$||; s|.*/||')"
+    if ! allowed_dependency "${package}" "${dependency}"; then
+      report "${manifest}:${line}: ${package} depends on ${dependency}, which AGENTS.md does not allow; put the shared type in BrowserCore (the allowed list is in Scripts/check-rules.sh)"
+    fi
+  done < <(grep -nE '^[[:space:]]*\.package\([[:space:]]*path:' "${manifest}" || true)
+done
+
+# --- The size of each guidance file -----------------------------------------------------------------------------
+
+# Codex reads 32 KiB of guidance and truncates the rest. The root AGENTS.md is above that today and is held at its size
+# on 8 December 2026 rounded up to the next KiB, until #173 brings it under and this becomes 32768.
+limit=32768
+root_limit=51200
+
+while IFS= read -r file; do
+  size="$(wc -c <"${file}" | tr -d '[:space:]')"
+  max="${limit}"
+  [[ "${file}" == ./AGENTS.md ]] && max="${root_limit}"
+  if ((size > max)); then
+    report "${file#./}: ${size} bytes is over its ${max}-byte limit; agents read only the start of a guidance file, so move detail to a file beside the code it governs"
+  fi
+done < <(find . \( -name .git -o -name .build -o -name node_modules -o -path ./.claude/worktrees \) -prune -o \
+  \( -name AGENTS.md -o -name CLAUDE.md \) -type f -print)
+
+exit "${failed}"

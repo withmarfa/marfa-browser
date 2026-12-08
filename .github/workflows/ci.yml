@@ -88,6 +88,12 @@ jobs:
         run: Scripts/check-build-warnings.test.sh
       - name: Test the pull request description check
         run: Scripts/check-pr-description.test.sh
+      - name: Check the workflows are pinned and run on no edit
+        run: Scripts/check-workflows.sh
+      - name: Test the workflow checks
+        run: Scripts/check-workflows.test.sh
+      - name: Test the code rule checks
+        run: Scripts/check-rules.test.sh
       - name: Test the release scripts
         run: python3 Scripts/release/test_release.py
 

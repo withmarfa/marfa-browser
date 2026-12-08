@@ -38,3 +38,7 @@ if drains="$(grep -rnE --include='*.swift' '(drain|hydrate)\(' App Packages/*/So
   echo "${drains}" >&2
   exit 1
 fi
+
+# The Code Review Rules a script can hold: singletons, URLSession, #available, try!, each target's Swift settings, what a
+# package depends on and the size of each guidance file. `Scripts/check-workflows.sh` holds the two for workflows.
+Scripts/check-rules.sh
