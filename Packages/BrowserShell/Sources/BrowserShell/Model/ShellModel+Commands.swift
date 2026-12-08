@@ -10,7 +10,7 @@ extension ShellModel {
         let hasTargets = !targets.isEmpty
         let single = targets.count == 1
         switch command {
-        case .back: return navigation.canGoBack
+        case .back: return canGoBack
         case .forward: return navigation.canGoForward
         case .openItem: return single
         case .openInNewWindow: return single && place != .bin
@@ -42,7 +42,7 @@ extension ShellModel {
         case .back: back()
         case .forward: forward()
         case .searchItems: openPalette(.items)
-        case .newItem: Task { await newItem() }
+        case .newItem: newItem()
         case .quickAdd: showQuickAdd()
         case .addFiles: chooseFilesToAdd()
         case .searchCommands: openPalette(.commands)

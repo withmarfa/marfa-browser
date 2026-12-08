@@ -506,7 +506,15 @@ public final class MarfaShellBackend: ShellBackend {
     // MARK: ItemSearch
 
     public func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {
-        let hits = try await copy.search(text, filters: SearchFilters(tier: tier), limit: limit)
+        try await search(text, filters: SearchFilters(tier: tier), limit: limit)
+    }
+
+    public func search(_ text: String, types: Set<String>, limit: Int) async throws -> [FoundItem] {
+        try await search(text, filters: SearchFilters(types: types), limit: limit)
+    }
+
+    private func search(_ text: String, filters: SearchFilters, limit: Int) async throws -> [FoundItem] {
+        let hits = try await copy.search(text, filters: filters, limit: limit)
         return hits.rows.map { hit in
             FoundItem(row: details.row(for: hit.item), excerpt: hit.snippet.isEmpty ? nil : hit.excerpt)
         }

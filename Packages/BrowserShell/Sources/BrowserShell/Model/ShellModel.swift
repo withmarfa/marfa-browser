@@ -105,6 +105,10 @@ public final class ShellModel {
     var quickAdd: QuickAddModel?
     /// Whether Quick Add fades as it goes: on Esc it does, and after Add it goes at once.
     var quickAddFadesOut = true
+    /// A new item's page, while it shows.
+    var newItem: NewItemModel?
+    /// Leaving a new item's page that holds words, while the person is asked whether to discard them.
+    var newItemLeave: NewItemLeave?
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.
@@ -487,9 +491,16 @@ public final class ShellModel {
     /// Opens the item as `opening` or the person's setting says.
     ///
     /// An item in the Bin opens in this window, which knows the Bin's row of an item the copy does not hold.
+    ///
+    /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
     func open(_ id: String, as opening: ItemOpening? = nil) {
+        let opening = opening ?? services.preferences.itemOpening
+        let inThisWindow = opening != .ownWindow || place == .bin
+        if inThisWindow {
+            guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
+        }
         recentItems.record(id)
-        switch opening ?? services.preferences.itemOpening {
+        switch opening {
         case .ownWindow where place == .bin:
             navigation.show(item: id)
             sync()
@@ -506,22 +517,34 @@ public final class ShellModel {
         open(id)
     }
 
+    /// Closes the open item, or a new item's page, which is all Close does while one shows.
     func closeItem() {
+        if newItem != nil {
+            leaveNewItem(then: {})
+            return
+        }
         navigation.show(item: nil)
         sync()
     }
 
     func go(to place: Place) {
+        guard leaveNewItem(then: { [weak self] in self?.go(to: place) }) else { return }
         navigation.go(to: place)
         sync()
     }
 
+    /// Goes back, or leaves a new item's page for what showed before it.
     func back() {
+        if newItem != nil {
+            leaveNewItem(then: {})
+            return
+        }
         navigation.back()
         sync()
     }
 
     func forward() {
+        guard leaveNewItem(then: { [weak self] in self?.forward() }) else { return }
         navigation.forward()
         sync()
     }

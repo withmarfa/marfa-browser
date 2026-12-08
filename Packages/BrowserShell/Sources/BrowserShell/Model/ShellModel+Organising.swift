@@ -56,6 +56,15 @@ extension ShellModel {
                     self?.go(to: .collection(id))
                 }
             }
+        case .newCollectionToJoin:
+            // The new item joins it on the page it was made from, which stays where it is.
+            let page = newItem
+            return { title, _ in
+                await Self.attempt {
+                    let id = try await backend.createCollection(titled: title)
+                    page?.join(collection: id, name: title)
+                }
+            }
         case .renameCollection(let id, _, let version):
             // The rename is made only if nothing renamed the collection since `version`.
             return { title, _ in

@@ -45,7 +45,7 @@ struct NewMenuContent: View {
 
     private func item(_ entry: NewMenu.Entry, words: String) -> some View {
         Button {
-            Task { await model.newItem(type: entry.id) }
+            model.newItem(type: entry.id)
         } label: {
             Label {
                 Text(verbatim: words)
