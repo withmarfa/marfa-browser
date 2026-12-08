@@ -25,6 +25,9 @@ struct AppMain: App {
                 .linkAlerts(of: root)
                 .takesLinks(of: root)
         }
+        .defaultWindowPlacement { _, context in
+            WindowPlacement(.center, size: BrowserShell.defaultWindowSize(in: context.defaultDisplay.visibleRect.size))
+        }
         .handlesExternalEvents(matching: ["*"])
         .commands {
             // A build with no feed and no key has no updater, so the menu item does not exist.
@@ -68,7 +71,7 @@ struct AppMain: App {
 
 extension AppMain {
     /// The name the menu bar shows for the app.
-    fileprivate static var appName: String {
+    static var appName: String {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
         return name ?? ProcessInfo.processInfo.processName
     }
