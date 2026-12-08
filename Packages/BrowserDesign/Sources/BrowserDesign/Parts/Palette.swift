@@ -66,19 +66,6 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
     }
 }
 
-/// How the palette comes and goes: a fade over 0.12 seconds with no movement, as it opens and on Esc.
-///
-/// It closes at once on Open and Run, and with Reduce Motion it comes and goes at once.
-public enum PaletteMotion {
-    /// How long the palette takes to fade in or out.
-    public static let duration: TimeInterval = 0.12
-
-    /// The fade, or none with Reduce Motion on.
-    public static func animation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeOut(duration: duration)
-    }
-}
-
 /// The palette's list: as tall as what it holds, up to `maxHeight`, and scrolled past that.
 ///
 /// While the capsule shows, it keeps ``PartSize/paletteBarRoom`` clear at its end, so the capsule never covers the
