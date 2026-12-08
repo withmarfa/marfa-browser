@@ -212,6 +212,21 @@ extension RealWindowTests {
             #expect(Array(quick.title.utf8) == Array("May \u{2013} June".utf8))
         }
 
+        /// The title wraps, but a Return Quick Add does not answer, such as ⌥↩, never puts a line break in it.
+        @Test func optionReturnPutsNoLineBreakInTheTitle() async throws {
+            let rig = await makeRig()
+            let (window, quick) = try await openQuickAdd(rig)
+            defer { window.close() }
+
+            type("One", in: window)
+            press("\r", .option, code: 36, in: window)
+            press("\r", .control, code: 36, in: window)
+            type(" two", in: window)
+            try await settle(window)
+
+            #expect(quick.title == "One two")
+        }
+
         /// ⌥E is a dead key: it types nothing itself, and the Mac's text input composes é from it and the next key.
         ///
         /// A window that is never shown gets no composing from the Mac, even in a plain text field, so the test sends the

@@ -548,7 +548,10 @@ private struct QuickAddKeys: ViewModifier {
             ],
             phases: .down
         ) { press in
-            guard let key = QuickAddKey(press.key, modifiers: press.modifiers) else { return .ignored }
+            guard let key = QuickAddKey(press.key, modifiers: press.modifiers) else {
+                // The title wraps, so the field would take any other Return as a line break in the title.
+                return press.key == .return ? .handled : .ignored
+            }
             return onKey(key) ? .handled : .ignored
         }
     }
