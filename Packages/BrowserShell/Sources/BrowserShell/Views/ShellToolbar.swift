@@ -59,9 +59,15 @@ struct NativeToolbar: ToolbarContent {
     let model: ShellModel?
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            BackForward(model: model, iconSize: nil)
-                .disabled(model == nil)
+        // Back and Forward are plain buttons in one group: AppKit lays a `ControlGroup`'s buttons out after the
+        // navigation items that follow it.
+        ToolbarItemGroup(placement: .navigation) {
+            Button(Words.back, systemImage: Symbol.back.systemName) { model?.back() }
+                .disabled(model?.navigation.canGoBack != true)
+                .help(Words.back)
+            Button(Words.forward, systemImage: Symbol.forward.systemName) { model?.forward() }
+                .disabled(model?.navigation.canGoForward != true)
+                .help(Words.forward)
         }
         ToolbarItem(placement: .navigation) {
             ToolbarPlaces(model: model)
@@ -114,26 +120,14 @@ struct NativeToolbar: ToolbarContent {
 /// Back and Forward, each dimmed when there is nowhere to go.
 private struct BackForward: View {
     let model: ShellModel?
-    /// The icon's size on the Standard bar, or `nil` for the system's toolbar, which sizes its own.
-    let iconSize: CGFloat?
+    let iconSize: CGFloat
 
     var body: some View {
-        if let iconSize {
-            HStack(spacing: 0) {
-                IconButton(.back, .back, iconSize: iconSize) { model?.back() }
-                    .disabled(model?.navigation.canGoBack != true)
-                IconButton(.forward, .forward, iconSize: iconSize) { model?.forward() }
-                    .disabled(model?.navigation.canGoForward != true)
-            }
-        } else {
-            ControlGroup {
-                Button(Words.back, systemImage: Symbol.back.systemName) { model?.back() }
-                    .disabled(model?.navigation.canGoBack != true)
-                    .help(Words.back)
-                Button(Words.forward, systemImage: Symbol.forward.systemName) { model?.forward() }
-                    .disabled(model?.navigation.canGoForward != true)
-                    .help(Words.forward)
-            }
+        HStack(spacing: 0) {
+            IconButton(.back, .back, iconSize: iconSize) { model?.back() }
+                .disabled(model?.navigation.canGoBack != true)
+            IconButton(.forward, .forward, iconSize: iconSize) { model?.forward() }
+                .disabled(model?.navigation.canGoForward != true)
         }
     }
 }

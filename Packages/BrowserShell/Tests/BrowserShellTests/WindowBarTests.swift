@@ -1,6 +1,8 @@
+import AppKit
 import BrowserCore
 import BrowserDesign
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import BrowserShell
@@ -104,5 +106,48 @@ struct WindowSizeTests {
     @Test func aSmallScreenStillGetsTheLeastWindow() {
         let size = BrowserShell.defaultWindowSize(in: CGSize(width: 600, height: 400))
         #expect(size == CGSize(width: 640, height: 420))
+    }
+}
+
+/// The Native bar in a real window, which is made but never shown.
+@MainActor
+struct NativeToolbarOrderTests {
+    private struct Page: View {
+        var body: some View {
+            Color.clear
+                .frame(width: 1_200, height: 600)
+                .toolbar { NativeToolbar(model: nil) }
+                .toolbar(removing: .title)
+        }
+    }
+
+    @Test func backAndForwardLeadThenThePlaces() async throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1_200, height: 600),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = NSHostingController(rootView: Page())
+        host.sceneBridgingOptions = [.toolbars]
+        window.contentViewController = host
+        for _ in 0..<10 {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let items = window.toolbar?.items ?? []
+        func leadingEdge(of item: NSToolbarItem?) -> CGFloat? {
+            guard let view = item?.view, view.window === window else { return nil }
+            return view.convert(view.bounds, to: nil).minX
+        }
+        func holdsSegments(_ view: NSView) -> Bool {
+            view is NSSegmentedControl || view.subviews.contains(where: holdsSegments)
+        }
+        let back = try #require(leadingEdge(of: items.first { $0.label == Words.back }))
+        let forward = try #require(leadingEdge(of: items.first { $0.label == Words.forward }))
+        // The places' label is hidden, so they are the item that holds the segmented control.
+        let places = try #require(leadingEdge(of: items.first { $0.view.map(holdsSegments) ?? false }))
+        #expect(back < forward)
+        #expect(forward < places)
     }
 }
