@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import Foundation
+import SwiftUI
 import Testing
 import WebKit
 
@@ -264,5 +265,89 @@ struct EditorHeadingPageTests {
         try await page.run("window.scrollTo(0, 0)")
         _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
         #expect(await eventually { place.titleIsVisible })
+    }
+}
+
+/// The page's heading against the design's own `ItemHeading`, which stands in for it while the page loads and which a
+/// new item's page shows before the item is added: the words are drawn in the same place, so nothing jumps when one
+/// gives way to the other.
+@MainActor
+struct EditorHeadingPlaceTests {
+    private static let size = CGSize(width: 900, height: 220)
+    private static let title = "Lisbon in May: what we decided"
+    private static let line = "Edited today at 09:14"
+
+    /// The boxes of the ink in a picture, in points from its top left: the title's line, then the line under it.
+    private func ink(in bitmap: NSBitmapImageRep, points: CGSize) -> [CGRect] {
+        let scale = CGFloat(bitmap.pixelsWide) / points.width
+        var rows: [(top: Int, bottom: Int, left: Int, right: Int)] = []
+        var open: (top: Int, bottom: Int, left: Int, right: Int)?
+        for y in 0..<bitmap.pixelsHigh {
+            var left = Int.max
+            var right = -1
+            for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+                left = min(left, x)
+                right = max(right, x)
+            }
+            if right >= 0 {
+                open = open.map { ($0.top, y, min($0.left, left), max($0.right, right)) } ?? (y, y, left, right)
+            } else if let row = open {
+                rows.append(row)
+                open = nil
+            }
+        }
+        if let open { rows.append(open) }
+        return rows.map {
+            CGRect(
+                x: CGFloat($0.left) / scale, y: CGFloat($0.top) / scale,
+                width: CGFloat($0.right - $0.left + 1) / scale, height: CGFloat($0.bottom - $0.top + 1) / scale)
+        }
+    }
+
+    private func native() throws -> [CGRect] {
+        let view = PageColumn(.reading) {
+            ItemHeading(Text(verbatim: Self.title), line: Text(verbatim: Self.line))
+        }
+        .padding(.top, PageTop.item.inset)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
+        .environment(\.colorScheme, .light)
+        let host = NSHostingView(rootView: view)
+        host.appearance = NSAppearance(named: .aqua)
+        host.frame = NSRect(origin: .zero, size: Self.size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return ink(in: bitmap, points: Self.size)
+    }
+
+    private func page() async throws -> [CGRect] {
+        let page = try EditorHeadingPageTests.Page(
+            title: Self.title, body: "", width: Self.size.width, height: Self.size.height)
+        defer { page.controller.teardown() }
+        page.controller.webView.appearance = NSAppearance(named: .aqua)
+        // The Editor settings at their defaults, so the column is the reading width.
+        page.controller.apply(EditorTextSettings(try untouchedPreferences()))
+        page.controller.apply(EditorHeadingPageTests.heading(line: Self.line))
+        #expect(await page.settle())
+        let picture = try await page.controller.webView.takeSnapshot(configuration: nil)
+        let bitmap = try #require(
+            picture.cgImage(forProposedRect: nil, context: nil, hints: nil).map(NSBitmapImageRep.init(cgImage:)))
+        return ink(in: bitmap, points: Self.size)
+    }
+
+    @Test func thePageDrawsTheHeadingWhereTheDesignsHeadingIsDrawn() async throws {
+        let native = try native()
+        let page = try await page()
+        try #require(native.count >= 2 && page.count >= 2, "Each draws a title and a line: \(native) \(page)")
+        for (name, index) in [("title", 0), ("line", 1)] {
+            let a = native[index]
+            let b = page[index]
+            #expect(abs(a.minX - b.minX) <= 1, "The \(name) starts at \(a.minX) natively and \(b.minX) in the page.")
+            #expect(abs(a.minY - b.minY) <= 1, "The \(name)'s top is \(a.minY) natively and \(b.minY) in the page.")
+            #expect(abs(a.maxY - b.maxY) <= 1, "The \(name)'s foot is \(a.maxY) natively and \(b.maxY) in the page.")
+            #expect(abs(a.maxX - b.maxX) <= 2, "The \(name) ends at \(a.maxX) natively and \(b.maxX) in the page.")
+        }
     }
 }
