@@ -244,15 +244,26 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     }
 
     public func presence() -> AsyncStream<DocumentPresence> {
-        let (stream, continuation) = AsyncStream<DocumentPresence>.makeStream()
         let (copy, id) = (copy, id)
-        let updates = copy.updates()
+        return Self.presences(updates: copy.updates(), id: id) { await Self.presence(copy: copy, id: id) }
+    }
+
+    /// The presence of item `id` as `read` finds it, once now and again for each update that touches the item or
+    /// brings a connection the stream has not seen yet, and told only when it changes.
+    static func presences(
+        updates: some AsyncSequence<CopyUpdate, Never> & Sendable, id: String,
+        read: @escaping @Sendable () async -> DocumentPresence
+    ) -> AsyncStream<DocumentPresence> {
+        let (stream, continuation) = AsyncStream<DocumentPresence>.makeStream()
         let task = Task {
-            var last = await Self.presence(copy: copy, id: id)
+            var last = await read()
+            var connection: CopyConnection?
             continuation.yield(last)
             for await update in updates {
-                guard Self.touches(update, id) || update.connection != .connecting else { continue }
-                let now = await Self.presence(copy: copy, id: id)
+                let changed = update.connection != connection
+                connection = update.connection
+                guard Self.touches(update, id) || changed else { continue }
+                let now = await read()
                 if now != last {
                     last = now
                     continuation.yield(now)
@@ -373,13 +384,16 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
     }
 
-    /// What became of a save, from its queued write's verdict and answer, or `nil` while it has no verdict.
+    /// What became of a save, from its queued write's verdict and answer, or `nil` while it has none or the driver will
+    /// still send the write, as after a spent key or a sign-in the Marfa did not accept.
     ///
     /// The version is the one the write's own answer gives. An answer without one falls back to `readAt`, the version
     /// the edit was based on, so the editor never claims a version it did not see. An edit the package moved to a
     /// conflicted copy names that copy as its item, and is reported as kept there.
     static func outcome(of write: QueuedWrite, edit: DocumentEdit, item: String, readAt: Int64) -> SaveOutcome? {
         guard let verdict = write.verdict else { return nil }
+        // A write the driver will still send has no verdict yet: it is answered when that send is.
+        if case .blocked = verdict, HeldWrite.standing(of: write).willSend { return nil }
         let version = write.answer?.object?["item"]?.object?["version"]?.integer ?? readAt
         if let target = write.itemId, target != item {
             switch verdict {

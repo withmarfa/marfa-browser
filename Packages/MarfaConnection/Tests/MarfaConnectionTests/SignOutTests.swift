@@ -411,7 +411,7 @@ struct SignOutTests {
     /// on the create.
     private func heldCreateWithEdit() async throws -> (fake: FakeCopy, create: String, edit: String) {
         let fake = Fixtures.fake([])
-        fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .keySpent) : nil }
+        fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .failingAlone) : nil }
         let create = try await fake.copy.items.create(Draft(type: "core.note", properties: ["title": .string("New")]))
         let item = try #require(create.itemId)
         let version = try await fake.copy.items.get(item)?.version ?? 0
@@ -457,7 +457,7 @@ struct SignOutTests {
     /// A copy holding one new item whose create the Marfa set aside as `keySpent`, with no write waiting on it.
     private func heldCreate(landed: Bool) async throws -> (fake: FakeCopy, item: String) {
         let fake = Fixtures.fake([])
-        fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .keySpent) : nil }
+        fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .failingAlone) : nil }
         let create = try await fake.copy.items.create(Draft(type: "core.note", properties: ["title": .string("New")]))
         let item = try #require(create.itemId)
         _ = try await fake.copy.queue.drain()
@@ -648,7 +648,7 @@ struct SignOutTests {
                 queuedAt: "2026-12-06T00:00:00Z"),
             QueuedWrite(
                 id: "held", kind: .createItem, itemId: "h", idempotencyKey: "k2",
-                verdict: .blocked(reason: .keySpent), queuedAt: "2026-12-06T00:00:01Z"),
+                verdict: .blocked(reason: .failingAlone), queuedAt: "2026-12-06T00:00:01Z"),
             QueuedWrite(
                 id: "link", kind: .createEdge, itemId: "n", toId: "h", idempotencyKey: "k3",
                 dependsOn: ["needs", "held"], waiting: true, queuedAt: "2026-12-06T00:00:02Z"),
