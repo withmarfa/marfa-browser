@@ -29,6 +29,7 @@ final class FakeListing: ItemListing {
     var hasMore = false
 
     @ObservationIgnored private(set) var rowReads: Set<Int> = []
+    @ObservationIgnored private(set) var idReads = 0
     @ObservationIgnored private(set) var prefetched: [Range<Int>] = []
     @ObservationIgnored private(set) var queries: [ItemQuery] = []
 
@@ -40,6 +41,7 @@ final class FakeListing: ItemListing {
     var count: Int { fixedCount ?? rows.count }
 
     func id(at index: Int) -> String? {
+        idReads += 1
         if fixedCount != nil { return (0..<count).contains(index) ? "id-\(index)" : nil }
         return rows.indices.contains(index) ? rows[index].id : nil
     }

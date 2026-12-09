@@ -51,6 +51,7 @@ struct ItemListView<Header: View>: View {
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
+            .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.list.columns)
             .accessibilityLabel(Words.itemList)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
@@ -244,6 +245,7 @@ private struct RowSlot: View {
             }
             if let row = listing.row(at: index) {
                 ItemRowView(model: model, row: row, index: index, columns: columns)
+                    .id(row.id)
             } else {
                 Color.clear.scaledFrame(height: RowHeight.list)
             }

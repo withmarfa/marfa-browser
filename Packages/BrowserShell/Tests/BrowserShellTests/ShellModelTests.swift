@@ -40,6 +40,41 @@ struct LongListTests {
         #expect(listing?.prefetched.allSatisfy { $0.count < 200 } == true)
     }
 
+    @Test func goingBackOnAFiftyThousandRowListKeepsThePlaceAndAsksForNoRowsBeyondTheWindow() throws {
+        let rig = Rig()
+        rig.source.longList = 50_000
+        rig.model.sync()
+        let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
+        for index in 40_000..<40_030 { rig.model.rowAppeared(index) }
+        rig.model.click(40_012, command: false, shift: false)
+        rig.model.openRow(at: 40_012)
+        let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
+
+        rig.model.back()
+        let reads = listing.idReads
+        let spot = rig.model.listSpotToRestore()
+
+        #expect(spot?.index == 40_012, "The opened row is where the list returns to.")
+        #expect(spot?.atTop == false)
+        #expect(listing.idReads - reads <= 2, "The item is found where it was, with no search.")
+        #expect(listing.rowReads.isEmpty, "No row is read to find the place.")
+        #expect(listing.prefetched.allSatisfy { $0.lowerBound >= window.lowerBound && $0.upperBound <= window.upperBound })
+    }
+
+    @Test func aPlaceLeftAndEnteredAgainIsPutBackToItsTopRow() {
+        let rig = Rig()
+        rig.source.longList = 50_000
+        rig.model.sync()
+        for index in 30_000..<30_030 { rig.model.rowAppeared(index) }
+        rig.model.go(to: .library)
+        rig.model.go(to: .allItems)
+
+        let spot = rig.model.listSpotToRestore()
+        #expect(spot?.index == 30_000)
+        #expect(spot?.atTop == true)
+        #expect(rig.model.isRestoringListSpot, "The first rows drawn do not replace the place.")
+    }
+
     @Test func theSameWindowIsNotAskedForTwice() {
         let rig = Rig()
         rig.source.longList = 1_000

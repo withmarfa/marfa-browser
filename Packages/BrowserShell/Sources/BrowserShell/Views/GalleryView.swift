@@ -41,6 +41,7 @@ struct GalleryView<Header: View>: View {
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
+            .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
             .accessibilityLabel(Words.itemList)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
