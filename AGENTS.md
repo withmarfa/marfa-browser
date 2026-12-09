@@ -461,17 +461,15 @@ Do not launch the app from an agent session: it opens a window.
 
 The tests that send a write to a real Marfa skip themselves unless their environment names one. **Use a Marfa that can be
 lost**: they need a key with every owner permission, and some delete items for good. `Scripts/live-tests.sh` runs them all
-against a throwaway Marfa, and `live.yml` runs that script weekly and on demand, with no secret.
+against a throwaway Marfa, and `live.yml` runs it weekly and on demand.
 
 | Suite | Needs | Writes or deletes |
 | --- | --- | --- |
 | `MarfaConnection`: `LiveAccountTests`, `LiveCollectionReadingTests` | `MARFA_API_URL`, `MARFA_API_KEY` | Nothing on the Marfa |
-| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views and collections they make, deleted for good; with `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` set, those items too |
+| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views and collections they make, for good; and the items `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` name |
 | `LiveScreens` | `MARFA_API_URL`, `MARFA_API_KEY`, `BROWSER_LIVE_RENDER_DIR` | Nothing on the Marfa; pictures in the folder |
 
-`xcodebuild` passes a variable to the tests only with the `TEST_RUNNER_` prefix; `swift test` passes the plain name, which
-the workflow and the script use. `swift test` exits 0 when every test skipped, so `Scripts/live-verdict.sh` reads the
-event stream and fails a run where none ran or any skipped.
+`xcodebuild` passes a variable to the tests only with the `TEST_RUNNER_` prefix; `swift test` passes the plain name.
 
 ## CI
 
@@ -495,14 +493,15 @@ the `feat`, `fix` and `perf` commits since the tag before; with no tag before, t
 `Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
 body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
 that body is then the notes as written. A manual run of the workflow is a dry run with ad hoc signing
-and a throwaway key, and publishes nothing. Before tagging, check that `live.yml`'s last run is green, or run it (`gh workflow run live.yml`). After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
+and a throwaway key, and publishes nothing. After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
 run. A pull request runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
 `Scripts/release/verify-app.sh adhoc` on it for every push to `main` that builds and for a pull request that changes what
 the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request that leaves `release` false is built in Debug only.
 `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
 `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
-archive is `Marfa Browser.app` with the release's bundle identifier and display name.
+archive is `Marfa Browser.app` with the release's bundle identifier and display name. Before tagging, check that
+`live.yml`'s last run is green, or run it.
 
 The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
 also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
