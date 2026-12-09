@@ -50,7 +50,7 @@ struct ItemListView<Header: View>: View {
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
-            .takesFocusWhenFree($focused)
+            .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .accessibilityLabel(Words.itemList)
             .environment(\.selectionIsActive, appearsActive && focused)
         }

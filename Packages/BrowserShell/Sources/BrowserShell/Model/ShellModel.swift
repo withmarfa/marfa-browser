@@ -74,6 +74,10 @@ public final class ShellModel {
     @ObservationIgnored var listSpots: [Place: ListSpot] = [:]
     /// Whether the list of the place just entered is yet to be put back where it was.
     @ObservationIgnored var isRestoringListSpot = false
+    /// How the palette and Quick Add reach this window's keyboard, and what held it when they opened.
+    @ObservationIgnored var keyboard = KeyboardHolding()
+    /// How many times the keyboard was given back to the list as the palette or Quick Add closed.
+    var listKeyboardReturns = 0
 
     /// The item shown in place of the list, followed so the page can say when it is gone.
     private(set) var watcher: ItemWatcher?

@@ -22,6 +22,7 @@ struct ShellWindow: View {
         .motion(value: model.notice)
         .windowChrome(model: model, title: WindowTitle.text(for: model))
         .palette(model: model)
+        .givesTheKeyboardBack(model: model)
         .takesHandedRequests(model: model)
         .quickAdd(model: model)
         .addFiles(model: model)
@@ -169,5 +170,29 @@ extension BrowserShell {
         CGSize(
             width: max((visible.width * windowShare.width).rounded(), ShellWindow.minimumSize.width),
             height: max((visible.height * windowShare.height).rounded(), ShellWindow.minimumSize.height))
+    }
+}
+
+extension View {
+    /// Gives the keyboard back as the palette or Quick Add closes, as `ShellModel.overlayClosed()` decides.
+    func givesTheKeyboardBack(model: ShellModel) -> some View {
+        modifier(GivesTheKeyboardBack(model: model))
+    }
+}
+
+private struct GivesTheKeyboardBack: ViewModifier {
+    let model: ShellModel
+    @State private var probe = WindowProbe.View()
+
+    func body(content: Content) -> some View {
+        content
+            .background(WindowProbe(view: probe))
+            .onAppear {
+                let probe = probe
+                model.keyboard.window = { [weak probe] in probe?.window }
+            }
+            .onChange(of: model.overlayIsOpen) { _, isOpen in
+                if !isOpen { model.overlayClosed() }
+            }
     }
 }

@@ -15,32 +15,45 @@ enum ListFocus {
     }
 }
 
+/// What makes a list that is already on screen look again at whether it may take the keyboard.
+struct ListFocusCue: Equatable {
+    /// How many times the keyboard was given back to the list as the palette or Quick Add closed.
+    var returns: Int
+    /// Whether an item fills the page and hides the list.
+    var isHidden: Bool
+}
+
 extension View {
-    /// Focuses this view when it appears, unless something else in its window already holds focus.
-    func takesFocusWhenFree(_ focus: FocusState<Bool>.Binding) -> some View {
-        modifier(TakesFocusWhenFree(focus: focus))
+    /// Focuses this view when it appears, and again when `cue` changes while it shows, unless something else in its
+    /// window already holds focus.
+    func takesFocusWhenFree(_ focus: FocusState<Bool>.Binding, cue: ListFocusCue) -> some View {
+        modifier(TakesFocusWhenFree(focus: focus, cue: cue))
     }
 }
 
 private struct TakesFocusWhenFree: ViewModifier {
     var focus: FocusState<Bool>.Binding
+    let cue: ListFocusCue
     @State private var probe = WindowProbe.View()
 
     func body(content: Content) -> some View {
         content
             .background(WindowProbe(view: probe))
-            .onAppear {
-                // The probe joins the window after this view appears, so ask one turn later.
-                Task { @MainActor in
-                    let window = probe.window
-                    if ListFocus.mayTake(from: window?.firstResponder, in: window) { focus.wrappedValue = true }
-                }
-            }
+            .onAppear { take() }
+            .onChange(of: cue) { if !cue.isHidden { take() } }
+    }
+
+    private func take() {
+        // The probe joins the window after this view appears, so ask one turn later.
+        Task { @MainActor in
+            let window = probe.window
+            if ListFocus.mayTake(from: window?.firstResponder, in: window) { focus.wrappedValue = true }
+        }
     }
 }
 
 /// Reaches the window the view it sits behind is in.
-private struct WindowProbe: NSViewRepresentable {
+struct WindowProbe: NSViewRepresentable {
     final class View: NSView {}
 
     let view: View

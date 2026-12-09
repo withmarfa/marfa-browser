@@ -46,6 +46,7 @@ extension ShellModel {
     /// holding words stays, with them, and the palette does not open, because nothing typed goes without the person's
     /// choice.
     func openPalette(_ mode: PaletteMode) {
+        noteKeyboardBeforeOverlay()
         if let quickAdd {
             guard !quickAdd.holdsWords else { return }
             quickAdd.cancel()
