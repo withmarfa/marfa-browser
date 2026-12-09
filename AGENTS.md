@@ -175,7 +175,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   progress sheet still refuse a quit: the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
   so the app owns the Quit command and the quit Apple Event that the Dock, a logout and a script send
-  (`AppRoot.quit(_:answer:)`; `AppDelegate` takes the event from AppKit as the app finishes launching). It sets
+  (`AppRoot.quit(answer:)`; `AppDelegate` takes the event from AppKit as the app finishes launching). `QuitDecision`
+  (`BrowserCore`) decides every quit in its order, and `AppDelegate` owns `AppRoot`, so a quit has the text fields
+  from launch, whichever window draws first. `AppRoot.quit(answer:)` sets
   `UnsavedText.quitting`, which keeps every window's dialog away, the setup window's too, decides the quit in a task of
   its own, and calls `terminate(_:)` from a timer once the windows have drawn, so the delegate quits at once. The Apple
   Event is answered once whether the app quits is known (`UnsavedText.quitStarted(answer:)`): Don't Quit, or a quit
@@ -184,7 +186,7 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   timer while the deciding task waits, never inside a main-actor job, so the windows behind them keep updating. Quit
   Anyway calls `UnsavedText.wentAhead()`, so no window asks again on the way out; Don't Quit calls
   `quitStopped()`. While Marfa installs, a quit first asks whether to stop the install
-  (`LocalPrograms.decideQuit(asking:then:)`); once the quit goes ahead it stops the install and replies only after the
+  (`QuitDecision.Work`, over `LocalPrograms`); once the quit goes ahead it stops the install and replies only after the
   install's programs have ended.
 - A window whose editor holds text not acknowledged asks before it closes, with SwiftUI's `dismissalConfirmationDialog`
   (`EditorSession.closeQuestion`). The view takes the question once for each render and gives the same question to the

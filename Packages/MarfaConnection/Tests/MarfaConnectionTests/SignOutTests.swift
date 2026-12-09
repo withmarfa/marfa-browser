@@ -917,6 +917,43 @@ struct SignOutTests {
         #expect(isOpen(connection))
     }
 
+    /// A quit while a sign-out asks its question asks first, stays signed in, then saves the text.
+    ///
+    /// The field that could not keep its text is listed in the quit's alert, and Don't Quit there leaves the person
+    /// signed in.
+    @Test func aQuitWhileASignOutAsksStaysSignedInThenListsTextNotKeptInTheQuitsAlert() async throws {
+        let connection = await open(try await unsentFake())
+        let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
+        prompt.windowAppeared(UUID())
+        let runner = SignOutRunner(prompt: prompt)
+        let text = UnsavedText()
+        var steps: [String] = []
+        _ = text.register("Item title") { @MainActor in
+            steps.append(prompt.question == nil ? "flush after the question" : "flush during the question")
+            return .failed(reason: "The Marfa refused it.")
+        }
+        var alerts: [FlushReport] = []
+        let decision = QuitDecision(
+            text: text, flush: { await runner.flush(text) }, signOutIsRunning: { runner.isRunning },
+            work: .init(isUnderWay: { false }, askToStop: { true }, stop: {}),
+            askQuitAnyway: { report in
+                steps.append("alert")
+                alerts.append(report)
+                return false
+            })
+        let signingOut = Task { await runner.signOut(connection, flushing: UnsavedText()) }
+        #expect(await eventually { prompt.question != nil })
+
+        #expect(decision.unstartedQuit() == .later)
+        #expect(await decision.decide() == false)
+
+        #expect(steps == ["flush after the question", "alert"])
+        #expect(alerts.map { $0.failures.map(\.name) } == [["Item title"]])
+        #expect(await signingOut.value == .stayedSignedIn(.chose))
+        #expect(isOpen(connection))
+        #expect(!text.quitting)
+    }
+
     /// Sending first makes the driver ask again; once a quit has said to stay, it is told to stay without asking.
     @Test func aQuestionAskedAgainAfterAQuitSaidToStayIsAnsweredWithoutAsking() async throws {
         let fake = try await unsentFake()
