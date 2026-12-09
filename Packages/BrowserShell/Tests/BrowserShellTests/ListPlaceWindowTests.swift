@@ -301,6 +301,32 @@ extension RealWindowTests {
                 "\(String(describing: rig.model.selectedRowPlace)) foot \(rig.model.viewport.foot)")
         }
 
+        @Test(arguments: [ListDisplay.gallery, .list])
+        func showingTheListAsAnotherBringsTheSelectedRowIntoViewClearOfTheSelectionBar(
+            display: ListDisplay
+        ) async throws {
+            let rig = makeRig(opening: .fullPane)
+            rig.model.display = display == .list ? .gallery : .list
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let last = try #require(rig.model.viewport.visible.max())
+            #expect(last > 100, "The list is far down.")
+
+            rig.model.click(last, command: true, shift: false)
+            try await window.settle { rig.model.selection.count == 1 }
+            rig.model.display = display
+            try await window.settle { rig.model.selectedRowPlace?.isClear == true }
+            #expect(isInView(last, rig), "The selected row is in view.")
+            #expect(
+                rig.model.selectedRowPlace?.isClear == true,
+                "\(String(describing: rig.model.selectedRowPlace)) foot \(rig.model.viewport.foot)")
+        }
+
         @Test func theOpenItemLeavesTheSelectionOnceTheMarfaNoLongerHoldsIt() async throws {
             let rig = makeRig(opening: .besideList)
             let window = ListWindow(rig)

@@ -62,8 +62,12 @@ public final class ShellModel {
     var display: ListDisplay {
         didSet {
             defaults.set(display.rawValue, forKey: Self.displayKey(instanceID))
-            // The other display is a new scroll view, which starts at the top and is put back where this one was.
-            if display != oldValue { isRestoringListSpot = true }
+            if display != oldValue {
+                // The other display is a new scroll view, which starts at the top. Its lines hold other rows, so the
+                // first row on screen is a different place there: a selected row in view is the place instead.
+                keepSelectedRowInView(columns: oldValue == .list ? ListGrid.list.columns : ListGrid.gallery.columns)
+                isRestoringListSpot = true
+            }
         }
     }
     var selection = ListSelection()

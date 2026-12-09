@@ -86,6 +86,16 @@ extension ShellModel {
         return true
     }
 
+    /// Keeps the row the selection ends at as where this place's list was left, when that row is on screen or a line
+    /// from it in a list of lines `columns` rows wide.
+    func keepSelectedRowInView(columns: Int) {
+        guard selectedRowIsNearView(columns: columns), let listing,
+            let index = selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
+            let id = listing.id(at: index)
+        else { return }
+        keepOpenedRow(id)
+    }
+
     /// The row to scroll to when this place's list appears again, and whether it goes to the top, or `nil` for a place
     /// not left before.
     ///
