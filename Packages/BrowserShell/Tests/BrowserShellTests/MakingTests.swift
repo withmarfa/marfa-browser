@@ -737,8 +737,8 @@ struct AddFilesModelTests {
         #expect(Words.addFilesTitle(1, to: nil) == "Add 1 File")
         #expect(Words.filesHeld(1, of: 3) == "One is already in your Marfa.")
         #expect(Words.filesHeld(2, of: 3) == "2 are already in your Marfa.")
-        #expect(Words.filesFailed(1) == "1 file couldn’t be added. Add tries it again.")
-        #expect(Words.filesFailed(3) == "3 files couldn’t be added. Add tries them again.")
+        #expect(Words.filesFailed(1) == "1 file couldn’t be added. Choose Add to try again.")
+        #expect(Words.filesFailed(3) == "3 files couldn’t be added. Choose Add to try again.")
     }
 }
 

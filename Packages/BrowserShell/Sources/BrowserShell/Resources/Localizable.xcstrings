@@ -3389,24 +3389,24 @@
         }
       }
     },
-    "1 file couldn’t be added. Add tries it again." : {
+    "1 file couldn’t be added. Choose Add to try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 file couldn’t be added. Add tries it again."
+            "value" : "1 file couldn’t be added. Choose Add to try again."
           }
         }
       }
     },
-    "%lld files couldn’t be added. Add tries them again." : {
+    "%lld files couldn’t be added. Choose Add to try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld files couldn’t be added. Add tries them again."
+            "value" : "%lld files couldn’t be added. Choose Add to try again."
           }
         }
       }

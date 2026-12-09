@@ -57,8 +57,8 @@ enum PaletteResults {
 
     /// Splits one page of hits into those whose title holds the words and the rest.
     ///
-    /// Among the titles, one equal to the words comes first, then those that start with them, then the rest. Each
-    /// group keeps Marfa's order, and so does the rest.
+    /// Among the titles, one equal to the words comes first, then those that start with them, then the rest, each in
+    /// Marfa's order.
     static func group(_ hits: [FoundItem], by words: [String]) -> (titles: [FoundItem], text: [FoundItem]) {
         let typed = fold(words.joined(separator: " "))
         var exact: [FoundItem] = []
