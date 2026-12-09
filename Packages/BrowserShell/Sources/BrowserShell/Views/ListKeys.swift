@@ -78,7 +78,7 @@ enum ListKeys {
     /// Only the arrows and the page keys repeat while held. Every other key acts once for each press, so a held Delete
     /// deletes once. Option changes nothing: the HIG gives Option-Up and Option-Down no meaning in a table, and gives
     /// Option "less-common commands", so they move as the plain arrows do. Command and Control belong to the menus and
-    /// the system.
+    /// the system, and VoiceOver's own keys are Control and Option together.
     ///
     /// - Parameters:
     ///   - characters: What the key types, for the letters a person types to jump to a row.
@@ -92,8 +92,8 @@ enum ListKeys {
         let columns = grid.columns
         let once: ListKeyAction
         switch key {
-        case .upArrow: return .move(columns > 1 ? .rows(-1) : .by(-1), extending: shift)
-        case .downArrow: return .move(columns > 1 ? .rows(1) : .by(1), extending: shift)
+        case .upArrow where claimed: return .move(columns > 1 ? .rows(-1) : .by(-1), extending: shift)
+        case .downArrow where claimed: return .move(columns > 1 ? .rows(1) : .by(1), extending: shift)
         case .leftArrow where columns > 1 && claimed: return .move(.by(-1), extending: shift)
         case .rightArrow where columns > 1 && claimed: return .move(.by(1), extending: shift)
         case .home where claimed: return .move(.first, extending: shift)

@@ -345,6 +345,8 @@ public final class ShellModel {
         let openID = navigation.openItemID
         if titleCaretAfterAdd?.itemID != openID { titleCaretAfterAdd = nil }
         if watcher?.itemID != openID {
+            // The item's page held the keyboard, or its Close button did, so the list takes it back as the item goes.
+            if openID == nil, watcher != nil, !placeIsHidden, !overlayIsOpen { listKeyboardReturns += 1 }
             watcher = openID.map { id in
                 ItemWatcher(itemID: id, source: services.listings) { [weak self] in self?.binRow(of: id) }
             }

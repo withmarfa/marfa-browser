@@ -39,6 +39,25 @@ extension RealWindowTests {
             #expect(rig.model.selection.ids == ["r1"], "Down moves the selection: \(rig.model.selection.ids)")
         }
 
+        @Test func theListHoldsTheKeyboardAfterAnItemBesideItClosesWithItsCloseButton() async throws {
+            let rig = makeRig()
+            rig.preferences.itemOpening = .besideList
+            let window = try await openList(rig)
+            defer { window.close() }
+
+            rig.model.open("r0")
+            try await window.settle { rig.model.isItemBesideList }
+            // An accessibility press on Close takes the keyboard from nothing, so the window holds it.
+            window.window.makeFirstResponder(window.window)
+            rig.model.closeItem()
+            try await window.settle { !rig.model.isItemBesideList }
+            try await window.settle()
+
+            window.press(ListWindow.Key.down)
+            try await window.settle()
+            #expect(rig.model.selection.ids == ["r1"], "Down moves the selection: \(rig.model.selection.ids)")
+        }
+
         @Test func theListHoldsTheKeyboardAfterQuickAddClosesOnEscape() async throws {
             let rig = makeRig()
             let window = try await openList(rig)

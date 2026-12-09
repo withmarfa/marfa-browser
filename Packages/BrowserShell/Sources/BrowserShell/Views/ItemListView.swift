@@ -61,7 +61,7 @@ struct ItemListView<Header: View>: View {
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.list.columns)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Words.itemList)
+            .accessibilityLabel(WindowTitle.text(for: model))
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }

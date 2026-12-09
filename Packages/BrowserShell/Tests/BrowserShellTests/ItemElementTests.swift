@@ -35,6 +35,7 @@ struct RowSpokenTests {
 
     @Test func theWordsVoiceOverSaysForOpenAndSelectAreTheCatalogs() {
         #expect(Words.rowIsOpen == "Open")
+        #expect(Words.openRow == "Open")
         #expect(Words.selectRow == "Select")
     }
 }

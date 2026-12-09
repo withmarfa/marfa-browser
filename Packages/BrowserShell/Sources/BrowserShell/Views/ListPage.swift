@@ -10,6 +10,8 @@ struct ListPage: View {
     @State private var filtersShown = false
     /// Whether the spinner showed while the list was read, so the list fades in; a quick read swaps with no fade.
     @State private var spinnerShown = false
+    /// Whether the list is scrolled away from its top, where the filter button is out of sight.
+    @State private var isScrolledAway = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -27,8 +29,15 @@ struct ListPage: View {
         .transition(.opacity)
         .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: model.listing == nil)
         .onChange(of: model.listing == nil) { if !$1 { spinnerShown = false } }
-        // The filter row moves the rows under it, whether the filter button or a filter being set shows it.
-        .motion(value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: {
+            isScrolledAway = $1
+        }
+        // The filter row moves the rows under it, whether the filter button or a filter being set shows it. It moves them
+        // at once when the list is scrolled away, where only an accessibility action reaches the button: the lazy list
+        // draws nothing when a jump to the top comes with a change of its height that is animated.
+        .animation(
+            isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
+            value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
         // An inset, not a bar: the selection bar floats, so the rows around it keep no scroll edge effect.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {

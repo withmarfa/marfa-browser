@@ -91,9 +91,10 @@ enum Words {
     }
     static var undoArchive: String { String(localized: "Undo", bundle: .module) }
     static var undoBin: String { String(localized: "Undo", bundle: .module) }
-    static var itemList: String { String(localized: "Items", bundle: .module) }
     /// What VoiceOver says of the row or card of the item that is open.
     static var rowIsOpen: String { String(localized: "Open", bundle: .module) }
+    /// The name of the accessibility action that opens a row or card.
+    static var openRow: String { String(localized: "Open", bundle: .module) }
     /// The name of the accessibility action that selects a row or card.
     static var selectRow: String { String(localized: "Select", bundle: .module) }
 

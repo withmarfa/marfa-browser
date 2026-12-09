@@ -3,8 +3,9 @@ import SwiftUI
 extension View {
     /// Makes an item's row or card one element for VoiceOver that opens the item, so every list shows items alike.
     ///
-    /// The element is a button whose default action opens the item, with a named action that selects it where the list
-    /// selects. While the item is open, its element says so, since the row's fill is the only other sign.
+    /// The element has a named action that opens the item, and another that selects it where the list selects. Its actions
+    /// are named, so the actions menu says what each does; the default action is not used, which that menu lists with no
+    /// name. While the item is open, its element says so, since the row's fill is the only other sign.
     ///
     /// - Parameters:
     ///   - label: What VoiceOver reads: the item's name and the facts the row or card shows.
@@ -33,8 +34,8 @@ private struct ItemElement: ViewModifier {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(isOpen ? Words.rowIsOpen : "")
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(.default, open)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityAction(named: Words.openRow, open)
         if let select {
             element.accessibilityAction(named: Words.selectRow, select)
         } else {

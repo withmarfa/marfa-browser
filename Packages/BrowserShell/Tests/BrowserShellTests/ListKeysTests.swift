@@ -40,6 +40,8 @@ struct ListKeyActionTests {
     @Test func optionKeepsTheArrowsAsTheyAreAndCommandAndControlLeaveTheKeysToTheMenus() {
         #expect(action(.upArrow, .option) == .move(.by(-1), extending: false))
         #expect(action(.downArrow, .option) == .move(.by(1), extending: false))
+        #expect(action(.downArrow, [.control, .option]) == nil, "VoiceOver's Control-Option-Down is not the list's.")
+        #expect(action(.upArrow, .command) == nil)
         #expect(action(.home, .command) == nil)
         #expect(action(.pageDown, .control) == nil)
         #expect(action("b", .command, characters: "b") == nil)
