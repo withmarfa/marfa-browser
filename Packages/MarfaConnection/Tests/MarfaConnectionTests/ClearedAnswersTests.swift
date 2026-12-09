@@ -68,7 +68,9 @@ struct ClearedAnswersTests {
         let driver = driver(fake)
         let document = MarfaDocuments(copy: fake.copy, keeper: driver).document(for: "a")
         let outcome = try await document.save(DocumentEdit(body: "mine"), readAt: 1)
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+        #expect(
+            outcome
+                == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "mine"), version: 1))
         #expect(try await Self.until(fake) { $0.isEmpty })
         await driver.close()
     }
@@ -168,8 +170,8 @@ struct ClearedAnswersTests {
         let ledger = SettlementLedger()
         ledger.listen()
         ledger.listen()
-        ledger.record(write: "w1", edit: DocumentEdit(body: "a"), readAt: 1, key: "k")
-        ledger.record(write: "w2", edit: DocumentEdit(body: "b"), readAt: 1, key: "k")
+        ledger.record(write: "w1", edit: DocumentEdit(body: "a"), readAt: 1, fields: PartFields(), key: "k")
+        ledger.record(write: "w2", edit: DocumentEdit(body: "b"), readAt: 1, fields: PartFields(), key: "k")
         #expect(ledger.tellQueued("w1") == .told)
         #expect(ledger.stopListening().isEmpty, "another stream still hears the answers")
         #expect(ledger.stopListening() == ["w1"])

@@ -64,7 +64,7 @@ struct DraftLettingGoTests {
         #expect(report.failures.map(\.name) == ["Keys"])
         #expect(report.text == nil, "A draft may hold a secret, which the app never shows again.")
         #expect(unsaved.count == 1)
-        #expect(await unsaved.flushAll().failures.map(\.name) == ["Keys"], "A quit still lists it.")
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == ["Keys"], "A quit still lists it.")
     }
 
     @Test func aDraftWhoseSaveNeverAnswersIsReportedAfterTheTimeLimit() async throws {

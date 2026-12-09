@@ -47,6 +47,11 @@ if [ "$mode" = signed ]; then
   [ "$(read_key SUPublicEDKey)" = "$SPARKLE_ED_PUBLIC_KEY" ] || fail "SUPublicEDKey is not the release's public key."
 fi
 
+# The app draws its icons from its own catalog; a package that brings these resource bundles back adds 13.5 MB nothing reads.
+for bundle in Marfa_MarfaIcons Marfa_MarfaBrandIcons; do
+  [ ! -e "$app/Contents/Resources/$bundle.bundle" ] || fail "The app carries $bundle.bundle, which nothing uses."
+done
+
 # The signature is verified as it stands, never repaired; --deep here only widens the check to the nested code.
 codesign --verify --strict --deep "$app" 2>&1 || fail "The code signature does not verify."
 details=$(codesign -dvv "$app" 2>&1)

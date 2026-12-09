@@ -44,13 +44,13 @@ struct EditorSessionLeavingTests {
         editor.bodyEdited("Arrived late")
 
         #expect(unsaved.count == 1)
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         let file = try #require(scratch.files.first)
         #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(document.saves.isEmpty, "A stopped session sends nothing.")
         #expect(scratch.texts == ["Arrived late"])
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(unsaved.count == 0)
     }
 
@@ -74,7 +74,7 @@ struct EditorSessionLeavingTests {
         #expect(document.current?.title == "Newer title")
         let savesBefore = document.saves.count
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(document.saves.count == savesBefore, "The closed editor sends nothing.")
         #expect(document.current?.title == "Newer title")
@@ -82,7 +82,7 @@ struct EditorSessionLeavingTests {
         let file = try #require(scratch.files.first)
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(scratch.texts == ["First try"])
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(scratch.texts == ["First try"])
     }
 
@@ -114,12 +114,12 @@ struct EditorSessionLeavingTests {
 
         #expect(scratch.texts == ["Typed body", "Typed title"])
         #expect(unsaved.count == 2, "No one has told the person where the text is yet.")
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["Text in “Typed title”", "Title in “Typed title”"])
         for (failure, file) in zip(report.failures, scratch.files) {
             #expect(failure.reason.contains(file.path), "The report says where the text is.")
         }
-        #expect(await unsaved.flushAll().canProceed, "Once told, the person is not held up again.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "Once told, the person is not held up again.")
         #expect(unsaved.count == 0)
         #expect(scratch.texts == ["Typed body", "Typed title"])
     }
@@ -138,12 +138,12 @@ struct EditorSessionLeavingTests {
 
         #expect(scratch.texts == ["Typed body"])
         #expect(unsaved.count == 1)
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         let file = try #require(scratch.files.first)
         #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
         #expect(report.failures.first?.reason.contains(file.path) == true)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(unsaved.count == 0)
         #expect(scratch.texts == ["Typed body"])
     }
@@ -164,7 +164,9 @@ struct EditorSessionLeavingTests {
         await saving.value
         await editor.save()
         let shownFile = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }?.file)
-        #expect(!(await unsaved.flushAll().canProceed), "A notice that only shows acknowledges nothing.")
+        #expect(
+            !(await unsaved.flushAll(reportShown: true).canProceed),
+            "A notice that only shows acknowledges nothing.")
 
         // Typed and left within the pause, so the notice that names the newer file closes with the editor.
         editor.bodyEdited("Mine and more, then gone")
@@ -175,11 +177,11 @@ struct EditorSessionLeavingTests {
         let file = try #require(scratch.files.first)
         #expect(file != shownFile)
         #expect(unsaved.count == 1, "No one has told the person where the newer file is yet.")
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains(file.path) == true)
         #expect(report.failures.first?.reason.contains("saved your earlier text as a copy") == true)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(unsaved.count == 0)
         #expect(scratch.texts == ["Mine and more, then gone"])
     }
@@ -205,12 +207,12 @@ struct EditorSessionLeavingTests {
 
         #expect(scratch.texts == ["Old and mine"])
         #expect(unsaved.count == 1, "No one has told the person where the late text is yet.")
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         let file = try #require(scratch.files.first)
         #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
         #expect(report.failures.first?.reason.contains(file.path) == true)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(unsaved.count == 0)
         #expect(document.current?.body == "Theirs")
     }
@@ -233,10 +235,10 @@ struct EditorSessionLeavingTests {
         #expect(document.current?.body == "Typed text", "The text the session already holds is saved.")
         #expect(page.handOvers == 1, "Leaving asks a page that failed only once.")
         #expect(scratch.files.isEmpty, "Saved text needs no file.")
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(unsaved.count == 0)
     }
 
@@ -254,12 +256,13 @@ struct EditorSessionLeavingTests {
         }
 
         #expect(unsaved.count == 1, "The body is still registered, though its editor is gone.")
-        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan”"])
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == ["Text in “Plan”"])
         #expect(
-            await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan”"], "It asks until the text is in a file.")
+            await unsaved.flushAll(reportShown: true).failures.map(\.name) == ["Text in “Plan”"],
+            "It asks until the text is in a file.")
 
         try FileManager.default.removeItem(at: scratch.directory.appending(path: "a file"))
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["Text in “Plan”"])
         let folder = scratch.directory.appending(path: "a file").appending(path: "Unsaved Text")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
@@ -267,7 +270,7 @@ struct EditorSessionLeavingTests {
         let file = folder.appending(path: try #require(names.first))
         #expect(try String(contentsOf: file, encoding: .utf8) == "Typed body")
         #expect(report.failures.first?.reason.contains(file.path) == true)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(document.current?.body == "Old")
         #expect(unsaved.count == 0)
     }

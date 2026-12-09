@@ -208,21 +208,6 @@ public final class LocalPrograms {
             dontQuit: Words.actionDontQuit.string)
     }
 
-    /// Decides a quit: while work is under way that must finish, `ask` puts ``quitQuestion`` first, then `rest` decides
-    /// the rest of the quit, such as the app's unsaved text.
-    ///
-    /// Once both say quit, the work stops, and this returns only after it has ended, so no program it started
-    /// outlives the app. Don't Quit at either question leaves the work going, and the work goes on while `ask` waits
-    /// for the answer.
-    public func decideQuit(
-        asking ask: @MainActor (InstallQuitQuestion) async -> Bool, then rest: @MainActor () async -> Bool
-    ) async -> Bool {
-        if let question = quitQuestion, !(await ask(question)) { return false }
-        guard await rest() else { return false }
-        await stopWork()
-        return true
-    }
-
     /// Stops the install and every piece of This Mac's work under way, and returns once they and every program they
     /// started have ended.
     public func stopWork() async {

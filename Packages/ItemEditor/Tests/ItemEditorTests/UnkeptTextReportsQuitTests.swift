@@ -30,7 +30,7 @@ struct UnkeptTextReportsQuitTests {
 
         #expect(reports.shown == nil, "The quit's alert asks instead.")
         #expect(reports.current == report, "The report is not read.")
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name) == ["Text in “Plan”"])
     }
 
@@ -46,7 +46,7 @@ struct UnkeptTextReportsQuitTests {
 
         #expect(!unsaved.quitting)
         #expect(reports.shown == report)
-        #expect(!(await unsaved.flushAll().canProceed), "It still asks until the person reads it.")
+        #expect(!(await unsaved.flushAll(reportShown: true).canProceed), "It still asks until the person reads it.")
     }
 
     @Test func quitAnywayReadsEveryWaitingReport() async {

@@ -874,7 +874,7 @@ struct SignOutTests {
         let signingOut = Task { await runner.signOut(connection, flushing: UnsavedText()) }
         #expect(await eventually { ending.calls == 1 })
 
-        let report = await runner.flush(text)
+        let report = await runner.flush(text, reportShown: true)
 
         #expect(report.canProceed)
         #expect(flushes == 1)
@@ -903,7 +903,7 @@ struct SignOutTests {
         #expect(await eventually { prompt.question != nil })
         #expect(runner.isRunning)
 
-        let report = await runner.flush(text)
+        let report = await runner.flush(text, reportShown: true)
 
         #expect(report.canProceed)
         #expect(!runner.isRunning)
@@ -934,7 +934,7 @@ struct SignOutTests {
         }
         var alerts: [FlushReport] = []
         let decision = QuitDecision(
-            text: text, flush: { await runner.flush(text) }, signOutIsRunning: { runner.isRunning },
+            text: text, flush: { await runner.flush(text, reportShown: true) }, signOutIsRunning: { runner.isRunning },
             work: .init(isUnderWay: { false }, askToStop: { true }, stop: {}),
             askQuitAnyway: { report in
                 steps.append("alert")
@@ -964,7 +964,7 @@ struct SignOutTests {
         let signingOut = Task { await runner.signOut(connection, flushing: UnsavedText()) }
         #expect(await eventually { prompt.question != nil })
         prompt.answer(.sendFirst)
-        _ = await runner.flush(UnsavedText())
+        _ = await runner.flush(UnsavedText(), reportShown: true)
         #expect(await signingOut.value == .stayedSignedIn(.chose))
         #expect(prompt.round == 1)
         #expect(prompt.question == nil)
@@ -980,7 +980,7 @@ struct SignOutTests {
             flushes += 1
             return .kept
         }
-        #expect(await runner.flush(text).canProceed)
+        #expect(await runner.flush(text, reportShown: true).canProceed)
         #expect(flushes == 1)
     }
 

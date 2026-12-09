@@ -18,7 +18,6 @@ let package = Package(
             name: "OwnerPages",
             dependencies: [
                 .product(name: "Marfa", package: "marfa-swift"), .product(name: "MarfaAPI", package: "marfa-swift"),
-                .product(name: "MarfaIcons", package: "marfa-swift"),
                 .product(name: "MarfaTypes", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
@@ -36,7 +35,6 @@ let package = Package(
             dependencies: [
                 "OwnerPages", .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "MarfaAPI", package: "marfa-swift"),
-                .product(name: "MarfaIcons", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),
                 .product(name: "MarfaTypes", package: "marfa-swift"),

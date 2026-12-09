@@ -22,7 +22,7 @@ struct UnsavedTextTests {
             asked.names.append("body")
             return .nothingToSave
         }
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.canProceed)
         #expect(Set(asked.names) == ["title", "body"])
     }
@@ -30,7 +30,7 @@ struct UnsavedTextTests {
     @Test func aFieldThatCannotKeepItsTextBlocksTheQuit() async {
         let unsaved = UnsavedText()
         _ = unsaved.register("body") { .failed(reason: "The disk is full.") }
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(!report.canProceed)
         #expect(report.failures == [.init(name: "body", reason: "The disk is full.")])
     }
@@ -41,7 +41,7 @@ struct UnsavedTextTests {
             try? await Task.sleep(for: .seconds(30))
             return .kept
         }
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["stuck"])
     }
 
@@ -54,7 +54,7 @@ struct UnsavedTextTests {
         }
         unsaved.unregister(registration)
         unsaved.unregister(registration)
-        _ = await unsaved.flushAll()
+        _ = await unsaved.flushAll(reportShown: true)
         #expect(asked.names.isEmpty)
         #expect(unsaved.count == 0)
     }
@@ -77,11 +77,11 @@ struct UnsavedTextTests {
             return .kept
         }
 
-        let report = await unsaved.flush([title, body, gone])
+        let report = await unsaved.flush([title, body, gone], reportShown: true)
 
         #expect(Set(asked.names) == ["title", "body"])
         #expect(report.failures == [.init(name: "body", reason: "The disk is full.")])
-        #expect(await unsaved.flush([]).canProceed)
+        #expect(await unsaved.flush([], reportShown: true).canProceed)
     }
 
     @Test func aFieldRenamedSinceItRegisteredIsReportedByItsNewName() async {
@@ -90,7 +90,7 @@ struct UnsavedTextTests {
 
         unsaved.rename(field, to: "Text in “Plan for Monday”")
 
-        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan for Monday”"])
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == ["Text in “Plan for Monday”"])
     }
 
     @Test func goingAheadAnywayTellsEveryFieldStillRegistered() async {
@@ -193,7 +193,7 @@ struct UnsavedTextTests {
             }, reported: { asked.names.append("late") })
         _ = unsaved.register("kept", flush: { .kept }, reported: { asked.names.append("kept") })
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(
             report.failures == [
@@ -204,6 +204,20 @@ struct UnsavedTextTests {
         late.open()
         await answered.wait()
         #expect(asked.names == ["fast"], "The late answer never reached the report the person reads.")
+    }
+
+    @Test func aFlushWhoseReportIsNotShownTellsNoFieldItReachedThePerson() async {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        let body = unsaved.register(
+            "body", flush: { .failed(reason: "Refused.") }, reported: { asked.names.append("body") })
+
+        #expect(await unsaved.flushAll(reportShown: false).failures.map(\.name) == ["body"])
+        #expect(await unsaved.flush([body], reportShown: false).failures.map(\.name) == ["body"])
+        #expect(asked.names.isEmpty, "No one read either report.")
+
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == ["body"])
+        #expect(asked.names == ["body"], "A report the caller shows tells the field, as before.")
     }
 
     @Test func goingAheadLeavesTheQuitUnderWay() {
@@ -260,7 +274,7 @@ struct LettingGoTests {
         #expect(report.failures == [.init(name: "Name", reason: "The Marfa refused it.")])
         #expect(report.text == "Lisbon")
         #expect(report.fields == [field])
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name) == ["Name"], "A later quit still lists it.")
     }
 
@@ -294,14 +308,14 @@ struct LettingGoTests {
         await unsaved.letGo(field).value
         #expect(unsaved.holds(field))
 
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(unsaved.count == 0)
     }
 
     @Test func aFieldStillShownIsNotTakenOffWhenAFlushKeepsItsText() async {
         let unsaved = UnsavedText()
         _ = unsaved.register("Name") { .kept }
-        _ = await unsaved.flushAll()
+        _ = await unsaved.flushAll(reportShown: true)
         #expect(unsaved.count == 1, "Only a field whose view went leaves the list by itself.")
     }
 
@@ -314,6 +328,40 @@ struct LettingGoTests {
         await unsaved.letGo(field).value
 
         #expect(told.reports.isEmpty)
+    }
+
+    @Test func aFieldThatFailsAsItGoesIsToldItsFailureReachedThePersonOnlyWhenTheReportShows() async {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        let field = unsaved.register(
+            "Name", flush: { .failed(reason: "No.") }, reported: { asked.names.append("Name") })
+
+        await unsaved.letGo(field).value
+        #expect(asked.names.isEmpty, "With no one to show a report, none reached the person.")
+
+        let told = told(unsaved)
+        await unsaved.letGo(field).value
+        #expect(told.reports.count == 1)
+        #expect(asked.names == ["Name"])
+    }
+
+    @Test func aFieldThatGoesFromTheListWhileItSavesIsNotToldOfAReportThatNeverShows() async {
+        let unsaved = UnsavedText()
+        let told = told(unsaved)
+        let asked = Asked()
+        let holder = Held()
+        let field = unsaved.register(
+            "Name",
+            flush: {
+                if let field = holder.field { unsaved.unregister(field) }
+                return .failed(reason: "No.")
+            }, reported: { asked.names.append("Name") })
+        holder.field = field
+
+        await unsaved.letGo(field).value
+
+        #expect(told.reports.isEmpty)
+        #expect(asked.names.isEmpty, "No report named the field, so it was not told one did.")
     }
 
     @Test func anObserverHearsGoingAheadAndAQuitStoppingAfterTheFieldsOwn() {
@@ -361,6 +409,12 @@ private final class Gate {
         for continuation in waiting { continuation.resume() }
         waiting = []
     }
+}
+
+/// A field's registration, for its own flush to reach.
+@MainActor
+private final class Held {
+    var field: UnsavedText.Registration?
 }
 
 /// Answers a flush with each outcome in turn, then with the last.

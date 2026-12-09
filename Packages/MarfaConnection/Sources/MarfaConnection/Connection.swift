@@ -246,7 +246,8 @@ public final class Connection {
         // The browser kept the new sign-in, so it is what the Marfa is reached with from now on.
         permissions = OwnerPermissions(credential: credential)
         let server = try Server(url: address, credential: credential)
-        _ = await text.flushAll()
+        // No one reads this report, so it tells no field that the person has heard of its text.
+        _ = await text.flushAll(reportShown: false)
         do {
             try await services.useServer(driver, server)
         } catch {
@@ -281,7 +282,7 @@ public final class Connection {
         isSigningOut = true
         defer { isSigningOut = false }
         guard case .open(let instance, let driver) = state else {
-            let report = await text.flushAll()
+            let report = await text.flushAll(reportShown: true)
             guard report.canProceed else { return .stayedSignedIn(.textNotKept(report)) }
             return await endSignIn(kept: 0, discarded: 0)
         }
@@ -298,7 +299,7 @@ public final class Connection {
             result = try await driver.signOut(
                 store: store, using: nil, removingStore: false,
                 savingTextWith: { @MainActor in
-                    let report = await text.flushAll()
+                    let report = await text.flushAll(reportShown: true)
                     guard report.canProceed else { throw TextNotKept(report: report) }
                     await creates.settle(in: driver.copy)
                 },

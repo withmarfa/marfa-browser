@@ -278,7 +278,7 @@ struct EditorSessionQueueTests {
         editor.attach(page)
         editor.bodyEdited("Typed")
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
 
         #expect(quit.failures.map(\.reason) == ["It did not finish saving in time."])
         await editor.save()
@@ -304,7 +304,7 @@ struct EditorSessionQueueTests {
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
 
         #expect(!quit.failures.isEmpty)
         #expect(quit.failures.allSatisfy { $0.reason == "It did not finish saving in time." })

@@ -792,6 +792,29 @@ struct SigningInTests {
         await connection.close()
     }
 
+    /// Allow More shows no one its flush's report, so a field that failed is not told the person heard of it.
+    @Test func allowingMoreTellsNoFieldThatThePersonReadItsFailure() async throws {
+        let keychain = MemoryKeychain()
+        _ = try keychain.signIn(to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes)
+        let connection = allowingConnection(keychain: keychain, used: Counter())
+        await connection.open()
+        let text = UnsavedText()
+        let flushed = Counter()
+        let told = Counter()
+        _ = text.register(
+            "Note",
+            flush: { @MainActor in
+                flushed.add()
+                return .failed(reason: "The disk is full.")
+            }, reported: { told.add() })
+
+        try await connection.allowMore(flushing: text) { _ in try signInWithEverything(keychain) }
+
+        #expect(flushed.count == 1)
+        #expect(told.count == 0)
+        await connection.close()
+    }
+
     @Test func allowingMoreThatTheBrowserCancelsChangesNothing() async throws {
         let keychain = MemoryKeychain()
         _ = try keychain.signIn(to: Self.loopback, service: Self.service, scopes: OwnerAccess.scopes)

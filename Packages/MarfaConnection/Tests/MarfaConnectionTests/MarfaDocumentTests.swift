@@ -140,7 +140,10 @@ struct MarfaDocumentTests {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         fake.verdict = { _ in .conflicted(siblingId: "copy-1", fields: ["body"]) }
         let outcome = try await documents(fake).document(for: "a").save(DocumentEdit(body: "mine"), readAt: 1)
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+        #expect(
+            outcome
+                == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "mine"), version: 1),
+            "The fake's answer gives no strategy, so the whole edit is held for the copy.")
     }
 
     @Test func aRefusedSaveGivesTheTextBackAndSaysWhy() async throws {
@@ -401,8 +404,11 @@ struct MarfaDocumentTests {
         let write = Self.answered(
             item: "copy-1", verdict: .accepted, version: 1, properties: ["body": .string("typed")])
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "typed"), item: "a", readAt: 3, queuedKey: write.idempotencyKey)
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+            of: write, edit: DocumentEdit(body: "typed"), fields: PartFields(), item: "a", readAt: 3,
+            queuedKey: write.idempotencyKey)
+        #expect(
+            outcome
+                == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "typed"), version: 3))
     }
 
     @Test func aSavedVersionIsTheOneTheWriteItselfMade() async throws {
@@ -417,7 +423,8 @@ struct MarfaDocumentTests {
     @Test func aMergedVersionIsTheOneTheWriteItselfMade() throws {
         let write = Self.answered(item: "a", verdict: .merged(fields: ["body"]), version: 7)
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 5, queuedKey: write.idempotencyKey)
+            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 5,
+            queuedKey: write.idempotencyKey)
         #expect(outcome == .merged(version: 7, fields: ["body"]))
     }
 
@@ -425,7 +432,8 @@ struct MarfaDocumentTests {
         var write = Self.answered(item: "a", verdict: .accepted, version: 9)
         write.answer = nil
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 4, queuedKey: write.idempotencyKey)
+            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 4,
+            queuedKey: write.idempotencyKey)
         #expect(outcome == .saved(version: 4))
     }
 
@@ -445,7 +453,7 @@ struct MarfaDocumentTests {
         let edit = DocumentEdit(body: "typed")
         let write = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
-        ledger.record(write: write.id, edit: edit, readAt: 1, key: write.idempotencyKey)
+        ledger.record(write: write.id, edit: edit, readAt: 1, fields: PartFields(), key: write.idempotencyKey)
         #expect(ledger.tellQueued(write.id) == .told)
 
         fake.verdict = { _ in .dead }
@@ -465,7 +473,7 @@ struct MarfaDocumentTests {
     @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
         let ledger = SettlementLedger()
         let edit = DocumentEdit(body: "typed")
-        ledger.record(write: "w1", edit: edit, readAt: 1, key: "k")
+        ledger.record(write: "w1", edit: edit, readAt: 1, fields: PartFields(), key: "k")
         let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
         ledger.noteAnswered(write)
         #expect(ledger.tellQueued("w1") == .answered(write))
@@ -506,6 +514,62 @@ struct MarfaDocumentTests {
             return
         }
         #expect(unsent.reason.contains("body: Required"))
+    }
+
+    /// A conflicted answer to a save of a title and a body, by an item type that names them `name` and `content`.
+    private static func conflicted(
+        strategy: JSONObject?, version: Int64? = 7
+    ) -> (write: QueuedWrite, edit: DocumentEdit, fields: PartFields) {
+        var item: JSONObject = ["id": .string("a")]
+        if let version { item["version"] = .integer(version) }
+        var answer: JSONObject = ["item": .object(item)]
+        if let strategy {
+            answer["conflict_resolution"] = .object([
+                "fields": .array(strategy.keys.sorted().map(JSONValue.string)), "strategy": .object(strategy),
+                "conflicted_copy_id": .string("copy-1"),
+            ])
+        }
+        var write = answered(
+            item: "a", verdict: .conflicted(siblingId: "copy-1", fields: ["content", "name"]), version: 0,
+            properties: ["name": .string("Mine"), "content": .string("mine")])
+        write.answer = .object(answer)
+        return (write, DocumentEdit(title: "Mine", body: "mine"), PartFields(title: "name", body: "content"))
+    }
+
+    @Test func aCopyAnswerGivesThePartsThatWentToTheCopyByTheTypesFieldNames() throws {
+        let (write, edit, fields) = Self.conflicted(strategy: [
+            "content": .string("keep_both_copies"), "name": .string("last_writer_wins"),
+        ])
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: edit, fields: fields, item: "a", readAt: 3,
+            queuedKey: write.idempotencyKey)
+        #expect(
+            outcome
+                == .keptAsCopy(
+                    copyID: "copy-1", fields: ["content", "name"], copied: DocumentEdit(body: "mine"), version: 7),
+            "The title took the later writer's value on the item, at the version the write made.")
+    }
+
+    @Test func aCopyAnswerThatKeepsBothFieldsGivesTheWholeEdit() throws {
+        let (write, edit, fields) = Self.conflicted(strategy: [
+            "content": .string("keep_both_copies"), "name": .string("keep_both_copies"),
+        ])
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: edit, fields: fields, item: "a", readAt: 3,
+            queuedKey: write.idempotencyKey)
+        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["content", "name"], copied: edit, version: 7))
+    }
+
+    @Test func aCopyAnswerThatDoesNotSayWhereEachFieldWentGivesTheWholeEdit() throws {
+        let noStrategy = Self.conflicted(strategy: nil)
+        let otherNames = Self.conflicted(strategy: ["body": .string("keep_both_copies")])
+        let noVersion = Self.conflicted(strategy: ["content": .string("keep_both_copies")], version: nil)
+        for (write, edit, fields) in [noStrategy, otherNames, noVersion] {
+            let outcome = MarfaDocument.outcome(
+                of: write, edit: edit, fields: fields, item: "a", readAt: 3,
+                queuedKey: write.idempotencyKey)
+            #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["content", "name"], copied: edit, version: 3))
+        }
     }
 
     /// A write as the queue holds it once answered, with the answer's item at `version`.

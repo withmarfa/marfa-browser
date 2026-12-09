@@ -70,7 +70,7 @@ struct SetAsideTests {
         let rig = Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
-        let report = await rig.model.services.unsavedText.flushAll()
+        let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(!report.canProceed)
         #expect(report.failures.first?.name == Words.propertyOfItem("Place", "Trip"))
         #expect(rig.model.setAside.items.count == 1)

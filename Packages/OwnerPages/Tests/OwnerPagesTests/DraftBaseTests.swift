@@ -96,7 +96,7 @@ struct DraftBaseTests {
         #expect(addresses.signInDraft == "https://b.example.com")
         #expect(addresses.addressesDraft == "https://a.example.com\nhttps://b.example.com")
         #expect(!addresses.hasUnsavedDraft)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 
     /// The Marfa's answer to a cleared field leaves the field out, and the page shows that even when the read after fails.
@@ -170,7 +170,7 @@ struct DraftBaseTests {
         await addresses.reload()
         addresses.signInDraft = "https://new.example.com"
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(!report.canProceed)
         #expect(scripted.writes.isEmpty)

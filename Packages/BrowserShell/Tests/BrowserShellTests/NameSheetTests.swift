@@ -50,7 +50,7 @@ struct NameSheetTests {
         #expect(rig.backend.collectionsMade.isEmpty)
         #expect(rig.model.nameSheet == nil)
         #expect(rig.model.services.unsavedText.count == 0)
-        let report = await rig.model.services.unsavedText.flushAll()
+        let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(report.canProceed)
         #expect(rig.backend.collectionsMade.isEmpty)
     }
@@ -81,17 +81,17 @@ struct NameSheetTests {
 
     @Test func aQuitSavesWhatTheSheetHoldsOrStopsWhenItCannot() async {
         let (rig, sheet) = collectionSheet()
-        #expect(await rig.model.services.unsavedText.flushAll().canProceed)
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.collectionsMade.isEmpty)
 
         sheet.text = "Reading"
-        #expect(await rig.model.services.unsavedText.flushAll().canProceed)
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.collectionsMade == ["Reading"])
         #expect(rig.model.nameSheet == nil)
 
         let (failing, other) = collectionSheet(failing: true)
         other.text = "Reading"
-        let report = await failing.model.services.unsavedText.flushAll()
+        let report = await failing.model.services.unsavedText.flushAll(reportShown: true)
         #expect(!report.canProceed)
         #expect(other.text == "Reading")
     }
@@ -101,7 +101,7 @@ struct NameSheetTests {
         let sheet = NameSheetModel(.addWebAddress, unsaved: unsaved, save: { _, _ in nil }, close: {})
         sheet.appear()
         sheet.text = "timeout.com"
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.reason) == [Words.notAWebAddress])
         #expect(sheet.text == "timeout.com")
     }

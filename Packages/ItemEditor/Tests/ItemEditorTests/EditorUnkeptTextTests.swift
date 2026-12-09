@@ -78,7 +78,7 @@ struct EditorUnkeptTextTests {
         let report = try #require(told.reports.first, "The report says where the text went.")
         #expect(report.files == [file])
         #expect(report.failures.first?.reason.contains(file.path) == true)
-        #expect(await unsaved.flushAll().canProceed, "Once told, the next quit does not ask.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "Once told, the next quit does not ask.")
         #expect(scratch.texts == ["Refused text"])
     }
 
@@ -95,7 +95,7 @@ struct EditorUnkeptTextTests {
         await model.session.save()
         let file = try #require(scratch.files.first)
         unsaved.quitStarted()
-        #expect(!(await unsaved.flushAll().canProceed), "The quit's alert lists the text.")
+        #expect(!(await unsaved.flushAll(reportShown: true).canProceed), "The quit's alert lists the text.")
         unsaved.quitStopped()
 
         await model.close()
@@ -115,12 +115,12 @@ struct EditorUnkeptTextTests {
         editor.bodyEdited("Nowhere to keep it")
         await editor.save()
 
-        _ = await unsaved.flushAll()
+        _ = await unsaved.flushAll(reportShown: true)
         unsaved.wentAhead()
         for notice in editor.notices { editor.dismiss(notice) }
 
         #expect(editor.hasTextNotKept)
-        #expect(!(await unsaved.flushAll().canProceed))
+        #expect(!(await unsaved.flushAll(reportShown: true).canProceed))
     }
 
     // MARK: Quitting
@@ -132,7 +132,7 @@ struct EditorUnkeptTextTests {
         let editor = await Self.refused(unsaved, scratch)
         let file = try #require(scratch.files.first)
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name) == ["Text in “Plan”"], "It names the item and the field.")
         let reason = try #require(quit.failures.first?.reason)
         #expect(reason.contains(Self.refusal))
@@ -140,11 +140,11 @@ struct EditorUnkeptTextTests {
 
         // Don't Quit changes nothing.
         #expect(editor.hasTextNotKept)
-        #expect(await unsaved.flushAll().failures.map(\.name) == ["Text in “Plan”"])
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == ["Text in “Plan”"])
 
         unsaved.wentAhead()
         #expect(!editor.hasTextNotKept, "After Quit Anyway, no window asks again.")
-        let afterwards = await unsaved.flushAll()
+        let afterwards = await unsaved.flushAll(reportShown: true)
         #expect(afterwards.canProceed, "The next quit does not ask: \(afterwards.failures)")
     }
 
@@ -153,14 +153,14 @@ struct EditorUnkeptTextTests {
         defer { scratch.remove() }
         let unsaved = UnsavedText()
         let editor = await Self.refused(unsaved, scratch)
-        _ = await unsaved.flushAll()
+        _ = await unsaved.flushAll(reportShown: true)
         unsaved.wentAhead()
         #expect(!editor.hasTextNotKept)
 
         editor.bodyEdited("Refused text, and more")
 
         #expect(editor.hasTextNotKept)
-        #expect(!(await unsaved.flushAll().canProceed))
+        #expect(!(await unsaved.flushAll(reportShown: true).canProceed))
     }
 
     @Test func aRenamedItemIsNamedByItsNewTitle() async throws {
@@ -171,7 +171,7 @@ struct EditorUnkeptTextTests {
 
         editor.title = "Plan for Monday"
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name).contains("Text in “Plan for Monday”"))
     }
 
@@ -188,7 +188,7 @@ struct EditorUnkeptTextTests {
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
 
         await saving.value
         #expect(document.saves.count == 1, "The quit sends nothing the save already sent.")
@@ -212,7 +212,7 @@ struct EditorUnkeptTextTests {
 
         #expect(!first.hasTextNotKept)
         #expect(second.hasTextNotKept)
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.count == 1)
         #expect(quit.failures.first?.reason.contains("Typed in the second window") == false)
         #expect(quit.failures.first?.reason.contains(Self.refusal) == true)
@@ -231,7 +231,7 @@ struct EditorUnkeptTextTests {
         editor.dismiss(notice)
 
         #expect(!editor.hasTextNotKept)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 
     @Test func aNoticeThatOnlyShowsAcknowledgesNothing() async throws {
@@ -242,7 +242,7 @@ struct EditorUnkeptTextTests {
         #expect(!editor.notices.isEmpty)
 
         #expect(editor.hasTextNotKept)
-        #expect(!(await unsaved.flushAll().canProceed))
+        #expect(!(await unsaved.flushAll(reportShown: true).canProceed))
     }
 
     @Test func textFiledWhileTheItemIsOpenIsListedByAQuitUntilItsNoticeIsDismissed() async throws {
@@ -254,13 +254,13 @@ struct EditorUnkeptTextTests {
         editor.keepRefusedText("Typed into a folded section")
         let file = try #require(scratch.files.first)
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name) == ["Text in “Plan”"], "The quit and the window agree.")
         #expect(quit.failures.first?.reason.contains(file.path) == true)
 
         editor.dismiss(try #require(editor.notices.first))
         #expect(!editor.hasTextNotKept)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 
     @Test func textHeldForACopyIsListedByAQuitUntilItsNoticeIsDismissed() async throws {
@@ -281,13 +281,13 @@ struct EditorUnkeptTextTests {
         try #require(editor.holdsTextOfACopy)
         let file = try #require(scratch.files.first)
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.first?.reason.contains(file.path) == true)
         #expect(quit.failures.first?.reason.contains("saved your earlier text as a copy") == true)
 
         editor.dismiss(try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }))
         #expect(!editor.hasTextNotKept)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 
     // MARK: Reports
@@ -330,7 +330,7 @@ struct EditorUnkeptTextTests {
         await editor.stop()
         editor.detach(page)
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         let file = try #require(scratch.files.first)
         #expect(quit.failures.map(\.name) == ["Text in “Groceries”"])
         let reason = try #require(quit.failures.first?.reason)
@@ -349,7 +349,7 @@ struct EditorUnkeptTextTests {
         editor.bodyEdited("Typed")
 
         #expect(!editor.hasTextNotKept, "Whether a close asks never waits for the page.")
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
 
         #expect(quit.failures.map(\.name) == ["Text in “Plan”"])
         #expect(quit.failures.first?.reason == "It did not finish saving in time.")
@@ -371,7 +371,7 @@ struct EditorUnkeptTextTests {
         await editor.save()
         let file = try #require(scratch.files.first)
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.reason) == ["It did not finish saving in time."], "The quit never named the file.")
         // The session's own answer, naming the file, comes after the quit gave up on it. Stopping saves behind that
         // answer's save, so it waits for the answer.
@@ -401,7 +401,8 @@ struct EditorUnkeptTextTests {
         await editor.save()
 
         unsaved.quitStarted()
-        #expect(await unsaved.flushAll().failures.map(\.reason) == ["It did not finish saving in time."])
+        #expect(
+            await unsaved.flushAll(reportShown: true).failures.map(\.reason) == ["It did not finish saving in time."])
         // The answer naming the file lands after the quit gave up on it, before the person goes ahead. A save waits
         // behind that answer's save.
         await page.release()
@@ -432,11 +433,14 @@ struct EditorUnkeptTextTests {
         let file = try #require(scratch.files.first)
 
         unsaved.quitStarted()
-        #expect(await unsaved.flushAll().failures.first?.reason.contains(file.path) == true, "The first quit names it.")
+        #expect(
+            await unsaved.flushAll(reportShown: true).failures.first?.reason.contains(file.path) == true,
+            "The first quit names it.")
         unsaved.quitStopped()
         page.hold()
         unsaved.quitStarted()
-        #expect(await unsaved.flushAll().failures.map(\.reason) == ["It did not finish saving in time."])
+        #expect(
+            await unsaved.flushAll(reportShown: true).failures.map(\.reason) == ["It did not finish saving in time."])
         unsaved.wentAhead()
 
         #expect(editor.hasTextNotKept, "Only the first quit's alert, which the person did not go ahead from, named it.")
@@ -470,7 +474,7 @@ struct EditorUnkeptTextTests {
         #expect(await eventually { scratch.files.isEmpty }, "The file is let go once the text is saved.")
         #expect(editor.notices.isEmpty, "No notice still says the item was deleted.")
         #expect(!editor.hasTextNotKept)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 }
 
