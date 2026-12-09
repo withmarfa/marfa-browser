@@ -133,6 +133,7 @@ struct ShortcutField: View {
                 }
             }
             .lineLimit(1)
+            .controlFont()
             .frame(maxWidth: .infinity)
             .padding(.horizontal, keys != nil && !isRecording ? 18 : 0)
         }

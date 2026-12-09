@@ -36,7 +36,7 @@ struct SearchPane: View {
                         if let count = recentlyOpened.count {
                             SettingsValue(Words.itemCount(count))
                         }
-                        Button(Words.clear) { recentlyOpened.clear() }
+                        SettingsButton(Words.clear) { recentlyOpened.clear() }
                             .disabled(!recentlyOpened.canClear)
                     }
                 }

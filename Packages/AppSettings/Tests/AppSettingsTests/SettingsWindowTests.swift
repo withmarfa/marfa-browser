@@ -84,6 +84,18 @@ private final class FakeUpdates: UpdateControl {
 
 @MainActor
 struct SettingsWindowTests {
+    @Test func aWindowTooBigForItsScreenIsMovedOntoIt() {
+        let screen = CGRect(x: 0, y: 25, width: 1440, height: 875)
+        let low = CGRect(x: 570, y: 100, width: 1000, height: 600)
+        #expect(WindowPlacement.moved(low, inside: screen) == CGRect(x: 440, y: 100, width: 1000, height: 600))
+        let off = CGRect(x: 570, y: -400, width: 780, height: 700)
+        #expect(WindowPlacement.moved(off, inside: screen).minY == 25)
+        let tall = CGRect(x: 0, y: 0, width: 780, height: 999)
+        #expect(WindowPlacement.moved(tall, inside: screen).maxY == screen.maxY, "The title bar stays in view.")
+        let inside = CGRect(x: 100, y: 100, width: 780, height: 700)
+        #expect(WindowPlacement.moved(inside, inside: screen) == inside)
+    }
+
     @Test func theWindowIsOneSizeInAllWithNoTitleBarOfItsOwn() throws {
         let rig = SettingsWindowRig(pane: .general)
         defer { rig.remove() }
@@ -95,16 +107,19 @@ struct SettingsWindowTests {
         #expect(rig.window.title == "General", "The window is still named for its pane.")
     }
 
-    @Test func theTitleStaysHiddenWhenTheWindowChangesWhetherItIsKey() throws {
+    @Test func theTitleIsSetAgainWheneverTheSystemChangesIt() throws {
         let rig = SettingsWindowRig(pane: .appearance, textSize: 24)
         defer { rig.remove() }
 
-        for name in [NSWindow.didResignKeyNotification, NSWindow.didBecomeKeyNotification] {
+        for name in [
+            NSWindow.didResignKeyNotification, NSWindow.didBecomeKeyNotification, NSWindow.didUpdateNotification,
+        ] {
             rig.window.titleVisibility = .visible
+            rig.window.title = "Marfa Browser Settings"
             NotificationCenter.default.post(name: name, object: rig.window)
             #expect(rig.window.titleVisibility == .hidden)
+            #expect(rig.window.title == "Appearance")
         }
-        #expect(rig.window.title == "Appearance")
     }
 
     @Test func theWindowAndItsListGrowWithTheTextSize() throws {

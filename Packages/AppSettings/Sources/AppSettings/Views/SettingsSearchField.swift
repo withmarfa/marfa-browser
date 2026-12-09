@@ -1,4 +1,5 @@
 import AppKit
+import BrowserDesign
 import SwiftUI
 
 /// The system's search field, for a page of a settings window.
@@ -9,6 +10,7 @@ import SwiftUI
 struct SettingsSearchField: NSViewRepresentable {
     @Binding var text: String
     let prompt: String
+    @Environment(\.interfaceTextSize) private var textSize
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
@@ -16,6 +18,7 @@ struct SettingsSearchField: NSViewRepresentable {
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        size(field)
         return field
     }
 
@@ -23,6 +26,17 @@ struct SettingsSearchField: NSViewRepresentable {
         context.coordinator.text = $text
         if field.stringValue != text { field.stringValue = text }
         if field.placeholderString != prompt { field.placeholderString = prompt }
+        size(field)
+    }
+
+    /// The field's words and control size follow the interface's text size; at the base size the system's stay.
+    private func size(_ field: NSSearchField) {
+        guard textSize != TextStyle.baseSize else { return }
+        let controlSize = NSControl.ControlSize(textSize: textSize)
+        guard field.controlSize != controlSize else { return }
+        field.controlSize = controlSize
+        field.font = .systemFont(ofSize: TextScale.points(TextStyle.baseSize, textSize: textSize))
+        field.invalidateIntrinsicContentSize()
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
@@ -49,6 +63,19 @@ struct SettingsSearchField: NSViewRepresentable {
             control.stringValue = ""
             text.wrappedValue = ""
             return true
+        }
+    }
+}
+
+extension NSControl.ControlSize {
+    /// The control size ``SwiftUI/ControlSize/init(textSize:)`` gives, for an AppKit control.
+    fileprivate init(textSize: CGFloat) {
+        switch ControlSize(textSize: textSize) {
+        case .mini: self = .mini
+        case .small: self = .small
+        case .large: self = .large
+        case .extraLarge: self = .extraLarge
+        default: self = .regular
         }
     }
 }

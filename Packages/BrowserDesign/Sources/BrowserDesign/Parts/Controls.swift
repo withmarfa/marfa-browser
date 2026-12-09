@@ -132,7 +132,7 @@ public struct IconMenu<Content: View>: View {
             .labelStyle(.iconOnly)
         }
         .menuStyle(.button)
-        .modifier(IconMenuStyle())
+        .modifier(IconMenuStyle(name: name))
         .buttonBorderShape(.circle)
         .menuIndicator(.hidden)
         .tint(DesignColor.textSecondary)
@@ -146,14 +146,22 @@ public struct IconMenu<Content: View>: View {
 /// The button style of an icon menu: the system's borderless one, which draws the icon at the system's own size, and,
 /// at any other text size, one that draws the icon at the size the label gives it, with the borderless style's circle
 /// under the pointer and while pressed.
+///
+/// The drawn style leaves the system's button out, and with it the element assistive apps find, so the menu is
+/// given its name and its role as a button here.
 private struct IconMenuStyle: ViewModifier {
+    let name: Words
     @Environment(\.interfaceTextSize) private var textSize
 
     @ViewBuilder func body(content: Content) -> some View {
         if textSize == TextStyle.baseSize {
             content.buttonStyle(.borderless)
         } else {
-            content.buttonStyle(DrawnIconMenuStyle())
+            content
+                .buttonStyle(DrawnIconMenuStyle())
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(name))
+                .accessibilityAddTraits(.isButton)
         }
     }
 }

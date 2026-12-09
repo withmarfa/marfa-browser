@@ -167,6 +167,30 @@ struct SettingsValue: View {
     }
 }
 
+/// A button in a row or in a pane's foot: the system's bordered button, with its words at the interface's text size.
+struct SettingsButton: View {
+    let title: String
+    var role: ButtonRole?
+    var isProminent = false
+    let action: @MainActor () -> Void
+
+    init(_ title: String, role: ButtonRole? = nil, isProminent: Bool = false, action: @escaping @MainActor () -> Void) {
+        self.title = title
+        self.role = role
+        self.isProminent = isProminent
+        self.action = action
+    }
+
+    var body: some View {
+        if isProminent {
+            Button(role: role, action: action) { Text(title).controlFont() }
+                .buttonStyle(.borderedProminent)
+        } else {
+            Button(role: role, action: action) { Text(title).controlFont() }
+        }
+    }
+}
+
 /// A row with a switch.
 struct SettingsToggleRow: View {
     let title: String

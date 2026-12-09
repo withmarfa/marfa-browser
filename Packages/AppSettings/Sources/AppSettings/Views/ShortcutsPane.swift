@@ -26,7 +26,7 @@ struct ShortcutsPane: View {
             SettingsSearchField(text: $query, prompt: DesignWords.search.string)
                 .scaledFrame(width: ControlWidth.choice)
         } foot: {
-            Button(Words.restoreDefaults) { confirmsRestore = true }
+            SettingsButton(Words.restoreDefaults) { confirmsRestore = true }
                 .disabled(!store.hasChanges)
         } content: {
             if actions.isEmpty && sections.isEmpty {
