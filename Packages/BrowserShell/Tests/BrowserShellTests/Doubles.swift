@@ -388,8 +388,12 @@ final class FakeBackend: ShellBackend {
         return view
     }
 
+    /// A gate deleting a view waits at before it answers, for a test of a request made while one is out.
+    var deleteViewGate: AsyncStream<Void>?
+
     func deleteView(_ id: String) async throws {
         try await refuse()
+        if let deleteViewGate { for await _ in deleteViewGate { break } }
         deletedViews.append(id)
         viewList.removeAll { $0.id == id }
     }

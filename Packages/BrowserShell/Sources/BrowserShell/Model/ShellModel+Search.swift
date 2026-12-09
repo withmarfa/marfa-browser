@@ -339,7 +339,7 @@ extension ShellModel {
         case .favourite:
             let isOn = !marfa.isFavourite(item.id)
             Task { await setFavourite(isOn, of: item.id) }
-        case .moveToBin: requestMoveToBin([item.id])
+        case .moveToBin: deletes.requestMoveToBin([item.id])
         }
     }
 

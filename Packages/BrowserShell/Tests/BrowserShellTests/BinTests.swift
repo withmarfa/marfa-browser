@@ -35,8 +35,8 @@ struct BinTests {
         bin.versions = ["x": 4, "y": 9]
         #expect(rig.model.isEnabled(.emptyBin))
 
-        rig.model.requestEmptyBin()
-        let asked = try #require(rig.model.confirmation)
+        rig.model.deletes.requestEmptyBin()
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .emptyBin)
         #expect(asked.ids == ["x", "y"])
         #expect(asked.purge?.items == [.init(id: "x", version: 4), .init(id: "y", version: 9)])
@@ -46,7 +46,7 @@ struct BinTests {
 
         // Another device bins an item while the question is open, and the list reads it.
         bin.rows.insert(far("late"), at: 0)
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.purged.count == 1)
         let purged = try #require(rig.backend.purged.first)
         #expect(purged.items == [.init(id: "x", version: 4), .init(id: "y", version: 9)])
@@ -57,28 +57,28 @@ struct BinTests {
     @Test func aBinThatIsEmptyOnceReadAgainSaysSo() async throws {
         let (rig, bin) = try onBin([far("x"), far("y")])
         bin.onRefresh = { $0.rows = [] }
-        rig.model.requestEmptyBin()
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        rig.model.deletes.requestEmptyBin()
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
         #expect(rig.model.notice?.text == Words.binEmptied)
     }
 
     @Test func aSecondEmptyWhileTheQuestionIsUpAsksNothingNew() throws {
         let (rig, _) = try onBin([far("x")])
-        rig.model.requestEmptyBin()
-        let asked = try #require(rig.model.confirmation)
-        rig.model.requestEmptyBin()
-        #expect(rig.model.confirmation?.id == asked.id)
+        rig.model.deletes.requestEmptyBin()
+        let asked = try #require(rig.model.deletes.confirmation)
+        rig.model.deletes.requestEmptyBin()
+        #expect(rig.model.deletes.confirmation?.id == asked.id)
     }
 
     @Test func deleteTwiceWhileADeleteForGoodRunsAsksOnceAndSendsOnePurge() async throws {
         let (rig, _) = try onBin([far("x"), far("y")])
         rig.model.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
-        try await reach { rig.model.confirmation != nil }
-        let asked = try #require(rig.model.confirmation)
+        try await reach { rig.model.deletes.confirmation != nil }
+        let asked = try #require(rig.model.deletes.confirmation)
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.purgeGate = gate
-        let purging = Task { await rig.model.confirm(asked) }
+        let purging = Task { await rig.model.deletes.confirm(asked) }
         try await reach { !rig.backend.purged.isEmpty }
 
         rig.model.perform(.moveToBin)
@@ -88,15 +88,15 @@ struct BinTests {
 
         #expect(rig.backend.purgePlanned.count == 1)
         #expect(rig.backend.purged.count == 1)
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
     }
 
     @Test func aBinTheListHasNotReadToTheEndSaysTheRestStays() async throws {
         let (rig, bin) = try onBin([far("x"), far("y"), far("z")])
         bin.hasMore = true
 
-        rig.model.requestEmptyBin()
-        let asked = try #require(rig.model.confirmation)
+        rig.model.deletes.requestEmptyBin()
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.binHasMore)
         #expect(asked.purge?.items.map(\.id) == ["x", "y", "z"])
         #expect(Words.confirmTitle(asked) == "Delete the 3 items shown permanently?")
@@ -106,15 +106,15 @@ struct BinTests {
                 == "The 3 items shown are deleted permanently. Items the list hasn’t shown yet stay in the Bin. "
                 + "You can’t undo this.")
 
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.purged.first?.items.map(\.id) == ["x", "y", "z"])
         #expect(rig.model.notice?.text == Words.purged(count: 3))
     }
 
     @Test func oneItemInTheBinIsCountedAsOne() throws {
         let (rig, _) = try onBin([far("x")])
-        rig.model.requestEmptyBin()
-        let asked = try #require(rig.model.confirmation)
+        rig.model.deletes.requestEmptyBin()
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(
             Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "The item in the Bin is deleted permanently. You can’t undo this.")
@@ -125,8 +125,8 @@ struct BinTests {
     @Test func anItemTheEmptyFindsChangedIsReportedAndTheRestGo() async throws {
         let (rig, _) = try onBin([far("x"), far("y")])
         rig.backend.failing = ["y"]
-        rig.model.requestEmptyBin()
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        rig.model.deletes.requestEmptyBin()
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("1 of 2") == true)
     }
@@ -134,8 +134,8 @@ struct BinTests {
     @Test func anEmptyBinCannotBeEmptiedAndAsksNothing() throws {
         let (rig, _) = try onBin([])
         #expect(!rig.model.isEnabled(.emptyBin))
-        rig.model.requestEmptyBin()
-        #expect(rig.model.confirmation == nil)
+        rig.model.deletes.requestEmptyBin()
+        #expect(rig.model.deletes.confirmation == nil)
     }
 
     @Test func emptyingTheBinNeedsTheServer() throws {
@@ -147,19 +147,19 @@ struct BinTests {
 
     @Test func deletingForGoodAnItemTheListDoesNotShowAsksTheServerNothing() async throws {
         let (rig, _) = try onBin([far("x")])
-        await rig.model.preparePurge(["gone"])
+        await rig.model.deletes.preparePurge(["gone"])
         #expect(rig.backend.purgePlanned.isEmpty)
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice?.text == Words.notShownInBin)
     }
 
     @Test func deletingForGoodSendsTheVersionShown() async throws {
         let (rig, bin) = try onBin([far("x"), far("y")])
         bin.versions = ["y": 6]
-        await rig.model.preparePurge(["y"])
+        await rig.model.deletes.preparePurge(["y"])
         #expect(rig.backend.purgePlanned == [[.init(id: "y", version: 6)]])
-        let asked = try #require(rig.model.confirmation)
-        await rig.model.confirm(asked)
+        let asked = try #require(rig.model.deletes.confirmation)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.purged.first?.items == [.init(id: "y", version: 6)])
     }
 
@@ -168,8 +168,8 @@ struct BinTests {
         rig.model.open("x")
         try #require(rig.hub.openItemID == "x")
 
-        await rig.model.preparePurge(["x"])
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        await rig.model.deletes.preparePurge(["x"])
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
 
         #expect(rig.backend.purged.first?.items.map(\.id) == ["x"])
         #expect(rig.hub.openItemID == nil)
@@ -180,8 +180,8 @@ struct BinTests {
         let (rig, _) = try onBin([far("x"), far("y")])
         rig.model.open("x")
 
-        await rig.model.preparePurge(["y"])
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        await rig.model.deletes.preparePurge(["y"])
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
 
         #expect(rig.hub.openItemID == "x")
     }
@@ -191,8 +191,8 @@ struct BinTests {
         rig.backend.failing = ["x"]
         rig.model.open("x")
 
-        await rig.model.preparePurge(["x"])
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        await rig.model.deletes.preparePurge(["x"])
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
 
         #expect(rig.hub.openItemID == "x")
         #expect(rig.model.notice?.kind == .problem)
@@ -202,21 +202,21 @@ struct BinTests {
         let (rig, _) = try onBin([far("x"), far("y")])
         rig.model.open("y")
 
-        rig.model.requestEmptyBin()
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        rig.model.deletes.requestEmptyBin()
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
 
         #expect(rig.hub.openItemID == nil)
     }
 
     @Test func theQuestionNamesTheOneItemItDeletesForGood() async throws {
         let (rig, _) = try onBin([far("x"), far("y")])
-        await rig.model.preparePurge(["y"])
-        let one = try #require(rig.model.confirmation)
+        await rig.model.deletes.preparePurge(["y"])
+        let one = try #require(rig.model.deletes.confirmation)
         #expect(Words.confirmTitle(one) == "Delete “Item y” permanently?")
 
-        rig.model.confirmation = nil
-        await rig.model.preparePurge(["x", "y"])
-        #expect(Words.confirmTitle(rig.model.confirmation) == "Delete 2 items permanently?")
+        rig.model.deletes.confirmation = nil
+        await rig.model.deletes.preparePurge(["x", "y"])
+        #expect(Words.confirmTitle(rig.model.deletes.confirmation) == "Delete 2 items permanently?")
     }
 
     @Test func anItemOnlyTheMarfasBinHoldsOpensInTheBinAndCanBeRestored() async throws {

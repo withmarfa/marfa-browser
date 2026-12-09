@@ -84,7 +84,7 @@ extension ShellModel {
         case .moveToBin: requestDelete(targets)
         case .restore: applyToTargets(.restore)
         case .toggleInfo: infoPanelShown.toggle()
-        case .emptyBin: requestEmptyBin()
+        case .emptyBin: deletes.requestEmptyBin()
         case .closeItem: closeItem()
         case .saveAsView: nameSheet = .saveAsView
         case .deleteView: requestDeleteView()

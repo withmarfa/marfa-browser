@@ -1222,6 +1222,17 @@
         }
       }
     },
+    "The window closed before its text could be saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The window closed before its text could be saved."
+          }
+        }
+      }
+    },
     "%@ also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {

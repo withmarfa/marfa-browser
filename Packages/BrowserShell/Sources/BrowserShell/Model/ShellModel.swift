@@ -27,9 +27,9 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// What one browser window shows and does.
 ///
 /// It turns the place and the open item of ``NavigationHub`` into the listings the views draw, keeps the selection by
-/// item ID, runs the commands, and holds the sheets, the deletes and the notices. What every window of the Marfa shares
-/// (the catalog, the counts, the favourites, the recent items and the held changes) is the ``MarfaModel`` it is made
-/// from. It holds no row: the views read them from the listing as they appear.
+/// item ID, runs the commands, and holds the sheets and the notices. Its deletes run in its ``DeleteFlow``. What every
+/// window of the Marfa shares (the catalog, the counts, the favourites, the recent items and the held changes) is the
+/// ``MarfaModel`` it is made from. It holds no row: the views read them from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
@@ -168,26 +168,10 @@ public final class ShellModel {
     var isChoosingFiles = false
     /// The name or Change Type sheet that shows, which a dismissal the person chooses cancels.
     @ObservationIgnored let shownSheet = ShownSheet()
-    var confirmation: Confirmation?
-    /// The question a long delete holds back until its progress sheet has gone, because a dialog presented while a sheet
-    /// is dismissing can be dropped.
-    @ObservationIgnored private var heldConfirmation: Confirmation?
-    /// Whether the progress sheet is on screen, as the sheet reports it.
-    @ObservationIgnored private var progressSheetShown = false
+    /// The window's deletes, with their question and progress.
+    let deletes: DeleteFlow
     /// What the model reads the time from, which a test replaces.
     @ObservationIgnored var now: () -> Date = Date.init
-    /// How long a question stands in the way of another delete request.
-    ///
-    /// After that the model takes it for one that never reached the screen. A question on screen takes the window's
-    /// keys, so a request that comes later was not made while the question was showing; one that comes at once is a key
-    /// held down.
-    static let questionGrace: TimeInterval = 1
-    /// Whether a delete is being read, asked about or made, so a second request does nothing.
-    @ObservationIgnored var isDeleting = false
-    /// How far a long delete has got, while one shows its progress.
-    var deleteProgress: DeleteProgress?
-    /// Stops the delete being read or made, for Cancel.
-    @ObservationIgnored var stopDelete: (() -> Void)?
     private(set) var notice: ShellNotice?
     var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -198,48 +182,11 @@ public final class ShellModel {
     let defaults: UserDefaults
     let instanceID: String
 
-    /// How far a delete that takes more than one request to the server has got.
-    struct DeleteProgress: Equatable {
-        enum Stage: Equatable {
-            case reading
-            case deleting
-        }
-
-        var stage: Stage
-        /// How many of the items the delete names it has dealt with.
-        var done: Int
-        var total: Int
-    }
-
-    /// A thing the person must confirm before it happens.
-    struct Confirmation: Identifiable, Equatable {
-        enum Kind: Equatable {
-            case moveToBin
-            case purge
-            case emptyBin
-            case deleteView
-            case deleteCollection
-        }
-
-        let id = UUID()
-        /// When the question was put to the person.
-        var askedAt = Date()
-        var kind: Kind
-        var ids: [String]
-        /// What a delete takes to the Bin, or `nil` where the server could not be asked.
-        var preview: DeletePreview?
-        /// What a delete for good names, at the versions the person is shown.
-        var purge: PurgePlan?
-        /// Whether the Bin holds more than the list had read when the question was asked, which an empty of the Bin
-        /// leaves where it is.
-        var binHasMore = false
-        /// The name of the view or collection a delete names.
-        var name = ""
-    }
-
     /// - Parameter marfa: What the Marfa's windows share, which this window reads its catalog, counts, favourites and
     ///   recent items from.
     public init(marfa: MarfaModel) {
+        let reference = ModelReference()
+        deletes = DeleteFlow(backend: marfa.backend, window: Self.deleteWindow(reference))
         self.marfa = marfa
         services = marfa.services
         backend = marfa.backend
@@ -255,6 +202,7 @@ public final class ShellModel {
             marfa.defaults.string(forKey: Self.displayKey(marfa.instanceID)).flatMap(ListDisplay.init(rawValue:))
             ?? .list
         layout = ListLayout.read(marfa.instanceID, from: marfa.defaults)
+        reference.model = self
     }
 
     static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
@@ -674,7 +622,7 @@ public final class ShellModel {
     /// gives why it may not go, having said so, or `nil` when it may.
     ///
     /// When some text cannot be kept, nothing goes and the window stays open with it.
-    private func unsavedBeforeBinning(_ ids: [String]) async -> String? {
+    func unsavedBeforeBinning(_ ids: [String]) async -> String? {
         guard let windowItem, ids.contains(windowItem.id) else { return nil }
         guard let failure = await services.unsavedText.flushAll(reportShown: false).failures.first else { return nil }
         showProblem(Words.notBinnedBecauseUnsaved(failure.reason))
@@ -710,327 +658,22 @@ public final class ShellModel {
         if closesWindow { windowItem?.close() }
     }
 
-    /// Starts a delete: for good from the Bin, which always asks first, and to the Bin from anywhere else.
-    ///
-    /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
-    func requestDelete(_ ids: [String]) {
-        startDelete(ids, permanently: windowItem == nil && place == .bin)
-    }
-
-    /// Starts a move to the Bin, wherever the window is: for Move to Bin on an item chosen outside the Bin's list, such
-    /// as one found in the palette or open on its page, which is never in the Bin.
-    func requestMoveToBin(_ ids: [String]) {
-        startDelete(ids, permanently: false)
-    }
-
-    /// Starts a delete for good of items in the Bin: the Bin's list shows them, or this window's open item is one.
-    func requestPurge(_ ids: [String]) {
-        startDelete(ids, permanently: true)
-    }
-
-    private func startDelete(_ ids: [String], permanently: Bool) {
-        guard !ids.isEmpty, !isDeleting, !isAsking else { return }
-        heldConfirmation = nil
-        confirmation = nil
-        isDeleting = true
-        if permanently {
-            Task { await preparePurge(ids) }
-        } else {
-            let task = Task { await prepareDelete(ids) }
-            stopDelete = { task.cancel() }
-        }
-    }
-
-    /// Whether a question is up that this request must not replace: one asked less than ``questionGrace`` ago.
-    ///
-    /// An older one never reached the screen or was lost on the way, and must not stop every delete after it.
-    var isAsking: Bool {
-        guard let confirmation else { return false }
-        return now().timeIntervalSince(confirmation.askedAt) < Self.questionGrace
-    }
-
-    /// Puts `question` to the person, once the progress sheet is gone when one is on screen.
-    func ask(_ question: Confirmation) {
-        var question = question
-        question.askedAt = now()
-        if progressSheetShown {
-            heldConfirmation = question
-            deleteProgress = nil
-        } else {
-            deleteProgress = nil
-            confirmation = question
-        }
-    }
-
-    /// The progress sheet came on screen.
-    func progressSheetAppeared() {
-        progressSheetShown = true
-    }
-
-    /// The progress sheet has gone: the question it held back goes up now.
-    func progressSheetDismissed() {
-        progressSheetShown = false
-        guard var question = heldConfirmation else { return }
-        heldConfirmation = nil
-        question.askedAt = now()
-        confirmation = question
-    }
-
-    /// Stops the delete being read or made, leaving in the Bin what it already moved there.
-    func cancelDelete() {
-        stopDelete?()
-    }
-
-    /// Makes the delete `preview` names as the one Cancel stops, and gives what became of it.
-    @discardableResult
-    func deleteStoppably(_ preview: DeletePreview) async -> BatchResult {
-        let task = Task { await delete(preview) }
-        stopDelete = { task.cancel() }
-        return await task.value
-    }
-
-    /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named or
-    /// needs more than one request to the server.
-    ///
-    /// A short delete that takes nothing else goes ahead, because Undo and the Bin bring it back. Where the Marfa cannot
-    /// be reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
-    /// other reason, the person is told why, and nothing is deleted.
-    func prepareDelete(_ ids: [String]) async {
-        isDeleting = true
-        defer {
-            isDeleting = false
-            deleteProgress = nil
-        }
-        let preview: DeletePreview
-        switch await readDelete(of: ids) {
-        case .read(let read): preview = read
-        case .unreachable:
-            ask(Confirmation(kind: .moveToBin, ids: ids))
-            return
-        case .stopped: return
-        }
-        if preview.othersCount > 0 || preview.plans.count > 1 {
-            ask(Confirmation(kind: .moveToBin, ids: ids, preview: preview))
-        } else {
-            deleteProgress = nil
-            await delete(preview)
-        }
-    }
-
-    /// What reading a delete's preview came to.
-    enum DeleteReading {
-        case read(DeletePreview)
-        /// The Marfa cannot be reached, so what goes cannot be shown.
-        case unreachable
-        /// The read was stopped, or the server refused it and the person is told why.
-        case stopped
-    }
-
-    /// Asks the server what a delete of `ids` takes to the Bin, every item at every depth.
-    func readDelete(of ids: [String]) async -> DeleteReading {
-        guard marfa.link.canAskServer else { return .unreachable }
-        do {
-            let preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
-            try Task.checkCancellation()
-            return .read(preview)
-        } catch is CancellationError {
-            return .stopped
-        } catch let error where Self.isUnreachable(error) {
-            return .unreachable
-        } catch {
-            showProblem(Words.couldNotReadDelete(Words.reason(error)))
-            return .stopped
-        }
-    }
-
-    /// Shows how far a delete has got, once it is clear it takes more than one request.
-    private func showProgress(_ stage: DeleteProgress.Stage, done: Int, of total: Int) {
-        guard done < total || deleteProgress != nil else { return }
-        deleteProgress = DeleteProgress(stage: stage, done: done, total: total)
-    }
-
-    /// Checks the items at the versions the Bin's list shows them against the server, and asks the person first.
-    ///
-    /// The delete for good goes at those versions, so an item that changed after it was shown is refused. An item the
-    /// list does not show is not in the Bin as far as the person knows, and is refused before the server is asked.
-    func preparePurge(_ ids: [String]) async {
-        isDeleting = true
-        defer { isDeleting = false }
-        let shown = shownInBin(ids)
-        let unshown = ids.filter { id in !shown.contains { $0.id == id } }
-        let checked = shown.isEmpty ? PurgePlan(items: []) : await backend.purgePlan(of: shown)
-        let plan = PurgePlan(
-            items: checked.items, refused: checked.refused + unshown.map { .init(id: $0, reason: Words.notShownInBin) })
-        guard !plan.items.isEmpty else {
-            reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
-            return
-        }
-        let only = plan.items.count == 1 ? plan.items.first : nil
-        let name = only.flatMap { shownBinnedRow(of: $0.id) }.map(RowText.name)
-        ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan, name: name ?? ""))
-    }
-
-    /// Each of `ids` that the Bin's list shows, or that is the open item and in the Bin, at the version shown, in the
-    /// order of `ids`.
-    ///
-    /// It reads only the rows the list has read, and the open item's row in the copy.
-    func shownInBin(_ ids: [String]) -> [PurgePlan.Item] {
-        let wanted = Set(ids)
-        var shown = Dictionary(
-            binShown().filter { wanted.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        if let open = openBinnedItem(), wanted.contains(open.id), shown[open.id] == nil { shown[open.id] = open }
-        return ids.compactMap { shown[$0] }
-    }
-
-    /// The item this window has open, when its page says it is in the Bin and the copy holds it, at its version.
-    private func openBinnedItem() -> PurgePlan.Item? {
-        guard let shown = windowItem?.watcher ?? watcher, case .inBin = shown.status,
-            let version = shown.heldVersion
-        else { return nil }
-        return PurgePlan.Item(id: shown.itemID, version: version)
-    }
-
-    /// The row of `id` as the Bin's list shows it, or as this window's open item stands in the Bin.
-    private func shownBinnedRow(of id: String) -> ItemRow? {
-        if let row = binRow(of: id) { return row }
-        guard let shown = windowItem?.watcher ?? watcher, shown.itemID == id, case .inBin(let row) = shown.status
-        else { return nil }
-        return row
-    }
-
-    /// Every item the Bin's list shows, each once, at the version it shows, in the list's order.
-    ///
-    /// An empty of the Bin names exactly these, so an item that reached the Bin after the list was read stays there.
-    func binShown() -> [PurgePlan.Item] {
-        guard place == .bin, listingReadsBin, let listing else { return [] }
-        var seen: Set<String> = []
-        return (0..<listing.count).compactMap { index in
-            guard let id = listing.id(at: index), let version = listing.version(at: index),
-                seen.insert(id).inserted
-            else { return nil }
-            return PurgePlan.Item(id: id, version: version)
-        }
+    /// The Bin's listing while the window shows the Bin read from the Marfa, else `nil`.
+    var binListing: (any ItemListing)? {
+        place == .bin && listingReadsBin ? listing : nil
     }
 
     /// The row the Bin's list shows for `id`, for an item the copy does not hold, or `nil` where it shows none.
     func binRow(of id: String) -> ItemRow? {
-        guard place == .bin, listingReadsBin, let listing else { return nil }
-        guard let index = (0..<listing.count).first(where: { listing.id(at: $0) == id }) else { return nil }
-        return listing.row(at: index)
-    }
-
-    private func reportPurge(_ result: BatchResult, on ids: [String]) {
-        let failed = Set(result.failures.map(\.id))
-        let deleted = ids.filter { !failed.contains($0) }
-        selection.remove(deleted)
-        closeOpenItem(ifAmong: deleted)
-        if let windowItem, deleted.contains(windowItem.id) {
-            windowItem.close()
-            return
-        }
-        if let first = result.failures.first {
-            showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
-        } else {
-            showNotice(Words.purged(count: ids.count))
-        }
+        binListing?.readRow(of: id)
     }
 
     /// Closes the open item when it is among `ids`, which this window deleted for good, so its page never says the
     /// item was deleted somewhere else.
-    private func closeOpenItem(ifAmong ids: [String]) {
+    func closeOpenItem(ifAmong ids: [String]) {
         guard windowItem == nil, let open = navigation.openItemID, ids.contains(open) else { return }
         navigation.show(item: nil)
         sync()
-    }
-
-    /// Whether a failure means the Marfa could not be reached, rather than that it refused.
-    static func isUnreachable(_ error: any Error) -> Bool {
-        guard let error = error as? MarfaError else { return false }
-        if case .noServer = error { return true }
-        return error.isOffline
-    }
-
-    /// Moves to the Bin what `preview` names, says what became of it, and gives that.
-    @discardableResult
-    func delete(_ preview: DeletePreview) async -> BatchResult {
-        defer { deleteProgress = nil }
-        if let unsaved = await unsavedBeforeBinning(preview.named) {
-            return BatchResult(failures: preview.named.map { BatchResult.Failure(id: $0, reason: unsaved) })
-        }
-        let result =
-            preview.named.isEmpty
-            ? BatchResult()
-            : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
-        let outcome = BatchResult(failures: preview.refused + result.failures)
-        report(outcome, of: .moveToBin, on: preview.named + preview.refused.map(\.id))
-        return outcome
-    }
-
-    /// Asks about deleting for good every item the Bin's list shows, at the versions it shows.
-    ///
-    /// Only what the list has read is named, and the question counts it. Where the Bin holds more than the list has
-    /// read, the question says those stay.
-    func requestEmptyBin() {
-        guard !isDeleting, !isAsking else { return }
-        let shown = binShown()
-        guard !shown.isEmpty else { return }
-        heldConfirmation = nil
-        ask(
-            Confirmation(
-                kind: .emptyBin, ids: shown.map(\.id), purge: PurgePlan(items: shown),
-                binHasMore: listing?.hasMore ?? false))
-    }
-
-    func confirm(_ confirmation: Confirmation) async {
-        self.confirmation = nil
-        switch confirmation.kind {
-        case .moveToBin:
-            guard !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
-            if let preview = confirmation.preview {
-                await deleteStoppably(preview)
-            } else {
-                await apply(.moveToBin, to: confirmation.ids)
-            }
-        case .purge:
-            guard let plan = confirmation.purge, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
-            let result = await backend.purge(plan)
-            reportPurge(
-                BatchResult(failures: plan.refused + result.failures),
-                on: plan.items.map(\.id) + plan.refused.map(\.id))
-            await refreshBin()
-        case .deleteView:
-            guard let id = confirmation.ids.first else { return }
-            await deleteView(id)
-        case .deleteCollection:
-            guard let id = confirmation.ids.first else { return }
-            await deleteCollection(id, as: confirmation.preview)
-        case .emptyBin:
-            guard let plan = confirmation.purge, !isDeleting else { return }
-            isDeleting = true
-            defer { isDeleting = false }
-            let result = await backend.purge(plan)
-            selection.clear()
-            let failed = Set(result.failures.map(\.id))
-            closeOpenItem(ifAmong: plan.items.map(\.id).filter { !failed.contains($0) })
-            await refreshBin()
-            if let first = result.failures.first {
-                showProblem(Words.failure(first.reason, count: result.failures.count, of: plan.items.count))
-            } else if listing?.count == 0, listing?.hasMore == false {
-                showNotice(Words.binEmptied)
-            } else {
-                showNotice(Words.purged(count: plan.items.count))
-            }
-        }
-    }
-
-    /// Reads the Bin again after a delete for good, which the copy may not hear of.
-    private func refreshBin() async {
-        guard place == .bin, listingReadsBin else { return }
-        await listing?.refresh()
     }
 
     // MARK: Files and links

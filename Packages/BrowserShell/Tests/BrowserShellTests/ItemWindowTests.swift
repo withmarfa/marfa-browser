@@ -199,10 +199,10 @@ struct ItemWindowTests {
         let log = FieldLog()
         registerField(in: rig, log: log)
         rig.model.perform(.moveToBin)
-        try await reach { rig.model.confirmation != nil }
+        try await reach { rig.model.deletes.confirmation != nil }
         #expect(log.flushedAfterDeletes.isEmpty, "Nothing is saved while the question stands.")
-        let question = try #require(rig.model.confirmation)
-        await rig.model.confirm(question)
+        let question = try #require(rig.model.deletes.confirmation)
+        await rig.model.deletes.confirm(question)
         #expect(log.flushedAfterDeletes == [0])
         #expect(calls.closed == 1)
     }
@@ -218,14 +218,15 @@ struct ItemWindowTests {
         #expect(calls.closed == 0)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("The disk is full.") == true)
-        #expect(!rig.model.isDeleting)
+        #expect(!rig.model.deletes.isDeleting)
     }
 
     @Test func aDeleteStoppedByTextThatCannotBeKeptFailsEachItemAndSaysSoOnce() async throws {
         let (rig, calls) = window()
         let log = FieldLog()
         registerField(in: rig, log: log, outcome: .failed(reason: "The disk is full."))
-        let result = await rig.model.delete(DeletePreview(named: ["a"], taken: [], takenIsWhole: true, othersCount: 0))
+        let result = await rig.model.deletes.delete(
+            DeletePreview(named: ["a"], taken: [], takenIsWhole: true, othersCount: 0))
         #expect(result.failures.map(\.id) == ["a"], "A caller never reads an unsaved stop as a delete that worked.")
         #expect(result.failures.first?.reason == "The disk is full.")
         #expect(rig.backend.deleted.isEmpty)
@@ -429,12 +430,12 @@ struct ItemWindowTests {
 
     @Test func deletingTheWindowsBinnedItemForGoodAsksNamingItAndClosesTheWindow() async throws {
         let (rig, calls) = window([.make("a", state: .trashed)])
-        await rig.model.preparePurge(["a"])
-        let question = try #require(rig.model.confirmation)
+        await rig.model.deletes.preparePurge(["a"])
+        let question = try #require(rig.model.deletes.confirmation)
         #expect(Words.confirmTitle(question) == "Delete “Item a” permanently?")
         #expect(rig.backend.purgePlanned.last?.map(\.id) == ["a"])
 
-        await rig.model.confirm(question)
+        await rig.model.deletes.confirm(question)
         #expect(rig.backend.purged.last?.items.map(\.id) == ["a"])
         #expect(calls.closed == 1)
     }
@@ -442,26 +443,26 @@ struct ItemWindowTests {
     @Test func deletingTheWindowsBinnedItemForGoodSendsTheVersionTheCopyHolds() async throws {
         let (rig, _) = window([.make("a", state: .trashed)])
         try #require(rig.source.itemListing("a")).versions["a"] = 7
-        await rig.model.preparePurge(["a"])
+        await rig.model.deletes.preparePurge(["a"])
         #expect(rig.backend.purgePlanned == [[.init(id: "a", version: 7)]])
 
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
         #expect(rig.backend.purged.map(\.items) == [[.init(id: "a", version: 7)]])
     }
 
     @Test func theWindowDeletesForGoodNothingButItsOwnItemInTheBin() async {
         let (active, activeCalls) = window([.make("a")])
-        active.model.requestPurge(["a"])
-        await active.model.preparePurge(["a"])
+        active.model.deletes.requestPurge(["a"])
+        await active.model.deletes.preparePurge(["a"])
         #expect(active.backend.purgePlanned.isEmpty)
-        #expect(active.model.confirmation == nil)
+        #expect(active.model.deletes.confirmation == nil)
         #expect(activeCalls.closed == 0)
 
         let (other, otherCalls) = window([.make("a", state: .trashed), .make("b", state: .trashed)])
-        await other.model.preparePurge(["b"])
-        await other.model.preparePurge(["a", "b"])
+        await other.model.deletes.preparePurge(["b"])
+        await other.model.deletes.preparePurge(["a", "b"])
         #expect(other.backend.purgePlanned == [[.init(id: "a", version: 1)]])
-        #expect(other.model.confirmation?.ids == ["a"])
+        #expect(other.model.deletes.confirmation?.ids == ["a"])
         #expect(other.backend.purged.isEmpty)
         #expect(otherCalls.closed == 0)
     }
@@ -469,16 +470,16 @@ struct ItemWindowTests {
     @Test func aDeleteForGoodTheMarfaRefusesKeepsTheWindowOpenWithWhy() async throws {
         let (checked, checkedCalls) = window([.make("a", state: .trashed)])
         checked.backend.refusedOnPurgePlan = ["a": "The item changed."]
-        await checked.model.preparePurge(["a"])
-        #expect(checked.model.confirmation == nil)
+        await checked.model.deletes.preparePurge(["a"])
+        #expect(checked.model.deletes.confirmation == nil)
         #expect(checked.backend.purged.isEmpty)
         #expect(checked.model.notice?.text == "The item changed.")
         #expect(checkedCalls.closed == 0)
 
         let (refused, refusedCalls) = window([.make("a", state: .trashed)])
         refused.backend.failing = ["a"]
-        await refused.model.preparePurge(["a"])
-        await refused.model.confirm(try #require(refused.model.confirmation))
+        await refused.model.deletes.preparePurge(["a"])
+        await refused.model.deletes.confirm(try #require(refused.model.deletes.confirmation))
         #expect(refused.backend.purged.count == 1)
         #expect(refused.model.notice?.kind == .problem)
         #expect(refusedCalls.closed == 0)
@@ -488,17 +489,17 @@ struct ItemWindowTests {
         let (rig, calls) = window([.make("a", state: .trashed)])
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.purgeGate = gate
-        await rig.model.preparePurge(["a"])
-        let question = try #require(rig.model.confirmation)
-        let first = Task { await rig.model.confirm(question) }
+        await rig.model.deletes.preparePurge(["a"])
+        let question = try #require(rig.model.deletes.confirmation)
+        let first = Task { await rig.model.deletes.confirm(question) }
         while rig.backend.purged.isEmpty { await Task.yield() }
 
-        rig.model.requestPurge(["a"])
-        let second = Task { await rig.model.confirm(question) }
+        rig.model.deletes.requestPurge(["a"])
+        let second = Task { await rig.model.deletes.confirm(question) }
         for _ in 0..<20 { await Task.yield() }
         #expect(rig.backend.purgePlanned.count == 1)
         #expect(rig.backend.purged.count == 1)
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
 
         open.finish()
         await first.value

@@ -80,8 +80,8 @@ extension ShellModel {
             },
             shareLink: shareLink(of: id),
             openInWindow: openInWindow,
-            moveToBin: { [self] in requestMoveToBin([id]) },
-            deleteForGood: { [self] in requestPurge([id]) }
+            moveToBin: { [self] in deletes.requestMoveToBin([id]) },
+            deleteForGood: { [self] in deletes.requestPurge([id]) }
         )
         if windowItem != nil {
             actions.openInWindow = nil

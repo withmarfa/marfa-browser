@@ -236,7 +236,7 @@ struct OrganisingSheetTests {
         let rig = rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
         await rig.marfa.catalog.read()
         rig.model.perform(.deleteView)
-        let asked = try #require(rig.model.confirmation)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .deleteView)
         #expect(Words.confirmTitle(asked) == "Delete the view “Trip tasks”?")
         #expect(
@@ -245,7 +245,7 @@ struct OrganisingSheetTests {
         #expect(Words.confirmButton(asked.kind) == "Delete View")
         #expect(rig.backend.deletedViews.isEmpty)
 
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.deletedViews == ["v1"])
         #expect(rig.model.place == .home)
         #expect(rig.marfa.catalog.savedViews.isEmpty)
@@ -257,7 +257,7 @@ struct OrganisingSheetTests {
         await rig.marfa.catalog.read()
         rig.model.perform(.deleteView)
         rig.backend.organiseRefusal = "No access."
-        await rig.model.confirm(try #require(rig.model.confirmation))
+        await rig.model.deletes.confirm(try #require(rig.model.deletes.confirmation))
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("No access.") == true)
         #expect(rig.model.place == .view("v1"))
@@ -284,8 +284,8 @@ struct OrganisingSheetTests {
             .init(id: "k1", type: "core.comment"),
         ]
         await rig.marfa.catalog.read()
-        await rig.model.prepareDeleteCollection("c1")
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .deleteCollection)
         #expect(rig.backend.previewed == [["c1"]])
         #expect(Words.confirmButton(asked.kind) == "Delete Collection")
@@ -296,7 +296,7 @@ struct OrganisingSheetTests {
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
 
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.previewed == [["c1"]])
         #expect(rig.backend.deleted == [try #require(asked.preview)])
         #expect(rig.backend.applied.isEmpty)
@@ -305,8 +305,8 @@ struct OrganisingSheetTests {
 
     @Test func aCollectionThatTakesNothingElseSaysItsItemsStay() async throws {
         let rig = rig(.collection("c1"))
-        await rig.model.prepareDeleteCollection("c1")
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(
             Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "Nothing else goes to the Bin with it. Its items stay. Restore brings back all of it.")
@@ -316,8 +316,8 @@ struct OrganisingSheetTests {
         let rig = rig(.collection("c1"))
         rig.backend.previewError = MarfaError.forbidden(
             code: "type_not_permitted", message: "The key may not delete collections.", server: nil)
-        await rig.model.prepareDeleteCollection("c1")
-        #expect(rig.model.confirmation == nil)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.hasPrefix("Nothing was moved to the Bin") == true)
         #expect(rig.backend.deleted.isEmpty)
@@ -328,14 +328,14 @@ struct OrganisingSheetTests {
     @Test func anUnreachableMarfaSaysWhatGoesCannotBeShownAndAsks() async throws {
         let rig = rig(.collection("c1"))
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
-        await rig.model.prepareDeleteCollection("c1")
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.preview == nil)
         #expect(
             Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown. "
                 + "Restore brings back all of it.")
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.applied.first?.0 == .moveToBin)
         #expect(rig.backend.applied.first?.1 == ["c1"])
         #expect(rig.backend.deleted.isEmpty)
@@ -344,8 +344,8 @@ struct OrganisingSheetTests {
     @Test func aCollectionDeletedElsewhereSaysWhyWithoutAsking() async {
         let rig = rig(.collection("c1"))
         rig.backend.refusedOnPreview = ["c1": "It is already in the Bin."]
-        await rig.model.prepareDeleteCollection("c1")
-        #expect(rig.model.confirmation == nil)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("It is already in the Bin.") == true)
     }
@@ -354,17 +354,17 @@ struct OrganisingSheetTests {
         let rig = rig(.collection("c1"))
         rig.model.perform(.deleteCollection)
         rig.model.perform(.deleteCollection)
-        try await until { rig.model.confirmation != nil }
+        try await until { rig.model.deletes.confirmation != nil }
         #expect(rig.backend.previewed == [["c1"]])
     }
 
     @Test func aProblemPostedDuringACollectionDeleteStillClosesItsPage() async throws {
         let rig = rig(.collection("c1"))
-        await rig.model.prepareDeleteCollection("c1")
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        let asked = try #require(rig.model.deletes.confirmation)
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
-        let deleting = Task { await rig.model.confirm(asked) }
+        let deleting = Task { await rig.model.deletes.confirm(asked) }
         try await until { !rig.backend.deleted.isEmpty }
 
         rig.model.showProblem("Something else went wrong.")
@@ -384,7 +384,7 @@ struct OrganisingSheetTests {
             ],
             refused: [])
 
-        await rig.model.deleteCollection("c1", as: preview)
+        await rig.model.deletes.deleteCollection("c1", as: preview)
 
         #expect(rig.backend.deleted == [preview])
         #expect(rig.model.place == .collection("c1"))
@@ -404,7 +404,7 @@ struct OrganisingSheetTests {
             ],
             refused: [])
 
-        await rig.model.deleteCollection("c1", as: preview)
+        await rig.model.deletes.deleteCollection("c1", as: preview)
 
         #expect(rig.model.place == .collection("c1"))
         #expect(rig.model.notice?.kind != .problem)

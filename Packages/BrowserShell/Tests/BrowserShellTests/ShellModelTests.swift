@@ -413,14 +413,14 @@ struct StatesTests {
         rig.model.sync()
         rig.model.click(0, command: false, shift: false)
         #expect(rig.model.isEnabled(.moveToBin))
-        await rig.model.preparePurge(["a"])
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.preparePurge(["a"])
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .purge)
         #expect(asked.purge?.items == [.init(id: "a", version: 1)])
         #expect(rig.backend.purged.isEmpty)
         #expect(rig.backend.applied.isEmpty)
 
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.purged == [asked.purge])
         #expect(rig.model.notice?.kind == .info)
         #expect(rig.model.selection.isEmpty)
@@ -436,7 +436,7 @@ struct StatesTests {
         rig.model.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
         try await reach { rig.model.notice?.undo?.action == .restore }
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.backend.deleted.first?.named == ["a"])
     }
 

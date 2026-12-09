@@ -74,6 +74,7 @@ extension ShellModel {
     }
 
     private var hasSheetOpen: Bool {
-        nameSheet != nil || tagSheet != nil || changeTypeTarget != nil || confirmation != nil || addingFiles != nil
+        nameSheet != nil || tagSheet != nil || changeTypeTarget != nil || deletes.confirmation != nil
+            || addingFiles != nil
     }
 }
