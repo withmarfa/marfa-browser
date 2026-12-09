@@ -54,8 +54,12 @@ extension MarfaShellBackend {
     public func detail(of itemID: String, properties names: [String]) async throws -> ItemDetail? {
         guard let item = try await copy.items.get([itemID], includingBin: true).rows.first else { return nil }
         var properties = JSONObject()
-        for name in names {
-            if let value = item.properties[name] { properties[name] = value }
+        if names.contains(ItemDetail.everyProperty) {
+            properties = item.properties
+        } else {
+            for name in names {
+                if let value = item.properties[name] { properties[name] = value }
+            }
         }
         let outgoing = try await copy.edges.from(itemID)
         let incoming = try await copy.edges.to(itemID)

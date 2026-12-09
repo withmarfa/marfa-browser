@@ -103,6 +103,7 @@ public enum PropertyLink: Hashable, Sendable {
         guard !address.isEmpty, !address.contains(" ") else { return nil }
         switch self {
         case .email:
+            guard Self.isOneAddress(address) else { return nil }
             var parts = URLComponents()
             parts.scheme = "mailto"
             parts.path = address
@@ -113,6 +114,14 @@ public enum PropertyLink: Hashable, Sendable {
             else { return nil }
             return url
         }
+    }
+
+    /// Whether `text` is one address: text on each side of a single `@`, a dot in the domain and nothing that makes a
+    /// second recipient or another kind of link.
+    private static func isOneAddress(_ text: String) -> Bool {
+        guard !text.contains(where: { $0.isWhitespace || ",;:".contains($0) }) else { return false }
+        let parts = text.split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count == 2 && !parts[0].isEmpty && !parts[1].isEmpty && parts[1].contains(".")
     }
 
     fileprivate init?(type: String, format: String?) {
@@ -133,6 +142,8 @@ public struct TypeProperty: Hashable, Sendable, Identifiable {
     public var change: PropertyField?
     /// For a list of entries, which of an entry's members hold an email address or a web address.
     public var entryLinks: [String: PropertyLink]
+    /// For a list of entries, the entry's members in the order the catalog lists them.
+    public var entryMembers: [String]
     public var id: String { name }
 
     /// Where the value of a single field is a link.
@@ -145,12 +156,14 @@ public struct TypeProperty: Hashable, Sendable, Identifiable {
     }
 
     public init(
-        name: String, label: String, change: PropertyField? = nil, entryLinks: [String: PropertyLink] = [:]
+        name: String, label: String, change: PropertyField? = nil, entryLinks: [String: PropertyLink] = [:],
+        entryMembers: [String] = []
     ) {
         self.name = name
         self.label = label
         self.change = change
         self.entryLinks = entryLinks
+        self.entryMembers = entryMembers
     }
 
     /// The property for a field of the type catalogue, or `nil` for a thumbnail, which the panel draws as a picture
@@ -158,13 +171,15 @@ public struct TypeProperty: Hashable, Sendable, Identifiable {
     public init?(_ field: TypeField) {
         guard field.type != "thumbnail" else { return nil }
         var links: [String: PropertyLink] = [:]
-        for member in field.definition["items_fields"]?.object?.members ?? [] {
+        let members = field.definition["items_fields"]?.object?.members ?? []
+        for member in members {
             guard let definition = member.value.object else { continue }
             let type = definition["type"]?.string ?? ""
             if let link = PropertyLink(type: type, format: definition["format"]?.string) { links[member.key] = link }
         }
         self.init(
-            name: field.name, label: field.label, change: PropertyField(field), entryLinks: links)
+            name: field.name, label: field.label, change: PropertyField(field), entryLinks: links,
+            entryMembers: members.map(\.key))
     }
 }
 

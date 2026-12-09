@@ -1,7 +1,7 @@
 # AGENTS.md for BrowserShell
 
-The browser window's lists and the gallery. The repository's root `AGENTS.md` still governs; this file adds how lists
-behave, so a change to them keeps these rules.
+The browser window's lists, the gallery and the item panel. The repository's root `AGENTS.md` still governs; this file
+adds how lists and the panel's properties behave, so a change to them keeps these rules.
 
 ## How a list behaves
 
@@ -42,6 +42,22 @@ behave, so a change to them keeps these rules.
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as
   it closes, through `ShellModel.overlayClosed()`. They never take the keyboard from a text field or the editor.
+
+## The panel's properties
+
+- **The catalog decides the rows.** The panel lists every field the item's type declares (`TypeEntry.properties`), in the
+  catalog's order and under the catalog's labels, with those the type inherits. Empty ones show after Show Empty
+  Properties; a new item's page starts with them shown (`NewItemModel.showsEmptyFields`). A thumbnail, the title and the
+  text are not listed, nor a file's location and the facts the file already shows.
+- **A type the catalog does not list** is read whole (`ItemDetail.everyProperty`) and shows what the item holds, each
+  value under its field name and read only (`ItemProperties.stored`).
+- **A change goes through `PropertyEditModel`.** A control left as it started writes nothing, so a value is only ever
+  written as typed. Free text edits in a multi-line field that keeps its line breaks. A value that holds a CR or a CRLF
+  is only shown (`Row.isReadOnly`), because a text field gives a CR back as an LF and would rewrite the bytes. A list
+  of entries, an object, a kind the app does not know and a file's `mime_type` are only shown.
+- **A list of entries has a row for each entry.** Its members are joined in the order the catalog lists them
+  (`TypeProperty.entryMembers`), and its label follows as a quiet note. An email or a web address is a link only where
+  it is one address (`PropertyLink`).
 
 ## An item's own window
 

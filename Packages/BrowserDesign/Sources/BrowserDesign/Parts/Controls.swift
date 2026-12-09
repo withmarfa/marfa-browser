@@ -440,18 +440,30 @@ private struct PopUpFrame: ViewModifier {
 }
 
 /// A field for one value in a row or a popover: the system's rounded text field.
+///
+/// A multi-line field grows with its words, up to ``multilineLimit`` lines, and keeps each line break as typed.
 public struct BoxedTextField: View {
+    /// The most lines a multi-line field shows before it scrolls.
+    public static let multilineLimit = 8
+
     private let placeholder: Text
     private let text: Binding<String>
+    private let isMultiline: Bool
 
-    public init(_ placeholder: Text, text: Binding<String>) {
+    public init(_ placeholder: Text, text: Binding<String>, isMultiline: Bool = false) {
         self.placeholder = placeholder
         self.text = text
+        self.isMultiline = isMultiline
     }
 
     public var body: some View {
-        TextField(text: text) {
-            placeholder
+        Group {
+            if isMultiline {
+                TextField(text: text, axis: .vertical) { placeholder }
+                    .lineLimit(1...Self.multilineLimit)
+            } else {
+                TextField(text: text) { placeholder }
+            }
         }
         .textFieldStyle(.roundedBorder)
     }

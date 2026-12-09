@@ -45,7 +45,8 @@ struct ItemPanelContents: View {
 
     @ViewBuilder private func properties(_ detail: ItemDetail) -> some View {
         let rows = ItemProperties.rows(
-            of: types.entry(row.type)?.properties ?? [], lineage: lineage, values: detail.properties)
+            of: types.entry(row.type)?.properties ?? ItemProperties.stored(detail.properties), lineage: lineage,
+            values: detail.properties)
         if !rows.isEmpty {
             PropertiesSection(
                 itemID: row.id, itemType: row.type, itemName: RowText.name(row), version: detail.version,

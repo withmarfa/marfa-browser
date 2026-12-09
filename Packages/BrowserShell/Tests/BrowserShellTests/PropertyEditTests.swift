@@ -62,6 +62,31 @@ struct PropertyEditTests {
         #expect(rig.model.draft == nil)
     }
 
+    @Test func freeTextWithLineBreaksComesBackByteForByteAndWritesNothingUnchanged() async throws {
+        let text = "First line\n\nSecond line, \u{201C}quoted\u{201D}\n  indented\n"
+        let rig = Rig()
+        await rig.open("description", value: .string(text))
+        let held = try #require(rig.model.draft?.entry)
+        guard case .text(let shown) = held else {
+            Issue.record("A text property did not open as text")
+            return
+        }
+        #expect(shown.utf8.elementsEqual(text.utf8))
+        #expect(await rig.model.commit() == .nothingToSave)
+        #expect(await rig.model.flush() == .nothingToSave)
+        #expect(rig.backend.propertiesSet.isEmpty)
+        let written = try PropertyKind.text.value(for: .text(text))
+        #expect(written?.string?.utf8.elementsEqual(text.utf8) == true)
+    }
+
+    @Test func aChangeToFreeTextWithLineBreaksIsWrittenAsTyped() async throws {
+        let rig = Rig()
+        await rig.open("description", value: .string("One\nTwo"))
+        rig.model.set(.text("One\nTwo\nThree"))
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.first?.value?.string?.utf8.elementsEqual("One\nTwo\nThree".utf8) == true)
+    }
+
     @Test func escapeKeepsNothingAndWritesNothing() async {
         let rig = Rig()
         await rig.open()
@@ -493,6 +518,52 @@ struct PropertyRowsTests {
         let time = rows(due, ["due_at": .string("2026-03-04T09:30:00Z")], lineage: ["core.task"])
         #expect(day.first?.text?.contains(":") == false)
         #expect(time.first?.text?.contains("09:30") == true)
+    }
+
+    @Test func freeTextWithLineFeedsIsChangedAndOneWithACarriageReturnOnlyShown() {
+        let notes = [property("description")]
+        #expect(rows(notes, ["description": .string("a\nb\n")]).first?.field != nil)
+        #expect(rows(notes, ["description": .string("a\r\nb")]).first?.field == nil)
+        #expect(rows(notes, ["description": .string("a\rb")]).first?.field == nil)
+        #expect(rows(notes, ["description": .string("a\rb")]).first?.text == "a\rb")
+    }
+
+    @Test func aFilesKindIsShownAndNotChanged() {
+        let shown = rows([property("mime_type")], ["mime_type": .string("image/png")], lineage: ["core.file"])
+        #expect(shown.first?.text == "image/png")
+        #expect(shown.first?.field == nil)
+        #expect(rows([property("mime_type")], [:], lineage: ["core.file"]).first?.field == nil)
+    }
+
+    @Test func anAddressJoinsItsMembersInTheOrderTheCatalogListsThem() {
+        let members = ["street_address", "locality", "region", "postal_code", "country"]
+        let addresses = TypeProperty(name: "addresses", label: "Addresses", entryMembers: members)
+        let stored: JSONValue = .array([
+            .object([
+                "country": .string("PT"), "label": .string("home"), "postal_code": .string("2710"),
+                "other": .string("Flat 2"), "locality": .string("Sintra"), "street_address": .string("1 Rua"),
+            ])
+        ])
+        let shown = rows([addresses], ["addresses": stored])
+        #expect(shown.map(\.text) == ["1 Rua, Sintra, 2710, PT, Flat 2"])
+        #expect(shown.first?.note == "home")
+    }
+
+    @Test func aTypeTheCatalogDoesNotListShowsItsStoredValuesReadOnlyUnderTheirNames() {
+        let held: JSONObject = [
+            "title": .string("Hello"), "body": .string("Text"), "starts_at": .string("2026-06-14"),
+            "seats": .integer(4), "tags_seen": .array([.string("a"), .string("b")]),
+        ]
+        let shown = rows(ItemProperties.stored(held), held, lineage: ["app.thing"])
+        #expect(shown.map(\.label) == ["starts_at", "seats", "tags_seen"])
+        #expect(shown.map(\.text) == ["2026-06-14", "4", "a, b"])
+        #expect(shown.allSatisfy { $0.field == nil })
+    }
+
+    @Test func anItemOfAnUnlistedTypeIsReadWhole() {
+        let types = TypeNames([TypeEntry(id: "core.event", label: "Event", plural: "Events")])
+        #expect(ItemProperties.names(for: "app.thing", lineage: ["app.thing"], in: types) == [ItemDetail.everyProperty])
+        #expect(ItemProperties.names(for: "core.event", lineage: ["core.event"], in: types).isEmpty)
     }
 
     @Test func aStatusAndAPriorityUseTheirOwnWords() {

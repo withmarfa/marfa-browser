@@ -50,11 +50,6 @@ import enum Marfa.ItemState
         field("legal_name", "Legal Name"), field("founded", "Founded", .date),
     ]
 
-    /// The interface text size to draw at: `BROWSER_TEXT_SIZE`, or the base size.
-    private static let textSize =
-        ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap { Double($0) }.map { CGFloat($0) }
-        ?? TextStyle.baseSize
-
     private static let sample = Date(timeIntervalSince1970: 1_780_000_000)
     private static func linked(_ title: String, _ type: String = "core.note") -> RelatedItem {
         RelatedItem(id: title, title: title, type: type)
@@ -103,6 +98,13 @@ import enum Marfa.ItemState
                     "status": .string("confirmed"), "timezone": .string("Europe/Lisbon"),
                     "url": .string("https://example.com/coffee"),
                     "attendees": .array([.object(["name": .string("Tomas"), "response": .string("accepted")])]),
+                ])),
+        Case(
+            name: "A07-unlisted-type", type: "app.thing", panel: true,
+            detail: ItemDetail(
+                properties: [
+                    "title": .string("Sintra by train"), "colour": .string("teal"), "seats": .integer(4),
+                    "notes": .string("Window seat\nif possible"),
                 ])),
         Case(
             name: "A04-person", type: "core.entity.person", panel: true,
@@ -194,12 +196,14 @@ import enum Marfa.ItemState
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_ITEM_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for item in cases {
-            try await draw(item, in: colorScheme, to: folder)
+        for textSize in RenderTextSize.all {
+            for item in cases {
+                try await draw(item, in: colorScheme, at: textSize, to: folder)
+            }
         }
     }
 
-    private func draw(_ item: Case, in colorScheme: ColorScheme, to folder: URL) async throws {
+    private func draw(_ item: Case, in colorScheme: ColorScheme, at textSize: CGFloat, to folder: URL) async throws {
         let backend = FakeBackend()
         if let file = item.file { backend.fileURL = try Self.makeFile(file) }
         backend.detail = item.detail
@@ -311,7 +315,7 @@ import enum Marfa.ItemState
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(Self.textSize))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
@@ -323,7 +327,8 @@ import enum Marfa.ItemState
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         let name = "\(item.name)-\(colorScheme == .dark ? "dark" : "light").png"
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
+        try #require(bitmap.representation(using: .png, properties: [:]))
+            .write(to: RenderTextSize.url(folder.appending(path: name), at: textSize))
     }
 
     private static func makeFile(_ kind: String) throws -> URL {

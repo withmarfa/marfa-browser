@@ -75,6 +75,8 @@ public enum ConflictedCopyOriginal: Hashable, Sendable {
 public struct ItemDetail: Hashable, Sendable {
     /// The tag that marks an item as a favourite.
     public static let favouriteTag = "favorite"
+    /// What to ask for in place of property names to read every property the item holds, which no field is named.
+    public static let everyProperty = "*"
 
     /// Every tag on the item, the favourite tag included.
     public var tags: [String]
@@ -143,8 +145,8 @@ public struct MessagePage: Hashable, Sendable {
 /// It changes nothing.
 @MainActor
 public protocol ItemReading: AnyObject, Sendable {
-    /// The item's tags, links and headings, and the properties named in `properties`; `nil` where the copy holds no
-    /// such item.
+    /// The item's tags, links and headings, and the properties named in `properties` (or every property it holds, for
+    /// ``ItemDetail/everyProperty``); `nil` where the copy holds no such item.
     func detail(of itemID: String, properties: [String]) async throws -> ItemDetail?
     /// The tags of each item in `itemIDs` the copy holds, the favourite tag included, read together in one read.
     func tags(of itemIDs: [String]) async throws -> [String: [String]]

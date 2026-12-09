@@ -131,7 +131,9 @@ struct PropertyControl: View {
         let label = Text(verbatim: draft.label)
         return Group {
             switch draft.field.kind {
-            case .text, .number, .url, .email:
+            case .text:
+                BoxedTextField(label, text: text, isMultiline: true)
+            case .number, .url, .email:
                 BoxedTextField(label, text: text)
             case .date, .dateTime:
                 DatePicker(

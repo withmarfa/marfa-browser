@@ -236,17 +236,14 @@ struct NewItemPage: View {
 /// The type's fields in the panel: each field's value, which a click turns into its control.
 private struct NewItemProperties: View {
     let page: NewItemModel
-    /// A new item holds no values yet, so its fields show until the person hides the empty ones.
-    @State private var showsEmpty = true
     @State private var editing: String?
 
     var body: some View {
         let fields = page.form?.fields ?? []
-        let filled = fields.filter { page.properties[$0.name].flatMap(NewItemModel.words) != nil }
-        let shown = fields.filter { field in
-            showsEmpty || editing == field.name || filled.contains { $0.name == field.name }
-        }
-        PanelProperties(count: filled.count, showsEmpty: filled.count < fields.count ? $showsEmpty : nil) {
+        let filled = page.filledFieldCount
+        let showsEmpty = Binding(get: { page.showsEmptyFields }, set: { page.showsEmptyFields = $0 })
+        let shown = page.panelFields(editing: editing)
+        PanelProperties(count: filled, showsEmpty: filled < fields.count ? showsEmpty : nil) {
             ForEach(shown) { field in
                 if editing == field.name {
                     PanelPropertyRow(Text(verbatim: field.label)) {
@@ -287,7 +284,10 @@ private struct NewFieldControl: View {
 
     var body: some View {
         switch field.kind {
-        case .text, .number, .url, .email:
+        case .text:
+            BoxedTextField(placeholder, text: text, isMultiline: true)
+                .takesKeyboard(once: page.keyboardRequest(for: .field(field.name)))
+        case .number, .url, .email:
             BoxedTextField(placeholder, text: text)
                 .takesKeyboard(once: page.keyboardRequest(for: .field(field.name)))
         case .choice(let choices):

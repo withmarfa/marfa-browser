@@ -21,5 +21,5 @@ except an item's own text and title.
 
 Every render test of `BrowserDesign`, `BrowserShell`, `AppSettings` and `Setup` draws each picture at 11, 13 and 24
 points, so a frame that holds text and does not follow the size shows. A name ends in its size (`Bar-light-24pt.png`),
-except at 13. `ItemRenderTests` and `ThisMacRenderTests` draw only 13. There is no `BROWSER_TEXT_SIZE` setting: a test
-that draws a new picture loops over the sizes as the package's other render tests do.
+except at 13. `ThisMacRenderTests` draws only 13. There is no `BROWSER_TEXT_SIZE` setting: a test that draws a new
+picture loops over the sizes as the package's other render tests do.

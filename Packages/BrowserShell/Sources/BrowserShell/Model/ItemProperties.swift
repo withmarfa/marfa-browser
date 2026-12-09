@@ -8,15 +8,27 @@ enum ItemProperties {
     /// Fields the panel leaves out: where the file is kept, and the text the server read from it.
     private static let hidden: Set<String> = ["blob_ref", "extracted_text"]
 
+    /// Fields the panel shows but never changes: the file's kind, which the file itself decides.
+    private static let readOnly: Set<String> = ["mime_type"]
+
+    /// Where the catalog has no entry for the item's type, what the item holds, each under its field name.
+    ///
+    /// The title and the text are the item's own and are not listed. Nothing here is changed.
+    static func stored(_ values: JSONObject) -> [TypeProperty] {
+        values.members.map(\.key).filter { $0 != "title" && $0 != "body" }.map { TypeProperty(name: $0, label: $0) }
+    }
+
     /// The type's fields that the panel lists, without those a file's facts already show.
     private static func listed(_ properties: [TypeProperty], lineage: [String]) -> [TypeProperty] {
         let facts = ItemFileFacts.names(for: lineage)
         return properties.filter { !hidden.contains($0.name) && !facts.contains($0.name) }
     }
 
-    /// The names of the fields to read for an item of `type`.
+    /// The names of the fields to read for an item of `type`, or every property the item holds where the catalog has no
+    /// entry for the type.
     static func names(for type: String, lineage: [String], in types: TypeNames) -> [String] {
-        listed(types.entry(type)?.properties ?? [], lineage: lineage).map(\.name)
+        guard let entry = types.entry(type) else { return [ItemDetail.everyProperty] }
+        return listed(entry.properties, lineage: lineage).map(\.name)
     }
 
     /// One row of the panel's properties: a property of the item's type, and what the item holds in it.
@@ -33,10 +45,14 @@ enum ItemProperties {
         /// What the value opens or composes, or `nil` where it is not an address.
         var link: URL?
 
+        /// Whether the panel only shows the value: the property is one it never changes, or the value holds a carriage
+        /// return, which a text field would give back as a line feed and so rewrite.
+        var isReadOnly = false
+
         var name: String { property.name }
         var label: String { property.label }
         /// How the property is changed, or `nil` where the panel only shows it.
-        var field: PropertyField? { property.change }
+        var field: PropertyField? { isReadOnly ? nil : property.change }
     }
 
     /// The panel's rows, in the order the type lists its fields.
@@ -72,21 +88,40 @@ enum ItemProperties {
             case let value?:
                 if let words = text(of: value, in: property, now: now, calendar: calendar, locale: locale) {
                     let link = value.string.flatMap { property.link?.url(for: $0) }
-                    found.append(Row(id: property.name, property: property, text: words, value: value, link: link))
+                    var row = Row(id: property.name, property: property, text: words, value: value, link: link)
+                    row.isReadOnly = readOnly.contains(property.name) || holdsCarriageReturn(value, in: property)
+                    found.append(row)
                 }
             case nil:
                 break
             }
-            rows += found.isEmpty ? [Row(id: property.name, property: property)] : found
+            var empty = Row(id: property.name, property: property)
+            empty.isReadOnly = readOnly.contains(property.name)
+            rows += found.isEmpty ? [empty] : found
         }
         return rows
+    }
+
+    /// Whether `value` is words in a text field that hold a CR or a CRLF, which the field's control cannot keep.
+    private static func holdsCarriageReturn(_ value: JSONValue, in property: TypeProperty) -> Bool {
+        guard property.change?.kind == .text, let words = value.string else { return false }
+        return words.utf8.contains(0x0D)
     }
 
     /// The row for one entry of a list, such as one email address, or `nil` where it holds nothing to read.
     private static func entryRow(
         _ entry: JSONObject, of property: TypeProperty, place: Int, value: JSONValue?
     ) -> Row? {
-        let parts = entry.members.filter { $0.key != "label" }.compactMap { nonEmpty($0.value.string) }
+        let order = property.entryMembers
+        let members = entry.members.filter { $0.key != "label" }
+            .enumerated().sorted { left, right in
+                // Members the catalog lists come in its order, then any other in the order the entry holds them.
+                let one = order.firstIndex(of: left.element.key) ?? order.count + left.offset
+                let other = order.firstIndex(of: right.element.key) ?? order.count + right.offset
+                return one < other
+            }
+            .map(\.element)
+        let parts = members.compactMap { nonEmpty($0.value.string) }
         guard !parts.isEmpty else { return nil }
         let link = entry.members.lazy
             .compactMap { member in
