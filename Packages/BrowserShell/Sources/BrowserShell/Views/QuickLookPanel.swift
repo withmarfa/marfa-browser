@@ -96,8 +96,16 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
 
     /// Ends the window's Quick Look as the window goes, so a file still coming never opens it.
     func windowWent() {
+        let controlled = isControlling
         leave()
         quickLook?.close()
+        guard controlled else { return }
+        // The panel ignores being ordered out while the window it shows for is still closing.
+        Task { @MainActor in
+            guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(), panel.isVisible
+            else { return }
+            panel.orderOut(nil)
+        }
     }
 
     func update(quickLook: QuickLook, isShown: Bool, preview: QuickLook.Preview?) {
