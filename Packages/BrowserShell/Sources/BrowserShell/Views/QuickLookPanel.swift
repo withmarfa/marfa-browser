@@ -60,8 +60,11 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
     private var quickLook: QuickLook?
     private var preview: QuickLook.Preview?
     private var isControlling = false
+    private var closing: (any NSObjectProtocol)?
 
     /// Joins the responder chain of `window`, just after the window, and leaves the chain of any window before.
+    ///
+    /// SwiftUI can keep the view after its window closes, so the close itself ends the window's Quick Look.
     func join(_ window: NSWindow?) {
         guard window !== self.window else { return }
         leave()
@@ -69,6 +72,11 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
         nextResponder = window.nextResponder
         window.nextResponder = self
         self.window = window
+        closing = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.windowWent() }
+        }
     }
 
     /// Leaves the window's responder chain, closing the panel while it shows this window's preview.
@@ -76,6 +84,8 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
     /// Another responder can have joined after the window since, so the one before this controller takes its place.
     func leave() {
         if isControlling, let panel = QLPreviewPanel.shared(), panel.isVisible { panel.orderOut(nil) }
+        if let closing { NotificationCenter.default.removeObserver(closing) }
+        closing = nil
         guard let window else { return }
         var before: NSResponder? = window
         while let responder = before, responder.nextResponder !== self { before = responder.nextResponder }
