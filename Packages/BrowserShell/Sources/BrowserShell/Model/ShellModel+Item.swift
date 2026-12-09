@@ -50,11 +50,7 @@ extension ShellModel {
     /// The caller fixes `ids` before the task that calls this starts, so the person's selection changing meanwhile
     /// changes nothing.
     func setFavourite(_ on: Bool, of ids: [String]) async -> Bool {
-        let tag = ItemDetail.favouriteTag
-        let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: ids)
-        guard let first = result.failures.first else { return true }
-        showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
-        return false
+        await PaletteHost.setFavourite(on, of: ids, through: backend, tell: showProblem)
     }
 
     /// The actions for the open item `id`, whatever the list has selected.

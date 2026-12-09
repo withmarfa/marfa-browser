@@ -25,12 +25,12 @@ public protocol FloatingPanelHosting: AnyObject {
 /// Search Items and Quick Add from another app: the palette or Quick Add in a small panel of its own over that app,
 /// with no browser window brought forward.
 ///
-/// It holds a shell model of its own with no window, made from the open Marfa's model that every window shares, so the
-/// palette and Quick Add work as they do in a window, through their own entry points: ``ShellModel/openPalette(_:)``
-/// and ``ShellModel/showQuickAdd(type:)``. What a window would do is handed to a browser window: opening an item
-/// and the palette's commands bring Marfa Browser forward, and a problem is told there. Quick Add's text is registered
-/// with ``UnsavedText`` as in a window. The panel closes when its part does, after Add or Esc, and gives the keyboard
-/// back to the app the person was in.
+/// It holds the palette and Quick Add of the open Marfa (``PaletteHost`` and ``QuickAddHost``), the same two a browser
+/// window has, made from the Marfa's model that every window shares. They work as they do in a window, with no window
+/// behind them: the palette has no commands mode and its Actions offer no Move to Bin, Quick Add offers no Add Text, and
+/// what a window would do is handed to a browser window. Opening an item and the palette's commands bring Marfa Browser
+/// forward, and a problem is told there. Quick Add's text is registered with ``UnsavedText`` as in a window. The panel
+/// closes when its part does, after Add or Esc, and gives the keyboard back to the app the person was in.
 @MainActor
 public final class AnywherePanel {
     /// What the panel holds now.
@@ -39,7 +39,8 @@ public final class AnywherePanel {
         case quickAdd
     }
 
-    let shell: ShellModel
+    let paletteHost: PaletteHost
+    let quickAddHost: QuickAddHost
     /// Whether the panel is up.
     public private(set) var isShown = false
 
@@ -47,6 +48,11 @@ public final class AnywherePanel {
     private let marfa: MarfaModel
     private let decorate: @MainActor (AnyView) -> AnyView
     private var watch: Task<Void, Never>?
+
+    /// The panel as its hosts' closures reach it, weakly, so the hosts, which it owns, keep no cycle.
+    private final class Reference {
+        weak var panel: AnywherePanel?
+    }
 
     /// - Parameters:
     ///   - host: What shows the panel; ``FloatingPanel`` where none is given.
@@ -56,25 +62,29 @@ public final class AnywherePanel {
         marfa: MarfaModel, host: (any FloatingPanelHosting)? = nil,
         decorate: @escaping @MainActor (AnyView) -> AnyView = { $0 }, bringForward: @escaping @MainActor () -> Void
     ) {
-        shell = ShellModel(marfa: marfa)
-        shell.showsPages = false
+        let reference = Reference()
+        let navigation = marfa.services.navigation
+        let handOver: @MainActor (@MainActor () -> Void) -> Void = { request in
+            reference.panel?.handOver(bringForward, request)
+        }
+        let tell: @MainActor (String) -> Void = { problem in handOver { navigation.tell(problem) } }
+        let open: @MainActor (String, ItemOpening?) -> Void = { id, opening in
+            marfa.recent.record(id)
+            handOver { navigation.open(id, as: opening) }
+        }
+        let quickAdd = QuickAddHost(marfa: marfa, window: QuickAddHost.Window(open: open, tell: tell))
+        quickAddHost = quickAdd
+        paletteHost = PaletteHost(
+            marfa: marfa, quickAdd: quickAdd,
+            window: PaletteHost.Window(
+                open: open, tell: tell, searchCommands: { handOver { navigation.askForPalette(.commands) } }))
         self.host = host ?? FloatingPanel()
         self.marfa = marfa
         self.decorate = decorate
-        let navigation = marfa.services.navigation
-        shell.elsewhere = ShellElsewhere(
-            open: { [weak self] id, opening in
-                self?.handOver(bringForward) { navigation.open(id, as: opening) }
-            },
-            tell: { [weak self] problem in
-                self?.handOver(bringForward) { navigation.tell(problem) }
-            },
-            searchCommands: { [weak self] in
-                self?.handOver(bringForward) { navigation.askForPalette(.commands) }
-            })
-        let shell = shell
+        reference.panel = self
+        let palette = paletteHost.palette
         watch = Task { [weak self] in
-            for await shows in Observations({ @MainActor in shell.quickAdd != nil || shell.palette.isShown }) {
+            for await shows in Observations({ @MainActor in quickAdd.quickAdd != nil || palette.isShown }) {
                 if !shows { self?.contentEnded() }
             }
         }
@@ -91,8 +101,8 @@ public final class AnywherePanel {
 
     /// What the panel shows, or `nil` when nothing does.
     public var content: Content? {
-        if shell.quickAdd != nil { return .quickAdd }
-        if shell.palette.isShown { return .palette }
+        if quickAddHost.quickAdd != nil { return .quickAdd }
+        if paletteHost.palette.isShown { return .palette }
         return nil
     }
 
@@ -100,7 +110,7 @@ public final class AnywherePanel {
     ///
     /// Quick Add holding words stays instead, as it does in a window, so nothing typed goes without the person's choice.
     public func showSearch() {
-        shell.openPalette(.items)
+        paletteHost.show(.items)
         present()
     }
 
@@ -109,7 +119,7 @@ public final class AnywherePanel {
     /// It waits for the Marfa's first read of its types, since Quick Add offers them from the start.
     public func showQuickAdd() async {
         await marfa.catalog.firstRead()
-        shell.showQuickAdd()
+        quickAddHost.show()
         present()
     }
 
@@ -118,15 +128,15 @@ public final class AnywherePanel {
     /// Quick Add holding words, or adding, lets go as when a window's Quick Add goes: an Add under way finishes, and
     /// what was typed is reported with its text, never added. An empty Quick Add closes keeping nothing.
     public func close() {
-        if let quickAdd = shell.quickAdd {
+        if let quickAdd = quickAddHost.quickAdd {
             if quickAdd.holdsWords || quickAdd.isAdding {
                 quickAdd.disappear()
-                shell.dropQuickAdd()
+                quickAddHost.drop()
             } else {
                 quickAdd.cancel()
             }
         }
-        shell.palette.hide(fading: false)
+        paletteHost.palette.hide(fading: false)
         contentEnded()
     }
 
@@ -134,26 +144,26 @@ public final class AnywherePanel {
         guard content != nil else { return }
         isShown = true
         host.show(
-            decorate(AnyView(AnywherePanelRoot(shell: shell))),
+            decorate(AnyView(AnywherePanelRoot(palette: paletteHost, quickAdd: quickAddHost))),
             escape: { [weak self] in self?.escape() },
             leave: { [weak self] in self?.leave() })
     }
 
     /// Esc that reached the panel past its part: the part's own Esc.
     private func escape() {
-        if let quickAdd = shell.quickAdd {
+        if let quickAdd = quickAddHost.quickAdd {
             _ = quickAdd.press(.escape)
         } else {
-            shell.palette.escape()
+            paletteHost.palette.escape()
         }
     }
 
     /// The panel lost the keyboard: the palette closes, and Quick Add closes only while it holds nothing typed.
     private func leave() {
-        if let quickAdd = shell.quickAdd {
+        if let quickAdd = quickAddHost.quickAdd {
             quickAdd.clickedOutside()
         } else {
-            shell.palette.hide(fading: true)
+            paletteHost.palette.hide(fading: true)
         }
     }
 
@@ -177,15 +187,16 @@ public final class AnywherePanel {
 
 /// The panel's content: Quick Add or the palette, each as wide as in a window, with room round it for its shadow.
 struct AnywherePanelRoot: View {
-    let shell: ShellModel
+    let palette: PaletteHost
+    let quickAdd: QuickAddHost
 
     var body: some View {
         Group {
-            if let quickAdd = shell.quickAdd {
-                QuickAddView(model: quickAdd)
+            if let model = quickAdd.quickAdd {
+                QuickAddView(model: model)
                     .scaledFrame(width: PartSize.quickAdd)
-            } else if shell.palette.isShown {
-                PaletteView(model: shell, listHeight: .infinity)
+            } else if palette.palette.isShown {
+                PaletteView(host: palette, commands: nil, listHeight: .infinity)
                     .scaledFrame(width: PartSize.palette)
             }
         }

@@ -29,7 +29,7 @@ struct DeleteTests {
     @Test func moveToBinOnAnItemFoundFromTheBinMovesItToTheBin() async throws {
         let rig = Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
         rig.model.sync()
-        rig.model.perform(.moveToBin, on: ItemRow.make("a"))
+        rig.model.paletteHost.perform(.moveToBin, on: ItemRow.make("a"))
         try await reach { rig.backend.deleted.map(\.named) == [["a"]] }
         #expect(rig.backend.purgePlanned.isEmpty)
         #expect(rig.model.notice?.text != Words.notShownInBin)

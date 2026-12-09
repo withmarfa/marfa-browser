@@ -30,9 +30,9 @@ extension RealWindowTests {
             defer { window.close() }
 
             rig.model.openPalette(.items)
-            try await window.settle { rig.model.palette.isShown }
+            try await window.settle { rig.model.paletteHost.palette.isShown }
             window.press(ListWindow.Key.escape)
-            try await window.settle { !rig.model.palette.isShown }
+            try await window.settle { !rig.model.paletteHost.palette.isShown }
             try await window.settle()
 
             window.press(ListWindow.Key.down)
@@ -65,9 +65,9 @@ extension RealWindowTests {
             defer { window.close() }
 
             rig.model.showQuickAdd()
-            try await window.settle { rig.model.quickAdd != nil }
+            try await window.settle { rig.model.quickAddHost.quickAdd != nil }
             window.press(ListWindow.Key.escape)
-            try await window.settle { rig.model.quickAdd == nil }
+            try await window.settle { rig.model.quickAddHost.quickAdd == nil }
             try await window.settle()
 
             window.press(ListWindow.Key.down)

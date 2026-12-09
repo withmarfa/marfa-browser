@@ -10,12 +10,13 @@ extension RealWindowTests {
     /// The panel's content in a real window that is made but never shown: the keyboard is in the part's field from the
     /// first pass, so nothing typed straight after the shortcut is lost.
     @MainActor @Suite(.serialized) struct AnywherePanelWindowTests {
-        private func makeWindow(_ shell: ShellModel) -> NSWindow {
+        private func makeWindow(_ panel: AnywherePanel) -> NSWindow {
             let window = PanelKeyWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.borderless], backing: .buffered,
                 defer: false)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: AnywherePanelRoot(shell: shell))
+            window.contentView = NSHostingView(
+                rootView: AnywherePanelRoot(palette: panel.paletteHost, quickAdd: panel.quickAddHost))
             NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
             return window
         }
@@ -39,7 +40,7 @@ extension RealWindowTests {
             let panel = AnywherePanel(
                 marfa: rig.marfa, host: SilentHost(), bringForward: {})
             panel.showSearch()
-            let window = makeWindow(panel.shell)
+            let window = makeWindow(panel)
             try await settle(window) {
                 placeholderWithKeyboard(in: window) == String(localized: DesignWords.searchItemsPrompt.text)
             }
@@ -53,10 +54,10 @@ extension RealWindowTests {
             let panel = AnywherePanel(
                 marfa: rig.marfa, host: SilentHost(), bringForward: {})
             await panel.showQuickAdd()
-            let window = makeWindow(panel.shell)
+            let window = makeWindow(panel)
             try await settle(window) { placeholderWithKeyboard(in: window) == Words.quickAddPlaceholder("Note") }
             // The view appeared, so Quick Add reads its form and registers once words are typed.
-            let quick = try #require(panel.shell.quickAdd)
+            let quick = try #require(panel.quickAddHost.quickAdd)
             try await reach { quick.form != nil }
             window.close()
         }

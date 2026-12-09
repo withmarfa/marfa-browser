@@ -44,7 +44,7 @@ extension ShellModel {
     var listFocusCue: ListFocusCue { ListFocusCue(returns: listKeyboardReturns, isHidden: placeIsHidden) }
 
     /// Whether the palette or Quick Add shows.
-    var overlayIsOpen: Bool { palette.isShown || quickAdd != nil }
+    var overlayIsOpen: Bool { paletteHost.palette.isShown || quickAddHost.quickAdd != nil }
 
     /// Notes what holds the keyboard as the palette or Quick Add opens.
     func noteKeyboardBeforeOverlay() {

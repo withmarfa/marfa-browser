@@ -792,11 +792,11 @@ struct ShellMakingTests {
         let rig = Rig()
         await rig.marfa.catalog.read()
         rig.model.openPalette(.items)
-        rig.model.palette.type("tiles")
+        rig.model.paletteHost.palette.type("tiles")
         rig.model.showQuickAdd()
-        #expect(rig.model.quickAdd != nil)
-        #expect(!rig.model.palette.isShown)
-        #expect(!rig.model.palette.changeFades)
+        #expect(rig.model.quickAddHost.quickAdd != nil)
+        #expect(!rig.model.paletteHost.palette.isShown)
+        #expect(!rig.model.paletteHost.palette.changeFades)
     }
 
     /// The palette closes an empty Quick Add as Esc does, and does not open over one that holds words.
@@ -804,27 +804,27 @@ struct ShellMakingTests {
         let rig = Rig()
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
-        try #require(rig.model.quickAdd).appear()
+        try #require(rig.model.quickAddHost.quickAdd).appear()
         rig.model.openPalette(.items)
-        #expect(rig.model.quickAdd == nil)
-        #expect(rig.model.palette.isShown)
+        #expect(rig.model.quickAddHost.quickAdd == nil)
+        #expect(rig.model.paletteHost.palette.isShown)
 
-        rig.model.palette.hide(fading: false)
+        rig.model.paletteHost.palette.hide(fading: false)
         rig.model.showQuickAdd()
-        let quick = try #require(rig.model.quickAdd)
+        let quick = try #require(rig.model.quickAddHost.quickAdd)
         quick.appear()
         quick.title = "Ask about the tile workshop"
         rig.model.openPalette(.commands)
-        #expect(rig.model.quickAdd === quick)
+        #expect(rig.model.quickAddHost.quickAdd === quick)
         #expect(quick.title == "Ask about the tile workshop")
-        #expect(!rig.model.palette.isShown)
+        #expect(!rig.model.paletteHost.palette.isShown)
     }
 
     @Test func quickAddInTheFeedStartsInTheFeed() async {
         let rig = Rig(place: .feed)
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
-        #expect(rig.model.quickAdd?.tier == .feed)
+        #expect(rig.model.quickAddHost.quickAdd?.tier == .feed)
     }
 
     @Test func anAddedItemIsAnnouncedWithOpenAndOpensFromTheNotice() async throws {
@@ -832,12 +832,12 @@ struct ShellMakingTests {
         rig.backend.typeList = QuickRig.types
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
-        let quick = try #require(rig.model.quickAdd)
+        let quick = try #require(rig.model.quickAddHost.quickAdd)
         quick.appear()
         try await reach { quick.form != nil }
         quick.title = "Tiles"
         await quick.add(open: false)
-        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.quickAddHost.quickAdd == nil)
         #expect(rig.model.notice?.text == "Added “Tiles”")
         #expect(rig.model.notice?.opens == "made-1")
         rig.model.openFromNotice("made-1")
@@ -850,7 +850,7 @@ struct ShellMakingTests {
         rig.backend.parentRefusal = "It is in the Bin."
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
-        let quick = try #require(rig.model.quickAdd)
+        let quick = try #require(rig.model.quickAddHost.quickAdd)
         quick.appear()
         try await reach { quick.form != nil }
         quick.title = "Tiles"
@@ -978,20 +978,20 @@ struct ShellMakingTests {
         let rig = Rig()
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
-        let quick = try #require(rig.model.quickAdd)
-        #expect(rig.model.quickAddFadesOut)
+        let quick = try #require(rig.model.quickAddHost.quickAdd)
+        #expect(rig.model.quickAddHost.fadesOut)
         quick.appear()
         try await reach { quick.form != nil }
         quick.title = "Tiles"
         await quick.add(open: false)
-        #expect(rig.model.quickAdd == nil)
-        #expect(!rig.model.quickAddFadesOut)
+        #expect(rig.model.quickAddHost.quickAdd == nil)
+        #expect(!rig.model.quickAddHost.fadesOut)
 
         rig.model.showQuickAdd()
-        #expect(rig.model.quickAddFadesOut)
-        rig.model.quickAdd?.press(.escape)
-        #expect(rig.model.quickAdd == nil)
-        #expect(rig.model.quickAddFadesOut)
+        #expect(rig.model.quickAddHost.fadesOut)
+        rig.model.quickAddHost.quickAdd?.press(.escape)
+        #expect(rig.model.quickAddHost.quickAdd == nil)
+        #expect(rig.model.quickAddHost.fadesOut)
     }
 }
 

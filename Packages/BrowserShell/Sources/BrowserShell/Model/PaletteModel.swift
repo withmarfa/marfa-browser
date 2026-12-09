@@ -45,7 +45,7 @@ final class PaletteModel {
     ///   - pageSize: The most results one search gives.
     ///   - search: Searches the Marfa for the words, best match first.
     init(
-        pageSize: Int = ShellModel.searchLimit, search: @escaping @MainActor (String) async throws -> [FoundItem]
+        pageSize: Int = PaletteHost.searchLimit, search: @escaping @MainActor (String) async throws -> [FoundItem]
     ) {
         self.pageSize = pageSize
         self.search = search

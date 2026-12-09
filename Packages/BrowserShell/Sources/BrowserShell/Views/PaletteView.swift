@@ -9,18 +9,19 @@ extension View {
     ///
     /// The page behind stays at full strength, with no veil; a click outside the palette closes it.
     func palette(model: ShellModel) -> some View {
-        modifier(PaletteHost(model: model))
+        modifier(PaletteOverlay(model: model))
     }
 }
 
-private struct PaletteHost: ViewModifier {
+private struct PaletteOverlay: ViewModifier {
     let model: ShellModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let palette = model.paletteHost.palette
         content
             .overlay {
-                if model.palette.isShown {
+                if palette.isShown {
                     // Placed from the window's own top, not below the title bar's safe area, in either bar.
                     GeometryReader { proxy in
                         PaletteLayer(model: model, room: proxy.size)
@@ -29,15 +30,12 @@ private struct PaletteHost: ViewModifier {
                     .transition(.opacity)
                 }
             }
-            .animation(
-                model.palette.changeFades ? Motion.fade(reduceMotion: reduceMotion) : nil,
-                value: model.palette.isShown
-            )
+            .animation(palette.changeFades ? Motion.fade(reduceMotion: reduceMotion) : nil, value: palette.isShown)
     }
 }
 
-/// The palette placed in the window: 12% down from the window's top, 720 wide or the window less 24 at each side, its list no taller than
-/// leaves 24 under it.
+/// The palette placed in the window: ``PartSize/paletteTop`` down from the window's top, ``PartSize/palette`` wide or the
+/// window less ``PartSize/paletteMargin`` at each side, its list no taller than leaves that margin under it.
 private struct PaletteLayer: View {
     let model: ShellModel
     let room: CGSize
@@ -52,9 +50,9 @@ private struct PaletteLayer: View {
         ZStack(alignment: .top) {
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture { model.palette.hide(fading: true) }
+                .onTapGesture { model.paletteHost.palette.hide(fading: true) }
                 .accessibilityHidden(true)
-            PaletteView(model: model, listHeight: listHeight)
+            PaletteView(host: model.paletteHost, commands: model, listHeight: listHeight)
                 .frame(width: width)
                 .padding(.top, top)
         }
@@ -64,14 +62,18 @@ private struct PaletteLayer: View {
 /// The palette's content: its field, its list, its capsule and the Actions panel, with every key it answers.
 ///
 /// The keyboard is in the palette's field, or in Actions' field while Actions shows, from the update that shows it.
+///
+/// A browser window passes its model as `commands`, which draws the commands mode's rows. The panel over another app
+/// passes none, and its palette never leaves the items mode.
 struct PaletteView: View {
-    let model: ShellModel
+    let host: PaletteHost
+    let commands: ShellModel?
     let listHeight: CGFloat
 
-    private var palette: PaletteModel { model.palette }
+    private var palette: PaletteModel { host.palette }
 
     var body: some View {
-        let sections = model.paletteSections
+        let sections = host.sections
         let entries = sections.flatMap(\.entries)
         let chosen = palette.chosen(in: entries)
         ScrollViewReader { proxy in
@@ -96,12 +98,12 @@ struct PaletteView: View {
         }
         .onKeyPress(keys: ["j"]) { press in
             guard press.modifiers == .command else { return .ignored }
-            model.toggleActions()
+            host.toggleActions()
             return .handled
         }
         .onKeyPress(.return, phases: .down) { press in
             guard press.modifiers == .command else { return .ignored }
-            model.openChosenInNewWindow()
+            host.openChosenInNewWindow()
             return .handled
         }
         .onExitCommand { palette.escape() }
@@ -114,14 +116,14 @@ struct PaletteView: View {
         PaletteFieldRow(
             finding: palette.mode == .items ? .items : .commands, count: palette.count,
             countIsAtLeast: palette.countIsAtLeast, isSearching: palette.isSearching,
-            switchMode: { model.switchPaletteMode() },
+            switchMode: { host.switchMode() },
             field: {
                 PaletteTextField(
                     text: Binding(get: { palette.text }, set: { palette.type($0) }),
                     prompt: palette.mode == .items ? .searchItemsPrompt : .searchCommandsPrompt,
                     hasKeyboard: !palette.actionsShown
                 )
-                .onSubmit { model.runChosenPaletteEntry() }
+                .onSubmit { host.runChosen() }
             })
     }
 
@@ -131,8 +133,8 @@ struct PaletteView: View {
     private func list(_ sections: [PaletteSection], entries: [PaletteEntry], chosen: PaletteEntry?) -> some View {
         if palette.mode == .items, palette.showsNothingFound {
             PaletteNothingFound(
-                offer: Text(DesignWords.newItemNamed(type: model.newItemTypeName, title: palette.words)),
-                canMake: palette.foundNothing, make: { model.runChosenPaletteEntry() })
+                offer: Text(DesignWords.newItemNamed(type: host.newTypeName, title: palette.words)),
+                canMake: palette.foundNothing, make: { host.runChosen() })
         } else if entries.isEmpty, palette.searchFailed {
             PaletteQuietLine(Text(verbatim: Words.searchFailed))
         } else if entries.isEmpty, !palette.words.isEmpty, !palette.isSearching {
@@ -156,37 +158,39 @@ struct PaletteView: View {
         case .result(let found):
             let words = PaletteResults.words(palette.foundWords ?? "")
             PaletteItemRow(
-                icon: model.marfa.catalog.typeNames.entry(found.row.type)?.icon,
-                family: model.marfa.catalog.typeNames.family(found.row.type),
+                icon: host.marfa.catalog.typeNames.entry(found.row.type)?.icon,
+                family: host.marfa.catalog.typeNames.family(found.row.type),
                 title: PaletteResults.marked(RowText.name(found.row), words), line: line(of: found, words: words),
                 feed: found.row.tier == .feed ? Text(DesignWords.feed) : nil,
                 when: Text(verbatim: ShellDates.when(found.row.updated)), isChosen: isChosen,
-                action: { model.run(entry) })
+                action: { host.run(entry) })
         case .namedItem(let row):
             PaletteCommandRow(
                 icon: .type(
-                    icon: model.marfa.catalog.typeNames.entry(row.type)?.icon,
-                    family: model.marfa.catalog.typeNames.family(row.type)),
-                title: Text(verbatim: RowText.name(row)), isChosen: isChosen, action: { model.run(entry) })
+                    icon: host.marfa.catalog.typeNames.entry(row.type)?.icon,
+                    family: host.marfa.catalog.typeNames.family(row.type)),
+                title: Text(verbatim: RowText.name(row)), isChosen: isChosen, action: { host.run(entry) })
         case .command(let command):
             PaletteCommandRow(
-                icon: .symbol(PaletteCommands.symbol(of: command)), title: Text(verbatim: model.title(of: command)),
-                shortcut: model.services.shortcut(command)?.keys, isDestructive: PaletteCommands.isDestructive(command),
-                isEnabled: model.isEnabled(command), isChosen: isChosen, action: { model.run(entry) })
+                icon: .symbol(PaletteCommands.symbol(of: command)),
+                title: Text(verbatim: commands?.title(of: command) ?? command.title),
+                shortcut: host.marfa.services.shortcut(command)?.keys,
+                isDestructive: PaletteCommands.isDestructive(command), isEnabled: commands?.isEnabled(command) ?? false,
+                isChosen: isChosen, action: { host.run(entry) })
         case .place(let place, let title):
             PaletteCommandRow(
-                icon: icon(of: place), title: Text(verbatim: title), isChosen: isChosen, action: { model.run(entry) })
+                icon: icon(of: place), title: Text(verbatim: title), isChosen: isChosen, action: { host.run(entry) })
         case .favourite(_, let isOn):
             PaletteCommandRow(
                 icon: .symbol(.star), title: Text(isOn ? DesignWords.removeFromFavourites : .addToFavourites),
-                isChosen: isChosen, action: { model.run(entry) })
+                isChosen: isChosen, action: { host.run(entry) })
         }
     }
 
     /// The line under a result: the words round what was found when they say more than the title, or else the start
     /// of the item's text.
     private func line(of found: FoundItem, words: [String]) -> [MarkedRun]? {
-        if let excerpt = found.excerpt, model.services.preferences.showsMatchingLine,
+        if let excerpt = found.excerpt, host.marfa.services.preferences.showsMatchingLine,
             PaletteResults.excerpt(excerpt, saysMoreThan: found.row.title)
         {
             return PaletteResults.runs(of: excerpt)
@@ -197,7 +201,7 @@ struct PaletteView: View {
     private func icon(of place: Place) -> PaletteRowIcon {
         switch place {
         case .type(let id):
-            .type(icon: model.marfa.catalog.typeNames.entry(id)?.icon, family: model.marfa.catalog.typeNames.family(id))
+            .type(icon: host.marfa.catalog.typeNames.entry(id)?.icon, family: host.marfa.catalog.typeNames.family(id))
         case .view: .symbol(.view)
         case .tag: .symbol(.tag)
         case .collection: .symbol(.collection)
@@ -211,14 +215,14 @@ struct PaletteView: View {
     @ViewBuilder private func bar(for chosen: PaletteEntry) -> some View {
         PaletteBar {
             if chosen.itemID != nil {
-                PaletteBarButton(Text(DesignWords.open), shortcut: ShortcutKeys("\r")) { model.run(chosen) }
+                PaletteBarButton(Text(DesignWords.open), shortcut: ShortcutKeys("\r")) { host.run(chosen) }
                 if palette.mode == .items {
                     PaletteBarButton(
                         Text(DesignWords.actions), shortcut: ShortcutKeys("j", .command), isOn: palette.actionsShown,
-                        action: model.toggleActions)
+                        action: host.toggleActions)
                 }
             } else {
-                PaletteBarButton(Text(DesignWords.run), shortcut: ShortcutKeys("\r")) { model.run(chosen) }
+                PaletteBarButton(Text(DesignWords.run), shortcut: ShortcutKeys("\r")) { host.run(chosen) }
             }
         }
     }
@@ -226,14 +230,14 @@ struct PaletteView: View {
     // MARK: Actions
 
     @ViewBuilder private var actionsPanel: some View {
-        if let item = model.actionsItem {
-            let groups = model.actions(for: item)
+        if let item = host.actionsItem {
+            let groups = host.actions(for: item)
             let ids = groups.flatMap { $0 }.map(\.rawValue)
             let chosen = palette.chosenAction(in: ids)
             ActionsPanel(
                 item: .init(
-                    icon: model.marfa.catalog.typeNames.entry(item.type)?.icon,
-                    family: model.marfa.catalog.typeNames.family(item.type),
+                    icon: host.marfa.catalog.typeNames.entry(item.type)?.icon,
+                    family: host.marfa.catalog.typeNames.family(item.type),
                     title: Text(verbatim: RowText.name(item)))
             ) {
                 if groups.isEmpty {
@@ -243,9 +247,9 @@ struct PaletteView: View {
                         if index > 0 { ActionsSeparator() }
                         ForEach(groups[index], id: \.self) { action in
                             ActionsRow(
-                                model.actionDesign(action, for: item), shortcut: model.actionKeys(action),
+                                host.actionDesign(action, for: item), shortcut: host.actionKeys(action),
                                 isChosen: action.rawValue == chosen
-                            ) { model.perform(action, on: item) }
+                            ) { host.perform(action, on: item) }
                             .onContinuousHover { phase in
                                 if case .active = phase { palette.chooseAction(action.rawValue) }
                             }
@@ -258,7 +262,7 @@ struct PaletteView: View {
                     prompt: .searchActionsPrompt, in: .actions, hasKeyboard: palette.actionsShown
                 )
                 .onSubmit {
-                    if let chosen, let action = PaletteAction(rawValue: chosen) { model.perform(action, on: item) }
+                    if let chosen, let action = PaletteAction(rawValue: chosen) { host.perform(action, on: item) }
                 }
             }
             .actionsMotion(isShown: palette.actionsShown)
@@ -266,8 +270,8 @@ struct PaletteView: View {
     }
 
     private func move(_ delta: Int, _ entries: [PaletteEntry]) -> KeyPress.Result {
-        if palette.actionsShown, let item = model.actionsItem {
-            palette.moveAction(by: delta, in: model.actions(for: item).flatMap { $0 }.map(\.rawValue))
+        if palette.actionsShown, let item = host.actionsItem {
+            palette.moveAction(by: delta, in: host.actions(for: item).flatMap { $0 }.map(\.rawValue))
         } else {
             palette.move(by: delta, in: entries)
         }

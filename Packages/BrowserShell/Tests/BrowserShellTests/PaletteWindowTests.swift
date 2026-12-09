@@ -113,7 +113,7 @@ extension RealWindowTests {
             type("book", in: window)
 
             #expect(fieldWithKeyboard(in: window) == paletteField)
-            #expect(rig.model.palette.text == "book")
+            #expect(rig.model.paletteHost.palette.text == "book")
         }
 
         @Test func typingStraightAfterCommandJReachesActionsAndEscGivesItBack() async throws {
@@ -123,22 +123,22 @@ extension RealWindowTests {
             try await settle(window)
             rig.model.openPalette(.items)
             type("book", in: window)
-            try await settle(window) { rig.model.actionsItem?.id == "b" }
+            try await settle(window) { rig.model.paletteHost.actionsItem?.id == "b" }
 
             press("j", .command, code: 38, in: window)
             type("co", in: window)
 
-            #expect(rig.model.palette.actionsShown)
+            #expect(rig.model.paletteHost.palette.actionsShown)
             #expect(fieldWithKeyboard(in: window) == actionsField)
-            #expect(rig.model.palette.actionsText == "co")
-            #expect(rig.model.palette.text == "book")
+            #expect(rig.model.paletteHost.palette.actionsText == "co")
+            #expect(rig.model.paletteHost.palette.text == "book")
 
             press("\u{1B}", code: 53, in: window)
             type("s", in: window)
 
-            #expect(!rig.model.palette.actionsShown)
+            #expect(!rig.model.paletteHost.palette.actionsShown)
             #expect(fieldWithKeyboard(in: window) == paletteField)
-            #expect(rig.model.palette.text == "books", "\(rig.model.palette.text)")
+            #expect(rig.model.paletteHost.palette.text == "books", "\(rig.model.paletteHost.palette.text)")
         }
 
         /// The Tab key moves to the next view that can take the keyboard, so hidden Actions must not be one.
@@ -150,7 +150,7 @@ extension RealWindowTests {
             rig.model.openPalette(.items)
             type("book", in: window)
             try await settle(window) {
-                rig.model.actionsItem?.id == "b" && textField(actionsField, in: window.contentView) != nil
+                rig.model.paletteHost.actionsItem?.id == "b" && textField(actionsField, in: window.contentView) != nil
             }
 
             let field = try #require(textField(actionsField, in: window.contentView))
