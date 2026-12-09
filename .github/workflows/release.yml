@@ -490,13 +490,15 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Holds no environment and reads no secret, so a withdraw run on a ref the environment does not admit stops here.
+  # Holds no environment and reads no secret, so a withdraw run on a ref the environment does not admit, or on a tag
+  # whose commit is not on main's history, stops here before a job that can read a secret runs that commit's scripts.
   withdraw-ref:
     name: Check the withdraw run
     if: github.event_name == 'workflow_dispatch' && inputs.withdraw != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
       - name: Refuse a tag that is not a version, or a run that is not on a release tag
         env:
@@ -514,6 +516,21 @@ jobs:
             exit 1
           fi
           echo "Withdrawing $WITHDRAW, with the workflow of $REF_NAME."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, to refuse a tag whose commit is not on main's, as the gate does for a publish.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse a tag whose commit is not on main
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$REF_NAME is at $GITHUB_SHA, which is not on main's history. Run the withdraw on the newest release tag on main."
+            exit 1
+          fi
 
   withdraw:
     name: Withdraw a release
@@ -576,11 +593,6 @@ jobs:
               "$RUNNER_TEMP/stable.dmg"
           fi
 
-      - name: Mark the GitHub release withdrawn
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash Scripts/release/withdraw-release.sh mark "$WITHDRAW"
-
       # As in `publish`: the signature covers the bytes uploaded below, so nothing writes the appcast after this step.
       - name: Sign the appcast
         env:
@@ -589,6 +601,11 @@ jobs:
         run: |
           python3 Scripts/release/feed_signature.py sign "$RUNNER_TEMP/appcast.xml"
           python3 Scripts/release/feed_signature.py verify "$RUNNER_TEMP/appcast.xml"
+
+      - name: Mark the GitHub release withdrawn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash Scripts/release/withdraw-release.sh mark "$WITHDRAW"
 
       - name: Upload to the downloads bucket
         env:

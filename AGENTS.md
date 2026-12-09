@@ -540,8 +540,9 @@ archive is `Marfa Browser.app` with the release's bundle identifier and display 
 release.yml --ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves the stable download, for a release, to
 the newest release left (checked against its enclosure's length, address and signature) and marks the GitHub release a
 withdrawn pre-release, with the appcast signed and uploaded last. Only a release tag's ref gets the `release`
-environment. A withdraw lasts: `publish` refuses a tag whose GitHub release is marked withdrawn, so rerunning that tag's
-run fails before any upload.
+environment, and the run stops before it when the tag's commit is not on `main`. A withdraw lasts: `publish` refuses a
+tag whose GitHub release is marked withdrawn, so rerunning that tag's run fails before any upload. Keep a withdrawn
+GitHub release: deleting it lets a rerun of its tag publish it again.
 
 The `release` environment has no required reviewer, because agents release. Its one rule is a deployment rule that
 admits only `v*` tags. The `Release tags` ruleset limits who can create, move or delete a `v*` tag: the environment

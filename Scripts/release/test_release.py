@@ -1682,7 +1682,7 @@ class WithdrawWorkflowTests(unittest.TestCase):
         self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.withdraw != ''", check)
         self.assertNotIn("environment:", check)
         self.assertNotIn("secrets.", check)
-        self.assertIn("permissions: {}", check)
+        self.assertEqual(re.findall(r"^      ([a-z-]+): ([a-z]+)$", check, re.MULTILINE), [("contents", "read")])
         withdraw = self.header("withdraw")
         self.assertIn("needs: withdraw-ref", withdraw)
         self.assertIn("environment: release", withdraw)
@@ -1692,7 +1692,7 @@ class WithdrawWorkflowTests(unittest.TestCase):
     def test_the_check_refuses_a_ref_that_is_not_a_release_tag_and_a_tag_that_is_not_a_version(self):
         check = self.jobs()["withdraw-ref"]
         script = check[check.index("run: |") + len("run: |"):]
-        script = "\n".join(line[10:] for line in script.splitlines())
+        script = "\n".join(line[10:] for line in script[:script.index("\n      - ")].splitlines())
         for withdraw, ref_type, ref_name, ok in (
             ("v0.1.8", "tag", "v0.1.9", True),
             ("v0.1.8", "branch", "main", False),
@@ -1710,6 +1710,34 @@ class WithdrawWorkflowTests(unittest.TestCase):
                 if ref_type != "tag" and withdraw.startswith("v0"):
                     self.assertIn("gh workflow run release.yml --ref <newest tag> -f withdraw=v0.1.8", result.stdout)
 
+    def test_the_check_refuses_a_tag_whose_commit_is_not_on_main(self):
+        check = self.jobs()["withdraw-ref"]
+        step = check[check.index("- name: Refuse a tag whose commit is not on main"):]
+        script = step[step.index("run: |") + len("run: |"):]
+        script = "\n".join(line[10:] for line in script.splitlines())
+        self.assertLess(check.index("fetch-depth: 0"), check.index("- name: Refuse a tag whose commit is not on main"))
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo)
+
+        def git(*args):
+            return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q")
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "on main")
+        on_main = git("rev-parse", "HEAD")
+        git("update-ref", "refs/remotes/origin/main", on_main)
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "off main")
+        off_main = git("rev-parse", "HEAD")
+        for sha, ok in ((on_main, True), (off_main, False)):
+            with self.subTest(on_main=ok):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script], capture_output=True, text=True, cwd=repo,
+                    env={**os.environ, "GITHUB_SHA": sha, "REF_NAME": "v0.1.9"},
+                )
+                self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+                if not ok:
+                    self.assertIn("not on main's history", result.stdout)
+
     def test_the_withdraw_job_changes_the_feed_last_and_reads_it_back(self):
         withdraw = self.jobs()["withdraw"]
         calls = [line.strip() for line in withdraw.splitlines() if "upload-r2.sh" in line or "verify-public.sh" in line]
@@ -1720,8 +1748,9 @@ class WithdrawWorkflowTests(unittest.TestCase):
         steps = re.findall(r"^      - name: (.*)$", withdraw, re.MULTILINE)
         self.assertEqual(steps[-1], "Upload to the downloads bucket")
         order = [withdraw.index(text) for text in (
-            "check-secrets.sh withdraw", "--withdraw \"$WITHDRAW\"", "fetch-download.sh", 'withdraw-release.sh mark "$WITHDRAW"',
-            'feed_signature.py sign "$RUNNER_TEMP/appcast.xml"', 'feed_signature.py verify "$RUNNER_TEMP/appcast.xml"', "upload-r2.sh",
+            "check-secrets.sh withdraw", "--withdraw \"$WITHDRAW\"", "fetch-download.sh",
+            'feed_signature.py sign "$RUNNER_TEMP/appcast.xml"', 'feed_signature.py verify "$RUNNER_TEMP/appcast.xml"',
+            'withdraw-release.sh mark "$WITHDRAW"', "upload-r2.sh",
         )]
         self.assertEqual(order, sorted(order))
         self.assertEqual(withdraw.count("GH_TOKEN"), 1)
@@ -1733,7 +1762,7 @@ class WithdrawWorkflowTests(unittest.TestCase):
         self.assertNotIn("SPARKLE_ED_PRIVATE_KEY", self.header("withdraw"))
         self.assertEqual(withdraw.count("SPARKLE_ED_PRIVATE_KEY: ${{"), 2)
         check = withdraw[withdraw.index("- name: Check the environment's values"):withdraw.index("- name: Take the tag out")]
-        sign = withdraw[withdraw.index("- name: Sign the appcast"):withdraw.index("- name: Upload to the downloads bucket")]
+        sign = withdraw[withdraw.index("- name: Sign the appcast"):withdraw.index("- name: Mark the GitHub release withdrawn")]
         self.assertIn("SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}", check)
         self.assertIn("SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}", sign)
         self.assertEqual(
