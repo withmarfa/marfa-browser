@@ -7,17 +7,17 @@ import SwiftUI
 ///
 /// It registers its text with `UnsavedText` while it is open, and Escape cancels it as Cancel does.
 struct ChangeTypeSheet: View {
-    let shell: ShellModel
+    let sheets: ShellSheets
     @State private var model: ChangeTypeModel
 
-    init(shell: ShellModel, target: ChangeTypeTarget) {
-        self.shell = shell
-        _model = State(initialValue: shell.changeTypeModel(for: target))
+    init(sheets: ShellSheets, target: ChangeTypeTarget) {
+        self.sheets = sheets
+        _model = State(initialValue: sheets.changeTypeModel(for: target))
     }
 
     var body: some View {
         ChangeTypeForm(model: model)
-            .sheetText(model, shown: shell.shownSheet, isSaving: model.isSaving)
+            .sheetText(model, shown: sheets.shownSheet, isSaving: model.isSaving)
     }
 }
 

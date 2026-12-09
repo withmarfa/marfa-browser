@@ -15,7 +15,7 @@ struct OrganisingSheetTests {
     }
 
     private func sheet(_ rig: Rig, _ kind: NameSheetKind, text: String) -> NameSheetModel {
-        let sheet = rig.model.nameSheetModel(for: kind)
+        let sheet = rig.model.sheets.nameSheetModel(for: kind)
         sheet.appear()
         sheet.text = text
         return sheet
@@ -29,7 +29,7 @@ struct OrganisingSheetTests {
         narrowing.tags = ["lisbon"]
         rig.model.page.setNarrowing(narrowing)
         rig.model.perform(.saveAsView)
-        #expect(rig.model.nameSheet == .saveAsView)
+        #expect(rig.model.sheets.nameSheet == .saveAsView)
 
         let sheet = sheet(rig, .saveAsView, text: "  Trip tasks ")
         await sheet.submit()
@@ -39,7 +39,7 @@ struct OrganisingSheetTests {
         #expect(saved.query.filters.tags == ["lisbon"])
         #expect(rig.model.place == .view("view-1"))
         #expect(rig.marfa.catalog.savedViews.map(\.title) == ["Trip tasks"])
-        #expect(rig.model.nameSheet == nil)
+        #expect(rig.model.sheets.nameSheet == nil)
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
@@ -114,7 +114,7 @@ struct OrganisingSheetTests {
         #expect(await quitting.value.canProceed)
         await submitting.value
         #expect(rig.backend.savedViews.map(\.title) == ["Trip tasks"])
-        #expect(rig.model.nameSheet == nil)
+        #expect(rig.model.sheets.nameSheet == nil)
     }
 
     @Test func theBinCannotBeSavedAsAView() {
@@ -128,7 +128,7 @@ struct OrganisingSheetTests {
     @Test func aNewCollectionIsMadeWithItsNameAndOpened() async {
         let rig = rig()
         rig.model.perform(.newCollection)
-        #expect(rig.model.nameSheet == .newCollection)
+        #expect(rig.model.sheets.nameSheet == .newCollection)
         await sheet(rig, .newCollection, text: " Lisbon, May 2027 ").submit()
         #expect(rig.backend.collectionsMade == ["Lisbon, May 2027"])
         #expect(rig.model.place == .collection("collection-1"))
@@ -157,8 +157,8 @@ struct OrganisingSheetTests {
     @Test func renameOpensWithTheNameAndVersionReadAndRenamesAtThatVersion() async throws {
         let rig = rig(.collection("c1"))
         rig.backend.bases["c1"] = lisbon
-        await rig.model.openRenameCollection()
-        let kind = try #require(rig.model.nameSheet)
+        await rig.model.sheets.openRenameCollection()
+        let kind = try #require(rig.model.sheets.nameSheet)
         #expect(kind == .renameCollection(id: "c1", current: "Lisbon", version: 7))
         let sheet = sheet(rig, kind, text: " Lisbon, May 2027 ")
         #expect(sheet.canSubmit)
@@ -166,14 +166,14 @@ struct OrganisingSheetTests {
         #expect(rig.backend.renamedCollections.map(\.id) == ["c1"])
         #expect(rig.backend.renamedCollections.map(\.title) == ["Lisbon, May 2027"])
         #expect(rig.backend.renamedCollections.map(\.version) == [7])
-        #expect(rig.model.nameSheet == nil)
+        #expect(rig.model.sheets.nameSheet == nil)
     }
 
     @Test func aRenameThatCannotReadTheCollectionSaysWhyAndOpensNothing() async {
         let rig = rig(.collection("c1"))
         rig.backend.basisError = FakeRefusal(reason: "Gone.")
-        await rig.model.openRenameCollection()
-        #expect(rig.model.nameSheet == nil)
+        await rig.model.sheets.openRenameCollection()
+        #expect(rig.model.sheets.nameSheet == nil)
         #expect(rig.model.notice?.kind == .problem)
     }
 
@@ -214,7 +214,7 @@ struct OrganisingSheetTests {
     @Test func aWebAddressIsSavedAsABookmarkAndOpened() async {
         let rig = rig()
         rig.model.perform(.addWebAddress)
-        #expect(rig.model.nameSheet == .addWebAddress)
+        #expect(rig.model.sheets.nameSheet == .addWebAddress)
         await sheet(rig, .addWebAddress, text: " https://www.timeout.com/lisbon ").submit()
         #expect(rig.backend.addresses.map(\.absoluteString) == ["https://www.timeout.com/lisbon"])
         #expect(rig.model.navigation.openItemID == "bookmark-1")
@@ -421,8 +421,8 @@ struct OrganisingSheetTests {
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.changeType)
-        let target = try #require(rig.model.changeTypeTarget)
-        let model = rig.model.changeTypeModel(for: target)
+        let target = try #require(rig.model.sheets.changeTypeTarget)
+        let model = rig.model.sheets.changeTypeModel(for: target)
         model.appear()
         try await settled(model)
         return model
@@ -452,7 +452,7 @@ struct OrganisingSheetTests {
         #expect(rig.backend.changedTypes.first?.id == "a")
         #expect(rig.backend.changedTypes.first?.type == "app.plant")
         #expect(rig.backend.changedTypes.first?.fields == ["species": "Pteridium"])
-        #expect(rig.model.changeTypeTarget == nil)
+        #expect(rig.model.sheets.changeTypeTarget == nil)
         #expect(rig.model.notice?.text == "Changed to Plant.")
         #expect(rig.model.services.unsavedText.count == 0)
     }
@@ -521,7 +521,7 @@ struct OrganisingSheetTests {
         await model.submit()
         #expect(model.values["species"] == "Pteridium")
         #expect(model.message == "Species is needed for this type.")
-        #expect(rig.model.changeTypeTarget != nil)
+        #expect(rig.model.sheets.changeTypeTarget != nil)
         #expect(rig.model.services.unsavedText.count == 1)
     }
 

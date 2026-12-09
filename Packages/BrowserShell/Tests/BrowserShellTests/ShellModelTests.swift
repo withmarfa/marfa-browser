@@ -456,19 +456,19 @@ struct StatesTests {
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         await rig.model.quickLook("a")
-        #expect(rig.model.previewURL == nil)
+        #expect(rig.model.sheets.previewURL == nil)
         #expect(rig.model.notice?.kind == .info)
 
         rig.backend.fileURL = URL(filePath: "/tmp/a.txt")
         await rig.model.quickLook("a")
-        #expect(rig.model.previewURL == URL(filePath: "/tmp/a.txt"))
+        #expect(rig.model.sheets.previewURL == URL(filePath: "/tmp/a.txt"))
     }
 
     @Test func aTagIsAddedToTheTargetsOnly() async {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         rig.model.page.click(1, command: false, shift: false)
-        await rig.model.addTag("  later ")
+        await rig.model.sheets.addTag("  later ")
         #expect(rig.backend.applied.last?.0 == .addTag("later"))
         #expect(rig.backend.applied.last?.1 == ["b"])
     }

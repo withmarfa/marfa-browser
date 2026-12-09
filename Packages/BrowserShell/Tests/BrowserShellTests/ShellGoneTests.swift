@@ -27,7 +27,7 @@ struct ShellGoneTests {
         let rig = Rig(world: [.make("a")], place: .collection("c1"))
         rig.backend.organiseRefusal = refusal
         rig.model.sync()
-        let sheet = rig.model.nameSheetModel(for: kind)
+        let sheet = rig.model.sheets.nameSheetModel(for: kind)
         sheet.appear()
         sheet.text = text
         return (sheet, left(rig))
@@ -73,7 +73,7 @@ struct ShellGoneTests {
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
         await rig.marfa.catalog.read()
         rig.model.sync()
-        let model = rig.model.changeTypeModel(for: ChangeTypeTarget(itemID: "a"))
+        let model = rig.model.sheets.changeTypeModel(for: ChangeTypeTarget(itemID: "a"))
         model.appear()
         for _ in 0..<200 where model.isReading || model.current == nil { try await Task.sleep(for: .milliseconds(10)) }
         model.selected = "app.plant"
@@ -109,7 +109,7 @@ struct ShellGoneTests {
 
     private func addTagSheet() async -> (TagPickerModel, Left) {
         let rig = Rig(world: [.make("a"), .make("b")])
-        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
+        let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
         picker.query = "lisbon-2027"
         return (picker, left(rig))
     }

@@ -184,7 +184,7 @@ struct KeyboardReturnTests {
         rig.model.keyboard.window = { window }
 
         rig.model.noteKeyboardBeforeOverlay()
-        rig.model.nameSheet = .newCollection
+        rig.model.sheets.nameSheet = .newCollection
         rig.model.overlayClosed()
 
         #expect(rig.model.listKeyboardReturns == 0)

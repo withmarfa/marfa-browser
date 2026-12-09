@@ -272,7 +272,7 @@ struct Screens {
         }
         try await draw(
             "N11b-Archived-Item", at: .home, patience: 8,
-            change: { $0.navigation.open(row.id, as: .fullPane) }, after: { $0.infoPanelShown = true })
+            change: { $0.navigation.open(row.id, as: .fullPane) }, after: { $0.sheets.infoPanelShown = true })
     }
 
     func drawItems(_ pages: [Picked]) async throws {
@@ -293,7 +293,7 @@ struct Screens {
             try await draw(
                 page.frame, at: place, size: size, opening: beside ? .besideList : .fullPane, patience: 8,
                 change: { $0.navigation.open(page.itemID, as: beside ? .besideList : .fullPane) },
-                after: { if page.frame != "K05-bookmark" { $0.infoPanelShown = true } })
+                after: { if page.frame != "K05-bookmark" { $0.sheets.infoPanelShown = true } })
         }
     }
 

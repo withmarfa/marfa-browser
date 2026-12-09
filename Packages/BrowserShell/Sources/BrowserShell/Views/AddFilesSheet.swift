@@ -57,34 +57,36 @@ struct AddFilesSheet: View {
 extension View {
     /// Hosts Add Files in the window.
     ///
-    /// The file chooser shows while `model.isChoosingFiles` is set, and the dialog in the system sheet while
-    /// `model.addingFiles` is set. Escape on the dialog cancels it, adding nothing, except while files are being added.
-    func addFiles(model: ShellModel) -> some View {
-        modifier(AddFilesHost(model: model))
+    /// The file chooser shows while `sheets.isChoosingFiles` is set, and the dialog in the system sheet while
+    /// `sheets.addingFiles` is set. Escape on the dialog cancels it, adding nothing, except while files are being added.
+    func addFiles(_ sheets: ShellSheets) -> some View {
+        modifier(AddFilesHost(sheets: sheets))
     }
 }
 
 private struct AddFilesHost: ViewModifier {
-    @Bindable var model: ShellModel
+    @Bindable var sheets: ShellSheets
 
     func body(content: Content) -> some View {
         content
             .fileImporter(
-                isPresented: $model.isChoosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true
+                isPresented: $sheets.isChoosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true
             ) { result in
                 guard case .success(let files) = result else { return }
-                Task { await model.filesChosen(files) }
+                Task { await sheets.filesChosen(files) }
             }
             .sheet(item: dialog) { dialog in
-                AddFilesSheet(model: dialog, names: model.marfa.catalog.typeNames, onCancel: model.cancelAddingFiles)
-                    .presentationPreventsAppTermination(false)
+                AddFilesSheet(
+                    model: dialog, names: sheets.marfa.catalog.typeNames, onCancel: sheets.cancelAddingFiles
+                )
+                .presentationPreventsAppTermination(false)
             }
     }
 
     /// Presents the dialog, and cancels it when the system dismisses it, as on Escape.
     private var dialog: Binding<AddFilesModel?> {
         Binding(
-            get: { model.addingFiles },
-            set: { value in if value == nil, model.addingFiles != nil { model.cancelAddingFiles() } })
+            get: { sheets.addingFiles },
+            set: { value in if value == nil, sheets.addingFiles != nil { sheets.cancelAddingFiles() } })
     }
 }

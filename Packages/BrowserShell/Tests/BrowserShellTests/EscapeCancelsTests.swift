@@ -20,8 +20,8 @@ struct EscapeCancelsTests {
     /// A New Collection sheet whose view has appeared, holding `text`.
     private func collectionSheet(_ rig: Rig, text: String) -> NameSheetModel {
         rig.model.perform(.newCollection)
-        let sheet = rig.model.nameSheetModel(for: .newCollection)
-        rig.model.shownSheet.appeared(sheet)
+        let sheet = rig.model.sheets.nameSheetModel(for: .newCollection)
+        rig.model.sheets.shownSheet.appeared(sheet)
         sheet.text = text
         return sheet
     }
@@ -32,10 +32,10 @@ struct EscapeCancelsTests {
         let sheet = collectionSheet(rig, text: "Project X")
         #expect(unsaved.count == 1)
 
-        rig.model.dismissing(\.nameSheet).wrappedValue = nil
-        await rig.model.shownSheet.went(sheet)?.value
+        rig.model.sheets.dismissing(\.nameSheet).wrappedValue = nil
+        await rig.model.sheets.shownSheet.went(sheet)?.value
 
-        #expect(rig.model.nameSheet == nil)
+        #expect(rig.model.sheets.nameSheet == nil)
         #expect(unsaved.count == 0)
         #expect(rig.backend.collectionsMade.isEmpty)
         #expect(await unsaved.flushAll(reportShown: true).canProceed)
@@ -47,13 +47,13 @@ struct EscapeCancelsTests {
     ])
     func escapeKeepsNothingOnEveryNameSheet(_ kind: NameSheetKind) async {
         let rig = rig()
-        rig.model.nameSheet = kind
-        let sheet = rig.model.nameSheetModel(for: kind)
-        rig.model.shownSheet.appeared(sheet)
+        rig.model.sheets.nameSheet = kind
+        let sheet = rig.model.sheets.nameSheetModel(for: kind)
+        rig.model.sheets.shownSheet.appeared(sheet)
         sheet.text = kind == .addWebAddress ? "https://example.com/escape" : "Escape"
 
-        rig.model.dismissing(\.nameSheet).wrappedValue = nil
-        await rig.model.shownSheet.went(sheet)?.value
+        rig.model.sheets.dismissing(\.nameSheet).wrappedValue = nil
+        await rig.model.sheets.shownSheet.went(sheet)?.value
 
         #expect(rig.model.services.unsavedText.count == 0)
         #expect(rig.backend.savedViews.isEmpty)
@@ -66,8 +66,8 @@ struct EscapeCancelsTests {
         let sheet = collectionSheet(rig, text: "Project X")
 
         // The app closes a sheet by setting the property, never through the window's binding.
-        rig.model.nameSheet = nil
-        await rig.model.shownSheet.went(sheet)?.value
+        rig.model.sheets.nameSheet = nil
+        await rig.model.sheets.shownSheet.went(sheet)?.value
 
         #expect(rig.backend.collectionsMade == ["Project X"])
         #expect(rig.model.services.unsavedText.count == 0)
@@ -79,14 +79,14 @@ struct EscapeCancelsTests {
         rig.backend.organiseRefusal = "No."
         let told = ToldReports(unsaved)
         let sheet = collectionSheet(rig, text: "Project X")
-        rig.model.nameSheet = nil
-        await rig.model.shownSheet.went(sheet)?.value
+        rig.model.sheets.nameSheet = nil
+        await rig.model.sheets.shownSheet.went(sheet)?.value
         #expect(unsaved.count == 1)
         #expect(told.reports.count == 1)
 
         // A later sheet dismissed with Escape must not take the earlier sheet's report off the list.
         rig.model.perform(.newCollection)
-        rig.model.dismissing(\.nameSheet).wrappedValue = nil
+        rig.model.sheets.dismissing(\.nameSheet).wrappedValue = nil
 
         #expect(unsaved.count == 1)
     }
@@ -99,8 +99,8 @@ struct EscapeCancelsTests {
         let submitting = Task { await sheet.submit() }
         try await reach { rig.backend.writesStarted == 1 }
 
-        rig.model.dismissing(\.nameSheet).wrappedValue = nil
-        let going = rig.model.shownSheet.went(sheet)
+        rig.model.sheets.dismissing(\.nameSheet).wrappedValue = nil
+        let going = rig.model.sheets.shownSheet.went(sheet)
         #expect(rig.model.services.unsavedText.count == 1)
         open.yield()
         open.finish()
@@ -113,9 +113,9 @@ struct EscapeCancelsTests {
 
     @Test func theBindingSetsAndShowsTheSheetAsTheProperty() {
         let rig = rig()
-        let binding = rig.model.dismissing(\.nameSheet)
+        let binding = rig.model.sheets.dismissing(\.nameSheet)
         binding.wrappedValue = .newCollection
-        #expect(rig.model.nameSheet == .newCollection)
+        #expect(rig.model.sheets.nameSheet == .newCollection)
         #expect(binding.wrappedValue == .newCollection)
     }
 
@@ -132,9 +132,9 @@ struct EscapeCancelsTests {
         await rig.marfa.catalog.read()
         rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.changeType)
-        let target = try #require(rig.model.changeTypeTarget)
-        let sheet = rig.model.changeTypeModel(for: target)
-        rig.model.shownSheet.appeared(sheet)
+        let target = try #require(rig.model.sheets.changeTypeTarget)
+        let sheet = rig.model.sheets.changeTypeModel(for: target)
+        rig.model.sheets.shownSheet.appeared(sheet)
         try await reach { sheet.current != nil && !sheet.isReading }
         sheet.selected = "app.plant"
         try await reach { !sheet.isReading && !sheet.fields.isEmpty }
@@ -146,10 +146,10 @@ struct EscapeCancelsTests {
         let rig = rig()
         let sheet = try await changeTypeSheet(rig)
 
-        rig.model.dismissing(\.changeTypeTarget).wrappedValue = nil
-        await rig.model.shownSheet.went(sheet)?.value
+        rig.model.sheets.dismissing(\.changeTypeTarget).wrappedValue = nil
+        await rig.model.sheets.shownSheet.went(sheet)?.value
 
-        #expect(rig.model.changeTypeTarget == nil)
+        #expect(rig.model.sheets.changeTypeTarget == nil)
         #expect(rig.backend.changedTypes.isEmpty)
         #expect(rig.model.services.unsavedText.count == 0)
     }
@@ -158,8 +158,8 @@ struct EscapeCancelsTests {
         let rig = rig()
         let sheet = try await changeTypeSheet(rig)
 
-        rig.model.changeTypeTarget = nil
-        await rig.model.shownSheet.went(sheet)?.value
+        rig.model.sheets.changeTypeTarget = nil
+        await rig.model.sheets.shownSheet.went(sheet)?.value
 
         #expect(rig.backend.changedTypes.map(\.type) == ["app.plant"])
         #expect(rig.backend.changedTypes.first?.fields == ["species": "Pteridium"])

@@ -13,9 +13,9 @@ struct TagCommandTests {
         rig.model.sync()
         rig.model.open("a")
         rig.model.perform(.addTag)
-        #expect(rig.model.infoPanelShown)
-        #expect(rig.model.panelTagPickerShown)
-        #expect(rig.model.tagSheet == nil)
+        #expect(rig.model.sheets.infoPanelShown)
+        #expect(rig.model.sheets.panelTagPickerShown)
+        #expect(rig.model.sheets.tagSheet == nil)
     }
 
     @Test func addTagOnSeveralItemsOpensThePickerForThem() {
@@ -23,8 +23,8 @@ struct TagCommandTests {
         rig.model.sync()
         rig.model.page.selectAll()
         rig.model.perform(.addTag)
-        #expect(rig.model.tagSheet?.ids == ["a", "b"])
-        #expect(!rig.model.panelTagPickerShown)
+        #expect(rig.model.sheets.tagSheet?.ids == ["a", "b"])
+        #expect(!rig.model.sheets.panelTagPickerShown)
     }
 
     /// A tag some of the items carry shows a dash; choosing it gives it to all, and choosing it again takes it off all.
@@ -32,7 +32,7 @@ struct TagCommandTests {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.backend.details = ["a": ItemDetail(tags: ["travel"]), "b": ItemDetail()]
         rig.model.sync()
-        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
+        let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
         picker.update(use: [TagUse(name: "travel", count: 3), TagUse(name: "reading", count: 2)])
         let travel = try #require(picker.rows.first { $0.id == "travel" })
         #expect(travel.kind == .tag(name: "travel", count: 3, mark: .some))
@@ -55,7 +55,7 @@ struct TagCommandTests {
         let rig = Rig(world: [.make("a"), .make("b"), .make("c")])
         rig.backend.details = ["a": ItemDetail(tags: ["travel"]), "b": ItemDetail(tags: ["travel"])]
         rig.model.sync()
-        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b", "c"]))
+        let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b", "c"]))
         picker.update(use: [TagUse(name: "travel", count: 2)])
         #expect(rig.backend.detailAsked.isEmpty)
         #expect(rig.backend.tagsAsked == [["a", "b", "c"]])
@@ -68,7 +68,7 @@ struct TagCommandTests {
         rig.backend.details = ["a": ItemDetail(), "b": ItemDetail()]
         rig.backend.failing = ["b"]
         rig.model.sync()
-        let picker = await rig.model.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
+        let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
         picker.update(use: [TagUse(name: "travel", count: 3)])
         let travel = try #require(picker.rows.first { $0.id == "travel" })
         await picker.choose(travel)
@@ -78,11 +78,11 @@ struct TagCommandTests {
     /// Over the most items whose tags are read, nothing is read and the sheet says no tag is marked.
     @Test func overTheMostItemsTheSheetSaysTagsAreNotMarked() async {
         let rig = Rig()
-        let many = (0...ShellModel.mostItemsReadForTags).map { "item-\($0)" }
-        _ = await rig.model.tagPickerModel(for: TagSheetTarget(ids: many))
+        let many = (0...ShellSheets.mostItemsReadForTags).map { "item-\($0)" }
+        _ = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: many))
         #expect(rig.backend.tagsAsked.isEmpty)
-        #expect(TagSheet.note(count: many.count) == Words.tagsNotMarked(ShellModel.mostItemsReadForTags))
-        #expect(TagSheet.note(count: ShellModel.mostItemsReadForTags) == nil)
+        #expect(TagSheet.note(count: many.count) == Words.tagsNotMarked(ShellSheets.mostItemsReadForTags))
+        #expect(TagSheet.note(count: ShellSheets.mostItemsReadForTags) == nil)
     }
 
     /// The command's own tag write holds to the same name rule as the picker.
@@ -90,10 +90,11 @@ struct TagCommandTests {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.open("a")
-        #expect(await rig.model.addTag(" .. ", to: ["a"]).problem == Words.tagProblem(.dotSegment))
-        #expect(await rig.model.addTag(String(repeating: "a", count: TagName.longest + 1), to: ["a"]).problem != nil)
+        #expect(await rig.model.sheets.addTag(" .. ", to: ["a"]).problem == Words.tagProblem(.dotSegment))
+        #expect(
+            await rig.model.sheets.addTag(String(repeating: "a", count: TagName.longest + 1), to: ["a"]).problem != nil)
         #expect(rig.backend.applied.isEmpty)
-        #expect(await rig.model.addTag("  later ", to: ["a"]).kept == ["a"])
+        #expect(await rig.model.sheets.addTag("  later ", to: ["a"]).kept == ["a"])
         #expect(rig.backend.applied.last?.0 == .addTag("later"))
     }
 }

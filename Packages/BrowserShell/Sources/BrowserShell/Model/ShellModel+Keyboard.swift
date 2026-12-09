@@ -52,7 +52,7 @@ extension ShellModel {
     }
 
     private var placeNow: KeyboardHolding.Start {
-        .init(place: place, itemID: navigation.openItemID, newItemID: newItem?.id)
+        .init(place: place, itemID: navigation.openItemID, newItemID: sheets.newItem?.id)
     }
 
     /// Gives the keyboard back as the palette or Quick Add closes, unless the close moved the window to another place,
@@ -74,7 +74,6 @@ extension ShellModel {
     }
 
     private var hasSheetOpen: Bool {
-        nameSheet != nil || tagSheet != nil || changeTypeTarget != nil || deletes.confirmation != nil
-            || addingFiles != nil
+        sheets.hasSheetOpen || deletes.confirmation != nil
     }
 }

@@ -25,7 +25,7 @@ import Testing
         await rig.marfa.catalog.read()
         rig.model.sync()
         rig.model.newItem(type: "app.plant")
-        let page = try #require(rig.model.newItem)
+        let page = try #require(rig.model.sheets.newItem)
         page.appear()
         try await reach { page.form != nil }
         page.title = "Monstera on the landing"

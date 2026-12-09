@@ -7,18 +7,18 @@ import SwiftUI
 /// The sheet, its text field and its buttons are the system's, set to the design's words and sizes. It registers its
 /// text with `UnsavedText` while it is open, and Escape cancels it as Cancel does.
 struct NameSheet: View {
-    let shell: ShellModel
+    let sheets: ShellSheets
     @State private var model: NameSheetModel
     @FocusState private var focused: Bool
 
-    init(shell: ShellModel, kind: NameSheetKind) {
-        self.shell = shell
-        _model = State(initialValue: shell.nameSheetModel(for: kind))
+    init(sheets: ShellSheets, kind: NameSheetKind) {
+        self.sheets = sheets
+        _model = State(initialValue: sheets.nameSheetModel(for: kind))
     }
 
     var body: some View {
         NameSheetForm(model: model, focused: $focused)
-            .sheetText(model, shown: shell.shownSheet, isSaving: model.isSaving)
+            .sheetText(model, shown: sheets.shownSheet, isSaving: model.isSaving)
             .onAppear { focused = true }
     }
 }

@@ -179,7 +179,7 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   once the item exists, a window closes without asking, and a failed Add unlocks the page with why.
 - Escape on a sheet is the person's choice, so it keeps nothing. SwiftUI dismisses a sheet on Escape by setting its
   binding to `nil`, without running its Cancel button, so a sheet with text is presented through
-  `ShellModel.dismissing(_:)`, which cancels the shown sheet (`ShownSheet`) before its view goes. The app takes a sheet
+  `ShellSheets.dismissing(_:)`, which cancels the shown sheet (`ShownSheet`) before its view goes. The app takes a sheet
   away without that binding, so its view going saves. On macOS 27 a window with a sheet cannot close, so a sheet goes
   with no button only by Escape, Close Marfa, a sign-out or a quit, and the last three save every field first.
 - **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button

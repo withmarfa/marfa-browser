@@ -47,7 +47,7 @@ struct NewItemTests {
     /// Shows the page and waits until it has read its type's form.
     private func open(_ rig: Rig, type: String? = nil) async throws -> NewItemModel {
         rig.model.newItem(type: type)
-        let page = try #require(rig.model.newItem)
+        let page = try #require(rig.model.sheets.newItem)
         page.appear()
         try await reach { page.form != nil }
         return page
@@ -112,7 +112,7 @@ struct NewItemTests {
 
         quick.addText()
 
-        let page = try #require(rig.model.newItem)
+        let page = try #require(rig.model.sheets.newItem)
         // Before anything waits, the page holds what Quick Add let go of.
         #expect(rig.model.services.unsavedText.count == 1)
         #expect(rig.model.quickAdd == nil)
@@ -199,7 +199,7 @@ struct NewItemTests {
         #expect(made.tags == ["indoor"])
         #expect(made.collections == ["c"])
         #expect(rig.model.navigation.openItemID == "made-1")
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
         #expect(rig.model.services.unsavedText.count == 0)
         #expect(RecentTypes(defaults: rig.defaults, instanceID: "instance-a").types.first == "app.plant")
     }
@@ -210,7 +210,7 @@ struct NewItemTests {
         page.title = "Tiles"
         rig.backend.makeError = FakeRefusal(reason: "The Marfa refused it.")
         await rig.model.addNewItem()
-        #expect(rig.model.newItem === page)
+        #expect(rig.model.sheets.newItem === page)
         #expect(page.failure == "The Marfa refused it.")
         #expect(page.title == "Tiles")
         #expect(rig.model.services.unsavedText.count == 1)
@@ -293,7 +293,7 @@ struct NewItemTests {
         open.finish()
         // The made item's row is not in the copy yet, so the page waits for it.
         try await reach { page.made != nil }
-        #expect(rig.model.newItem === page)
+        #expect(rig.model.sheets.newItem === page)
         #expect(page.isLocked)
         page.text += " Later."
         page.title = "Later"
@@ -331,15 +331,15 @@ struct NewItemTests {
         #expect(!page.asksBeforeClosing, "Closing the window can't stop the create, so it asks nothing.")
 
         rig.model.go(to: .home)
-        #expect(rig.model.newItemLeave == nil, "Discard can't stop the create, so it isn't offered.")
+        #expect(rig.model.sheets.newItemLeave == nil, "Discard can't stop the create, so it isn't offered.")
         #expect(rig.model.place == .allItems)
-        #expect(rig.model.newItem === page)
+        #expect(rig.model.sheets.newItem === page)
 
         open.yield()
         open.finish()
         await adding.value
         #expect(rig.backend.made.count == 1)
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
         #expect(rig.model.place == .home)
         #expect(rig.model.notice?.text == Words.added("Tiles"))
         #expect(rig.model.notice?.opens == "made-1")
@@ -356,14 +356,14 @@ struct NewItemTests {
         try await reach { page.isAdding }
         #expect(!page.canCancel)
 
-        rig.model.cancelNewItem()
-        #expect(rig.model.newItemLeave == nil)
+        rig.model.sheets.cancelNewItem()
+        #expect(rig.model.sheets.newItemLeave == nil)
 
         open.yield()
         open.finish()
         await adding.value
         #expect(rig.model.navigation.openItemID == "made-1", "Cancel left nothing waiting.")
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
     }
 
     @Test func aLeaveDuringAnAddThatFailsStaysWithWhyAndReportsWordsItWouldHaveShown() async throws {
@@ -379,12 +379,12 @@ struct NewItemTests {
 
         rig.model.newItem(from: NewItemDraft(type: "core.note", title: "Grout"), names: [:])
         rig.model.go(to: .home)
-        #expect(rig.model.newItemLeave == nil)
+        #expect(rig.model.sheets.newItemLeave == nil)
 
         open.yield()
         open.finish()
         await adding.value
-        #expect(rig.model.newItem === page)
+        #expect(rig.model.sheets.newItem === page)
         #expect(rig.model.place == .allItems)
         #expect(page.failure == "The Marfa refused it.")
         #expect(!page.isLocked)
@@ -399,11 +399,11 @@ struct NewItemTests {
         let adding = Task { await rig.model.addNewItem() }
         try await reach { page.made != nil }
         rig.model.go(to: .home)
-        #expect(rig.model.newItemLeave == nil)
+        #expect(rig.model.sheets.newItemLeave == nil)
         #expect(rig.model.place == .home)
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
         await adding.value
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
     }
 
     // MARK: Commands while the page shows
@@ -424,7 +424,7 @@ struct NewItemTests {
         rig.preferences.itemOpening = .besideList
         rig.model.open("a")
         _ = try await open(rig, type: "core.note")
-        #expect(!rig.model.newItemFillsPage)
+        #expect(!rig.model.sheets.newItemFillsPage)
         #expect(rig.model.targets.isEmpty, "The open item is under the page.")
         rig.model.page.click(1, command: false, shift: false)
         #expect(rig.model.targets == ["b"])
@@ -436,13 +436,13 @@ struct NewItemTests {
         #expect(rig.model.isEnabled(.closeItem))
         #expect(!rig.model.isEnabled(.toggleInfo))
         rig.model.perform(.closeItem)
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
 
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.model.perform(.closeItem)
-        #expect(rig.model.newItem === page)
-        #expect(rig.model.newItemLeave != nil, "Close asks first when the page holds words.")
+        #expect(rig.model.sheets.newItem === page)
+        #expect(rig.model.sheets.newItemLeave != nil, "Close asks first when the page holds words.")
     }
 
     // MARK: Leaving
@@ -450,22 +450,22 @@ struct NewItemTests {
     @Test func cancelWithNothingTypedClosesAtOnce() async throws {
         let rig = await rig(place: .collection("c"))
         _ = try await open(rig, type: "core.note")
-        rig.model.cancelNewItem()
-        #expect(rig.model.newItem == nil)
-        #expect(rig.model.newItemLeave == nil)
+        rig.model.sheets.cancelNewItem()
+        #expect(rig.model.sheets.newItem == nil)
+        #expect(rig.model.sheets.newItemLeave == nil)
     }
 
     @Test func cancelWithSomethingTypedAsksAndKeepEditingKeepsIt() async throws {
         let rig = await rig()
         let page = try await open(rig, type: "core.note")
         page.text = "A line"
-        rig.model.cancelNewItem()
-        #expect(rig.model.newItem === page)
-        #expect(rig.model.newItemLeave != nil)
+        rig.model.sheets.cancelNewItem()
+        #expect(rig.model.sheets.newItem === page)
+        #expect(rig.model.sheets.newItemLeave != nil)
 
-        rig.model.keepEditingNewItem()
-        #expect(rig.model.newItemLeave == nil)
-        #expect(rig.model.newItem === page)
+        rig.model.sheets.keepEditingNewItem()
+        #expect(rig.model.sheets.newItemLeave == nil)
+        #expect(rig.model.sheets.newItem === page)
         #expect(page.text == "A line")
         #expect(rig.model.services.unsavedText.count == 1)
     }
@@ -475,9 +475,9 @@ struct NewItemTests {
         let told = ToldReports(rig.model.services.unsavedText)
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
-        rig.model.cancelNewItem()
-        rig.model.discardNewItem()
-        #expect(rig.model.newItem == nil)
+        rig.model.sheets.cancelNewItem()
+        rig.model.sheets.discardNewItem()
+        #expect(rig.model.sheets.newItem == nil)
         #expect(rig.model.services.unsavedText.count == 0)
         page.disappear()
         try await Task.sleep(for: .milliseconds(50))
@@ -491,10 +491,10 @@ struct NewItemTests {
         page.title = "Tiles"
         rig.model.go(to: .home)
         #expect(rig.model.place == .allItems)
-        #expect(rig.model.newItem === page)
-        rig.model.discardNewItem()
+        #expect(rig.model.sheets.newItem === page)
+        rig.model.sheets.discardNewItem()
         #expect(rig.model.place == .home)
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
     }
 
     @Test func backLeavesThePageForWhatShowedBefore() async throws {
@@ -504,9 +504,9 @@ struct NewItemTests {
         #expect(rig.model.canGoBack)
         page.title = "Tiles"
         rig.model.back()
-        #expect(rig.model.newItemLeave != nil)
-        rig.model.discardNewItem()
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItemLeave != nil)
+        rig.model.sheets.discardNewItem()
+        #expect(rig.model.sheets.newItem == nil)
         #expect(rig.model.place == .feed, "Back closes the page, and goes no further.")
     }
 
@@ -516,13 +516,13 @@ struct NewItemTests {
         page.title = "Tiles"
 
         rig.model.open("a", as: .ownWindow)
-        #expect(rig.model.newItemLeave == nil)
+        #expect(rig.model.sheets.newItemLeave == nil)
         #expect(rig.model.pendingWindow?.itemID == "a")
-        #expect(rig.model.newItem === page)
+        #expect(rig.model.sheets.newItem === page)
 
         rig.model.open("a", as: .fullPane)
         #expect(rig.model.navigation.openItemID == nil)
-        rig.model.discardNewItem()
+        rig.model.sheets.discardNewItem()
         #expect(rig.model.navigation.openItemID == "a")
     }
 
@@ -531,7 +531,7 @@ struct NewItemTests {
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.model.perform(.open, on: .make("a"))
-        #expect(rig.model.newItemLeave != nil)
+        #expect(rig.model.sheets.newItemLeave != nil)
         #expect(rig.model.navigation.openItemID == nil)
     }
 
@@ -540,12 +540,12 @@ struct NewItemTests {
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.model.newItem(type: "app.plant")
-        #expect(rig.model.newItem === page)
-        rig.model.keepEditingNewItem()
-        #expect(rig.model.newItem === page)
+        #expect(rig.model.sheets.newItem === page)
+        rig.model.sheets.keepEditingNewItem()
+        #expect(rig.model.sheets.newItem === page)
         rig.model.newItem(type: "app.plant")
-        rig.model.discardNewItem()
-        #expect(rig.model.newItem?.type == "app.plant")
+        rig.model.sheets.discardNewItem()
+        #expect(rig.model.sheets.newItem?.type == "app.plant")
     }
 
     @Test func addTextOverAPageWithWordsReportsTheQuickAddWordsWhenTheFirstIsKept() async throws {
@@ -555,8 +555,8 @@ struct NewItemTests {
         page.title = "Tiles"
         rig.model.newItem(from: NewItemDraft(type: "core.note", title: "Grout"), names: [:])
         #expect(rig.model.services.unsavedText.count == 2)
-        rig.model.keepEditingNewItem()
-        #expect(rig.model.newItem === page)
+        rig.model.sheets.keepEditingNewItem()
+        #expect(rig.model.sheets.newItem === page)
         try await reach { told.reports.count == 1 }
         #expect(told.reports.first?.text == "Grout")
         #expect(rig.model.services.unsavedText.count == 2, "The words stay listed until the report is read.")
@@ -621,7 +621,7 @@ struct NewItemTests {
     @Test func aCollectionMadeFromThePageJoinsIt() async throws {
         let rig = await rig()
         let page = try await open(rig, type: "core.note")
-        let save = rig.model.nameSheetSave(for: .newCollectionToJoin)
+        let save = rig.model.sheets.nameSheetSave(for: .newCollectionToJoin)
         #expect(await save("Balcony", "key") == nil)
         #expect(page.collections.count == 1)
         #expect(page.names[page.collections[0]] == "Balcony")

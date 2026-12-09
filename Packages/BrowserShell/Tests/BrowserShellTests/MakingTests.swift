@@ -861,23 +861,23 @@ struct ShellMakingTests {
 
     @Test func droppedFilesOpenTheDialogAndAddInTheCollectionShown() async throws {
         let rig = Rig(place: .collection("c"))
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
-        let dialog = try #require(rig.model.addingFiles)
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.sheets.addingFiles)
         #expect(dialog.destination?.id == "c")
         #expect(rig.backend.added.isEmpty)
-        await rig.model.addFiles([URL(filePath: "/tmp/c.txt")])
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/c.txt")])
         #expect(dialog.rows.count == 3)
         await dialog.add()
-        #expect(rig.model.addingFiles == nil)
+        #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.backend.addedTo == ["c", "c", "c"])
         #expect(rig.model.notice?.text.hasPrefix("Added 3 files to") == true)
     }
 
     @Test func cancellingTheDialogAddsNothing() async throws {
         let rig = Rig()
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt")])
-        rig.model.cancelAddingFiles()
-        #expect(rig.model.addingFiles == nil)
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
+        rig.model.sheets.cancelAddingFiles()
+        #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.backend.added.isEmpty)
     }
 
@@ -885,16 +885,16 @@ struct ShellMakingTests {
         let rig = Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextAddFile = gate
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
-        let dialog = try #require(rig.model.addingFiles)
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.sheets.addingFiles)
         let adding = Task { await dialog.add() }
         try await reach { dialog.isAdding }
-        rig.model.cancelAddingFiles()
-        #expect(rig.model.addingFiles === dialog)
+        rig.model.sheets.cancelAddingFiles()
+        #expect(rig.model.sheets.addingFiles === dialog)
         open.yield()
         await adding.value
         #expect(rig.backend.added.count == 2)
-        #expect(rig.model.addingFiles == nil)
+        #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.model.notice?.text == "Added 2 files.")
     }
 
@@ -902,13 +902,13 @@ struct ShellMakingTests {
         let rig = Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextAddFile = gate
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt")])
-        let dialog = try #require(rig.model.addingFiles)
-        #expect(rig.model.takesDroppedFiles)
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
+        let dialog = try #require(rig.model.sheets.addingFiles)
+        #expect(rig.model.sheets.takesDroppedFiles)
         let adding = Task { await dialog.add() }
         try await reach { dialog.isAdding }
-        #expect(!rig.model.takesDroppedFiles)
-        #expect(!(await rig.model.addFiles([URL(filePath: "/tmp/b.txt")])))
+        #expect(!rig.model.sheets.takesDroppedFiles)
+        #expect(!(await rig.model.sheets.addFiles([URL(filePath: "/tmp/b.txt")])))
         #expect(dialog.rows.count == 1)
         open.yield()
         await adding.value
@@ -918,10 +918,10 @@ struct ShellMakingTests {
     @Test func theNoticeAfterAddingSaysHowManyWereSkipped() async throws {
         let rig = Rig()
         rig.backend.fileCopies = ["a.txt": .held(count: 1)]
-        await rig.model.addFiles([
+        await rig.model.sheets.addFiles([
             URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
         ])
-        let dialog = try #require(rig.model.addingFiles)
+        let dialog = try #require(rig.model.sheets.addingFiles)
         dialog.start()
         try await reach { dialog.check == .done }
         await dialog.add()
@@ -933,19 +933,19 @@ struct ShellMakingTests {
         let rig = Rig(place: .collection("c"))
         rig.backend.fileCopies = ["a.txt": .held(count: 1), "b.txt": .held(count: 1)]
         rig.backend.failingFiles = ["c.txt"]
-        await rig.model.addFiles([
+        await rig.model.sheets.addFiles([
             URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
             URL(filePath: "/tmp/d.txt"),
         ])
-        let dialog = try #require(rig.model.addingFiles)
+        let dialog = try #require(rig.model.sheets.addingFiles)
         dialog.start()
         try await reach { dialog.check == .done }
         await dialog.add()
-        #expect(rig.model.addingFiles === dialog)
+        #expect(rig.model.sheets.addingFiles === dialog)
         #expect(rig.model.notice == nil)
         #expect(dialog.result.failures.map(\.name) == ["c.txt"])
-        rig.model.cancelAddingFiles()
-        #expect(rig.model.addingFiles == nil)
+        rig.model.sheets.cancelAddingFiles()
+        #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(
             rig.model.notice?.text == "1 of 2 files could not be added. Skipped 2 files already in your Marfa.")
@@ -954,23 +954,23 @@ struct ShellMakingTests {
     @Test func aRetryThatSucceedsClosesTheDialogWithOneNotice() async throws {
         let rig = Rig()
         rig.backend.failingFiles = ["a.txt"]
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
-        let dialog = try #require(rig.model.addingFiles)
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.sheets.addingFiles)
         await dialog.add()
         rig.backend.failingFiles = []
         await dialog.add()
-        #expect(rig.model.addingFiles == nil)
+        #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.model.notice?.text == "Added 2 files.")
     }
 
     @Test func cancellingAfterEveryFileFailedSaysNothingMore() async throws {
         let rig = Rig()
         rig.backend.failingFiles = ["a.txt"]
-        await rig.model.addFiles([URL(filePath: "/tmp/a.txt")])
-        let dialog = try #require(rig.model.addingFiles)
+        await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
+        let dialog = try #require(rig.model.sheets.addingFiles)
         await dialog.add()
-        rig.model.cancelAddingFiles()
-        #expect(rig.model.addingFiles == nil)
+        rig.model.sheets.cancelAddingFiles()
+        #expect(rig.model.sheets.addingFiles == nil)
         #expect(rig.model.notice == nil)
     }
 

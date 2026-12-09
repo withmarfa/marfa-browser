@@ -19,18 +19,18 @@ struct PageView: View {
         } content: {
             PageSheet(width: model.placeIsHidden ? nil : placeWidth, isHidden: model.placeIsHidden) { placePage }
             // A new item’s page stands where its item will open, and Add turns it into the item’s page there.
-            if let page = model.newItem {
+            if let page = model.sheets.newItem {
                 PageSheet { NewItemPage(shell: model, page: page) }
             } else if model.navigation.openItemID != nil {
                 PageSheet { ItemPage(model: model) }
             }
         }
-        .motion(value: model.newItem?.id)
+        .motion(value: model.sheets.newItem?.id)
     }
 
     /// The place folds to a column while an item or a new item's page stands beside it.
     private var placeWidth: CGFloat? {
-        let hasPageBeside = model.newItem != nil || model.navigation.openItemID != nil
+        let hasPageBeside = model.sheets.newItem != nil || model.navigation.openItemID != nil
         return hasPageBeside ? PartSize.foldedList : nil
     }
 
