@@ -384,7 +384,7 @@ Writing section of Apple's Human Interface Guidelines.
   `interfaceTextSize` and `appAccent` environment values. `TextStyle` follows `interfaceTextSize` in proportion to its
   13-point base (`textStyle(_:)` reads it), and so does a height or width that holds text: give such a token through
   `scaledFrame` (`height:`, `minHeight:`, `maxHeight:`, `width:` or `minWidth:`), never `frame`. An item's own text and
-  title keep their own sizes. The app's own menus take their items through `menuItemIcons()`, which shows each
+  title keep their own sizes (more in `Packages/BrowserDesign/AGENTS.md`). The app's own menus take their items through `menuItemIcons()`, which shows each
   command's symbol or draws the items as the Mac does (no symbol for a `Label` on macOS 27).
 - **The window's bar** is one of two, as Settings > Appearance > Toolbar says (`WindowBar`). The Standard bar is the
   design's own, drawn on the `Desk` as `BarRow`: the window keeps no toolbar, its content takes the window's top, and
@@ -401,8 +401,8 @@ scrolled, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` an
 `Packages/ItemEditor` the same way. To draw every pane of the settings window, set `APP_SETTINGS_RENDER_DIR` and run
 the `SettingsRenderTests` of `Packages/AppSettings`; the system's sidebar list is not drawn off screen. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
-`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way (`BROWSER_SHELL_ITEM_RENDER_DIR` and `ItemRenderTests` for an item's page). Set
-`BROWSER_TEXT_SIZE` (in points, 11 to 24) with either to draw at another interface text size. The pages are drawn
+`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way (`BROWSER_SHELL_ITEM_RENDER_DIR` and `ItemRenderTests` for an item's page). Each
+render draws at the text sizes 11, 13 and 24 (`Packages/BrowserDesign/AGENTS.md`). The pages are drawn
 with the Standard bar; the window's own buttons and the Native bar are the system's, so they are not drawn.
 `WindowButtonsTests` (`BrowserDesign`) and `NativeToolbarOrderTests` (`BrowserShell`) check where they sit in a real
 window that is never shown, and how they look is checked in the app.
