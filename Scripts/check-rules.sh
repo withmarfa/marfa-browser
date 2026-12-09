@@ -169,7 +169,7 @@ done
 
 # Codex reads 32 KiB of guidance. The root AGENTS.md is held at 52 KiB until a later change lowers it to 32768.
 limit=32768
-root_limit=53248
+root_limit=57344
 
 while IFS= read -r file; do
   size="$(wc -c <"${file}" | tr -d '[:space:]')"

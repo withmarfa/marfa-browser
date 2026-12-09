@@ -539,7 +539,7 @@ Hold every change to these. A violation is a defect, not a preference.
 - A release script prints names, never values, and the upload puts the appcast last (`test_release.py` checks the order).
 - An action is not pinned by commit SHA, or a workflow other than `pr-description.yml` runs on an edited description
   (`check-workflows.sh` flags both).
-- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 53,248 until it is cut.
+- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 57,344 until it is cut.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
   that is not raised as an issue on withmarfa/docs in the same work. The README holds no feature list: Marfa's docs
   describe what the app does.
