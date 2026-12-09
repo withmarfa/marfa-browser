@@ -1,6 +1,5 @@
 import BrowserCore
 import BrowserDesign
-import QuickLook
 import SwiftUI
 
 /// The main window: the bar and the page on the desk.
@@ -35,7 +34,7 @@ struct ShellWindow: View {
             ChangeTypeSheet(sheets: model.sheets, target: $0)
         }
         .deleteDialogs(model.deletes, catalog: model.marfa.catalog)
-        .quickLookPreview(Bindable(model.sheets).previewURL)
+        .quickLookPanel(model.quickLook)
         // A drop while files are being added is refused, so it is never taken and then lost.
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)

@@ -402,3 +402,21 @@ extension RealWindowTests {
         }
     }
 }
+
+@MainActor
+struct ListEscapeTests {
+    @Test func afterEscapeTheFirstArrowMovesOnFromTheRowThatWasSelected() {
+        let rig = Rig(world: (0..<10).map { ItemRow.make("r\($0)") })
+        rig.model.sync()
+        rig.model.page.select(only: 5)
+
+        ListKeys.act(.clearSelection, model: rig.model, grid: .list)
+        #expect(rig.model.page.selection.isEmpty)
+        ListKeys.act(.move(.by(1), extending: true), model: rig.model, grid: .list)
+        #expect(rig.model.page.selection.ids == ["r6"])
+
+        ListKeys.act(.clearSelection, model: rig.model, grid: .list)
+        ListKeys.act(.move(.by(-1), extending: false), model: rig.model, grid: .list)
+        #expect(rig.model.page.selection.ids == ["r5"])
+    }
+}

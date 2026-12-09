@@ -102,6 +102,80 @@ extension RealWindowTests {
             #expect(stayedNear(before, window), "\(String(describing: window.scrollOffset)) \(before)")
         }
 
+        /// How far the selected row sits below the top of the list's scroll view.
+        private func selectedRowOffset(_ rig: Rig) -> CGFloat? {
+            rig.model.page.selectedRowPlace.map { $0.place.frame.minY - $0.place.area.minY }
+        }
+
+        /// The default window, text at its largest, and a window too narrow for the page beside the list.
+        @Test(arguments: zip([1440.0, 1440, 700], [13.0, 24, 13]))
+        func openingTheFirstRowBesideTheListKeepsItInViewUnderTheHeader(width: CGFloat, textSize: CGFloat)
+            async throws
+        {
+            let rig = makeRig(opening: .besideList)
+            let window = ListWindow(rig, size: NSSize(width: width, height: 900), textSize: textSize)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.page.listing != nil && isInView(0, rig) }
+            let scrollView = try #require(window.scrollViews.first)
+            let top = -scrollView.contentInsets.top
+            #expect(abs((window.scrollOffset ?? 0) - top) < 1, "A place entered first shows its header.")
+
+            window.press(ListWindow.Key.down)
+            window.press(ListWindow.Key.return)
+            try await window.settle { rig.model.isItemBesideList }
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
+            #expect(rig.model.page.selectedRowPlace?.isClear == true, "The first row is in view.")
+            #expect(abs((window.scrollOffset ?? 0) - top) < 1, "The list stays at its top.")
+        }
+
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func aRowOpenedBesideTheListStaysWhereItWasOnScreen(display: ListDisplay) async throws {
+            let rig = makeRig(opening: .besideList)
+            rig.model.page.display = display
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.page.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let top = try #require(rig.model.page.viewport.top)
+            rig.model.page.select(only: top + 3)
+            try await window.settle { selectedRowOffset(rig) != nil }
+            let before = try #require(selectedRowOffset(rig))
+
+            window.press(ListWindow.Key.return)
+            try await window.settle { rig.model.isItemBesideList }
+            try await window.settle { selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true }
+            #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
+
+            rig.model.closeItem()
+            try await window.settle { !rig.model.isItemBesideList }
+            try await window.settle { selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true }
+            #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
+        }
+
+        @Test func escapeAtTheEndOfTheListClearsTheSelectionAndLeavesTheListStill() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let window = try await openAtTheEnd(rig)
+            defer { window.close() }
+            try await window.settle()
+            let before = try #require(window.scrollOffset)
+
+            window.press(ListWindow.Key.escape)
+            try await window.settle { rig.model.page.selection.isEmpty }
+            try await window.settle()
+            #expect(rig.model.page.selection.isEmpty)
+            let after = window.scrollOffset ?? 0
+            #expect(abs(after - before) < 1, "\(after) \(before)")
+
+            window.press(ListWindow.Key.up)
+            try await window.settle { rig.model.page.selection.ids == ["r\(rowCount - 2)"] }
+            #expect(rig.model.page.selection.ids == ["r\(rowCount - 2)"], "The first arrow moves on from the last row.")
+        }
+
         @Test func eachPlaceKeepsItsOwnPlaceInTheList() async throws {
             let rig = makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)

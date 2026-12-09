@@ -14,14 +14,20 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
   while an item fills the page it is hidden but kept, so the scroll position and the filter row survive an item
-  opening and closing.
+  opening and closing. Folding changes the height above the rows, so the selected row is scrolled back to where it
+  was on screen (`keepsSelectedRowAsListFolds`); a list at its top stays at its top.
+- **A place's top is the top of its page.** A place entered first, or left at its first row, goes to `ListTop`, above
+  its header, not to its first row, which would hide the header.
 - **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
   item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
   Returning to the place puts the list back at its spot.
 - **A click selects on mouse-down.** `clicks(select:open:)` reads the click count and the modifier keys from its own
   event, so a double-click opens and Shift and Command extend the selection.
 - **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
-  gallery. Page Up and Page Down take their size from `ListViewport`.
+  gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
+  the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
+- **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
+  arrow moves on from the row the selection was at, not from an end of the list.
 - **Type-to-select reads only the rows read.** It looks at the rows the viewport asked the listing for, never the whole
   list.
 - **Option arrows are unchanged.** The HIG gives Option-Up and Option-Down no meaning in a table, so Option changes no
@@ -31,13 +37,16 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 - **`itemElement` makes each row and card one element.** Its default action opens the item, and it also has a Select
   action. The open row's value is "Open".
-- **The list's name sits on the rows' container**, so VoiceOver says which list it is in.
+- **The list's name sits on its page, not on the rows' container.** A container round the rows is as tall as the
+  whole list, and VoiceOver landing on it scrolls the list to the container's middle.
 
 ## Selection and the bar
 
 - **A selected row stays clear of the selection bar.** After the list is put back, `RowScroll.clearSelected` scrolls a
   selected row drawn partly under the bar clear of it, from the places the selected rows report. Clearing the selection
   from the bar goes through the same room.
+- **The bar's room stays at a list's end.** When the bar goes while the list is scrolled to its end, the list keeps the
+  room until it is scrolled up by as much, so the rows do not move.
 - **The filter row's scroll.** When the filter row comes or goes while the list is scrolled down, the list goes back to
   its first row.
 - **An open item that is gone leaves the selection.** If the Marfa no longer holds the open item, it is dropped from
@@ -65,7 +74,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 - **`ShellSheets` presents every sheet and prompt a window shows over its page.** Each window's `ShellModel` has its own
   (`sheets`), never the `MarfaModel`: the info panel and its tag picker, the name, Add Tag and Change Type sheets, a new
-  item's page and its leave question, the Add Files dialog and Quick Look. It reads the window only through
+  item's page and its leave question, and the Add Files dialog. It reads the window only through
   `ShellSheets.Window` (the targets, the open item, the palette, the notices, a place to go to and what became of an
   action), and holds the window's page only to read what a sheet opens on.
 - **A sheet's save never holds the window's model.** It holds the backend and the values it writes, and reaches the
@@ -75,6 +84,16 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **`ShellModel` routes and does not present.** A command opens a sheet by setting its state on `sheets`, and
   `newItem(type:)`, `newItem(from:names:)` and `addNewItem()` stay on the model because they read the place and
   navigate.
+
+## Quick Look
+
+- **Quick Look follows the selection.** Each window's `ShellModel` has its own `QuickLook`, which reads the file of
+  the item the selection ends at and reads it again each time that item changes, by a key or a click. The system's
+  shared panel finds the window's `QuickLookController` after the window in the responder chain; SwiftUI's
+  `quickLookPreview(_:)` shows one file and keeps the arrows for itself.
+- **The panel's keys are the list's.** An arrow or a page key in the panel goes through `ListKeys.act`, so nothing
+  reads more of the list than the list's own keys do. Space and Escape close Quick Look and leave the selection. An
+  item with no file says so and the panel shows nothing; a row gone from the list leaves the preview as it is.
 
 ## The open Marfa's model
 

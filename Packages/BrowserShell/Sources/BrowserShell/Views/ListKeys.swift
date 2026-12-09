@@ -133,25 +133,40 @@ enum ListKeys {
             }
     }
 
-    /// Acts on the key and returns where the selection moved to (`.some(nil)` when it did not move), or `nil` when the
-    /// list does not use the key.
-    static func handle(_ press: KeyPress, model: ShellModel, grid: ListGrid) -> Int?? {
+    /// Acts on the key and returns whether the list uses it.
+    static func handle(_ press: KeyPress, model: ShellModel, grid: ListGrid) -> Bool {
         let action = action(
             for: press.key, characters: press.characters, modifiers: press.modifiers,
             isRepeat: press.phase == .repeat, grid: grid, isTyping: model.page.isTypingToSelect)
+        guard let action else { return false }
+        act(action, model: model, grid: grid)
+        return true
+    }
+
+    /// Does what `action` does in the list, and has the list bring the row the selection moved to into view.
+    static func act(_ action: ListKeyAction, model: ShellModel, grid: ListGrid) {
+        let moved: Int?
         switch action {
-        case .move(let move, let extending):
-            return .some(model.page.moveSelection(move, extending: extending, grid: grid))
-        case .type(let characters): return .some(model.page.typeToSelect(characters))
-        case .open: model.perform(.openItem)
-        case .quickLook: model.perform(.quickLook)
-        case .clearSelection: model.page.selection.clear()
-        case .delete: model.perform(.moveToBin)
-        case .restore: model.perform(.restore)
-        case .nothing: break
-        case nil: return nil
+        case .move(let move, let extending): moved = model.page.moveSelection(move, extending: extending, grid: grid)
+        case .type(let characters): moved = model.page.typeToSelect(characters)
+        case .open:
+            model.perform(.openItem)
+            return
+        case .quickLook:
+            model.toggleQuickLook()
+            return
+        case .clearSelection:
+            model.page.selection.clear(keepingPlace: true)
+            return
+        case .delete:
+            model.perform(.moveToBin)
+            return
+        case .restore:
+            model.perform(.restore)
+            return
+        case .nothing: return
         }
-        return .some(nil)
+        if let moved { model.page.reveal(moved) }
     }
 }
 

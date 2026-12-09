@@ -22,6 +22,7 @@ struct GalleryView<Header: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             PageContainer {
+                ListTop.marker
                 header
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(0..<lineCount, id: \.self) { line in
@@ -30,9 +31,6 @@ struct GalleryView<Header: View>: View {
                     }
                 }
                 .scrollTargetLayout()
-                // The cards' own container is the list VoiceOver reads, so it carries the place's name.
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(WindowTitle.text(for: model))
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { lines in
                 let width = PartSize.galleryColumns
@@ -44,22 +42,26 @@ struct GalleryView<Header: View>: View {
             .focusEffectDisabled()
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
-                guard let moved = ListKeys.handle(press, model: model, grid: .gallery) else { return .ignored }
-                if let moved {
-                    keyScroll?.cancel()
-                    keyScroll = Task {
-                        await RowScroll.scroll(to: moved / PartSize.galleryColumns, proxy: proxy) {
-                            model.page.viewport.visible.contains(moved)
-                        }
+                ListKeys.handle(press, model: model, grid: .gallery) ? .handled : .ignored
+            }
+            .onChange(of: model.page.rowToReveal) { _, moved in
+                guard let moved else { return }
+                keyScroll?.cancel()
+                keyScroll = Task {
+                    await RowScroll.scroll(to: moved.index / PartSize.galleryColumns, proxy: proxy) {
+                        model.page.viewport.visible.contains(moved.index)
                     }
                 }
-                return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
             .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
+            .keepsSelectedRowAsListFolds(model: model, proxy: proxy)
+            // The page, no taller than the window, carries the place's name. A container round the rows alone is as tall
+            // as the whole list, and VoiceOver landing on it scrolls the list to the container's middle.
             .accessibilityElement(children: .contain)
+            .accessibilityLabel(WindowTitle.text(for: model))
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }

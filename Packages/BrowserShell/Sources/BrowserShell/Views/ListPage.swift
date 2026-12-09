@@ -13,6 +13,11 @@ struct ListPage: View {
     @State private var isScrolledAway = false
     /// How tall the selection bar is with the room under it, which the list keeps clear at its foot while the bar shows.
     @State private var selectionBarHeight: CGFloat = 0
+    /// Where the list is scrolled to, and how far it is from its end.
+    @State private var foot = ListFoot()
+    /// Where the list was scrolled to when the bar went while the list was at its end, so it keeps the bar's room and
+    /// does not move; `nil` once the room can go.
+    @State private var barRoomKeptAt: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -44,7 +49,20 @@ struct ListPage: View {
         )
         // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
         // far up as the bar reaches, so the last rows can scroll clear of it.
-        .contentMargins(.bottom, showsSelectionBar ? selectionBarHeight : 0, for: .scrollContent)
+        .contentMargins(.bottom, keepsBarRoom ? selectionBarHeight : 0, for: .scrollContent)
+        // Taking the bar's room from a list at its end would pull the rows down, so the room stays until the list is
+        // scrolled up by at least that much.
+        .onScrollGeometryChange(for: ListFoot.self) {
+            ListFoot(
+                offset: $0.contentOffset.y,
+                below: $0.contentSize.height + $0.contentInsets.bottom - $0.contentOffset.y - $0.containerSize.height)
+        } action: {
+            foot = $1
+            if let keptAt = barRoomKeptAt, foot.offset < keptAt - selectionBarHeight { barRoomKeptAt = nil }
+        }
+        .onChange(of: showsSelectionBar) { _, shows in
+            barRoomKeptAt = !shows && foot.below < selectionBarHeight ? foot.offset : nil
+        }
         .overlay(alignment: .bottom) {
             if showsSelectionBar {
                 ListSelectionBar(model: model)
@@ -65,6 +83,9 @@ struct ListPage: View {
 
     private var showsSelectionBar: Bool { !model.page.selection.isEmpty && model.page.listing != nil }
 
+    /// Whether the list keeps room at its foot for the selection bar: while it shows, and at the list's end after it went.
+    private var keepsBarRoom: Bool { showsSelectionBar || barRoomKeptAt != nil }
+
     /// What tops a place whose list is not made yet, which is a view whose query is still being read: the views' tabs,
     /// where they will be.
     @ViewBuilder private var unreadHeader: some View {
@@ -74,6 +95,12 @@ struct ListPage: View {
             PageTitle(Text(verbatim: WindowTitle.text(for: model)))
         }
     }
+}
+
+/// Where a list is scrolled to, and how far its end is below what shows.
+private struct ListFoot: Equatable {
+    var offset: CGFloat = 0
+    var below: CGFloat = 0
 }
 
 /// The list, or what stands in its place while it is empty, loading or failed.
@@ -608,7 +635,9 @@ struct ListSelectionBar: View {
     let model: ShellModel
 
     var body: some View {
-        SelectionBar(count: model.page.selection.count, actions: actions) { model.page.selection.clear() }
+        SelectionBar(count: model.page.selection.count, actions: actions) {
+            model.page.selection.clear(keepingPlace: true)
+        }
     }
 
     private var actions: [SelectionAction] {

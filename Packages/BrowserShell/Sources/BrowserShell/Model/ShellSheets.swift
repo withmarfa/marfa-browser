@@ -4,7 +4,7 @@ import Marfa
 import Observation
 
 /// Every sheet and prompt one window shows over its page: the info panel and its tag picker, the small name sheets, the
-/// Add Tag sheet, Change Type, a new item's page and its leave question, the Add Files dialog and Quick Look.
+/// Add Tag sheet, Change Type, a new item's page and its leave question, and the Add Files dialog.
 ///
 /// What a sheet needs of the window it is in, it reads through ``Window`` when it opens or answers, so a sheet's save
 /// holds the backend and the values it writes, never the window's model, because it can run after the window has gone.
@@ -58,8 +58,6 @@ final class ShellSheets {
     var isChoosingFiles = false
     /// The name or Change Type sheet that shows, which a dismissal the person chooses cancels.
     @ObservationIgnored let shownSheet = ShownSheet()
-    /// The file Quick Look shows.
-    var previewURL: URL?
 
     init(marfa: MarfaModel, page: PageModel, window: Window) {
         self.marfa = marfa

@@ -20,7 +20,7 @@ struct ListWindow {
     init(
         _ rig: Rig, size: NSSize = NSSize(width: 1440, height: 900), bar: WindowBar = .standard,
         homeAttention: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) },
-        alongside: AnyView = AnyView(EmptyView())
+        alongside: AnyView = AnyView(EmptyView()), textSize: CGFloat = TextStyle.baseSize
     ) {
         let window = ListKeyWindow(
             contentRect: NSRect(origin: .zero, size: size),
@@ -29,6 +29,7 @@ struct ListWindow {
         window.contentView = NSHostingView(
             rootView: ShellWindow(model: rig.model, homeAttention: homeAttention)
                 .environment(\.windowBar, bar)
+                .interfaceTextSize(textSize)
                 .background(alongside))
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         self.window = window
