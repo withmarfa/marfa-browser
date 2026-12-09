@@ -301,7 +301,8 @@ public protocol ItemCatalog: AnyObject, Sendable {
     func query(forView id: String) async -> SavedViewQuery?
     /// The tags in use.
     func tags() async throws -> [TagUse]
-    /// What in the catalog changed, as the copy hears of it. Each call gives a stream of its own.
+    /// What in the catalog changed, as the copy hears of it. Each call gives a stream of its own, which starts with `.all`
+    /// where the copy has told it nothing yet, since a copy's updates begin by reading everything.
     func catalogChanges() -> AsyncStream<CatalogChange>
     /// An item's address on the web, `<address>/i/<item id>` as the Marfa's `web_url` is made, or `nil` where it cannot be made.
     func webURL(of itemID: String) -> URL?

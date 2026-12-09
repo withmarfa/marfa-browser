@@ -1130,9 +1130,8 @@ public final class ShellModel {
 
     // MARK: Files and links
 
-    /// Shows the file of the one selected or open item in Quick Look.
-    func quickLook() async {
-        guard let id = singleTarget else { return }
+    /// Shows the file of the item `id` in Quick Look.
+    func quickLook(_ id: String) async {
         do {
             guard let url = try await backend.fileCopy(of: id) else {
                 showNotice(Words.noFile)

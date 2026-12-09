@@ -49,15 +49,6 @@ struct CatalogReadTests {
         #expect(rig.model.savedViews.isEmpty)
         #expect(rig.model.tags.isEmpty)
     }
-
-    @Test func aBackendTellsWhatChangedToEveryStreamItGave() async {
-        let backend = FakeBackend()
-        var first = backend.catalogChanges().makeAsyncIterator()
-        var second = backend.catalogChanges().makeAsyncIterator()
-        backend.sendCatalogChange([.tags, .views])
-        #expect(await first.next() == [.tags, .views])
-        #expect(await second.next() == [.tags, .views])
-    }
 }
 
 @MainActor

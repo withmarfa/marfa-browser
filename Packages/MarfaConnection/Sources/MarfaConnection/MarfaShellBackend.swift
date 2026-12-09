@@ -205,7 +205,13 @@ public final class MarfaShellBackend: ShellBackend {
     }
 
     public func catalogChanges() -> AsyncStream<CatalogChange> {
-        let updates = copy.updates()
+        Self.catalogChanges(following: copy.updates())
+    }
+
+    /// The changes `updates` tell, which end with `updates` and stop the following of `updates` when dropped.
+    static func catalogChanges(following updates: some AsyncSequence<CopyUpdate, Never> & Sendable)
+        -> AsyncStream<CatalogChange>
+    {
         let (stream, continuation) = AsyncStream.makeStream(of: CatalogChange.self)
         let following = Task {
             for await update in updates {

@@ -73,7 +73,8 @@ extension ShellModel {
             if let id = singleTarget { if selection.isEmpty { open(id) } else { openListed(id) } }
         case .openInNewWindow:
             if let id = singleTarget { open(id, as: .ownWindow) }
-        case .quickLook: Task { await quickLook() }
+        case .quickLook:
+            if let id = singleTarget { Task { await quickLook(id) } }
         case .copyLink: copyLink()
         case .keepInLibrary: applyToTargets(.setTier(.library))
         case .moveToFeed: applyToTargets(.setTier(.feed))

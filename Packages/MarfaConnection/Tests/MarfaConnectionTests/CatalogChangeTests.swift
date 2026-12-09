@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Synchronization
 import Testing
 
 @testable import MarfaConnection
@@ -54,5 +55,58 @@ struct CatalogChangeTests {
         rig.fake.sendUpdate(CopyUpdate(reread: .parts(.init(views: true)), connection: .following))
         #expect(await first.next() == .views)
         #expect(await second.next() == .views)
+    }
+
+    @Test func aStreamThatHasHeardNothingYetStartsByReadingEverything() async throws {
+        let rig = try Rig()
+        var changes = rig.backend.catalogChanges().makeAsyncIterator()
+        #expect(await changes.next() == .all)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aStreamFinishesWhenTheCopyCloses() async throws {
+        let rig = try Rig()
+        var changes = rig.backend.catalogChanges().makeAsyncIterator()
+        _ = await changes.next()
+        await rig.fake.copy.close()
+        #expect(await changes.next() == nil)
+    }
+
+    private final class Flag: Sendable {
+        private let raised = Mutex(false)
+        var isRaised: Bool { raised.withLock { $0 } }
+        func raise() { raised.withLock { $0 = true } }
+    }
+
+    /// Updates that raise `letGo` when whoever follows them lets go.
+    private func updatesThatSayWhenLetGo() -> (updates: AsyncStream<CopyUpdate>, letGo: Flag) {
+        let letGo = Flag()
+        let (updates, continuation) = AsyncStream.makeStream(of: CopyUpdate.self)
+        continuation.onTermination = { _ in letGo.raise() }
+        return (updates, letGo)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<200 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
+    }
+
+    @Test func droppingAStreamStopsTheTaskThatFollowsTheCopy() async {
+        let (updates, letGo) = updatesThatSayWhenLetGo()
+        var changes: AsyncStream<CatalogChange>? = MarfaShellBackend.catalogChanges(following: updates)
+        #expect(changes != nil)
+        changes = nil
+        #expect(await waitUntil { letGo.isRaised })
+    }
+
+    @Test func cancellingTheReaderOfAStreamStopsTheTaskThatFollowsTheCopy() async {
+        let (updates, letGo) = updatesThatSayWhenLetGo()
+        let stream = MarfaShellBackend.catalogChanges(following: updates)
+        let reader = Task { for await _ in stream {} }
+        reader.cancel()
+        await reader.value
+        #expect(await waitUntil { letGo.isRaised })
     }
 }

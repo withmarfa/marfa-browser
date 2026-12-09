@@ -236,10 +236,6 @@ final class FakeBackend: ShellBackend {
         return stream
     }
 
-    /// Tells every stream `catalogChanges()` gave that `change` happened.
-    func sendCatalogChange(_ change: CatalogChange) {
-        for listener in catalogListeners { listener.yield(change) }
-    }
     func webURL(of itemID: String) -> URL? { nil }
 
     /// A gate each change waits at before it answers, for a test of a request made while one is out.
