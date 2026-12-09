@@ -592,9 +592,9 @@ struct AddFilesModelTests {
 
     private func model(
         _ backend: FakeBackend, _ files: [URL], destination: AddFilesModel.Destination? = nil,
-        done: @escaping @MainActor (AddFilesResult) -> Void = { _ in }
+        afterTry: @escaping @MainActor (AddFilesResult) -> Void = { _ in }
     ) -> AddFilesModel {
-        AddFilesModel(files: files, destination: destination, maker: backend, onDone: done)
+        AddFilesModel(files: files, destination: destination, maker: backend, afterTry: afterTry)
     }
 
     @Test func rowsShowAtOnceAndTheirCopiesArriveAsTheMarfaAnswers() async throws {
@@ -640,7 +640,7 @@ struct AddFilesModelTests {
         var result: AddFilesResult?
         let model = model(
             backend, files("azulejos.jpg", "ferry-times.pdf", "miradouro.heic"),
-            destination: .init(id: "c", name: "Lisbon, May 2027"), done: { result = $0 })
+            destination: .init(id: "c", name: "Lisbon, May 2027"), afterTry: { result = $0 })
         model.start()
         try await reach { model.check == .done }
         await model.add()
@@ -650,14 +650,44 @@ struct AddFilesModelTests {
         #expect(result?.skipped == 1)
     }
 
-    @Test func aFileThatFailsNeverStopsTheOthers() async throws {
+    @Test func aFileThatFailsNeverStopsTheOthersAndStaysListedWithItsReason() async throws {
         let backend = FakeBackend()
         backend.failingFiles = ["a.txt"]
         var result: AddFilesResult?
-        let model = model(backend, files("a.txt", "b.txt"), done: { result = $0 })
+        let model = model(backend, files("a.txt", "b.txt"), afterTry: { result = $0 })
         await model.add()
-        #expect(result?.failed == 1)
         #expect(result?.added == ["file-1"])
+        #expect(result?.failures.map(\.name) == ["a.txt"])
+        #expect(result?.failures.first?.reason == FakeFailure().localizedDescription)
+        #expect(model.rows.map(\.name) == ["a.txt"])
+        #expect(model.rows.first?.failure == FakeFailure().localizedDescription)
+    }
+
+    @Test func aFailedFileIsTriedAgainWithoutChoosingItAgain() async throws {
+        let backend = FakeBackend()
+        backend.failingFiles = ["a.txt"]
+        var result: AddFilesResult?
+        let model = model(backend, files("a.txt", "b.txt"), afterTry: { result = $0 })
+        await model.add()
+        #expect(model.toAdd.map(\.name) == ["a.txt"])
+        backend.failingFiles = []
+        await model.add()
+        #expect(backend.added.map(\.lastPathComponent) == ["b.txt", "a.txt"])
+        #expect(result?.failures.isEmpty == true)
+        #expect(result?.added.count == 2)
+        #expect(model.rows.isEmpty)
+    }
+
+    @Test func aFolderAndAnUnreadableFileSayWhyTheyWereNotAdded() async throws {
+        let backend = FakeBackend()
+        let folder = FileManager.default.temporaryDirectory
+        backend.failingFiles = [folder.lastPathComponent, "locked.heic"]
+        backend.fileCopies = ["locked.heic": .unreadable]
+        let model = model(backend, [folder, URL(filePath: "/tmp/locked.heic"), URL(filePath: "/tmp/b.txt")])
+        model.start()
+        try await reach { model.check == .done }
+        await model.add()
+        #expect(model.result.failures.map(\.reason) == [Words.fileIsFolder, Words.fileUnreadable])
     }
 
     @Test func filesDroppedOnTheDialogJoinItOnceAndAreChecked() async throws {
@@ -676,7 +706,7 @@ struct AddFilesModelTests {
         backend.copiesAnswerFirst = 1
         var result: AddFilesResult?
         let many = (0..<10).map { URL(filePath: "/tmp/f\($0).txt") }
-        let model = model(backend, many, done: { result = $0 })
+        let model = model(backend, many, afterTry: { result = $0 })
         model.start()
         try await reach { model.check == .unavailable }
         #expect(model.rows[0].isHeld)
@@ -707,6 +737,8 @@ struct AddFilesModelTests {
         #expect(Words.addFilesTitle(1, to: nil) == "Add 1 File")
         #expect(Words.filesHeld(1, of: 3) == "One is already in your Marfa.")
         #expect(Words.filesHeld(2, of: 3) == "2 are already in your Marfa.")
+        #expect(Words.filesFailed(1) == "1 file couldn’t be added. Add tries it again.")
+        #expect(Words.filesFailed(3) == "3 files couldn’t be added. Add tries them again.")
     }
 }
 
@@ -855,7 +887,7 @@ struct ShellMakingTests {
         #expect(rig.model.notice?.kind != .problem)
     }
 
-    @Test func aProblemAfterAddingAlsoSaysHowManyWereSkipped() async throws {
+    @Test func aFailureKeepsTheDialogOpenAndNamesTheFileUntilItIsCancelled() async throws {
         let rig = Rig(place: .collection("c"))
         rig.backend.fileCopies = ["a.txt": .held(count: 1), "b.txt": .held(count: 1)]
         rig.backend.failingFiles = ["c.txt"]
@@ -867,9 +899,37 @@ struct ShellMakingTests {
         dialog.start()
         try await reach { dialog.check == .done }
         await dialog.add()
+        #expect(rig.model.addingFiles === dialog)
+        #expect(rig.model.notice == nil)
+        #expect(dialog.result.failures.map(\.name) == ["c.txt"])
+        rig.model.cancelAddingFiles()
+        #expect(rig.model.addingFiles == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(
             rig.model.notice?.text == "1 of 2 files could not be added. Skipped 2 files already in your Marfa.")
+    }
+
+    @Test func aRetryThatSucceedsClosesTheDialogWithOneNotice() async throws {
+        let rig = Rig()
+        rig.backend.failingFiles = ["a.txt"]
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
+        let dialog = try #require(rig.model.addingFiles)
+        await dialog.add()
+        rig.backend.failingFiles = []
+        await dialog.add()
+        #expect(rig.model.addingFiles == nil)
+        #expect(rig.model.notice?.text == "Added 2 files.")
+    }
+
+    @Test func cancellingAfterEveryFileFailedSaysNothingMore() async throws {
+        let rig = Rig()
+        rig.backend.failingFiles = ["a.txt"]
+        await rig.model.addFiles([URL(filePath: "/tmp/a.txt")])
+        let dialog = try #require(rig.model.addingFiles)
+        await dialog.add()
+        rig.model.cancelAddingFiles()
+        #expect(rig.model.addingFiles == nil)
+        #expect(rig.model.notice == nil)
     }
 
     @Test func quickAddClosesAtOnceAfterAddAndFadesOnEscape() async throws {

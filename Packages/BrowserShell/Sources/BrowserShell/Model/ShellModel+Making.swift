@@ -108,7 +108,7 @@ extension ShellModel {
         if case .collection(let id) = place { destination = .init(id: id, name: collectionName) }
         addingFiles = AddFilesModel(
             files: files, destination: destination, maker: backend,
-            onDone: { [weak self] result in self?.filesAdded(result) })
+            afterTry: { [weak self] result in self?.addedFiles(result) })
         return true
     }
 
@@ -123,22 +123,30 @@ extension ShellModel {
         }
     }
 
-    /// Cancel on the dialog: nothing is added.
+    /// Cancel on the dialog: nothing more is added.
     ///
-    /// While files are being added, the dialog stays until they all are.
+    /// While files are being added, the dialog stays until they all are. Files that were added before a try failed are
+    /// still told.
     func cancelAddingFiles() {
-        guard addingFiles?.isAdding != true else { return }
-        addingFiles?.stop()
+        guard let dialog = addingFiles, !dialog.isAdding else { return }
+        dialog.stop()
         addingFiles = nil
+        if !dialog.result.added.isEmpty { tellFilesAdded(dialog.result) }
+    }
+
+    /// A try at adding ended: the dialog goes when no file failed, and otherwise stays and names each one.
+    private func addedFiles(_ result: AddFilesResult) {
+        guard result.failures.isEmpty else { return }
+        addingFiles = nil
+        tellFilesAdded(result)
     }
 
     /// One notice says how adding went, with how many files were skipped.
-    private func filesAdded(_ result: AddFilesResult) {
-        addingFiles = nil
-        let tried = result.added.count + result.failed
+    private func tellFilesAdded(_ result: AddFilesResult) {
+        let tried = result.added.count + result.failures.count
         let skipped = result.skipped > 0 ? " " + Words.filesSkipped(result.skipped) : ""
-        if result.failed > 0 {
-            showProblem(Words.filesNotAdded(failed: result.failed, of: tried) + skipped)
+        if !result.failures.isEmpty {
+            showProblem(Words.filesNotAdded(failed: result.failures.count, of: tried) + skipped)
         } else if let destination = result.destination, result.notJoined > 0 {
             showProblem(Words.filesNotJoined(result.notJoined, collection: destination.name) + skipped)
         } else if let destination = result.destination {

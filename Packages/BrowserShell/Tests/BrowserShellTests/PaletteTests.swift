@@ -27,6 +27,21 @@ struct PaletteGroupingTests {
         #expect(grouped.text.map(\.id) == ["a", "c"])
     }
 
+    @Test func anExactTitleComesFirstThenTitlesThatStartWithTheWords() {
+        let hits = [
+            hit("a", title: "Notes from the Book club trip"),
+            hit("b", title: "Book club reading list"),
+            hit("c", title: "Minutes", excerpt: "the book club met"),
+            hit("d", title: "BOOK  club"),
+            hit("e", title: "Book club: May"),
+            hit("f", title: "Café"),
+        ]
+        let grouped = PaletteResults.group(hits, by: ["book", "club"])
+        #expect(grouped.titles.map(\.id) == ["d", "b", "e", "a"])
+        #expect(grouped.text.map(\.id) == ["c", "f"])
+        #expect(PaletteResults.group([hit("x", title: "Café Nata"), hit("y", title: "CAFE")], by: ["café"]).titles.map(\.id) == ["y", "x"])
+    }
+
     @Test func aTitleHoldsTheWordsWhateverTheirCaseAndAccentsAndOrder() {
         #expect(PaletteResults.titleHolds("Café São Bento", ["sao", "CAFE"]))
         #expect(!PaletteResults.titleHolds("Café São Bento", ["cafe", "porto"]))
@@ -468,7 +483,7 @@ struct PaletteSearchTests {
         #expect(rig.model.newItemTypeName == "Note")
     }
 
-    @Test func aMakeThatFailsFromThePaletteSaysWhy() async {
+    @Test func aMakeThatFailsFromThePaletteOpensItAgainWithTheWordsAndTheProblem() async {
         let rig = Rig()
         rig.backend.makeError = NewItemProblem.needsTitle
         rig.backend.searchHits["kiln"] = []
@@ -476,9 +491,29 @@ struct PaletteSearchTests {
         rig.model.palette.type("kiln")
         await waitUntil { rig.model.palette.foundNothing }
         rig.model.runChosenPaletteEntry()
-        await waitUntil { rig.model.notice != nil }
-        #expect(rig.model.notice?.text == "Title is required")
-        #expect(rig.hub.openItemID == nil)
+        await waitUntil { rig.model.palette.isShown }
+        #expect(rig.model.palette.text == "kiln")
+        #expect(rig.model.palette.shownProblem == "Couldn’t make the item: Title is required")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.backend.makeError = nil
+        rig.model.runChosenPaletteEntry()
+        await waitUntil { rig.hub.openItemID != nil }
+        #expect(rig.backend.made == [NewItemDraft(type: "core.note", title: "kiln")])
+        #expect(!rig.model.palette.isShown)
+        #expect(rig.model.palette.shownProblem == nil)
+    }
+
+    @Test func theProblemGoesWhenTheWordsChange() async {
+        let rig = Rig()
+        rig.backend.makeError = NewItemProblem.needsTitle
+        rig.backend.searchHits["kiln"] = []
+        rig.model.openPalette(.items)
+        rig.model.palette.type("kiln")
+        await waitUntil { rig.model.palette.foundNothing }
+        rig.model.runChosenPaletteEntry()
+        await waitUntil { rig.model.palette.shownProblem != nil }
+        rig.model.palette.type("kilns")
+        #expect(rig.model.palette.shownProblem == nil)
     }
 
     @Test func returnOpensTheChosenResultAndCloses() async {

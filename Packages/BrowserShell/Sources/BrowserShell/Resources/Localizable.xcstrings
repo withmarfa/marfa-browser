@@ -3355,6 +3355,61 @@
           }
         }
       }
+    },
+    "Couldn’t make the item: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t make the item: %@"
+          }
+        }
+      }
+    },
+    "Folders can’t be added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folders can’t be added."
+          }
+        }
+      }
+    },
+    "This file can’t be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can’t be read."
+          }
+        }
+      }
+    },
+    "1 file couldn’t be added. Add tries it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file couldn’t be added. Add tries it again."
+          }
+        }
+      }
+    },
+    "%lld files couldn’t be added. Add tries them again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld files couldn’t be added. Add tries them again."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

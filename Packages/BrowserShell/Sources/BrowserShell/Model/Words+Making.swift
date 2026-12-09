@@ -79,6 +79,11 @@ extension Words {
         return error.localizedDescription
     }
 
+    /// What the palette says when the item named with the words typed could not be made.
+    static func itemNotMade(_ reason: String) -> String {
+        String(localized: "Couldn’t make the item: \(reason)", bundle: .module)
+    }
+
     // MARK: The New menu
     static var newMenuRecent: String { String(localized: "Recent", bundle: .module) }
     static var newMenuAllTypes: String { String(localized: "All Types", bundle: .module) }
@@ -122,6 +127,16 @@ extension Words {
         count == 1
             ? String(localized: "1 file was added but couldn’t join \(collection).", bundle: .module)
             : String(localized: "\(count) files were added but couldn’t join \(collection).", bundle: .module)
+    }
+
+    static var fileIsFolder: String { String(localized: "Folders can’t be added.", bundle: .module) }
+    static var fileUnreadable: String { String(localized: "This file can’t be read.", bundle: .module) }
+
+    /// What the dialog says of the files it could not add, which stay in its list for Add to try again.
+    static func filesFailed(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "1 file couldn’t be added. Add tries it again.", bundle: .module)
+            : String(localized: "\(count) files couldn’t be added. Add tries them again.", bundle: .module)
     }
 
     static func filesSkipped(_ count: Int) -> String {

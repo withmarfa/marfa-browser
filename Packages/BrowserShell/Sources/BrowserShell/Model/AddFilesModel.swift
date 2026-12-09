@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 ///
 /// With Skip on, a file the Marfa holds already is not added again. Once the Marfa cannot be reached, nothing more can be
 /// checked, so every file is added, even one it said it holds before. In a collection, each file added joins it. While
-/// files are being added, the list takes no more and the dialog cannot be cancelled.
+/// files are being added, the list takes no more and the dialog cannot be cancelled. A file that could not be added stays
+/// in the list with its reason, and Add tries it again.
 @MainActor
 @Observable
 final class AddFilesModel: Identifiable {
@@ -22,6 +23,8 @@ final class AddFilesModel: Identifiable {
         let type: String
         /// Whether the Marfa holds its bytes, or `nil` until it answers.
         var copies: FileCopies?
+        /// Why the last try to add it failed, in words to show.
+        var failure: String?
 
         var isHeld: Bool { if case .held = copies { true } else { false } }
     }
@@ -47,10 +50,12 @@ final class AddFilesModel: Identifiable {
     private(set) var check = Check.checking
     var skipHeld = true
     private(set) var isAdding = false
+    /// What adding has done so far, over every try, with the files that could not be added.
+    private(set) var result: AddFilesResult
     let destination: Destination?
 
     @ObservationIgnored private let maker: any ItemMaking
-    @ObservationIgnored private let onDone: @MainActor (AddFilesResult) -> Void
+    @ObservationIgnored private let afterTry: @MainActor (AddFilesResult) -> Void
     @ObservationIgnored private var checking: Task<Void, Never>?
     @ObservationIgnored private var started = false
     /// Files the file chooser opened for this app, given back once the dialog is done with them.
@@ -58,11 +63,12 @@ final class AddFilesModel: Identifiable {
 
     init(
         files: [URL], destination: Destination?, maker: any ItemMaking,
-        onDone: @escaping @MainActor (AddFilesResult) -> Void
+        afterTry: @escaping @MainActor (AddFilesResult) -> Void
     ) {
         self.destination = destination
+        self.result = AddFilesResult(destination: destination)
         self.maker = maker
-        self.onDone = onDone
+        self.afterTry = afterTry
         append(files)
     }
 
@@ -146,25 +152,38 @@ final class AddFilesModel: Identifiable {
 
     /// Adds the files, each in its own writes, and says how it went.
     ///
-    /// A file that fails never stops the others.
+    /// A file that fails never stops the others. It stays in the list with its reason, so Add can try it again, and
+    /// the files added leave the list. Once none has failed, the dialog is done with the files.
     func add() async {
         let adding = toAdd
         guard !isAdding, !adding.isEmpty else { return }
         isAdding = true
         checking?.cancel()
-        var result = AddFilesResult(destination: destination, skipped: rows.count - adding.count)
+        result.skipped = rows.count - adding.count
+        var failures: [URL: String] = [:]
+        var added: Set<URL> = []
         for row in adding {
             do {
-                let added = try await maker.addFile(row.file, to: destination?.id)
-                result.added.append(added.id)
-                if added.collectionRefusal != nil { result.notJoined += 1 }
+                let file = try await maker.addFile(row.file, to: destination?.id)
+                result.added.append(file.id)
+                added.insert(row.file)
+                if file.collectionRefusal != nil { result.notJoined += 1 }
             } catch {
-                result.failed += 1
+                failures[row.file] = Self.reason(for: row, error)
             }
         }
+        rows.removeAll { added.contains($0.file) }
+        for index in rows.indices { rows[index].failure = failures[rows[index].file] }
+        result.failures = rows.compactMap { row in row.failure.map { .init(file: row.file, reason: $0) } }
         isAdding = false
-        releaseScoped()
-        onDone(result)
+        if result.failures.isEmpty { releaseScoped() }
+        afterTry(result)
+    }
+
+    private static func reason(for row: Row, _ error: any Error) -> String {
+        if (try? row.file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { return Words.fileIsFolder }
+        if row.copies == .unreadable { return Words.fileUnreadable }
+        return Words.makingProblem(error)
     }
 
     private static func size(of file: URL) -> Int64? {
@@ -184,9 +203,17 @@ final class AddFilesModel: Identifiable {
 
 /// What adding files did, for the notice after it.
 struct AddFilesResult: Equatable {
+    /// A file that could not be added, and why, in words to show.
+    struct Failure: Equatable {
+        let file: URL
+        let reason: String
+        var name: String { file.lastPathComponent }
+    }
+
     var destination: AddFilesModel.Destination?
     var added: [String] = []
-    var failed = 0
+    /// The files that could not be added at the last try.
+    var failures: [Failure] = []
     var skipped = 0
     /// How many added files could not join the collection.
     var notJoined = 0

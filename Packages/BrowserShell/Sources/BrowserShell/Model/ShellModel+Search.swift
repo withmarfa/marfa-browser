@@ -123,12 +123,7 @@ extension ShellModel {
             let commands = PaletteResults.narrow(
                 listedCommands.map(PaletteEntry.command) + placeEntries, to: words, title: title(of:),
                 isEnabled: { entry in if case .command(let command) = entry { isEnabled(command) } else { true } })
-            let titled =
-                palette.foundWords == nil
-                ? []
-                : palette.found.filter {
-                    PaletteResults.titleHolds($0.row.title, PaletteResults.words(palette.foundWords ?? ""))
-                }
+            let titled = PaletteResults.group(palette.found, by: PaletteResults.words(palette.foundWords ?? "")).titles
             return [
                 PaletteSection(id: "commands", heading: DesignWords.commands.string, entries: commands),
                 PaletteSection(
@@ -349,6 +344,8 @@ extension ShellModel {
 
     /// Makes an item named `title`, offline too, and opens it: the palette's Return with nothing found.
     ///
+    /// When it cannot be made, the palette opens again with `title` typed and says why.
+    ///
     /// It goes through the one create path, with an ID made on this Mac. On a type's page it makes that type when a
     /// title is all the type needs, and otherwise a note.
     func makeItem(titled title: String) {
@@ -361,7 +358,7 @@ extension ShellModel {
                 recentTypes.made(type)
                 open(made.id, as: newItemOpening)
             } catch {
-                showProblem(Words.makingProblem(error))
+                palette.reopen(typing: title, problem: Words.itemNotMade(Words.makingProblem(error)))
             }
         }
     }

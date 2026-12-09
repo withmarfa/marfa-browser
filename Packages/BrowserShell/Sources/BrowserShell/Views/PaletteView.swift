@@ -128,6 +128,9 @@ struct PaletteView: View {
 
     @ViewBuilder
     private func list(_ sections: [PaletteSection], entries: [PaletteEntry], chosen: PaletteEntry?) -> some View {
+        if let problem = palette.shownProblem {
+            PaletteProblemLine(Text(verbatim: problem))
+        }
         if palette.mode == .items, palette.showsNothingFound {
             PaletteNothingFound(
                 offer: Text(DesignWords.newItemNamed(type: model.newItemTypeName, title: palette.words)),
