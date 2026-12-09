@@ -11,9 +11,8 @@ struct EditorLongTextTests {
     /// A body of `characters` characters, with a multi-byte character in every line so the bytes are not the characters.
     private static func longBody(_ characters: Int = 1_000_000) -> String {
         let line = "A line of plain writing with an accent, caf\u{00E9}, and a second clause to follow it.\n"
-        var text = ""
-        text.reserveCapacity(characters)
-        while text.count < characters { text += line }
+        // Counting a string's characters reads it all, so the lines needed are worked out once, not counted each time.
+        let text = String(repeating: line, count: characters / line.count + 1)
         return String(text.prefix(characters))
     }
 
