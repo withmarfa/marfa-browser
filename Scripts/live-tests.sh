@@ -10,6 +10,11 @@
 # The tests that delete items for good run only because `MARFA_LIVE_DELETES` repeats the throwaway server's address,
 # so this script never runs them against any other Marfa. It fails when a live test fails and when a run has none
 # that ran, or any that skipped (`live-verdict.sh`).
+#
+# The packages are tested at the versions the app ships: `Packages/*/Package.resolved` is not tracked, so each package is
+# given the workspace's pins (`MarfaBrowser.xcworkspace/xcshareddata/swiftpm/Package.resolved`) and `swift test` is told
+# to keep to them, instead of resolving the newest versions a `from:` range allows. A pin the package does not use is
+# harmless. The copies are removed at the end, and a `Package.resolved` that was there is put back.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,9 +26,36 @@ work="$1"
 mkdir -p "${work}"
 work="$(cd "${work}" && pwd -P)"
 
+app_pins="${root}/MarfaBrowser.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+[[ -f "${app_pins}" ]] || { echo "no ${app_pins}" >&2; exit 1; }
+pinned=()
+
+# pin_package <package>: the workspace's pins stand in for the package's own `Package.resolved` until the end.
+pin_package() {
+  local package="$1" resolved="Packages/$1/Package.resolved" candidate
+  for candidate in ${pinned[@]+"${pinned[@]}"}; do [[ "${candidate}" == "${package}" ]] && return 0; done
+  mkdir -p "${work}/resolved"
+  if [[ -f "${resolved}" ]]; then cp "${resolved}" "${work}/resolved/${package}"; fi
+  cp "${app_pins}" "${resolved}"
+  pinned+=("${package}")
+}
+
+# shellcheck disable=SC2329 # Run by the EXIT trap.
+cleanup() {
+  local package
+  for package in ${pinned[@]+"${pinned[@]}"}; do
+    if [[ -f "${work}/resolved/${package}" ]]; then
+      cp "${work}/resolved/${package}" "Packages/${package}/Package.resolved"
+    else
+      rm -f "Packages/${package}/Package.resolved"
+    fi
+  done
+  "${MARFA_CORE_SCRIPTS}/server-down.sh" "${MARFA_SERVER_ENV}" || true
+}
+
 # Before the boot: one that fails partway has already started a server.
 export MARFA_SERVER_ENV="${work}/server.env"
-trap '"${MARFA_CORE_SCRIPTS}/server-down.sh" "${MARFA_SERVER_ENV}" || true' EXIT
+trap 'cleanup' EXIT
 # Assigned first, because `eval` of an empty string would hide a failed boot.
 server_env="$("${MARFA_CORE_SCRIPTS}/server-up.sh")"
 eval "${server_env}"
@@ -63,7 +95,8 @@ make_family() {
 run_package() {
   local package="$1" label="$2" status=0
   shift 2
-  swift test --disable-keychain --package-path "Packages/${package}" --scratch-path "${work}/build/${package}" \
+  pin_package "${package}"
+  swift test --disable-keychain --force-resolved-versions --package-path "Packages/${package}" --scratch-path "${work}/build/${package}" \
     --event-stream-output-path "${work}/${label}.jsonl" "$@" 2>&1 | tee "${work}/${label}.log" || status=$?
   # `swift test` exits 0 when every test was skipped, and non-zero for a failure the verdict also finds.
   Scripts/live-verdict.sh "${label}" "${work}/${label}.jsonl" || status=$?
