@@ -86,7 +86,7 @@ extension ShellModel {
     private func perform(_ step: UndoStep, retrying back: UndoTarget?) async {
         let result = await backend.apply(step.action, to: step.ids)
         let failed = Set(result.failures.map(\.id))
-        selection.remove(step.ids.filter { !failed.contains($0) })
+        page.selection.remove(step.ids.filter { !failed.contains($0) })
         guard let first = result.failures.first else { return }
         showProblem(Words.failure(first.reason, count: result.failures.count, of: step.ids.count))
         if let back { undoManager.removeAllActions(withTarget: back) }

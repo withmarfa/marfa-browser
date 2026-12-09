@@ -251,11 +251,11 @@ struct NewItemTests {
         await adding.value
 
         #expect(rig.model.navigation.openItemID == "made-1")
-        #expect(rig.model.titleCaretAfterAdd?.itemID == "made-1")
-        #expect(rig.model.titleCaretAfterAdd?.range == 3..<5)
+        #expect(rig.model.page.titleCaretAfterAdd?.itemID == "made-1")
+        #expect(rig.model.page.titleCaretAfterAdd?.range == 3..<5)
         // It is for the page that takes the new item's place, and no later one.
         rig.model.go(to: .home)
-        #expect(rig.model.titleCaretAfterAdd == nil)
+        #expect(rig.model.page.titleCaretAfterAdd == nil)
     }
 
     @Test func addingWithTheKeyboardElsewhereMovesNoCaret() async throws {
@@ -266,7 +266,7 @@ struct NewItemTests {
         await rig.model.addNewItem()
 
         #expect(rig.model.navigation.openItemID == "made-1")
-        #expect(rig.model.titleCaretAfterAdd == nil)
+        #expect(rig.model.page.titleCaretAfterAdd == nil)
     }
 
     @Test func nothingChangesFromTheStartOfAddUntilThePageGoes() async throws {
@@ -410,7 +410,7 @@ struct NewItemTests {
 
     @Test func itemCommandsDoNotActOnWhatThePageHides() async throws {
         let rig = await rig(world: [.make("a"), .make("b")])
-        rig.model.click(1, command: false, shift: false)
+        rig.model.page.click(1, command: false, shift: false)
         rig.model.open("a", as: .fullPane)
         _ = try await open(rig, type: "core.note")
         #expect(rig.model.targets.isEmpty)
@@ -426,7 +426,7 @@ struct NewItemTests {
         _ = try await open(rig, type: "core.note")
         #expect(!rig.model.newItemFillsPage)
         #expect(rig.model.targets.isEmpty, "The open item is under the page.")
-        rig.model.click(1, command: false, shift: false)
+        rig.model.page.click(1, command: false, shift: false)
         #expect(rig.model.targets == ["b"])
     }
 

@@ -4,29 +4,6 @@ import Foundation
 /// The small sheets that save a view, make or rename a collection, add a web address and change a type, and the two
 /// alerts that delete a view or a collection.
 extension ShellModel {
-    /// The ID of the collection the page shows, or `nil` on any other page.
-    var collectionID: String? {
-        if case .collection(let id) = place { id } else { nil }
-    }
-
-    /// The ID of the saved view the page shows, or `nil` on any other page.
-    var viewID: String? {
-        if case .view(let id) = place { id } else { nil }
-    }
-
-    /// The query the list shows now, with the filters and the sort the person chose.
-    var shownQuery: ItemQuery? {
-        PlaceQuery.query(for: place, narrowing: narrowing, view: viewID.flatMap { viewQueries[$0]?.query })
-    }
-
-    /// The name of the collection the page shows, or an empty string while it is read.
-    var collectionName: String {
-        placeItem?.row(at: 0).map(RowText.name) ?? ""
-    }
-
-    /// Whether the list can be saved as a view: a list of items, never the Bin.
-    var canSaveAsView: Bool { place != .bin && shownQuery != nil }
-
     // MARK: Writes the sheets make
 
     /// What saving a small sheet does: it writes the cleaned text under the idempotency key through the backend, and
@@ -40,7 +17,7 @@ extension ShellModel {
         switch kind {
         case .saveAsView:
             // A retry under the same key answers the view the first try made, if the first answer was lost.
-            let query = shownQuery
+            let query = page.shownQuery
             return { [weak self] title, key in
                 guard let query else { return Words.nothingToSaveAsView }
                 return await Self.attempt {
@@ -95,10 +72,10 @@ extension ShellModel {
 
     /// Opens Rename Collection with the name and version the copy holds now, which the rename is made against.
     func openRenameCollection() async {
-        guard let id = collectionID else { return }
+        guard let id = page.collectionID else { return }
         do {
             let basis = try await backend.basis(of: id)
-            guard collectionID == id else { return }
+            guard page.collectionID == id else { return }
             nameSheet = .renameCollection(id: id, current: basis.title, version: basis.version)
         } catch {
             showProblem(Words.reason(error))

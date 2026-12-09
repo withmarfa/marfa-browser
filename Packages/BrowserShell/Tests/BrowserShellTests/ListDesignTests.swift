@@ -146,17 +146,17 @@ struct DayGroupTests {
             ItemRow.make("c", updated: now.addingTimeInterval(-86_400 * 30)),
         ]
         let rig = Rig(world: rows)
-        rig.model.now = { now }
+        rig.model.page.now = { now }
         rig.model.sync()
-        let listing = try #require(rig.model.listing)
+        let listing = try #require(rig.model.page.listing)
         listing.prefetch(0..<3)
-        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == .today)
-        #expect(rig.model.dayGroup(startingAt: 1, in: listing) == nil)
-        #expect(rig.model.dayGroup(startingAt: 2, in: listing) == .earlier)
-        var layout = rig.model.layout
+        #expect(rig.model.page.dayGroup(startingAt: 0, in: listing) == .today)
+        #expect(rig.model.page.dayGroup(startingAt: 1, in: listing) == nil)
+        #expect(rig.model.page.dayGroup(startingAt: 2, in: listing) == .earlier)
+        var layout = rig.model.page.layout
         layout.groupsByDay = false
-        rig.model.setLayout(layout)
-        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == nil)
+        rig.model.page.setLayout(layout)
+        #expect(rig.model.page.dayGroup(startingAt: 0, in: listing) == nil)
     }
 }
 
@@ -167,9 +167,9 @@ struct GalleryRunTests {
             ItemRow.make("r\(index)", updated: now.addingTimeInterval(-86_400 * Double(days)))
         }
         let rig = Rig(world: rows)
-        rig.model.now = { now }
+        rig.model.page.now = { now }
         rig.model.sync()
-        let listing = try #require(rig.model.listing)
+        let listing = try #require(rig.model.page.listing)
         listing.prefetch(0..<rows.count)
         return (rig.model, listing)
     }
@@ -178,13 +178,13 @@ struct GalleryRunTests {
         let now = Date()
         // Three today, then two yesterday, in a line of five; then three more from a month ago.
         let (model, listing) = try rig([0, 0, 0, 1, 1, 30, 30, 30], now: now)
-        let first = model.galleryRuns(line: 0, columns: 5, in: listing)
+        let first = model.page.galleryRuns(line: 0, columns: 5, in: listing)
         #expect(first.map(\.heading) == [.today, .yesterday])
         #expect(first.map(\.indices) == [0..<3, 3..<5])
         #expect(first.map(\.isFirst) == [true, false])
         // A heading follows the first run directly, and the line after starts with one.
         #expect(first.map(\.endsGroup) == [true, true])
-        let second = model.galleryRuns(line: 1, columns: 5, in: listing)
+        let second = model.page.galleryRuns(line: 1, columns: 5, in: listing)
         #expect(second.map(\.heading) == [.earlier])
         #expect(second.map(\.indices) == [5..<8])
         #expect(second.map(\.endsGroup) == [false])
@@ -193,14 +193,14 @@ struct GalleryRunTests {
     @Test func aLineThatContinuesADayHasNoHeadingAndAGroupedOffListHasNone() throws {
         let now = Date()
         let (model, listing) = try rig(Array(repeating: 0, count: 8), now: now)
-        let second = model.galleryRuns(line: 1, columns: 5, in: listing)
+        let second = model.page.galleryRuns(line: 1, columns: 5, in: listing)
         #expect(second.map(\.heading) == [nil])
         #expect(second.map(\.indices) == [5..<8])
-        var layout = model.layout
+        var layout = model.page.layout
         layout.groupsByDay = false
-        model.setLayout(layout)
-        #expect(model.galleryRuns(line: 0, columns: 5, in: listing).map(\.heading) == [nil])
-        #expect(model.galleryRuns(line: 4, columns: 5, in: listing).isEmpty)
+        model.page.setLayout(layout)
+        #expect(model.page.galleryRuns(line: 0, columns: 5, in: listing).map(\.heading) == [nil])
+        #expect(model.page.galleryRuns(line: 4, columns: 5, in: listing).isEmpty)
     }
 }
 
@@ -214,13 +214,13 @@ struct BinGroupingTests {
         var recent = ItemRow.make("recent", state: .trashed, updated: now)
         recent.created = now.addingTimeInterval(-day * 40)
         let rig = Rig(world: [old, recent], place: .bin)
-        rig.model.now = { now }
+        rig.model.page.now = { now }
         rig.model.sync()
-        let listing = try #require(rig.model.listing as? FakeListing)
+        let listing = try #require(rig.model.page.listing as? FakeListing)
         listing.rows = [old, recent]
         listing.prefetch(0..<2)
-        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == .today)
-        #expect(rig.model.dayGroup(startingAt: 1, in: listing) == nil)
+        #expect(rig.model.page.dayGroup(startingAt: 0, in: listing) == .today)
+        #expect(rig.model.page.dayGroup(startingAt: 1, in: listing) == nil)
     }
 }
 
@@ -279,7 +279,7 @@ struct DisplayChoicesTests {
         #expect(!DisplayChoices(model: Rig(place: .type(BarPlace.collectionType)).model).showsColumns)
         let rig = Rig(place: .library)
         #expect(DisplayChoices(model: rig.model).showsColumns)
-        rig.model.display = .gallery
+        rig.model.page.display = .gallery
         #expect(!DisplayChoices(model: rig.model).showsColumns)
     }
 
@@ -291,7 +291,7 @@ struct DisplayChoicesTests {
 
         let rig = Rig(place: .type(BarPlace.collectionType))
         #expect(!DisplayChoices(model: rig.model).showsGrouping)
-        rig.model.display = .gallery
+        rig.model.page.display = .gallery
         #expect(!DisplayChoices(model: rig.model).showsGrouping)
 
         #expect(DisplayChoices(model: Rig(place: .type("core.note")).model).showsGrouping)
@@ -335,7 +335,7 @@ struct RowColumnsTests {
         #expect(RowColumns(model: Rig(place: .bin).model).shown == [.type, .deleted])
         #expect(RowColumns(model: Rig(place: .type(BarPlace.collectionType)).model).shown == [.count, .time])
         let rig = Rig(place: .library)
-        rig.model.setLayout(rig.model.layout.toggling(.tier).toggling(.type))
+        rig.model.page.setLayout(rig.model.page.layout.toggling(.tier).toggling(.type))
         #expect(RowColumns(model: rig.model).shown == [.source, .time])
     }
 

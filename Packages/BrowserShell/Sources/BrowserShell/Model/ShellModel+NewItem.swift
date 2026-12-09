@@ -25,7 +25,7 @@ extension ShellModel {
         if case .collection(let id) = place {
             // A collection goes in another only beneath it; anything else joins it.
             if type == MarfaTypes.collection { draft.parent = id } else { draft.collections = [id] }
-            names[id] = collectionName
+            names[id] = page.collectionName
         }
         show(draft: draft, start: draft, names: names)
     }
@@ -67,7 +67,7 @@ extension ShellModel {
     /// Whether a new item's page fills the page, or sits beside the list where items open there: where the item will
     /// show once it is added.
     var newItemFillsPage: Bool {
-        listing == nil || services.preferences.itemOpening != .besideList
+        page.listing == nil || services.preferences.itemOpening != .besideList
     }
 
     // MARK: Leaving the page
@@ -162,7 +162,7 @@ extension ShellModel {
             return
         }
         marfa.recent.record(made.id)
-        titleCaretAfterAdd = page.titleCaret.map { (made.id, $0) }
+        self.page.titleCaretAfterAdd = page.titleCaret.map { (made.id, $0) }
         navigation.show(item: made.id)
         sync()
         await rowArrives(made.id)
@@ -172,7 +172,7 @@ extension ShellModel {
     /// Waits until the item's row is read, or for as long as ``rowPatience``, whichever is sooner.
     private func rowArrives(_ id: String) async {
         let deadline = ContinuousClock.now + Self.rowPatience
-        while watcher?.itemID == id, watcher?.row == nil, ContinuousClock.now < deadline {
+        while page.watcher?.itemID == id, page.watcher?.row == nil, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
     }

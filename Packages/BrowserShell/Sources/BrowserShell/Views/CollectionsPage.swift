@@ -22,7 +22,7 @@ struct RecentCollectionsHeader: View {
         }
         .onAppear {
             if recent == nil {
-                recent = RecentCollections(source: model.services.listings, ids: model.recentCollectionIDs)
+                recent = RecentCollections(source: model.services.listings, ids: model.page.recentCollectionIDs)
             }
         }
     }
@@ -67,8 +67,8 @@ private struct CollectionCard: View {
             ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames, size: PartSize.smallIcon)
         } meta: {
             if let count = row.childCount { Text(DesignWords.itemCount(count)) }
-            if let order = model.listOrder {
-                Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order), now: model.now()))
+            if let order = model.page.listOrder {
+                Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order), now: model.page.now()))
             }
         }
         .clicks(select: nil, open: open)
@@ -103,8 +103,8 @@ private struct CollectionCard: View {
     private var spoken: String {
         var parts = [RowText.name(row), model.marfa.catalog.typeNames.label(row.type)]
         if let count = row.childCount { parts.append(Words.itemCount(count)) }
-        if let order = model.listOrder {
-            parts.append(ShellDates.when(RowText.date(of: row, sort: order), now: model.now()))
+        if let order = model.page.listOrder {
+            parts.append(ShellDates.when(RowText.date(of: row, sort: order), now: model.page.now()))
         }
         return parts.joined(separator: ", ")
     }
@@ -136,7 +136,7 @@ private struct CollectionMenu: View {
 /// What a collection's page shows above its items: the collections nested in it under Collections, then the heading
 /// Items.
 ///
-/// The nested collections are one listing, which the model makes for the page and which is read a row at a time as the
+/// The nested collections are one listing, which the page model makes for the page and which is read a row at a time as the
 /// rows show. A read that fails says so, with Try Again.
 struct CollectionContents: View {
     let model: ShellModel
@@ -173,7 +173,7 @@ struct CollectionContents: View {
         }
     }
 
-    private var nested: NestedCollections? { model.nestedCollections }
+    private var nested: NestedCollections? { model.page.nestedCollections }
 }
 
 /// One nested collection's place on its parent's page: its row once it is read.

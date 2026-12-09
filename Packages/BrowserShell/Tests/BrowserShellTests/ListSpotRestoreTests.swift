@@ -11,18 +11,18 @@ struct ListSpotRestoreTests {
         rig.model.sync()
         let listing = try #require(rig.source.made.last)
         listing.isLoading = true
-        rig.model.listSpots[.allItems] = ListSpot(itemID: "r40", index: 40, isOpened: false)
-        rig.model.isRestoringListSpot = true
+        rig.model.page.listSpots[.allItems] = ListSpot(itemID: "r40", index: 40, isOpened: false)
+        rig.model.page.isRestoringListSpot = true
 
-        let target = Task { await rig.model.listSpotToPutBack() }
+        let target = Task { await rig.model.page.listSpotToPutBack() }
         for _ in 0..<5 { await Task.yield() }
-        rig.model.rowsOnScreen([0])
-        #expect(rig.model.listSpots[.allItems]?.itemID == "r40", "Rows drawn before the restore leave the place.")
+        rig.model.page.rowsOnScreen([0])
+        #expect(rig.model.page.listSpots[.allItems]?.itemID == "r40", "Rows drawn before the restore leave the place.")
 
         listing.rows = (0..<100).map { ItemRow.make("r\($0)") }
         listing.isLoading = false
         #expect(await target.value == ListScrollTarget(index: 40, atTop: true))
-        #expect(rig.model.isRestoringListSpot, "The place is held until the view has scrolled.")
+        #expect(rig.model.page.isRestoringListSpot, "The place is held until the view has scrolled.")
     }
 
     @Test func aPlaceNotLeftBeforeGoesToTheTopOnceItsListingHasRows() async throws {
@@ -30,7 +30,7 @@ struct ListSpotRestoreTests {
         rig.model.sync()
         let listing = try #require(rig.source.made.last)
         listing.isLoading = true
-        let target = Task { await rig.model.listSpotToPutBack() }
+        let target = Task { await rig.model.page.listSpotToPutBack() }
         for _ in 0..<5 { await Task.yield() }
         listing.rows = (0..<10).map { ItemRow.make("r\($0)") }
         listing.isLoading = false
@@ -42,7 +42,7 @@ struct ListSpotRestoreTests {
         rig.model.sync()
         let listing = try #require(rig.source.made.last)
         listing.isLoading = true
-        let target = Task { await rig.model.listSpotToPutBack() }
+        let target = Task { await rig.model.page.listSpotToPutBack() }
         for _ in 0..<5 { await Task.yield() }
         listing.isLoading = false
         #expect(await target.value == ListScrollTarget(index: 0, atTop: true))

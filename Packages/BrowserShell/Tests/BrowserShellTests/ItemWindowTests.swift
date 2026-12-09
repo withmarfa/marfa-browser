@@ -423,7 +423,7 @@ struct ItemWindowTests {
     @Test func aBinnedItemTheCopyHoldsCanOpenInAWindowOfItsOwn() throws {
         let rig = Rig(world: [.make("a", state: .trashed)], place: .bin)
         rig.model.open("a")
-        #expect(try #require(rig.model.watcher).heldVersion != nil)
+        #expect(try #require(rig.model.page.watcher).heldVersion != nil)
         #expect(rig.model.isEnabled(.openInNewWindow))
         #expect(rig.model.itemActions(for: "a").openInWindow != nil)
     }

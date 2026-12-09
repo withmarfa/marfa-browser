@@ -38,36 +38,36 @@ import enum Marfa.Tier
         }
         try await draw("K02-Items", at: .allItems, folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K02c-Items-Columns", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
-            $0.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
+            $0.page.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
         }
         try await draw("K02-Items-Filtered", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
-            var narrowing = $0.narrowing
+            var narrowing = $0.page.narrowing
             narrowing.tags = ["lisbon"]
             narrowing.tier = .feed
-            $0.setNarrowing(narrowing)
+            $0.page.setNarrowing(narrowing)
         }
         try await draw("N11-Archived", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
-            var narrowing = $0.narrowing
+            var narrowing = $0.page.narrowing
             narrowing.archived = .show
-            $0.setNarrowing(narrowing)
+            $0.page.setNarrowing(narrowing)
         }
         try await draw("N11-Archived-Only", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
-            var narrowing = $0.narrowing
+            var narrowing = $0.page.narrowing
             narrowing.archived = .only
-            $0.setNarrowing(narrowing)
+            $0.page.setNarrowing(narrowing)
         }
         try await draw("K03-Gallery", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
-            $0.display = .gallery
-            $0.selection.select(only: "a2", at: 2)
+            $0.page.display = .gallery
+            $0.page.selection.select(only: "a2", at: 2)
         }
         try await draw("K13-View", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw(
             "K02-Items-Last-Activity", at: .allItems, folder: folder, name: name, colorScheme: colorScheme
         ) {
-            var narrowing = $0.narrowing
+            var narrowing = $0.page.narrowing
             narrowing.sort = .lastActivity
-            $0.setNarrowing(narrowing)
-            $0.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
+            $0.page.setNarrowing(narrowing)
+            $0.page.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
         }
         try await draw(
             "K14-Collections", at: .type(BarPlace.collectionType), folder: folder, name: name,
@@ -83,7 +83,7 @@ import enum Marfa.Tier
         try await draw(
             "A01-Collection-Plain", at: .collection("c3"), folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K15-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme) {
-            $0.selection.select(only: "t1", at: 1)
+            $0.page.selection.select(only: "t1", at: 1)
         }
         try await draw(
             "A09-Empty-Home", at: .home, world: [], folder: folder, name: name, colorScheme: colorScheme)
@@ -116,18 +116,18 @@ import enum Marfa.Tier
         try await draw(
             "L02-Nothing-Matches", at: .allItems, folder: folder, name: name, colorScheme: colorScheme
         ) {
-            var narrowing = $0.narrowing
+            var narrowing = $0.page.narrowing
             narrowing.tags = ["database"]
-            $0.setNarrowing(narrowing)
+            $0.page.setNarrowing(narrowing)
         }
         try await draw("L02-Loading", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme) {
-            ($0.listing as? FakeListing)?.isLoading = true
+            ($0.page.listing as? FakeListing)?.isLoading = true
         }
         try await draw(
             "L02-View-Loading", at: .view("v1"), folder: folder, name: name, colorScheme: colorScheme,
             readsView: false)
         try await draw("L02-Failed", at: .tag("nothing"), folder: folder, name: name, colorScheme: colorScheme) {
-            ($0.listing as? FakeListing)?.error = RenderFailure()
+            ($0.page.listing as? FakeListing)?.error = RenderFailure()
         }
         try await draw(
             "L02-Empty-Bin", at: .bin, world: RenderWorld.rows.filter { $0.state != .trashed }, folder: folder,
@@ -160,7 +160,7 @@ import enum Marfa.Tier
         let name = colorScheme == .dark ? "dark" : "light"
         try await draw("L10-Items-Beside-Item", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
             $0.services.preferences.itemOpening = .besideList
-            $0.selection.select(only: "a2", at: 2)
+            $0.page.selection.select(only: "a2", at: 2)
             $0.open("a2")
         }
     }
@@ -176,7 +176,7 @@ import enum Marfa.Tier
             "K02n-Items-Narrow", at: .allItems, folder: folder, name: name, colorScheme: colorScheme,
             size: NSSize(width: 800, height: 700)
         ) {
-            $0.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
+            $0.page.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))
         }
     }
 
@@ -243,7 +243,7 @@ import enum Marfa.Tier
             rig.model.sync()
             for id in ["a6", "a5", "a3", "a2", "a0"] { rig.marfa.recent.record(id) }
             if let openItem { rig.model.open(openItem, as: .fullPane) }
-            if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+            if let listing = rig.model.page.listing { listing.prefetch(0..<min(listing.count, 60)) }
             rig.model.openPalette(mode)
             rig.model.palette.type(words)
             await waitUntil { words.isEmpty || rig.model.palette.foundWords == words }
@@ -269,9 +269,9 @@ import enum Marfa.Tier
             let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
             await rig.marfa.catalog.read()
             rig.model.sync()
-            rig.model.selection.select(only: "a2", at: 2)
+            rig.model.page.selection.select(only: "a2", at: 2)
             rig.model.showNotice("Moved 3 items to the bin")
-            if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+            if let listing = rig.model.page.listing { listing.prefetch(0..<min(listing.count, 60)) }
             let model = rig.model
             let view = GlassEffectContainer {
                 PageView(model: model, homeAttention: { AnyView(RenderWorld.notices) })
@@ -317,15 +317,15 @@ import enum Marfa.Tier
         rig.model.sync()
         // A view's query is read after the place opens, so the picture waits for it as the window does.
         if readsView, case .view = place {
-            for _ in 0..<1_000 where rig.model.listing == nil { await Task.yield() }
-            try #require(rig.model.listing != nil)
+            for _ in 0..<1_000 where rig.model.page.listing == nil { await Task.yield() }
+            try #require(rig.model.page.listing != nil)
         }
         change(rig.model)
         // The Bin reads its setting as its title appears, which a picture drawn off the screen does not wait for.
-        if place == .bin { await rig.model.readBinRetention() }
+        if place == .bin { await rig.model.page.readBinRetention() }
         // The made-up listing keeps its rows when its query changes, so a change of narrowing selects them again.
-        if let fake = rig.model.listing as? FakeListing { fake.rows = RenderWorld.select(fake.query, from: world) }
-        if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+        if let fake = rig.model.page.listing as? FakeListing { fake.rows = RenderWorld.select(fake.query, from: world) }
+        if let listing = rig.model.page.listing { listing.prefetch(0..<min(listing.count, 60)) }
         await readWhatTheCardsShow(rig.model)
         try write(
             PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).environment(\.windowTint, tint),
@@ -334,8 +334,8 @@ import enum Marfa.Tier
 
     /// Reads what the cards and the type tabs show, which a window does as its views appear.
     private func readWhatTheCardsShow(_ model: ShellModel) async {
-        if let query = model.typeCountQuery {
-            await model.typeCounts.load(query, from: model.backend)
+        if let query = model.page.typeCountQuery {
+            await model.page.typeCounts.load(query, from: model.backend)
         }
     }
 

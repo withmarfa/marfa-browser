@@ -2,7 +2,7 @@ import BrowserCore
 
 import enum Marfa.Completeness
 
-extension ShellModel {
+extension PageModel {
     /// Whether the copy is still filling, so none of Home's counts is final.
     ///
     /// A count of a listing that is partial can fall as well as rise while the first catch-up reads, so Home shows none.

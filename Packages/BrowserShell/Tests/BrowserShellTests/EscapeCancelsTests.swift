@@ -130,7 +130,7 @@ struct EscapeCancelsTests {
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
         rig.backend.bases["a"] = ItemBasis(type: "core.note", title: "Fern", version: 3)
         await rig.marfa.catalog.read()
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.changeType)
         let target = try #require(rig.model.changeTypeTarget)
         let sheet = rig.model.changeTypeModel(for: target)

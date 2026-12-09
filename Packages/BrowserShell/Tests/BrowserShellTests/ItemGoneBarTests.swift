@@ -58,7 +58,7 @@ struct ItemGoneBarTests {
         rig.source.placed.last?.listing.rows = rig.source.world
         try await settle(host)
 
-        #expect(rig.model.watcher?.status == .missing)
+        #expect(rig.model.page.watcher?.status == .missing)
         #expect(
             host.fittingSize.height <= host.bounds.height,
             "The page asks for \(host.fittingSize.height) points in a window \(host.bounds.height) high.")

@@ -36,7 +36,7 @@ struct GalleryView<Header: View>: View {
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { lines in
                 let width = PartSize.galleryColumns
-                model.rowsOnScreen(Set(lines.flatMap { ($0 * width)..<min(listing.count, ($0 + 1) * width) }))
+                model.page.rowsOnScreen(Set(lines.flatMap { ($0 * width)..<min(listing.count, ($0 + 1) * width) }))
             }
             .focusable()
             .focused($focused)
@@ -49,13 +49,13 @@ struct GalleryView<Header: View>: View {
                     keyScroll?.cancel()
                     keyScroll = Task {
                         await RowScroll.scroll(to: moved / PartSize.galleryColumns, proxy: proxy) {
-                            model.viewport.visible.contains(moved)
+                            model.page.viewport.visible.contains(moved)
                         }
                     }
                 }
                 return .handled
             }
-            .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
+            .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
             .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
@@ -74,7 +74,7 @@ private struct GalleryLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let runs = model.galleryRuns(line: line, columns: columns.count, in: listing)
+            let runs = model.page.galleryRuns(line: line, columns: columns.count, in: listing)
             ForEach(runs, id: \.indices.lowerBound) { run in
                 if let group = run.heading {
                     GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: run.isFirst)
@@ -130,7 +130,7 @@ struct ShellCard: View {
     private var shownExcerpt: String? { shownPicture == nil ? row.preview : nil }
 
     var body: some View {
-        let selected = selectable && model.selection.contains(row.id)
+        let selected = selectable && model.page.selection.contains(row.id)
         ItemCard(
             Text(verbatim: RowText.name(row)), excerpt: shownExcerpt.map { Text(verbatim: $0) },
             fill: model.marfa.catalog.typeNames.family(row.type).fill, isSelected: selected
@@ -142,15 +142,15 @@ struct ShellCard: View {
             ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames, size: PartSize.smallIcon)
         } meta: {
             if let source = RowText.source(row) { Text(verbatim: source) }
-            if let order = model.listOrder {
+            if let order = model.page.listOrder {
                 Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order)))
             }
         }
         .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
         .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
         .clicks(
-            select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil,
-            released: selectable ? index.map { index in { model.releaseClick(index) } } : nil, open: open
+            select: selectable ? index.map { index in { model.page.click(index, command: $0, shift: $1) } } : nil,
+            released: selectable ? index.map { index in { model.page.releaseClick(index) } } : nil, open: open
         )
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
@@ -162,14 +162,14 @@ struct ShellCard: View {
 
     private var selectAction: (@MainActor @Sendable () -> Void)? {
         guard selectable, let index else { return nil }
-        return { [model] in model.select(only: index) }
+        return { [model] in model.page.select(only: index) }
     }
 
     /// What VoiceOver reads of the card: its name, its type, and the facts under it.
     private var spoken: String {
         var parts = [RowText.name(row), model.marfa.catalog.typeNames.label(row.type)]
         if let source = RowText.source(row) { parts.append(source) }
-        if let order = model.listOrder { parts.append(ShellDates.when(RowText.date(of: row, sort: order))) }
+        if let order = model.page.listOrder { parts.append(ShellDates.when(RowText.date(of: row, sort: order))) }
         return parts.joined(separator: ", ")
     }
 
@@ -187,7 +187,7 @@ struct ShellCard: View {
 
     private static func open(_ model: ShellModel, _ row: ItemRow, _ index: Int?, _ selectable: Bool) {
         if selectable, let index {
-            model.select(only: index)
+            model.page.select(only: index)
             model.openRow(at: index)
         } else {
             model.open(row.id)

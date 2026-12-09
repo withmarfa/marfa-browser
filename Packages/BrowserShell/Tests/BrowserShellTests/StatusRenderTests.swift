@@ -80,8 +80,8 @@ import enum Marfa.Tier
         await rig.marfa.catalog.read()
         rig.model.sync()
         change(rig.model)
-        rig.model.placeItem?.prefetch(0..<1)
-        if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+        rig.model.page.placeItem?.prefetch(0..<1)
+        if let listing = rig.model.page.listing { listing.prefetch(0..<min(listing.count, 60)) }
         try write(
             PageView(model: rig.model, homeAttention: { AnyView(EmptyView()) }), size: ShellRenderTests.size,
             to: folder.appending(path: "\(page)-\(name).png"), in: colorScheme)

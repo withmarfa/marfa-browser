@@ -67,7 +67,7 @@ enum DayGroup: Hashable {
     }
 }
 
-extension ShellModel {
+extension PageModel {
     /// The heading above the row at `index`, or `nil` when the row continues the group of the row above it.
     ///
     /// It reads only the row and the one above, which the list has read with it, so a long list stays fast. Until the
@@ -82,7 +82,7 @@ extension ShellModel {
     }
 }
 
-extension ShellModel {
+extension PageModel {
     /// Whether the list shown sits under the headings of its days: as the person chose, except in a collection, whose
     /// items sit under the one heading Items after the collections nested in it, and in the list of every collection,
     /// which sits under the heading All Collections after the recent ones.
@@ -108,7 +108,7 @@ struct GalleryRun: Equatable {
     var endsGroup: Bool
 }
 
-extension ShellModel {
+extension PageModel {
     /// The cards of gallery line `line`, in runs that each begin under their day's heading.
     ///
     /// A line holds `columns` rows at fixed places, so which rows a line holds does not depend on the rows above it.

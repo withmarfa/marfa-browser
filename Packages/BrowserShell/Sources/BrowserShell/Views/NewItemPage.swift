@@ -160,7 +160,7 @@ struct NewItemPage: View {
 
     private func name(of id: String) -> String {
         if let name = page.names[id], !name.isEmpty { return name }
-        if id == shell.collectionID, !shell.collectionName.isEmpty { return shell.collectionName }
+        if id == shell.page.collectionID, !shell.page.collectionName.isEmpty { return shell.page.collectionName }
         return Words.untitled
     }
 

@@ -223,17 +223,17 @@ struct Screens {
         }
         try await draw(
             "K03-Gallery", at: .allItems,
-            change: { $0.display = .gallery },
+            change: { $0.page.display = .gallery },
             after: { model in
                 for index in 2...4 {
-                    if let id = model.listing?.id(at: index) { model.selection.toggle(id, at: index) }
+                    if let id = model.page.listing?.id(at: index) { model.page.selection.toggle(id, at: index) }
                 }
             })
         for (frame, type) in [
             ("K03h-Highlights", "core.highlight"), ("K03i-Pictures", "core.file.image"), ("K03n-Notes", "core.note"),
         ]
         where world.types.contains(where: { $0.id == type }) {
-            try await draw(frame, at: .type(type), change: { $0.display = .gallery })
+            try await draw(frame, at: .type(type), change: { $0.page.display = .gallery })
         }
         if let view = try await world.backend.views().first {
             try await draw("K13-View", at: .view(view.id))
@@ -246,9 +246,9 @@ struct Screens {
         try await draw(
             "N11-Archived", at: .allItems,
             change: { model in
-                var narrowing = model.narrowing
+                var narrowing = model.page.narrowing
                 narrowing.archived = .show
-                model.setNarrowing(narrowing)
+                model.page.setNarrowing(narrowing)
             })
         try await draw(
             "N2-Not-Here-Yet", at: .allItems,
@@ -259,11 +259,11 @@ struct Screens {
     func drawArchivedItem() async throws {
         let model = world.model(at: .allItems)
         await model.marfa.catalog.read()
-        var narrowing = model.narrowing
+        var narrowing = model.page.narrowing
         narrowing.archived = .only
-        model.setNarrowing(narrowing)
+        model.page.setNarrowing(narrowing)
         model.sync()
-        guard let listing = model.listing else { return }
+        guard let listing = model.page.listing else { return }
         listing.prefetch(0..<min(max(listing.count, 1), 20))
         try await Task.sleep(for: .seconds(2))
         guard let row = (0..<min(listing.count, 20)).compactMap({ listing.row(at: $0) }).first else {
@@ -318,8 +318,8 @@ struct Screens {
         model.sync()
         change(model)
         model.sync()
-        if let listing = model.listing { listing.prefetch(0..<min(max(listing.count, 60), 60)) }
-        if timed, let listing = model.listing {
+        if let listing = model.page.listing { listing.prefetch(0..<min(max(listing.count, 60), 60)) }
+        if timed, let listing = model.page.listing {
             while listing.row(at: 0) == nil, started.duration(to: .now) < .seconds(30) {
                 try await Task.sleep(for: .milliseconds(5))
             }

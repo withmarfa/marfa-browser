@@ -21,7 +21,7 @@ struct TagCommandTests {
     @Test func addTagOnSeveralItemsOpensThePickerForThem() {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
-        rig.model.selectAll()
+        rig.model.page.selectAll()
         rig.model.perform(.addTag)
         #expect(rig.model.tagSheet?.ids == ["a", "b"])
         #expect(!rig.model.panelTagPickerShown)

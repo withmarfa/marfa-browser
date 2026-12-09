@@ -5,13 +5,18 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 ## How a list behaves
 
+- **`PageModel` holds what a window shows of its place.** Each window's `ShellModel` has its own (`page`), beside the
+  `MarfaModel` and never inside it: the listing and how it is narrowed, laid out and selected, the viewport and the
+  spots, the open item's watcher, and the lists of Home and of a collection. It reads the window only through
+  `PageModel.Window` (whether the place is hidden, and the notices), and `sync()` gives back what changed, so the window
+  closes what belonged to the old place.
 - **The list is hand-built and keyed by item.** Rows are keyed by the item, with the index range the listing is asked
   for. A list holds IDs and reads only the rows on screen and a margin around them, through `ItemListing`.
 - **A list keeps its place.** `PageView` always draws the place's list sheet first. Beside an item it is folded, and
   while an item fills the page it is hidden but kept, so the scroll position and the filter row survive an item
   opening and closing.
 - **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
-  item's index. The model restores it by looking for the item only near that index, never by reading the whole list.
+  item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
   Returning to the place puts the list back at its spot.
 - **A click selects on mouse-down.** `clicks(select:open:)` reads the click count and the modifier keys from its own
   event, so a double-click opens and Shift and Command extend the selection.
@@ -158,7 +163,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Home counts
 
 - **No count shows while a Home list is partial.** A partial listing's count falls as well as rises while the first
-  catch-up reads, so Home hides every count and the footer says it is still catching up (`ShellModel.homeCount(of:)`,
+  catch-up reads, so Home hides every count and the footer says it is still catching up (`PageModel.homeCount(of:)`,
   `homeSummary`). Once every list is whole, the counts show as before.
 
 ## The menu bar

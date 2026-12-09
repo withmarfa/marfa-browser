@@ -19,8 +19,8 @@ extension RealWindowTests {
             let window = ListWindow(rig)
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
-            rig.model.click(0, command: false, shift: false)
+            try await window.settle { rig.model.page.listing != nil }
+            rig.model.page.click(0, command: false, shift: false)
             return window
         }
 
@@ -37,7 +37,7 @@ extension RealWindowTests {
 
             window.press(ListWindow.Key.down)
             try await window.settle()
-            #expect(rig.model.selection.ids == ["r1"], "Down moves the selection: \(rig.model.selection.ids)")
+            #expect(rig.model.page.selection.ids == ["r1"], "Down moves the selection: \(rig.model.page.selection.ids)")
         }
 
         @Test func theListHoldsTheKeyboardAfterAnItemBesideItClosesWithItsCloseButton() async throws {
@@ -56,7 +56,7 @@ extension RealWindowTests {
 
             window.press(ListWindow.Key.down)
             try await window.settle()
-            #expect(rig.model.selection.ids == ["r1"], "Down moves the selection: \(rig.model.selection.ids)")
+            #expect(rig.model.page.selection.ids == ["r1"], "Down moves the selection: \(rig.model.page.selection.ids)")
         }
 
         @Test func theListHoldsTheKeyboardAfterQuickAddClosesOnEscape() async throws {
@@ -72,7 +72,7 @@ extension RealWindowTests {
 
             window.press(ListWindow.Key.down)
             try await window.settle()
-            #expect(rig.model.selection.ids == ["r1"], "Down moves the selection: \(rig.model.selection.ids)")
+            #expect(rig.model.page.selection.ids == ["r1"], "Down moves the selection: \(rig.model.page.selection.ids)")
         }
 
         /// What the Mac's Delete key sends: U+007F with key code 51, which is neither `KeyEquivalent.delete` (U+0008)
@@ -95,8 +95,8 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
-            rig.model.click(0, command: false, shift: false)
+            try await window.settle { rig.model.page.listing != nil }
+            rig.model.page.click(0, command: false, shift: false)
             try await window.settle()
 
             window.press("\u{7F}", [.command, .option], code: 51)
@@ -115,8 +115,8 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
-            rig.model.click(0, command: false, shift: false)
+            try await window.settle { rig.model.page.listing != nil }
+            rig.model.page.click(0, command: false, shift: false)
             try await window.settle { seen.value == true }
             #expect(seen.value == true)
         }

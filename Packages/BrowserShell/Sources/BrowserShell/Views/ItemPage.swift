@@ -8,7 +8,7 @@ struct ItemPage: View {
     @Bindable var model: ShellModel
 
     var body: some View {
-        if let watcher = model.watcher {
+        if let watcher = model.page.watcher {
             ItemPageView(
                 watcher: watcher,
                 context: ItemPageContext(
@@ -19,7 +19,7 @@ struct ItemPage: View {
                         backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
                         tags: { [catalog = model.marfa.catalog] in catalog.tags }),
                     webPictures: model.services.preferences.webPictures,
-                    titleCaret: model.titleCaretAfterAdd.flatMap { $0.itemID == watcher.itemID ? $0.range : nil }),
+                    titleCaret: model.page.titleCaretAfterAdd.flatMap { $0.itemID == watcher.itemID ? $0.range : nil }),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
                 tagPickerShown: $model.panelTagPickerShown)
         } else {
