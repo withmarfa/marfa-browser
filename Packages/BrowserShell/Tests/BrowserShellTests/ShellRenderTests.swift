@@ -532,7 +532,7 @@ final class RenderBackend: ShellBackend {
 
     func types() async throws -> [TypeEntry] { RenderWorld.types }
     func binRetentionDays() async -> Int? { 60 }
-    func views() async throws -> [NamedItem] { savedViews }
+    func views() async throws -> SavedViews { SavedViews(savedViews) }
     func query(forView id: String) async -> SavedViewQuery? {
         // A view whose query never arrives, for the picture of one still being read.
         if !readsViews { try? await Task.sleep(for: .seconds(60)) }

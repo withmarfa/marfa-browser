@@ -383,8 +383,14 @@ struct NoViewsPage: View {
         PageContainer {
             PageTitle(Text(DesignWords.views))
         } message: {
-            if model.marfa.catalog.hasRead {
+            let catalog = model.marfa.catalog
+            if catalog.viewsAreWhole {
                 EmptyState(Text(Words.noViews), detail: Text(Words.noViewsHint))
+            } else if let error = catalog.viewsFailure {
+                EmptyState(
+                    Text(Words.couldNotReadList), reason: Text(verbatim: Words.reason(error)),
+                    actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil,
+                    onAction: { Task { await catalog.read(.views) } })
             } else {
                 LoadingSpinner()
             }

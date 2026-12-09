@@ -235,7 +235,7 @@ struct Screens {
         where world.types.contains(where: { $0.id == type }) {
             try await draw(frame, at: .type(type), change: { $0.page.display = .gallery })
         }
-        if let view = try await world.backend.views().first {
+        if let view = try await world.backend.views().views.first {
             try await draw("K13-View", at: .view(view.id))
         } else {
             note("no saved view in the Marfa for K13")

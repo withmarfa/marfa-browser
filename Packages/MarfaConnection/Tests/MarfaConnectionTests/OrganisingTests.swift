@@ -68,7 +68,7 @@ struct SavedViewWriteTests {
         let saved = try await rig.backend.saveView(titled: "Trip tasks", as: query, idempotencyKey: "k1")
         #expect(saved.title == "Trip tasks")
         #expect(rig.keeper.writes == 1)
-        #expect(try await rig.backend.views() == [saved])
+        #expect(try await rig.backend.views().views == [saved])
 
         let read = try #require(await rig.backend.query(forView: saved.id)).query
         #expect(read.filters.types == ["core.note"])
@@ -86,7 +86,7 @@ struct SavedViewWriteTests {
         let first = try await rig.backend.saveView(titled: "Notes", as: ItemQuery(), idempotencyKey: "same")
         let again = try await rig.backend.saveView(titled: "Notes", as: ItemQuery(), idempotencyKey: "same")
         #expect(again.id == first.id)
-        #expect(try await rig.backend.views() == [first])
+        #expect(try await rig.backend.views().views == [first])
     }
 
     @Test func tagsJoinAFilterOfAllConditionsBesideThem() throws {
@@ -140,7 +140,7 @@ struct SavedViewWriteTests {
         let rig = try OrganisingRig(items: [ShellFixtures.item("a")])
         let saved = try await rig.backend.saveView(titled: "Notes", as: ItemQuery(), idempotencyKey: "k1")
         try await rig.backend.deleteView(saved.id)
-        #expect(try await rig.backend.views().isEmpty)
+        #expect(try await rig.backend.views().views.isEmpty)
         #expect(try await rig.fake.copy.items.get("a")?.state == .active)
     }
 

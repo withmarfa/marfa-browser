@@ -225,10 +225,13 @@ final class FakeBackend: ShellBackend {
         if let catalogFailure { throw catalogFailure }
         return typeList
     }
-    func views() async throws -> [NamedItem] {
+    /// Whether a read of the views finds the copy whole.
+    var viewsAreWhole = true
+
+    func views() async throws -> SavedViews {
         viewReads += 1
         if let catalogFailure { throw catalogFailure }
-        return viewList
+        return SavedViews(viewList, isWhole: viewsAreWhole)
     }
     func query(forView id: String) async -> SavedViewQuery? { nil }
     /// Gates the next reads of the tags wait at, one for each read in order.

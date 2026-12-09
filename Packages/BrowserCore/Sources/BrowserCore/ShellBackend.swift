@@ -46,6 +46,20 @@ public struct NamedItem: Hashable, Sendable, Identifiable {
     }
 }
 
+/// The saved views a read found, and whether the copy held them all when it was read.
+public struct SavedViews: Hashable, Sendable {
+    public var views: [NamedItem]
+    /// Whether the copy held every view, so a view missing from ``views`` is not in the Marfa.
+    ///
+    /// A copy still filling, or one that fell behind, answers what it holds so far.
+    public var isWhole: Bool
+
+    public init(_ views: [NamedItem], isWhole: Bool = true) {
+        self.views = views
+        self.isWhole = isWhole
+    }
+}
+
 /// A tag and how many items carry it.
 public struct TagUse: Hashable, Sendable, Identifiable {
     public var name: String
@@ -296,7 +310,7 @@ public protocol ItemCatalog: AnyObject, Sendable {
     /// The types the person can read, with every type beneath another listed as its own entry.
     func types() async throws -> [TypeEntry]
     /// The saved views.
-    func views() async throws -> [NamedItem]
+    func views() async throws -> SavedViews
     /// The query a saved view selects and orders by, or `nil` where the copy cannot answer it.
     func query(forView id: String) async -> SavedViewQuery?
     /// The tags in use.

@@ -22,6 +22,14 @@ extension ShellModel {
         deletes.requestDeleteView(id, named: name)
     }
 
+    /// Takes a view this app deleted off the catalog, and shows Views' place in its place, as no step of history.
+    func viewDeleted(_ id: String) async {
+        marfa.catalog.viewDeleted(id)
+        settleViews()
+        await marfa.catalog.read(.views)
+        settleViews()
+    }
+
     /// Starts Delete Collection for the collection the page shows.
     func requestDeleteCollection() {
         guard let id = page.collectionID else { return }
@@ -63,9 +71,7 @@ extension ShellModel {
                 }
             },
             viewDeleted: { id in
-                guard let model = reference.model else { return }
-                await model.marfa.catalog.read(.views)
-                if model.page.viewID == id { model.go(to: BarPlace.views.destination(in: model)) }
+                await reference.model?.viewDeleted(id)
             },
             collectionGone: { id in
                 guard let model = reference.model, model.page.collectionID == id else { return }

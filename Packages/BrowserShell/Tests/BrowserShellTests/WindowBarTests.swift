@@ -65,16 +65,61 @@ struct BarSlotTests {
         let rig = Rig(place: .view("v2"))
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
         await rig.marfa.catalog.read()
-        rig.model.settleViews(catalogChanged: true)
+        rig.model.settleViews()
         #expect(rig.hub.place == .view("v2"))
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
         await rig.marfa.catalog.read()
-        rig.model.settleViews(catalogChanged: true)
+        rig.model.settleViews()
         #expect(rig.hub.place == .view("v1"))
         rig.backend.viewList = []
         await rig.marfa.catalog.read()
-        rig.model.settleViews(catalogChanged: true)
+        rig.model.settleViews()
         #expect(rig.hub.place == .views)
+    }
+
+    @Test func backNeverShowsAViewDeletedInTheApp() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.go(to: .view("v2"))
+        rig.model.go(to: .view("v1"))
+        rig.backend.viewList = [NamedItem(id: "v2", title: "Trips")]
+        await rig.model.viewDeleted("v1")
+        #expect(rig.hub.place == .view("v2"))
+        rig.model.back()
+        #expect(rig.hub.place == .home)
+    }
+
+    @Test func aWindowOpenedAfterTheViewItShowsWentElsewhereShowsAnother() async {
+        let rig = Rig(place: .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.sync()
+        #expect(rig.hub.place == .view("v1"))
+    }
+
+    @Test func theFirstBackFromAViewThatWentElsewhereGoesAStep() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.go(to: .view("v1"))
+        rig.model.go(to: .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v1"))
+        rig.model.back()
+        #expect(rig.hub.place == .home)
+    }
+
+    @Test func aLinkToAViewNotReadYetStillOpensIt() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.go(to: .view("v9"))
+        #expect(rig.hub.place == .view("v9"))
     }
 
     @Test func aCatalogThatCannotBeReadOfflineLeavesTheViewShown() async {
@@ -83,7 +128,7 @@ struct BarSlotTests {
         await rig.marfa.catalog.read()
         rig.backend.catalogFailure = FakeRefusal(reason: "Offline.")
         await rig.marfa.catalog.read()
-        rig.model.settleViews(catalogChanged: true)
+        rig.model.settleViews()
         #expect(rig.hub.place == .view("v1"))
     }
 

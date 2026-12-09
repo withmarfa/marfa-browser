@@ -15,6 +15,12 @@ final class MarfaCatalog {
     private(set) var tags: [TagUse] = []
     /// Whether the first read of all three parts has finished, whether or not it worked.
     private(set) var hasRead = false
+    /// Whether the last read of the views that worked found the copy whole, so ``savedViews`` holds every view.
+    private(set) var viewsAreWhole = false
+    /// Why the views could not be read, while no read of them has worked.
+    private(set) var viewsFailure: (any Error)?
+    /// The views a read of a whole copy, or a delete in this app, found gone, which no window shows again.
+    private(set) var goneViews: Set<String> = []
 
     @ObservationIgnored private let backend: any ItemCatalog
     @ObservationIgnored private let gatherFor: Duration
@@ -42,7 +48,7 @@ final class MarfaCatalog {
         let number = readsStarted
         for part in Self.eachPart where parts.contains(part) { newestRead[part] = number }
         async let types = parts.contains(.types) ? try? await backend.types() : nil
-        async let views = parts.contains(.views) ? try? await backend.views() : nil
+        async let views = parts.contains(.views) ? await Self.attempt { try await self.backend.views() } : nil
         async let tags = parts.contains(.tags) ? try? await backend.tags() : nil
         let (readTypes, readViews, readTags) = await (types, views, tags)
         guard !isStopped else { return }
@@ -52,13 +58,39 @@ final class MarfaCatalog {
             self.types = readTypes
             typeNames = TypeNames(readTypes)
         }
-        if current.contains(.views), let readViews, readViews != savedViews { savedViews = readViews }
+        if current.contains(.views), let readViews { take(readViews) }
         if current.contains(.tags), let readTags, readTags != self.tags { self.tags = readTags }
         attempted.formUnion(current)
         if attempted == .all { settle() }
     }
 
     private static let eachPart: [CatalogChange] = [.types, .views, .tags]
+
+    private static func attempt<Value>(_ read: () async throws -> Value) async -> Result<Value, any Error> {
+        do { return .success(try await read()) } catch { return .failure(error) }
+    }
+
+    private func take(_ read: Result<SavedViews, any Error>) {
+        switch read {
+        case .success(let found):
+            if found.isWhole {
+                let now = Set(found.views.map(\.id))
+                goneViews.formUnion(savedViews.map(\.id).filter { !now.contains($0) })
+                goneViews.subtract(now)
+            }
+            if found.views != savedViews { savedViews = found.views }
+            viewsAreWhole = found.isWhole
+            viewsFailure = nil
+        case .failure(let error):
+            if !viewsAreWhole { viewsFailure = error }
+        }
+    }
+
+    /// Takes a view this app deleted off the list at once, so no window shows it while the next read is under way.
+    func viewDeleted(_ id: String) {
+        goneViews.insert(id)
+        savedViews.removeAll { $0.id == id }
+    }
 
     /// Waits for the first read of all three parts, for the catalog to stop, or for the waiting task to be cancelled.
     func firstRead() async {

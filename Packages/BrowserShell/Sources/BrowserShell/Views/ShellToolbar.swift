@@ -204,17 +204,15 @@ extension ShellModel {
     }
 
     /// Keeps Views on a saved view that exists, as no new step of history: the first view in place of Views once the
-    /// Marfa has one, and, after the catalog changes, Views' place in place of a view it no longer has.
+    /// Marfa has one, and Views' place in place of a view the catalog saw go.
     ///
-    /// Only a change of the catalog leaves a view, so a link to a view the catalog has not read yet still opens it.
-    func settleViews(catalogChanged: Bool = false) {
+    /// A view the catalog has not read yet is not known to be gone, so a link to one still opens it.
+    func settleViews() {
         switch navigation.place {
         case .views:
             if case .view(let id) = BarPlace.views.destination(in: self) { navigation.replace(with: .view(id)) }
-        case .view(let id) where catalogChanged && marfa.catalog.hasRead:
-            if !marfa.catalog.savedViews.contains(where: { $0.id == id }) {
-                navigation.replace(with: BarPlace.views.destination(in: self))
-            }
+        case .view(let id) where marfa.catalog.goneViews.contains(id):
+            navigation.replace(with: BarPlace.views.destination(in: self))
         default:
             break
         }
