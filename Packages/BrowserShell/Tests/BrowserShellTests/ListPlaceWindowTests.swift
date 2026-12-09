@@ -204,6 +204,25 @@ extension RealWindowTests {
             #expect(rig.model.viewport.top.map { abs($0 - top) < 5 } == true, "\(String(describing: rig.model.viewport.top)) was \(top)")
         }
 
+        @Test func theSelectionBarLeavesTheListRoomToScrollClearOfIt() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            func foot() -> CGFloat { window.scrollViews.first?.contentInsets.bottom ?? 0 }
+            #expect(foot() == 0, "Nothing is selected, so the rows run to the foot.")
+
+            rig.model.click(3, command: false, shift: false)
+            try await window.settle { foot() > 0 }
+            #expect(foot() >= 40, "The bar's height is kept clear at the foot: \(foot()).")
+
+            rig.model.selection.clear()
+            try await window.settle { foot() == 0 }
+            #expect(foot() == 0)
+        }
+
         @Test func changingWhereItemsOpenKeepsTheOpenItemsPage() async throws {
             let count = EditorCount()
             let rig = makeRig(opening: .fullPane, count: count)

@@ -12,6 +12,8 @@ struct ListPage: View {
     @State private var spinnerShown = false
     /// Whether the list is scrolled away from its top, where the filter button is out of sight.
     @State private var isScrolledAway = false
+    /// How tall the selection bar is with the room under it, which the list keeps clear at its foot while the bar shows.
+    @State private var selectionBarHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -38,18 +40,19 @@ struct ListPage: View {
         .animation(
             isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
             value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
-        // An inset, not a bar: the selection bar floats, so the rows around it keep no scroll edge effect.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if showsSelectionBar {
-                    ListSelectionBar(model: model)
-                        .padding(.bottom, Spacing.step16)
-                        .frame(maxWidth: .infinity)
-                        .transition(.motion(from: .bottom))
-                }
+        // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
+        // far up as the bar reaches, so the last rows can scroll clear of it.
+        .contentMargins(.bottom, showsSelectionBar ? selectionBarHeight : 0, for: .scrollContent)
+        .overlay(alignment: .bottom) {
+            if showsSelectionBar {
+                ListSelectionBar(model: model)
+                    .padding(.bottom, Spacing.step16)
+                    .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { selectionBarHeight = $0 }
+                    .transition(.motion(from: .bottom))
             }
         }
-        // The selection bar moves the page's inset, so the rows move with it.
+        // The selection bar moves the list's foot, so the rows move with it.
         .motion(value: showsSelectionBar)
         .onChange(of: model.place) { filtersShown = false }
     }

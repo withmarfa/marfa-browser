@@ -331,6 +331,8 @@ extension RealWindowTests {
             let (rig, window) = try await open(display)
             defer { window.close() }
             let columns = display == .list ? 1 : PartSize.galleryColumns
+            // The selection bar shows once a row is selected, which leaves the list fewer rows on screen.
+            try await window.settle()
             let page = rig.model.viewport.pageItems(columns: columns)
             #expect(page >= 5, "A page is several rows: \(page).")
 
