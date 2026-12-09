@@ -31,16 +31,16 @@ extension ShellModel {
         case .unarchive: return hasTargets && place != .bin
         case .moveToBin: return hasTargets && (place != .bin || marfa.link.canAskServer)
         case .restore: return hasTargets && place == .bin
-        case .emptyBin: return place == .bin && marfa.link.canAskServer && (listing?.count ?? 0) > 0
-        case .showAsList, .showAsGallery: return listing != nil
-        case .toggleArchived: return listing != nil && place != .bin
+        case .emptyBin: return place == .bin && marfa.link.canAskServer && (page.listing?.count ?? 0) > 0
+        case .showAsList, .showAsGallery: return page.listing != nil
+        case .toggleArchived: return page.listing != nil && place != .bin
         case .toggleInfo: return navigation.openItemID != nil
         case .closeItem: return navigation.openItemID != nil || newItem != nil
         case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
-        case .saveAsView: return canSaveAsView
-        case .deleteView: return viewID != nil && marfa.link.canAskServer
-        case .renameCollection: return collectionID != nil
-        case .deleteCollection: return collectionID != nil
+        case .saveAsView: return page.canSaveAsView
+        case .deleteView: return page.viewID != nil && marfa.link.canAskServer
+        case .renameCollection: return page.collectionID != nil
+        case .deleteCollection: return page.collectionID != nil
         case .changeType: return single && place != .bin
         default: return true
         }
@@ -63,14 +63,14 @@ extension ShellModel {
         case .goLibrary: go(to: .library)
         case .goFeed: go(to: .feed)
         case .goBin: go(to: .bin)
-        case .showAsList: display = .list
-        case .showAsGallery: display = .gallery
+        case .showAsList: page.display = .list
+        case .showAsGallery: page.display = .gallery
         case .toggleArchived:
-            var changed = narrowing
-            changed.archived = narrowing.archived == .show ? .hide : .show
-            setNarrowing(changed)
+            var changed = page.narrowing
+            changed.archived = page.narrowing.archived == .show ? .hide : .show
+            page.setNarrowing(changed)
         case .openItem:
-            if let id = singleTarget { if selection.isEmpty { open(id) } else { openListed(id) } }
+            if let id = singleTarget { if page.selection.isEmpty { open(id) } else { openListed(id) } }
         case .openInNewWindow:
             if let id = singleTarget { open(id, as: .ownWindow) }
         case .quickLook:

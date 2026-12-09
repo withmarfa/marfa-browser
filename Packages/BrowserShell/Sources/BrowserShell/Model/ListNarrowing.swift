@@ -235,7 +235,7 @@ enum FilterText {
     }
 }
 
-extension ShellModel {
+extension PageModel {
     /// The order the list shown is in, which its date column, its day headings and the Display menu's tick follow.
     var listOrder: SortChoice? {
         var view: ItemQuery?

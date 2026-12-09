@@ -375,14 +375,14 @@ struct DisplayItems: View {
     /// Whether the place has anything to show differently: a list or Home, but not an item that fills the page.
     @MainActor static func isAvailable(in model: ShellModel?) -> Bool {
         guard let model, !model.itemFillsPage else { return false }
-        return model.listing != nil || model.place == .home
+        return model.page.listing != nil || model.place == .home
     }
 
     var body: some View {
         let choices = DisplayChoices(model: model)
         if choices.showsLayout {
             Section {
-                Picker(selection: Bindable(model).display) {
+                Picker(selection: Bindable(model.page).display) {
                     Label(DesignWords.list, symbol: .list).tag(ListDisplay.list)
                     Label(DesignWords.gallery, symbol: .gallery).tag(ListDisplay.gallery)
                 } label: {
@@ -455,32 +455,34 @@ struct DisplayItems: View {
 
     /// The order the list is in, so a view's own order is ticked until another is chosen.
     private var sort: Binding<SortChoice?> {
-        Binding(get: { model.sortSelection }, set: { model.chooseSort($0) })
+        Binding(get: { model.page.sortSelection }, set: { model.page.chooseSort($0) })
     }
 
     private var archived: Binding<ArchivedItems> {
         Binding(
-            get: { model.narrowing.archived },
+            get: { model.page.narrowing.archived },
             set: {
-                var changed = model.narrowing
+                var changed = model.page.narrowing
                 changed.archived = $0
-                model.setNarrowing(changed)
+                model.page.setNarrowing(changed)
             })
     }
 
     private func shows(_ column: ListColumn) -> Binding<Bool> {
         Binding(
-            get: { model.layout.shows(column) },
-            set: { if $0 != model.layout.shows(column) { model.setLayout(model.layout.toggling(column)) } })
+            get: { model.page.layout.shows(column) },
+            set: {
+                if $0 != model.page.layout.shows(column) { model.page.setLayout(model.page.layout.toggling(column)) }
+            })
     }
 
     private func layout(_ key: WritableKeyPath<ListLayout, Bool>) -> Binding<Bool> {
         Binding(
-            get: { model.layout[keyPath: key] },
+            get: { model.page.layout[keyPath: key] },
             set: {
-                var changed = model.layout
+                var changed = model.page.layout
                 changed[keyPath: key] = $0
-                model.setLayout(changed)
+                model.page.setLayout(changed)
             })
     }
 }

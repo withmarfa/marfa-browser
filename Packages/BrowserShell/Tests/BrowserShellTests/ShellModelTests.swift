@@ -19,7 +19,7 @@ struct LongListTests {
         let listing = rig.source.made.last { $0.fixedCount == 50_000 }
         #expect(listing != nil)
 
-        rig.model.rowsOnScreen(Set(0..<30))
+        rig.model.page.rowsOnScreen(Set(0..<30))
         let asked = listing?.prefetched ?? []
         #expect(!asked.isEmpty)
         #expect(asked.allSatisfy { $0.count <= 30 + ListViewport.margin })
@@ -32,9 +32,9 @@ struct LongListTests {
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 50_000 }
-        rig.model.rowsOnScreen(Set(0..<30))
-        rig.model.rowsOnScreen([])
-        rig.model.rowsOnScreen(Set(40_000..<40_030))
+        rig.model.page.rowsOnScreen(Set(0..<30))
+        rig.model.page.rowsOnScreen([])
+        rig.model.page.rowsOnScreen(Set(40_000..<40_030))
         let last = listing?.prefetched.last
         #expect(last == (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin))
         #expect(listing?.prefetched.allSatisfy { $0.count < 200 } == true)
@@ -45,15 +45,15 @@ struct LongListTests {
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
-        rig.model.restoredListSpot()
-        rig.model.rowsOnScreen(Set(40_000..<40_030))
-        rig.model.click(40_012, command: false, shift: false)
+        rig.model.page.restoredListSpot()
+        rig.model.page.rowsOnScreen(Set(40_000..<40_030))
+        rig.model.page.click(40_012, command: false, shift: false)
         rig.model.openRow(at: 40_012)
         let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
 
         rig.model.back()
         let reads = listing.idReads
-        let spot = rig.model.listSpotToRestore()
+        let spot = rig.model.page.listSpotToRestore()
 
         #expect(spot?.index == 40_012, "The opened row is where the list returns to.")
         #expect(spot?.atTop == false)
@@ -67,15 +67,15 @@ struct LongListTests {
         let rig = Rig()
         rig.source.longList = 50_000
         rig.model.sync()
-        rig.model.restoredListSpot()
-        rig.model.rowsOnScreen(Set(30_000..<30_030))
+        rig.model.page.restoredListSpot()
+        rig.model.page.rowsOnScreen(Set(30_000..<30_030))
         rig.model.go(to: .library)
         rig.model.go(to: .allItems)
 
-        let spot = rig.model.listSpotToRestore()
+        let spot = rig.model.page.listSpotToRestore()
         #expect(spot?.index == 30_000)
         #expect(spot?.atTop == true)
-        #expect(rig.model.isRestoringListSpot, "The first rows drawn do not replace the place.")
+        #expect(rig.model.page.isRestoringListSpot, "The first rows drawn do not replace the place.")
     }
 
     @Test func theSameWindowIsNotAskedForTwice() {
@@ -83,8 +83,8 @@ struct LongListTests {
         rig.source.longList = 1_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 1_000 }
-        rig.model.rowsOnScreen([5])
-        rig.model.rowsOnScreen([5])
+        rig.model.page.rowsOnScreen([5])
+        rig.model.page.rowsOnScreen([5])
         #expect(listing?.prefetched.count == 1)
     }
 }
@@ -96,18 +96,18 @@ struct SelectionUnderChangeTests {
         let rig = Rig(world: rows)
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.query.filters.filter == nil && $0.query.sort != nil })
-        rig.model.click(5, command: false, shift: false)
-        rig.model.click(7, command: true, shift: false)
-        #expect(rig.model.selection.ids == ["r5", "r7"])
+        rig.model.page.click(5, command: false, shift: false)
+        rig.model.page.click(7, command: true, shift: false)
+        #expect(rig.model.page.selection.ids == ["r5", "r7"])
 
         listing.rows.insert(contentsOf: [.make("new1"), .make("new2")], at: 0)
         listing.rows.removeAll { $0.id == "r2" }
-        #expect(rig.model.selection.ids == ["r5", "r7"])
+        #expect(rig.model.page.selection.ids == ["r5", "r7"])
         #expect(rig.model.targets == ["r5", "r7"])
 
-        rig.model.click(10, command: false, shift: true)
+        rig.model.page.click(10, command: false, shift: true)
         let expected = Set(listing.rows[listing.rows.firstIndex { $0.id == "r7" }!...10].map(\.id))
-        #expect(rig.model.selection.ids == expected)
+        #expect(rig.model.page.selection.ids == expected)
     }
 
     @Test func anActionNamesTheSelectedIDsNotTheirPositions() async throws {
@@ -115,7 +115,7 @@ struct SelectionUnderChangeTests {
         let rig = Rig(world: rows)
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.query.sort != nil })
-        rig.model.click(3, command: false, shift: false)
+        rig.model.page.click(3, command: false, shift: false)
         listing.rows.insert(.make("top"), at: 0)
         rig.model.perform(.archive)
         try await reach { rig.backend.applied.count == 1 }
@@ -126,20 +126,20 @@ struct SelectionUnderChangeTests {
     @Test func changingThePlaceClearsTheSelection() {
         let rig = Rig(world: (0..<3).map { .make("r\($0)") })
         rig.model.sync()
-        rig.model.click(1, command: false, shift: false)
+        rig.model.page.click(1, command: false, shift: false)
         rig.model.go(to: .library)
-        #expect(rig.model.selection.isEmpty)
+        #expect(rig.model.page.selection.isEmpty)
     }
 
     @Test func aFailureOnOneItemKeepsTheOthersDoneAndSaysSo() async {
         let rig = Rig(world: (0..<3).map { .make("r\($0)") })
         rig.backend.failing = ["r1"]
         rig.model.sync()
-        rig.model.selectAll()
+        rig.model.page.selectAll()
         await rig.model.apply(.archive, to: ["r0", "r1", "r2"])
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("1 of 3") == true)
-        #expect(rig.model.selection.ids == ["r1"])
+        #expect(rig.model.page.selection.ids == ["r1"])
     }
 
     @Test func aSuccessfulArchiveOffersToUndoIt() async {
@@ -161,7 +161,7 @@ struct OpenItemTests {
         rig.model.sync()
         rig.model.open("a")
         #expect(rig.model.isItemBesideList)
-        let watcher = try #require(rig.model.watcher)
+        let watcher = try #require(rig.model.page.watcher)
         #expect(watcher.status == .present(rows[0]))
 
         let itemListing = try #require(rig.source.itemListing("a"))
@@ -174,7 +174,7 @@ struct OpenItemTests {
         #expect(rig.model.navigation.openItemID == "a")
 
         rig.model.closeItem()
-        #expect(rig.model.watcher == nil)
+        #expect(rig.model.page.watcher == nil)
         #expect(rig.model.navigation.openItemID == nil)
     }
 
@@ -183,7 +183,7 @@ struct OpenItemTests {
         let rig = Rig(world: [row])
         rig.model.sync()
         rig.model.open("a")
-        let watcher = try #require(rig.model.watcher)
+        let watcher = try #require(rig.model.page.watcher)
         row.state = .trashed
         try #require(rig.source.itemListing("a")).rows = [row]
         #expect(watcher.status == .inBin(row))
@@ -194,7 +194,7 @@ struct OpenItemTests {
         let rig = Rig(world: [row])
         rig.model.sync()
         rig.model.open("a")
-        let watcher = try #require(rig.model.watcher)
+        let watcher = try #require(rig.model.page.watcher)
         let listing = try #require(rig.source.itemListing("a"))
         #expect(watcher.status == .present(row))
 
@@ -211,7 +211,7 @@ struct OpenItemTests {
         listing.rowsAreRead = true
         listing.isLoading = false
         #expect(watcher.status == .present(renamed))
-        #expect(rig.model.watcher === watcher)
+        #expect(rig.model.page.watcher === watcher)
     }
 
     @Test func anItemInTheBinStaysShownAsInTheBinWhileItsRowIsReadAgain() throws {
@@ -219,7 +219,7 @@ struct OpenItemTests {
         let rig = Rig(world: [row])
         rig.model.sync()
         rig.model.open("a")
-        let watcher = try #require(rig.model.watcher)
+        let watcher = try #require(rig.model.page.watcher)
         #expect(watcher.status == .inBin(row))
         try #require(rig.source.itemListing("a")).rowsAreRead = false
         #expect(watcher.status == .inBin(row))
@@ -229,7 +229,7 @@ struct OpenItemTests {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.open("a")
-        let watcher = try #require(rig.model.watcher)
+        let watcher = try #require(rig.model.page.watcher)
         let listing = try #require(rig.source.itemListing("a"))
         _ = watcher.status
         listing.rows = []
@@ -246,9 +246,9 @@ struct OpenItemTests {
         rig.model.open("late")
         let listing = try #require(rig.source.itemListing("late"))
         listing.completeness = .partial
-        #expect(try #require(rig.model.watcher).status == .loading)
+        #expect(try #require(rig.model.page.watcher).status == .loading)
         listing.completeness = .complete
-        #expect(try #require(rig.model.watcher).status == .missing)
+        #expect(try #require(rig.model.page.watcher).status == .missing)
     }
 
     @Test func theSettingDecidesWhereAnItemOpens() {
@@ -269,7 +269,7 @@ struct OpenItemTests {
         rig.hub.open("a")
         rig.model.sync()
         #expect(rig.hub.openItemID == "a")
-        #expect(rig.model.watcher?.itemID == "a")
+        #expect(rig.model.page.watcher?.itemID == "a")
         #expect(rig.hub.openRequest == nil)
     }
 
@@ -298,12 +298,12 @@ struct HistoryTests {
         rig.model.back()
         #expect(rig.model.place == .library)
         #expect(rig.model.navigation.openItemID == "a")
-        #expect(rig.model.watcher?.itemID == "a")
+        #expect(rig.model.page.watcher?.itemID == "a")
 
         rig.model.back()
         #expect(rig.model.place == .library)
         #expect(rig.model.navigation.openItemID == nil)
-        #expect(rig.model.watcher == nil)
+        #expect(rig.model.page.watcher == nil)
 
         rig.model.back()
         #expect(rig.model.place == .home)
@@ -320,24 +320,24 @@ struct HistoryTests {
     @Test func goingBackToAListKeepsItsNarrowing() {
         let rig = Rig(place: .library)
         rig.model.sync()
-        var narrowing = rig.model.narrowing
+        var narrowing = rig.model.page.narrowing
         narrowing.choose(type: "core.note")
-        rig.model.setNarrowing(narrowing)
+        rig.model.page.setNarrowing(narrowing)
         rig.model.go(to: .feed)
-        #expect(rig.model.narrowing.types.isEmpty)
+        #expect(rig.model.page.narrowing.types.isEmpty)
         rig.model.back()
-        #expect(rig.model.narrowing.types == ["core.note"])
+        #expect(rig.model.page.narrowing.types == ["core.note"])
     }
 
     @Test func theListIsOneListingWhoseQueryChangesWithThePlace() {
         let rig = Rig(place: .library)
         rig.model.sync()
-        let first = rig.model.listing
+        let first = rig.model.page.listing
         rig.model.go(to: .feed)
-        #expect(rig.model.listing === first)
-        #expect(rig.model.listing?.query.filters.tier == .feed)
+        #expect(rig.model.page.listing === first)
+        #expect(rig.model.page.listing?.query.filters.tier == .feed)
         rig.model.go(to: .home)
-        #expect(rig.model.listing == nil)
+        #expect(rig.model.page.listing == nil)
     }
 }
 
@@ -349,9 +349,9 @@ struct HomeAndFavouritesTests {
         rig.model.sync()
         let favourites = try #require(rig.marfa.favourites as? FakeListing)
         favourites.fixedCount = 5_000
-        #expect(rig.model.homeFavouriteCount == PartSize.homeFavourites)
+        #expect(rig.model.page.homeFavouriteCount == PartSize.homeFavourites)
         favourites.fixedCount = 3
-        #expect(rig.model.homeFavouriteCount == 3)
+        #expect(rig.model.page.homeFavouriteCount == 3)
     }
 
     @Test func aMenuAsksWhetherOneItemIsAFavouriteWithoutReadingTheFavourites() throws {
@@ -383,9 +383,9 @@ struct HomeAndFavouritesTests {
     @Test func theDisplayChoiceIsKeptPerInstance() {
         let defaults = UserDefaults(suiteName: "display-\(UUID().uuidString)") ?? .standard
         let first = Rig(instance: "one", defaults: defaults)
-        first.model.display = .gallery
-        #expect(Rig(instance: "one", defaults: defaults).model.display == .gallery)
-        #expect(Rig(instance: "two", defaults: defaults).model.display == .list)
+        first.model.page.display = .gallery
+        #expect(Rig(instance: "one", defaults: defaults).model.page.display == .gallery)
+        #expect(Rig(instance: "two", defaults: defaults).model.page.display == .list)
     }
 }
 
@@ -411,7 +411,7 @@ struct StatesTests {
     @Test func deletingForGoodNeedsTheServerAndAsksFirst() async throws {
         let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
         rig.model.sync()
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         #expect(rig.model.isEnabled(.moveToBin))
         await rig.model.deletes.preparePurge(["a"])
         let asked = try #require(rig.model.deletes.confirmation)
@@ -423,7 +423,7 @@ struct StatesTests {
         await rig.model.deletes.confirm(asked)
         #expect(rig.backend.purged == [asked.purge])
         #expect(rig.model.notice?.kind == .info)
-        #expect(rig.model.selection.isEmpty)
+        #expect(rig.model.page.selection.isEmpty)
 
         rig.source.made.first?.connection = .offline(.canceled(message: "test"))
         #expect(!rig.model.isEnabled(.moveToBin))
@@ -433,7 +433,7 @@ struct StatesTests {
     @Test func theDeleteCommandMovesAnItemWithNothingElseToTheBinWithoutAsking() async throws {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
         try await reach { rig.model.notice?.undo?.action == .restore }
         #expect(rig.model.deletes.confirmation == nil)
@@ -445,16 +445,16 @@ struct StatesTests {
         rig.backend.typeList = [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]
         await rig.marfa.catalog.read()
         #expect(WindowTitle.text(for: rig.model) == "All Items")
-        var narrowing = rig.model.narrowing
+        var narrowing = rig.model.page.narrowing
         narrowing.choose(type: "core.task")
-        rig.model.setNarrowing(narrowing)
+        rig.model.page.setNarrowing(narrowing)
         #expect(WindowTitle.text(for: rig.model) == "Tasks")
     }
 
     @Test func quickLookNeedsOneItemWithAFile() async throws {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         await rig.model.quickLook("a")
         #expect(rig.model.previewURL == nil)
         #expect(rig.model.notice?.kind == .info)
@@ -467,7 +467,7 @@ struct StatesTests {
     @Test func aTagIsAddedToTheTargetsOnly() async {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
-        rig.model.click(1, command: false, shift: false)
+        rig.model.page.click(1, command: false, shift: false)
         await rig.model.addTag("  later ")
         #expect(rig.backend.applied.last?.0 == .addTag("later"))
         #expect(rig.backend.applied.last?.1 == ["b"])

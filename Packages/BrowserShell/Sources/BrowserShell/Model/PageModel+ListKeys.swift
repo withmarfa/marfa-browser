@@ -13,7 +13,7 @@ struct ListSpot: Equatable {
     static let radius = 100
 }
 
-extension ShellModel {
+extension PageModel {
     /// Moves the selection as `move` says in a list laid out as `grid`, and returns the row it reached, or `nil` when
     /// the list holds none.
     @discardableResult
@@ -150,7 +150,7 @@ extension ShellModel {
     }
 }
 
-extension ShellModel {
+extension PageModel {
     /// The ID of the open item once the Marfa no longer holds it, or `nil` while it is there or not yet read.
     var goneOpenItemID: String? {
         guard let watcher, case .missing = watcher.status else { return nil }

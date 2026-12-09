@@ -41,14 +41,14 @@ extension RowScroll {
     ///
     /// The row is drawn only when the list has laid it out, so it waits a moment for the row to say where it sits.
     static func clearSelected(model: ShellModel, proxy: ScrollViewProxy, columns: Int) async {
-        guard model.selectedRowIsNearView(columns: columns) else { return }
+        guard model.page.selectedRowIsNearView(columns: columns) else { return }
         for _ in 0..<10 {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
-            guard let selected = model.selectedRowPlace else { continue }
+            guard let selected = model.page.selectedRowPlace else { continue }
             guard selected.isShown, !selected.isClear else { return }
             await scroll(to: selected.index / columns, anchor: .center, proxy: proxy) {
-                model.selectedRowPlace?.isClear == true
+                model.page.selectedRowPlace?.isClear == true
             }
             return
         }
@@ -65,9 +65,9 @@ extension View {
             let frame = proxy.frame(in: .scrollView)
             return ListViewport.RowPlace(frame: frame, area: bounds.offsetBy(dx: frame.minX, dy: frame.minY))
         } action: {
-            model.rowPlaced(index, at: $0)
+            model.page.rowPlaced(index, at: $0)
         }
-        .onDisappear { model.rowPlaced(index, at: nil) }
+        .onDisappear { model.page.rowPlaced(index, at: nil) }
     }
 
     /// Puts a list back where it was left each time it appears for a place, and scrolls it to the top for a place not
@@ -80,35 +80,36 @@ extension View {
     ///   - proxy: The list's scroll view.
     ///   - columns: How many items sit in a line of the list, which is the unit its lines are scrolled by.
     func restoresListSpot(model: ShellModel, proxy: ScrollViewProxy, columns: Int) -> some View {
-        task(id: model.placeMoves) {
-            guard let target = await model.listSpotToPutBack() else { return }
+        task(id: model.page.placeMoves) {
+            guard let target = await model.page.listSpotToPutBack() else { return }
             let line = target.index / columns
             await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
                 target.atTop
-                    ? model.viewport.top.map { $0 / columns } == line : model.viewport.visible.contains(target.index)
+                    ? model.page.viewport.top.map { $0 / columns } == line
+                    : model.page.viewport.visible.contains(target.index)
             }
             guard !Task.isCancelled else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
             guard !Task.isCancelled else { return }
-            model.restoredListSpot()
+            model.page.restoredListSpot()
         }
         .onChange(of: model.placeIsHidden) { _, isHidden in
-            if isHidden { model.holdsPlace = true }
+            if isHidden { model.page.holdsPlace = true }
         }
         .task(id: model.placeIsHidden) {
-            guard !model.placeIsHidden, model.holdsPlace else { return }
-            if let target = await model.spotToReturnTo() {
+            guard !model.placeIsHidden, model.page.holdsPlace else { return }
+            if let target = await model.page.spotToReturnTo() {
                 let line = target.index / columns
                 await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
                     target.atTop
-                        ? model.viewport.top.map { $0 / columns } == line
-                        : model.viewport.visible.contains(target.index)
+                        ? model.page.viewport.top.map { $0 / columns } == line
+                        : model.page.viewport.visible.contains(target.index)
                 }
             }
             guard !Task.isCancelled else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
             guard !Task.isCancelled else { return }
-            model.returnedToPlace()
+            model.page.returnedToPlace()
         }
     }
 }
@@ -135,14 +136,14 @@ private struct KeepsPlaceAsFilterRowChanges: ViewModifier {
     @State private var putting: Task<Void, Never>?
 
     func body(content: Content) -> some View {
-        content.onChange(of: ListHeader.showsFilters(model: model, filtersShown: model.filtersShown)) {
-            guard let top = model.viewport.top, top > 0 else { return }
+        content.onChange(of: ListHeader.showsFilters(model: model, filtersShown: model.page.filtersShown)) {
+            guard let top = model.page.viewport.top, top > 0 else { return }
             let line = top / columns
             putting?.cancel()
             putting = Task {
                 await Task.yield()
                 await RowScroll.scroll(to: line, anchor: .top, proxy: proxy) {
-                    model.viewport.top.map { $0 / columns } == line
+                    model.page.viewport.top.map { $0 / columns } == line
                 }
             }
         }

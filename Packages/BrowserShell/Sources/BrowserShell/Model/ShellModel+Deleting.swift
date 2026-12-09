@@ -17,25 +17,25 @@ extension ShellModel {
 
     /// Asks before the view the page shows is deleted for every app.
     func requestDeleteView() {
-        guard let id = viewID else { return }
+        guard let id = page.viewID else { return }
         let name = marfa.catalog.savedViews.first { $0.id == id }?.title ?? ""
         deletes.requestDeleteView(id, named: name)
     }
 
     /// Starts Delete Collection for the collection the page shows.
     func requestDeleteCollection() {
-        guard let id = collectionID else { return }
-        deletes.requestDeleteCollection(id, named: collectionName)
+        guard let id = page.collectionID else { return }
+        deletes.requestDeleteCollection(id, named: page.collectionName)
     }
 
     /// What the window of `reference` gives its deletes.
     static func deleteWindow(_ reference: ModelReference) -> DeleteFlow.Window {
         DeleteFlow.Window(
             owner: { reference.model },
-            binListing: { reference.model?.binListing },
+            binListing: { reference.model?.page.binListing },
             openItem: {
                 guard let model = reference.model else { return nil }
-                return model.windowItem?.watcher ?? model.watcher
+                return model.windowItem?.watcher ?? model.page.watcher
             },
             canAskServer: { reference.model?.marfa.link.canAskServer ?? false },
             unsavedBeforeBinning: { ids in
@@ -45,7 +45,7 @@ extension ShellModel {
             report: { result, action, ids in reference.model?.report(result, of: action, on: ids) },
             purged: { deleted in
                 guard let model = reference.model else { return false }
-                model.selection.remove(deleted)
+                model.page.selection.remove(deleted)
                 model.closeOpenItem(ifAmong: deleted)
                 guard let windowItem = model.windowItem, deleted.contains(windowItem.id) else { return false }
                 windowItem.close()
@@ -53,7 +53,7 @@ extension ShellModel {
             },
             emptiedBin: { deleted in
                 guard let model = reference.model else { return }
-                model.selection.clear()
+                model.page.selection.clear()
                 model.closeOpenItem(ifAmong: deleted)
             },
             tell: { notice in
@@ -65,10 +65,10 @@ extension ShellModel {
             viewDeleted: { id in
                 guard let model = reference.model else { return }
                 await model.marfa.catalog.read(.views)
-                if model.viewID == id { model.go(to: .home) }
+                if model.page.viewID == id { model.go(to: .home) }
             },
             collectionGone: { id in
-                guard let model = reference.model, model.collectionID == id else { return }
+                guard let model = reference.model, model.page.collectionID == id else { return }
                 model.go(to: .home)
             })
     }

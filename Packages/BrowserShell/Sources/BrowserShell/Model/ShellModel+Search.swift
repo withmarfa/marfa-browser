@@ -163,7 +163,7 @@ extension ShellModel {
 
     /// The open item's row, while one is open and the copy holds it.
     var openItemRow: ItemRow? {
-        guard navigation.openItemID != nil, let watcher else { return nil }
+        guard navigation.openItemID != nil, let watcher = page.watcher else { return nil }
         if case .present(let row) = watcher.status { return row }
         return nil
     }

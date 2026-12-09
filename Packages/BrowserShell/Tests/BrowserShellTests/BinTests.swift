@@ -21,11 +21,11 @@ struct BinTests {
 
     @Test func theBinListsTheMarfasBinAndAnotherPlaceListsTheCopy() throws {
         let (rig, bin) = try onBin([far("x"), far("y")])
-        #expect(rig.model.listing as? FakeListing === bin)
+        #expect(rig.model.page.listing as? FakeListing === bin)
         #expect(bin.count == 2)
 
         rig.model.go(to: .allItems)
-        let after = try #require(rig.model.listing as? FakeListing)
+        let after = try #require(rig.model.page.listing as? FakeListing)
         #expect(after !== bin)
         #expect(rig.source.placed.count == 1)
     }
@@ -72,7 +72,7 @@ struct BinTests {
 
     @Test func deleteTwiceWhileADeleteForGoodRunsAsksOnceAndSendsOnePurge() async throws {
         let (rig, _) = try onBin([far("x"), far("y")])
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
         try await reach { rig.model.deletes.confirmation != nil }
         let asked = try #require(rig.model.deletes.confirmation)
@@ -173,7 +173,7 @@ struct BinTests {
 
         #expect(rig.backend.purged.first?.items.map(\.id) == ["x"])
         #expect(rig.hub.openItemID == nil)
-        #expect(rig.model.watcher == nil)
+        #expect(rig.model.page.watcher == nil)
     }
 
     @Test func deletingAnotherItemForGoodLeavesTheOpenItemOpen() async throws {
@@ -223,7 +223,7 @@ struct BinTests {
         let row = far("far")
         let (rig, _) = try onBin([row])
         rig.model.open("far")
-        let watcher = try #require(rig.model.watcher)
+        let watcher = try #require(rig.model.page.watcher)
         #expect(watcher.status == .inBin(row))
         #expect(!watcher.hasNotArrived)
         #expect(watcher.row == row)
@@ -260,25 +260,25 @@ struct BinTests {
 
     @Test func restoringFromTheBinTakesTheRestoredItemsOutOfTheSelection() async throws {
         let (rig, _) = try onBin([far("x"), far("y"), far("z")])
-        rig.model.click(0, command: false, shift: false)
-        rig.model.click(1, command: true, shift: false)
-        rig.model.click(2, command: true, shift: false)
-        #expect(rig.model.selection.count == 3)
+        rig.model.page.click(0, command: false, shift: false)
+        rig.model.page.click(1, command: true, shift: false)
+        rig.model.page.click(2, command: true, shift: false)
+        #expect(rig.model.page.selection.count == 3)
 
         await rig.model.apply(.restore, to: ["x", "y"])
-        #expect(rig.model.selection.ids == ["z"])
+        #expect(rig.model.page.selection.ids == ["z"])
 
         // So does Undo of a move to the Bin, which restores through the notice.
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         await rig.model.undo(try #require(ShellModel.undoStep(for: .moveToBin, ids: ["x"])))
-        #expect(rig.model.selection.isEmpty)
-        rig.model.click(2, command: false, shift: false)
+        #expect(rig.model.page.selection.isEmpty)
+        rig.model.page.click(2, command: false, shift: false)
 
         // The page's own Restore on the open item, which is selected as well.
         rig.model.open("z")
         rig.model.itemActions(for: "z").restore()
         try await reach { rig.backend.applied.last?.1 == ["z"] }
-        try await reach { rig.model.selection.isEmpty }
+        try await reach { rig.model.page.selection.isEmpty }
     }
 
     @Test func anItemInTheBinOpensInTheWindowThatKnowsItsRowWhateverTheSetting() throws {
@@ -287,7 +287,7 @@ struct BinTests {
         rig.preferences.itemOpening = .ownWindow
         rig.model.openRow(at: 0)
         #expect(rig.model.pendingWindow == nil)
-        #expect(rig.model.watcher?.status == .inBin(row))
+        #expect(rig.model.page.watcher?.status == .inBin(row))
 
         rig.model.go(to: .allItems)
         rig.model.open("a", as: .ownWindow)

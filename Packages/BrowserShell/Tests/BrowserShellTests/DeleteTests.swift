@@ -11,7 +11,7 @@ struct DeleteTests {
     private func selected(_ world: [ItemRow] = [.make("a"), .make("b")]) -> Rig {
         let rig = Rig(world: world)
         rig.model.sync()
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         return rig
     }
 
@@ -23,7 +23,7 @@ struct DeleteTests {
         #expect(rig.backend.deleted.map(\.named) == [["a"]])
         #expect(rig.model.notice?.undo?.action == .restore)
         #expect(rig.model.notice?.undo?.ids == ["a"])
-        #expect(rig.model.selection.isEmpty)
+        #expect(rig.model.page.selection.isEmpty)
     }
 
     @Test func moveToBinOnAnItemFoundFromTheBinMovesItToTheBin() async throws {
@@ -209,7 +209,7 @@ struct DeleteTests {
         rig.backend.failing = ["a"]
         await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.model.notice?.kind == .problem)
-        #expect(rig.model.selection.ids == ["a"])
+        #expect(rig.model.page.selection.ids == ["a"])
     }
 
     @Test func aLongDeleteShowsHowFarItHasGotAndAsksFirstEvenWhenNothingElseGoes() async throws {

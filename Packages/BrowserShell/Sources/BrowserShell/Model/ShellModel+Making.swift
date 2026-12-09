@@ -11,7 +11,7 @@ extension ShellModel {
         if case .type(let id) = place, marfa.catalog.types.first(where: { $0.id == id })?.creatable != false {
             return id
         }
-        if let type = narrowing.types.first, narrowing.types.count == 1,
+        if let type = page.narrowing.types.first, page.narrowing.types.count == 1,
             marfa.catalog.types.first(where: { $0.id == type })?.creatable == true
         {
             return type
@@ -46,10 +46,10 @@ extension ShellModel {
     /// What `@` offers before anything is typed: the collection shown and the item open.
     private var quickAddOffers: [QuickAddModel.Offer] {
         var offers: [QuickAddModel.Offer] = []
-        if case .collection(let id) = place, !collectionName.isEmpty {
-            offers.append(.init(id: id, type: MarfaTypes.collection, title: collectionName))
+        if case .collection(let id) = place, !page.collectionName.isEmpty {
+            offers.append(.init(id: id, type: MarfaTypes.collection, title: page.collectionName))
         }
-        if case .present(let row)? = watcher?.status, !offers.contains(where: { $0.id == row.id }) {
+        if case .present(let row)? = page.watcher?.status, !offers.contains(where: { $0.id == row.id }) {
             offers.append(.init(id: row.id, type: row.type, title: RowText.name(row)))
         }
         return offers
@@ -113,7 +113,7 @@ extension ShellModel {
             return addingFiles.append(files)
         }
         var destination: AddFilesModel.Destination?
-        if case .collection(let id) = place { destination = .init(id: id, name: collectionName) }
+        if case .collection(let id) = place { destination = .init(id: id, name: page.collectionName) }
         addingFiles = AddFilesModel(
             files: files, destination: destination, maker: backend,
             afterTry: { [weak self] result in self?.addedFiles(result) })

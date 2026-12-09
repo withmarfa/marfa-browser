@@ -25,7 +25,7 @@ extension ShellModel {
         if case .collection(let id) = place {
             // A collection goes in another only beneath it; anything else joins it.
             if type == MarfaTypes.collection { draft.parent = id } else { draft.collections = [id] }
-            names[id] = collectionName
+            names[id] = page.collectionName
         }
         show(draft: draft, start: draft, names: names)
     }
@@ -67,7 +67,7 @@ extension ShellModel {
     /// Whether a new item's page fills the page, or sits beside the list where items open there: where the item will
     /// show once it is added.
     var newItemFillsPage: Bool {
-        listing == nil || services.preferences.itemOpening != .besideList
+        page.listing == nil || services.preferences.itemOpening != .besideList
     }
 
     // MARK: Leaving the page
@@ -140,18 +140,18 @@ extension ShellModel {
     ///
     /// A leave asked for while Add ran goes ahead instead, once the item exists, and a notice names the item with Open.
     func addNewItem() async {
-        guard let page = newItem else { return }
-        let made = await page.add()
+        guard let newPage = newItem else { return }
+        let made = await newPage.add()
         let leave = newItemLeaveAfterAdd
         newItemLeaveAfterAdd = nil
         guard let made else {
             leave?.stay()
             return
         }
-        marfa.recentTypes.made(page.type)
-        let name = RowText.name(title: page.title)
+        marfa.recentTypes.made(newPage.type)
+        let name = RowText.name(title: newPage.title)
         if let reason = made.parentRefusal { showProblem(Words.addedWithoutParent(name, reason: reason)) }
-        guard newItem === page else {
+        guard newItem === newPage else {
             leave?.stay()
             return
         }
@@ -162,17 +162,17 @@ extension ShellModel {
             return
         }
         marfa.recent.record(made.id)
-        titleCaretAfterAdd = page.titleCaret.map { (made.id, $0) }
+        self.page.titleCaretAfterAdd = newPage.titleCaret.map { (made.id, $0) }
         navigation.show(item: made.id)
         sync()
         await rowArrives(made.id)
-        if newItem === page { newItem = nil }
+        if newItem === newPage { newItem = nil }
     }
 
     /// Waits until the item's row is read, or for as long as ``rowPatience``, whichever is sooner.
     private func rowArrives(_ id: String) async {
         let deadline = ContinuousClock.now + Self.rowPatience
-        while watcher?.itemID == id, watcher?.row == nil, ContinuousClock.now < deadline {
+        while page.watcher?.itemID == id, page.watcher?.row == nil, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
     }

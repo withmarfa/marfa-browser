@@ -69,7 +69,7 @@ struct TargetCountTests {
 
     @Test func oneChosenItemEnablesTheCommandsForOneAndNamesTheItem() {
         let rig = rig(3)
-        rig.model.click(1, command: false, shift: false)
+        rig.model.page.click(1, command: false, shift: false)
         #expect(rig.model.targetCount == 1)
         #expect(rig.model.singleTarget == "r1")
         for command in [BrowserCommand.archive, .moveToBin, .openItem, .quickLook, .copyLink, .addTag, .changeType] {
@@ -79,7 +79,7 @@ struct TargetCountTests {
 
     @Test func manyChosenItemsEnableOnlyTheCommandsForMany() {
         let rig = rig(5)
-        rig.model.selectAll()
+        rig.model.page.selectAll()
         #expect(rig.model.targetCount == 5)
         #expect(rig.model.singleTarget == nil)
         #expect(rig.model.targets == ["r0", "r1", "r2", "r3", "r4"], "Actions still get the IDs in order.")
@@ -93,7 +93,7 @@ struct TargetCountTests {
     @Test func anOpenItemWithNothingSelectedIsTheOneTarget() {
         let rig = rig(3)
         rig.model.open("r2", as: .fullPane)
-        #expect(rig.model.selection.isEmpty)
+        #expect(rig.model.page.selection.isEmpty)
         #expect(rig.model.targetCount == 1)
         #expect(rig.model.singleTarget == "r2")
         #expect(rig.model.isEnabled(.copyLink))
@@ -103,9 +103,9 @@ struct TargetCountTests {
     @Test func theCountAndTheTargetsAgreeWhateverIsChosen() {
         let rig = rig(4)
         #expect(rig.model.targetCount == rig.model.targets.count)
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         #expect(rig.model.targetCount == rig.model.targets.count)
-        rig.model.selectAll()
+        rig.model.page.selectAll()
         #expect(rig.model.targetCount == rig.model.targets.count)
         rig.model.open("r3", as: .fullPane)
         #expect(rig.model.targetCount == rig.model.targets.count)

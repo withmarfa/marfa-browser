@@ -45,7 +45,7 @@ enum ListMove: Equatable {
         case .first: return 0
         case .last: return last
         case .page(let pages): return min(max(current + pages * page, 0), last)
-        // The rows are the ones the gallery draws, which only the model knows.
+        // The rows are the ones the gallery draws, which only the page model knows.
         case .rows: return current
         case .by(let delta):
             let reached = current + delta
@@ -138,14 +138,14 @@ enum ListKeys {
     static func handle(_ press: KeyPress, model: ShellModel, grid: ListGrid) -> Int?? {
         let action = action(
             for: press.key, characters: press.characters, modifiers: press.modifiers,
-            isRepeat: press.phase == .repeat, grid: grid, isTyping: model.isTypingToSelect)
+            isRepeat: press.phase == .repeat, grid: grid, isTyping: model.page.isTypingToSelect)
         switch action {
         case .move(let move, let extending):
-            return .some(model.moveSelection(move, extending: extending, grid: grid))
-        case .type(let characters): return .some(model.typeToSelect(characters))
+            return .some(model.page.moveSelection(move, extending: extending, grid: grid))
+        case .type(let characters): return .some(model.page.typeToSelect(characters))
         case .open: model.perform(.openItem)
         case .quickLook: model.perform(.quickLook)
-        case .clearSelection: model.selection.clear()
+        case .clearSelection: model.page.selection.clear()
         case .delete: model.perform(.moveToBin)
         case .restore: model.perform(.restore)
         case .nothing: break

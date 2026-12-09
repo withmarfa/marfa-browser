@@ -25,9 +25,9 @@ struct OrganisingSheetTests {
 
     @Test func saveAsViewSavesTheListsFiltersAndSortAndOpensTheView() async throws {
         let rig = rig()
-        var narrowing = rig.model.narrowing
+        var narrowing = rig.model.page.narrowing
         narrowing.tags = ["lisbon"]
-        rig.model.setNarrowing(narrowing)
+        rig.model.page.setNarrowing(narrowing)
         rig.model.perform(.saveAsView)
         #expect(rig.model.nameSheet == .saveAsView)
 
@@ -284,7 +284,7 @@ struct OrganisingSheetTests {
             .init(id: "k1", type: "core.comment"),
         ]
         await rig.marfa.catalog.read()
-        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .deleteCollection)
         #expect(rig.backend.previewed == [["c1"]])
@@ -305,7 +305,7 @@ struct OrganisingSheetTests {
 
     @Test func aCollectionThatTakesNothingElseSaysItsItemsStay() async throws {
         let rig = rig(.collection("c1"))
-        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(
             Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
@@ -316,7 +316,7 @@ struct OrganisingSheetTests {
         let rig = rig(.collection("c1"))
         rig.backend.previewError = MarfaError.forbidden(
             code: "type_not_permitted", message: "The key may not delete collections.", server: nil)
-        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.hasPrefix("Nothing was moved to the Bin") == true)
@@ -328,7 +328,7 @@ struct OrganisingSheetTests {
     @Test func anUnreachableMarfaSaysWhatGoesCannotBeShownAndAsks() async throws {
         let rig = rig(.collection("c1"))
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
-        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.preview == nil)
         #expect(
@@ -344,7 +344,7 @@ struct OrganisingSheetTests {
     @Test func aCollectionDeletedElsewhereSaysWhyWithoutAsking() async {
         let rig = rig(.collection("c1"))
         rig.backend.refusedOnPreview = ["c1": "It is already in the Bin."]
-        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("It is already in the Bin.") == true)
@@ -360,7 +360,7 @@ struct OrganisingSheetTests {
 
     @Test func aProblemPostedDuringACollectionDeleteStillClosesItsPage() async throws {
         let rig = rig(.collection("c1"))
-        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.collectionName)
+        await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
@@ -419,7 +419,7 @@ struct OrganisingSheetTests {
     private func changeType(_ rig: Rig, current: String = "core.note") async throws -> ChangeTypeModel {
         rig.backend.bases["a"] = ItemBasis(type: current, title: "Fern", version: 3)
         rig.model.sync()
-        rig.model.click(0, command: false, shift: false)
+        rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.changeType)
         let target = try #require(rig.model.changeTypeTarget)
         let model = rig.model.changeTypeModel(for: target)
@@ -563,10 +563,10 @@ struct OrganisingSheetTests {
     @Test func changeTypeNeedsExactlyOneItemAndNotTheBin() {
         let none = rig()
         #expect(!none.model.isEnabled(.changeType))
-        none.model.selectAll()
+        none.model.page.selectAll()
         #expect(!none.model.isEnabled(.changeType))
-        none.model.click(0, command: false, shift: false)
-        none.model.releaseClick(0)
+        none.model.page.click(0, command: false, shift: false)
+        none.model.page.releaseClick(0)
         #expect(none.model.isEnabled(.changeType))
     }
 }

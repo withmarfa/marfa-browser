@@ -104,7 +104,7 @@ final class RecentCollections {
     }
 }
 
-extension ShellModel {
+extension PageModel {
     /// Whether the page is the list of every collection.
     var listsCollections: Bool { place == .type(BarPlace.collectionType) }
 

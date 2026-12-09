@@ -9,7 +9,7 @@ import Testing
 struct RowSpokenTests {
     private func rig(showing columns: [ListColumn]) -> Rig {
         let rig = Rig(world: [.make("a", title: "Lisbon in May", type: "core.file")])
-        rig.model.setLayout(ListLayout(columns: columns, showsColumnLabels: false, groupsByDay: true))
+        rig.model.page.setLayout(ListLayout(columns: columns, showsColumnLabels: false, groupsByDay: true))
         rig.model.sync()
         return rig
     }

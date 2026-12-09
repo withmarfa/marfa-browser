@@ -45,7 +45,7 @@ struct ItemListView<Header: View>: View {
                 .accessibilityLabel(WindowTitle.text(for: model))
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) {
-                model.rowsOnScreen(Set($0))
+                model.page.rowsOnScreen(Set($0))
             }
             .focusable()
             .focused($focused)
@@ -57,12 +57,12 @@ struct ItemListView<Header: View>: View {
                 if let moved {
                     keyScroll?.cancel()
                     keyScroll = Task {
-                        await RowScroll.scroll(to: moved, proxy: proxy) { model.viewport.visible.contains(moved) }
+                        await RowScroll.scroll(to: moved, proxy: proxy) { model.page.viewport.visible.contains(moved) }
                     }
                 }
                 return .handled
             }
-            .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
+            .onCommand(#selector(NSResponder.selectAll(_:))) { model.page.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.list.columns)
             .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.list.columns)
@@ -105,18 +105,18 @@ struct RowColumns {
     ///   - rowWidth: The width of a row, or `nil` before it is known, when every column the place shows is kept.
     ///   - textSize: The interface's text size, which the columns' widths follow, so a row of larger text keeps fewer.
     init(model: ShellModel, rowWidth: CGFloat? = nil, textSize: CGFloat = TextStyle.baseSize) {
-        sort = model.listOrder
-        isGrouped = model.groupsByDay && sort != nil
-        now = model.now()
-        retentionDays = BinExpiry.shows(model.binRetentionDays) ? model.binRetentionDays : nil
+        sort = model.page.listOrder
+        isGrouped = model.page.groupsByDay && sort != nil
+        now = model.page.now()
+        retentionDays = BinExpiry.shows(model.page.binRetentionDays) ? model.page.binRetentionDays : nil
         if model.isItemBesideList {
             shown = [.time]
         } else if model.place == .bin {
             shown = [.type, .deleted] + (retentionDays == nil ? [] : [.expires])
-        } else if model.listsCollections {
+        } else if model.page.listsCollections {
             shown = [.count, .time]
         } else {
-            let chosen: [Column] = model.layout.columns.map {
+            let chosen: [Column] = model.page.layout.columns.map {
                 switch $0 {
                 case .type: .type
                 case .source: .source
@@ -127,13 +127,13 @@ struct RowColumns {
         }
         if sort == nil { shown.removeAll { $0 == .time } }
         let labelsLastActivity =
-            sort == .lastActivity && model.layout.showsColumnLabels && !model.isItemBesideList
+            sort == .lastActivity && model.page.layout.showsColumnLabels && !model.isItemBesideList
         timeWidth = labelsLastActivity ? ColumnWidth.date : ColumnWidth.time
         if let rowWidth, !model.isItemBesideList {
             shown = Self.fitting(shown, rowWidth: rowWidth * TextStyle.baseSize / textSize, timeWidth: timeWidth)
         }
         // The Bin always names its columns, because its two dates look alike.
-        showsLabels = !shown.isEmpty && shown != [.time] && (model.layout.showsColumnLabels || model.place == .bin)
+        showsLabels = !shown.isEmpty && shown != [.time] && (model.page.layout.showsColumnLabels || model.place == .bin)
     }
 
     /// How much room the name has in a row `rowWidth` wide that shows `columns`.
@@ -276,7 +276,7 @@ private struct RowSlot: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let group = model.dayGroup(startingAt: index, in: listing) {
+            if let group = model.page.dayGroup(startingAt: index, in: listing) {
                 GroupHeading(Text(verbatim: Words.dayHeading(group)), isFirst: index == 0)
             }
             if let row = listing.row(at: index) {
@@ -297,12 +297,12 @@ struct ItemRowView: View {
     let columns: RowColumns
 
     var body: some View {
-        let selected = model.selection.contains(row.id)
+        let selected = model.page.selection.contains(row.id)
         let names = model.marfa.catalog.typeNames
         ListRow(highlight: highlight(selected: selected)) {
             ItemTypeIcon(type: row.type, names: names)
         } name: {
-            if model.listsCollections, !columns.isCompact {
+            if model.page.listsCollections, !columns.isCompact {
                 CollectionName(row: row)
             } else {
                 HStack(spacing: Spacing.step8) {
@@ -317,7 +317,7 @@ struct ItemRowView: View {
         }
         .reportsPlace(ofRow: index, isSelected: selected, in: model)
         .clicks(
-            select: { model.click(index, command: $0, shift: $1) }, released: { model.releaseClick(index) },
+            select: { model.page.click(index, command: $0, shift: $1) }, released: { model.page.releaseClick(index) },
             open: openRow
         )
         .modifier(RowDrag(model: model, row: row))
@@ -325,11 +325,11 @@ struct ItemRowView: View {
         .itemElement(
             label: columns.spoken(row, names: names), isSelected: selected,
             isOpen: model.navigation.openItemID == row.id,
-            select: { model.select(only: index) }, open: openRow)
+            select: { model.page.select(only: index) }, open: openRow)
     }
 
     private func openRow() {
-        model.select(only: index)
+        model.page.select(only: index)
         model.openRow(at: index)
     }
 
@@ -440,12 +440,12 @@ struct RowMenu: View {
 
     /// The items the menu acts on: the selection when the row is part of it, else the row alone.
     private var targets: [String] {
-        model.selection.contains(row.id) ? model.targets : [row.id]
+        model.page.selection.contains(row.id) ? model.targets : [row.id]
     }
 
     /// Runs the command on this row, or on the selection when the row is part of it.
     private func act(_ command: BrowserCommand) {
-        if !model.selection.contains(row.id) { model.selection.select(only: row.id, at: index) }
+        if !model.page.selection.contains(row.id) { model.page.selection.select(only: row.id, at: index) }
         model.perform(command)
     }
 }

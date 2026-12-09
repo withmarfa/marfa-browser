@@ -17,8 +17,8 @@ struct ListPage: View {
 
     var body: some View {
         Group {
-            if let listing = model.listing {
-                ListContent(model: model, listing: listing, filtersShown: Bindable(model).filtersShown)
+            if let listing = model.page.listing {
+                ListContent(model: model, listing: listing, filtersShown: Bindable(model.page).filtersShown)
             } else {
                 PageContainer {
                     unreadHeader
@@ -28,8 +28,8 @@ struct ListPage: View {
             }
         }
         .transition(.opacity)
-        .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: model.listing == nil)
-        .onChange(of: model.listing == nil) { if !$1 { spinnerShown = false } }
+        .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: model.page.listing == nil)
+        .onChange(of: model.page.listing == nil) { if !$1 { spinnerShown = false } }
         .onScrollGeometryChange(for: Bool.self) {
             $0.contentOffset.y + $0.contentInsets.top > 1
         } action: {
@@ -40,7 +40,7 @@ struct ListPage: View {
         // draws nothing when a jump to the top comes with a change of its height that is animated.
         .animation(
             isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
-            value: ListHeader.showsFilters(model: model, filtersShown: model.filtersShown)
+            value: ListHeader.showsFilters(model: model, filtersShown: model.page.filtersShown)
         )
         // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
         // far up as the bar reaches, so the last rows can scroll clear of it.
@@ -58,12 +58,12 @@ struct ListPage: View {
                     .transition(.motion(from: .bottom))
             }
         }
-        .onChange(of: showsSelectionBar ? selectionBarHeight : 0, initial: true) { model.selectionBarCovers($1) }
+        .onChange(of: showsSelectionBar ? selectionBarHeight : 0, initial: true) { model.page.selectionBarCovers($1) }
         // The selection bar moves the list's foot, so the rows move with it.
         .motion(value: showsSelectionBar)
     }
 
-    private var showsSelectionBar: Bool { !model.selection.isEmpty && model.listing != nil }
+    private var showsSelectionBar: Bool { !model.page.selection.isEmpty && model.page.listing != nil }
 
     /// What tops a place whose list is not made yet, which is a view whose query is still being read: the views' tabs,
     /// where they will be.
@@ -88,7 +88,7 @@ private struct ListContent: View {
         let hasRows = listing.count > 0
         Group {
             if hasRows {
-                switch model.display {
+                switch model.page.display {
                 case .list: ItemListView(model: model, listing: listing) { header }
                 case .gallery: GalleryView(model: model, listing: listing) { header }
                 }
@@ -113,7 +113,7 @@ private struct ListContent: View {
         if !model.isItemBesideList, !model.placeIsHidden {
             if case .collection(let id) = model.place {
                 CollectionContents(model: model).id(id)
-            } else if model.listsCollections, model.display == .list, listing.count > 0 {
+            } else if model.page.listsCollections, model.page.display == .list, listing.count > 0 {
                 RecentCollectionsHeader(model: model)
             }
         }
@@ -129,11 +129,11 @@ private struct ListContent: View {
             LoadingSpinner(onShow: { spinnerShown = true })
         } else if model.marfa.isEmptyMarfa {
             EmptyMarfaView(model: model)
-        } else if model.narrowing.isNarrowed {
+        } else if model.page.narrowing.isNarrowed {
             EmptyState(
                 Text(Words.nothingMatches), detail: Text(Words.nothingMatchesHint),
                 actionTitle: Text(Words.clearNarrowing), actionSymbol: nil,
-                onAction: { model.setNarrowing(model.narrowing.cleared) })
+                onAction: { model.page.setNarrowing(model.page.narrowing.cleared) })
         } else if model.place == .bin {
             EmptyState(Text(Words.emptyPlace(.bin)))
         } else {
@@ -161,7 +161,7 @@ struct ListHeader: View {
 
     /// Whether the filter row shows: where the place can be filtered, while the button shows it or a filter is set.
     @MainActor static func showsFilters(model: ShellModel, filtersShown: Bool) -> Bool {
-        canFilter(model.place) && (filtersShown || model.narrowing.hasFilters)
+        canFilter(model.place) && (filtersShown || model.page.narrowing.hasFilters)
     }
 
     private static func canFilter(_ place: Place) -> Bool {
@@ -177,7 +177,7 @@ struct ListHeader: View {
 
     /// The Bin's rule, under its title, once the Marfa has said how long it keeps an item and that items expire.
     private var binRule: Text? {
-        guard BinExpiry.shows(model.binRetentionDays), let days = model.binRetentionDays else { return nil }
+        guard BinExpiry.shows(model.page.binRetentionDays), let days = model.page.binRetentionDays else { return nil }
         return Text(DesignWords.binKeeps(days: days))
     }
 
@@ -210,7 +210,9 @@ struct ListHeader: View {
 
     /// The name of the place, which for a collection is the collection's own name.
     private var foldedName: String {
-        if case .collection = model.place, let name = model.placeItem?.row(at: 0).map(RowText.name), !name.isEmpty {
+        if case .collection = model.place, let name = model.page.placeItem?.row(at: 0).map(RowText.name),
+            !name.isEmpty
+        {
             return name
         }
         return WindowTitle.text(for: model)
@@ -240,12 +242,12 @@ struct ListHeader: View {
                     .disabled(!model.isEnabled(.emptyBin))
                 }
             }
-            .task { await model.readBinRetention() }
+            .task { await model.page.readBinRetention() }
         case .collection(let id):
             CollectionHeading(
-                Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""),
+                Text(verbatim: model.page.placeItem?.row(at: 0).map(RowText.name) ?? ""),
                 count: Text(verbatim: Words.itemCount(listing.count)),
-                description: model.placeItem?.row(at: 0)?.preview.map { Text(verbatim: $0) },
+                description: model.page.placeItem?.row(at: 0)?.preview.map { Text(verbatim: $0) },
                 isFavourite: model.marfa.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
                 onFavourite: {
@@ -325,12 +327,13 @@ private struct TypeRow: View {
 
     var body: some View {
         let types = model.marfa.catalog.types.filter { $0.id != BarPlace.collectionType }
-        let counts = model.tabCounts.byType(in: model.marfa.catalog.types)
-        let chosen = model.narrowing.types.first
+        let counts = model.page.tabCounts.byType(in: model.marfa.catalog.types)
+        let chosen = model.page.narrowing.types.first
         let tabTypes = ListHeaderRules.typeTabs(
-            types, itemCount: listing.count, isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: chosen)
+            types, itemCount: listing.count, isNarrowed: model.page.narrowing.isNarrowed, counts: counts,
+            chosen: chosen)
         // While the Marfa cannot count, the tab shown still has the count of the list the copy holds.
-        let allCount = model.tabCounts.total ?? (chosen == nil ? listing.count : nil)
+        let allCount = model.page.tabCounts.total ?? (chosen == nil ? listing.count : nil)
         let tabs =
             [TypeTab(id: Self.all, name: DesignWords.allTab.string, count: allCount)]
             + tabTypes.map { type in
@@ -339,7 +342,9 @@ private struct TypeRow: View {
                     count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
             }
         TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
-            .task(id: CountKey(query: model.typeCountQuery, items: model.marfa.overview.count)) { await readCounts() }
+            .task(id: CountKey(query: model.page.typeCountQuery, items: model.marfa.overview.count)) {
+                await readCounts()
+            }
     }
 
     private struct CountKey: Equatable {
@@ -349,19 +354,19 @@ private struct TypeRow: View {
 
     /// Reads the counts after a short wait, so a run of changes asks once.
     private func readCounts() async {
-        guard let query = model.typeCountQuery, model.tabCounts !== model.marfa.typeCounts else { return }
+        guard let query = model.page.typeCountQuery, model.page.tabCounts !== model.marfa.typeCounts else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        await model.typeCounts.load(query, from: model.backend)
+        await model.page.typeCounts.load(query, from: model.backend)
     }
 
     private var selection: Binding<String> {
         Binding(
-            get: { model.narrowing.types.first ?? Self.all },
+            get: { model.page.narrowing.types.first ?? Self.all },
             set: { chosen in
-                var changed = model.narrowing
+                var changed = model.page.narrowing
                 changed.choose(type: chosen == Self.all ? nil : chosen)
-                model.setNarrowing(changed)
+                model.page.setNarrowing(changed)
             })
     }
 }
@@ -397,22 +402,22 @@ private struct ListFilterRow: View {
     private var saveAsView: @MainActor () -> Void { { model.perform(.saveAsView) } }
 
     var body: some View {
-        let narrowing = model.narrowing
+        let narrowing = model.page.narrowing
         FilterRow(
-            hasFilters: narrowing.hasFilters, isEditing: $isEditing, onSave: model.canSaveAsView ? saveAsView : nil
+            hasFilters: narrowing.hasFilters, isEditing: $isEditing, onSave: model.page.canSaveAsView ? saveAsView : nil
         ) {
             if let tier = narrowing.tier {
                 FilterToken(value: Text(verbatim: RowText.tier(tier.tier) ?? "")) {
-                    var changed = model.narrowing
+                    var changed = model.page.narrowing
                     changed.tier = nil
-                    model.setNarrowing(changed)
+                    model.page.setNarrowing(changed)
                 }
             }
             ForEach(narrowing.tags, id: \.self) { tag in
                 FilterToken(label: Text(DesignWords.filterTagged), value: Text(verbatim: tag)) {
-                    var changed = model.narrowing
+                    var changed = model.page.narrowing
                     changed.tags.removeAll { $0 == tag }
-                    model.setNarrowing(changed)
+                    model.page.setNarrowing(changed)
                 }
             }
             ForEach(narrowing.conditions) { condition in
@@ -420,10 +425,10 @@ private struct ListFilterRow: View {
                     label: Text(verbatim: Words.filterField(condition.field)),
                     value: Text(verbatim: FilterValues.name(condition, model: model))
                 ) {
-                    var changed = model.narrowing
+                    var changed = model.page.narrowing
                     changed.conditions.removeAll { $0.id == condition.id }
                     if changed.conditions.count < 2 { changed.matchesAny = false }
-                    model.setNarrowing(changed)
+                    model.page.setNarrowing(changed)
                 }
             }
         } editor: {
@@ -468,7 +473,7 @@ private struct ListFilterEditor: View {
 
     init(model: ShellModel) {
         self.model = model
-        _draft = State(initialValue: FilterDraft(model.narrowing))
+        _draft = State(initialValue: FilterDraft(model.page.narrowing))
     }
 
     var body: some View {
@@ -513,8 +518,8 @@ private struct ListFilterEditor: View {
     private static let typingPause = Duration.milliseconds(500)
 
     private func apply(_ draft: FilterDraft) {
-        let applied = draft.applied(to: model.narrowing)
-        if applied != model.narrowing { model.setNarrowing(applied) }
+        let applied = draft.applied(to: model.page.narrowing)
+        if applied != model.page.narrowing { model.page.setNarrowing(applied) }
     }
 
     @ViewBuilder private func value(_ condition: FilterCondition) -> some View {
@@ -572,7 +577,7 @@ struct ListSelectionBar: View {
     let model: ShellModel
 
     var body: some View {
-        SelectionBar(count: model.selection.count, actions: actions) { model.selection.clear() }
+        SelectionBar(count: model.page.selection.count, actions: actions) { model.page.selection.clear() }
     }
 
     private var actions: [SelectionAction] {

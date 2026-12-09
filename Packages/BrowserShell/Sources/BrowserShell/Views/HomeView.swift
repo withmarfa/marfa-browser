@@ -26,7 +26,8 @@ struct HomeView: View {
                     HomeFavourites(model: model)
                     HomeLibrary(model: model)
                     HStack(alignment: .top, spacing: Spacing.pageSection) {
-                        HomeList(model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
+                        HomeList(
+                            model: model, listing: model.page.homeFeed, title: Text(DesignWords.feed), place: .feed)
                         HomeList(
                             model: model, listing: model.marfa.overview, title: Text(Words.allItems), place: .allItems)
                     }
@@ -48,7 +49,7 @@ private struct HomeFavourites: View {
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 SectionHeading(Text(DesignWords.favourites))
                 FavouriteTiles {
-                    ForEach(0..<model.homeFavouriteCount, id: \.self) { index in
+                    ForEach(0..<model.page.homeFavouriteCount, id: \.self) { index in
                         if let row = favourites.row(at: index) {
                             FavouriteTile(Text(verbatim: RowText.name(row)), open: { model.open(row.id) }) {
                                 ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames)
@@ -58,7 +59,7 @@ private struct HomeFavourites: View {
                     }
                 }
             }
-            .onAppear { favourites.prefetch(0..<model.homeFavouriteCount) }
+            .onAppear { favourites.prefetch(0..<model.page.homeFavouriteCount) }
         }
     }
 }
@@ -68,10 +69,11 @@ private struct HomeLibrary: View {
     let model: ShellModel
 
     var body: some View {
-        if let listing = model.homeLibrary, listing.count > 0 {
+        if let listing = model.page.homeLibrary, listing.count > 0 {
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 SectionHeading(
-                    Text(DesignWords.library), count: model.homeCount(of: listing).map { Text($0, format: .number) },
+                    Text(DesignWords.library),
+                    count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
                     actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
                 // The gallery's own gap, so a card is one size on Home, in a gallery and on Collections.
                 HStack(alignment: .top, spacing: Spacing.pageMargin) {
@@ -100,7 +102,7 @@ private struct HomeList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
             SectionHeading(
-                title, count: model.homeCount(of: listing).map { Text($0, format: .number) },
+                title, count: model.page.homeCount(of: listing).map { Text($0, format: .number) },
                 actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: place) })
             if let listing {
                 VStack(spacing: 0) {
@@ -147,7 +149,7 @@ private struct HomeFooter: View {
             if let host = model.services.instanceHost {
                 Text(verbatim: host)
             }
-            Text(verbatim: model.homeSummary)
+            Text(verbatim: model.page.homeSummary)
         }
         // The line stays while the page scrolls, so it stands clear of what the page cuts off above it.
         .padding(.top, Spacing.step16)

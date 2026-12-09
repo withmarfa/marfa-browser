@@ -50,9 +50,9 @@ extension RealWindowTests {
             let window = ListWindow(rig)
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             window.press(ListWindow.Key.end)
-            try await window.settle { rig.model.viewport.visible.contains(rowCount - 1) }
+            try await window.settle { rig.model.page.viewport.visible.contains(rowCount - 1) }
             return window
         }
 
@@ -63,7 +63,7 @@ extension RealWindowTests {
             return abs(offset - before) < before * 0.03
         }
 
-        private func isInView(_ index: Int, _ rig: Rig) -> Bool { rig.model.viewport.visible.contains(index) }
+        private func isInView(_ index: Int, _ rig: Rig) -> Bool { rig.model.page.viewport.visible.contains(index) }
 
         @Test func goingBackFromAFullPaneItemReturnsTheListToWhereItWas() async throws {
             let rig = makeRig(opening: .fullPane)
@@ -139,7 +139,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
 
             try scroll(window, toward: 0.2)
             try await window.settle()
@@ -148,46 +148,48 @@ extension RealWindowTests {
             try await window.settle()
             try scroll(window, toward: 0.05)
             try await window.settle()
-            let library = try #require(rig.model.listSpots[.library]?.index)
+            let library = try #require(rig.model.page.listSpots[.library]?.index)
             rig.model.go(to: .allItems)
             try await window.settle()
-            let allItems = try #require(rig.model.listSpots[.allItems]?.index)
+            let allItems = try #require(rig.model.page.listSpots[.allItems]?.index)
             #expect(allItems > 300, "All Items is far down.")
 
             for round in 1...3 {
                 rig.model.go(to: .library)
                 try await window.settle()
                 #expect(
-                    rig.model.viewport.top.map { abs($0 - library) < 5 } == true,
-                    "Library, round \(round): \(String(describing: rig.model.viewport.top)) not \(library)")
+                    rig.model.page.viewport.top.map { abs($0 - library) < 5 } == true,
+                    "Library, round \(round): \(String(describing: rig.model.page.viewport.top)) not \(library)")
                 rig.model.go(to: .allItems)
                 try await window.settle()
                 #expect(
-                    rig.model.viewport.top.map { abs($0 - allItems) < 5 } == true,
-                    "All Items, round \(round): \(String(describing: rig.model.viewport.top)) not \(allItems)")
+                    rig.model.page.viewport.top.map { abs($0 - allItems) < 5 } == true,
+                    "All Items, round \(round): \(String(describing: rig.model.page.viewport.top)) not \(allItems)")
             }
         }
 
         @Test(arguments: [ListDisplay.gallery, .list])
         func showingTheListAsAnotherKeepsItsPlace(display: ListDisplay) async throws {
             let rig = makeRig(opening: .fullPane)
-            rig.model.display = display == .list ? .gallery : .list
+            rig.model.page.display = display == .list ? .gallery : .list
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             try scroll(window, toward: 0.2)
             try await window.settle()
-            let top = try #require(rig.model.viewport.top)
+            let top = try #require(rig.model.page.viewport.top)
             #expect(top > 100, "The list is far down.")
 
-            rig.model.display = display
+            rig.model.page.display = display
             try await window.settle()
-            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true }
+            try await window.settle {
+                rig.model.page.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true
+            }
             #expect(
-                rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true,
-                "\(String(describing: rig.model.viewport.top)) was \(top)")
+                rig.model.page.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true,
+                "\(String(describing: rig.model.page.viewport.top)) was \(top)")
         }
 
         /// The filter button is out of sight while the list is far down, so an accessibility press on it also makes the
@@ -198,28 +200,28 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             try scroll(window, toward: 0.48)
             try await window.settle()
-            let top = try #require(rig.model.viewport.top)
+            let top = try #require(rig.model.page.viewport.top)
             #expect(top > 500, "The list is far down.")
 
-            rig.model.filtersShown = true
+            rig.model.page.filtersShown = true
             let scrollView = try #require(window.scrollViews.first)
             scrollView.contentView.scroll(to: .zero)
             scrollView.reflectScrolledClipView(scrollView.contentView)
-            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
-            #expect(!rig.model.viewport.visible.isEmpty, "Rows are on screen.")
+            try await window.settle { rig.model.page.viewport.top.map { abs($0 - top) < 5 } == true }
+            #expect(!rig.model.page.viewport.visible.isEmpty, "Rows are on screen.")
             #expect(
-                rig.model.viewport.top.map { abs($0 - top) < 5 } == true,
-                "\(String(describing: rig.model.viewport.top)) was \(top)")
+                rig.model.page.viewport.top.map { abs($0 - top) < 5 } == true,
+                "\(String(describing: rig.model.page.viewport.top)) was \(top)")
             #expect((window.scrollOffset ?? 0) > 10_000, "The scroll view is where the rows are.")
 
-            rig.model.filtersShown = false
-            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
+            rig.model.page.filtersShown = false
+            try await window.settle { rig.model.page.viewport.top.map { abs($0 - top) < 5 } == true }
             #expect(
-                rig.model.viewport.top.map { abs($0 - top) < 5 } == true,
-                "\(String(describing: rig.model.viewport.top)) was \(top)")
+                rig.model.page.viewport.top.map { abs($0 - top) < 5 } == true,
+                "\(String(describing: rig.model.page.viewport.top)) was \(top)")
         }
 
         @Test func changingOpenItemsToBesideTheListKeepsTheListsPlace() async throws {
@@ -228,20 +230,20 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             try scroll(window, toward: 0.2)
             try await window.settle()
-            let top = try #require(rig.model.viewport.top)
+            let top = try #require(rig.model.page.viewport.top)
             rig.model.open("r\(top + 3)")
             try await window.settle { rig.model.placeIsHidden }
             try await window.settle()
 
             rig.preferences.itemOpening = .besideList
             try await window.settle { rig.model.isItemBesideList }
-            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
+            try await window.settle { rig.model.page.viewport.top.map { abs($0 - top) < 5 } == true }
             #expect(
-                rig.model.viewport.top.map { abs($0 - top) < 5 } == true,
-                "\(String(describing: rig.model.viewport.top)) was \(top)")
+                rig.model.page.viewport.top.map { abs($0 - top) < 5 } == true,
+                "\(String(describing: rig.model.page.viewport.top)) was \(top)")
         }
 
         @Test func theSelectionBarLeavesTheListRoomToScrollClearOfIt() async throws {
@@ -250,15 +252,15 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             func foot() -> CGFloat { window.scrollViews.first?.contentInsets.bottom ?? 0 }
             #expect(foot() == 0, "Nothing is selected, so the rows run to the foot.")
 
-            rig.model.click(3, command: false, shift: false)
+            rig.model.page.click(3, command: false, shift: false)
             try await window.settle { foot() > 0 }
             #expect(foot() >= 40, "The bar's height is kept clear at the foot: \(foot()).")
 
-            rig.model.selection.clear()
+            rig.model.page.selection.clear()
             try await window.settle { foot() == 0 }
             #expect(foot() == 0)
         }
@@ -268,22 +270,24 @@ extension RealWindowTests {
             display: ListDisplay
         ) async throws {
             let rig = makeRig(opening: .fullPane)
-            rig.model.display = display
+            rig.model.page.display = display
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             try scroll(window, toward: 0.2)
             try await window.settle()
-            let top = try #require(rig.model.viewport.top)
+            let top = try #require(rig.model.page.viewport.top)
 
             // Selects down the page until a row sits partly under the selection bar, as a row selected low does.
             var covered: Int?
             for index in stride(from: top, to: top + 60, by: PartSize.galleryColumns) {
-                rig.model.click(index, command: false, shift: false)
-                try await window.settle { rig.model.selectedRowPlace?.index == index && rig.model.viewport.foot > 0 }
-                if rig.model.selectedRowPlace.map({ $0.isShown && !$0.isClear }) == true {
+                rig.model.page.click(index, command: false, shift: false)
+                try await window.settle {
+                    rig.model.page.selectedRowPlace?.index == index && rig.model.page.viewport.foot > 0
+                }
+                if rig.model.page.selectedRowPlace.map({ $0.isShown && !$0.isClear }) == true {
                     covered = index
                     break
                 }
@@ -295,10 +299,10 @@ extension RealWindowTests {
             try await window.settle()
             rig.model.back()
             try await window.settle { !rig.model.placeIsHidden }
-            try await window.settle { rig.model.selectedRowPlace?.isClear == true }
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
             #expect(
-                rig.model.selectedRowPlace?.isClear == true,
-                "\(String(describing: rig.model.selectedRowPlace)) foot \(rig.model.viewport.foot)")
+                rig.model.page.selectedRowPlace?.isClear == true,
+                "\(String(describing: rig.model.page.selectedRowPlace)) foot \(rig.model.page.viewport.foot)")
         }
 
         @Test(arguments: [ListDisplay.gallery, .list])
@@ -306,25 +310,25 @@ extension RealWindowTests {
             display: ListDisplay
         ) async throws {
             let rig = makeRig(opening: .fullPane)
-            rig.model.display = display == .list ? .gallery : .list
+            rig.model.page.display = display == .list ? .gallery : .list
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             try scroll(window, toward: 0.2)
             try await window.settle()
-            let last = try #require(rig.model.viewport.visible.max())
+            let last = try #require(rig.model.page.viewport.visible.max())
             #expect(last > 100, "The list is far down.")
 
-            rig.model.click(last, command: true, shift: false)
-            try await window.settle { rig.model.selection.count == 1 }
-            rig.model.display = display
-            try await window.settle { rig.model.selectedRowPlace?.isClear == true }
+            rig.model.page.click(last, command: true, shift: false)
+            try await window.settle { rig.model.page.selection.count == 1 }
+            rig.model.page.display = display
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
             #expect(isInView(last, rig), "The selected row is in view.")
             #expect(
-                rig.model.selectedRowPlace?.isClear == true,
-                "\(String(describing: rig.model.selectedRowPlace)) foot \(rig.model.viewport.foot)")
+                rig.model.page.selectedRowPlace?.isClear == true,
+                "\(String(describing: rig.model.page.selectedRowPlace)) foot \(rig.model.page.viewport.foot)")
         }
 
         @Test func theOpenItemLeavesTheSelectionOnceTheMarfaNoLongerHoldsIt() async throws {
@@ -333,16 +337,16 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
-            rig.model.click(3, command: false, shift: false)
-            rig.model.click(5, command: true, shift: false)
+            try await window.settle { rig.model.page.listing != nil }
+            rig.model.page.click(3, command: false, shift: false)
+            rig.model.page.click(5, command: true, shift: false)
             rig.model.open("r3")
-            try await window.settle { rig.model.watcher?.row != nil }
-            #expect(rig.model.selection.ids == ["r3", "r5"])
+            try await window.settle { rig.model.page.watcher?.row != nil }
+            #expect(rig.model.page.selection.ids == ["r3", "r5"])
 
             rig.source.itemListing("r3")?.rows = []
-            try await window.settle { !rig.model.selection.contains("r3") }
-            #expect(rig.model.selection.ids == ["r5"], "Only the item that is gone leaves the selection.")
+            try await window.settle { !rig.model.page.selection.contains("r3") }
+            #expect(rig.model.page.selection.ids == ["r5"], "Only the item that is gone leaves the selection.")
         }
 
         @Test func changingWhereItemsOpenKeepsTheOpenItemsPage() async throws {
@@ -352,7 +356,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             rig.model.open("r3")
             try await window.settle { count.appeared == 1 }
             #expect(count.appeared == 1, "The editor shows once the item is open.")
@@ -424,20 +428,20 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.listing != nil }
+            try await window.settle { rig.model.page.listing != nil }
             window.press(ListWindow.Key.end)
-            try await window.settle { rig.model.viewport.visible.contains(49_999) }
+            try await window.settle { rig.model.page.viewport.visible.contains(49_999) }
 
             window.press(ListWindow.Key.return)
             try await window.settle { rig.model.placeIsHidden }
             try await window.settle()
-            #expect(rig.model.listSpots[.allItems]?.itemID == "id-49999", "Hiding the list keeps the opened row.")
+            #expect(rig.model.page.listSpots[.allItems]?.itemID == "id-49999", "Hiding the list keeps the opened row.")
 
             rig.model.back()
             try await window.settle { !rig.model.placeIsHidden }
             try await window.settle { isInView(49_999, rig) }
-            #expect(rig.model.listSpots[.allItems]?.itemID == "id-49999", "The opened row is still the place.")
-            #expect(rig.model.listSpots[.allItems]?.isOpened == true)
+            #expect(rig.model.page.listSpots[.allItems]?.itemID == "id-49999", "The opened row is still the place.")
+            #expect(rig.model.page.listSpots[.allItems]?.isOpened == true)
             #expect(isInView(49_999, rig), "The opened row is in view.")
         }
 
@@ -445,14 +449,14 @@ extension RealWindowTests {
             let rig = makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)
             defer { window.close() }
-            let listing = try #require(rig.model.listing as? FakeListing)
+            let listing = try #require(rig.model.page.listing as? FakeListing)
 
             rig.model.open("r5")
             try await window.settle { rig.model.placeIsHidden }
             let reads = listing.rowReads.count
             window.press(ListWindow.Key.down)
             try await window.settle()
-            #expect(rig.model.selection.ids == ["r\(rowCount - 1)"], "A key does not reach the hidden list.")
+            #expect(rig.model.page.selection.ids == ["r\(rowCount - 1)"], "A key does not reach the hidden list.")
             #expect(listing.rowReads.count == reads, "The hidden list reads no more rows.")
         }
     }

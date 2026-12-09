@@ -46,7 +46,7 @@ struct ShellWindow: View {
         .onChange(of: model.navigation.place) { model.sync() }
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }
-        .onChange(of: model.goneOpenItemID) { model.dropGoneOpenItemFromSelection() }
+        .onChange(of: model.page.goneOpenItemID) { model.page.dropGoneOpenItemFromSelection() }
         .onChange(of: model.pendingWindow) { _, value in
             guard let value else { return }
             model.pendingWindow = nil
@@ -130,8 +130,8 @@ enum WindowTitle {
         switch model.place {
         case .home: Words.home
         case .allItems:
-            model.narrowing.types.count == 1
-                ? model.marfa.catalog.typeNames.plural(model.narrowing.types[0]) : Words.allItems
+            model.page.narrowing.types.count == 1
+                ? model.marfa.catalog.typeNames.plural(model.page.narrowing.types[0]) : Words.allItems
         case .library: Words.library
         case .feed: Words.feed
         case .bin: Words.bin

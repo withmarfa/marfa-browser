@@ -57,23 +57,23 @@ struct CollectionsTests {
         let world = ["c1", "c2", "c3"].map { collection($0) }
         let rig = Rig(world: world, place: .type(Self.type))
         rig.model.sync()
-        let listing = try #require(rig.model.listing)
+        let listing = try #require(rig.model.page.listing)
         #expect(listing.count == 3, "The title counts every collection.")
         #expect(RowColumns(model: rig.model).shown == [.count, .time])
 
-        rig.model.click(0, command: false, shift: false)
-        #expect(rig.model.selection.contains("c1"))
-        rig.model.moveSelection(.by(1), extending: true)
-        #expect(rig.model.selection.count == 2)
-        rig.model.selectAll()
-        #expect(rig.model.selection.count == 3)
+        rig.model.page.click(0, command: false, shift: false)
+        #expect(rig.model.page.selection.contains("c1"))
+        rig.model.page.moveSelection(.by(1), extending: true)
+        #expect(rig.model.page.selection.count == 2)
+        rig.model.page.selectAll()
+        #expect(rig.model.page.selection.count == 3)
     }
 
     @Test func openingACollectionFromTheListGoesToItsPage() {
         let world = ["c1", "c2"].map { collection($0) }
         let rig = Rig(world: world, place: .type(Self.type))
         rig.model.sync()
-        rig.model.click(1, command: false, shift: false)
+        rig.model.page.click(1, command: false, shift: false)
         rig.model.perform(.openItem)
         #expect(rig.model.place == .collection("c2"), "Return opens the page.")
         #expect(rig.model.navigation.openItemID == nil)
@@ -95,7 +95,7 @@ struct CollectionsTests {
         let rig = Rig(world: [collection("c1"), .make("n1")], place: .type(Self.type))
         rig.model.sync()
         rig.model.open("n1")
-        #expect(rig.model.selection.isEmpty)
+        #expect(rig.model.page.selection.isEmpty)
         rig.model.perform(.openItem)
         #expect(rig.model.place == .type(Self.type), "A note opened from the palette is not a collection's page.")
         #expect(rig.model.navigation.openItemID == "n1")
@@ -110,25 +110,26 @@ struct CollectionsTests {
     @Test func aCollectionsPageMakesItsNestedListingOnceWhateverItsItemsDo() throws {
         let rig = Rig(world: [], place: .collection("c1"))
         rig.model.sync()
-        let nested = try #require(rig.model.nestedCollections)
+        let nested = try #require(rig.model.page.nestedCollections)
         #expect(nestedReads(rig.source).count == 1)
 
-        let items = try #require(rig.model.listing as? FakeListing)
+        let items = try #require(rig.model.page.listing as? FakeListing)
         items.rows = [.make("n1"), .make("n2")]
         rig.model.sync()
         items.rows = []
         rig.model.sync()
         rig.model.sync()
-        #expect(rig.model.nestedCollections === nested, "The items going from empty to full and back changes nothing.")
+        #expect(
+            rig.model.page.nestedCollections === nested, "The items going from empty to full and back changes nothing.")
         #expect(nestedReads(rig.source).count == 1)
     }
 
     @Test func movingToAnotherCollectionMakesItsOwnNestedListing() throws {
         let rig = Rig(world: [], place: .collection("c1"))
         rig.model.sync()
-        let first = try #require(rig.model.nestedCollections)
+        let first = try #require(rig.model.page.nestedCollections)
         rig.model.go(to: .collection("c2"))
-        let second = try #require(rig.model.nestedCollections)
+        let second = try #require(rig.model.page.nestedCollections)
         #expect(second !== first)
         #expect(second.parent == "c2")
         #expect(nestedReads(rig.source).count == 2)
@@ -138,24 +139,24 @@ struct CollectionsTests {
     @Test func aChosenSortMakesTheNestedListingAgainInThatSort() throws {
         let rig = Rig(world: [], place: .collection("c1"))
         rig.model.sync()
-        let before = try #require(rig.model.nestedCollections)
-        rig.model.setNarrowing(ListNarrowing(ascending: true))
-        let after = try #require(rig.model.nestedCollections)
+        let before = try #require(rig.model.page.nestedCollections)
+        rig.model.page.setNarrowing(ListNarrowing(ascending: true))
+        let after = try #require(rig.model.page.nestedCollections)
         #expect(after !== before)
-        #expect(after.listing?.query.sort == rig.model.listing?.query.sort)
+        #expect(after.listing?.query.sort == rig.model.page.listing?.query.sort)
         #expect(nestedReads(rig.source).count == 2)
     }
 
     @Test func otherPlacesMakeNoNestedListingAndLeavingACollectionDropsIt() {
         let rig = Rig(world: [], place: .allItems)
         rig.model.sync()
-        #expect(rig.model.nestedCollections == nil)
+        #expect(rig.model.page.nestedCollections == nil)
         rig.model.go(to: .type(Self.type))
-        #expect(rig.model.nestedCollections == nil)
+        #expect(rig.model.page.nestedCollections == nil)
         rig.model.go(to: .collection("c1"))
-        #expect(rig.model.nestedCollections != nil)
+        #expect(rig.model.page.nestedCollections != nil)
         rig.model.go(to: .home)
-        #expect(rig.model.nestedCollections == nil)
+        #expect(rig.model.page.nestedCollections == nil)
         #expect(nestedReads(rig.source).count == 1)
     }
 
@@ -245,19 +246,19 @@ struct CollectionsTests {
         let rig = Rig(world: [collection("c1")], place: .home)
         rig.model.go(to: .collection("c1"))
         #expect(rig.marfa.recent.ids.first == "c1")
-        #expect(rig.model.recentCollectionIDs == ["c1"])
+        #expect(rig.model.page.recentCollectionIDs == ["c1"])
     }
 
     @Test func theStripFindsCollectionsAmongMoreRecentItemsThanThePaletteLists() {
         let rig = Rig(world: [collection("c1")], place: .home)
         rig.model.go(to: .collection("c1"))
         for index in 0..<40 { rig.model.open("n\(index)", as: .fullPane) }
-        #expect(rig.model.recentCollectionIDs.count == 41)
-        #expect(rig.model.recentCollectionIDs.last == "c1", "A collection opened 41 items ago is still found.")
+        #expect(rig.model.page.recentCollectionIDs.count == 41)
+        #expect(rig.model.page.recentCollectionIDs.last == "c1", "A collection opened 41 items ago is still found.")
         #expect(rig.marfa.recent.ids.count == 41, "The store keeps them all, up to the most.")
 
         for index in 40..<80 { rig.model.open("n\(index)", as: .fullPane) }
-        #expect(rig.model.recentCollectionIDs.count == RecentItems.mostLimit)
+        #expect(rig.model.page.recentCollectionIDs.count == RecentItems.mostLimit)
     }
 
     @Test func theStripIsReadOnceWhenThePageAppearsAndNotForEachDrawing() {
@@ -277,16 +278,16 @@ struct CollectionsTests {
             world: [.make("n1", updated: Date()), .make("n2", updated: .distantPast)], place: .collection("c1"))
         rig.source.answer = { _ in [.make("n1", updated: Date()), .make("n2", updated: .distantPast)] }
         rig.model.go(to: .collection("c2"))
-        let listing = try #require(rig.model.listing)
-        #expect(rig.model.dayGroup(startingAt: 0, in: listing) == nil)
-        #expect(rig.model.dayGroup(startingAt: 1, in: listing) == nil)
-        #expect(!rig.model.groupsByDay)
+        let listing = try #require(rig.model.page.listing)
+        #expect(rig.model.page.dayGroup(startingAt: 0, in: listing) == nil)
+        #expect(rig.model.page.dayGroup(startingAt: 1, in: listing) == nil)
+        #expect(!rig.model.page.groupsByDay)
 
         rig.model.go(to: .type(Self.type))
-        #expect(!rig.model.groupsByDay, "The list of every collection sits under All Collections.")
+        #expect(!rig.model.page.groupsByDay, "The list of every collection sits under All Collections.")
 
         rig.model.go(to: .allItems)
-        #expect(rig.model.groupsByDay)
+        #expect(rig.model.page.groupsByDay)
     }
 
     @Test func aCollectionsItemsFollowTheChosenColumns() {
@@ -336,8 +337,8 @@ struct BinRetentionTests {
         let rig = Rig(world: [.make("t", state: .trashed)], place: .bin)
         rig.backend.retention = 30
         rig.model.sync()
-        await rig.model.readBinRetention()
-        #expect(rig.model.binRetentionDays == 30)
+        await rig.model.page.readBinRetention()
+        #expect(rig.model.page.binRetentionDays == 30)
         #expect(RowColumns(model: rig.model).shown == [.type, .deleted, .expires])
     }
 
@@ -345,12 +346,12 @@ struct BinRetentionTests {
         let rig = Rig(world: [.make("t", state: .trashed)], place: .bin)
         rig.backend.retention = nil
         rig.model.sync()
-        await rig.model.readBinRetention()
-        #expect(rig.model.binRetentionDays == nil)
+        await rig.model.page.readBinRetention()
+        #expect(rig.model.page.binRetentionDays == nil)
         #expect(RowColumns(model: rig.model).shown == [.type, .deleted])
 
         rig.backend.retention = 0
-        await rig.model.readBinRetention()
+        await rig.model.page.readBinRetention()
         #expect(RowColumns(model: rig.model).shown == [.type, .deleted])
     }
 }
