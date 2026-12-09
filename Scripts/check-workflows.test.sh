@@ -151,4 +151,9 @@ check "a .yaml file is read too" \
 
 check "a repository with no workflows passes" "$(verdict "$(mkdir -p "${scratch}/none" && printf '%s' "${scratch}/none")")" pass
 
+composite="$(tree composite ci.yml "${ci}")"
+mkdir -p "${composite}/.github/actions/local"
+printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n' >"${composite}/.github/actions/local/action.yml"
+check "an unpinned action inside a composite action" "$(verdict "${composite}")" ".github/actions/local/action.yml:4:"
+
 exit "${failed}"

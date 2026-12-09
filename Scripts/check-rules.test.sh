@@ -237,4 +237,19 @@ verdict_text="$(verdict "${tree}")"
 check "every failure is listed, not only the first (rules)" "${verdict_text}" "App/S.swift:1:"
 check "every failure is listed, not only the first (size)" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 40000 bytes"
 
+# --- review follow-ups: forms a first version missed --------------------------------------------------------------
+
+case_tree shared-modifier
+printf 'enum Store {\n    static nonisolated let shared = Store()\n}\n' >"${tree}/App/Store.swift"
+check "static nonisolated let shared, with a modifier between" "$(verdict "${tree}")" "App/Store.swift:2:"
+
+case_tree commented-setting
+sed -i.bak 's|^\( *\)\.swiftLanguageMode(\.v6)|\1// .swiftLanguageMode(.v6)|' "${tree}/Packages/ItemLinks/Package.swift"
+rm -f "${tree}/Packages/ItemLinks/Package.swift.bak"
+check "a setting in a comment does not count" "$(verdict "${tree}")" ".swiftLanguageMode(.v6)"
+
+case_tree package-split
+perl -pi -e 's|\.package\(path: "\.\./BrowserCore"\),|.package(\n            path: "../BrowserCore"),|' "${tree}/Packages/ItemLinks/Package.swift"
+check "a .package call split over lines" "$(verdict "${tree}")" "write this .package call on one line"
+
 exit "${failed}"

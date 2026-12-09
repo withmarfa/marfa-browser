@@ -40,7 +40,7 @@ done
 
 # --- A singleton, a global store or a second path to the server -------------------------------------------------
 
-found="$(search 'static[[:space:]]+(let|var)[[:space:]]+shared([^[:alnum:]_]|$)' "${shipped[@]}")"
+found="$(search 'static[^=:]*[[:space:]](let|var)[[:space:]]+shared([^[:alnum:]_]|$)' "${shipped[@]}")"
 if [[ -n "${found}" ]]; then
   report "no singleton or global store: hold the value in an instance and pass it in from AppRoot:" "${found}"
 fi
@@ -105,7 +105,9 @@ missing_settings() {
           sub(/^name:[[:space:]]*"/, "", target)
           sub(/"$/, "", target)
         }
-        block = block "\n" line
+        code = line
+        sub(/\/\/.*/, "", code)
+        block = block "\n" code
         text = strip(line)
         depth += count(text, "(") - count(text, ")")
         if (depth <= 0) finish()
@@ -156,6 +158,11 @@ for manifest in Packages/*/Package.swift; do
       report "${manifest}:${line}: ${package} depends on ${dependency}, which AGENTS.md does not allow; put the shared type in BrowserCore (the allowed list is in Scripts/check-rules.sh)"
     fi
   done < <(grep -nE '^[[:space:]]*\.package\([[:space:]]*path:' "${manifest}" || true)
+  # The check above reads one line, so a `.package(` call must name its `url:` or `path:` on the line it opens.
+  while IFS= read -r hit; do
+    [[ -n "${hit}" ]] || continue
+    report "${manifest}:${hit%%:*}: write this .package call on one line, starting with url: or path:, so the dependency check can read it"
+  done < <(grep -nE '\.package\(' "${manifest}" | grep -vE '\.package\([[:space:]]*(url|path):' || true)
 done
 
 # --- The size of each guidance file -----------------------------------------------------------------------------

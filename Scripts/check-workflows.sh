@@ -16,7 +16,7 @@ report() {
   failed=1
 }
 
-for file in .github/workflows/*.yml .github/workflows/*.yaml; do
+for file in .github/workflows/*.yml .github/workflows/*.yaml .github/actions/*/action.yml .github/actions/*/action.yaml; do
   [[ -f "${file}" ]] || continue
 
   # A `uses:` key, as a step or a job, and not the word inside a `run:` script or a comment.
@@ -30,7 +30,7 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
     fi
   done < <(grep -nE '^[[:space:]]*(-[[:space:]]+)?uses:' "${file}" || true)
 
-  [[ "$(basename "${file}")" == pr-description.yml ]] && continue
+  [[ "$(basename "${file}")" == pr-description.yml || "${file}" == .github/actions/* ]] && continue
 
   # `edited` in the `on:` block, as `types: [edited]` or as a list item.
   while IFS= read -r hit; do
