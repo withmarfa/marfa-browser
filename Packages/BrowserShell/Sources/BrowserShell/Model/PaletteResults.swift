@@ -210,11 +210,9 @@ enum PaletteCommands {
     /// The commands of the Add group, in the order given.
     static let add: [BrowserCommand] = [.newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress]
 
-    /// Commands the palette never lists: the ones that open or switch the palette itself, and those only a list or a
-    /// window can mean.
+    /// Commands the palette never lists: the ones that open or switch the palette itself, and the Settings window's.
     static let unlisted: Set<String> = [
         BrowserCommand.searchItems.id, BrowserCommand.searchCommands.id, BrowserCommand.settings.id,
-        BrowserCommand.find.id, BrowserCommand.selectAllItems.id,
     ]
 
     /// The design's symbol, role and words for a command, where the design draws it.

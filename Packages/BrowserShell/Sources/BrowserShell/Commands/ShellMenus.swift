@@ -35,6 +35,7 @@ public struct ShellCommands: Commands {
     private let bindings: ShortcutBindings
     private let closeMarfa: CloseMarfa?
     private let menuIcons: MenuIcons
+    private let noWindow: NoWindowCommands?
     @FocusedValue(\.shell) private var shell
     @FocusedValue(\.shellListHasFocus) private var listHasFocus
     @State private var undoMenu = UndoMenu()
@@ -55,14 +56,17 @@ public struct ShellCommands: Commands {
     ///     the app adds beside it does not show.
     ///   - menuIcons: Whether the items show their symbols, which Settings > Appearance > Menu style sets. The menu bar's
     ///     `Commands` have no window to read it from, so the app passes the choice the windows' menus follow.
+    ///   - noWindow: What the commands do with no browser window to act on, and the Window menu's item that shows the
+    ///     browser window.
     public init(
         catalog: CommandCatalog, bindings: ShortcutBindings = ShortcutBindings(), closeMarfa: CloseMarfa? = nil,
-        menuIcons: MenuIcons = .shown
+        menuIcons: MenuIcons = .shown, noWindow: NoWindowCommands? = nil
     ) {
         self.catalog = catalog
         self.bindings = bindings
         self.closeMarfa = closeMarfa
         self.menuIcons = menuIcons
+        self.noWindow = noWindow
     }
 
     /// The File menu's commands, in the groups a divider sets apart.
@@ -122,6 +126,13 @@ public struct ShellCommands: Commands {
         CommandMenu(Words.goMenu) {
             sections(Self.goSections)
         }
+        if let noWindow {
+            CommandGroup(before: .windowList) {
+                Button(noWindow.windowTitle) { noWindow.show() }
+                    .keyboardShortcut("0")
+                Divider()
+            }
+        }
     }
 
     /// Edit > Undo and Redo: the text's own while text holds the keyboard, and the item actions' otherwise.
@@ -163,12 +174,12 @@ public struct ShellCommands: Commands {
         let known = catalog.command(id: command.id) ?? command
         menuItem(shell?.title(of: known) ?? known.title, symbol: Self.symbol(of: known, icons: menuIcons)) {
             if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
-            shell?.perform(known)
+            if let shell { shell.perform(known) } else { noWindow?.perform(known) }
         }
         .keyboardShortcut(
             known, bindings: bindings, listHasFocus: listHasFocus == true, quickAddShows: shell?.quickAdd != nil
         )
-        .disabled(shell.map { !$0.isEnabled(known) } ?? true)
+        .disabled(shell.map { !$0.isEnabled(known) } ?? !(noWindow?.isEnabled(known) ?? false))
     }
 
     /// Whether the menu item is being run by a key that is held down.

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The shortcut each command has now: the person's own choice where there is one, else the command's default.
 ///
-/// The Shortcuts settings pane fills `overrides`. A command whose entry is `nil` has no shortcut.
+/// The Shortcuts settings pane's choices are `overrides`. A command whose entry is `nil` has no shortcut.
 public struct ShortcutBindings: Sendable {
     public var overrides: [String: CommandShortcut?]
 
@@ -13,8 +13,7 @@ public struct ShortcutBindings: Sendable {
     }
 
     public func shortcut(for command: BrowserCommand) -> CommandShortcut? {
-        if let chosen = overrides[command.id] { return chosen }
-        return command.defaultShortcut
+        command.shortcut(overriddenBy: overrides)
     }
 
     /// The shortcut the menu bar gives the command now, which for a command that deletes depends on the focus.
@@ -32,15 +31,6 @@ public struct ShortcutBindings: Sendable {
         guard let shortcut = shortcut(for: command) else { return nil }
         if quickAddShows, QuickAddKey(shortcut.keyEquivalent, modifiers: shortcut.eventModifiers) != nil { return nil }
         return shortcut
-    }
-
-    /// The commands of `catalog` that share a shortcut with another, which a menu cannot tell apart.
-    public func clashes(in catalog: CommandCatalog) -> [[BrowserCommand]] {
-        var byShortcut: [CommandShortcut: [BrowserCommand]] = [:]
-        for command in catalog.commands {
-            if let shortcut = shortcut(for: command) { byShortcut[shortcut, default: []].append(command) }
-        }
-        return byShortcut.values.filter { $0.count > 1 }
     }
 }
 

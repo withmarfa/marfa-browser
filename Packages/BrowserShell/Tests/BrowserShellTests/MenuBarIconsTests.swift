@@ -29,9 +29,7 @@ struct MenuBarIconsTests {
     @Test func theMenuBarShowsEveryCommandTheShellListsOnce() {
         let shown = Self.menus.flatMap { $0.sections.flatMap { $0 } }.map(\.id)
         #expect(Set(shown).count == shown.count)
-        let listed = Set(BrowserShell.commands.map(\.id)).subtracting([
-            BrowserCommand.selectAllItems.id
-        ])
+        let listed = Set(BrowserShell.commands.map(\.id))
         #expect(listed.isSubset(of: Set(shown)))
     }
 }

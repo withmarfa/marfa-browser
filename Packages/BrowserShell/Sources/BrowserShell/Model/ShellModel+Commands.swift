@@ -32,7 +32,7 @@ extension ShellModel {
         case .moveToBin: return hasTargets && (place != .bin || link.canAskServer)
         case .restore: return hasTargets && place == .bin
         case .emptyBin: return place == .bin && link.canAskServer && (listing?.count ?? 0) > 0
-        case .selectAllItems, .showAsList, .showAsGallery: return listing != nil
+        case .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
         case .toggleInfo: return navigation.openItemID != nil
         case .closeItem: return navigation.openItemID != nil || newItem != nil
@@ -82,7 +82,6 @@ extension ShellModel {
         case .addTag: openTagPicker()
         case .moveToBin: requestDelete(targets)
         case .restore: Task { await apply(.restore, to: targets) }
-        case .selectAllItems: selectAll()
         case .toggleInfo: infoPanelShown.toggle()
         case .emptyBin: requestEmptyBin()
         case .closeItem: closeItem()

@@ -296,13 +296,12 @@ struct ShortcutStoreTests {
         #expect(store.sections.allSatisfy { !$0.title.isEmpty })
     }
 
-    @Test func thePaneOffersNoCommandNothingBacks() {
+    @Test func theFoundationCommandsFillOnlyTheMenusTheyBelongTo() {
         let scratch = ScratchDefaults()
         defer { scratch.remove() }
-        let selectAll = BrowserCommand(id: "list.select-all", title: "Select All Items", menu: .none)
-        let store = ShortcutStore(
-            catalog: CommandCatalog([newItem, BrowserCommand.find, selectAll]), defaults: scratch.defaults)
-        #expect(store.commands.map(\.id) == ["a.new"])
+        let store = ShortcutStore(catalog: CommandCatalog(BrowserCommand.foundation), defaults: scratch.defaults)
+        #expect(store.sections.map(\.menu) == [.file, .go])
+        #expect(!store.commands.map(\.id).contains("find"))
     }
 }
 

@@ -48,7 +48,7 @@ struct ItemWindowTests {
         let (rig, _) = window()
         let dimmed: [BrowserCommand] = [
             .back, .forward, .openItem, .openInNewWindow, .quickLook, .keepInLibrary, .unarchive, .restore,
-            .emptyBin, .selectAllItems, .showAsList, .showAsGallery, .toggleArchived, .saveAsView, .deleteView,
+            .emptyBin, .showAsList, .showAsGallery, .toggleArchived, .saveAsView, .deleteView,
             .renameCollection, .deleteCollection,
         ]
         #expect(enabled(dimmed, in: rig).isEmpty)

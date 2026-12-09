@@ -61,13 +61,18 @@ public struct BrowserCommand: Hashable, Sendable, Identifiable {
         self.defaultShortcut = defaultShortcut
         self.menu = menu
     }
+
+    /// The shortcut the command has when the person has chosen `overrides`: their own choice where there is one, with
+    /// `nil` for none, else the command's default.
+    public func shortcut(overriddenBy overrides: [String: CommandShortcut?]) -> CommandShortcut? {
+        if let chosen = overrides[id] { return chosen }
+        return defaultShortcut
+    }
 }
 
 extension BrowserCommand {
     public static let newItem = BrowserCommand(
         id: "item.new", title: "New Item", defaultShortcut: CommandShortcut("n"), menu: .file)
-    public static let find = BrowserCommand(
-        id: "find", title: "Find", defaultShortcut: CommandShortcut("f"), menu: .edit)
     /// Opens the palette on items, or switches the open palette to items.
     public static let searchItems = BrowserCommand(
         id: "search.items", title: "Search Items", defaultShortcut: CommandShortcut("f", [.command, .option]),
@@ -86,7 +91,7 @@ extension BrowserCommand {
     ///
     /// A package's own commands are in its own `commands` array.
     public static let foundation: [BrowserCommand] = [
-        .newItem, .find, .searchItems, .openInNewWindow, .back, .forward, .settings,
+        .newItem, .searchItems, .openInNewWindow, .back, .forward, .settings,
     ]
 }
 

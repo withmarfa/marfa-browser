@@ -76,13 +76,11 @@ extension BrowserCommand {
     public static let restore = BrowserCommand(
         id: "item.put-back", title: DesignWords.restore.string,
         defaultShortcut: CommandShortcut("\u{7F}", [.command, .option]), menu: .file)
-    public static let selectAllItems = BrowserCommand(
-        id: "list.select-all", title: String(localized: "Select All Items", bundle: .module), menu: .none)
     public static let toggleInfo = BrowserCommand(
         id: "item.info", title: String(localized: "Show Properties", bundle: .module),
         defaultShortcut: CommandShortcut("i"), menu: .view)
     public static let emptyBin = BrowserCommand(
-        id: "bin.empty", title: String(localized: "Empty Bin", bundle: .module), menu: .none)
+        id: "bin.empty", title: String(localized: "Empty Bin", bundle: .module), menu: .file)
     public static let saveAsView = BrowserCommand(
         id: "view.save", title: DesignWords.saveAsViewCommand.string, menu: .view)
     public static let deleteView = BrowserCommand(
@@ -99,7 +97,7 @@ extension BrowserCommand {
         id: "item.add-web-address", title: String(localized: "Add Web Address…", bundle: .module), menu: .file)
     public static let closeItem = BrowserCommand(
         id: "item.close", title: String(localized: "Close Item", bundle: .module),
-        defaultShortcut: CommandShortcut("w", [.command, .shift]), menu: .none)
+        defaultShortcut: CommandShortcut("w", [.command, .shift]), menu: .go)
 }
 
 extension BrowserShell {
@@ -110,7 +108,7 @@ extension BrowserShell {
         .searchCommands, .quickAdd, .addFiles, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList,
         .showAsGallery,
         .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
-        .moveToBin, .restore, .selectAllItems, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
+        .moveToBin, .restore, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
         .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,
     ]
 

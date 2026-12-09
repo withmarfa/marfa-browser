@@ -433,10 +433,10 @@ private final class Answers {
 
 struct CommandTests {
     @Test func catalogKeepsTheFirstCommandPerIdentifier() {
-        let other = BrowserCommand(id: BrowserCommand.find.id, title: "Other")
+        let other = BrowserCommand(id: BrowserCommand.back.id, title: "Other")
         let catalog = CommandCatalog(BrowserCommand.foundation, [other])
         #expect(catalog.commands.count == BrowserCommand.foundation.count)
-        #expect(catalog.command(id: "find")?.title == "Find")
+        #expect(catalog.command(id: BrowserCommand.back.id)?.title == "Back")
     }
 
     @Test func foundationShortcutsDoNotClash() {
