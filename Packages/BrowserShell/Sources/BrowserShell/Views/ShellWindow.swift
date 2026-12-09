@@ -32,7 +32,7 @@ struct ShellWindow: View {
         .sheet(item: model.dismissing(\.nameSheet)) { NameSheet(shell: model, kind: $0) }
         .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
         .sheet(item: model.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: model, target: $0) }
-        .deleteDialogs(model: model)
+        .deleteDialogs(model.deletes, catalog: model.marfa.catalog)
         .quickLookPreview(Bindable(model).previewURL)
         // A drop while files are being added is refused, so it is never taken and then lost.
         .dropDestination(for: URL.self) { urls, _ in
@@ -60,64 +60,66 @@ struct ShellWindow: View {
     nonisolated static let minimumSize = CGSize(width: 640, height: 420)
 }
 
-/// The question a delete asks and the progress sheet of a long one, for a window whose model runs deletes.
+/// The question a delete asks and the progress sheet of a long one, for a window whose deletes `deletes` runs.
 private struct DeleteDialogs: ViewModifier {
-    let model: ShellModel
+    let deletes: DeleteFlow
+    /// The catalog the question names types from.
+    let catalog: MarfaCatalog
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
-                DeleteProgressSheet(model: model)
+            .sheet(isPresented: deleting, onDismiss: { deletes.progressSheetDismissed() }) {
+                DeleteProgressSheet(deletes: deletes)
             }
             .alert(
-                Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
+                Words.confirmTitle(deletes.confirmation), isPresented: confirming, presenting: deletes.confirmation
             ) { confirmation in
                 Button(Words.cancel, role: .cancel) {}
                 Button(Words.confirmButton(confirmation), role: .destructive) {
-                    Task { await model.confirm(confirmation) }
+                    Task { await deletes.confirm(confirmation) }
                 }
             } message: { confirmation in
-                Text(Words.confirmMessage(confirmation, names: model.marfa.catalog.typeNames))
+                Text(Words.confirmMessage(confirmation, names: catalog.typeNames))
             }
             // A quit ends the question as Cancel does, rather than being refused without a word.
             .dialogPreventsAppTermination(false)
     }
 
     private var deleting: Binding<Bool> {
-        Binding(get: { model.deleteProgress != nil }, set: { _ in })
+        Binding(get: { deletes.deleteProgress != nil }, set: { _ in })
     }
 
     private var confirming: Binding<Bool> {
-        Binding(get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } })
+        Binding(get: { deletes.confirmation != nil }, set: { if !$0 { deletes.confirmation = nil } })
     }
 }
 
 extension View {
-    /// Shows the delete question and the progress of a long delete, which `model` runs.
-    func deleteDialogs(model: ShellModel) -> some View {
-        modifier(DeleteDialogs(model: model))
+    /// Shows the delete question and the progress of a long delete, which `deletes` runs, naming types from `catalog`.
+    func deleteDialogs(_ deletes: DeleteFlow, catalog: MarfaCatalog) -> some View {
+        modifier(DeleteDialogs(deletes: deletes, catalog: catalog))
     }
 }
 
 /// How far a long delete has got, with a way to stop it.
 struct DeleteProgressSheet: View {
-    let model: ShellModel
+    let deletes: DeleteFlow
 
     var body: some View {
-        let progress = model.deleteProgress ?? .init(stage: .reading, done: 0, total: 1)
+        let progress = deletes.deleteProgress ?? .init(stage: .reading, done: 0, total: 1)
         VStack(alignment: .trailing, spacing: Spacing.step16) {
             ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
                 Text(Words.deleteProgressTitle(progress.stage))
             } currentValueLabel: {
                 Text(Words.deleteProgressCount(progress.done, of: progress.total))
             }
-            Button(Words.cancel, role: .cancel) { model.cancelDelete() }
+            Button(Words.cancel, role: .cancel) { deletes.cancelDelete() }
                 .keyboardShortcut(.cancelAction)
         }
         .padding(Spacing.step24)
         .scaledFrame(width: PartSize.emptyDetail)
         .interactiveDismissDisabled()
-        .onAppear { model.progressSheetAppeared() }
+        .onAppear { deletes.progressSheetAppeared() }
     }
 }
 

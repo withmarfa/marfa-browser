@@ -103,7 +103,7 @@ extension RealWindowTests {
             try await window.settle { !rig.backend.applied.isEmpty }
             #expect(rig.backend.applied.map(\.0) == [.restore])
             #expect(rig.backend.applied.map(\.1) == [["r0"]])
-            #expect(rig.model.confirmation == nil)
+            #expect(rig.model.deletes.confirmation == nil)
         }
 
         /// The menu bar reads `shellListHasFocus` from the focused list, so Move to Bin has its shortcut only if the

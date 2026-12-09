@@ -161,7 +161,7 @@ enum Words {
         return String(localized: "\(count) of \(total) items could not be changed. \(reason)", bundle: .module)
     }
 
-    static func deleteProgressTitle(_ stage: ShellModel.DeleteProgress.Stage) -> String {
+    static func deleteProgressTitle(_ stage: DeleteFlow.DeleteProgress.Stage) -> String {
         switch stage {
         case .reading: String(localized: "Reading what goes to the Bin…", bundle: .module)
         case .deleting: String(localized: "Moving items to the Bin…", bundle: .module)
@@ -198,7 +198,7 @@ enum Words {
     }
 
     // MARK: Confirmations
-    @MainActor static func confirmTitle(_ confirmation: ShellModel.Confirmation?) -> String {
+    @MainActor static func confirmTitle(_ confirmation: DeleteFlow.Confirmation?) -> String {
         switch confirmation?.kind {
         case .deleteView:
             if let name = confirmation?.name, !name.isEmpty {
@@ -237,12 +237,12 @@ enum Words {
     }
 
     /// The question's button, which empties the Bin only where the list shows all of it.
-    static func confirmButton(_ confirmation: ShellModel.Confirmation) -> String {
+    static func confirmButton(_ confirmation: DeleteFlow.Confirmation) -> String {
         confirmation.kind == .emptyBin && confirmation.binHasMore
             ? String(localized: "Delete", bundle: .module) : confirmButton(confirmation.kind)
     }
 
-    static func confirmButton(_ kind: ShellModel.Confirmation.Kind) -> String {
+    static func confirmButton(_ kind: DeleteFlow.Confirmation.Kind) -> String {
         switch kind {
         case .emptyBin: String(localized: "Empty Bin", bundle: .module)
         case .purge: String(localized: "Delete", bundle: .module)
@@ -252,7 +252,7 @@ enum Words {
         }
     }
 
-    static func confirmMessage(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
+    static func confirmMessage(_ confirmation: DeleteFlow.Confirmation, names: TypeNames) -> String {
         switch confirmation.kind {
         case .deleteView: String(localized: "It’s deleted for every app. Its items stay.", bundle: .module)
         case .deleteCollection:
@@ -341,7 +341,7 @@ enum Words {
     }
 
     /// What goes to the Bin with the items named: by type where the server listed every one, else how many.
-    private static func deleteTakes(_ confirmation: ShellModel.Confirmation, names: TypeNames) -> String {
+    private static func deleteTakes(_ confirmation: DeleteFlow.Confirmation, names: TypeNames) -> String {
         guard let preview = confirmation.preview else {
             return confirmation.ids.count == 1
                 ? String(

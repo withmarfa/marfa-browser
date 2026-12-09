@@ -17,9 +17,9 @@ struct DeleteTests {
 
     @Test func aDeleteThatTakesNothingElseGoesAheadAndOffersToUndoIt() async {
         let rig = selected()
-        await rig.model.prepareDelete(["a"])
+        await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.backend.previewed == [["a"]])
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.backend.deleted.map(\.named) == [["a"]])
         #expect(rig.model.notice?.undo?.action == .restore)
         #expect(rig.model.notice?.undo?.ids == ["a"])
@@ -50,9 +50,9 @@ struct DeleteTests {
             .init(id: "c1", type: "core.note"), .init(id: "c2", type: "core.note"), .init(id: "f1", type: "core.file"),
         ]
         await rig.marfa.catalog.read()
-        await rig.model.prepareDelete(["a"])
+        await rig.model.deletes.prepareDelete(["a"])
 
-        let asked = try #require(rig.model.confirmation)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .moveToBin)
         #expect(Words.confirmTitle(asked) == "Move this item to the Bin?")
         #expect(Words.confirmButton(asked.kind) == "Move to Bin")
@@ -63,20 +63,20 @@ struct DeleteTests {
         #expect(message.contains("2 Notes"))
         #expect(message.contains("1 File"))
 
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.deleted.first?.taken.count == 3)
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice?.undo?.action == .restore)
     }
 
     @Test func deleteWhileAnAskedMoveToTheBinRunsDoesNothing() async throws {
         let rig = selected()
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
-        await rig.model.prepareDelete(["a"])
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.prepareDelete(["a"])
+        let asked = try #require(rig.model.deletes.confirmation)
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.applyGate = gate
-        let moving = Task { await rig.model.confirm(asked) }
+        let moving = Task { await rig.model.deletes.confirm(asked) }
         try await reach { !rig.backend.applied.isEmpty }
 
         rig.model.perform(.moveToBin)
@@ -86,21 +86,21 @@ struct DeleteTests {
 
         #expect(rig.backend.previewed == [["a"]])
         #expect(rig.backend.applied.count == 1)
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
     }
 
     @Test func aDeleteTheServerCannotPreviewSaysSoAndAsksFirst() async throws {
         let rig = selected()
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
-        await rig.model.prepareDelete(["a", "b"])
+        await rig.model.deletes.prepareDelete(["a", "b"])
 
-        let asked = try #require(rig.model.confirmation)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .moveToBin)
         #expect(asked.preview == nil)
         #expect(rig.backend.applied.isEmpty)
         #expect(Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("can’t be shown"))
 
-        await rig.model.confirm(asked)
+        await rig.model.deletes.confirm(asked)
         #expect(rig.backend.applied.first?.0 == .moveToBin)
         #expect(rig.backend.applied.first?.1 == ["a", "b"])
         #expect(rig.backend.deleted.isEmpty)
@@ -110,9 +110,9 @@ struct DeleteTests {
         let rig = selected()
         rig.backend.previewError = MarfaError.forbidden(
             code: "type_not_permitted", message: "The key may not delete notes.", server: nil)
-        await rig.model.prepareDelete(["a", "b"])
+        await rig.model.deletes.prepareDelete(["a", "b"])
 
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.backend.applied.isEmpty)
         #expect(rig.backend.deleted.isEmpty)
         let notice = try #require(rig.model.notice)
@@ -124,9 +124,9 @@ struct DeleteTests {
     @Test func anItemThatCanNoLongerBeDeletedIsNamedAndTheRestGo() async throws {
         let rig = selected()
         rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
-        await rig.model.prepareDelete(["a", "b"])
+        await rig.model.deletes.prepareDelete(["a", "b"])
 
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.backend.deleted.map(\.named) == [["a"]])
         #expect(rig.backend.applied.isEmpty)
         let notice = try #require(rig.model.notice)
@@ -139,9 +139,9 @@ struct DeleteTests {
         let rig = selected()
         rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
         rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
-        await rig.model.prepareDelete(["a", "b"])
+        await rig.model.deletes.prepareDelete(["a", "b"])
 
-        let asked = try #require(rig.model.confirmation)
+        let asked = try #require(rig.model.deletes.confirmation)
         let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(message.contains("1 of the items can’t be moved to the Bin. The item is no longer here."))
     }
@@ -150,9 +150,9 @@ struct DeleteTests {
         let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.backend.refusedOnPurgePlan = ["a": "The item is no longer in the Bin."]
-        await rig.model.preparePurge(["a"])
+        await rig.model.deletes.preparePurge(["a"])
         #expect(rig.backend.purgePlanned == [[.init(id: "a", version: 1)]])
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.backend.purged.isEmpty)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text == "The item is no longer in the Bin.")
@@ -162,9 +162,9 @@ struct DeleteTests {
         let rig = Rig(world: [ItemRow.make("a", state: .trashed), ItemRow.make("b", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.backend.refusedOnPurgePlan = ["b": "The item is no longer in the Bin."]
-        await rig.model.preparePurge(["a", "b"])
+        await rig.model.deletes.preparePurge(["a", "b"])
 
-        let asked = try #require(rig.model.confirmation)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.ids == ["a"])
         let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(
@@ -176,9 +176,9 @@ struct DeleteTests {
     @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {
         let rig = selected()
         rig.source.made.first?.connection = .offline(.canceled(message: "test"))
-        await rig.model.prepareDelete(["a"])
+        await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.backend.previewed.isEmpty)
-        #expect(try #require(rig.model.confirmation).preview == nil)
+        #expect(try #require(rig.model.deletes.confirmation).preview == nil)
     }
 
     @Test func aSecondDeleteWhileTheFirstIsReadOrAskedDoesNothing() async throws {
@@ -188,26 +188,26 @@ struct DeleteTests {
         rig.backend.previewGate = gate
         // A question stops the next delete only for a moment, which a busy runner can outlast.
         let clock = Date(timeIntervalSince1970: 1_000)
-        rig.model.now = { clock }
+        rig.model.deletes.now = { clock }
 
         rig.model.perform(.moveToBin)
         rig.model.perform(.moveToBin)
         try await reach { rig.backend.previewed.count == 1 }
         rig.model.perform(.moveToBin)
         open.yield()
-        try await reach { rig.model.confirmation != nil }
+        try await reach { rig.model.deletes.confirmation != nil }
 
         #expect(rig.backend.previewed.count == 1)
-        let asked = try #require(rig.model.confirmation)
+        let asked = try #require(rig.model.deletes.confirmation)
         rig.model.perform(.moveToBin)
-        #expect(rig.model.confirmation?.id == asked.id)
+        #expect(rig.model.deletes.confirmation?.id == asked.id)
         #expect(rig.backend.previewed.count == 1)
     }
 
     @Test func aFailedDeleteSaysWhyAndKeepsTheSelection() async {
         let rig = selected()
         rig.backend.failing = ["a"]
-        await rig.model.prepareDelete(["a"])
+        await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.selection.ids == ["a"])
     }
@@ -219,27 +219,27 @@ struct DeleteTests {
         rig.backend.groupGate = gate
 
         rig.model.requestDelete(ids)
-        try await reach { rig.model.deleteProgress != nil }
-        #expect(rig.model.deleteProgress == .init(stage: .reading, done: 20, total: 50))
+        try await reach { rig.model.deletes.deleteProgress != nil }
+        #expect(rig.model.deletes.deleteProgress == .init(stage: .reading, done: 20, total: 50))
         rig.model.requestDelete(ids)
         open.yield()
-        try await reach { rig.model.confirmation != nil }
+        try await reach { rig.model.deletes.confirmation != nil }
 
         #expect(rig.backend.previewed.count == 1)
-        #expect(rig.model.deleteProgress == nil)
-        let asked = try #require(rig.model.confirmation)
+        #expect(rig.model.deletes.deleteProgress == nil)
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.preview?.othersCount == 0)
         #expect(Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("Nothing else goes"))
         #expect(rig.backend.deleted.isEmpty)
 
         let (deleteGate, openDelete) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = deleteGate
-        let confirming = Task { await rig.model.confirm(asked) }
-        try await reach { rig.model.deleteProgress != nil }
-        #expect(rig.model.deleteProgress == .init(stage: .deleting, done: 20, total: 50))
+        let confirming = Task { await rig.model.deletes.confirm(asked) }
+        try await reach { rig.model.deletes.deleteProgress != nil }
+        #expect(rig.model.deletes.deleteProgress == .init(stage: .deleting, done: 20, total: 50))
         openDelete.yield()
         await confirming.value
-        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.deletes.deleteProgress == nil)
         #expect(rig.model.notice?.undo?.ids.count == 50)
     }
 
@@ -250,49 +250,49 @@ struct DeleteTests {
         rig.backend.groupGate = gate
 
         rig.model.requestDelete(ids)
-        try await reach { rig.model.deleteProgress != nil }
-        rig.model.progressSheetAppeared()
+        try await reach { rig.model.deletes.deleteProgress != nil }
+        rig.model.deletes.progressSheetAppeared()
         open.yield()
-        try await reach { rig.model.deleteProgress == nil }
+        try await reach { rig.model.deletes.deleteProgress == nil }
         try await Task.sleep(for: .milliseconds(30))
 
-        #expect(rig.model.confirmation == nil)
-        rig.model.progressSheetDismissed()
-        let asked = try #require(rig.model.confirmation)
+        #expect(rig.model.deletes.confirmation == nil)
+        rig.model.deletes.progressSheetDismissed()
+        let asked = try #require(rig.model.deletes.confirmation)
         #expect(asked.kind == .moveToBin)
         #expect(asked.preview?.othersCount == 0)
-        rig.model.progressSheetDismissed()
-        #expect(rig.model.confirmation?.id == asked.id)
+        rig.model.deletes.progressSheetDismissed()
+        #expect(rig.model.deletes.confirmation?.id == asked.id)
     }
 
     @Test func aQuestionThatNeverReachedTheScreenDoesNotStopTheNextDelete() async throws {
         let rig = selected()
         rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
         var clock = Date(timeIntervalSince1970: 1_000)
-        rig.model.now = { clock }
+        rig.model.deletes.now = { clock }
 
         rig.model.requestDelete(["a"])
-        try await reach { rig.model.confirmation != nil }
-        let stale = try #require(rig.model.confirmation)
+        try await reach { rig.model.deletes.confirmation != nil }
+        let stale = try #require(rig.model.deletes.confirmation)
 
         rig.model.requestDelete(["a"])
         try await Task.sleep(for: .milliseconds(30))
-        #expect(rig.model.confirmation?.id == stale.id)
+        #expect(rig.model.deletes.confirmation?.id == stale.id)
         #expect(rig.backend.previewed.count == 1)
 
-        clock.addTimeInterval(ShellModel.questionGrace + 1)
+        clock.addTimeInterval(DeleteFlow.questionGrace + 1)
         rig.model.requestDelete(["a"])
         try await reach { rig.backend.previewed.count == 2 }
-        try await reach { rig.model.confirmation?.id != stale.id }
-        #expect(rig.model.confirmation?.kind == .moveToBin)
+        try await reach { rig.model.deletes.confirmation?.id != stale.id }
+        #expect(rig.model.deletes.confirmation?.kind == .moveToBin)
     }
 
     @Test func aQuestionHeldBackForASheetThatNeverShowedStillComesUp() async throws {
         let ids = (0..<50).map { "i\($0)" }
         let rig = selected(ids.map { ItemRow.make($0) })
-        await rig.model.prepareDelete(ids)
-        #expect(rig.model.confirmation != nil)
-        #expect(rig.model.deleteProgress == nil)
+        await rig.model.deletes.prepareDelete(ids)
+        #expect(rig.model.deletes.confirmation != nil)
+        #expect(rig.model.deletes.deleteProgress == nil)
     }
 
     @Test func stoppingWhileWhatGoesIsReadDeletesNothingAndAsksNothing() async throws {
@@ -302,13 +302,13 @@ struct DeleteTests {
         rig.backend.groupGate = gate
 
         rig.model.requestDelete(ids)
-        try await reach { rig.model.deleteProgress != nil }
-        rig.model.cancelDelete()
+        try await reach { rig.model.deletes.deleteProgress != nil }
+        rig.model.deletes.cancelDelete()
         open.yield()
-        try await reach { rig.model.deleteProgress == nil }
+        try await reach { rig.model.deletes.deleteProgress == nil }
 
-        #expect(rig.model.deleteProgress == nil)
-        #expect(rig.model.confirmation == nil)
+        #expect(rig.model.deletes.deleteProgress == nil)
+        #expect(rig.model.deletes.confirmation == nil)
         #expect(rig.model.notice == nil)
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
@@ -317,29 +317,29 @@ struct DeleteTests {
     @Test func stoppingADeleteKeepsWhatItDidNotReachAndSaysSo() async throws {
         let ids = (0..<50).map { "i\($0)" }
         let rig = selected(ids.map { ItemRow.make($0) })
-        await rig.model.prepareDelete(ids)
-        let asked = try #require(rig.model.confirmation)
+        await rig.model.deletes.prepareDelete(ids)
+        let asked = try #require(rig.model.deletes.confirmation)
 
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
-        let confirming = Task { await rig.model.confirm(asked) }
-        try await reach { rig.model.deleteProgress != nil }
-        rig.model.cancelDelete()
+        let confirming = Task { await rig.model.deletes.confirm(asked) }
+        try await reach { rig.model.deletes.deleteProgress != nil }
+        rig.model.deletes.cancelDelete()
         open.yield()
         await confirming.value
 
-        #expect(rig.model.deleteProgress == nil)
+        #expect(rig.model.deletes.deleteProgress == nil)
         #expect(rig.model.notice?.kind == .problem)
         #expect(rig.model.notice?.text.contains("30 of 50") == true)
     }
 
     @Test func aPreviewTheServerCutShortSaysHowManyGoWithoutNamingThem() {
         let cut = DeletePreview(named: ["a"], taken: [], takenIsWhole: false, othersCount: 250)
-        let asked = ShellModel.Confirmation(kind: .moveToBin, ids: ["a"], preview: cut)
+        let asked = DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a"], preview: cut)
         #expect(Words.confirmMessage(asked, names: TypeNames()).contains("250 other items"))
 
         let most = DeletePreview(named: ["a", "b"], takenIsWhole: false, othersCount: 40, countIsExact: false)
-        let askedMost = ShellModel.Confirmation(kind: .moveToBin, ids: ["a", "b"], preview: most)
+        let askedMost = DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a", "b"], preview: most)
         #expect(Words.confirmMessage(askedMost, names: TypeNames()).contains("Up to 40 other items"))
     }
 }

@@ -235,7 +235,7 @@ struct ListHeader: View {
             PageTitle(Text(DesignWords.bin), count: count, detail: binRule) {
                 if listing.count > 0 {
                     CommandButton(command: .emptyBin, .plain, isSmall: true, minimumWidth: 0) {
-                        model.requestEmptyBin()
+                        model.deletes.requestEmptyBin()
                     }
                     .disabled(!model.isEnabled(.emptyBin))
                 }
@@ -261,7 +261,7 @@ struct ListHeader: View {
                     CommandItem(.copyLink) {
                         if let link = model.shareLink(of: id) { Pasteboard.copy(link.absoluteString) }
                     }
-                    CommandItem(.moveToBin) { model.requestMoveToBin([id]) }
+                    CommandItem(.moveToBin) { model.deletes.requestMoveToBin([id]) }
                 })
         default:
             PageTitle(Text(verbatim: WindowTitle.text(for: model)), count: count) {

@@ -1,0 +1,72 @@
+import BrowserCore
+import Foundation
+
+/// The window's model as its ``DeleteFlow`` reaches it, held weakly so the flow, which the model owns, keeps no cycle.
+@MainActor
+final class ModelReference {
+    weak var model: ShellModel?
+}
+
+extension ShellModel {
+    /// Starts a delete: for good from the Bin, which always asks first, and to the Bin from anywhere else.
+    ///
+    /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
+    func requestDelete(_ ids: [String]) {
+        deletes.requestDelete(ids, permanently: windowItem == nil && place == .bin)
+    }
+
+    /// Asks before the view the page shows is deleted for every app.
+    func requestDeleteView() {
+        guard let id = viewID else { return }
+        let name = marfa.catalog.savedViews.first { $0.id == id }?.title ?? ""
+        deletes.requestDeleteView(id, named: name)
+    }
+
+    /// Starts Delete Collection for the collection the page shows.
+    func requestDeleteCollection() {
+        guard let id = collectionID else { return }
+        deletes.requestDeleteCollection(id, named: collectionName)
+    }
+
+    /// What the window of `reference` gives its deletes.
+    static func deleteWindow(_ reference: ModelReference) -> DeleteFlow.Window {
+        DeleteFlow.Window(
+            owner: { reference.model },
+            binListing: { reference.model?.binListing },
+            openItem: {
+                guard let model = reference.model else { return nil }
+                return model.windowItem?.watcher ?? model.watcher
+            },
+            canAskServer: { reference.model?.marfa.link.canAskServer ?? false },
+            unsavedBeforeBinning: { ids in await reference.model?.unsavedBeforeBinning(ids) },
+            report: { result, action, ids in reference.model?.report(result, of: action, on: ids) },
+            purged: { deleted in
+                guard let model = reference.model else { return false }
+                model.selection.remove(deleted)
+                model.closeOpenItem(ifAmong: deleted)
+                guard let windowItem = model.windowItem, deleted.contains(windowItem.id) else { return false }
+                windowItem.close()
+                return true
+            },
+            emptiedBin: { deleted in
+                guard let model = reference.model else { return }
+                model.selection.clear()
+                model.closeOpenItem(ifAmong: deleted)
+            },
+            tell: { notice in
+                switch notice.kind {
+                case .info: reference.model?.showNotice(notice.text, undo: notice.undo, opens: notice.opens)
+                case .problem: reference.model?.showProblem(notice.text)
+                }
+            },
+            viewDeleted: { id in
+                guard let model = reference.model else { return }
+                await model.marfa.catalog.read(.views)
+                if model.viewID == id { model.go(to: .home) }
+            },
+            collectionGone: { id in
+                guard let model = reference.model, model.collectionID == id else { return }
+                model.go(to: .home)
+            })
+    }
+}
