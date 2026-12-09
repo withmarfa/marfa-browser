@@ -25,7 +25,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
 | `Packages/AppSettings/` | The settings window. |
-| `Packages/OwnerPages/` | The pages for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. |
+| `Packages/OwnerPages/` | The models for looking after the owner's Marfa: types, sign-ins, apps and keys, plugins, health and folders. They have no views until the views are built, so only This Mac is a page of Your Marfa today and nothing in the app leads to another. |
 | `Packages/Setup/` | The setup window: signing in, setting up a Marfa on this Mac and claiming one elsewhere (`SetupFlow`, `SetupView`); This Mac, the page of Your Marfa that looks after Marfa and the connector host on this Mac (`ThisMacPage`, adding `YourMarfaSection.thisMac`); and `LocalPrograms`, the app-wide holder of those programs and of every install, update, stop and removal under way on them, over marfa-swift's `MarfaInstall`. `AppRoot` gives it the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`, `ThisMacContext`). |
 | `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
@@ -46,7 +46,7 @@ a dependency between two feature packages. When a package needs something from a
 - `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin or a section of
   Your Marfa. Search is not a place: the palette finds items and commands over the page. A package adds a section of
   Your Marfa with a static `YourMarfaSection` of its own, and `AppRoot` lists it in `PaneProviders.yourMarfaPlaces`
-  (`YourMarfaPlace`), so the palette finds it by name.
+  (`YourMarfaPlace`), so the palette finds it by name. The Marfa mark and the palette lead only to those listed pages.
 - `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin, which it reads from the server.

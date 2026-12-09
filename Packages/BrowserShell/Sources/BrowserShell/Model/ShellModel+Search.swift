@@ -150,7 +150,7 @@ extension ShellModel {
         }
         let go =
             PaletteCommands.go.compactMap(catalogued).map(PaletteEntry.command)
-            + [.place(.yourMarfa(.overview), title: DesignWords.yourMarfa.string)]
+            + yourMarfaEntries
         let add = PaletteCommands.add.compactMap(catalogued).map(PaletteEntry.command)
         shown.formUnion((PaletteCommands.go + PaletteCommands.add).map(\.id))
         let rest = listedCommands.filter { !shown.contains($0.id) && isEnabled($0) }.map(PaletteEntry.command)
@@ -186,10 +186,24 @@ extension ShellModel {
         services.commands.command(id: command.id)
     }
 
-    /// The places the commands mode finds by name when words are typed: Your Marfa, each type, view and tag.
+    /// The pages of Your Marfa that have been built, each by its own title.
+    private var yourMarfaEntries: [PaletteEntry] {
+        services.panes.yourMarfaPlaces.map { .place(.yourMarfa($0.section), title: $0.title) }
+    }
+
+    /// Where the Marfa mark leads: the first page of Your Marfa that has been built, or `nil` while there is none.
+    var yourMarfaHome: Place? {
+        services.panes.yourMarfaPlaces.first.map { .yourMarfa($0.section) }
+    }
+
+    /// Goes to the first page of Your Marfa that has been built, if there is one.
+    func goToYourMarfa() {
+        if let home = yourMarfaHome { go(to: home) }
+    }
+
+    /// The places the commands mode finds by name when words are typed: each page of Your Marfa, type, view and tag.
     private var placeEntries: [PaletteEntry] {
-        [PaletteEntry.place(.yourMarfa(.overview), title: DesignWords.yourMarfa.string)]
-            + services.panes.yourMarfaPlaces.map { .place(.yourMarfa($0.section), title: $0.title) }
+        yourMarfaEntries
             + types.map { .place(.type($0.id), title: $0.plural) }
             + savedViews.map { .place(.view($0.id), title: $0.title) }
             + tags.map { .place(.tag($0.name), title: $0.name) }

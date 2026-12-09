@@ -3,26 +3,39 @@ import SwiftUI
 
 /// A main window whose Marfa is not open: the bar with every control dimmed, and one page on the desk.
 ///
-/// The window's title is the Marfa's address, so the Window menu and Mission Control name what it is opening.
+/// The window's title is the Marfa's address, so the Window menu and Mission Control name what it is opening. While
+/// the setup window is up, the page says nothing until this window comes to the front, so it never covers the setup
+/// window with an empty page.
 public struct UnopenedWindow<Content: View>: View {
     private let title: String
+    private let setupShown: Bool
     private let content: Content
+    @Environment(\.appearsActive) private var appearsActive
 
     /// Creates the window.
     ///
     /// - Parameters:
     ///   - title: The Marfa's address, or the app's name before there is one.
+    ///   - setupShown: Whether the setup window is open, and says what to do while it is in front.
     ///   - content: What the page says, such as an ``UnopenedMessage``.
-    public init(title: String, @ViewBuilder content: () -> Content) {
+    public init(title: String, setupShown: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.setupShown = setupShown
         self.content = content()
+    }
+
+    /// Whether the page speaks: always, except while the setup window is open and this window is not in front of it.
+    static func showsMessage(setupShown: Bool, isActive: Bool) -> Bool {
+        !setupShown || isActive
     }
 
     public var body: some View {
         Desk {
             StandardBar(model: nil)
         } content: {
-            PageSheet { content }
+            PageSheet {
+                if Self.showsMessage(setupShown: setupShown, isActive: appearsActive) { content }
+            }
         }
         .windowChrome(model: nil, title: title)
         .frame(minWidth: ShellWindow.minimumSize.width, minHeight: ShellWindow.minimumSize.height)

@@ -276,6 +276,17 @@
         }
       }
     },
+    "allow.sayOwned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Marfa already has an owner. Sign in on the page at %@. This window continues when you do."
+          }
+        }
+      }
+    },
     "allow.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1096,18 +1107,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn on backups"
-          }
-        }
-      }
-    },
-    "ready.backupsDetail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No backups are kept yet."
+            "value" : "Set up backups with the marfa command line."
           }
         }
       }

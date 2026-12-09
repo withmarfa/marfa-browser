@@ -30,6 +30,10 @@ import Testing
             ("S5-Sign-In", { flow, _ in flow.show(.signIn) }),
             ("S6-Sign-In-Typed", { flow, _ in flow.show(.signIn, address: "mira.marfa.so") }),
             ("S6b-Checking", { flow, _ in flow.show(.signIn, address: "mira.marfa.so", isChecking: true) }),
+            (
+                "S7-Claim-Already-Owned",
+                { flow, _ in flow.show(.allow, visitedHost: "mira.marfa.so", foundOwner: true) }
+            ),
             ("S7-Sign-In-Waiting", { flow, _ in flow.show(.allow, visitedHost: "mira.marfa.so") }),
             (
                 "S7b-Opening-Page-Again",

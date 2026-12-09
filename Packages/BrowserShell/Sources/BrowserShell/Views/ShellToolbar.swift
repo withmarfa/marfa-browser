@@ -42,7 +42,8 @@ struct StandardBar: View {
                 .labelStyle(.titleAndIcon)
                 .menuIndicator(.hidden)
                 .fixedSize()
-            MarfaMarkButton(isCurrent: model?.isInYourMarfa ?? false) { model?.go(to: .yourMarfa(.overview)) }
+            MarfaMarkButton(isCurrent: model?.isInYourMarfa ?? false) { model?.goToYourMarfa() }
+                .disabled(model?.yourMarfaHome == nil)
         }
         .disabled(model == nil)
     }
@@ -97,7 +98,7 @@ struct NativeToolbar: ToolbarContent {
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
             Button {
-                model?.go(to: .yourMarfa(.overview))
+                model?.goToYourMarfa()
             } label: {
                 Label {
                     Text(DesignWords.yourMarfa)
@@ -106,7 +107,7 @@ struct NativeToolbar: ToolbarContent {
                 }
             }
             .help(Text(DesignWords.yourMarfa))
-            .disabled(model == nil)
+            .disabled(model?.yourMarfaHome == nil)
         }
     }
 }

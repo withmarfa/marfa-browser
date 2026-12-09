@@ -579,20 +579,18 @@ struct ListSelectionBar: View {
 struct EmptyMarfaView: View {
     let model: ShellModel
 
+    /// The ways to add items that work today.
+    static func ways(for model: ShellModel) -> [ArrivalWay] {
+        [
+            ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
+                model.chooseFilesToAdd()
+            }
+        ]
+    }
+
     var body: some View {
         EmptyMarfa(
             Text(DesignWords.emptyMarfaTitle), detail: Text(DesignWords.emptyMarfaDetail),
-            ways: [
-                ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
-                    model.chooseFilesToAdd()
-                },
-                ArrivalWay(.emptyMarfaPlugin, symbol: .plugin, detail: Text(verbatim: Words.wayPlugin)) {
-                    model.go(to: .yourMarfa(.plugins))
-                },
-                ArrivalWay(.emptyMarfaAgent, symbol: .gallery, detail: Text(verbatim: Words.wayAgent)) {
-                    model.go(to: .yourMarfa(.appsAndKeys))
-                },
-            ]
-        )
+            ways: Self.ways(for: model))
     }
 }
