@@ -67,6 +67,7 @@ extension ShellModel {
     func takeHandedRequests() {
         if let mode = navigation.takePaletteRequest() { openPalette(mode) }
         if let problem = navigation.takeProblemRequest() { showProblem(problem) }
+        if let command = navigation.takeCommandRequest() { perform(command) }
     }
 
     /// One listing of every recently opened item, which the palette orders by when each was opened, or `nil` where the

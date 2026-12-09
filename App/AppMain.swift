@@ -46,7 +46,8 @@ struct AppMain: App {
             Group {
                 if let value, let shell = root.shell {
                     ItemWindowView(
-                        value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside
+                        value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside,
+                        bringBrowserForward: { [windows = root.browserWindows] in ShownWindow.bringForward(windows) }
                     )
                     .appearance(of: root.preferences)
                 } else {

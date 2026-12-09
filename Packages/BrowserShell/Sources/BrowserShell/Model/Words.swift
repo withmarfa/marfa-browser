@@ -219,9 +219,13 @@ enum Words {
                     localized: "Delete the \(confirmation?.ids.count ?? 0) items shown permanently?", bundle: .module)
             }
         case .purge:
-            (confirmation?.ids.count ?? 1) == 1
-                ? String(localized: "Delete this item permanently?", bundle: .module)
-                : String(localized: "Delete \(confirmation?.ids.count ?? 0) items permanently?", bundle: .module)
+            if (confirmation?.ids.count ?? 1) != 1 {
+                String(localized: "Delete \(confirmation?.ids.count ?? 0) items permanently?", bundle: .module)
+            } else if let name = confirmation?.name, !name.isEmpty {
+                String(localized: "Delete “\(name)” permanently?", bundle: .module)
+            } else {
+                String(localized: "Delete this item permanently?", bundle: .module)
+            }
         case .moveToBin, nil:
             (confirmation?.ids.count ?? 1) == 1
                 ? String(localized: "Move this item to the Bin?", bundle: .module)

@@ -34,6 +34,9 @@ public final class NavigationHub {
     /// The latest problem to tell the person in a browser window, such as one met in the panel over another app, until a
     /// window takes it with ``takeProblemRequest()``.
     public private(set) var problemRequest: String?
+    /// The latest command a window of one item asks a browser window to run, until a window takes it with
+    /// ``takeCommandRequest()``.
+    public private(set) var commandRequest: BrowserCommand?
 
     private struct Stop: Hashable {
         var place: Place
@@ -113,6 +116,17 @@ public final class NavigationHub {
     public func takePaletteRequest() -> PaletteMode? {
         defer { paletteRequest = nil }
         return paletteRequest
+    }
+
+    /// Asks a browser window to run `command`, as New Item does from a window that has no page for it.
+    public func askToRun(_ command: BrowserCommand) {
+        commandRequest = command
+    }
+
+    /// The pending command, which is then cleared.
+    public func takeCommandRequest() -> BrowserCommand? {
+        defer { commandRequest = nil }
+        return commandRequest
     }
 
     /// Asks a browser window to tell the person of a problem, in words to show.

@@ -48,11 +48,13 @@ extension ShellModel {
     }
 
     /// The actions for the open item `id`, whatever the list has selected.
+    ///
+    /// An item's own window has neither a way to open the item in a window nor to open another item.
     func itemActions(for id: String) -> ItemPageActions {
         // An item in the Bin stays in this window, which knows the Bin's row of an item the copy does not hold.
         let openInWindow: (@MainActor @Sendable () -> Void)? =
             place == .bin ? nil : { @MainActor [self] in open(id, as: .ownWindow) }
-        return ItemPageActions(
+        var actions = ItemPageActions(
             close: { [self] in closeItem() },
             restore: { [self] in Task { await apply(.restore, to: [id]) } },
             setTier: { [self] tier in Task { await apply(.setTier(tier), to: [id]) } },
@@ -70,5 +72,10 @@ extension ShellModel {
             openInWindow: openInWindow,
             moveToBin: { [self] in requestMoveToBin([id]) }
         )
+        if windowItem != nil {
+            actions.openInWindow = nil
+            actions.openItem = nil
+        }
+        return actions
     }
 }

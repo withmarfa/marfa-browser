@@ -10,6 +10,8 @@ struct ItemPageContext {
     let files: any ItemFileAccess
     /// Reads what the page shows beyond the item's row.
     let reader: any ItemReading
+    /// Names the fields an item's title and text are held in, for the text of an item opened in the Bin.
+    let forms: any ItemMaking
     let types: TypeNames
     let actions: ItemPageActions
     /// What changes the item's properties and tags.
@@ -23,8 +25,9 @@ struct ItemPageContext {
 /// The open item: its bar, its page and its panel.
 ///
 /// The page is the editor from the pane provider for a note or any type with no page of its own, and a viewer for a
-/// picture, PDF, web page, recording or video. An item deleted elsewhere is a state the page says, not a fault: the
-/// editor is taken away so nothing is saved into an item that is no longer there.
+/// picture, PDF, web page, recording or video. An item opened in the Bin has its title and text to read, with no
+/// editor. An item deleted elsewhere is a state the page says, not a fault: the editor is taken away so nothing is
+/// saved into an item that is no longer there.
 struct ItemPageView: View {
     let watcher: ItemWatcher
     let context: ItemPageContext
@@ -183,6 +186,10 @@ struct ItemPageView: View {
                         context.panes.editor(itemID, heading(for: row).lines(titleCaret: context.titleCaret))
                             .id(itemID)
                             .onAppear { editorOpenFor = itemID }
+                    } else if inBin {
+                        BinnedItemText(
+                            row: row, line: heading(for: row).lineText(), reader: context.reader,
+                            forms: context.forms)
                     }
                 }
             }

@@ -54,6 +54,12 @@ extension ShellModel {
         return offers
     }
 
+    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
+    func dropQuickAdd() {
+        quickAddFadesOut = false
+        quickAdd = nil
+    }
+
     /// Quick Add goes: with a fade on Esc, and at once after Add, as the person moves on.
     func closeQuickAdd(fading: Bool) {
         quickAddFadesOut = fading

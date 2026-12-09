@@ -130,6 +130,10 @@ public final class ShellModel {
     /// Where a model with no window of its own, such as the panel over another app, sends what a window would do and
     /// show; `nil` for a browser window's own model.
     @ObservationIgnored var elsewhere: ShellElsewhere?
+    /// The item the window of this model is for, when the window is an item's own; `nil` for a browser window.
+    ///
+    /// The item commands then act on it, whatever the browser shows.
+    var windowItem: WindowItem?
 
     // Panels and prompts.
     var infoPanelShown = false
@@ -570,8 +574,9 @@ public final class ShellModel {
     /// The items an action applies to: the selection, or the open item when nothing is selected.
     ///
     /// While a new item's page shows, only what is on screen: the selection in the list beside the page, and never the
-    /// open item, which the page stands over.
+    /// open item, which the page stands over. An item's own window acts on its item alone.
     var targets: [String] {
+        if let windowItem { return [windowItem.id] }
         if newItem != nil { return newItemFillsPage ? [] : orderedSelection }
         if !selection.isEmpty { return orderedSelection }
         return navigation.openItemID.map { [$0] } ?? []
@@ -627,6 +632,10 @@ public final class ShellModel {
 
     /// Closes the open item, or a new item's page, which is all Close does while one shows.
     func closeItem() {
+        if let windowItem {
+            windowItem.close()
+            return
+        }
         if newItem != nil {
             leaveNewItem(then: {})
             return
@@ -696,6 +705,9 @@ public final class ShellModel {
         report(await backend.apply(action, to: ids), of: action, on: ids)
     }
 
+    /// Says what became of `action` on `ids`: why it failed, or that it is done.
+    ///
+    /// Both kinds of window word it here. An item's own window closes once its item is in the Bin.
     func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
         let failed = Set(result.failures.map(\.id))
         let done = ids.filter { !failed.contains($0) }
@@ -704,6 +716,7 @@ public final class ShellModel {
             selection.remove(done)
         default: break
         }
+        if action == .moveToBin, let windowItem, done.contains(windowItem.id) { windowItem.close() }
         if let first = result.failures.first {
             showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
         } else {
@@ -731,7 +744,7 @@ public final class ShellModel {
     ///
     /// A request made while another is being read, asked about or made does nothing, so a key held down deletes once.
     func requestDelete(_ ids: [String]) {
-        startDelete(ids, permanently: place == .bin)
+        startDelete(ids, permanently: windowItem == nil && place == .bin)
     }
 
     /// Starts a move to the Bin, wherever the window is: for Move to Bin on an item chosen outside the Bin's list, such
@@ -868,7 +881,8 @@ public final class ShellModel {
             reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
             return
         }
-        ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan))
+        let name = plan.items.count == 1 ? plan.items.first.flatMap { binRow(of: $0.id) }.map(RowText.name) : nil
+        ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan, name: name ?? ""))
     }
 
     /// Each of `ids` that the Bin's list shows, at the version it shows, in the order of `ids`.
@@ -904,12 +918,22 @@ public final class ShellModel {
 
     private func reportPurge(_ result: BatchResult, on ids: [String]) {
         let failed = Set(result.failures.map(\.id))
-        selection.remove(ids.filter { !failed.contains($0) })
+        let deleted = ids.filter { !failed.contains($0) }
+        selection.remove(deleted)
+        closeOpenItem(ifAmong: deleted)
         if let first = result.failures.first {
             showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
         } else {
             showNotice(Words.purged(count: ids.count))
         }
+    }
+
+    /// Closes the open item when it is among `ids`, which this window deleted for good, so its page never says the
+    /// item was deleted somewhere else.
+    private func closeOpenItem(ifAmong ids: [String]) {
+        guard windowItem == nil, let open = navigation.openItemID, ids.contains(open) else { return }
+        navigation.show(item: nil)
+        sync()
     }
 
     /// Whether a failure means the Marfa could not be reached, rather than that it refused.
@@ -977,6 +1001,8 @@ public final class ShellModel {
             defer { isDeleting = false }
             let result = await backend.purge(plan)
             selection.clear()
+            let failed = Set(result.failures.map(\.id))
+            closeOpenItem(ifAmong: plan.items.map(\.id).filter { !failed.contains($0) })
             await refreshBin()
             if let first = result.failures.first {
                 showProblem(Words.failure(first.reason, count: result.failures.count, of: plan.items.count))

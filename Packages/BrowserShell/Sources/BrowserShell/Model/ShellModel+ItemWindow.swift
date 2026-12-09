@@ -1,0 +1,48 @@
+import BrowserCore
+import Marfa
+
+/// The item an item's own window is for, and what the window can do beyond its model.
+struct WindowItem {
+    let id: String
+    /// Follows the item, so a command reads where it stands.
+    let watcher: ItemWatcher
+    /// Closes the window.
+    var close: @MainActor () -> Void = {}
+    /// Brings a browser window forward, opening one when there is none.
+    var bringBrowserForward: @MainActor () -> Void = {}
+}
+
+extension ShellModel {
+    /// The commands an item's own window hands to a browser window, which has the page, the lists and the places.
+    private static let handedToBrowser: Set<BrowserCommand> = [
+        .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress, .searchItems, .searchCommands, .goHome,
+        .goAllItems, .goLibrary, .goFeed, .goBin,
+    ]
+
+    /// Whether `command` can run in the item's own window, where the item commands act on the item it shows.
+    func isEnabled(_ command: BrowserCommand, inWindowOf item: WindowItem) -> Bool {
+        if Self.handedToBrowser.contains(command) { return true }
+        guard let row = item.watcher.row else { return command == .closeItem }
+        let inBin = row.state == .trashed
+        switch command {
+        case .copyLink, .toggleInfo, .closeItem: return true
+        case .keepInLibrary: return !inBin && row.tier != .library
+        case .moveToFeed: return !inBin && row.tier != .feed
+        case .archive: return row.state == .active
+        case .unarchive: return row.state == .archived
+        case .addTag, .changeType, .moveToBin: return !inBin
+        case .restore: return inBin
+        default: return false
+        }
+    }
+
+    /// Hands `command` to a browser window and brings it forward, if the item's own window cannot run it.
+    ///
+    /// - Returns: Whether it was handed over.
+    func handOverFromItemWindow(_ command: BrowserCommand) -> Bool {
+        guard let windowItem, Self.handedToBrowser.contains(command) else { return false }
+        navigation.askToRun(command)
+        windowItem.bringBrowserForward()
+        return true
+    }
+}

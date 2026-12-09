@@ -1,0 +1,256 @@
+import BrowserCore
+import BrowserDesign
+import Foundation
+import Marfa
+import Testing
+
+import enum Marfa.ItemState
+
+@testable import BrowserShell
+
+/// An item's own window: its commands act on its item, say how an action went, and hand the rest to a browser window.
+@MainActor
+struct ItemWindowTests {
+    /// What the window did that a test reads.
+    @MainActor
+    final class Calls {
+        var closed = 0
+        var forwarded = 0
+    }
+
+    /// The model of the window of item `a`, in a Marfa that holds `world`.
+    private func window(_ world: [ItemRow] = [.make("a")]) -> (rig: Rig, calls: Calls) {
+        let rig = Rig(world: world, place: .allItems)
+        let calls = Calls()
+        let watcher = ItemWatcher(itemID: "a", source: rig.source)
+        rig.model.windowItem = WindowItem(
+            id: "a", watcher: watcher, close: { calls.closed += 1 }, bringBrowserForward: { calls.forwarded += 1 })
+        return (rig, calls)
+    }
+
+    private func enabled(_ commands: [BrowserCommand], in rig: Rig) -> [String] {
+        commands.filter { rig.model.isEnabled($0) }.map(\.id)
+    }
+
+    // MARK: Which commands run
+
+    @Test func theAppWideAndItemCommandsRunInTheWindowOfAnActiveLibraryItem() {
+        let (rig, _) = window()
+        let runs: [BrowserCommand] = [
+            .newItem, .quickAdd, .addFiles, .searchItems, .searchCommands, .goHome, .goAllItems, .goLibrary,
+            .goFeed, .goBin, .copyLink, .moveToFeed, .addTag, .changeType, .archive, .moveToBin, .toggleInfo,
+            .closeItem,
+        ]
+        #expect(enabled(runs, in: rig) == runs.map(\.id))
+    }
+
+    @Test func theCommandsThatMakeNoSenseInTheWindowStayDimmed() {
+        let (rig, _) = window()
+        let dimmed: [BrowserCommand] = [
+            .back, .forward, .openItem, .openInNewWindow, .quickLook, .keepInLibrary, .unarchive, .restore,
+            .emptyBin, .selectAllItems, .showAsList, .showAsGallery, .toggleArchived, .saveAsView, .deleteView,
+            .renameCollection, .deleteCollection,
+        ]
+        #expect(enabled(dimmed, in: rig).isEmpty)
+    }
+
+    @Test func theItemCommandsFollowWhereTheItemStands() {
+        let feed = ItemRow.make("a", tier: .feed)
+        let (inFeed, _) = window([feed])
+        #expect(enabled([.keepInLibrary, .moveToFeed], in: inFeed) == [BrowserCommand.keepInLibrary.id])
+
+        let (archived, _) = window([.make("a", state: .archived)])
+        #expect(enabled([.archive, .unarchive], in: archived) == [BrowserCommand.unarchive.id])
+
+        let (binned, _) = window([.make("a", state: .trashed)])
+        #expect(
+            enabled([.restore, .moveToBin, .archive, .addTag, .changeType], in: binned) == [BrowserCommand.restore.id])
+        #expect(enabled([.copyLink, .newItem, .goBin], in: binned).count == 3)
+    }
+
+    @Test func aWindowWhoseItemIsGoneCanOnlyBeClosedAndHandOverTheAppWideCommands() {
+        let (rig, _) = window([])
+        #expect(enabled([.copyLink, .archive, .moveToBin, .addTag], in: rig).isEmpty)
+        #expect(enabled([.closeItem, .newItem, .searchItems], in: rig).count == 3)
+    }
+
+    @Test func theMenuOfTheBrowserIsNotChangedByTheWindowItem() {
+        let rig = Rig(world: [.make("a")], place: .allItems)
+        rig.model.sync()
+        #expect(!rig.model.isEnabled(.archive), "Nothing is chosen.")
+        #expect(rig.model.isEnabled(.newItem))
+    }
+
+    @Test func moveToBinSaysMoveToBinInTheWindowWhateverTheBrowserShows() {
+        let (rig, _) = window()
+        rig.hub.go(to: .bin)
+        #expect(rig.model.title(of: .moveToBin) == BrowserCommand.moveToBin.title)
+    }
+
+    // MARK: The commands act on the item
+
+    @Test(arguments: [
+        (BrowserCommand.moveToFeed, ItemAction.setTier(.feed)), (.archive, .archive),
+    ])
+    func anItemCommandActsOnTheWindowsItemAlone(command: BrowserCommand, action: ItemAction) async throws {
+        let (rig, _) = window([.make("a"), .make("b")])
+        rig.hub.show(item: "b")
+        rig.model.perform(command)
+        try await reach { !rig.backend.applied.isEmpty }
+        #expect(rig.backend.applied.first?.0 == action)
+        #expect(rig.backend.applied.first?.1 == ["a"])
+    }
+
+    @Test func restoreActsOnABinnedItem() async throws {
+        let (rig, _) = window([.make("a", state: .trashed)])
+        rig.model.perform(.restore)
+        try await reach { !rig.backend.applied.isEmpty }
+        #expect(rig.backend.applied.first?.0 == .restore)
+        #expect(rig.backend.applied.first?.1 == ["a"])
+    }
+
+    @Test func addTagOpensThePanelsTagPickerForTheItem() {
+        let (rig, _) = window()
+        rig.model.perform(.addTag)
+        #expect(rig.model.infoPanelShown)
+        #expect(rig.model.panelTagPickerShown)
+        #expect(rig.model.tagSheet == nil)
+    }
+
+    @Test func changeTypeOpensItsSheetForTheItem() {
+        let (rig, _) = window()
+        rig.model.perform(.changeType)
+        #expect(rig.model.changeTypeTarget?.itemID == "a")
+    }
+
+    @Test func showPropertiesTogglesTheWindowsPanel() {
+        let (rig, _) = window()
+        rig.model.perform(.toggleInfo)
+        #expect(rig.model.infoPanelShown)
+        rig.model.perform(.toggleInfo)
+        #expect(!rig.model.infoPanelShown)
+    }
+
+    @Test func closeClosesTheWindow() {
+        let (rig, calls) = window()
+        rig.model.perform(.closeItem)
+        #expect(calls.closed == 1)
+        #expect(rig.hub.openItemID == nil)
+    }
+
+    // MARK: Move to Bin
+
+    @Test func moveToBinMovesTheItemAndClosesTheWindowOnceItIsInTheBin() async throws {
+        let (rig, calls) = window()
+        rig.model.perform(.moveToBin)
+        try await reach { calls.closed == 1 }
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+        #expect(rig.backend.purgePlanned.isEmpty, "A window's item is never deleted for good from here.")
+    }
+
+    @Test func aRefusedMoveToBinLeavesTheWindowOpenAndSaysWhy() async throws {
+        let (rig, calls) = window()
+        rig.backend.failing = ["a"]
+        rig.model.perform(.moveToBin)
+        try await reach { rig.model.notice != nil }
+        #expect(calls.closed == 0)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text == "No.")
+    }
+
+    @Test func theMoveToBinTheWindowsPageOffersAsksTheSameWay() async throws {
+        let (rig, calls) = window()
+        let moveToBin = try #require(rig.model.itemActions(for: "a").moveToBin)
+        moveToBin()
+        try await reach { calls.closed == 1 }
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+    }
+
+    // MARK: Saying how an action went
+
+    @Test(arguments: [ItemAction.restore, .setTier(.feed), .setTier(.library), .archive, .unarchive])
+    func aRefusedActionIsSaidInTheMainWindowsWords(action: ItemAction) async throws {
+        let (rig, _) = window()
+        rig.backend.failing = ["a"]
+        let actions = rig.model.itemActions(for: "a")
+        switch action {
+        case .restore: actions.restore()
+        case .setTier(let tier): actions.setTier(tier)
+        case .archive: actions.setArchived(true)
+        default: actions.setArchived(false)
+        }
+        try await reach { rig.model.notice != nil }
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 1))
+    }
+
+    @Test func anActionThatWorkedIsSaid() async throws {
+        let (rig, _) = window()
+        rig.model.itemActions(for: "a").setTier(.feed)
+        try await reach { rig.model.notice != nil }
+        #expect(rig.model.notice?.kind == .info)
+        #expect(rig.model.notice?.text == Words.done(.setTier(.feed), count: 1))
+        #expect(Words.done(.setTier(.feed), count: 1) == "Moved to the Feed.")
+    }
+
+    @Test func aFavouriteThatWasRefusedIsSaidAsWell() async {
+        let (rig, _) = window()
+        rig.backend.failing = ["a"]
+        let changed = await rig.model.itemActions(for: "a").setFavourite(true)
+        #expect(!changed)
+        #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 1))
+    }
+
+    @Test func theWindowsPageHasNoWayToOpenItselfOrAnotherItemInAWindow() {
+        let (rig, _) = window()
+        let actions = rig.model.itemActions(for: "a")
+        #expect(actions.openInWindow == nil)
+        #expect(actions.openItem == nil)
+    }
+
+    // MARK: Handing over
+
+    @Test(arguments: [
+        BrowserCommand.newItem, .quickAdd, .addFiles, .searchItems, .searchCommands, .goHome, .goAllItems,
+        .goLibrary, .goFeed, .goBin,
+    ])
+    func anAppWideCommandBringsABrowserWindowForwardAndWaitsThereForIt(command: BrowserCommand) {
+        let (rig, calls) = window()
+        rig.model.perform(command)
+        #expect(calls.forwarded == 1)
+        #expect(rig.hub.commandRequest == command)
+        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.newItem == nil)
+        #expect(!rig.model.palette.isShown)
+    }
+
+    /// A browser window of the same Marfa, which shares the window's navigation hub.
+    private func browser(of rig: Rig) -> ShellModel {
+        ShellModel(services: rig.model.services, backend: rig.backend, defaults: rig.defaults)
+    }
+
+    @Test func aBrowserWindowRunsWhatTheWindowHandedToIt() {
+        let (rig, _) = window()
+        rig.model.perform(.newItem)
+        let browser = browser(of: rig)
+        browser.takeHandedRequests()
+        #expect(browser.newItem != nil)
+        #expect(rig.hub.commandRequest == nil)
+    }
+
+    @Test func aBrowserWindowRunsAHandedGoPlace() {
+        let (rig, _) = window()
+        rig.model.perform(.goBin)
+        browser(of: rig).takeHandedRequests()
+        #expect(rig.hub.place == .bin)
+    }
+
+    @Test func aHandedSearchOpensThePaletteInTheBrowserWindow() {
+        let (rig, _) = window()
+        rig.model.perform(.searchCommands)
+        let browser = browser(of: rig)
+        browser.takeHandedRequests()
+        #expect(browser.palette.isShown)
+        #expect(browser.palette.mode == .commands)
+    }
+}

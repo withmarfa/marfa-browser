@@ -142,6 +142,62 @@ struct BinTests {
         #expect(rig.backend.purged.first?.items == [.init(id: "y", version: 6)])
     }
 
+    @Test func deletingTheOpenItemForGoodClosesItsPage() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.open("x")
+        try #require(rig.hub.openItemID == "x")
+
+        await rig.model.preparePurge(["x"])
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.backend.purged.first?.items.map(\.id) == ["x"])
+        #expect(rig.hub.openItemID == nil)
+        #expect(rig.model.watcher == nil)
+    }
+
+    @Test func deletingAnotherItemForGoodLeavesTheOpenItemOpen() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.open("x")
+
+        await rig.model.preparePurge(["y"])
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.hub.openItemID == "x")
+    }
+
+    @Test func anOpenItemTheBinRefusedToDeleteStaysOpen() async throws {
+        let (rig, _) = try onBin([far("x")])
+        rig.backend.failing = ["x"]
+        rig.model.open("x")
+
+        await rig.model.preparePurge(["x"])
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.hub.openItemID == "x")
+        #expect(rig.model.notice?.kind == .problem)
+    }
+
+    @Test func emptyingTheBinClosesTheOpenItem() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.open("y")
+
+        rig.model.requestEmptyBin()
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.hub.openItemID == nil)
+    }
+
+    @Test func theQuestionNamesTheOneItemItDeletesForGood() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        await rig.model.preparePurge(["y"])
+        let one = try #require(rig.model.confirmation)
+        #expect(Words.confirmTitle(one) == "Delete “Item y” permanently?")
+
+        rig.model.confirmation = nil
+        await rig.model.preparePurge(["x", "y"])
+        #expect(Words.confirmTitle(rig.model.confirmation) == "Delete 2 items permanently?")
+    }
+
     @Test func anItemOnlyTheMarfasBinHoldsOpensInTheBinAndCanBeRestored() async throws {
         let row = far("far")
         let (rig, _) = try onBin([row])

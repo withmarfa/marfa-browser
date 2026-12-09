@@ -1849,6 +1849,28 @@
         }
       }
     },
+    "The text isn’t on this Mac. It shows once the item is restored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text isn’t on this Mac. It shows once the item is restored."
+          }
+        }
+      }
+    },
+    "Marfa Browser can’t read the text right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser can’t read the text right now."
+          }
+        }
+      }
+    },
     "The file shows once the item is restored." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1977,6 +1999,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this item permanently?"
+          }
+        }
+      }
+    },
+    "Delete “%@” permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete “%@” permanently?"
           }
         }
       }

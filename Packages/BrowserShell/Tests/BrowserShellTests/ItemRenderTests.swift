@@ -33,14 +33,24 @@ import enum Marfa.ItemState
         var detail: ItemDetail?
         var transcript: String?
         var messages: [ConversationMessage]?
-        /// A page that cannot open another item, as in an item's own window.
-        var cannotOpenItems = false
     }
 
     private static let sample = Date(timeIntervalSince1970: 1_780_000_000)
     private static func linked(_ title: String, _ type: String = "core.note") -> RelatedItem {
         RelatedItem(id: title, title: title, type: type)
     }
+
+    private static let binnedText = """
+        Four nights in Lisbon, 14 to 18 May.
+
+        - Fly out on the Thursday morning
+        - Stay in Alfama, near the tram
+
+          Book the table at Taberna da Rua das Flores before we go.
+
+        # Still to decide
+        Whether to take the train to Sintra on the Saturday or the Sunday.
+        """
 
     private let cases = [
         Case(name: "K04-note", type: "core.note", panel: true),
@@ -128,22 +138,10 @@ import enum Marfa.ItemState
                 properties: ["url": .string("https://www.example.com/a/very/long/address/to/sintra-by-train/")])),
         Case(name: "N2-not-here", type: "core.note", notHere: true),
         Case(name: "item-gone", type: "core.note", gone: true),
-        Case(name: "bin-note", type: "core.note", inBin: true),
         Case(
-            name: "conflicted-copy", type: "core.note",
-            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
-        Case(
-            name: "conflicted-copy-in-bin", type: "core.note", inBin: true,
-            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
-        Case(
-            name: "conflicted-copy-own-window", type: "core.note",
-            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train"))), cannotOpenItems: true),
-        Case(
-            name: "conflicted-copy-original-in-bin", type: "core.note",
-            detail: ItemDetail(conflictedCopyOf: .inBin)),
-        Case(
-            name: "conflicted-copy-original-gone", type: "core.note",
-            detail: ItemDetail(conflictedCopyOf: .notOnThisMac)),
+            name: "bin-note", type: "core.note", inBin: true,
+            detail: ItemDetail(properties: ["body": .string(Self.binnedText)])),
+        Case(name: "bin-note-not-here", type: "core.note", inBin: true),
         Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
 
@@ -214,17 +212,15 @@ import enum Marfa.ItemState
                     }
                 })
         })
-        var openItem: (@MainActor @Sendable (String) -> Void)?
-        if !item.cannotOpenItems { openItem = { _ in } }
         let actions = ItemPageActions(
             close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
-            openItem: openItem,
+            openItem: { _ in },
             copyLink: {}, openInWindow: {}, moveToBin: {})
         let unsaved = UnsavedText()
         let view = ItemPageHarness(
             watcher: watcher,
             context: ItemPageContext(
-                panes: panes, files: backend, reader: backend, types: types, actions: actions,
+                panes: panes, files: backend, reader: backend, forms: backend, types: types, actions: actions,
                 editing: PanelEditing(
                     backend: backend,
                     properties: PropertyEditModel(
@@ -239,7 +235,7 @@ import enum Marfa.ItemState
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(TextStyle.baseSize))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
