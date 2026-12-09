@@ -55,7 +55,7 @@ struct PartLedgerTests {
         #expect(!ledger.isUnsaved("C"))
     }
 
-    /// A save of two parts is based on the older part's version, which an answer with no version gives back.
+    /// An answer with no version gives back the version the save was based on, which can be older than the part's.
     @Test func aDirectAnswerIsTakenWhateverItsVersion() throws {
         var ledger = PartLedger(held: "Theirs", version: 2)
         let answer = ledger.accepted("Mine", version: 1, draft: "Mine", directly: true)
@@ -242,5 +242,64 @@ struct PartLedgerTests {
         #expect(ledger.file == nil)
         let nothingLeft = ledger.fileLetGo()
         #expect(nothingLeft == nil)
+    }
+
+    // MARK: An update that holds the part's text
+
+    @Test func anUpdateHoldingThePartsTextRaisesAnUntouchedPart() {
+        var ledger = PartLedger(held: "Old", version: 1)
+        ledger.confirmed("Old", version: 2)
+        #expect(ledger.version == 2)
+        #expect(sameBytes(ledger.held, "Old"))
+    }
+
+    /// Typing since and text that failed were typed over the held text, which the item still holds at the new version.
+    @Test func anUpdateHoldingThePartsTextRaisesAPartWithTypingOrAFailure() {
+        var ledger = PartLedger(held: "Old", version: 1)
+        #expect(ledger.isUnsaved("New"))
+        ledger.notKept("New", reason: "The connection dropped.")
+        ledger.confirmed("Old", version: 2)
+        #expect(ledger.version == 2)
+        #expect(ledger.failed == "New")
+        #expect(ledger.isUnsaved("New"))
+    }
+
+    /// Late text and a file carry their own version and text, so the part's version can rise beside them.
+    @Test func anUpdateHoldingThePartsTextRaisesAPartWithLateTextOrAFile() {
+        var ledger = PartLedger(held: "Old", version: 2)
+        ledger.reportedLate("Late", version: 1)
+        _ = ledger.filed(Rescued(url: URL(filePath: "/tmp/late.md"), text: "Late"))
+        ledger.confirmed("Old", version: 3)
+        #expect(ledger.version == 3)
+        #expect(ledger.nextLate() == LateText(text: "Late", version: 1))
+    }
+
+    @Test func anUpdateHoldingOtherTextLeavesTheVersion() {
+        var ledger = PartLedger(held: composed, version: 1)
+        ledger.confirmed(decomposed, version: 2)
+        #expect(ledger.version == 1)
+    }
+
+    /// Text in the queue waits on the version it was sent on, which the core moves onto the version the save makes.
+    @Test func anUpdateLeavesTheVersionOfAPartWithQueuedText() {
+        var ledger = PartLedger(held: "Old", version: 1)
+        ledger.enqueued("New")
+        ledger.confirmed("Old", version: 2)
+        #expect(ledger.version == 1)
+    }
+
+    /// Text typed since the part went to a copy goes to a file; the item's version is taken when the hold ends.
+    @Test func anUpdateLeavesTheVersionOfAPartHeldForACopy() {
+        var ledger = PartLedger(held: "Old", version: 1)
+        ledger.keptAsCopy("New")
+        ledger.holdForCopy("copy-1")
+        ledger.confirmed("Old", version: 2)
+        #expect(ledger.version == 1)
+    }
+
+    @Test func anOlderUpdateNeverLowersTheVersion() {
+        var ledger = PartLedger(held: "Old", version: 3)
+        ledger.confirmed("Old", version: 2)
+        #expect(ledger.version == 3)
     }
 }

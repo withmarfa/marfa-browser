@@ -78,9 +78,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
 
 - Text is held byte for byte. An item opened and left alone is never saved, and two texts that differ only in how a
   character is composed are different texts.
-- A save sends only the part that changed, based on the version that part was read at. Every `SaveOutcome` has a visible
-  result: text that is held or refused stays in the editor and in a file (`TextRescue`) and the person can copy it or try
-  again.
+- A save sends each changed part on the version it was read at, or on a later version an update shows the part
+  unchanged at. Two parts go in one edit only when they are on one version. Every `SaveOutcome` has a visible result:
+  held or refused text stays in the editor and in a file (`TextRescue`), where the person can copy it or try again.
 - Every state change of `EditorSession` runs as one job on its serial queue (`serially`). Typing never waits, and a job
   never awaits another job, which deadlocks (`serially` asserts so). The jobs keep each part's saves in a `PartLedger`
   and what the person was told and answered in a `TellingLedger`, values with one method for each outcome.

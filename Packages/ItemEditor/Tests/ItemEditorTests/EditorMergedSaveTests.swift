@@ -164,7 +164,8 @@ struct EditorMergedSaveTests {
         #expect(noticesNothing(editor))
     }
 
-    @Test(arguments: [false, true]) func aMergeOfTheTitleOnlyLeavesTheBodysVersionAlone(updateFirst: Bool) async throws
+    @Test(arguments: [false, true]) func aMergeOfTheTitleOnlyRaisesTheUnchangedBodyToItsVersion(updateFirst: Bool)
+        async throws
     {
         let scratch = Scratch()
         defer { scratch.remove() }
@@ -182,9 +183,9 @@ struct EditorMergedSaveTests {
         editor.bodyEdited(body)
         await editor.save()
 
-        #expect(document.saves.last?.readAt == 1, "The merge did not touch the body, so its version stays at the read.")
+        #expect(document.saves.last?.readAt == 3, "The item holds the body unchanged at the merge's version.")
         #expect(sameBytes(document.saves.last?.edit.body, body))
-        #expect(document.answers.last == .saved(version: 4), "A stale save that collides on nothing is applied.")
+        #expect(document.answers.last == .saved(version: 4))
         #expect(sameBytes(document.current?.title, "Plan v2"))
         #expect(sameBytes(document.current?.body, body))
         #expect(document.copies.isEmpty)
