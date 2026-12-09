@@ -72,9 +72,8 @@ struct PropertyWriteTests {
         #expect(detail.version == 7)
     }
 
-    @Test func aTypeCarriesTheFieldsThePanelCanChange() async throws {
+    @Test func aTypesPropertiesLeaveOutItsTitleAndItsText() async throws {
         let note = try #require(await rig().backend.types().first { $0.id == "core.note" })
-        #expect(note.fields.map(\.name) == ["title", "body"])
-        #expect(note.fields.allSatisfy { $0.kind == .text })
+        #expect(note.properties.isEmpty)
     }
 }

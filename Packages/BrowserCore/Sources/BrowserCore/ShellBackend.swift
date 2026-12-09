@@ -17,14 +17,14 @@ public struct TypeEntry: Hashable, Sendable, Identifiable {
     public var isFile: Bool
     /// Whether the person may make an item of this type.
     public var creatable: Bool
-    /// The fields of the type, with those it inherits, that the panel can change.
-    public var fields: [PropertyField]
+    /// The fields the panel lists for an item of the type, with those it inherits, in the catalog's order.
+    public var properties: [TypeProperty]
 
     public init(
         id: String, label: String, plural: String, parent: String? = nil, icon: String? = nil, isFile: Bool = false,
-        creatable: Bool = true, fields: [PropertyField] = []
+        creatable: Bool = true, properties: [TypeProperty] = []
     ) {
-        self.fields = fields
+        self.properties = properties
         self.id = id
         self.label = label
         self.plural = plural

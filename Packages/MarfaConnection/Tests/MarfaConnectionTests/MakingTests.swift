@@ -34,6 +34,20 @@ private enum MakingTypes {
             TypeField(name: "title", type: "string", declaredBy: "app.album"),
             TypeField(name: "tracks", label: "Tracks", type: "list", required: true, declaredBy: "app.album"),
         ], titleField: "title")
+    static let event = ItemType(
+        id: "core.event", label: "Event", plural: "Events",
+        fields: [
+            TypeField(name: "title", label: "Title", type: "string", required: true, declaredBy: "core.event"),
+            TypeField(name: "description", label: "Description", type: "string", declaredBy: "core.event"),
+            TypeField(name: "starts_at", label: "Starts", type: "datetime", declaredBy: "core.event"),
+            TypeField(name: "ends_at", label: "Ends", type: "datetime", declaredBy: "core.event"),
+            TypeField(name: "place", label: "Place", type: "string", declaredBy: "core.event"),
+            TypeField(
+                name: "status", label: "Status", type: "enum", declaredBy: "core.event",
+                definition: ["enum_values": ["tentative", "confirmed", "canceled"]]),
+            TypeField(name: "attendees", label: "Attendees", type: "array", declaredBy: "core.event"),
+            TypeField(name: "cover", type: "thumbnail", declaredBy: "core.event"),
+        ], titleField: "title", bodyField: "description")
     static let fixed = ItemType(
         id: "app.fixed", label: "Fixed", plural: "Fixed", fields: [], titleField: "title", creatable: false)
 
@@ -57,6 +71,7 @@ private struct MakingRig {
             items: items,
             itemTypes: [
                 MakingTypes.note, MakingTypes.collection, MakingTypes.plant, MakingTypes.album, MakingTypes.fixed,
+                MakingTypes.event,
             ],
             edgeTypes: [MakingTypes.parentOf, MakingTypes.inCollection])
         keeper = RecordingKeeper(copy: fake.copy)
@@ -77,6 +92,24 @@ struct NewItemFormTests {
         #expect(!form.titleRequired)
         #expect(form.fields == [NewItemField(name: "language", label: "Language", kind: .text)])
         #expect(form.unsettable.isEmpty)
+    }
+
+    @Test func theNewPageForAnEventOffersItsStartItsEndItsPlaceAndItsStatus() async throws {
+        let form = try await MakingRig().backend.form(for: "core.event")
+        #expect(form.titleField == "title")
+        #expect(form.bodyField == "description")
+        #expect(form.fields.map(\.name) == ["starts_at", "ends_at", "place", "status"])
+        #expect(form.fields.first?.kind == .dateTime)
+        #expect(form.unsettable.isEmpty)
+    }
+
+    @Test func theCatalogListsEveryFieldOfATypeBesideItsTitleAndTextInOrder() async throws {
+        let types = try await MakingRig().backend.types()
+        let event = try #require(types.first { $0.id == "core.event" })
+        #expect(event.properties.map(\.name) == ["starts_at", "ends_at", "place", "status", "attendees"])
+        #expect(event.properties.map(\.label) == ["Starts", "Ends", "Place", "Status", "Attendees"])
+        #expect(event.properties.last?.change == nil)
+        #expect(event.properties.first?.change?.kind == .dateTime)
     }
 
     @Test func aRequiredFieldTheAppCannotSetIsNamed() async throws {

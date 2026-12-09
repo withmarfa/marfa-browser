@@ -62,6 +62,31 @@ struct PropertyEditTests {
         #expect(rig.model.draft == nil)
     }
 
+    @Test func freeTextWithLineBreaksComesBackByteForByteAndWritesNothingUnchanged() async throws {
+        let text = "First line\n\nSecond line, \u{201C}quoted\u{201D}\n  indented\n"
+        let rig = Rig()
+        await rig.open("description", value: .string(text))
+        let held = try #require(rig.model.draft?.entry)
+        guard case .text(let shown) = held else {
+            Issue.record("A text property did not open as text")
+            return
+        }
+        #expect(shown.utf8.elementsEqual(text.utf8))
+        #expect(await rig.model.commit() == .nothingToSave)
+        #expect(await rig.model.flush() == .nothingToSave)
+        #expect(rig.backend.propertiesSet.isEmpty)
+        let written = try PropertyKind.text.value(for: .text(text))
+        #expect(written?.string?.utf8.elementsEqual(text.utf8) == true)
+    }
+
+    @Test func aChangeToFreeTextWithLineBreaksIsWrittenAsTyped() async throws {
+        let rig = Rig()
+        await rig.open("description", value: .string("One\nTwo"))
+        rig.model.set(.text("One\nTwo\nThree"))
+        #expect(await rig.model.commit() == .kept)
+        #expect(rig.backend.propertiesSet.first?.value?.string?.utf8.elementsEqual("One\nTwo\nThree".utf8) == true)
+    }
+
     @Test func escapeKeepsNothingAndWritesNothing() async {
         let rig = Rig()
         await rig.open()
@@ -407,32 +432,144 @@ struct PropertyRowsTests {
         return calendar
     }
 
-    @Test func anEditableFieldShowsEvenWithNoValue() {
-        let fields = [PropertyField(name: "place", kind: .text), PropertyField(name: "priority", kind: .text)]
-        let rows = ItemProperties.rows(
-            for: ["core.task"], properties: ["place": .string("Lisbon")], fields: fields, calendar: calendar,
-            locale: locale)
-        let place = rows.first { $0.name == "place" }
-        let priority = rows.first { $0.name == "priority" }
-        #expect(place?.text == "Lisbon")
-        #expect(priority?.text == nil)
-        #expect(priority?.field != nil)
+    private func property(_ name: String, _ kind: PropertyKind? = .text, links: [String: PropertyLink] = [:])
+        -> TypeProperty
+    {
+        TypeProperty(
+            name: name, label: name.capitalized, change: kind.map { PropertyField(name: name, kind: $0) },
+            entryLinks: links)
     }
 
-    @Test func aFieldWithNeitherAValueNorAWayToChangeItIsLeftOut() {
-        let rows = ItemProperties.rows(
-            for: ["core.task"], properties: [:], fields: [PropertyField(name: "place", kind: .text)],
-            calendar: calendar, locale: locale)
-        #expect(rows.map(\.name) == ["place"])
+    private func rows(
+        _ properties: [TypeProperty], _ values: JSONObject, lineage: [String] = ["core.event"]
+    ) -> [ItemProperties.Row] {
+        ItemProperties.rows(
+            of: properties, lineage: lineage, values: values, calendar: calendar, locale: locale)
     }
 
-    @Test func aListOfEntriesIsShownAndNotChanged() {
-        let emails: JSONValue = .array([.object(["value": .string("a@b.co"), "label": .string("work")])])
-        let rows = ItemProperties.rows(
-            for: ["core.entity"], properties: ["emails": emails], fields: [], calendar: calendar, locale: locale)
-        #expect(rows.first?.text == "a@b.co")
-        #expect(rows.first?.note == "work")
-        #expect(rows.first?.field == nil)
+    @Test func aTypeWithNoListOfItsOwnShowsEveryFieldItDeclaresInOrder() {
+        let event = [
+            property("starts_at", .dateTime), property("ends_at", .dateTime), property("place"),
+            property("status", .choice([PropertyChoice(value: "tentative"), PropertyChoice(value: "confirmed")])),
+            property("attendees", nil),
+        ]
+        let shown = rows(event, ["place": .string("Café"), "status": .string("tentative")])
+        #expect(shown.map(\.name) == ["starts_at", "ends_at", "place", "status", "attendees"])
+        #expect(shown.map(\.text) == [nil, nil, "Café", "Tentative", nil])
+        #expect(shown.prefix(4).allSatisfy { $0.field != nil })
+        #expect(shown.last?.field == nil)
+    }
+
+    @Test func aFieldWithNoValueStillHasARowSoShowEmptyPropertiesCanListIt() {
+        let shown = rows([property("place"), property("attendees", nil)], [:])
+        #expect(shown.map(\.name) == ["place", "attendees"])
+        #expect(shown.allSatisfy { $0.text == nil })
+    }
+
+    @Test func aListOfEntriesIsShownOneRowEachAndNotChanged() {
+        let emails: JSONValue = .array([
+            .object(["value": .string("a@b.co"), "label": .string("work")]),
+            .object(["value": .string("c@d.co")]),
+        ])
+        let shown = rows([property("emails", nil, links: ["value": .email])], ["emails": emails])
+        #expect(shown.map(\.text) == ["a@b.co", "c@d.co"])
+        #expect(shown.first?.note == "work")
+        #expect(shown.allSatisfy { $0.field == nil })
+    }
+
+    @Test func aListOfEntriesOfOtherMembersIsShownAsItsWords() {
+        let attendees: JSONValue = .array([.object(["name": .string("Tomas"), "reply": .string("accepted")])])
+        let shown = rows([property("attendees", nil)], ["attendees": attendees])
+        #expect(shown.map(\.text) == ["Tomas, accepted"])
+    }
+
+    @Test func anEmailAddressIsAMailLinkAndAWebAddressOpens() {
+        let emails: JSONValue = .array([.object(["value": .string("a@b.co")])])
+        let mail = rows([property("emails", nil, links: ["value": .email])], ["emails": emails])
+        #expect(mail.first?.link?.absoluteString == "mailto:a@b.co")
+        let web = rows([property("url", .url)], ["url": .string("https://example.com/path/")])
+        #expect(web.first?.text == "example.com/path")
+        #expect(web.first?.link?.absoluteString == "https://example.com/path/")
+        let own = rows([property("email", .email)], ["email": .string("me@example.com")])
+        #expect(own.first?.link?.absoluteString == "mailto:me@example.com")
+    }
+
+    @Test func aValueThatIsNotAnAddressMakesNoLink() {
+        #expect(rows([property("url", .url)], ["url": .string("not an address")]).first?.link == nil)
+        #expect(rows([property("email", .email)], ["email": .string("a b")]).first?.link == nil)
+    }
+
+    @Test func numbersAndSwitchesAreShownReadOnlyWhereTheTypeLetsTheKindChange() {
+        let shown = rows(
+            [property("duration", nil), property("all_day", nil)], ["duration": .integer(3600), "all_day": .bool(true)])
+        #expect(shown.map(\.text) == ["3600", Words.yes])
+    }
+
+    @Test func aFilesOwnFactsAndLocationAreLeftToTheFactsAbove() {
+        let file = [property("size_bytes", nil), property("blob_ref"), property("mime_type")]
+        let held: JSONObject = ["size_bytes": .integer(5), "blob_ref": .string("abc"), "mime_type": .string("a/b")]
+        let shown = rows(file, held, lineage: ["core.file"])
+        #expect(shown.map(\.name) == ["mime_type"])
+    }
+
+    @Test func aDateOfADayHasNoTimeAndOneWithATimeHasIt() {
+        let due = [property("due_at", .dateTime)]
+        let day = rows(due, ["due_at": .string("2026-03-04")], lineage: ["core.task"])
+        let time = rows(due, ["due_at": .string("2026-03-04T09:30:00Z")], lineage: ["core.task"])
+        #expect(day.first?.text?.contains(":") == false)
+        #expect(time.first?.text?.contains("09:30") == true)
+    }
+
+    @Test func freeTextWithLineFeedsIsChangedAndOneWithACarriageReturnOnlyShown() {
+        let notes = [property("description")]
+        #expect(rows(notes, ["description": .string("a\nb\n")]).first?.field != nil)
+        #expect(rows(notes, ["description": .string("a\r\nb")]).first?.field == nil)
+        #expect(rows(notes, ["description": .string("a\rb")]).first?.field == nil)
+        #expect(rows(notes, ["description": .string("a\rb")]).first?.text == "a\rb")
+    }
+
+    @Test func aFilesKindIsShownAndNotChanged() {
+        let shown = rows([property("mime_type")], ["mime_type": .string("image/png")], lineage: ["core.file"])
+        #expect(shown.first?.text == "image/png")
+        #expect(shown.first?.field == nil)
+        #expect(rows([property("mime_type")], [:], lineage: ["core.file"]).first?.field == nil)
+    }
+
+    @Test func anAddressJoinsItsMembersInTheOrderTheCatalogListsThem() {
+        let members = ["street_address", "locality", "region", "postal_code", "country"]
+        let addresses = TypeProperty(name: "addresses", label: "Addresses", entryMembers: members)
+        let stored: JSONValue = .array([
+            .object([
+                "country": .string("PT"), "label": .string("home"), "postal_code": .string("2710"),
+                "other": .string("Flat 2"), "locality": .string("Sintra"), "street_address": .string("1 Rua"),
+            ])
+        ])
+        let shown = rows([addresses], ["addresses": stored])
+        #expect(shown.map(\.text) == ["1 Rua, Sintra, 2710, PT, Flat 2"])
+        #expect(shown.first?.note == "home")
+    }
+
+    @Test func aTypeTheCatalogDoesNotListShowsItsStoredValuesReadOnlyUnderTheirNames() {
+        let held: JSONObject = [
+            "title": .string("Hello"), "body": .string("Text"), "starts_at": .string("2026-06-14"),
+            "seats": .integer(4), "tags_seen": .array([.string("a"), .string("b")]),
+        ]
+        let shown = rows(ItemProperties.stored(held), held, lineage: ["app.thing"])
+        #expect(shown.map(\.label) == ["starts_at", "seats", "tags_seen"])
+        #expect(shown.map(\.text) == ["2026-06-14", "4", "a, b"])
+        #expect(shown.allSatisfy { $0.field == nil })
+    }
+
+    @Test func anItemOfAnUnlistedTypeIsReadWhole() {
+        let types = TypeNames([TypeEntry(id: "core.event", label: "Event", plural: "Events")])
+        #expect(ItemProperties.names(for: "app.thing", lineage: ["app.thing"], in: types) == [ItemDetail.everyProperty])
+        #expect(ItemProperties.names(for: "core.event", lineage: ["core.event"], in: types).isEmpty)
+    }
+
+    @Test func aStatusAndAPriorityUseTheirOwnWords() {
+        #expect(ItemProperties.choiceWords("in_progress", of: "status") == DesignWords.statusInProgress.string)
+        #expect(ItemProperties.choiceWords("high", of: "priority") == ItemWords.high)
+        #expect(ItemProperties.choiceWords("not_sure", of: "precision") == "Not Sure")
     }
 }
 

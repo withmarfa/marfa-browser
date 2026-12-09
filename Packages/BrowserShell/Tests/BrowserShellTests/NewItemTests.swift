@@ -13,7 +13,17 @@ struct NewItemTests {
         TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
         TypeEntry(id: "core.collection", label: "Collection", plural: "Collections"),
         TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"),
+        TypeEntry(id: "core.event", label: "Event", plural: "Events"),
     ]
+
+    static let eventForm = NewItemForm(
+        type: "core.event", bodyField: "description",
+        fields: [
+            NewItemField(name: "starts_at", label: "Starts", kind: .dateTime),
+            NewItemField(name: "ends_at", label: "Ends", kind: .dateTime),
+            NewItemField(name: "place", label: "Place", kind: .text),
+            NewItemField(name: "status", label: "Status", kind: .choice([PropertyChoice(value: "tentative")])),
+        ])
 
     static let plantForm = NewItemForm(
         type: "app.plant", bodyField: "body",
@@ -28,7 +38,7 @@ struct NewItemTests {
     private func rig(place: Place = .allItems, world: [ItemRow] = []) async -> Rig {
         let rig = Rig(world: world, place: place)
         rig.backend.typeList = Self.types
-        rig.backend.forms = ["app.plant": Self.plantForm]
+        rig.backend.forms = ["app.plant": Self.plantForm, "core.event": Self.eventForm]
         await rig.model.loadCatalog()
         rig.model.sync()
         return rig
@@ -41,6 +51,19 @@ struct NewItemTests {
         page.appear()
         try await reach { page.form != nil }
         return page
+    }
+
+    // MARK: Its panel
+
+    @Test func thePanelListsEveryFieldOfTheTypeAtOnceAndHidesTheEmptyOnesOnRequest() async throws {
+        let page = try await open(await rig(), type: "core.event")
+        #expect(page.panelFields(editing: nil).map(\.name) == ["starts_at", "ends_at", "place", "status"])
+        #expect(page.filledFieldCount == 0)
+        page.set("place", to: .text("Lisbon"))
+        page.showsEmptyFields = false
+        #expect(page.panelFields(editing: nil).map(\.name) == ["place"])
+        #expect(page.panelFields(editing: "ends_at").map(\.name) == ["ends_at", "place"])
+        #expect(page.filledFieldCount == 1)
     }
 
     // MARK: Where it starts

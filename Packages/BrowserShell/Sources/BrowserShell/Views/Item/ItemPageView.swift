@@ -63,7 +63,9 @@ struct ItemPageView: View {
         .task(id: DetailKey(itemID: watcher.itemID, updated: watcher.row?.updated, basis: detailBasis)) {
             guard let row = watcher.row, let basis = detailBasis else { return }
             let lineage = ItemPageKind.lineage(of: row.type, in: context.types)
-            let names = ItemProperties.names(for: lineage) + ItemFileFacts.names(for: lineage)
+            let names =
+                ItemProperties.names(for: row.type, lineage: lineage, in: context.types)
+                + ItemFileFacts.names(for: lineage)
             await detail.refresh(basis, properties: names, from: context.reader)
         }
     }

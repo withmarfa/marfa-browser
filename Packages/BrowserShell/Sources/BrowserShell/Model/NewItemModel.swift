@@ -170,6 +170,25 @@ final class NewItemModel: Identifiable {
     /// The type's other fields, for the panel.
     var otherFields: [NewItemField] { form?.fields.filter { !$0.required } ?? [] }
 
+    /// Whether the panel lists the fields that hold no value.
+    ///
+    /// A new item holds none yet, so the panel starts by listing them all, and the person can hide the empty ones.
+    var showsEmptyFields = true
+
+    /// The fields the panel lists: every one while the empty ones show, otherwise those holding a value and the one
+    /// being changed, named by `editing`.
+    func panelFields(editing: String?) -> [NewItemField] {
+        let fields = form?.fields ?? []
+        return fields.filter { showsEmptyFields || $0.name == editing || holdsValue($0) }
+    }
+
+    /// How many of the panel's fields hold a value.
+    var filledFieldCount: Int { (form?.fields ?? []).filter(holdsValue).count }
+
+    private func holdsValue(_ field: NewItemField) -> Bool {
+        properties[field.name].flatMap(Self.words) != nil
+    }
+
     /// Whether the type has a field for text.
     var hasText: Bool { form?.bodyField != nil }
 

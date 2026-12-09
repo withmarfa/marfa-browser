@@ -157,7 +157,8 @@ public final class MarfaShellBackend: ShellBackend {
             TypeEntry(
                 id: type.id, label: type.label ?? type.plural, plural: type.plural, parent: type.parent,
                 icon: type.icon, isFile: type.fields.contains { $0.name == Self.fileField }, creatable: type.creatable,
-                fields: type.fields.compactMap(PropertyField.init))
+                properties: type.fields.filter { $0.name != type.titleField && $0.name != type.bodyField }
+                    .compactMap(TypeProperty.init))
         }
     }
 

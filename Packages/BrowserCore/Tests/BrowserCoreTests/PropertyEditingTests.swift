@@ -24,6 +24,16 @@ struct PropertyEditingTests {
         try kind.value(for: entry, calendar: calendar, locale: locale)
     }
 
+    // MARK: Links
+
+    @Test func onlyOneAddressMakesAMailLink() {
+        #expect(PropertyLink.email.url(for: "ana@example.com")?.absoluteString == "mailto:ana@example.com")
+        let notOne = [
+            "foo", "javascript:alert(1)", "a@b.co,c@d.e", "a@b.co;c@d.e", "a b@c.d", "a@@b.co", "@b.co", "a@b",
+        ]
+        for text in notOne { #expect(PropertyLink.email.url(for: text) == nil, "\(text)") }
+    }
+
     // MARK: Which control
 
     @Test func eachFieldTypeGetsItsControl() {
@@ -64,6 +74,12 @@ struct PropertyEditingTests {
     }
 
     // MARK: Value of what was entered
+
+    @Test func anEmptyTimeStartsAtTheMinuteItIsSet() {
+        let now = Date(timeIntervalSince1970: 1_796_896_812.858)
+        let entry = PropertyKind.dateTime.entry(for: nil, now: now, calendar: Calendar(identifier: .gregorian))
+        #expect(entry == .date(Date(timeIntervalSince1970: 1_796_896_800)), "No seconds the control cannot show.")
+    }
 
     @Test func textIsKeptAsTyped() throws {
         #expect(try value(.text, .text("  Monstera  ")) == .string("  Monstera  "))
