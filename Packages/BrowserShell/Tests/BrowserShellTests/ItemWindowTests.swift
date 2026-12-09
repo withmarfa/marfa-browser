@@ -350,6 +350,7 @@ struct ItemWindowTests {
         #expect(browser.notice?.undo?.action == .restore)
         #expect(browser.notice?.undo?.ids == ["a"])
         #expect(rig.hub.noticeRequest == nil)
+        #expect(browser.undoManager.undoActionName == DesignWords.moveToBin.string, "Command-Z there undoes it too.")
     }
 
     @Test func aBinNoticeNoBrowserWindowTookIsNotShownLater() async throws {

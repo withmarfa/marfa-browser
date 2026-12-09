@@ -36,7 +36,8 @@ struct AppMain: App {
             }
             ShellCommands(
                 catalog: root.commands, bindings: ShortcutBindings(overrides: root.shortcuts.overrides),
-                closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } })
+                closeMarfa: .init(isEnabled: root.connection != nil) { Task { await root.disconnect() } },
+                menuIcons: root.preferences.menuStyle.menuIcons)
             CommandGroup(replacing: .appTermination) {
                 Button("Quit \(Self.appName)") { root.quit() }
                     .keyboardShortcut("q")

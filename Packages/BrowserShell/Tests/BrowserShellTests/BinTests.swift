@@ -249,7 +249,7 @@ struct BinTests {
 
         // So does Undo of a move to the Bin, which restores through the notice.
         rig.model.click(0, command: false, shift: false)
-        await rig.model.undo(UndoStep(title: "Undo", action: .restore, ids: ["x"]))
+        await rig.model.undo(try #require(ShellModel.undoStep(for: .moveToBin, ids: ["x"])))
         #expect(rig.model.selection.isEmpty)
         rig.model.click(2, command: false, shift: false)
 

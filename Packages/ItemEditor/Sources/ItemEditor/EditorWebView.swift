@@ -1,8 +1,9 @@
+import BrowserCore
 import SwiftUI
 import WebKit
 
 /// The page's web view, which takes no keyboard, click or drop once it is locked.
-final class EditorWebKitView: WKWebView {
+final class EditorWebKitView: WKWebView, TypingSurface {
     private(set) var locked = false
 
     /// Takes the page out of the person's reach while the editor saves before it goes.

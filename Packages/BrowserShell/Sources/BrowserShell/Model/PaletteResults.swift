@@ -249,6 +249,11 @@ enum PaletteCommands {
 
     /// The symbol a command's row leads with.
     static func symbol(of command: BrowserCommand) -> Symbol {
+        knownSymbol(of: command) ?? .command
+    }
+
+    /// The symbol the design gives a command, or `nil` for one it gives none.
+    static func knownSymbol(of command: BrowserCommand) -> Symbol? {
         if let design = design(of: command) { return design.symbol }
         switch command.id {
         case BrowserCommand.goLibrary.id: return .library
@@ -262,7 +267,9 @@ enum PaletteCommands {
         case BrowserCommand.back.id: return .back
         case BrowserCommand.forward.id: return .forward
         case BrowserCommand.closeItem.id: return .close
-        default: return .command
+        case BrowserCommand.searchItems.id: return .search
+        case BrowserCommand.searchCommands.id: return .command
+        default: return nil
         }
     }
 
