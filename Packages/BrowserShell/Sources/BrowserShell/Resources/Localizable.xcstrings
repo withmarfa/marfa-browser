@@ -804,6 +804,17 @@
         }
       }
     },
+    "None" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
     "Nothing in this Marfa yet" : {
       "extractionState" : "manual",
       "localizations" : {

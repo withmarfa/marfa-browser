@@ -73,7 +73,8 @@ struct PropertyRowView: View {
 
     private var valueWords: Text {
         guard let text = row.text else {
-            return Text(verbatim: Words.noValue).foregroundStyle(DesignColor.textSecondary)
+            return Text(verbatim: edit == nil ? Words.noValueReadOnly : Words.noValue)
+                .foregroundStyle(DesignColor.textSecondary)
         }
         guard let note = row.note else { return Text(verbatim: text) }
         var value = AttributedString(text)
