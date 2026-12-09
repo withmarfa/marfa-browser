@@ -18,9 +18,24 @@ struct MarfaDocumentTests {
         let fake = Fixtures.fake([Fixtures.item("a", title: "  Spaced  ", body: body, version: 4)])
         let text = try #require(try await documents(fake).document(for: "a").read())
         #expect(text.title == "  Spaced  ")
-        #expect(text.body == body)
+        #expect(sameBytes(text.body, body))
         #expect(text.version == 4)
         #expect(text.readOnly == false)
+    }
+
+    @Test func aBodyThatDiffersOnlyInCompositionIsSavedAsTheBytesTyped() async throws {
+        let decomposed = "caf\u{0065}\u{0301}\r\n"
+        let composed = "caf\u{00E9}\r\n"
+        for (stored, typed) in [(decomposed, composed), (composed, decomposed)] {
+            let fake = Fixtures.fake([Fixtures.item("a", title: "Title", body: stored, version: 1)])
+            #expect(stored == typed, "Swift counts the two texts as equal, which is why the test compares bytes.")
+            let outcome = try await documents(fake).document(for: "a").save(DocumentEdit(body: typed), readAt: 1)
+            #expect(outcome == .saved(version: try #require(try await fake.copy.items.get("a")).version))
+            let write = try #require(fake.writes.last)
+            let sent = string(of: write.body["properties"]?.object?["body"])
+            #expect(sameBytes(sent, typed))
+            #expect(!sameBytes(sent, stored))
+        }
     }
 
     @Test func anItemTheCopyDoesNotHoldReadsAsNothing() async throws {

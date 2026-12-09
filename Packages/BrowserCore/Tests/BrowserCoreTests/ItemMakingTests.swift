@@ -70,8 +70,8 @@ struct NewItemDraftTests {
         let title = "  Cafe\u{301} "
         let body = "Line one\r\n\tcafé  \n"
         let properties = try NewItemDraft(type: "core.note", title: title, body: body).properties(in: note)
-        #expect(properties["title"] == .string(title))
-        #expect(properties["body"] == .string(body))
+        #expect(sameBytes(string(of: properties["title"]), title))
+        #expect(sameBytes(string(of: properties["body"]), body))
     }
 
     @Test func emptyTextAndAnEmptyTitleAreNotSent() throws {

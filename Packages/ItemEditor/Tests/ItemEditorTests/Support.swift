@@ -7,12 +7,32 @@ import Testing
 
 /// An item document that models what the data layer does against a Marfa, so the editor's saves meet realistic answers.
 ///
-/// A save is based on the version it was read at. Where the part changed since, a body becomes a copy and the item keeps
-/// its own text, and a title is merged, as the Marfa does. The tests choose other answers with ``answer``.
+/// A save is based on the version it was read at. A stale save, one based on a version the item no longer holds, is
+/// judged field by field, as the Marfa judges a write with `conflict=auto`:
+///
+/// - A field the save sends with the text it read is an echo: the item keeps its own text.
+/// - A field another writer changed since the save read it collides, even where both wrote the same text. The field's
+///   merge policy (``titlePolicy``, ``bodyPolicy``) settles it. Under `lastWriterWins` the item takes the text sent and
+///   the answer is `.merged(version:fields:)`. Under `keepBothCopies` the item keeps its own text and the text sent
+///   goes into a conflicted copy, answered `.keptAsCopy(copyID:fields:)`, which names every colliding field, kept or
+///   not. The copy is the item as it stood, with only the kept fields taken from the save.
+/// - Any other field takes the text sent, beside the other writer's changes to fields the save did not send. It takes
+///   it even when another field was kept as a copy.
+///
+/// A save that changes the item writes it at the version after the one it holds, so a stale save lands more than one
+/// version past the one it read. A save that changes nothing leaves the version where it is. Nothing is merged inside
+/// a field. Texts are compared by their UTF-8 bytes. The tests
+/// choose other answers with ``answer``.
 final class FakeDocument: ItemDocument, Sendable {
     struct Save: Equatable, Sendable {
         var edit: DocumentEdit
         var readAt: Int64
+    }
+
+    /// How the item type settles a field that a stale save and another writer both changed.
+    enum MergePolicy: Sendable {
+        case lastWriterWins
+        case keepBothCopies
     }
 
     enum Answer: Sendable {
@@ -34,15 +54,20 @@ final class FakeDocument: ItemDocument, Sendable {
         var versions: [Int64: ItemText] = [:]
         var current: ItemText?
         var saves: [Save] = []
+        var answers: [SaveOutcome] = []
         var copies: [String: DocumentEdit] = [:]
         var answer = Answer.server
+        var titlePolicy = MergePolicy.lastWriterWins
+        var bodyPolicy = MergePolicy.keepBothCopies
         var sizeLimit: Int?
         var pause: Duration?
+        var answerGate: Gate?
+        var tellsSaves = true
         var readPause: Duration?
         var reads = 0
         var otherWriterAfterSave: String?
-        var updates: [AsyncStream<ItemText>.Continuation] = []
-        var settlements: [AsyncStream<SaveSettlement>.Continuation] = []
+        var updates: [Feed<ItemText>] = []
+        var settlements: [Feed<SaveSettlement>] = []
         var deleted = false
     }
 
@@ -62,12 +87,26 @@ final class FakeDocument: ItemDocument, Sendable {
     }
 
     var saves: [Save] { state.withLock { $0.saves } }
+    /// What each save that reached the Marfa was answered, in order.
+    var answers: [SaveOutcome] { state.withLock { $0.answers } }
     var current: ItemText? { state.withLock { $0.current } }
     var copies: [String: DocumentEdit] { state.withLock { $0.copies } }
 
     var answer: Answer {
         get { state.withLock { $0.answer } }
         set { state.withLock { $0.answer = newValue } }
+    }
+
+    /// How the item type settles a colliding title.
+    var titlePolicy: MergePolicy {
+        get { state.withLock { $0.titlePolicy } }
+        set { state.withLock { $0.titlePolicy = newValue } }
+    }
+
+    /// How the item type settles a colliding body.
+    var bodyPolicy: MergePolicy {
+        get { state.withLock { $0.bodyPolicy } }
+        set { state.withLock { $0.bodyPolicy = newValue } }
     }
 
     var sizeLimit: Int? {
@@ -79,6 +118,20 @@ final class FakeDocument: ItemDocument, Sendable {
     var pause: Duration? {
         get { state.withLock { $0.pause } }
         set { state.withLock { $0.pause = newValue } }
+    }
+
+    /// A gate a save's answer waits on once the Marfa has taken the save, so the test acts while the save is out.
+    var answerGate: Gate? {
+        get { state.withLock { $0.answerGate } }
+        set { state.withLock { $0.answerGate = newValue } }
+    }
+
+    /// Whether a save the Marfa takes is sent on ``updates()`` at once.
+    ///
+    /// When it is not, the test sends it.
+    var tellsSaves: Bool {
+        get { state.withLock { $0.tellsSaves } }
+        set { state.withLock { $0.tellsSaves = newValue } }
     }
 
     /// How long a read takes to answer, after it has taken the item.
@@ -96,6 +149,12 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.otherWriterAfterSave = newValue } }
     }
 
+    /// The fewest updates any reader of ``updates()`` has finished handling.
+    var handledUpdates: Int { state.withLock { $0.updates.map(\.handled).min() ?? 0 } }
+
+    /// The fewest settlements any reader of ``settlements()`` has finished handling.
+    var handledSettlements: Int { state.withLock { $0.settlements.map(\.handled).min() ?? 0 } }
+
     func read() async throws -> ItemText? {
         let (item, pause) = state.withLock { state in
             state.reads += 1
@@ -106,15 +165,15 @@ final class FakeDocument: ItemDocument, Sendable {
     }
 
     func updates() -> AsyncStream<ItemText> {
-        let (stream, continuation) = AsyncStream<ItemText>.makeStream()
-        state.withLock { $0.updates.append(continuation) }
-        return stream
+        let feed = Feed<ItemText>()
+        state.withLock { $0.updates.append(feed) }
+        return feed.stream
     }
 
     func settlements() -> AsyncStream<SaveSettlement> {
-        let (stream, continuation) = AsyncStream<SaveSettlement>.makeStream()
-        state.withLock { $0.settlements.append(continuation) }
-        return stream
+        let feed = Feed<SaveSettlement>()
+        state.withLock { $0.settlements.append(feed) }
+        return feed.stream
     }
 
     func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
@@ -139,25 +198,64 @@ final class FakeDocument: ItemDocument, Sendable {
                     return .answered(
                         .held(UnsentEdit(edit: edit, reason: "The text is too large to send. Shorten it to save it.")))
                 }
+                let stale = item.version > version
                 let read = state.versions[version]
-                if let body = edit.body, item.version > version, item.body != read?.body, item.body != body {
-                    let copy = "copy-\(state.copies.count + 1)"
-                    state.copies[copy] = DocumentEdit(title: edit.title, body: body)
-                    return .answered(.keptAsCopy(copyID: copy, fields: ["body"]))
-                }
-                if let title = edit.title { item.title = title }
-                if let body = edit.body { item.body = body }
-                item.version += 1
-                state.current = item
-                state.versions[item.version] = item
-                // The version this write made, which a later change does not move.
-                let outcome: SaveOutcome =
-                    switch state.answer {
-                    case .serverWithoutVersion: .saved(version: version)
-                    case .slow: .queued
-                    default: .saved(version: item.version)
+                var merged: [String] = []
+                var kept: [String] = []
+                var colliding: [String] = []
+                func judge(_ name: String, sent: String?, read: String?, holds: String?, policy: MergePolicy) -> Bool {
+                    guard let sent else { return false }
+                    guard stale else { return true }
+                    if sameBytes(sent, read) { return false }
+                    guard !sameBytes(holds, read) else { return true }
+                    colliding.append(name)
+                    switch policy {
+                    case .lastWriterWins:
+                        merged.append(name)
+                        return true
+                    case .keepBothCopies:
+                        kept.append(name)
+                        return false
                     }
-                return .applied(item, outcome)
+                }
+                let takesTitle = judge(
+                    "title", sent: edit.title, read: read?.title, holds: item.title, policy: state.titlePolicy)
+                let takesBody = judge(
+                    "body", sent: edit.body, read: read?.body, holds: item.body, policy: state.bodyPolicy)
+                var copyID: String?
+                if !kept.isEmpty {
+                    let copy = "copy-\(state.copies.count + 1)"
+                    state.copies[copy] = DocumentEdit(
+                        title: kept.contains("title") ? edit.title : item.title,
+                        body: kept.contains("body") ? edit.body : item.body)
+                    copyID = copy
+                }
+                let before = item
+                if takesTitle { item.title = edit.title }
+                if takesBody { item.body = edit.body }
+                let changed = !sameBytes(item.title, before.title) || !sameBytes(item.body, before.body)
+                if changed {
+                    item.version += 1
+                    state.current = item
+                    state.versions[item.version] = item
+                }
+                // The version this write made, which a later change does not move.
+                let outcome: SaveOutcome
+                if let copyID {
+                    outcome = .keptAsCopy(copyID: copyID, fields: colliding)
+                } else {
+                    switch state.answer {
+                    case .slow: outcome = .queued
+                    case .serverWithoutVersion:
+                        outcome = merged.isEmpty ? .saved(version: version) : .merged(version: version, fields: merged)
+                    default:
+                        outcome =
+                            merged.isEmpty
+                            ? .saved(version: item.version) : .merged(version: item.version, fields: merged)
+                    }
+                }
+                state.answers.append(outcome)
+                return changed ? .applied(item, outcome) : .answered(outcome)
             }
         }
         let pause = self.pause
@@ -167,7 +265,9 @@ final class FakeDocument: ItemDocument, Sendable {
             return outcome
         case .failed: throw Failure()
         case .applied(let item, let outcome):
-            send(item)
+            let (tells, gate) = state.withLock { ($0.tellsSaves, $0.answerGate) }
+            if tells { send(item) }
+            await gate?.wait()
             if let other = state.withLock({ state -> String? in
                 defer { state.otherWriterAfterSave = nil }
                 return state.otherWriterAfterSave
@@ -203,13 +303,65 @@ final class FakeDocument: ItemDocument, Sendable {
     }
 
     func send(_ item: ItemText) {
-        let continuations = state.withLock { $0.updates }
-        for continuation in continuations { continuation.yield(item) }
+        for feed in state.withLock({ $0.updates }) { feed.send(item) }
     }
 
     func settle(_ settlement: SaveSettlement) {
-        let continuations = state.withLock { $0.settlements }
-        for continuation in continuations { continuation.yield(settlement) }
+        for feed in state.withLock({ $0.settlements }) { feed.send(settlement) }
+    }
+}
+
+/// A stream that knows how many of its elements its reader has finished handling: a reader that asks for the next
+/// element has finished with every one before it.
+final class Feed<Element: Sendable>: Sendable {
+    private struct State {
+        var pending: [Element] = []
+        var waiting: CheckedContinuation<Element?, Never>?
+        var delivered = 0
+        var handled = 0
+    }
+
+    private let state = Mutex(State())
+
+    var stream: AsyncStream<Element> { AsyncStream(unfolding: { await self.next() }) }
+
+    var handled: Int { state.withLock { $0.handled } }
+
+    func send(_ element: Element) {
+        let waiting = state.withLock { state -> CheckedContinuation<Element?, Never>? in
+            guard let waiting = state.waiting else {
+                state.pending.append(element)
+                return nil
+            }
+            state.waiting = nil
+            state.delivered += 1
+            return waiting
+        }
+        waiting?.resume(returning: element)
+    }
+
+    private func next() async -> Element? {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let ready = state.withLock { state -> Element?? in
+                    state.handled = state.delivered
+                    if Task.isCancelled { return .some(nil) }
+                    guard !state.pending.isEmpty else {
+                        state.waiting = continuation
+                        return nil
+                    }
+                    state.delivered += 1
+                    return state.pending.removeFirst()
+                }
+                if let ready { continuation.resume(returning: ready) }
+            }
+        } onCancel: {
+            let waiting = state.withLock { state in
+                defer { state.waiting = nil }
+                return state.waiting
+            }
+            waiting?.resume(returning: nil)
+        }
     }
 }
 

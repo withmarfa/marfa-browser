@@ -109,7 +109,7 @@ struct MakingWriteTests {
         #expect(UUID(uuidString: made.id) != nil)
         let item = try #require(try await rig.fake.copy.items.get(made.id))
         #expect(item.properties["title"] == .string("Ask about the tile workshop "))
-        #expect(item.properties["body"] == .string(text))
+        #expect(sameBytes(string(of: item.properties["body"]), text))
         #expect(item.properties["language"] == .string("Portuguese"))
         #expect(item.tier == .feed)
         #expect(item.tags.sorted() == ["azulejos", "lisbon-2027"])

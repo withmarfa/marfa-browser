@@ -78,7 +78,7 @@ struct EditorHeadingPageTests {
         defer { page.controller.teardown() }
         #expect(await page.settle())
         let shown = try #require(try await page.field())
-        #expect(shown == "One\ntwo\nCafe\u{301}  ", "WebKit's field gives line endings back as LF.")
+        #expect(sameBytes(shown, "One\ntwo\nCafe\u{301}  "), "WebKit's field gives line endings back as LF.")
 
         try await page.type("X", at: 5)
 

@@ -93,6 +93,10 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
   conflict.
+- `SaveOutcome.merged(version:fields:)` means the Marfa settled a collision on a field the save sent by the type's merge
+  policy, under which the item keeps the text the save sent, at a version that can be more than one past the version the
+  save read. The editor treats it as `.saved`. The answer's fields are the item type's names, so the editor does not
+  read them.
 - A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
   `SaveSettlement`. Queued text counts as kept. An answer that comes after the editor of the item closed reaches no
   editor: a refusal then is left in the working copy's queue, and the app does not yet show it
@@ -455,6 +459,9 @@ works on its own, for a quick run of one package, but it builds the package's de
 Every `swift build`, `swift test` and `swift package` call takes `--disable-keychain`. Without it, SwiftPM reads
 github.com credentials from the login keychain, which raises a keychain dialog on the Mac's screen. `xcodebuild` never
 uses the login keychain: it builds unsigned, with the settings above.
+
+A test of byte-for-byte text compares UTF-8 bytes (`sameBytes`, in each test target's `ByteText.swift`), never `String ==`,
+which counts a composed and a decomposed "é" as equal.
 
 Do not launch the app from an agent session: it opens a window.
 
