@@ -11,7 +11,8 @@ struct ItemPage: Sendable {
     var completeness: Completeness = .complete
 }
 
-/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view and the server's bin.
+/// An ``ItemListing`` over a source that answers a page at a time: the items of a saved view, the server's bin and a
+/// list the copy cannot answer, which the Marfa does.
 ///
 /// It knows only the pages it has read, and reads the next one when a view gets near the end of them, so what it
 /// costs follows how far the person has scrolled. ``count`` is the items read so far, and grows as pages arrive.
@@ -44,7 +45,8 @@ final class PagedListing: ItemListing {
     private var items: [Item] = []
     private var next: String?
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var paging = false
+    /// The generation a read of the next page was started for, while it waits, so only that read clears it.
+    @ObservationIgnored private var paging: Int?
     @ObservationIgnored private var follow: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var settling: Task<Void, Never>?
@@ -172,14 +174,14 @@ final class PagedListing: ItemListing {
     }
 
     private func wantsMore(upTo end: Int) {
-        guard error == nil, !paging, next != nil, end + Self.margin >= items.count else { return }
-        paging = true
+        guard error == nil, paging != generation, next != nil, end + Self.margin >= items.count else { return }
         let number = generation
+        paging = number
         Task { await self.more(number) }
     }
 
     private func more(_ number: Int) async {
-        defer { paging = false }
+        defer { if paging == number { paging = nil } }
         guard number == generation, let cursor = next else { return }
         isLoading = true
         let query = query
@@ -238,7 +240,7 @@ final class PagedListing: ItemListing {
         failure: (any Error)?
     ) {
         guard number == generation else { return }
-        paging = false
+        paging = nil
         isLoading = false
         if let failure {
             error = failure

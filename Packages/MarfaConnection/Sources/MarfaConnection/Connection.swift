@@ -455,7 +455,7 @@ public final class Connection {
             await applyFileCacheLimit(to: copy)
             let driver = CopyDriver(copy: copy, hydrating: .everything)
             state = .open(Instance(id: remembered.id, name: remembered.name, address: address), driver)
-            verify(driver, with: server, against: remembered)
+            verify(driver, copy: copy, with: server, against: remembered)
             return
         }
         let description: InstanceDescription
@@ -494,10 +494,29 @@ public final class Connection {
     }
 
     /// Asks the Marfa who it is, and closes the copy if it is not the one the app remembers at this address.
-    private func verify(_ driver: CopyDriver, with server: Server, against remembered: StoreLocation.KnownInstance) {
+    ///
+    /// When the Marfa cannot be asked, such as when the Mac is offline at launch, it asks again each time the copy's
+    /// connection changes to one that is not offline, until the Marfa answers or the copy closes.
+    private func verify(
+        _ driver: CopyDriver, copy: WorkingCopy, with server: Server, against remembered: StoreLocation.KnownInstance
+    ) {
         let describe = services.describe
+        let updates = copy.updates()
         verifying = Task { [weak self] in
-            guard let description = try? await describe(server), !Task.isCancelled else { return }
+            var description = try? await describe(server)
+            var last: CopyConnection?
+            if description == nil {
+                for await update in updates {
+                    if Task.isCancelled { return }
+                    let connection = update.connection
+                    if connection == .closed { return }
+                    defer { last = connection }
+                    guard connection != last, MarfaAccount.reach(connection) == .reachable else { continue }
+                    description = try? await describe(server)
+                    if description != nil { break }
+                }
+            }
+            guard let description, !Task.isCancelled else { return }
             await self?.finishVerifying(driver, remembered: remembered, description: description)
         }
     }
@@ -520,8 +539,8 @@ public final class Connection {
             try? stores.remember(.init(id: remembered.id, name: description.name), at: address)
             state = .open(Instance(id: instance.id, name: description.name, address: address), driver)
         }
-        // The driver sends only after a write made through it, so a queue left by an earlier run waits until the next
-        // write. It goes now, and only now: the queue is this Marfa's, not one for whatever answered at the address.
+        // The core refuses a drain to another instance, so a queue is never sent to a different Marfa. The driver
+        // sends only after a write made through it, so this starts a queue left by an earlier run sooner.
         await driver.sendNow()
     }
 }

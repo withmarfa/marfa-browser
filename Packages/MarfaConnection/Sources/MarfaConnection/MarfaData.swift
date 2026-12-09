@@ -6,8 +6,7 @@ import Marfa
 /// stands with its Marfa.
 ///
 /// The app makes one when a connection opens and passes the sources to the shell and the editor through
-/// `BrowserServices`. Nothing outside this package reaches a working copy directly, and this keeps no state about
-/// Marfa data beyond what the package's working copy holds.
+/// `BrowserServices`. This keeps no state about Marfa data beyond what the package's working copy holds.
 @MainActor
 public final class MarfaData: ItemListingSource {
     public let copy: WorkingCopy

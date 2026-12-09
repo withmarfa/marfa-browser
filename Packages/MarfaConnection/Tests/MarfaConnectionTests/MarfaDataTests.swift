@@ -215,6 +215,37 @@ struct MarfaDataTests {
         #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
     }
 
+    @Test func aSourceShowsItsNameOnceTheConnectionComesBackAfterAFailedRead() async throws {
+        let fake = Fixtures.fake([])
+        let reads = Mutex(0)
+        let sources = SourceNames {
+            let attempt = reads.withLock { count in
+                count += 1
+                return count
+            }
+            guard attempt > 1 else { throw MarfaError.network(message: "Offline.") }
+            return [ItemSource(code: "readwise", name: "Readwise", nameOrigin: .app)]
+        }
+        let details = RowDetails(copy: fake.copy, sources: sources)
+        let item = Fixtures.item("a", title: "A", source: "readwise")
+
+        #expect(details.row(for: item).sourceName == "readwise")
+        #expect(await eventually { reads.withLock { $0 } == 1 && sources.failed })
+
+        // Offline and connecting say nothing about the Marfa being reachable.
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.network(message: "Offline."))))
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .connecting))
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        #expect(await eventually { reads.withLock { $0 } == 2 })
+        #expect(await eventually { details.row(for: item).sourceName == "Readwise" })
+
+        // A read that answered is not made again.
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .needsHydration(nil)))
+        #expect(await eventually { details.row(for: item).sourceName == "Readwise" })
+        #expect(reads.withLock { $0 } == 2)
+    }
+
     @Test func aRowCarriesTheItemsLastActivityApartFromWhenItWasChanged() async throws {
         let (_, fake, _) = data([])
         var item = Fixtures.item("c", title: "Planning", updated: "2026-01-03T03:04:05Z")

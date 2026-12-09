@@ -3,10 +3,11 @@ import Foundation
 import Marfa
 import Observation
 
-/// The names of the sources that write items, read once from the Marfa that holds them.
+/// The names of the sources that write items, read from the Marfa that holds them.
 ///
 /// A working copy holds no source names. Until the Marfa has answered, or when it cannot be reached, a source is shown
-/// by its code, which is what Marfa itself falls back to.
+/// by its code, which is what Marfa itself falls back to. A read that failed is made again by ``reload()`` when the
+/// copy's connection becomes reachable.
 @MainActor
 @Observable
 public final class SourceNames {
@@ -17,6 +18,7 @@ public final class SourceNames {
 
     private let load: Load?
     @ObservationIgnored private var asked = false
+    @ObservationIgnored private(set) var failed = false
 
     public init(load: Load?) {
         self.load = load
@@ -32,13 +34,21 @@ public final class SourceNames {
         guard !asked, let load else { return }
         asked = true
         Task { [weak self] in
-            guard let sources = try? await load() else { return }
+            guard let sources = try? await load() else {
+                self?.failed = true
+                return
+            }
+            self?.failed = false
             self?.names = Dictionary(sources.map { ($0.code, $0.name) }, uniquingKeysWith: { first, _ in first })
         }
     }
 
-    /// Reads the names again, for when the Marfa has become reachable.
-    public func reload() {
+    /// Reads the names again when the last read failed, for when the Marfa has become reachable.
+    ///
+    /// A read that answered, or is still under way, is not repeated.
+    func reload() {
+        guard failed else { return }
+        failed = false
         asked = false
         loadOnce()
     }
@@ -115,6 +125,7 @@ final class RowDetails {
     }
 
     private func heard(_ update: CopyUpdate) {
+        if MarfaAccount.reach(update.connection) == .reachable { sources.reload() }
         switch update.reread {
         case .everything:
             Task { await self.checkCatalog() }
