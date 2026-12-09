@@ -225,7 +225,8 @@ struct ItemWindowTests {
         let (rig, calls) = window()
         let log = FieldLog()
         registerField(in: rig, log: log, outcome: .failed(reason: "The disk is full."))
-        let result = await rig.model.deletes.delete(DeletePreview(named: ["a"], taken: [], takenIsWhole: true, othersCount: 0))
+        let result = await rig.model.deletes.delete(
+            DeletePreview(named: ["a"], taken: [], takenIsWhole: true, othersCount: 0))
         #expect(result.failures.map(\.id) == ["a"], "A caller never reads an unsaved stop as a delete that worked.")
         #expect(result.failures.first?.reason == "The disk is full.")
         #expect(rig.backend.deleted.isEmpty)

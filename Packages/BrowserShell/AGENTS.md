@@ -40,10 +40,13 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 ## Deleting
 
-- **One delete at a time.** `isDeleting` is set while a move to the Bin, a collection delete, a delete for good or an
-  empty of the Bin is read or made, and `isAsking` while its question is up. Every request checks both, and every case
-  of `confirm(_:)` that moves items to the Bin or deletes them for good sets `isDeleting` until the server answers, so
-  a second Delete does nothing.
+- **`DeleteFlow` runs every delete.** Each window's `ShellModel` has its own (`deletes`), never the `MarfaModel`. It
+  reads what it needs of the window through `DeleteFlow.Window` at the moment it needs it (the Bin's listing, the open
+  item, saving before the Bin, the notice), and a delete under way holds the window's model (`owner`) until it ends.
+- **One delete at a time.** `DeleteFlow.isDeleting` is set while a move to the Bin, a collection delete, a delete for
+  good or an empty of the Bin is read or made, and `isAsking` while its question is up. Every request checks both, and
+  every case of `confirm(_:)` that moves items to the Bin or deletes them for good sets `isDeleting` until the server
+  answers, so a second Delete does nothing.
 - **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
   when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
@@ -118,8 +121,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **An item in the Bin shows its text to read, with no editor** (`BinnedItemText`, `BinnedTextView`): the text
   of the copy byte for byte, or a line saying the copy does not hold the item. Only an item the copy holds opens in a
   window of its own (`canOpenInWindow`); one only the Bin lists opens in the browser window.
-- **Delete for good works from an item window** (`requestPurge`), asks as the Bin does, takes one delete at a time
-  (`isDeleting`), and closes the window when the item is gone.
+- **Delete for good works from an item window** (`DeleteFlow.requestPurge`), asks as the Bin does, takes one delete at
+  a time (`DeleteFlow.isDeleting`), and closes the window when the item is gone.
 
 ## A file's page
 
