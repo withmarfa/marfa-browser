@@ -28,7 +28,7 @@ if ! gh release view "$tag" --json body --jq .body >"$work/body" 2>"$work/error"
 fi
 
 withdrawn=false
-if [ "$(head -n 1 "$work/body")" = "$line" ]; then withdrawn=true; fi
+if [ "$(head -n 1 "$work/body" | tr -d '\r')" = "$line" ]; then withdrawn=true; fi
 
 if [ "$command" = refuse ]; then
   if [ "$withdrawn" = true ]; then

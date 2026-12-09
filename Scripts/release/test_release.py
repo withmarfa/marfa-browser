@@ -1167,6 +1167,14 @@ class WithdrawReleaseTests(unittest.TestCase):
         self.assertIn("Release a higher version instead.", result.stdout)
         self.assertEqual(self.log.read_text().count("release edit"), 1)
 
+    def test_a_withdrawn_release_whose_notes_were_saved_with_crlf_is_still_withdrawn(self):
+        # A browser saves the notes field with CRLF line ends.
+        self.body.write_bytes(b"> **Withdrawn:** This version is no longer offered as an update. Use a later version.\r\n\r\nOld.\r\n")
+        result = self.run_script(command="refuse")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(self.run_script(command="mark").returncode, 0)
+        self.assertEqual(self.body.read_bytes().count(b"Withdrawn:"), 1)
+
     def test_publishing_goes_ahead_for_a_release_not_withdrawn_or_not_yet_made(self):
         for notes in ("### Fixed\n- Notes.\n", "", "Notes that quote it later:\n> **Withdrawn:** This version is no longer offered as an update. Use a later version.\n"):
             with self.subTest(notes=notes):
