@@ -21,9 +21,9 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// What one browser window does: it runs the commands, opens items, and holds the notices.
 ///
 /// What the window shows of its place (the list, its selection, the open item) is its ``PageModel``. Its sheets and
-/// prompts are its ``ShellSheets``, and its deletes run in its ``DeleteFlow``. What every window of the Marfa shares (the catalog, the counts, the favourites, the recent items
-/// and the held changes) is the ``MarfaModel`` it is made from. It holds no row: the views read them from the listing as
-/// they appear.
+/// prompts are its ``ShellSheets``, and its deletes run in its ``DeleteFlow``. What every window of the Marfa shares
+/// (the catalog, the counts, the favourites, the recent items and the held changes) is the ``MarfaModel`` it is made
+/// from. It holds no row: the views read them from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
