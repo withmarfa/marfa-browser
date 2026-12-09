@@ -71,6 +71,9 @@ public final class ShellModel {
     private(set) var layout: ListLayout
     @ObservationIgnored private(set) var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
+    /// The row of a selection of several that the mouse went down on, which becomes the only one selected when the mouse
+    /// comes up without a drag.
+    @ObservationIgnored private var collapsingTo: String?
     /// The letters typed to select a row.
     @ObservationIgnored var typedPrefix = TypedPrefix()
     /// Where each place's list was left, so coming back to it finds the same rows.
@@ -521,15 +524,32 @@ public final class ShellModel {
     /// The ID of the row at `index` of the list shown.
     func id(at index: Int) -> String? { listing?.id(at: index) }
 
-    func click(_ index: Int, command: Bool, shift: Bool) {
+    /// The mouse goes down on the row at `index`.
+    ///
+    /// A plain press on a row that is one of several selected keeps the selection, so the selection can be dragged; the
+    /// press selects only that row if the mouse comes up with no drag (``releaseClick(_:)``).
+    func click(_ index: Int, command: Bool, shift: Bool, waitsForDrag: Bool = true) {
         guard let listing, let id = listing.id(at: index) else { return }
-        if shift {
+        collapsingTo = nil
+        if waitsForDrag, !command, !shift, selection.contains(id), selection.count > 1 {
+            collapsingTo = id
+        } else if shift {
             selection.extend(to: index, count: listing.count, idAt: listing.id(at:))
         } else if command {
             selection.toggle(id, at: index)
         } else {
             selection.select(only: id, at: index)
         }
+    }
+
+    /// Selects only the row at `index`, as an action that opens or selects it does, with no drag to wait for.
+    func select(only index: Int) { click(index, command: false, shift: false, waitsForDrag: false) }
+
+    /// The mouse comes up on the row at `index` with no drag since it went down.
+    func releaseClick(_ index: Int) {
+        defer { collapsingTo = nil }
+        guard let listing, let id = listing.id(at: index), collapsingTo == id else { return }
+        selection.select(only: id, at: index)
     }
 
     func selectAll() {

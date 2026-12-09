@@ -145,7 +145,8 @@ struct ShellCard: View {
         }
         .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
         .clicks(
-            select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil, open: open
+            select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil,
+            released: selectable ? index.map { index in { model.releaseClick(index) } } : nil, open: open
         )
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
@@ -157,7 +158,7 @@ struct ShellCard: View {
 
     private var selectAction: (@MainActor @Sendable () -> Void)? {
         guard selectable, let index else { return nil }
-        return { [model] in model.click(index, command: false, shift: false) }
+        return { [model] in model.select(only: index) }
     }
 
     /// What VoiceOver reads of the card: its name, its type, and the facts under it.
@@ -182,7 +183,7 @@ struct ShellCard: View {
 
     private static func open(_ model: ShellModel, _ row: ItemRow, _ index: Int?, _ selectable: Bool) {
         if selectable, let index {
-            model.click(index, command: false, shift: false)
+            model.select(only: index)
             model.openRow(at: index)
         } else {
             model.open(row.id)

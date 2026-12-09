@@ -310,17 +310,19 @@ struct ItemRowView: View {
         } columns: {
             columns.cells(row, names: names)
         }
-        .clicks(select: { model.click(index, command: $0, shift: $1) }, open: openRow)
+        .clicks(
+            select: { model.click(index, command: $0, shift: $1) }, released: { model.releaseClick(index) },
+            open: openRow)
         .modifier(RowDrag(model: model, row: row))
         .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
         .itemElement(
             label: columns.spoken(row, names: names), isSelected: selected,
             isOpen: model.navigation.openItemID == row.id,
-            select: { model.click(index, command: false, shift: false) }, open: openRow)
+            select: { model.select(only: index) }, open: openRow)
     }
 
     private func openRow() {
-        model.click(index, command: false, shift: false)
+        model.select(only: index)
         model.openRow(at: index)
     }
 

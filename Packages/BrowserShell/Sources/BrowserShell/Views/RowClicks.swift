@@ -19,15 +19,23 @@ extension View {
     /// With `select`, a click selects on mouse-down and a double-click opens. With none, a click opens, as on Home.
     /// One gesture reads the click count and the modifier keys from the same event, so a single click is never held
     /// back to see whether a second follows.
+    ///
+    /// `released` is told when the mouse comes up having moved only a click's distance, for a press that waits to see
+    /// whether it was a drag.
     func clicks(
-        select: (@MainActor (_ command: Bool, _ shift: Bool) -> Void)?, open: @escaping @MainActor () -> Void
+        select: (@MainActor (_ command: Bool, _ shift: Bool) -> Void)?, released: (@MainActor () -> Void)? = nil,
+        open: @escaping @MainActor () -> Void
     ) -> some View {
-        modifier(Clicks(select: select, open: open))
+        modifier(Clicks(select: select, released: released, open: open))
     }
 }
 
 private struct Clicks: ViewModifier {
+    /// How far the mouse may move between going down and coming up and still be a click.
+    private static let slop: CGFloat = 4
+
     let select: (@MainActor (Bool, Bool) -> Void)?
+    let released: (@MainActor () -> Void)?
     let open: @MainActor () -> Void
     @State private var lastPress: TimeInterval?
 
@@ -45,6 +53,9 @@ private struct Clicks: ViewModifier {
                         case .select(let command, let shift): select(command, shift)
                         case .open: open()
                         }
+                    }
+                    .onEnded { value in
+                        if hypot(value.translation.width, value.translation.height) <= Self.slop { released?() }
                     })
         } else {
             content

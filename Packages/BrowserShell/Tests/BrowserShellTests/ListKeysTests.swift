@@ -225,6 +225,46 @@ struct ListKeyModelTests {
         #expect(rig.model.typeToSelect("c") == 3, "A new word starts afresh: c, not blc.")
     }
 
+    @Test func aPressOnOneOfSeveralSelectedRowsKeepsThemUntilTheMouseComesUpWithoutADrag() {
+        let rig = rig((0..<10).map { "Row \($0)" })
+        show(10, in: rig)
+        rig.model.click(1, command: false, shift: false)
+        rig.model.click(6, command: false, shift: true)
+        #expect(rig.model.selection.count == 6)
+
+        rig.model.click(3, command: false, shift: false)
+        #expect(rig.model.selection.count == 6, "The press waits to see whether the rows are dragged.")
+        rig.model.releaseClick(3)
+        #expect(rig.model.selection.ids == ["r3"], "No drag: the row alone is selected, as in Finder.")
+    }
+
+    @Test func aDragOfSeveralSelectedRowsLeavesThemSelected() {
+        let rig = rig((0..<10).map { "Row \($0)" })
+        show(10, in: rig)
+        rig.model.click(1, command: false, shift: false)
+        rig.model.click(6, command: false, shift: true)
+        rig.model.click(3, command: false, shift: false)
+        // A drag ends with no release at the row, and the next press starts afresh.
+        rig.model.click(8, command: false, shift: false)
+        rig.model.releaseClick(3)
+        #expect(rig.model.selection.ids == ["r8"], "A release belongs to its own press.")
+    }
+
+    @Test func aPressWithAModifierOrOnAnUnselectedRowActsAtOnce() {
+        let rig = rig((0..<10).map { "Row \($0)" })
+        show(10, in: rig)
+        rig.model.click(1, command: false, shift: false)
+        rig.model.click(4, command: false, shift: true)
+        rig.model.click(8, command: false, shift: false)
+        #expect(rig.model.selection.ids == ["r8"])
+        rig.model.click(2, command: true, shift: false)
+        rig.model.click(3, command: true, shift: false)
+        rig.model.click(2, command: true, shift: false)
+        #expect(rig.model.selection.ids == ["r3", "r8"])
+        rig.model.select(only: 3)
+        #expect(rig.model.selection.ids == ["r3"], "An action that opens a row selects it alone at once.")
+    }
+
     @Test func typingMatchesIgnoringCaseAndAccents() {
         let rig = rig(["Éclair", "Zebra"])
         show(2, in: rig)
