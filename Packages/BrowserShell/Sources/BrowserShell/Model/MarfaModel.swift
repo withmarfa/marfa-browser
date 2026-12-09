@@ -83,7 +83,7 @@ public final class MarfaModel {
     // MARK: Running
 
     /// Starts reading the catalog and following it, keeping the counts by type and keeping the held changes, once.
-    func start() {
+    public func start() {
         guard !hasStarted else { return }
         hasStarted = true
         let (catalog, overview, typeCounts, backend, heldChanges) = (
@@ -100,7 +100,7 @@ public final class MarfaModel {
     /// Ends every read and drops the probes, so a Marfa that closed is never read again.
     ///
     /// It is safe to call twice.
-    func stop() {
+    public func stop() {
         for task in running { task.cancel() }
         running = []
         catalog.stop()
