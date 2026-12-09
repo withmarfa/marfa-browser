@@ -391,6 +391,25 @@ struct OrganisingSheetTests {
         #expect(rig.model.notice?.text.contains("No.") == true)
     }
 
+    @Test func aCollectionDeleteThatPartlyFailsKeepsItsPageWhenItsProblemIsToldElsewhere() async {
+        let rig = rig(.collection("c1"))
+        var told: [String] = []
+        rig.model.elsewhere = ShellElsewhere(open: { _, _ in }, tell: { told.append($0) }, searchCommands: {})
+        rig.backend.failing = ["c2"]
+        let preview = DeletePreview(
+            named: ["c1", "c2"], taken: [],
+            plans: [
+                DeletePlan(entries: [.init(id: "c1", type: "core.collection"), .init(id: "c2", type: "core.note")])
+            ],
+            refused: [])
+
+        await rig.model.deleteCollection("c1", as: preview)
+
+        #expect(rig.model.place == .collection("c1"))
+        #expect(rig.model.notice?.kind != .problem)
+        #expect(told.count == 1)
+    }
+
     // MARK: Change Type
 
     private let plant = TypeEntry(id: "app.plant", label: "Plant", plural: "Plants")
