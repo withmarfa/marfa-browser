@@ -99,19 +99,6 @@ import Testing
         #expect(Row.keyAction(.space, isExpanded: true) == .open)
     }
 
-    @Test func theArrowsShowAndHideWhatIsInsideARow() {
-        #expect(Row.keyAction(.rightArrow, isExpanded: false) == .expand)
-        #expect(Row.keyAction(.rightArrow, isExpanded: true) == nil)
-        #expect(Row.keyAction(.leftArrow, isExpanded: true) == .collapse)
-        #expect(Row.keyAction(.leftArrow, isExpanded: false) == nil)
-    }
-
-    @Test func aRowThatHoldsNothingIgnoresTheArrows() {
-        #expect(Row.keyAction(.rightArrow, isExpanded: nil) == nil)
-        #expect(Row.keyAction(.leftArrow, isExpanded: nil) == nil)
-        #expect(Row.keyAction(.upArrow, isExpanded: nil) == nil)
-    }
-
     @Test func aRowsStateWinsOverThePointer() {
         #expect(RowHighlight.none.fill(isHovered: false) == .clear)
         #expect(RowHighlight.none.fill(isHovered: true) == .hover)
@@ -123,8 +110,6 @@ import Testing
     private struct Condition: Identifiable {
         var id: Int
     }
-
-    private typealias Row = OpeningRow<EmptyView, EmptyView, EmptyView>
 
     @Test func theWaveformFitsAsManyBarsAsTheWidthHoldsAndTakesTheLoudestOfEach() {
         // 3 wide and 2 apart: ten bars take 48, an eleventh needs 53.

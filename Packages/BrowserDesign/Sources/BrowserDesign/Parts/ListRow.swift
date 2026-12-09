@@ -2,10 +2,9 @@ import SwiftUI
 
 /// An item in a list: its type's icon, its name, then its columns at fixed widths.
 ///
-/// The row is 36 high, 12 in at each side, with its parts 10 apart and corners of 8. The name takes the room the columns
-/// leave, on one line, cut with an ellipsis. The row's state is the one row fill (``RowHighlight``), as a row that opens
-/// draws it. The row draws only: the list it is in clicks, selects and opens it. A row inside another (a collection's,
-/// or what went to the bin with an item) is drawn `level` steps in.
+/// The name takes the room the columns leave, on one line, cut with an ellipsis. The row's state is the one row fill
+/// (``RowHighlight``). The row draws only: the list it is in clicks, selects and opens it. A row inside another (a
+/// collection's, or what went to the bin with an item) is drawn `level` steps in.
 public struct ListRow<Lead: View, Name: View, Columns: View>: View {
     @State private var isHovered = false
     private let highlight: RowHighlight

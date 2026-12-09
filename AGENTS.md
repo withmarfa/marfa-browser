@@ -363,7 +363,7 @@ Writing section of Apple's Human Interface Guidelines.
   `BottomBar` (the formatting bar, the players and the selection bar are all built on it; `bottomBar(_:)` puts an
   open bar in the middle of its page's foot and tucks a folded one into the bottom trailing corner, clear of a panel
   floated with `floatingPanel(isShown:_:)`), `SelectionBar`, `ListRow`
-  and `OpeningRow` (one row fill, `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
+  (every row fills for its state through `rowFill(_:isHovered:radius:)`), `Panel` (with `PanelPlace`, `PanelLinks`, `Outline`
   and `Tags`), `Notice`, `FloatingNotice`, `Advice`, `SurfaceGroup` (the hairline group of Home's notices and the settings rows),
   `ItemBar` (which shows the item's title once its page has scrolled the heading out of view: a page says so with
   `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with

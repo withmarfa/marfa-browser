@@ -57,8 +57,6 @@ public enum DesignColor {
     public static let highlight = ColorAsset.highlight.color
     /// Behind a menu the app draws itself.
     public static let menuBackground = ColorAsset.menuBackground.color
-    /// Over the window, under a dialog.
-    public static let veil = ColorAsset.veil.color
 }
 
 /// The color sets in the package's asset catalog, by name.
@@ -85,7 +83,6 @@ enum ColorAsset: String, CaseIterable {
     case mark = "Mark"
     case highlight = "Highlight"
     case menuBackground = "MenuBackground"
-    case veil = "Veil"
     case typeGold = "TypeGold"
     case typeClay = "TypeClay"
     case typeLeaf = "TypeLeaf"

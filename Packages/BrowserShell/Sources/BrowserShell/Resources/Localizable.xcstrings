@@ -78,28 +78,6 @@
         }
       }
     },
-    "%lld selected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld selected"
-          }
-        }
-      }
-    },
-    "A list can be narrowed to ten types at most." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A list can be narrowed to ten types at most."
-          }
-        }
-      }
-    },
     "Add Tag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,17 +140,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Added 1 file."
-          }
-        }
-      }
-    },
-    "All" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All"
           }
         }
       }
@@ -250,17 +217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose an app to open the file with."
-          }
-        }
-      }
-    },
-    "Clear selection" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear selection"
           }
         }
       }
@@ -441,17 +397,6 @@
         }
       }
     },
-    "Display" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Display"
-          }
-        }
-      }
-    },
     "Drop files here to add them, or make an item." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -507,17 +452,6 @@
         }
       }
     },
-    "Favourites" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Favourites"
-          }
-        }
-      }
-    },
     "Feed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -536,17 +470,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Forward"
-          }
-        }
-      }
-    },
-    "Gallery" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gallery"
           }
         }
       }
@@ -650,17 +573,6 @@
         }
       }
     },
-    "Library and Feed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Library and Feed"
-          }
-        }
-      }
-    },
     "Link copied." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -668,17 +580,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Link copied."
-          }
-        }
-      }
-    },
-    "List" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "List"
           }
         }
       }
@@ -870,17 +771,6 @@
         }
       }
     },
-    "Order" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order"
-          }
-        }
-      }
-    },
     "Pictures from websites aren’t loaded." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -888,17 +778,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pictures from websites aren’t loaded."
-          }
-        }
-      }
-    },
-    "Place" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Place"
           }
         }
       }
@@ -932,17 +811,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reading…"
-          }
-        }
-      }
-    },
-    "Recently Opened" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently Opened"
           }
         }
       }
@@ -1075,28 +943,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show everything here"
-          }
-        }
-      }
-    },
-    "Sort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sort"
-          }
-        }
-      }
-    },
-    "Sort by" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sort by"
           }
         }
       }
@@ -1420,17 +1266,6 @@
         }
       }
     },
-    "This list may be out of date. It updates when your Marfa is reached." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This list may be out of date. It updates when your Marfa is reached."
-          }
-        }
-      }
-    },
     "This view's order could not be applied, so it is listed in the usual order." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1471,17 +1306,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tier"
-          }
-        }
-      }
-    },
-    "Try Again" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try Again"
           }
         }
       }
@@ -1999,17 +1823,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restored."
-          }
-        }
-      }
-    },
-    "The item's properties will appear here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item's properties will appear here."
           }
         }
       }
@@ -3000,17 +2813,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Property"
-          }
-        }
-      }
-    },
-    "More" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
           }
         }
       }
