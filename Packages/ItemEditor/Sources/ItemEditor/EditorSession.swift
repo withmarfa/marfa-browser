@@ -1282,7 +1282,11 @@ public final class EditorSession {
             let state = states[part, default: PartLedger()]
             // An update older than what the part is based on is already overtaken.
             if text.version < state.version || state.copy != nil { continue }
-            if same(incoming, state.held) || same(incoming, state.sending) { continue }
+            if same(incoming, state.held) {
+                states[part, default: PartLedger()].confirmed(incoming, version: text.version)
+                continue
+            }
+            if same(incoming, state.sending) { continue }
             if same(incoming, draft(part)) {
                 states[part, default: PartLedger()].changedElsewhere(incoming, version: text.version, isDraft: true)
                 release(part, holding: incoming)

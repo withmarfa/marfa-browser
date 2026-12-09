@@ -108,8 +108,9 @@ struct EditorAnswerOrderTests {
 
     /// A save of both parts is based on the older of their versions.
     ///
-    /// The body changed elsewhere, so the title and the body are based on different versions. The answer has no
-    /// version, and the body changes again before the editor reads the item.
+    /// Another writer changed both parts while the title held typing, so the editor takes the body and keeps the title
+    /// on the version it was read at. The answer has no version, and the body changes again before the editor reads
+    /// the item.
     @Test func aDirectAnswerWithNoVersionForPartsOnDifferentVersionsIsTakenForEachPart() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
@@ -119,14 +120,15 @@ struct EditorAnswerOrderTests {
         let editor = session(document, rescue: scratch.rescue)
         await editor.start()
         editor.attach(FakePage())
+        editor.title = "Mine"
         let heard = document.handledUpdates
-        document.change(body: "Theirs")
+        document.change(title: "Their plan", body: "Theirs")
         #expect(await eventually { document.handledUpdates > heard })
         #expect(editor.body == "Theirs")
+        #expect(editor.title == "Mine")
 
         document.tellsSaves = false
         document.answer = .serverWithoutVersion
-        editor.title = "Mine"
         editor.bodyEdited("Theirs, mine")
         let gate = Gate()
         document.answerGate = gate
