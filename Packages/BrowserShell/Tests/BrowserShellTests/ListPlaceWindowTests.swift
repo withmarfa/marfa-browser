@@ -151,6 +151,24 @@ extension RealWindowTests {
             #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
         }
 
+        @Test func escapeAtTheEndOfTheListClearsTheSelectionAndLeavesTheListStill() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let window = try await openAtTheEnd(rig)
+            defer { window.close() }
+            try await window.settle()
+            let before = try #require(window.scrollOffset)
+
+            window.press(ListWindow.Key.escape)
+            try await window.settle { rig.model.page.selection.isEmpty }
+            try await window.settle()
+            #expect(rig.model.page.selection.isEmpty)
+            #expect(abs((window.scrollOffset ?? 0) - before) < 1, "\(String(describing: window.scrollOffset)) \(before)")
+
+            window.press(ListWindow.Key.up)
+            try await window.settle { rig.model.page.selection.ids == ["r\(rowCount - 2)"] }
+            #expect(rig.model.page.selection.ids == ["r\(rowCount - 2)"], "The first arrow moves on from the last row.")
+        }
+
         @Test func eachPlaceKeepsItsOwnPlaceInTheList() async throws {
             let rig = makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)
