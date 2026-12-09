@@ -56,9 +56,10 @@ struct ListWindow {
         }
     }
 
-    /// ``settle(until:)`` with no limit of its own, for what a busy machine can take long to draw: the window is drawn
-    /// until `reached` holds, and the test's time limit ends a wait that is never met. A list says which rows it shows
-    /// only as it is drawn, so no event can be waited on instead.
+    /// Draws the window until `reached` holds, with no limit of its own.
+    ///
+    /// For what a busy machine can take long to draw: the test's time limit ends a wait that is never met. A list says
+    /// which rows it shows only as it is drawn, so there is no event to wait on instead.
     func draw(until reached: () -> Bool) async throws {
         try await settle()
         while !reached() {

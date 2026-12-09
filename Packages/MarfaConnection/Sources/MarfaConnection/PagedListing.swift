@@ -49,8 +49,9 @@ final class PagedListing: ItemListing {
     @ObservationIgnored private var paging: Int?
     /// The end of the rows the last page read was wanted for, so a read a reread drops, or holds back, is started after.
     @ObservationIgnored private var wanted = 0
-    /// The generation of the read from the first page that has not landed yet. A page appended meanwhile would be
-    /// dropped when it lands, so the rows asked for meanwhile wait for it.
+    /// The generation of the read from the first page that has not landed yet.
+    ///
+    /// A page appended meanwhile would be dropped when it lands, so the rows asked for meanwhile wait for it.
     @ObservationIgnored private var rereading: Int?
     @ObservationIgnored private var follow: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
