@@ -9,9 +9,16 @@ import Foundation
 /// what the editor wrote, so a file the person changed stays.
 public struct TextRescue: Sendable {
     public let directory: URL
+    /// Told each time a file is read to check what it holds, so a test can count the reads.
+    private let onRead: (@Sendable (URL) -> Void)?
 
     public init(directory: URL) {
+        self.init(directory: directory, onRead: nil)
+    }
+
+    init(directory: URL, onRead: (@Sendable (URL) -> Void)?) {
         self.directory = directory
+        self.onRead = onRead
     }
 
     /// The folder the app keeps unsaved text in: `Unsaved Text` in a folder named for the app's display name, inside
@@ -49,6 +56,7 @@ public struct TextRescue: Sendable {
 
     /// Whether the file at `url` holds exactly `text`, byte for byte.
     public func holds(_ url: URL, exactly text: String) -> Bool {
+        onRead?(url)
         guard let data = try? Data(contentsOf: url) else { return false }
         return data == Data(text.utf8)
     }

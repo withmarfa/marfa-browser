@@ -93,11 +93,18 @@ extension EditorPageDriving {
 /// Whether two texts are the same bytes.
 ///
 /// Swift's `==` counts "é" typed as one character and as two as equal, and a text that differs only so is still a
-/// different text to save.
+/// different text to save. A text of another length is a different text without a look at its bytes, and two of the
+/// same length are compared as raw bytes in one pass.
 func same(_ first: String?, _ second: String?) -> Bool {
     switch (first, second) {
     case (nil, nil): true
-    case (let first?, let second?): first.utf8.elementsEqual(second.utf8)
+    case (var first?, var second?):
+        first.utf8.count == second.utf8.count
+            && first.withUTF8 { one in
+                second.withUTF8 { other in
+                    one.isEmpty || memcmp(one.baseAddress, other.baseAddress, one.count) == 0
+                }
+            }
     default: false
     }
 }
@@ -377,18 +384,21 @@ public final class EditorSession {
     /// not saved, since a stopped session sends nothing.
     public var unkeptText: [UnkeptText] {
         guard opened else { return [] }
-        return EditorPart.allCases.flatMap(pieces(of:))
+        return EditorPart.allCases.flatMap { pieces(of: $0, checkingFiles: true) }
     }
 
     /// The unkept text of `part`.
     ///
     /// Text kept in a file of its own belongs to the body.
-    private func pieces(of part: EditorPart) -> [UnkeptText] {
+    ///
+    /// - Parameter checkingFiles: Whether each piece's file is read to see that it still holds the text. Drawing the
+    ///   editor does not read, and takes the file the session wrote as the one that holds the text.
+    private func pieces(of part: EditorPart, checkingFiles: Bool = true) -> [UnkeptText] {
         guard opened else { return [] }
-        var pieces = [piece(of: part)].compactMap { $0 }
+        var pieces = [piece(of: part, checkingFiles: checkingFiles)].compactMap { $0 }
         guard part == .body else { return pieces }
         for text in telling.filed {
-            let file = text.file.flatMap { rescue.holds($0, exactly: text.text) ? $0 : nil }
+            let file = text.file.flatMap { !checkingFiles || rescue.holds($0, exactly: text.text) ? $0 : nil }
             pieces.append(
                 UnkeptText(
                     source: .filed(text.id), field: EditorPart.body.fieldName, text: text.text, reason: text.reason,
@@ -397,9 +407,11 @@ public final class EditorSession {
         return pieces
     }
 
-    private func piece(of part: EditorPart) -> UnkeptText? {
-        guard isUnsaved(part) else { return nil }
+    private func piece(of part: EditorPart, checkingFiles: Bool = true) -> UnkeptText? {
         let state = states[part, default: PartLedger()]
+        // Every reason below needs one of these, so text that none of them holds is never compared.
+        guard mayHoldUnkeptText(state) else { return nil }
+        guard isUnsaved(part) else { return nil }
         let text = draft(part)
         let reason: String
         if phase == .inBin, !stopped, state.copy == nil {
@@ -418,7 +430,13 @@ public final class EditorSession {
             return nil
         }
         return UnkeptText(
-            source: .part(part), field: part.fieldName, text: text, reason: reason, file: fileHoldingDraft(part))
+            source: .part(part), field: part.fieldName, text: text, reason: reason,
+            file: fileHoldingDraft(part, checking: checkingFiles))
+    }
+
+    /// Whether a part could hold unkept text, since a flag that every reason in `piece(of:checkingFiles:)` needs is set.
+    private func mayHoldUnkeptText(_ state: PartLedger) -> Bool {
+        stopped || state.failed != nil || state.copy != nil || phase == .inBin || phase == .gone
     }
 
     /// What a flush says of `pieces`: why each is not kept, and where it is.
@@ -436,9 +454,16 @@ public final class EditorSession {
     /// window asks first.
     ///
     /// Close in that dialog acknowledges nothing: the report after closing names each file.
+    ///
+    /// Drawing the editor asks this on every keystroke, so it compares no text and reads no file unless a part has a
+    /// failure or a copy, the item is in the Bin or gone, or some text is filed. A file the session wrote counts as
+    /// holding its text here; a flush checks the file before it tells the person anything.
     public var hasTextNotKept: Bool {
         guard opened, !stopped else { return false }
-        return unkeptText.contains { !telling.isAcknowledged($0) }
+        guard !telling.filed.isEmpty || states.values.contains(where: mayHoldUnkeptText) else { return false }
+        return EditorPart.allCases.contains { part in
+            pieces(of: part, checkingFiles: false).contains { !telling.isAcknowledged($0) }
+        }
     }
 
     /// What the close dialog says.
@@ -460,11 +485,10 @@ public final class EditorSession {
     }
 
     /// The file this session wrote for `part`, when it holds the text of `part` byte for byte as it is now.
-    private func fileHoldingDraft(_ part: EditorPart) -> URL? {
+    private func fileHoldingDraft(_ part: EditorPart, checking: Bool = true) -> URL? {
         let text = draft(part)
-        guard let file = states[part]?.file, same(file.text, text), rescue.holds(file.url, exactly: text) else {
-            return nil
-        }
+        guard let file = states[part]?.file, same(file.text, text), !checking || rescue.holds(file.url, exactly: text)
+        else { return nil }
         return file.url
     }
 
@@ -484,7 +508,7 @@ public final class EditorSession {
         let failures = report.failures.map {
             FlushReport.Failure(name: names[$0.name] ?? $0.name, reason: $0.reason)
         }
-        let files = parts.flatMap(pieces(of:)).compactMap(\.file).reduce(into: [URL]()) { files, file in
+        let files = parts.flatMap { pieces(of: $0) }.compactMap(\.file).reduce(into: [URL]()) { files, file in
             if !files.contains(file) { files.append(file) }
         }
         return UnkeptTextReport(item: itemName, failures: failures, files: files)
@@ -589,6 +613,10 @@ public final class EditorSession {
     ///   longer remembers goes to a file.
     public func bodyEdited(_ markdown: String, generation: Int? = nil) {
         guard opened else { return }
+        // Text from the page arrives as a bridged string, which every comparison would read again in full: read it
+        // into the session's own bytes once.
+        var markdown = markdown
+        markdown.makeContiguousUTF8()
         if let generation, generation != showing {
             reportedLate(markdown, generation: generation)
             return
