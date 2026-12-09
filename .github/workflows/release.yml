@@ -5,7 +5,7 @@ name: Release
 # and not to the stable download. AGENTS.md's Releasing section says how it runs.
 # - `gate` runs first and waits for the tagged commit's `Full CI` to pass in the `ci.yml` run its push to `main` started,
 #   and the job after it does not start otherwise. It holds no environment and reads no secret, so nothing that can read
-#   one runs before the commit is known green.
+#   one runs before the commit is known green, except a withdraw, which publishes no new build.
 # - `build` signs and notarizes, and holds the Apple identity; it has no write access to the repository and no access
 #   to the downloads bucket. It signs the disk image with the Sparkle key.
 # - `publish` creates the GitHub release and uploads to the bucket; it holds those, and no Apple identity. It also holds
@@ -13,13 +13,18 @@ name: Release
 #   `release-publish` lock, so only this job knows its final bytes. The disk image goes first and the appcast last, so
 #   the feed never names a file that is not there yet. The disk image is published at an address made from its bytes,
 #   so a rebuilt tag never reuses an address that a cache holds.
-# - `build` and `publish` run in the `release` environment, which holds every secret and admits only `v*` tags. The values
-#   are validated and never printed.
-# - A manual run makes a dry run: the same steps with ad hoc signing and a throwaway Sparkle key, which skip the export,
-#   notarizing and the upload, build the appcast from a fixture feed, sign it with a second throwaway key and check the
-#   signature, and keep the disk image and the appcast as the `dry-run` artifact. A dry run reads no secret and holds no
-#   environment. A pull request that changes what this reads gets only the part `ci.yml`'s one macOS job runs: an ad hoc
-#   archive held to `verify-app.sh`.
+# - `build`, `publish` and `withdraw` run in the `release` environment, which holds every secret and admits only `v*`
+#   tags. The values are validated and never printed.
+# - A manual run without `withdraw` makes a dry run: the same steps with ad hoc signing and a throwaway Sparkle key,
+#   which skip the export, notarizing and the upload, build the appcast from a fixture feed, sign it with a second
+#   throwaway key and check the signature, and keep the disk image and the appcast as the `dry-run` artifact. A dry run
+#   reads no secret and holds no environment. A pull request that changes what this reads gets only the part `ci.yml`'s
+#   one macOS job runs: an ad hoc archive held to `verify-app.sh`.
+# - A manual run with `withdraw` set to a tag takes that release out of the appcast and builds nothing, so it publishes
+#   no new build and skips the gate. It runs on a release tag's ref, so the `release` environment admits it; on any
+#   other ref it stops before a job that can read a secret. The stable download moves to the newest release left,
+#   fetched from its enclosure and checked against it, the GitHub release is marked withdrawn, and the appcast is
+#   signed and goes last.
 on:
   push:
     tags: ['v*']
@@ -27,6 +32,11 @@ on:
     inputs:
       gate_commit:
         description: The full SHA of a commit whose Full CI the gate checks (empty checks this run's own commit)
+        required: false
+        default: ''
+        type: string
+      withdraw:
+        description: A tag to take out of the appcast, such as v1.2.3 (run on the newest release tag; empty makes a dry run)
         required: false
         default: ''
         type: string
@@ -43,6 +53,7 @@ jobs:
   # nothing either way.
   gate:
     name: Wait for a green Full CI
+    if: ${{ !inputs.withdraw }}
     runs-on: ubuntu-latest
     # Above the script's 100 minutes, so the script and not the runner says why it stopped.
     timeout-minutes: 110
@@ -296,8 +307,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
-    # Publishing reads the live appcast and writes it back, so two tags never publish at once. A group holds one running
-    # and one pending run, so a third tag pushed meanwhile cancels the pending one: rerun that tag.
+    # Publishing reads the live appcast and writes it back, so two tags, or a tag and a withdraw, never write it at once.
+    # A group holds one running and one pending job, so a third meanwhile cancels the pending one: rerun that run.
     concurrency:
       group: release-publish
       cancel-in-progress: false
@@ -322,6 +333,13 @@ jobs:
 
       - name: Name the app
         run: Scripts/release/app-info.sh >> "$GITHUB_ENV"
+
+      # A rerun of a withdrawn tag's run would put it back in the appcast and the stable download. Checked under the
+      # `release-publish` lock, so a withdraw that ran while this waited counts.
+      - name: Refuse a withdrawn tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash Scripts/release/withdraw-release.sh refuse "$TAG"
 
       - name: Check the environment's values
         env:
@@ -416,7 +434,7 @@ jobs:
   dry-run-appcast:
     name: Dry run appcast
     needs: build
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && !inputs.withdraw
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -471,3 +489,120 @@ jobs:
           path: ${{ runner.temp }}/artifacts/
           if-no-files-found: error
           retention-days: 3
+
+  # Holds no environment and reads no secret, so a withdraw run on a ref the environment does not admit stops here.
+  withdraw-ref:
+    name: Check the withdraw run
+    if: github.event_name == 'workflow_dispatch' && inputs.withdraw != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Refuse a tag that is not a version, or a run that is not on a release tag
+        env:
+          WITHDRAW: ${{ inputs.withdraw }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc[1-9][0-9]*)?$'
+          if ! [[ "$WITHDRAW" =~ $tag ]]; then
+            echo "::error::withdraw must be a tag such as v1.2.3 or v1.2.3-rc1."
+            exit 1
+          fi
+          if [ "$REF_TYPE" != tag ] || ! [[ "$REF_NAME" =~ $tag ]]; then
+            echo "::error::A withdraw run needs the release environment, which admits only a release tag's run. Run it on the newest release tag: gh workflow run release.yml --ref <newest tag> -f withdraw=$WITHDRAW"
+            exit 1
+          fi
+          echo "Withdrawing $WITHDRAW, with the workflow of $REF_NAME."
+
+  withdraw:
+    name: Withdraw a release
+    needs: withdraw-ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    # Shares the publish job's group, so a withdraw and a publish never rewrite the appcast at once.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
+    permissions:
+      # Only the step that marks the GitHub release writes.
+      contents: write
+    env:
+      WITHDRAW: ${{ inputs.withdraw }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Name the app
+        run: Scripts/release/app-info.sh >> "$GITHUB_ENV"
+
+      - name: Check the environment's values
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_S3_ENDPOINT: ${{ secrets.R2_S3_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          DOWNLOADS_URL: ${{ secrets.DOWNLOADS_URL }}
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}
+        run: bash Scripts/release/check-secrets.sh withdraw
+
+      # Fails when the feed does not hold the tag, before anything is changed.
+      - name: Take the tag out of the appcast
+        env:
+          DOWNLOADS: ${{ secrets.DOWNLOADS_URL }}
+        run: |
+          bash Scripts/release/fetch-feed.sh "${DOWNLOADS}appcast.xml" "$RUNNER_TEMP/live.xml"
+          python3 Scripts/release/appcast.py --feed "$RUNNER_TEMP/live.xml" --out "$RUNNER_TEMP/appcast.xml" \
+            --withdraw "$WITHDRAW" > "$RUNNER_TEMP/withdraw.env"
+
+      # The stable download is the newest release's, so it moves to the newest release left, whose disk image is still
+      # in the bucket at the address its enclosure names.
+      - name: Fetch the newest release left and check it against its enclosure
+        env:
+          DOWNLOADS_URL: ${{ secrets.DOWNLOADS_URL }}
+          SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}
+        run: |
+          value() { grep "^$1=" "$RUNNER_TEMP/withdraw.env" | cut -d= -f2-; }
+          if [ "$(value candidate)" = true ]; then
+            echo "$WITHDRAW is a candidate, which has no stable download, so the stable download stays as it is."
+          elif [ -z "$(value stable_url)" ]; then
+            echo "::warning::No release is left in the appcast, so the stable download stays on $WITHDRAW. Publish a fixed release."
+          else
+            bash Scripts/release/fetch-download.sh "$(value stable_url)" "$(value stable_length)" "$(value stable_signature)" \
+              "$RUNNER_TEMP/stable.dmg"
+          fi
+
+      - name: Mark the GitHub release withdrawn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash Scripts/release/withdraw-release.sh mark "$WITHDRAW"
+
+      # As in `publish`: the signature covers the bytes uploaded below, so nothing writes the appcast after this step.
+      - name: Sign the appcast
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}
+        run: |
+          python3 Scripts/release/feed_signature.py sign "$RUNNER_TEMP/appcast.xml"
+          python3 Scripts/release/feed_signature.py verify "$RUNNER_TEMP/appcast.xml"
+
+      - name: Upload to the downloads bucket
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_S3_ENDPOINT: ${{ secrets.R2_S3_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          DOWNLOADS_URL: ${{ secrets.DOWNLOADS_URL }}
+          SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}
+        run: |
+          if [ -f "$RUNNER_TEMP/stable.dmg" ]; then
+            bash Scripts/release/upload-r2.sh "$RUNNER_TEMP/stable.dmg" "$APP_DOWNLOAD_NAME.dmg" application/x-apple-diskimage no-cache
+            bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}$APP_DOWNLOAD_NAME.dmg" "$RUNNER_TEMP/stable.dmg"
+          fi
+          # The appcast last, as in a release, and its served bytes must carry a signature that verifies.
+          bash Scripts/release/upload-r2.sh "$RUNNER_TEMP/appcast.xml" appcast.xml application/xml no-cache
+          bash Scripts/release/verify-public.sh "${DOWNLOADS_URL}appcast.xml" "$RUNNER_TEMP/appcast.xml" signed-feed

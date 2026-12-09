@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Adds a release to the app's Sparkle appcast.
+"""Adds a release to the app's Sparkle appcast, or withdraws one from it.
 
     appcast.py --feed live.xml --out appcast.xml --tag v0.0.59-rc1 --downloads-url https://example.com/my-app/ \\
         --app-name "My App" --file-name MyApp-0.0.59-rc1.dmg --signature <EdDSA signature> --length <bytes> \\
         --notes notes.md --releases-url <page>
+    appcast.py --feed live.xml --out appcast.xml --withdraw v0.0.58
 
 `--feed` is the feed as it is published now; a file that does not exist starts a new feed. The new item goes in front,
 an item for the same build (a rebuilt tag) is replaced, and each channel keeps its newest ten items. A candidate's item
 is in the `beta` channel, which only a person who turned on Beta Versions is offered; a release's item has no channel.
 Everything written into the feed from the tag, the notes or the arguments is escaped, never inserted as markup.
+
+`--withdraw` removes the tag's item from the feed, which must hold it, and prints `key=value` lines for a workflow step:
+`candidate`, and the enclosure (`stable_url`, `stable_length`, `stable_signature`) of the newest release left, which the
+stable download moves to. They are empty for a candidate, which has no stable download, and when no release is left.
 """
 
 from __future__ import annotations
@@ -180,6 +185,40 @@ def build(
     return tree
 
 
+def withdraw(tree: ET.ElementTree, release: version.Release) -> ET.ElementTree:
+    """The feed without the release's item. A feed that does not hold it is refused, so a typo changes nothing."""
+    channel = tree.getroot().find("channel")
+    if channel is None:
+        raise ValueError("The feed has no channel element.")
+    found = [item for item in channel.findall("item") if item_build(item) == release.build]
+    if not found:
+        raise ValueError(f"The feed has no item for {release.tag}, so there is nothing to withdraw.")
+    for item in found:
+        channel.remove(item)
+    ET.indent(tree, space="  ")
+    return tree
+
+
+def newest_release(tree: ET.ElementTree) -> ET.Element | None:
+    """The item of the newest release in the feed, never a candidate's; None when the feed holds no release."""
+    releases = [item for item in tree.getroot().find("channel").findall("item") if item_channel(item) == ""]
+    return max(releases, key=item_build, default=None)
+
+
+def stable_download(tree: ET.ElementTree, withdrawn: version.Release) -> dict[str, str]:
+    """What a withdraw run tells the workflow: whether the tag was a candidate, and where the stable download moves."""
+    lines = {"candidate": str(withdrawn.candidate).lower(), "stable_url": "", "stable_length": "", "stable_signature": ""}
+    item = None if withdrawn.candidate else newest_release(tree)
+    if item is not None:
+        enclosure = item.find("enclosure")
+        if enclosure is None:
+            raise ValueError(f"The item for build {item_build(item)} has no enclosure.")
+        lines["stable_url"] = enclosure.get("url", "")
+        lines["stable_length"] = enclosure.get("length", "")
+        lines["stable_signature"] = enclosure.get(sparkle("edSignature"), "")
+    return lines
+
+
 def parse_date(text: str | None) -> datetime.datetime:
     if text is None:
         return datetime.datetime.now(datetime.timezone.utc)
@@ -190,28 +229,49 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--feed", type=Path, help="the published feed; a missing file starts a new feed")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--tag", required=True)
-    parser.add_argument("--downloads-url", required=True, help="the folder the files are published in, with a trailing slash")
-    parser.add_argument("--app-name", required=True, help="the app's name as people read it, for the feed and each item")
-    parser.add_argument("--file-name", required=True, help="the file's name in that folder")
-    parser.add_argument("--signature", required=True, help="the file's EdDSA signature from sign_update")
-    parser.add_argument("--length", required=True, type=int, help="the file's size in bytes")
+    parser.add_argument("--withdraw", metavar="TAG", help="remove this tag's item instead of adding one")
+    parser.add_argument("--tag")
+    parser.add_argument("--downloads-url", help="the folder the files are published in, with a trailing slash")
+    parser.add_argument("--app-name", help="the app's name as people read it, for the feed and each item")
+    parser.add_argument("--file-name", help="the file's name in that folder")
+    parser.add_argument("--signature", help="the file's EdDSA signature from sign_update")
+    parser.add_argument("--length", type=int, help="the file's size in bytes")
     parser.add_argument("--notes", type=Path, help="the release notes, as GitHub generates them")
-    parser.add_argument("--releases-url", required=True)
+    parser.add_argument("--releases-url")
     parser.add_argument("--date", help="the publication time as ISO 8601; now when left out")
     args = parser.parse_args(argv[1:])
+    adding = ["tag", "downloads_url", "app_name", "file_name", "signature", "length", "releases_url"]
+    if args.withdraw is not None:
+        extra = [name for name in [*adding, "notes", "date"] if getattr(args, name) is not None]
+        if extra:
+            parser.error(f"--withdraw takes only --feed and --out, not --{extra[0].replace('_', '-')}")
+        if args.feed is None or not args.feed.exists():
+            print("::error::There is no published feed, so there is nothing to withdraw.", file=sys.stderr)
+            return 1
+    else:
+        missing = [name for name in adding if getattr(args, name) is None]
+        if missing:
+            parser.error(f"the argument --{missing[0].replace('_', '-')} is required")
     try:
-        release = version.parse(args.tag)
-        feed = ET.parse(args.feed) if args.feed is not None and args.feed.exists() else None
-        notes = args.notes.read_text(encoding="utf-8") if args.notes is not None else ""
-        tree = build(
-            feed, args.app_name, release, args.downloads_url, args.file_name, args.signature, args.length, notes, args.releases_url,
-            parse_date(args.date),
-        )
+        if args.withdraw is not None:
+            release = version.parse(args.withdraw)
+            tree = withdraw(ET.parse(args.feed), release)
+            lines = stable_download(tree, release)
+        else:
+            release = version.parse(args.tag)
+            feed = ET.parse(args.feed) if args.feed is not None and args.feed.exists() else None
+            notes = args.notes.read_text(encoding="utf-8") if args.notes is not None else ""
+            tree = build(
+                feed, args.app_name, release, args.downloads_url, args.file_name, args.signature, args.length, notes,
+                args.releases_url, parse_date(args.date),
+            )
+            lines = {}
     except (version.TagError, ValueError, ET.ParseError) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
     tree.write(args.out, encoding="utf-8", xml_declaration=True)
+    for key, value in lines.items():
+        print(f"{key}={value}")
     return 0
 
 

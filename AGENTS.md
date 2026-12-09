@@ -513,7 +513,8 @@ passed**: the workflow's first job, `gate` (`Scripts/release/full_ci.py`), count
 push to `main` started for the commit, never a pull request's. While that run, or a rerun of it, is queued or running,
 or not started yet, the gate waits, asking every minute for up to 100 minutes, so a tag pushed right after a merge waits
 for its CI. Once it ends, the gate passes only if its latest attempt's `Full CI` job succeeded. `gate` holds no environment and reads no secret, and every other job waits for it through
-`needs`, so nothing that can read a secret runs first. When the gate refuses a tag whose `Full CI` later passes, such as
+`needs`, so nothing that can read a secret runs first, except in a withdraw run, which publishes no new build and skips
+the gate. When the gate refuses a tag whose `Full CI` later passes, such as
 on a rerun of the commit's CI, rerun the release's failed jobs: that runs the gate again and the jobs after it.
 Pushes to `main` share one CI queue, so a newer push replaces an older one's queued run, which ends cancelled and
 fails the gate. Tag the newest commit on `main`, or one whose `Full CI` passed; to release a replaced commit, rerun its
@@ -523,7 +524,7 @@ to the appcast's `beta` channel and not to the stable download. `Scripts/release
 the `feat`, `fix` and `perf` commits since the tag before; with no tag before, the notes are
 `Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
 body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
-that body is then the notes as written. A manual run of the workflow is a dry run with ad hoc signing
+that body is then the notes as written. A manual run of the workflow without `withdraw` is a dry run with ad hoc signing
 and a throwaway key, and publishes nothing. Its gate checks the run's own commit, or the commit whose full SHA the
 `gate_commit` input names (`gh workflow run release.yml --ref <branch> -f gate_commit=<sha>`). After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
 run. A pull request runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
@@ -534,6 +535,13 @@ the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request t
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
 archive is `Marfa Browser.app` with the release's bundle identifier and display name. Before tagging, check that
 `live.yml`'s last run is green, or run it.
+
+**Sparkle never downgrades**, so a bad release is withdrawn, then fixed with a higher version. `gh workflow run
+release.yml --ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves the stable download to
+the newest release left (checked against its enclosure's length, address and signature) and marks the GitHub release a
+withdrawn pre-release, with the appcast signed and uploaded last. Only a release tag's ref gets the `release`
+environment. A withdraw lasts: `publish` refuses a tag whose GitHub release is marked withdrawn, so rerunning that tag's
+run fails before any upload.
 
 The `release` environment has no required reviewer, because agents release. Its one rule is a deployment rule that
 admits only `v*` tags. The `Release tags` ruleset limits who can create, move or delete a `v*` tag: the environment
@@ -547,7 +555,7 @@ a reviewer: leave that out here. The environment holds these secrets:
 that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
 identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
 Developer ID profile). The workflow fetches that profile with the notary key. `build` signs the disk image with the
-Sparkle key, and `publish` signs the appcast with it. Never print a secret's value.
+Sparkle key, and `publish` and `withdraw` sign the appcast with it. Never print a secret's value.
 
 ## Code Review Rules
 
