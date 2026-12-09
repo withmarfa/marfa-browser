@@ -455,6 +455,9 @@ Every `swift build`, `swift test` and `swift package` call takes `--disable-keyc
 github.com credentials from the login keychain, which raises a keychain dialog on the Mac's screen. `xcodebuild` never
 uses the login keychain: it builds unsigned, with the settings above.
 
+A test of byte-for-byte text compares UTF-8 bytes (`sameBytes`, in each test target's `ByteText.swift`), never `String ==`,
+which counts a composed and a decomposed "é" as equal.
+
 Do not launch the app from an agent session: it opens a window.
 
 ## CI

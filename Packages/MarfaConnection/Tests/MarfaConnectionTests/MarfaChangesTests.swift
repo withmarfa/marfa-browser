@@ -44,7 +44,8 @@ struct MarfaChangesTests {
         ])
         #expect(held[0].standing == .refused)
         #expect(held[0].reason == HeldReasons.why(refusal))
-        #expect(held[0].text == KeptText(title: "T", body: text))
+        #expect(held[0].text?.title == "T")
+        #expect(sameBytes(held[0].text?.body, text))
         #expect(!held[0].canSendAgain)
     }
 

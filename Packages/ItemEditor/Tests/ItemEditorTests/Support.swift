@@ -8,7 +8,10 @@ import Testing
 /// An item document that models what the data layer does against a Marfa, so the editor's saves meet realistic answers.
 ///
 /// A save is based on the version it was read at. Where the part changed since, a body becomes a copy and the item keeps
-/// its own text, and a title is merged, as the Marfa does. The tests choose other answers with ``answer``.
+/// its own text. With ``merges`` set, a part changed since is merged instead, as the Marfa merges text: where the other
+/// change and this one touch different lines of a body, or different stretches of a title, the item keeps both. The
+/// merged item is stored, sent on ``updates()`` and answered as `.merged(version:fields:)`. Texts are compared by their
+/// UTF-8 bytes. The tests choose other answers with ``answer``.
 final class FakeDocument: ItemDocument, Sendable {
     struct Save: Equatable, Sendable {
         var edit: DocumentEdit
@@ -36,6 +39,7 @@ final class FakeDocument: ItemDocument, Sendable {
         var saves: [Save] = []
         var copies: [String: DocumentEdit] = [:]
         var answer = Answer.server
+        var merges = false
         var sizeLimit: Int?
         var pause: Duration?
         var readPause: Duration?
@@ -68,6 +72,12 @@ final class FakeDocument: ItemDocument, Sendable {
     var answer: Answer {
         get { state.withLock { $0.answer } }
         set { state.withLock { $0.answer = newValue } }
+    }
+
+    /// Whether a save of a part that changed since is merged with that change, rather than kept as a copy.
+    var merges: Bool {
+        get { state.withLock { $0.merges } }
+        set { state.withLock { $0.merges = newValue } }
     }
 
     var sizeLimit: Int? {
@@ -140,22 +150,52 @@ final class FakeDocument: ItemDocument, Sendable {
                         .held(UnsentEdit(edit: edit, reason: "The text is too large to send. Shorten it to save it.")))
                 }
                 let read = state.versions[version]
-                if let body = edit.body, item.version > version, item.body != read?.body, item.body != body {
-                    let copy = "copy-\(state.copies.count + 1)"
-                    state.copies[copy] = DocumentEdit(title: edit.title, body: body)
-                    return .answered(.keptAsCopy(copyID: copy, fields: ["body"]))
+                var merged: [String] = []
+                if state.merges, item.version > version, let read {
+                    if let mine = edit.title {
+                        if !sameBytes(item.title, read.title), !sameBytes(item.title, mine) {
+                            item.title = String(
+                                String.UnicodeScalarView(
+                                    Self.merge(
+                                        base: Array((read.title ?? "").unicodeScalars),
+                                        theirs: Array((item.title ?? "").unicodeScalars),
+                                        mine: Array(mine.unicodeScalars))))
+                            merged.append("title")
+                        } else {
+                            item.title = mine
+                        }
+                    }
+                    if let mine = edit.body {
+                        if !sameBytes(item.body, read.body), !sameBytes(item.body, mine) {
+                            item.body = Self.mergeLines(base: read.body ?? "", theirs: item.body ?? "", mine: mine)
+                            merged.append("body")
+                        } else {
+                            item.body = mine
+                        }
+                    }
+                } else {
+                    if let body = edit.body, item.version > version, !sameBytes(item.body, read?.body),
+                        !sameBytes(item.body, body)
+                    {
+                        let copy = "copy-\(state.copies.count + 1)"
+                        state.copies[copy] = DocumentEdit(title: edit.title, body: body)
+                        return .answered(.keptAsCopy(copyID: copy, fields: ["body"]))
+                    }
+                    if let title = edit.title { item.title = title }
+                    if let body = edit.body { item.body = body }
                 }
-                if let title = edit.title { item.title = title }
-                if let body = edit.body { item.body = body }
                 item.version += 1
                 state.current = item
                 state.versions[item.version] = item
                 // The version this write made, which a later change does not move.
                 let outcome: SaveOutcome =
                     switch state.answer {
-                    case .serverWithoutVersion: .saved(version: version)
+                    case .serverWithoutVersion:
+                        merged.isEmpty ? .saved(version: version) : .merged(version: version, fields: merged)
                     case .slow: .queued
-                    default: .saved(version: item.version)
+                    default:
+                        merged.isEmpty
+                            ? .saved(version: item.version) : .merged(version: item.version, fields: merged)
                     }
                 return .applied(item, outcome)
             }
@@ -177,6 +217,42 @@ final class FakeDocument: ItemDocument, Sendable {
             if let pause { try? await Task.sleep(for: pause) }
             return outcome
         }
+    }
+
+    /// Merges `mine` with `theirs`, both changed from `base`.
+    ///
+    /// Each side's changed stretch goes in where it is, and where the two overlap the text of `mine` stays. A side's changed stretch is what lies between the start and the end it
+    /// shares with `base`.
+    static func merge<Element: Equatable>(base: [Element], theirs: [Element], mine: [Element]) -> [Element] {
+        func hunk(_ side: [Element]) -> (range: Range<Int>, replacement: [Element]) {
+            var start = 0
+            while start < base.count, start < side.count, base[start] == side[start] { start += 1 }
+            var end = 0
+            while end < base.count - start, end < side.count - start,
+                base[base.count - 1 - end] == side[side.count - 1 - end]
+            { end += 1 }
+            return (start..<(base.count - end), Array(side[start..<(side.count - end)]))
+        }
+        let (theirHunk, myHunk) = (hunk(theirs), hunk(mine))
+        let (first, second): ((Range<Int>, [Element]), (Range<Int>, [Element]))
+        if theirHunk.range.upperBound <= myHunk.range.lowerBound {
+            (first, second) = (theirHunk, myHunk)
+        } else if myHunk.range.upperBound <= theirHunk.range.lowerBound {
+            (first, second) = (myHunk, theirHunk)
+        } else {
+            return mine
+        }
+        return Array(base[..<first.0.lowerBound]) + first.1 + Array(base[first.0.upperBound..<second.0.lowerBound])
+            + second.1 + Array(base[second.0.upperBound...])
+    }
+
+    /// ``merge(base:theirs:mine:)`` by lines, which it compares by their bytes.
+    static func mergeLines(base: String, theirs: String, mine: String) -> String {
+        func lines(_ text: String) -> [[UInt8]] {
+            text.utf8.split(separator: 10, omittingEmptySubsequences: false).map(Array.init)
+        }
+        let merged = merge(base: lines(base), theirs: lines(theirs), mine: lines(mine))
+        return String(decoding: Array(merged.joined(separator: [10])), as: UTF8.self)
     }
 
     /// Changes the item as another writer would, and tells every editor of it.
