@@ -320,9 +320,8 @@ These protect a person's text. Every change is held to them.
   from `ListViewport`, and type-to-select looks only at the rows the viewport asked the listing for. Option changes no
   arrow, since the HIG gives Option-Up and Option-Down no meaning in a table. A click, whose count and modifier keys
   `clicks(select:open:)` reads from its own event, selects on mouse-down, and `itemElement` gives every row and card
-  the one VoiceOver element with its open and Select actions; it says open and selected as its value, never with the
-  selected trait, which makes VoiceOver scroll to it on entering the list, and the rows' own container carries the
-  place's name. A selected row drawn partly under the selection bar is scrolled clear of it once the list is put back
+  the one VoiceOver element with its open (default) and Select actions and "Open" as the open row's value, and the
+  rows' own container carries the place's name. A selected row drawn partly under the selection bar is scrolled clear of it once the list is put back
   (`RowScroll.clearSelected`, from the places the selected rows report), the list goes back to its first row when the
   filter row comes or goes while it is scrolled down, and an open item the Marfa no longer holds leaves the selection.
   The palette and Quick Add note what held the keyboard as they open and give it back as they close

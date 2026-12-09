@@ -1013,17 +1013,6 @@
         }
       }
     },
-    "Selected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected"
-          }
-        }
-      }
-    },
     "Share" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -30,19 +30,13 @@ struct ItemElement: ViewModifier {
     let select: (@MainActor @Sendable () -> Void)?
     let open: @MainActor @Sendable () -> Void
 
-    /// What VoiceOver reads after the label: whether the item is open, then whether it is selected.
-    static func value(isOpen: Bool, isSelected: Bool) -> String {
-        let says = [isOpen ? Words.rowIsOpen : nil, isSelected ? Words.rowIsSelected : nil]
-        return says.compactMap { $0 }.joined(separator: ", ")
-    }
-
     @ViewBuilder func body(content: Content) -> some View {
         let element =
             content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(Self.value(isOpen: isOpen, isSelected: isSelected))
-            .accessibilityAddTraits(.isButton)
+            .accessibilityValue(isOpen ? Words.rowIsOpen : "")
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             // The default action, VO-Space, opens the item, as Return and a double-click do.
             .accessibilityAction(.default, open)
         if let select {
