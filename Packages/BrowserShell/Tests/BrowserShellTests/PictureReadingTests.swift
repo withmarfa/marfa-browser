@@ -76,6 +76,32 @@ struct PictureReadingTests {
         #expect(await PictureReading.read(folder.appending(path: "Missing.png"), longestSide: 512) == nil)
     }
 
+    @Test func anSvgReadsAsAVectorPictureWithItsSize() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "picture-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "Shape.svg")
+        let svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60">\
+            <rect width="120" height="60" fill="teal"/></svg>
+            """
+        try Data(svg.utf8).write(to: url)
+        let read = try #require(await PictureReading.read(url, longestSide: 256))
+        #expect(read.isVector)
+        #expect(read.naturalSize == CGSize(width: 120, height: 60))
+        #expect(read.fullSide == 120)
+        let room = CGSize(width: 900, height: 600)
+        #expect(PictureReading.longestSide(viewport: room, scale: 2, zoom: 4, picture: read) == nil)
+    }
+
+    @Test func aCancelledReadDecodesNothing() async throws {
+        let (url, folder) = try picture(width: 3000, height: 2000)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let task = Task { await PictureReading.read(url, longestSide: 512) }
+        task.cancel()
+        #expect(await task.value == nil)
+    }
+
     @Test func decodingLeavesTheMainActorFree() async throws {
         let (url, folder) = try picture(width: 6000, height: 4000)
         defer { try? FileManager.default.removeItem(at: folder) }

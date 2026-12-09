@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import UniformTypeIdentifiers
 
 /// A picture read from a file and already decoded.
 struct DecodedPicture {
@@ -11,6 +12,8 @@ struct DecodedPicture {
     let fullSide: Int
     /// The longest side of the decoded pixels, which is `fullSide` when the whole picture was decoded.
     let decodedSide: Int
+    /// Whether the picture is drawn from vector shapes, which stay sharp at any size and need no larger decode.
+    var isVector = false
 }
 
 /// Decodes a picture away from the main actor, at the size it is drawn at.
@@ -33,6 +36,7 @@ enum PictureReading {
     static func longestSide(
         viewport: CGSize, scale: CGFloat, zoom: Double?, picture: DecodedPicture?
     ) -> Int? {
+        if picture?.isVector == true { return nil }
         var wanted = steps(in: viewport, scale: scale) * step
         if let zoom, let picture {
             let longest = max(picture.naturalSize.width, picture.naturalSize.height)
@@ -44,8 +48,23 @@ enum PictureReading {
 
     /// The picture in `url`, decoded with its longest side no more than `longestSide` pixels, or all of it for `nil`.
     ///
-    /// The result is `nil` when the file is not a picture the system can read.
+    /// The result is `nil` when the file is not a picture the system can read, or when the task is cancelled. An SVG,
+    /// which ImageIO reads no image from, is kept as a vector image.
     @concurrent static func read(_ url: URL, longestSide: Int?) async -> DecodedPicture? {
+        guard !Task.isCancelled else { return nil }
+        return readPixels(url, longestSide: longestSide) ?? readVector(url)
+    }
+
+    private static func readVector(_ url: URL) -> DecodedPicture? {
+        guard UTType(filenameExtension: url.pathExtension)?.conforms(to: .svg) == true,
+            let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0
+        else { return nil }
+        let full = Int(max(image.size.width, image.size.height).rounded(.up))
+        return DecodedPicture(
+            url: url, image: image, naturalSize: image.size, fullSide: full, decodedSide: full, isVector: true)
+    }
+
+    private static func readPixels(_ url: URL, longestSide: Int?) -> DecodedPicture? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,

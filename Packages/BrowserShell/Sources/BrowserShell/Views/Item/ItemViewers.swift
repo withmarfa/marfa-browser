@@ -17,9 +17,8 @@ typealias DesignWords = BrowserDesign.Words
 struct PictureViewer: View {
     let url: URL
     @State private var zoom: Double?
-    @State private var picture: DecodedPicture?
+    @State private var loading = PictureLoading()
     @State private var viewport = CGSize.zero
-    @State private var failed = false
     @Environment(\.displayScale) private var scale
 
     /// What the decode follows: the file, the room in steps of ``PictureReading/step`` pixels, the zoom and the screen.
@@ -32,7 +31,7 @@ struct PictureViewer: View {
 
     var body: some View {
         Group {
-            if let picture {
+            if let picture = loading.picture {
                 ScrollView([.horizontal, .vertical]) {
                     if let zoom {
                         Image(nsImage: picture.image)
@@ -49,7 +48,7 @@ struct PictureViewer: View {
                 }
                 .defaultScrollAnchor(.center)
                 .bottomBar { ZoomBar(zoom: $zoom) }
-            } else if failed {
+            } else if loading.failed {
                 ViewerProblem()
             } else {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
@@ -57,22 +56,8 @@ struct PictureViewer: View {
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { viewport = $0 }
         .task(id: Wanted(url: url, steps: PictureReading.steps(in: viewport, scale: scale), zoom: zoom, scale: scale)) {
-            await decode()
+            await loading.load(url: url, viewport: viewport, scale: scale, zoom: zoom)
         }
-    }
-
-    /// Decodes the picture at the size now wanted, keeping the one on show until it is ready.
-    private func decode() async {
-        guard viewport.width > 0, viewport.height > 0 else { return }
-        if picture?.url != url {
-            picture = nil
-            failed = false
-        }
-        let side = PictureReading.longestSide(viewport: viewport, scale: scale, zoom: zoom, picture: picture)
-        if let picture, picture.decodedSide == min(side ?? picture.fullSide, picture.fullSide) { return }
-        let decoded = await PictureReading.read(url, longestSide: side)
-        guard !Task.isCancelled else { return }
-        if let decoded { picture = decoded } else if picture == nil { failed = true }
     }
 }
 
@@ -487,9 +472,11 @@ final class Playback {
                 if seconds.isFinite { self.duration = seconds }
             }
         }
-        control = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
-            let playing = player.timeControlStatus != .paused
-            Task { @MainActor in self?.isPlaying = playing }
+        control = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isPlaying = self.player.timeControlStatus != .paused
+            }
         }
         size = item.observe(\.presentationSize, options: [.initial, .new]) { [weak self] item, _ in
             let size = item.presentationSize
