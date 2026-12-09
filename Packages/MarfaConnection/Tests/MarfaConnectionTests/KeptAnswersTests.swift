@@ -268,6 +268,54 @@ struct KeptAnswersTests {
         await counting.driver.close()
     }
 
+    @Test func aSaveWhoseResendIsBlockedOnASpentKeyAgainEndsHeldAfterBeingQueued() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in .blocked(reason: .keySpent) }
+        let counting = StopCountingKeeper(driver(fake))
+        let keeper = DrainingOnceKeeper(counting, copy: fake.copy)
+        let document = MarfaDocuments(copy: fake.copy, keeper: keeper).document(for: "a")
+        let settlements = document.settlements()
+
+        let edit = DocumentEdit(body: "typed")
+        #expect(try await document.save(edit, readAt: 1) == .queued, "the first block is the driver's to release")
+        #expect(counting.stopped.isEmpty)
+
+        // The driver releases the spent key once, and the Marfa blocks the write again.
+        _ = await counting.driver.sendNow()
+        let settled = await first(of: settlements) { _ in true }
+        #expect(settled?.edit == edit)
+        guard case .held(let unsent)? = settled?.outcome else {
+            Issue.record("The settlement was \(String(describing: settled?.outcome)), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason == SaveWords.blocked(.keySpent))
+        #expect(
+            try await Self.polled { Self.exactlyOneStop(counting) },
+            "kept \(counting.kept), stopped \(counting.stopped)")
+        _ = await counting.driver.sendNow()
+        #expect(Self.exactlyOneStop(counting), "kept \(counting.kept), stopped \(counting.stopped)")
+        await counting.driver.close()
+    }
+
+    @Test func aSaveSentAgainByTheDriverAndBlockedOnASpentKeyAgainIsHeldAtOnce() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        fake.verdict = { _ in .blocked(reason: .keySpent) }
+        let keeper = StopCountingKeeper(driver(fake))
+        let document = MarfaDocuments(copy: fake.copy, keeper: keeper).document(for: "a")
+
+        let edit = DocumentEdit(body: "typed")
+        let outcome = try await document.save(edit, readAt: 1)
+        guard case .held(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not held.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason == SaveWords.blocked(.keySpent))
+        #expect(Self.exactlyOneStop(keeper), "kept \(keeper.kept), stopped \(keeper.stopped)")
+        await keeper.driver.close()
+    }
+
     @Test func aSaveWaitingForTheSignInStopsKeepingItsAnswerOnceWhenTheEditorCloses() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         fake.verdict = { _ in .blocked(reason: .credentialRefused) }

@@ -6,8 +6,9 @@ import Marfa
 public struct HeldWrite: Sendable, Hashable, Identifiable {
     /// Where a write stands.
     public enum Standing: Sendable, Hashable {
-        /// The Marfa has not answered it, or the driver releases it by itself after a spent key, and it goes with the
-        /// next send.
+        /// The Marfa has not answered it, or it is blocked on a spent key, which the driver releases once by itself
+        /// and sends again. A write the driver has already released once and the Marfa blocked again also stands here,
+        /// because a write alone cannot tell the first block from the repeat.
         case waiting
         /// The Marfa did not accept the sign-in, so it goes once the person signs in again.
         case waitingForSignIn
@@ -85,6 +86,8 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
     }
 
     /// Where `write` stands by its own answer alone.
+    ///
+    /// A write blocked on a spent key stands as waiting, though the driver releases it only once.
     static func standing(of write: QueuedWrite) -> Standing {
         switch write.verdict {
         case nil: .waiting

@@ -18,6 +18,11 @@ final class SettlementLedger: Sendable {
         var edit: DocumentEdit
         /// The version the editor read, which the edit was based on.
         var readAt: Int64
+        /// The idempotency key the write had when it was queued.
+        ///
+        /// The driver gives a write blocked on a spent key a new
+        /// one when it releases it, so a block with this key is the first, and one with another key is a repeat.
+        var key: String
         /// Whether the editor was told the save is queued, so its answer is reported through the settlements.
         var told = false
         /// The answered write, when the settlements saw it before the save was told as queued.
@@ -41,8 +46,8 @@ final class SettlementLedger: Sendable {
 
     private let state = Mutex(State())
 
-    func record(write: String, edit: DocumentEdit, readAt: Int64) {
-        state.withLock { $0.entries[write] = Entry(edit: edit, readAt: readAt) }
+    func record(write: String, edit: DocumentEdit, readAt: Int64, key: String) {
+        state.withLock { $0.entries[write] = Entry(edit: edit, readAt: readAt, key: key) }
     }
 
     /// Marks the save of `write` as told to the editor as queued, unless its answer was already seen or no settlements
@@ -151,9 +156,9 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         } catch MarfaError.keyChanging {
             return .held(UnsentEdit(edit: edit, reason: SaveWords.keyChanging))
         }
-        ledger.record(write: write.id, edit: edit, readAt: version)
+        ledger.record(write: write.id, edit: edit, readAt: version, key: write.idempotencyKey)
         await send()
-        return await outcome(of: write.id, edit: edit, readAt: version)
+        return await outcome(of: write.id, edit: edit, readAt: version, key: write.idempotencyKey)
     }
 
     /// What one try to queue a save came to.
@@ -350,20 +355,20 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// A write that is answered is reported at once. A queue that cannot be read leaves the save queued, since the
     /// write is already kept. A write that left the queue without an answer was withdrawn or discarded, and is not
     /// reported as saved.
-    private func outcome(of write: String, edit: DocumentEdit, readAt: Int64) async -> SaveOutcome {
+    private func outcome(of write: String, edit: DocumentEdit, readAt: Int64, key: String) async -> SaveOutcome {
         let queue: [QueuedWrite]
         do {
             queue = try await copy.queue.all()
         } catch {
-            return await told(write, edit: edit, readAt: readAt)
+            return await told(write, edit: edit, readAt: readAt, key: key)
         }
         guard let queued = queue.first(where: { $0.id == write }) else {
             _ = ledger.claim(write)
             await keeper.stopKeepingAnswers(for: [write])
             return .refused(UnsentEdit(edit: edit, reason: SaveWords.noAnswer))
         }
-        guard let outcome = Self.outcome(of: queued, edit: edit, item: id, readAt: readAt) else {
-            return await told(write, edit: edit, readAt: readAt)
+        guard let outcome = Self.outcome(of: queued, edit: edit, item: id, readAt: readAt, queuedKey: key) else {
+            return await told(write, edit: edit, readAt: readAt, key: key)
         }
         _ = ledger.claim(write)
         await keeper.stopKeepingAnswers(for: [write])
@@ -371,7 +376,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     }
 
     /// Tells the editor the save is queued, or reports the answer the settlements saw first.
-    private func told(_ write: String, edit: DocumentEdit, readAt: Int64) async -> SaveOutcome {
+    private func told(_ write: String, edit: DocumentEdit, readAt: Int64, key: String) async -> SaveOutcome {
         switch ledger.tellQueued(write) {
         case .told:
             return .queued
@@ -380,20 +385,32 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             return .queued
         case .answered(let answered):
             await keeper.stopKeepingAnswers(for: [write])
-            return Self.outcome(of: answered, edit: edit, item: id, readAt: readAt) ?? .queued
+            return Self.outcome(of: answered, edit: edit, item: id, readAt: readAt, queuedKey: key) ?? .queued
         }
     }
 
     /// What became of a save, from its queued write's verdict and answer, or `nil` while it has none or the driver will
-    /// still send the write, as after a spent key or a sign-in the Marfa did not accept.
+    /// still send the write, as after a sign-in the Marfa did not accept or the first block on a spent key.
+    ///
+    /// The driver releases a write blocked on a spent key once, which gives it a new idempotency key. A block that
+    /// still has `queuedKey` is the first, which the driver releases and sends again. A block with another key came
+    /// after that release, so the write stays on this Mac until the person sends it again, and the save is held.
     ///
     /// The version is the one the write's own answer gives. An answer without one falls back to `readAt`, the version
     /// the edit was based on, so the editor never claims a version it did not see. An edit the package moved to a
     /// conflicted copy names that copy as its item, and is reported as kept there.
-    static func outcome(of write: QueuedWrite, edit: DocumentEdit, item: String, readAt: Int64) -> SaveOutcome? {
+    static func outcome(
+        of write: QueuedWrite, edit: DocumentEdit, item: String, readAt: Int64, queuedKey: String
+    ) -> SaveOutcome? {
         guard let verdict = write.verdict else { return nil }
         // A write the driver will still send has no verdict yet: it is answered when that send is.
-        if case .blocked = verdict, HeldWrite.standing(of: write).willSend { return nil }
+        if case .blocked(let reason, _) = verdict {
+            if reason == .keySpent {
+                if write.idempotencyKey == queuedKey { return nil }
+            } else if HeldWrite.standing(of: write).willSend {
+                return nil
+            }
+        }
         let version = write.answer?.object?["item"]?.object?["version"]?.integer ?? readAt
         if let target = write.itemId, target != item {
             switch verdict {
@@ -470,7 +487,9 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
                 }
                 continue
             }
-            guard let outcome = outcome(of: write, edit: entry.edit, item: item, readAt: entry.readAt),
+            guard
+                let outcome = outcome(
+                    of: write, edit: entry.edit, item: item, readAt: entry.readAt, queuedKey: entry.key),
                 let claimed = ledger.noteAnswered(write)
             else { continue }
             settled.append(id)

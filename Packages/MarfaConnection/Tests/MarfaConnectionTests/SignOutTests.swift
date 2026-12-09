@@ -454,7 +454,7 @@ struct SignOutTests {
         #expect(result == .signedOut(kept: 0, discarded: 2))
     }
 
-    /// A copy holding one new item whose create the Marfa set aside as `keySpent`, with no write waiting on it.
+    /// A copy holding one new item whose create the Marfa set aside as `failingAlone`, with no write waiting on it.
     private func heldCreate(landed: Bool) async throws -> (fake: FakeCopy, item: String) {
         let fake = Fixtures.fake([])
         fake.verdict = { write in write.kind == .createItem ? .blocked(reason: .failingAlone) : nil }

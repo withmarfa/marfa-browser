@@ -221,7 +221,8 @@ struct MarfaDocumentTests {
         }
         #expect(!SaveWords.blocked(.recordUnread).contains("restored"))
         #expect(SaveWords.blocked(.credentialRefused).contains("after you sign in again"))
-        #expect(SaveWords.blocked(.keySpent).contains("sends it again"))
+        #expect(SaveWords.blocked(.keySpent).contains("after this Mac sent it again"))
+        #expect(SaveWords.blocked(.keySpent).contains("until you choose Send Again"))
         #expect(!SaveWords.blocked(.keySpent).contains("will not send"))
     }
 
@@ -356,8 +357,11 @@ struct MarfaDocumentTests {
         // An update that touches the item reads it, and the presence changes as it did before.
         sink.yield(Self.touchingA)
         #expect(await first(of: presence) { $0 == .gone } == .gone)
-        #expect(script.reads == 3, "the first read, the first update and the update that touched the item")
+        // Ending the stream waits for every update before it, so a read on an update that did not touch the item
+        // cannot hide behind the assertion.
         sink.finish()
+        for await _ in presence {}
+        #expect(script.reads == 3, "the first read, the first update and the update that touched the item")
     }
 
     @Test func presenceIsReadAgainWhenTheConnectionDiffersFromTheLastOne() async throws {
@@ -396,7 +400,8 @@ struct MarfaDocumentTests {
     @Test func anEditThePackageMovedToAConflictedCopyIsReportedAsKeptInThatCopy() throws {
         let write = Self.answered(
             item: "copy-1", verdict: .accepted, version: 1, properties: ["body": .string("typed")])
-        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "typed"), item: "a", readAt: 3)
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: DocumentEdit(body: "typed"), item: "a", readAt: 3, queuedKey: write.idempotencyKey)
         #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
     }
 
@@ -411,14 +416,16 @@ struct MarfaDocumentTests {
 
     @Test func aMergedVersionIsTheOneTheWriteItselfMade() throws {
         let write = Self.answered(item: "a", verdict: .merged(fields: ["body"]), version: 7)
-        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 5)
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 5, queuedKey: write.idempotencyKey)
         #expect(outcome == .merged(version: 7, fields: ["body"]))
     }
 
     @Test func anAnswerWithoutAVersionNeverClaimsMoreThanTheVersionRead() throws {
         var write = Self.answered(item: "a", verdict: .accepted, version: 9)
         write.answer = nil
-        let outcome = MarfaDocument.outcome(of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 4)
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: DocumentEdit(body: "x"), item: "a", readAt: 4, queuedKey: write.idempotencyKey)
         #expect(outcome == .saved(version: 4))
     }
 
@@ -438,7 +445,7 @@ struct MarfaDocumentTests {
         let edit = DocumentEdit(body: "typed")
         let write = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
-        ledger.record(write: write.id, edit: edit, readAt: 1)
+        ledger.record(write: write.id, edit: edit, readAt: 1, key: write.idempotencyKey)
         #expect(ledger.tellQueued(write.id) == .told)
 
         fake.verdict = { _ in .dead }
@@ -458,7 +465,7 @@ struct MarfaDocumentTests {
     @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
         let ledger = SettlementLedger()
         let edit = DocumentEdit(body: "typed")
-        ledger.record(write: "w1", edit: edit, readAt: 1)
+        ledger.record(write: "w1", edit: edit, readAt: 1, key: "k")
         let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
         ledger.noteAnswered(write)
         #expect(ledger.tellQueued("w1") == .answered(write))
