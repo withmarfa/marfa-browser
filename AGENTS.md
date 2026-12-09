@@ -94,10 +94,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
   conflict.
 - A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
-  `SaveSettlement`. Queued text counts as kept. A save keeps its write's answer in the queue
-  (`CopyKeeping.writeKeepingAnswer`) until it or its settlement has told the editor, or the editor closes; then the
-  driver clears it once accepted, merged or conflicted. An answer that comes after the editor of the item closed
-  reaches no editor: a refusal then is left in the working copy's queue, and the app does not yet show it
+  `SaveSettlement`. Queued text counts as kept, and its answer is kept until the editor has it or closes. An answer
+  that comes after the editor of the item closed reaches no editor: a refusal then is left in the working copy's
+  queue, and the app does not yet show it
   (withmarfa/marfa-browser#14).
 - The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
   not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
