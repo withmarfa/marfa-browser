@@ -229,8 +229,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   title show where the keyboard is with their caret and no ring: InkKit's ring round the whole text is turned off with
   its own token (`--inkkit-surface-focus-width`), and a control in the text keeps its ring. WebKit's substitutions are
   off for the title as for the text, and InkKit's act only on the text. While the page loads, `ItemHeading` stands in
-  for the heading in the same place, and `EditorHeadingPlaceTests` holds the two to within a point. The page says when the title has scrolled out of view (`titleVisibility`), and the item's bar then
-  shows it. A new item's page gives the item's page the caret its title held at Add (`ItemHeadingLines.titleCaret`).
+  for the heading in the same place, and `EditorHeadingPlaceTests` holds the two to within a point. The page says when
+  the title has scrolled out of view (`titleVisibility`), and the item's bar then shows it. A new item's page gives the item's page the caret its title held at Add (`ItemHeadingLines.titleCaret`).
 
 The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
 in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install

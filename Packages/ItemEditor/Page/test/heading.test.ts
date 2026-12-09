@@ -165,7 +165,7 @@ test('Return moves to the text and adds no line to the title', () => {
 
 // MARK: A title from the app
 
-test('the app’s title replaces the field’s only while the field holds the title the app has', () => {
+test('the app’s title replaces the field’s while the field holds the title the app has', () => {
   heading.show('Old', null)
   expect(heading.show('From elsewhere', 'Old')).toBe('shown')
   expect(field.value).toBe('From elsewhere')
