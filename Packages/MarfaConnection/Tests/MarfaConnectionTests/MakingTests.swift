@@ -117,6 +117,15 @@ struct NewItemFormTests {
         #expect(form.unsettable == ["Tracks"])
     }
 
+    @Test func theCatalogSaysWhichTypesCanBeMadeHere() async throws {
+        let types = try await MakingRig().backend.types()
+        let album = try #require(types.first { $0.id == "app.album" })
+        #expect(album.unsettable == ["Tracks"])
+        #expect(!album.makeable)
+        #expect(types.first { $0.id == "app.plant" }?.makeable == true)
+        #expect(types.first { $0.id == "app.fixed" }?.makeable == false)
+    }
+
     @Test func aTypeThatCannotBeMadeOrIsUnknownIsRefused() async throws {
         let rig = try MakingRig()
         let fixed = await #expect(throws: (any Error).self) { try await rig.backend.form(for: "app.fixed") }

@@ -117,13 +117,31 @@ extension MarfaShellBackend {
 
     // MARK: Web addresses
 
-    public func addWebAddress(_ address: URL, id: String) async throws {
+    public func addWebAddress(_ address: URL, titled title: String, id: String) async throws {
         guard let scheme = address.scheme?.lowercased(), scheme == "http" || scheme == "https",
             address.host()?.isEmpty == false
         else { throw OrganiseRefusal(reason: Words.organiseAddressInvalid.string) }
         let draft = Draft(
-            type: Self.bookmarkType, properties: ["url": .string(address.absoluteString)], tier: .library, id: id)
+            type: Self.bookmarkType,
+            properties: [Self.bookmarkAddress: .string(address.absoluteString), Self.bookmarkTitle: .string(title)],
+            tier: .library, id: id)
         try await createOnce(id, draft)
+    }
+
+    /// The first bookmark outside the Bin that holds any spelling of the address, asked of the copy for one row.
+    public func bookmark(holding address: WebAddress) async throws -> NamedItem? {
+        let held = FilterCondition(
+            field: .property(Self.bookmarkAddress), operator: .in, value: .list(address.spellings.map { .text($0) }))
+        let filters = ListFilters(
+            types: [Self.bookmarkType], states: [.active, .archived],
+            filter: try FilterExpression(conditions: [.condition(held)]).encoded(), limit: 1)
+        guard let item = try await reads.firstItem(filters) else { return nil }
+        let name = item.properties[Self.bookmarkAddress]?.string.flatMap(WebAddress.init(typed:))?.name
+        return NamedItem(id: item.id, title: item.title.flatMap { $0.isEmpty ? nil : $0 } ?? name ?? "")
+    }
+
+    public func pageTitle(of address: URL) async -> String? {
+        await PageTitle.read(address, session: pages)
     }
 
     /// Queues `draft` unless the copy already holds the item `id`, which an earlier send of the same draft made.
@@ -180,4 +198,7 @@ extension MarfaShellBackend {
 
     static let collectionType = "core.collection"
     static let bookmarkType = "core.bookmark"
+    /// The bookmark's fields for its address and its title, as Marfa's catalog names them.
+    static let bookmarkAddress = "url"
+    static let bookmarkTitle = "title"
 }

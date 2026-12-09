@@ -476,12 +476,15 @@ struct LiveOrganisingTests {
         // Add Web Address.
         let address = try #require(URL(string: "https://example.com/\(tag)"))
         let bookmark = ItemID.make()
-        try await backend.addWebAddress(address, id: bookmark)
+        try await backend.addWebAddress(address, titled: "Live bookmark \(tag)", id: bookmark)
         made.append(bookmark)
         #expect(
             try await live.serverHolds(bookmark) {
                 $0.type == "core.bookmark" && $0.properties["url"]?.string == address.absoluteString
+                    && $0.properties["title"]?.string == "Live bookmark \(tag)"
             })
+        let again = try #require(WebAddress(typed: "http://example.com/\(tag)/"))
+        #expect(try await backend.bookmark(holding: again)?.id == bookmark)
 
         // Making an item: one create with the ID made here, its text as typed, its tags, tier and collection, then
         // the parent's edge; and a file added to a collection joins it.

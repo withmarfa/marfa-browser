@@ -126,6 +126,8 @@ public final class MarfaShellBackend: ShellBackend {
     private let details: RowDetails
     let server: any ServerItems
     let reads: any CopyReads
+    /// Reads the pages people save as bookmarks, with no cookies and no cache.
+    let pages: URLSession
 
     /// - Parameters:
     ///   - address: The Marfa's address, which an item's web address is made from.
@@ -147,7 +149,19 @@ public final class MarfaShellBackend: ShellBackend {
         details = data.details
         self.server = server ?? CopyServerItems(items: data.copy.items, server: data.server)
         self.reads = reads ?? CopyReadCalls(copy: data.copy)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = Self.pagePatience
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        pages = URLSession(configuration: configuration)
     }
+
+    deinit {
+        pages.invalidateAndCancel()
+    }
+
+    /// The longest a page's title is waited for, in seconds; the sheet waits less.
+    static let pagePatience: TimeInterval = 5
 
     // MARK: ItemCatalog
 
@@ -156,6 +170,7 @@ public final class MarfaShellBackend: ShellBackend {
             TypeEntry(
                 id: type.id, label: type.label ?? type.plural, plural: type.plural, parent: type.parent,
                 icon: type.icon, isFile: type.fields.contains { $0.name == Self.fileField }, creatable: type.creatable,
+                unsettable: Self.unsettable(in: type),
                 properties: type.fields.filter { $0.name != type.titleField && $0.name != type.bodyField }
                     .compactMap(TypeProperty.init))
         }
