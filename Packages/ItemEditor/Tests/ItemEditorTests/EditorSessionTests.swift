@@ -186,7 +186,9 @@ struct EditorSessionTests {
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed elsewhere, then here"), readAt: 2)])
     }
 
-    @Test func aSaveQueuedWhileThePageAnswersForTheTitleKeepsTheBody() async throws {
+    /// A save asked for while the page answers an offered title runs once that update ends, and the body it sends is
+    /// not replaced while the save waits in the Marfa's queue.
+    @Test func aSaveAskedForWhileThePageAnswersForTheTitleRunsAfterItAndKeepsTheBody() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan", body: "Old"))
@@ -209,11 +211,12 @@ struct EditorSessionTests {
         #expect(editor.body == "Mine", "Nothing is replaced while a save of this editor waits in the queue.")
     }
 
-    /// The session never puts its title in the field over typing still on its way.
+    /// Typing over an offered title before the session hears the page took it stays, and is saved after the update.
     ///
-    /// The page took the offered title, and before the session heard so the person typed over it, the typing was
-    /// saved, and they typed again. The session then holds a newer title than the offered one.
-    @Test func typingJustAfterThePageTookAnOfferIsNeverReplaced() async throws {
+    /// The page took the offered title, and before its answer reached the session the person typed over it, asked for
+    /// a save and typed again. The save waits for the update, the session keeps the typing it heard of over the
+    /// offered title, and the field keeps the rest, which is saved once it reaches the session.
+    @Test func typingOverAnOfferedTitleBeforeThePageAnswersStaysAndIsSaved() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan"))
