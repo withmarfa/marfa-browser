@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Stops a tag run that lacks a value its job needs, or holds one of the wrong shape. Prints names, never values.
 #
-#   check-secrets.sh build|publish
+#   check-secrets.sh build|publish|withdraw
 #
-# `build` is the job that signs and notarizes, `publish` the one that signs the appcast and uploads. Each reads its values
-# from the environment.
+# `build` is the job that signs and notarizes, `publish` the one that signs the appcast and uploads, `withdraw` the one
+# that takes a release out of the appcast and signs it. Each reads its values from the environment.
 # When KEYCHAIN_ACCESS_GROUP is set, the build job also needs the provisioning profile's identifier.
 set -euo pipefail
 
@@ -37,18 +37,18 @@ case "$job" in
       require PROVISIONING_PROFILE_ID '^[A-Z0-9]{10}$' 'a provisioning profile identifier'
     fi
     ;;
-  publish)
+  publish | withdraw)
     require R2_ACCESS_KEY_ID '^[A-Za-z0-9]+$' 'an access key identifier'
     require R2_SECRET_ACCESS_KEY '^[A-Za-z0-9]+$' 'a secret access key'
     require R2_S3_ENDPOINT '^https://[A-Za-z0-9.-]+$' 'an https host'
     require R2_BUCKET '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' 'a bucket name'
     require DOWNLOADS_URL '^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/$' 'an https folder address ending in a slash'
-    # The appcast is signed here, since this job builds it from the live feed.
+    # The appcast is signed here, since this job makes it from the live feed.
     require SPARKLE_ED_PRIVATE_KEY '^[A-Za-z0-9+/]{43}=$' 'the base64 of a 32-byte Ed25519 seed'
     require SPARKLE_ED_PUBLIC_KEY '^[A-Za-z0-9+/]{43}=$' 'the base64 of a 32-byte Ed25519 public key'
     ;;
   *)
-    echo "usage: check-secrets.sh build|publish" >&2
+    echo "usage: check-secrets.sh build|publish|withdraw" >&2
     exit 2
     ;;
 esac

@@ -842,6 +842,19 @@ class FeedSignatureTests(unittest.TestCase):
         self.assertNotIn(b"sparkle-signatures", out.read_bytes())
         self.assertEqual(self.run_script("verify", out).returncode, 1)
 
+    def test_a_feed_withdrawn_from_a_signed_live_feed_carries_no_old_signature_until_signed_again(self):
+        self.feed = appcast_bytes(add(add(None, "v0.1.7"), "v0.1.8"))
+        live = self.signed("live.xml")
+        out = self.folder / "next.xml"
+        with redirect_stdout(io.StringIO()):
+            status = appcast.main(["appcast.py", "--feed", str(live), "--out", str(out), "--withdraw", "v0.1.8"])
+        self.assertEqual(status, 0)
+        self.assertNotIn(b"sparkle-signatures", out.read_bytes())
+        self.assertEqual(builds(ET.parse(out)), [100799])
+        self.assertEqual(self.run_script("verify", out).returncode, 1)
+        self.assertEqual(self.run_script("sign", out).returncode, 0)
+        self.assertEqual(self.run_script("verify", out).returncode, 0)
+
     def test_a_key_that_is_not_32_bytes_is_refused_and_never_printed(self):
         path = self.folder / "appcast.xml"
         path.write_bytes(self.feed)
@@ -902,18 +915,319 @@ class FeedSignatureTests(unittest.TestCase):
         self.assertNotEqual(subprocess.run([sign_update, "--verify", "--ed-key-file", str(key), str(ours)], capture_output=True).returncode, 0)
 
 
+def withdraw(tree, tag):
+    release = version.parse(tag)
+    return appcast.withdraw(tree, release), release
+
+
+class WithdrawTests(unittest.TestCase):
+    """appcast.py --withdraw takes one tag's item out and says where the stable download goes."""
+
+    def feed(self, *tags):
+        tree = None
+        for tag in tags:
+            tree = add(tree, tag)
+        return reparse(tree)[0]
+
+    def test_withdrawing_a_release_removes_its_item_and_keeps_the_rest_in_order(self):
+        tree, _ = withdraw(self.feed("v0.0.57", "v0.0.58-rc1", "v0.0.58", "v0.0.59"), "v0.0.58")
+        read, text = reparse(tree)
+        self.assertEqual(builds(read), [5999, 5801, 5799])
+        self.assertNotIn("0.0.58.dmg", text)
+        self.assertIn('xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"', text)
+
+    def test_withdrawing_the_only_item_leaves_a_feed_with_no_release(self):
+        tree, release = withdraw(self.feed("v0.0.58"), "v0.0.58")
+        read, _ = reparse(tree)
+        self.assertEqual(builds(read), [])
+        self.assertEqual(read.getroot().find("channel").findtext("title"), "Example App")
+        self.assertEqual(
+            appcast.stable_download(read, release),
+            {"candidate": "false", "stable_url": "", "stable_length": "", "stable_signature": ""},
+        )
+
+    def test_a_tag_not_in_the_feed_is_refused(self):
+        tree = self.feed("v0.0.57", "v0.0.58-rc1")
+        for tag in ("v0.0.58", "v0.0.58-rc2"):
+            with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, f"no item for {tag}"):
+                withdraw(tree, tag)
+        self.assertEqual(builds(tree), [5801, 5799])
+
+    def test_the_stable_download_moves_to_the_newest_release_left_and_skips_candidates(self):
+        tree = None
+        tree = add(tree, "v0.0.57", signature="SIG57==", length=57)
+        tree = add(tree, "v0.0.58", signature="SIG58==", length=58)
+        tree = add(tree, "v0.0.59-rc1", signature="SIG59RC==", length=591)
+        tree = add(tree, "v0.0.59", signature="SIG59==", length=59)
+        tree = add(tree, "v0.0.60-rc1", signature="SIG60RC==", length=601)
+        tree, release = withdraw(reparse(tree)[0], "v0.0.59")
+        self.assertEqual(
+            appcast.stable_download(tree, release),
+            {
+                "candidate": "false",
+                "stable_url": DOWNLOADS + "ExampleApp-0.0.58.dmg",
+                "stable_length": "58",
+                "stable_signature": "SIG58==",
+            },
+        )
+
+    def test_withdrawing_an_older_release_leaves_the_stable_download_on_the_newest(self):
+        tree, release = withdraw(self.feed("v0.0.57", "v0.0.58", "v0.0.59"), "v0.0.57")
+        self.assertEqual(appcast.stable_download(tree, release)["stable_url"], DOWNLOADS + "ExampleApp-0.0.59.dmg")
+
+    def test_withdrawing_a_candidate_leaves_the_stable_download_alone(self):
+        tree, release = withdraw(self.feed("v0.0.58", "v0.0.59-rc1"), "v0.0.59-rc1")
+        self.assertEqual(builds(tree), [5899])
+        self.assertEqual(
+            appcast.stable_download(tree, release),
+            {"candidate": "true", "stable_url": "", "stable_length": "", "stable_signature": ""},
+        )
+
+    def run_command(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                code = appcast.main(["appcast.py", *map(str, args)])
+            except SystemExit as exit:
+                code = exit.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_command_writes_the_feed_and_prints_the_stable_download(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        out = folder / "appcast.xml"
+        code, stdout, stderr = self.run_command("--feed", FIXTURES / "feed-existing.xml", "--out", out, "--withdraw", "v0.0.58-rc1")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(builds(ET.parse(out)), [5899])
+        self.assertEqual(stdout.splitlines(), ["candidate=true", "stable_url=", "stable_length=", "stable_signature="])
+
+    def test_the_command_refuses_a_missing_tag_a_missing_feed_and_adding_arguments_and_writes_nothing(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        out = folder / "appcast.xml"
+        feed = FIXTURES / "feed-existing.xml"
+        for args, message in (
+            (["--feed", feed, "--withdraw", "v0.0.57"], "no item for v0.0.57"),
+            (["--feed", folder / "none.xml", "--withdraw", "v0.0.58"], "no published feed"),
+            (["--withdraw", "v0.0.58"], "no published feed"),
+            (["--feed", feed, "--withdraw", "0.0.58"], "not a version"),
+            (["--feed", feed, "--withdraw", "v0.0.58", "--tag", "v0.0.58"], "--withdraw takes only"),
+        ):
+            with self.subTest(args=args):
+                code, stdout, stderr = self.run_command(*args, "--out", out)
+                self.assertNotEqual(code, 0)
+                self.assertIn(message, stderr)
+                self.assertEqual(stdout, "")
+                self.assertFalse(out.exists())
+
+    def test_adding_still_needs_every_argument_it_did(self):
+        code, _, stderr = self.run_command("--out", "x.xml", "--tag", "v0.0.58")
+        self.assertEqual(code, 2)
+        self.assertIn("--downloads-url is required", stderr)
+
+
+@unittest.skipIf(OPENSSL_PROBLEM, OPENSSL_PROBLEM or "")
+class FetchDownloadTests(unittest.TestCase):
+    """fetch-download.sh takes a published disk image only when it is its enclosure's file, signed by the app's key."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.served = self.folder / "served"
+        self.served.mkdir()
+        self.downloads = self.served.as_uri() + "/"
+        self.seed = bytes(range(32))
+        self.public = base64.b64encode(feed_signature.ed25519_public_key(self.seed)).decode()
+
+    def sign(self, content):
+        return base64.b64encode(feed_signature.ed25519_sign(self.seed, content)).decode()
+
+    def publish(self, content, name="Example-App-1.2.3"):
+        published = f"{name}-{hashlib.sha256(content).hexdigest()[:16]}.dmg"
+        (self.served / published).write_bytes(content)
+        return self.downloads + published
+
+    def fetch(self, url, length, signature, public=None):
+        out = self.folder / "stable.dmg"
+        result = subprocess.run(
+            ["bash", str(HERE / "fetch-download.sh"), url, str(length), signature, out],
+            capture_output=True, text=True,
+            env={**os.environ, "DOWNLOADS_URL": self.downloads, "SPARKLE_ED_PUBLIC_KEY": public or self.public},
+        )
+        return result, out
+
+    def test_the_enclosures_file_is_fetched(self):
+        content = b"the release left"
+        result, out = self.fetch(self.publish(content), len(content), self.sign(content))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(out.read_bytes(), content)
+        self.assertNotIn(self.downloads, result.stdout)
+
+    def test_a_signature_of_other_bytes_or_by_another_key_is_refused(self):
+        content = b"the release left"
+        url = self.publish(content)
+        other = base64.b64encode(b"\x01" * 32).decode()
+        for signature, public in ((self.sign(b"other bytes"), None), (self.sign(content), other)):
+            with self.subTest(public=public):
+                result, out = self.fetch(url, len(content), signature, public)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("do not match the enclosure's signature", result.stdout)
+                self.assertFalse(out.exists())
+
+    def test_a_length_the_bytes_do_not_have_is_refused(self):
+        content = b"the release left"
+        result, out = self.fetch(self.publish(content), len(content) + 1, self.sign(content))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("and its enclosure says", result.stdout)
+        self.assertFalse(out.exists())
+
+    def test_bytes_served_at_another_files_address_are_refused(self):
+        content = b"the release left"
+        url = self.publish(content)
+        (self.served / url.rsplit("/", 1)[1]).write_bytes(b"replaced bytes!!")
+        result, out = self.fetch(url, 16, self.sign(b"replaced bytes!!"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("have another address", result.stdout)
+        self.assertFalse(out.exists())
+
+    def test_an_enclosure_outside_the_downloads_folder_or_not_a_published_name_is_refused(self):
+        content = b"the release left"
+        signature = self.sign(content)
+        for url, message in (
+            ("https://elsewhere.example/Example-App-1.2.3-0123456789abcdef.dmg", "not in the downloads folder"),
+            (self.downloads + "Example-App.dmg", "not a disk image's published name"),
+        ):
+            with self.subTest(url=url):
+                result, _ = self.fetch(url, len(content), signature)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stdout)
+
+
+class WithdrawReleaseTests(unittest.TestCase):
+    """withdraw-release.sh marks the GitHub release, through a stand-in for gh."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        bin_folder = self.folder / "bin"
+        bin_folder.mkdir()
+        gh = bin_folder / "gh"
+        gh.write_text(
+            "#!/usr/bin/env bash\n"
+            'echo "$*" >> "$GH_LOG"\n'
+            'if [ "$2" = view ]; then\n'
+            '  if [ -n "$GH_FAIL" ]; then echo "$GH_FAIL" >&2; exit 1; fi\n'
+            '  cat "$GH_BODY"; exit 0\n'
+            "fi\n"
+            'while [ $# -gt 0 ]; do if [ "$1" = --notes-file ]; then cp "$2" "$GH_BODY"; fi; shift; done\n'
+        )
+        gh.chmod(0o755)
+        self.body = self.folder / "body"
+        self.log = self.folder / "log"
+        self.path = f"{bin_folder}:{os.environ['PATH']}"
+
+    def run_script(self, fail="", command="mark"):
+        return subprocess.run(
+            ["bash", str(HERE / "withdraw-release.sh"), command, "v0.1.8"], capture_output=True, text=True,
+            env={**os.environ, "PATH": self.path, "GH_LOG": str(self.log), "GH_BODY": str(self.body), "GH_FAIL": fail},
+        )
+
+    def test_the_release_becomes_a_pre_release_with_the_line_on_top_once(self):
+        self.body.write_text("### Fixed\n- Old notes.\n")
+        for _ in range(2):
+            result = self.run_script()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        notes = self.body.read_text().splitlines()
+        self.assertTrue(notes[0].startswith("> **Withdrawn:**"))
+        self.assertEqual(notes[1:], ["", "### Fixed", "- Old notes."])
+        edits = [line for line in self.log.read_text().splitlines() if line.startswith("release edit")]
+        self.assertEqual(len(edits), 2)
+        self.assertTrue(all("v0.1.8 --prerelease --notes-file" in line for line in edits))
+
+    def test_a_tag_with_no_release_is_reported_and_skipped(self):
+        result = self.run_script(fail="release not found")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("::warning::v0.1.8 has no GitHub release", result.stdout)
+        self.assertNotIn("release edit", self.log.read_text())
+
+    def test_any_other_failure_stops_the_run(self):
+        for command in ("mark", "refuse"):
+            with self.subTest(command=command):
+                result = self.run_script(fail="HTTP 502", command=command)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Could not read the GitHub release", result.stdout)
+                self.assertNotIn("release edit", self.log.read_text())
+
+    def test_publishing_refuses_a_withdrawn_release_and_says_to_release_a_higher_version(self):
+        self.body.write_text("### Fixed\n- Old notes.\n")
+        self.assertEqual(self.run_script(command="mark").returncode, 0)
+        result = self.run_script(command="refuse")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("::error::v0.1.8 was withdrawn", result.stdout)
+        self.assertIn("Release a higher version instead.", result.stdout)
+        self.assertEqual(self.log.read_text().count("release edit"), 1)
+
+    def test_a_withdrawn_release_whose_notes_were_saved_with_crlf_is_still_withdrawn(self):
+        # A browser saves the notes field with CRLF line ends.
+        self.body.write_bytes(b"> **Withdrawn:** This version is no longer offered as an update. Use a later version.\r\n\r\nOld.\r\n")
+        result = self.run_script(command="refuse")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(self.run_script(command="mark").returncode, 0)
+        self.assertEqual(self.body.read_bytes().count(b"Withdrawn:"), 1)
+
+    def test_publishing_goes_ahead_for_a_release_not_withdrawn_or_not_yet_made(self):
+        for notes in ("### Fixed\n- Notes.\n", "", "Notes that quote it later:\n> **Withdrawn:** This version is no longer offered as an update. Use a later version.\n"):
+            with self.subTest(notes=notes):
+                self.body.write_text(notes)
+                result = self.run_script(command="refuse")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.run_script(fail="release not found", command="refuse")
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn("::warning::", result.stdout)
+        self.assertNotIn("release edit", self.log.read_text())
+
+    def test_an_unknown_command_or_no_tag_is_refused(self):
+        for args in (["v0.1.8"], ["mark"], ["check", "v0.1.8"]):
+            with self.subTest(args=args):
+                result = subprocess.run(["bash", str(HERE / "withdraw-release.sh"), *args], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("usage:", result.stderr)
+
+
+class CheckSecretsTests(unittest.TestCase):
+    def test_a_withdraw_needs_the_buckets_values_and_both_sparkle_keys(self):
+        values = {
+            "R2_ACCESS_KEY_ID": "abc", "R2_SECRET_ACCESS_KEY": "def", "R2_S3_ENDPOINT": "https://r2.example.com",
+            "R2_BUCKET": "downloads", "DOWNLOADS_URL": "https://downloads.example.com/app/",
+        }
+        keys = {"SPARKLE_ED_PRIVATE_KEY": "B" * 43 + "=", "SPARKLE_ED_PUBLIC_KEY": "A" * 43 + "="}
+        environment = {key: value for key, value in os.environ.items() if key not in values and key not in keys}
+        script = ["bash", str(HERE / "check-secrets.sh"), "withdraw"]
+        for missing in keys:
+            with self.subTest(missing=missing):
+                given = {key: value for key, value in keys.items() if key != missing}
+                result = subprocess.run(script, capture_output=True, text=True, env={**environment, **values, **given})
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{missing} is not set.", result.stdout)
+        ok = subprocess.run(script, capture_output=True, text=True, env={**environment, **values, **keys})
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+        self.assertNotIn("B" * 43, ok.stdout + ok.stderr)
+
+
 class ReleaseWorkflowTests(unittest.TestCase):
     """What release.yml must keep, read as text: no YAML parser is needed for these."""
 
     def setUp(self):
         self.text = (HERE.parent.parent / ".github/workflows/release.yml").read_text()
 
-    def test_the_repository_token_is_given_to_the_step_that_creates_the_release_only(self):
+    def test_the_repository_token_is_given_only_to_the_steps_that_read_or_write_the_release(self):
         publish = self.text[self.text.index("\n  publish:"):self.text.index("\n  dry-run-appcast:")]
         job_env = publish[publish.index("\n    env:"):publish.index("\n    steps:")]
         self.assertNotIn("GH_TOKEN", job_env)
-        self.assertEqual(publish.count("GH_TOKEN"), 1)
+        self.assertEqual(publish.count("GH_TOKEN"), 2)
+        refuse = publish[publish.index("- name: Refuse a withdrawn tag"):publish.index("- name: Check the environment's values")]
         step = publish[publish.index("- name: Create the GitHub release"):publish.index("- name: Build the appcast")]
+        self.assertIn("GH_TOKEN: ${{ github.token }}", refuse)
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
 
     def test_the_stable_download_is_replaced_only_by_the_newest_release(self):
@@ -1005,7 +1319,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn('verify-public.sh "${DOWNLOADS_URL}appcast.xml" "$RUNNER_TEMP/appcast.xml" signed-feed', upload[last:])
 
     def test_a_dry_run_signs_its_feed_with_a_throwaway_key_and_checks_it(self):
-        dry = self.text[self.text.index("\n  dry-run-appcast:"):]
+        dry = workflow_jobs()["dry-run-appcast"]
         self.assertNotIn("secrets.", dry)
         generate = dry.index("feed_signature.py generate")
         sign = dry.index('feed_signature.py sign "$RUNNER_TEMP/artifacts/appcast.xml"')
@@ -1016,11 +1330,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertLess(verify, dry.index("upload-artifact"))
         self.assertIn("::add-mask::", dry)
 
-    def test_the_publish_job_needs_both_sparkle_keys(self):
-        check = (HERE / "check-secrets.sh").read_text()
-        publish = check[check.index("  publish)"):check.index("  *)")]
-        self.assertIn("require SPARKLE_ED_PRIVATE_KEY", publish)
-        self.assertIn("require SPARKLE_ED_PUBLIC_KEY", publish)
 
 
 COMMIT = "cf70b4ea05f6404dd8af9e012181e384f8d40991"
@@ -1251,30 +1560,47 @@ class FullCiGateTests(unittest.TestCase):
                 self.assertIn("is not a full commit SHA", output.getvalue())
 
 
+RELEASE_WORKFLOW = HERE.parent.parent / ".github/workflows/release.yml"
+
+
+def workflow_jobs():
+    """release.yml's jobs by name, each as its text."""
+    text = RELEASE_WORKFLOW.read_text()
+    body = text[text.index("\njobs:\n") + len("\njobs:\n"):]
+    starts = [(m.start(), m.group(1)) for m in re.finditer(r"^  ([a-z][a-z0-9-]*):$", body, re.MULTILINE)]
+    return {
+        name: body[start:(starts[i + 1][0] if i + 1 < len(starts) else len(body))]
+        for i, (start, name) in enumerate(starts)
+    }
+
+
+def job_needs(jobs, job):
+    match = re.search(r"^    needs: (\[[^\]]*\]|\S+)$", jobs[job], re.MULTILINE)
+    if not match:
+        return set()
+    return {name.strip() for name in match.group(1).strip("[]").split(",") if name.strip()}
+
+
+def job_header(jobs, job):
+    return jobs[job][:jobs[job].index("\n    steps:")]
+
+
 class ReleaseGateWorkflowTests(unittest.TestCase):
     """The gate runs before every job that can read a secret, and reads none itself."""
 
     def setUp(self):
-        text = (HERE.parent.parent / ".github/workflows/release.yml").read_text()
-        body = text[text.index("\njobs:\n") + len("\njobs:\n"):]
-        starts = [(m.start(), m.group(1)) for m in re.finditer(r"^  ([a-z][a-z0-9-]*):$", body, re.MULTILINE)]
-        self.jobs = {
-            name: body[start:(starts[i + 1][0] if i + 1 < len(starts) else len(body))]
-            for i, (start, name) in enumerate(starts)
-        }
+        self.jobs = workflow_jobs()
 
     def needs(self, job):
-        match = re.search(r"^    needs: (\[[^\]]*\]|\S+)$", self.jobs[job], re.MULTILINE)
-        if not match:
-            return set()
-        return {name.strip() for name in match.group(1).strip("[]").split(",") if name.strip()}
+        return job_needs(self.jobs, job)
 
     def test_build_needs_the_gate(self):
         self.assertIn("gate", self.needs("build"))
 
     def test_every_other_job_waits_for_the_gate(self):
         for job in self.jobs:
-            if job == "gate":
+            # A withdraw publishes no new build, so it has no commit to gate.
+            if job in ("gate", "withdraw-ref", "withdraw"):
                 continue
             with self.subTest(job=job):
                 seen, todo = set(), [job]
@@ -1315,6 +1641,183 @@ class ReleaseGateWorkflowTests(unittest.TestCase):
         gate = self.jobs["gate"]
         self.assertIn("fetch-depth: 0", gate)
         self.assertLess(gate.index('git merge-base --is-ancestor "$commit" origin/main'), gate.index("full_ci.py"))
+
+
+
+class WithdrawWorkflowTests(unittest.TestCase):
+    """What a withdraw run of release.yml runs, and in what order."""
+
+    def setUp(self):
+        self.text = RELEASE_WORKFLOW.read_text()
+
+    def jobs(self):
+        return workflow_jobs()
+
+    def header(self, job):
+        return job_header(workflow_jobs(), job)
+
+    def test_a_withdraw_run_builds_and_publishes_nothing(self):
+        triggers = self.text[self.text.index("\non:"):self.text.index("\nconcurrency:")]
+        self.assertIn("      withdraw:\n", triggers)
+        jobs = self.jobs()
+
+        def skipped(job):
+            # A job whose own `if` leaves out a withdraw run is skipped, and so is every job that needs it, since no job's
+            # `if` holds a status function (ReleaseGateWorkflowTests).
+            condition = re.search(r"^    if: (.*)$", self.header(job), re.MULTILINE)
+            if condition and ("!inputs.withdraw" in condition.group(1) or condition.group(1) == "github.event_name == 'push'"):
+                return True
+            return any(skipped(need) for need in job_needs(jobs, job))
+
+        for job in jobs:
+            if job in ("withdraw-ref", "withdraw"):
+                continue
+            with self.subTest(job=job):
+                self.assertTrue(skipped(job), f"{job} runs in a withdraw run")
+        self.assertIn("if: ${{ !inputs.withdraw }}", self.header("gate"))
+        self.assertIn("needs: build", self.header("publish"))
+
+    def test_only_the_withdraw_job_holds_the_environment_after_a_check_that_holds_none(self):
+        check = self.jobs()["withdraw-ref"]
+        self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.withdraw != ''", check)
+        self.assertNotIn("environment:", check)
+        self.assertNotIn("secrets.", check)
+        self.assertEqual(re.findall(r"^      ([a-z-]+): ([a-z]+)$", check, re.MULTILINE), [("contents", "read")])
+        withdraw = self.header("withdraw")
+        self.assertIn("needs: withdraw-ref", withdraw)
+        self.assertIn("environment: release", withdraw)
+        self.assertIn("group: release-publish", withdraw)
+        self.assertIn("group: release-publish", self.header("publish"))
+
+    def test_the_check_refuses_a_ref_that_is_not_a_release_tag_and_a_tag_that_is_not_a_version(self):
+        check = self.jobs()["withdraw-ref"]
+        script = check[check.index("run: |") + len("run: |"):]
+        script = "\n".join(line[10:] for line in script[:script.index("\n      - ")].splitlines())
+        for withdraw, ref_type, ref_name, ok in (
+            ("v0.1.8", "tag", "v0.1.9", True),
+            ("v0.1.8", "branch", "main", False),
+            ("v0.1.8", "branch", "v0.1.9", False),
+            ("v0.1.8", "tag", "nightly", False),
+            ("0.1.8", "tag", "v0.1.9", False),
+            ("v0.1.8; echo", "tag", "v0.1.9", False),
+        ):
+            with self.subTest(withdraw=withdraw, ref_type=ref_type, ref_name=ref_name):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script], capture_output=True, text=True,
+                    env={**os.environ, "WITHDRAW": withdraw, "REF_TYPE": ref_type, "REF_NAME": ref_name},
+                )
+                self.assertEqual(result.returncode == 0, ok, result.stdout)
+                if ref_type != "tag" and withdraw.startswith("v0"):
+                    self.assertIn("gh workflow run release.yml --ref <newest tag> -f withdraw=v0.1.8", result.stdout)
+
+    def test_the_check_refuses_a_tag_whose_commit_is_not_on_main(self):
+        check = self.jobs()["withdraw-ref"]
+        step = check[check.index("- name: Refuse a tag whose commit is not on main"):]
+        script = step[step.index("run: |") + len("run: |"):]
+        script = "\n".join(line[10:] for line in script.splitlines())
+        self.assertLess(check.index("fetch-depth: 0"), check.index("- name: Refuse a tag whose commit is not on main"))
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo)
+
+        def git(*args):
+            return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q")
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "on main")
+        on_main = git("rev-parse", "HEAD")
+        git("update-ref", "refs/remotes/origin/main", on_main)
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "off main")
+        off_main = git("rev-parse", "HEAD")
+        for sha, ok in ((on_main, True), (off_main, False)):
+            with self.subTest(on_main=ok):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script], capture_output=True, text=True, cwd=repo,
+                    env={**os.environ, "GITHUB_SHA": sha, "REF_NAME": "v0.1.9"},
+                )
+                self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+                if not ok:
+                    self.assertIn("not on main's history", result.stdout)
+
+    def test_the_withdraw_job_changes_the_feed_last_and_reads_it_back(self):
+        withdraw = self.jobs()["withdraw"]
+        calls = [line.strip() for line in withdraw.splitlines() if "upload-r2.sh" in line or "verify-public.sh" in line]
+        self.assertEqual(len(calls), 4)
+        self.assertIn('"$APP_DOWNLOAD_NAME.dmg"', calls[0])
+        self.assertIn('appcast.xml application/xml', calls[2])
+        self.assertIn('verify-public.sh "${DOWNLOADS_URL}appcast.xml" "$RUNNER_TEMP/appcast.xml" signed-feed', calls[3])
+        steps = re.findall(r"^      - name: (.*)$", withdraw, re.MULTILINE)
+        self.assertEqual(steps[-1], "Upload to the downloads bucket")
+        order = [withdraw.index(text) for text in (
+            "check-secrets.sh withdraw", "--withdraw \"$WITHDRAW\"", "fetch-download.sh",
+            'feed_signature.py sign "$RUNNER_TEMP/appcast.xml"', 'feed_signature.py verify "$RUNNER_TEMP/appcast.xml"',
+            'withdraw-release.sh mark "$WITHDRAW"', "upload-r2.sh",
+        )]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(withdraw.count("GH_TOKEN"), 1)
+        mark = withdraw[withdraw.index("- name: Mark the GitHub release withdrawn"):withdraw.index("- name: Upload to the downloads bucket")]
+        self.assertIn("GH_TOKEN: ${{ github.token }}", mark)
+
+    def test_the_withdraw_job_holds_the_private_key_only_to_check_it_and_sign_the_appcast(self):
+        withdraw = self.jobs()["withdraw"]
+        self.assertNotIn("SPARKLE_ED_PRIVATE_KEY", self.header("withdraw"))
+        self.assertEqual(withdraw.count("SPARKLE_ED_PRIVATE_KEY: ${{"), 2)
+        check = withdraw[withdraw.index("- name: Check the environment's values"):withdraw.index("- name: Take the tag out")]
+        sign = withdraw[withdraw.index("- name: Sign the appcast"):withdraw.index("- name: Mark the GitHub release withdrawn")]
+        self.assertIn("SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}", check)
+        self.assertIn("SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}", sign)
+        self.assertEqual(
+            sorted(re.findall(r"^          ([A-Z_]+):", sign, re.MULTILINE)), ["SPARKLE_ED_PRIVATE_KEY", "SPARKLE_ED_PUBLIC_KEY"],
+        )
+
+    def test_publish_refuses_a_withdrawn_tag_before_it_writes_anything(self):
+        publish = self.jobs()["publish"]
+        refuse = publish.index("- name: Refuse a withdrawn tag")
+        step = publish[refuse:publish.index("- name:", refuse + 1)]
+        self.assertIn('withdraw-release.sh refuse "$TAG"', step)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+        for write in ("- name: Create the GitHub release", "upload-r2.sh"):
+            self.assertLess(refuse, publish.index(write))
+
+
+class SignedFeedWorkflowTests(unittest.TestCase):
+    """Every job that uploads the appcast signs it first and checks the served bytes' signature, so a client that
+    requires a signed feed never reads one without."""
+
+    def test_every_job_that_uploads_the_appcast_signs_and_verifies_it_first(self):
+        uploading = {}
+        for job, text in workflow_jobs().items():
+            for match in re.finditer(r'upload-r2\.sh "([^"]+)" appcast\.xml ', text):
+                uploading.setdefault(job, []).append((match.start(), match.group(1)))
+        self.assertEqual(sorted(uploading), ["publish", "withdraw"])
+        for job, uploads in uploading.items():
+            text = workflow_jobs()[job]
+            for at, path in uploads:
+                with self.subTest(job=job, path=path):
+                    sign = text.find(f'feed_signature.py sign "{path}"')
+                    verify = text.find(f'feed_signature.py verify "{path}"')
+                    self.assertNotEqual(sign, -1, f"{job} uploads {path} unsigned")
+                    self.assertLess(sign, verify)
+                    self.assertLess(verify, at)
+                    self.assertEqual(text.count(f'feed_signature.py sign "{path}"'), 1)
+                    # Nothing writes the appcast between signing and the upload.
+                    between = text[verify:at]
+                    self.assertNotIn("appcast.py", between)
+                    self.assertNotRegex(between, r'>\s*"?' + re.escape(path))
+                    served = text[at:]
+                    self.assertIn(f'verify-public.sh "${{DOWNLOADS_URL}}appcast.xml" "{path}" signed-feed', served)
+
+    def test_every_job_that_signs_the_appcast_checks_it_needs_both_keys(self):
+        check = (HERE / "check-secrets.sh").read_text()
+        cases = {
+            name.strip(): body
+            for names, body in re.findall(r"^  ([a-z |]+)\)\n(.*?)^    ;;", check, re.MULTILINE | re.DOTALL)
+            for name in names.split("|")
+        }
+        for job in ("publish", "withdraw"):
+            with self.subTest(job=job):
+                self.assertIn("require SPARKLE_ED_PRIVATE_KEY", cases[job])
+                self.assertIn("require SPARKLE_ED_PUBLIC_KEY", cases[job])
+
 
 
 if __name__ == "__main__":
