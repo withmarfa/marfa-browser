@@ -254,6 +254,8 @@ struct FakeDocumentMergeTests {
         #expect(document.copies.isEmpty)
     }
 
+    /// The uncontested title still applies, at the next version, and the copy is the item with only the kept body taken
+    /// from the save.
     @Test func aCollisionUnderKeepBothCopiesKeepsTheItemsTextAndMakesACopy() async throws {
         let document = FakeDocument(item(title: "Plan", body: original))
         document.change(body: "theirs", tell: false)
@@ -261,9 +263,31 @@ struct FakeDocumentMergeTests {
         let outcome = try await document.save(DocumentEdit(title: "Mine", body: "mine"), readAt: 1)
 
         #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+        #expect(sameBytes(document.current?.title, "Mine"))
         #expect(sameBytes(document.current?.body, "theirs"))
-        #expect(document.current?.version == 2)
-        #expect(document.copies["copy-1"] == DocumentEdit(title: "Mine", body: "mine"))
+        #expect(document.current?.version == 3)
+        #expect(document.copies["copy-1"] == DocumentEdit(title: "Plan", body: "mine"))
+    }
+
+    @Test func aKeptCopyNamesEveryCollidingFieldIncludingThoseTheLastWriterWins() async throws {
+        let document = FakeDocument(item(title: "Plan", body: original))
+        document.change(title: "Theirs", body: "theirs", tell: false)
+
+        let outcome = try await document.save(DocumentEdit(title: "Mine", body: "mine"), readAt: 1)
+
+        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["title", "body"]))
+        #expect(sameBytes(document.current?.title, "Mine"))
+        #expect(sameBytes(document.current?.body, "theirs"))
+        #expect(document.copies["copy-1"] == DocumentEdit(title: "Theirs", body: "mine"))
+    }
+
+    @Test func aSaveThatChangesNothingKeepsTheVersion() async throws {
+        let document = FakeDocument(item(title: "Plan", body: original))
+
+        let outcome = try await document.save(DocumentEdit(title: "Plan", body: original), readAt: 1)
+
+        #expect(outcome == .saved(version: 1))
+        #expect(document.current?.version == 1)
     }
 
     @Test func bothWritersSettingOneTextIsACollision() async throws {

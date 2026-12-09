@@ -13,13 +13,15 @@ import Testing
 /// - A field the save sends with the text it read is an echo: the item keeps its own text.
 /// - A field another writer changed since the save read it collides, even where both wrote the same text. The field's
 ///   merge policy (``titlePolicy``, ``bodyPolicy``) settles it. Under `lastWriterWins` the item takes the text sent and
-///   the answer is `.merged(version:fields:)`. Under `keepBothCopies` the item keeps its own text and the save becomes
-///   a copy, answered `.keptAsCopy(copyID:fields:)`. The fake then writes nothing to the item, where a Marfa would still
-///   apply the save's other fields; the editor treats every field of a save kept as a copy alike.
-/// - Any other field takes the text sent, beside the other writer's changes to fields the save did not send.
+///   the answer is `.merged(version:fields:)`. Under `keepBothCopies` the item keeps its own text and the text sent
+///   goes into a conflicted copy, answered `.keptAsCopy(copyID:fields:)`, which names every colliding field, kept or
+///   not. The copy is the item as it stood, with only the kept fields taken from the save.
+/// - Any other field takes the text sent, beside the other writer's changes to fields the save did not send. It takes
+///   it even when another field was kept as a copy.
 ///
 /// A save that changes the item writes it at the version after the one it holds, so a stale save lands more than one
-/// version past the one it read. Nothing is merged inside a field. Texts are compared by their UTF-8 bytes. The tests
+/// version past the one it read. A save that changes nothing leaves the version where it is. Nothing is merged inside
+/// a field. Texts are compared by their UTF-8 bytes. The tests
 /// choose other answers with ``answer``.
 final class FakeDocument: ItemDocument, Sendable {
     struct Save: Equatable, Sendable {
@@ -200,11 +202,13 @@ final class FakeDocument: ItemDocument, Sendable {
                 let read = state.versions[version]
                 var merged: [String] = []
                 var kept: [String] = []
+                var colliding: [String] = []
                 func judge(_ name: String, sent: String?, read: String?, holds: String?, policy: MergePolicy) -> Bool {
                     guard let sent else { return false }
                     guard stale else { return true }
                     if sameBytes(sent, read) { return false }
                     guard !sameBytes(holds, read) else { return true }
+                    colliding.append(name)
                     switch policy {
                     case .lastWriterWins:
                         merged.append(name)
@@ -218,30 +222,40 @@ final class FakeDocument: ItemDocument, Sendable {
                     "title", sent: edit.title, read: read?.title, holds: item.title, policy: state.titlePolicy)
                 let takesBody = judge(
                     "body", sent: edit.body, read: read?.body, holds: item.body, policy: state.bodyPolicy)
+                var copyID: String?
                 if !kept.isEmpty {
                     let copy = "copy-\(state.copies.count + 1)"
-                    state.copies[copy] = edit
-                    let outcome = SaveOutcome.keptAsCopy(copyID: copy, fields: kept)
-                    state.answers.append(outcome)
-                    return .answered(outcome)
+                    state.copies[copy] = DocumentEdit(
+                        title: kept.contains("title") ? edit.title : item.title,
+                        body: kept.contains("body") ? edit.body : item.body)
+                    copyID = copy
                 }
+                let before = item
                 if takesTitle { item.title = edit.title }
                 if takesBody { item.body = edit.body }
-                item.version += 1
-                state.current = item
-                state.versions[item.version] = item
+                let changed = !sameBytes(item.title, before.title) || !sameBytes(item.body, before.body)
+                if changed {
+                    item.version += 1
+                    state.current = item
+                    state.versions[item.version] = item
+                }
                 // The version this write made, which a later change does not move.
-                let outcome: SaveOutcome =
+                let outcome: SaveOutcome
+                if let copyID {
+                    outcome = .keptAsCopy(copyID: copyID, fields: colliding)
+                } else {
                     switch state.answer {
-                    case .slow: .queued
+                    case .slow: outcome = .queued
                     case .serverWithoutVersion:
-                        merged.isEmpty ? .saved(version: version) : .merged(version: version, fields: merged)
+                        outcome = merged.isEmpty ? .saved(version: version) : .merged(version: version, fields: merged)
                     default:
-                        merged.isEmpty
+                        outcome =
+                            merged.isEmpty
                             ? .saved(version: item.version) : .merged(version: item.version, fields: merged)
                     }
+                }
                 state.answers.append(outcome)
-                return .applied(item, outcome)
+                return changed ? .applied(item, outcome) : .answered(outcome)
             }
         }
         let pause = self.pause
