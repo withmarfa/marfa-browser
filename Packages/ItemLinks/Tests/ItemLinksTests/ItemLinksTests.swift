@@ -37,7 +37,9 @@ func makeRouter(
     return (router, hub)
 }
 
-/// Waits for the router's routing to finish, which the tests never see directly.
+/// Waits for the router's routing, which the tests never see directly, to make `until` true.
+///
+/// It gives up after 400 tries without failing, so the expectation that follows is what fails.
 @MainActor
 func settle(_ until: @MainActor () -> Bool) async {
     for _ in 0..<400 where !until() { try? await Task.sleep(for: .milliseconds(5)) }

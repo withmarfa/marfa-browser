@@ -394,8 +394,8 @@ public struct PanelLinkGroup: Identifiable {
 
 /// An item's links in the panel, grouped by how they link.
 ///
-/// Each group's label is in the callout style, 6 above its rows; each item is a row 28 high with its type's icon 8
-/// before its name, which is cut with an ellipsis. A long group shows its first items and ends in "N more". With
+/// Each group's label is in the callout style, above its rows; each item is a row ``RowHeight/small`` high with its
+/// type's icon before its name, which is cut with an ellipsis. A long group shows its first items and ends in "N more". With
 /// `onOpen`, a row opens its item.
 public struct PanelLinks: View {
     private let groups: [PanelLinkGroup]

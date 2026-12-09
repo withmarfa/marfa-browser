@@ -18,9 +18,9 @@ public struct TypeTab: Identifiable, Sendable {
 
 /// The types above a list: their names with their counts, with More and Filter at the end.
 ///
-/// The row is 52 high, with its capsules in the middle of it. Each type is a capsule 28 high with its words 12 in from
-/// each side and its count, in 13 point and the quiet gray, 8 after the name on its baseline, with 2 between types.
-/// The type shown is gray, in primary words; the others are quiet. The row never wraps and never shortens a name: it
+/// The row is ``PartSize/tabRow`` high, with its capsules in the middle of it. Each type is a capsule
+/// ``PartSize/control`` high with its name, then its count in the quiet gray on the name's baseline. The type shown is
+/// gray, in primary words; the others are quiet. The row never wraps and never shortens a name: it
 /// measures each type and shows as many as fit its width, with the type shown always among them, and the rest are the
 /// Mac's menu behind More. With the keyboard, Tab reaches the row and the left and right arrows move between the types
 /// shown. A type with no items is not shown.

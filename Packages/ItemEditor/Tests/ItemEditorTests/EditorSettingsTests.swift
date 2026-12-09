@@ -9,7 +9,8 @@ import WebKit
 
 /// The Editor settings reach the open item's text: its fonts, size and width, and how typing behaves.
 ///
-/// The suite runs one test at a time, because WebKit's text checking choices are the whole app's.
+/// The suite runs one test at a time, so its tests do not change WebKit's text checking choices, which are the whole
+/// app's, under one another. The package's other web view suites still run beside it.
 @MainActor
 @Suite(.serialized)
 struct EditorSettingsTests {

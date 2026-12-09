@@ -273,8 +273,8 @@ extension LocalPrograms {
 
     /// Where a build that may not touch the person's own connector host installs one.
     ///
-    /// It is `nil` without the `MARFA_INSTALL_TEST_HOME` that `local-install.sh` sets. The host goes in that home
-    /// folder, as if it were the person's.
+    /// It is `nil` without `MARFA_INSTALL_TEST_HOME`. The host goes in the folder it names, as if that were the
+    /// person's home.
     public static func testHostConfiguration(environment: [String: String]) -> InstallConfiguration? {
         guard let home = environment["MARFA_INSTALL_TEST_HOME"], !home.isEmpty else { return nil }
         return InstallConfiguration(home: URL(filePath: home, directoryHint: .isDirectory))
@@ -282,8 +282,7 @@ extension LocalPrograms {
 
     /// Where a build that may not touch the person's own Marfa installs, or `nil` without all three settings.
     ///
-    /// The settings are `local-install.sh`'s `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and
-    /// `MARFA_INSTALL_TEST_PORT`.
+    /// The settings are `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT`.
     ///
     /// The programs go in `<root>/bin` and the server in `<root>/marfa-server`, and Marfa does not start at login.
     public static func testConfiguration(environment: [String: String]) -> InstallConfiguration? {

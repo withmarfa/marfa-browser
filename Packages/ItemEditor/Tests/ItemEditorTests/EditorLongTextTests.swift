@@ -43,7 +43,7 @@ struct EditorLongTextTests {
     /// Typing at the end of a body of a million characters takes under this long per keystroke.
     ///
     /// One keystroke is one `bodyEdited` call. Before the comparisons were made cheap it took about 33 ms in a Debug
-    /// build on an M4 Mac mini, and it takes about 0.3 ms now. The limit lies between the two, a third of the old cost
+    /// build on an M4, and it takes about 0.3 ms now. The limit lies between the two, a third of the old cost
     /// and thirty times the new one: 10 ms on a developer's Mac. On CI, whose runner is several times slower, it is
     /// 40 ms, which the old cost, slower still on that runner, does not meet.
     private static let keystrokeLimit = speedLimit(.milliseconds(10), ci: .milliseconds(40))

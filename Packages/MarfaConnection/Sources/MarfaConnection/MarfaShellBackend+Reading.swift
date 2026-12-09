@@ -41,7 +41,9 @@ extension MarfaShellBackend {
     static let mostLinked = 5
     /// How many IDs one read of the linked items takes.
     static let linkChunk = 10
-    /// The most chunks read for one kind of link, so a hub item with thousands of links costs a bounded number of reads.
+    /// The most chunks of linked items read for one kind of link.
+    ///
+    /// The item's edges are all read first, however many there are.
     static let mostLinkChunks = 5
     /// The table of a conversation's messages.
     static let messagesTable = "messages"

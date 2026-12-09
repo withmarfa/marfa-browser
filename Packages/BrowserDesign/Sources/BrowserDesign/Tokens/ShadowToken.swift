@@ -7,7 +7,7 @@ import SwiftUI
 public struct ShadowToken: Sendable, Equatable {
     /// How strong the ring and the shadow are in one color scheme.
     public struct Strength: Sendable, Equatable {
-        /// The opacity of the ring, which is black in light and white in dark unless `ringIsAlwaysBlack` is set.
+        /// The opacity of the ring, which is black in light and white in dark.
         public var ring: Double
         /// The opacity of the shadow, which is always black.
         public var shadow: Double
@@ -21,8 +21,6 @@ public struct ShadowToken: Sendable, Equatable {
     public var light: Strength
     /// The strength in dark.
     public var dark: Strength
-    /// Whether the ring stays black in dark.
-    public var ringIsAlwaysBlack = false
 
     /// The panel and popovers.
     public static let float = ShadowToken(
@@ -33,19 +31,6 @@ public struct ShadowToken: Sendable, Equatable {
     /// The bottom bar.
     public static let bar = ShadowToken(
         offset: 8, blur: 28, light: Strength(ring: 0.16, shadow: 0.16), dark: Strength(ring: 0.18, shadow: 0.5))
-    /// A section of Home while it is dragged.
-    public static let lift = ShadowToken(
-        offset: 18, blur: 44, light: Strength(ring: 0.18, shadow: 0.22), dark: Strength(ring: 0.18, shadow: 0.5))
-    /// A tip the app draws itself.
-    public static let tip = ShadowToken(
-        offset: 4, blur: 14, light: Strength(ring: 0.2, shadow: 0.12), dark: Strength(ring: 0.2, shadow: 0.12),
-        ringIsAlwaysBlack: true)
-    /// A window of its own, where the app draws one inside another view.
-    public static let window = ShadowToken(
-        offset: 22, blur: 60, light: Strength(ring: 0.22, shadow: 0.24), dark: Strength(ring: 0.2, shadow: 0.6))
-    /// A dialog the app draws itself.
-    public static let dialog = ShadowToken(
-        offset: 24, blur: 60, light: Strength(ring: 0.2, shadow: 0.28), dark: Strength(ring: 0.2, shadow: 0.5))
     /// The palette and Quick Add.
     public static let command = ShadowToken(
         offset: 24, blur: 70, light: Strength(ring: 0.22, shadow: 0.3), dark: Strength(ring: 0.2, shadow: 0.6))
@@ -58,8 +43,7 @@ public struct ShadowToken: Sendable, Equatable {
     /// The ring's color in a color scheme.
     public func ringColor(in colorScheme: ColorScheme) -> Color {
         let strength = strength(in: colorScheme)
-        return colorScheme == .dark && !ringIsAlwaysBlack
-            ? Color.white.opacity(strength.ring) : Color.black.opacity(strength.ring)
+        return colorScheme == .dark ? Color.white.opacity(strength.ring) : Color.black.opacity(strength.ring)
     }
 }
 

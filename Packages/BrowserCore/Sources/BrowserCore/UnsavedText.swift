@@ -38,8 +38,9 @@ public struct FlushReport: Hashable, Sendable {
 /// The app-wide list of text fields that write Marfa data, so the app can save them all before it quits or signs out.
 ///
 /// Every text field that writes to Marfa registers when it appears, and lets go through ``letGo(_:item:text:)`` when
-/// its view goes; only a field the person cancelled unregisters. A field that is missing from this list loses its text
-/// on quit, so a field never writes without registering.
+/// its view goes. It unregisters only when it holds nothing left to keep: its text is saved or empty again, the person
+/// cancelled it, or they read the report of it. A field that is missing from this list loses its text on quit, so a
+/// field never writes without registering.
 ///
 /// It also says whether the app is quitting, so a window does not ask its own question on closing while the quit's
 /// alert asks about every field instead.

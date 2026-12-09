@@ -101,8 +101,6 @@ public enum ControlWidth {
     public static let text: CGFloat = 208
     /// A sentence.
     public static let sentence: CGFloat = 320
-    /// A number with its unit.
-    public static let number: CGFloat = 64
 }
 
 /// The widths of a list row's columns, which keep their width while the name takes the room left.
@@ -165,8 +163,6 @@ public enum PartSize {
     public static let nameMinimum: CGFloat = 320
     /// The list, folded to a column beside an open item.
     public static let foldedList: CGFloat = 320
-    /// The list of sections in Your Marfa.
-    public static let sectionList: CGFloat = 216
     /// How far the bottom bar sits above its page's foot.
     public static let bottomBarLift: CGFloat = 28
     /// The room a page keeps clear at its foot for the bottom bar: the bar, its lift and 12 above it.
@@ -391,8 +387,7 @@ public enum Radius {
     /// The corner of a macOS 27 window with a toolbar.
     ///
     /// Apple publishes no value: the macOS 27.2 SDK (`NSView.cornerConfiguration`) and WWDC26 session 289, "Modernize
-    /// your AppKit app", give none. This is measured from Marfa Browser's windows on Atlas (about 14 to 18 points), and
-    /// is to be confirmed there.
+    /// your AppKit app", give none. This is measured from Marfa Browser's windows on macOS 27 (about 14 to 18 points).
     public static let windowCorner: CGFloat = 16
     /// A sheet's corner: the window's less the sheet's inset, and never under `surface`.
     ///

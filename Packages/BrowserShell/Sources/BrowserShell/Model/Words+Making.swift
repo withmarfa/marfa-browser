@@ -10,7 +10,6 @@ extension Words {
     static var quickAddParent: String { String(localized: "Parent", bundle: .module) }
     static var quickAddCollection: String { String(localized: "Collection", bundle: .module) }
     static var quickAddProperty: String { String(localized: "Property", bundle: .module) }
-    static var quickAddMore: String { String(localized: "More", bundle: .module) }
     static var quickAddIn: String { String(localized: "In", bundle: .module) }
     static var quickAddTierTip: String {
         String(localized: "Library or Feed (⌥⇥)", bundle: .module)

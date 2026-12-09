@@ -114,17 +114,6 @@ final class ShellSheets {
             })
     }
 
-    /// Adds a tag to `ids`, or to the targets.
-    ///
-    /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
-    @discardableResult
-    func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
-        let ids = ids ?? window.targets()
-        return await Self.changeTag(.addTag(name), on: ids, through: backend) { [weak self] result, action in
-            self?.window.report(result, action, ids)
-        }
-    }
-
     /// Adds or takes off a tag on `ids` through `backend`, and runs `changed` when some items took it.
     ///
     /// A tag name Marfa would refuse is not sent.

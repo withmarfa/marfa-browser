@@ -222,8 +222,9 @@ public enum SearchScope: String, Hashable, Sendable, CaseIterable {
 
 /// The app's own settings, kept in `UserDefaults`.
 ///
-/// The shell reads them and the settings window writes them.  A setting about a Marfa belongs to that Marfa and is not
-/// here.
+/// The shell reads them and the settings window writes them. A setting that is part of a Marfa belongs to that Marfa
+/// and is not here. What this Mac remembers about one, such as the last place a window showed, is kept under its
+/// instance ID.
 @MainActor
 @Observable
 public final class AppPreferences {
