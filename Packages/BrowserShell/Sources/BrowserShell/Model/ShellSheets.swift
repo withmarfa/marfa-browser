@@ -186,7 +186,6 @@ final class ShellSheets {
                 }
             }
         case .newCollection:
-            // The key is the collection's ID, so a second send of the same name makes no second collection.
             return { [weak self] title, id in
                 await Self.attempt {
                     try await backend.createCollection(titled: title, id: id)
