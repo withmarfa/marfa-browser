@@ -53,10 +53,10 @@ struct EditorPageTests {
         let clock = ContinuousClock()
         let started = clock.now
         controller.show(body)
-        // The page says what the caret is in once it holds the new text.
+        // The page answers the load once it holds the new text.
         var opened: Duration?
         while started.duration(to: clock.now) < .seconds(120) {
-            if controller.caret.state.generation == 2 {
+            if controller.showsText {
                 opened = started.duration(to: clock.now)
                 break
             }
@@ -87,7 +87,8 @@ struct EditorPageTests {
         #expect(await settle(controller) == .nothing)
 
         let text = try await controller.webView.callAsyncJavaScript(
-            "return window.editor.markdown()", arguments: [:], in: nil, contentWorld: .page)
+            "return \(EditorPageFunction.markdown.expression)", arguments: EditorPageFunction.markdown.named([]) ?? [:],
+            in: nil, contentWorld: .page)
 
         #expect(text == nil || text is NSNull, "The page says the text is as it was given.")
     }

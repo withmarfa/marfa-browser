@@ -1,51 +1,117 @@
 {
-  "about": "The one list of what the page and the app say to each other. Each entry is a minimal valid body: its keys are the fields the page must send, and the Swift decoder must read the whole body. Page/test/bridge-messages.test.ts and Tests/ItemEditorTests/EditorBridgeTests.swift both read it.",
+  "about": "The one list of what the page and the app say to each other. Each host and items entry is a minimal valid body: its keys are the fields the page must send, its values are samples whose types the page's test checks, and the Swift decoder must read the whole body. Each page function lists its parameter names in order, and the app builds its calls from the same names. A function marked testOnly is called by tests and not by the app. Page/test/bridge-messages.test.ts and Tests/ItemEditorTests/EditorBridgeTests.swift both read it.",
   "host": {
     "ready": {},
-    "error": { "message": "x" },
-    "diagnostic": { "message": "x" },
-    "hiddenText": { "text": "x" },
-    "changed": { "markdown": "x", "generation": 1 },
+    "error": {
+      "message": "x"
+    },
+    "diagnostic": {
+      "message": "x"
+    },
+    "hiddenText": {
+      "text": "x"
+    },
+    "changed": {
+      "markdown": "x",
+      "generation": 1
+    },
     "state": {
       "marks": ["bold"],
-      "block": { "type": "paragraph" },
+      "block": {
+        "type": "paragraph"
+      },
       "quoted": false,
       "sourceMode": false,
       "inTable": false,
       "canUndo": false,
       "canRedo": false,
-      "generation": 1,
-      "formats": {},
-      "tables": {}
+      "formats": {}
     },
-    "openLink": { "href": "https://example.com" },
-    "openItemLink": { "item": "x", "raw": "[[x]]", "target": "x" },
-    "copy": { "text": "x" },
-    "titleChanged": { "text": "x" },
-    "titleVisibility": { "visible": true }
+    "openLink": {
+      "href": "https://example.com"
+    },
+    "openItemLink": {
+      "item": "x",
+      "raw": "[[x]]",
+      "target": "x"
+    },
+    "copy": {
+      "text": "x"
+    },
+    "titleChanged": {
+      "text": "x"
+    },
+    "titleVisibility": {
+      "visible": true
+    }
   },
   "items": {
-    "suggest": { "query": "x", "item": "x" },
-    "resolve": { "item": "x", "links": [{ "raw": "[[x]]", "target": "x" }] }
+    "suggest": {
+      "query": "x",
+      "item": "x"
+    },
+    "resolve": {
+      "item": "x",
+      "links": [
+        {
+          "raw": "[[x]]",
+          "target": "x"
+        }
+      ]
+    }
   },
-  "pageFunctions": [
-    "load",
-    "reload",
-    "markdown",
-    "flush",
-    "format",
-    "focus",
-    "blurText",
-    "setHostActive",
-    "normalizeLinkAddress",
-    "undo",
-    "redo",
-    "setItem",
-    "linksChanged",
-    "setSettings",
-    "setHeading",
-    "showTitle",
-    "flushTitle",
-    "focusTitle"
-  ]
+  "pageFunctions": {
+    "load": {
+      "arguments": ["markdown", "generation", "editable"]
+    },
+    "reload": {
+      "arguments": ["markdown", "generation", "editable"]
+    },
+    "markdown": {
+      "arguments": [],
+      "testOnly": true
+    },
+    "flush": {
+      "arguments": ["expected"]
+    },
+    "format": {
+      "arguments": ["command", "arg", "expected"]
+    },
+    "focus": {
+      "arguments": []
+    },
+    "setHostActive": {
+      "arguments": ["active"]
+    },
+    "normalizeLinkAddress": {
+      "arguments": ["input"]
+    },
+    "undo": {
+      "arguments": ["expected"]
+    },
+    "redo": {
+      "arguments": ["expected"]
+    },
+    "setItem": {
+      "arguments": ["id"]
+    },
+    "linksChanged": {
+      "arguments": []
+    },
+    "setSettings": {
+      "arguments": ["settings"]
+    },
+    "setHeading": {
+      "arguments": ["heading"]
+    },
+    "showTitle": {
+      "arguments": ["text", "expected"]
+    },
+    "flushTitle": {
+      "arguments": []
+    },
+    "focusTitle": {
+      "arguments": ["from", "to"]
+    }
+  }
 }

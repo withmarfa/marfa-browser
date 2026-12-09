@@ -45,9 +45,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// Whether the text has gone to the page as it loaded this time.
     private var loadedOnce = false
     /// Whether the page has taken in a text as it loaded this time.
-    private var textIsShown = false
+    private(set) var textIsShown = false
     /// Whether the page has taken in a text, in this load or one before it.
-    private var hasShownText = false
+    private(set) var hasShownText = false
     private var latest = ""
     private var settings: EditorTextSettings?
     private var heading: EditorHeading?
@@ -60,8 +60,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// Whether the page has ever drawn a title, in this load or one before it.
     private var hasShownATitle = false
     /// When the page last failed to hand its text over, and why.
-    private var lastFailure: (reason: String, at: ContinuousClock.Instant, expression: String)?
+    private var lastFailure: (reason: String, at: ContinuousClock.Instant, function: EditorPageFunction)?
     private var watchers: [Task<Void, Never>] = []
+    /// Told of each function just before the page is called with it, so a test sees what the app calls.
+    var onPageCall: ((EditorPageFunction) -> Void)?
 
     /// Refusals of a flush that pass once the page is done composing or importing.
     private static let passingRefusals: Set<String> = [
@@ -137,13 +139,26 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     // MARK: Page calls
 
-    /// Calls `window.editor.<expression>` in the page.
+    /// Calls a function of `window.editor` in the page, with a value for each of its arguments.
     ///
     /// The callers check that the page is ready first.
-    private func call(_ expression: String, _ arguments: [String: Any] = [:]) {
+    private func call(_ function: EditorPageFunction, _ values: Any...) {
+        callPage(function, values)
+    }
+
+    /// Calls `function`, unless `values` are not one for each of its arguments, which sends nothing.
+    func callPage(_ function: EditorPageFunction, _ values: [Any], asserting: Bool = true) {
+        guard let arguments = prepare(function, values, asserting: asserting) else { return }
         webView.callAsyncJavaScript(
-            "return window.editor.\(expression)", arguments: arguments, in: nil, in: .page
+            "return \(function.expression)", arguments: arguments, in: nil, in: .page
         ) { _ in }
+    }
+
+    /// The arguments of a call to the page, or `nil` when it must not be made.
+    private func prepare(_ function: EditorPageFunction, _ values: [Any], asserting: Bool = true) -> [String: Any]? {
+        guard let arguments = function.named(values, asserting: asserting) else { return nil }
+        onPageCall?(function)
+        return arguments
     }
 
     @discardableResult
@@ -156,68 +171,72 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     }
 
     private func pushText() {
-        let function = loadedOnce ? "reload" : "load"
+        let function = loadedOnce ? EditorPageFunction.reload : .load
+        let pushed = generation
+        guard let arguments = prepare(function, [latest, pushed, true]) else { return }
         loadedOnce = true
+        textIsShown = false
         webView.callAsyncJavaScript(
-            "return window.editor.\(function)(text, generation, true)",
-            arguments: ["text": latest, "generation": generation], in: nil, in: .page
+            "return \(function.expression)", arguments: arguments, in: nil, in: .page
         ) { [weak self] result in
-            guard let self else { return }
+            var ran = true
             // A load that threw ran in the page, and may have shown part of the text, so the page is asked for it. A
             // call that did not reach the page, as when its process ended, showed nothing.
             if case .failure(let error) = result,
                 (error as NSError).domain != WKError.errorDomain
                     || (error as NSError).code != WKError.javaScriptExceptionOccurred.rawValue
             {
-                return
+                ran = false
             }
-            self.textIsShown = true
-            self.hasShownText = true
+            self?.pushAnswered(generation: pushed, ran: ran)
         }
+    }
+
+    /// Takes the page's answer to the push of the text shown as `pushed`.
+    ///
+    /// The page holds the text of the newest showing only once it answers that push: an answer to an earlier one,
+    /// which a later `show` has replaced, says the page ran that load and may hold some of its text, and no more.
+    func pushAnswered(generation pushed: Int, ran: Bool) {
+        guard ran else { return }
+        hasShownText = true
+        if pushed == generation { textIsShown = true }
     }
 
     func format(_ format: Format, argument: String? = nil) {
         guard takesInput else { return }
         let command = format.command
-        call(
-            "format(name, argument, generation)",
-            [
-                "name": command.name, "argument": (argument ?? command.argument).map { $0 as Any } ?? NSNull(),
-                "generation": generation,
-            ])
+        call(.format, command.name, (argument ?? command.argument).map { $0 as Any } ?? NSNull(), generation)
     }
 
     /// Sets a link's address on the selection, or takes the link off when `address` is `nil`.
     func link(_ address: String?) {
         guard takesInput else { return }
-        call(
-            "format('link', address, generation)",
-            ["address": address ?? NSNull(), "generation": generation])
+        call(.format, "link", address.map { $0 as Any } ?? NSNull(), generation)
     }
 
     /// The address the page would make of `input`, or `nil` when it is not one it can link.
     func normalizedAddress(_ input: String) async -> String? {
-        guard isReady else { return nil }
+        guard isReady, let arguments = prepare(.normalizeLinkAddress, [input]) else { return nil }
         let result = try? await webView.callAsyncJavaScript(
-            "return window.editor.normalizeLinkAddress(input)", arguments: ["input": input], in: nil,
-            contentWorld: .page)
+            "return \(EditorPageFunction.normalizeLinkAddress.expression)",
+            arguments: arguments, in: nil, contentWorld: .page)
         return result as? String
     }
 
     func undo() {
         guard takesInput else { return }
-        call("undo(generation)", ["generation": generation])
+        call(.undo, generation)
     }
 
     func redo() {
         guard takesInput else { return }
-        call("redo(generation)", ["generation": generation])
+        call(.redo, generation)
     }
 
     func focus() {
         guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
-        call("focus()")
+        call(.focus)
     }
 
     /// Sets the item's text as the Editor settings say, now and each time the page loads again.
@@ -231,7 +250,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     private func sendSettings() {
         guard let settings else { return }
-        call("setSettings(settings)", ["settings": settings.page])
+        call(.setSettings, settings.page)
     }
 
     // MARK: The heading
@@ -246,7 +265,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     private func sendHeading() {
         guard let heading else { return }
-        call("setHeading(heading)", ["heading": heading.page])
+        call(.setHeading, heading.page)
     }
 
     public func setTitle(_ title: String) {
@@ -256,10 +275,11 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     /// Shows the title in place of whatever the field holds, and says once the page has drawn it.
     private func pushTitle() {
-        guard let title else { return }
+        guard let title, let arguments = prepare(.showTitle, [title, NSNull()]) else { return }
         let caret = titleCaret
         webView.callAsyncJavaScript(
-            "return window.editor.showTitle(title, null)", arguments: ["title": title], in: nil, in: .page
+            "return \(EditorPageFunction.showTitle.expression)",
+            arguments: arguments, in: nil, in: .page
         ) { [weak self] result in
             guard let self, case .success = result else { return }
             self.titleIsShown = true
@@ -275,9 +295,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             setTitle(title)
             return .shown
         }
+        guard let arguments = prepare(.showTitle, [title, expected]) else { return .unanswered }
         let answer = try? await webView.callAsyncJavaScript(
-            "return window.editor.showTitle(title, expected)", arguments: ["title": title, "expected": expected],
-            in: nil, contentWorld: .page)
+            "return \(EditorPageFunction.showTitle.expression)",
+            arguments: arguments, in: nil, contentWorld: .page)
         switch answer as? String {
         case "shown":
             self.title = title
@@ -302,7 +323,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         titleCaret = nil
         guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
-        call("focusTitle(from, to)", ["from": range.lowerBound, "to": range.upperBound])
+        call(.focusTitle, range.lowerBound, range.upperBound)
     }
 
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "ItemEditor", category: "ItemEditor")
@@ -367,12 +388,12 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     func refreshLinks() {
         guard isReady else { return }
-        call("linksChanged()")
+        call(.linksChanged)
     }
 
     private func setHostActive(_ active: Bool) {
         guard isReady else { return }
-        call("setHostActive(active)", ["active": active])
+        call(.setHostActive, active)
     }
 
     // MARK: Handing over
@@ -382,14 +403,14 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         // the person could have changed. Waiting for it would only fail when it is slow, as on a busy Mac, and report
         // typing that never was. One that loads again after it ended may have held typing, so it is still asked.
         guard hasText, hasShownText else { return .nothing }
-        return await handOver("window.editor.flush(generation)") { ["generation": self.generation] }
+        return await handOver(.flush, values: { [self.generation] })
     }
 
     public func handOverTitle() async -> PageHandOver {
         // A page that has never shown a title, such as one still loading for the first time, has none the person
         // could have changed. One that loads again after it ended may have held typing, so it is still asked.
         guard title != nil, hasShownATitle else { return .nothing }
-        let handed = await handOver("window.editor.flushTitle()") { [:] }
+        let handed = await handOver(.flushTitle, values: { [] })
         if case .text(let text) = handed { title = text }
         return handed
     }
@@ -397,20 +418,20 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// How long a failed hand-over stands for the page's other field.
     private static let failureMemory: Duration = .seconds(1)
 
-    /// Asks the page for what `expression` hands over, again while the page says it is composing or importing.
-    private func handOver(_ expression: String, arguments: () -> [String: Any]) async -> PageHandOver {
+    /// Asks the page for what `function` hands over, again while the page says it is composing or importing.
+    private func handOver(_ function: EditorPageFunction, values: () -> [Any]) async -> PageHandOver {
         // A page that just failed to answer for one field is not waited on again for the other.
-        if let lastFailure, lastFailure.expression != expression,
+        if let lastFailure, lastFailure.function != function,
             ContinuousClock.now - lastFailure.at < Self.failureMemory
         {
             return .failed(lastFailure.reason)
         }
-        let handed = await ask(expression, arguments: arguments)
-        if case .failed(let reason) = handed { lastFailure = (reason, ContinuousClock.now, expression) }
+        let handed = await ask(function, values: values)
+        if case .failed(let reason) = handed { lastFailure = (reason, ContinuousClock.now, function) }
         return handed
     }
 
-    private func ask(_ expression: String, arguments: () -> [String: Any]) async -> PageHandOver {
+    private func ask(_ function: EditorPageFunction, values: () -> [Any]) async -> PageHandOver {
         let clock = ContinuousClock()
         let deadline = clock.now + flushLimit
         while clock.now < deadline {
@@ -421,10 +442,16 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             // The page's own error listener hears an exception thrown into a script the app runs only as "Script
             // error.", so the script answers it as a refusal instead.
             let script = """
-                try { return \(expression) }
+                try { return \(function.expression) }
                 catch (error) { return { commandError: 'exception', message: String(error) } }
                 """
-            switch await run(script, arguments(), within: deadline - clock.now) {
+            guard let arguments = prepare(function, values()) else {
+                return .failed(
+                    String(
+                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
+                        bundle: .module))
+            }
+            switch await run(script, arguments, within: deadline - clock.now) {
             case .value(let box):
                 if let text = box.value as? String { return .text(text) }
                 guard let refusal = box.value as? [String: Any] else { return .nothing }
@@ -526,7 +553,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         switch message {
         case .ready:
             isReady = true
-            call("setItem(id)", ["id": itemID])
+            call(.setItem, itemID)
             // Before the text, so it is drawn as the person set it from the start.
             sendSettings()
             sendHeading()
