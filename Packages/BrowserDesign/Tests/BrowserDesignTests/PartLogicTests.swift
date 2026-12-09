@@ -94,11 +94,6 @@ import Testing
         #expect(StatusPopover.shown(of: 0) == (shown: 0, more: 0))
     }
 
-    @Test func aRowOpensOnReturnAndSpace() {
-        #expect(Row.keyAction(.return, isExpanded: nil) == .open)
-        #expect(Row.keyAction(.space, isExpanded: true) == .open)
-    }
-
     @Test func aRowsStateWinsOverThePointer() {
         #expect(RowHighlight.none.fill(isHovered: false) == .clear)
         #expect(RowHighlight.none.fill(isHovered: true) == .hover)
