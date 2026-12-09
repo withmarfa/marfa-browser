@@ -40,6 +40,9 @@ struct ItemListView<Header: View>: View {
                 } action: {
                     if $0 > 0, !model.placeIsHidden { rowWidth = $0 }
                 }
+                // The rows' own container is the list VoiceOver reads, so it carries the place's name.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(WindowTitle.text(for: model))
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) {
                 model.rowsOnScreen(Set($0))
@@ -62,8 +65,8 @@ struct ItemListView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.list.columns)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.list.columns)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(WindowTitle.text(for: model))
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }
@@ -312,6 +315,7 @@ struct ItemRowView: View {
         } columns: {
             columns.cells(row, names: names)
         }
+        .reportsPlace(ofRow: index, isSelected: selected, in: model)
         .clicks(
             select: { model.click(index, command: $0, shift: $1) }, released: { model.releaseClick(index) },
             open: openRow

@@ -190,6 +190,38 @@ extension RealWindowTests {
                 "\(String(describing: rig.model.viewport.top)) was \(top)")
         }
 
+        /// The filter button is out of sight while the list is far down, so an accessibility press on it also makes the
+        /// scroll view jump to it, which the test does as the press does: in the same update that shows the filter row.
+        @Test func theFilterRowShowingWhileScrolledFarDownKeepsTheListWhereItIsWithRowsDrawn() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            try scroll(window, toward: 0.48)
+            try await window.settle()
+            let top = try #require(rig.model.viewport.top)
+            #expect(top > 500, "The list is far down.")
+
+            rig.model.filtersShown = true
+            let scrollView = try #require(window.scrollViews.first)
+            scrollView.contentView.scroll(to: .zero)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
+            #expect(!rig.model.viewport.visible.isEmpty, "Rows are on screen.")
+            #expect(
+                rig.model.viewport.top.map { abs($0 - top) < 5 } == true,
+                "\(String(describing: rig.model.viewport.top)) was \(top)")
+            #expect((window.scrollOffset ?? 0) > 10_000, "The scroll view is where the rows are.")
+
+            rig.model.filtersShown = false
+            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
+            #expect(
+                rig.model.viewport.top.map { abs($0 - top) < 5 } == true,
+                "\(String(describing: rig.model.viewport.top)) was \(top)")
+        }
+
         @Test func changingOpenItemsToBesideTheListKeepsTheListsPlace() async throws {
             let rig = makeRig(opening: .fullPane)
             let window = ListWindow(rig)
@@ -229,6 +261,62 @@ extension RealWindowTests {
             rig.model.selection.clear()
             try await window.settle { foot() == 0 }
             #expect(foot() == 0)
+        }
+
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func aSelectedRowUnderTheSelectionBarIsScrolledClearOfItWhenTheListComesBack(
+            display: ListDisplay
+        ) async throws {
+            let rig = makeRig(opening: .fullPane)
+            rig.model.display = display
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let top = try #require(rig.model.viewport.top)
+
+            // Selects down the page until a row sits partly under the selection bar, as a row selected low does.
+            var covered: Int?
+            for index in stride(from: top, to: top + 60, by: PartSize.galleryColumns) {
+                rig.model.click(index, command: false, shift: false)
+                try await window.settle { rig.model.selectedRowPlace?.index == index && rig.model.viewport.foot > 0 }
+                if rig.model.selectedRowPlace.map({ $0.isShown && !$0.isClear }) == true {
+                    covered = index
+                    break
+                }
+            }
+            let index = try #require(covered, "A row sits partly under the selection bar.")
+
+            rig.model.open("r\(index)")
+            try await window.settle { rig.model.placeIsHidden }
+            try await window.settle()
+            rig.model.back()
+            try await window.settle { !rig.model.placeIsHidden }
+            try await window.settle { rig.model.selectedRowPlace?.isClear == true }
+            #expect(
+                rig.model.selectedRowPlace?.isClear == true,
+                "\(String(describing: rig.model.selectedRowPlace)) foot \(rig.model.viewport.foot)")
+        }
+
+        @Test func theOpenItemLeavesTheSelectionOnceTheMarfaNoLongerHoldsIt() async throws {
+            let rig = makeRig(opening: .besideList)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            rig.model.click(3, command: false, shift: false)
+            rig.model.click(5, command: true, shift: false)
+            rig.model.open("r3")
+            try await window.settle { rig.model.watcher?.row != nil }
+            #expect(rig.model.selection.ids == ["r3", "r5"])
+
+            rig.source.itemListing("r3")?.rows = []
+            try await window.settle { !rig.model.selection.contains("r3") }
+            #expect(rig.model.selection.ids == ["r5"], "Only the item that is gone leaves the selection.")
         }
 
         @Test func changingWhereItemsOpenKeepsTheOpenItemsPage() async throws {

@@ -37,6 +37,14 @@ struct RowSpokenTests {
         #expect(Words.rowIsOpen == "Open")
         #expect(Words.openRow == "Open")
         #expect(Words.selectRow == "Select")
+        #expect(Words.rowIsSelected == "Selected")
+    }
+
+    @Test func aRowSaysItIsOpenAndSelectedAsItsValueNotWithTheSelectedTrait() {
+        #expect(ItemElement.value(isOpen: false, isSelected: false).isEmpty)
+        #expect(ItemElement.value(isOpen: true, isSelected: false) == "Open")
+        #expect(ItemElement.value(isOpen: false, isSelected: true) == "Selected")
+        #expect(ItemElement.value(isOpen: true, isSelected: true) == "Open, Selected")
     }
 }
 

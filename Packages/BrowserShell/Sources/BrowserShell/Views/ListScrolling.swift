@@ -35,7 +35,41 @@ enum RowScroll {
     }
 }
 
+extension RowScroll {
+    /// Scrolls the list so the row the selection ends at shows above the selection bar, when part of it shows under the
+    /// bar or at the edge, and leaves a list alone whose selected row is out of sight or already clear.
+    ///
+    /// The row is drawn only when the list has laid it out, so it waits a moment for the row to say where it sits.
+    static func clearSelected(model: ShellModel, proxy: ScrollViewProxy, columns: Int) async {
+        guard model.selectedRowIsNearView(columns: columns) else { return }
+        for _ in 0..<10 {
+            try? await Task.sleep(for: .milliseconds(40))
+            guard !Task.isCancelled else { return }
+            guard let selected = model.selectedRowPlace else { continue }
+            guard selected.isShown, !selected.isClear else { return }
+            await scroll(to: selected.index / columns, anchor: .center, proxy: proxy) {
+                model.selectedRowPlace?.isClear == true
+            }
+            return
+        }
+    }
+}
+
 extension View {
+    /// Has a selected row, or the open one, say where it sits in the scroll view, so a list can keep it above the
+    /// selection bar.
+    func reportsPlace(ofRow index: Int, isSelected: Bool, in model: ShellModel) -> some View {
+        onGeometryChange(for: ListViewport.RowPlace?.self) { proxy in
+            guard isSelected, let bounds = proxy.bounds(of: .scrollView) else { return nil }
+            // The bounds come in the row's own space, so they move by where the row sits to be in the scroll view's.
+            let frame = proxy.frame(in: .scrollView)
+            return ListViewport.RowPlace(frame: frame, area: bounds.offsetBy(dx: frame.minX, dy: frame.minY))
+        } action: {
+            model.rowPlaced(index, at: $0)
+        }
+        .onDisappear { model.rowPlaced(index, at: nil) }
+    }
+
     /// Puts a list back where it was left each time it appears for a place, and scrolls it to the top for a place not
     /// left before.
     ///
@@ -54,6 +88,8 @@ extension View {
                     ? model.viewport.top.map { $0 / columns } == line : model.viewport.visible.contains(target.index)
             }
             guard !Task.isCancelled else { return }
+            await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
+            guard !Task.isCancelled else { return }
             model.restoredListSpot()
         }
         .onChange(of: model.placeIsHidden) { _, isHidden in
@@ -70,7 +106,45 @@ extension View {
                 }
             }
             guard !Task.isCancelled else { return }
+            await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
+            guard !Task.isCancelled else { return }
             model.returnedToPlace()
+        }
+    }
+}
+
+extension View {
+    /// Puts a list back at the row it showed first when its header gains or loses the filter row while it is scrolled
+    /// down.
+    ///
+    /// The row moves everything under it, and with a jump to the header's button in the same update the lazy list keeps
+    /// drawing rows for the offset it had and none for the one it has, until the next scroll.
+    ///
+    /// - Parameters:
+    ///   - proxy: The list's scroll view.
+    ///   - columns: How many items sit in a line of the list, which is the unit its lines are scrolled by.
+    func keepsPlaceAsFilterRowChanges(model: ShellModel, proxy: ScrollViewProxy, columns: Int) -> some View {
+        modifier(KeepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: columns))
+    }
+}
+
+private struct KeepsPlaceAsFilterRowChanges: ViewModifier {
+    let model: ShellModel
+    let proxy: ScrollViewProxy
+    let columns: Int
+    @State private var putting: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: ListHeader.showsFilters(model: model, filtersShown: model.filtersShown)) {
+            guard let top = model.viewport.top, top > 0 else { return }
+            let line = top / columns
+            putting?.cancel()
+            putting = Task {
+                await Task.yield()
+                await RowScroll.scroll(to: line, anchor: .top, proxy: proxy) {
+                    model.viewport.top.map { $0 / columns } == line
+                }
+            }
         }
     }
 }

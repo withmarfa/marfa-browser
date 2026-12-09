@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Which rows of a list are on screen, and the rows to read ahead of them.
@@ -11,13 +12,40 @@ struct ListViewport: Equatable {
     /// How much of a row counts it as on screen: more than a sliver of it.
     static let seenThreshold = 0.5
 
+    /// Where a row sits in the scroll view, and the part of the scroll view that shows rows.
+    struct RowPlace: Equatable {
+        var frame: CGRect
+        var area: CGRect
+    }
+
     private(set) var visible: Set<Int> = []
+    /// Where the selected rows sit, as each reports it while it is drawn.
+    private(set) var places: [Int: RowPlace] = [:]
+    /// How much of the scroll view's foot the selection bar covers.
+    private(set) var foot: CGFloat = 0
 
     mutating func appeared(_ index: Int) { visible.insert(index) }
     mutating func disappeared(_ index: Int) { visible.remove(index) }
 
     /// Takes `rows` as the ones on screen.
     mutating func show(_ rows: Set<Int>) { visible = rows }
+
+    mutating func place(_ index: Int, at place: RowPlace?) { places[index] = place }
+
+    mutating func cover(foot: CGFloat) { self.foot = foot }
+
+    /// Whether the row at `place` shows above the selection bar: its top in the scroll view, and its foot above the bar
+    /// or, for a row taller than what the bar leaves, at least its top.
+    func isClear(_ place: RowPlace) -> Bool {
+        let floor = place.area.maxY - foot
+        guard place.frame.minY >= place.area.minY else { return false }
+        return place.frame.maxY <= floor || (place.frame.height > floor - place.area.minY && place.frame.minY < floor)
+    }
+
+    /// Whether any of the row at `place` shows in the scroll view, which is not the same as above the bar.
+    func isShown(_ place: RowPlace) -> Bool {
+        place.frame.maxY > place.area.minY && place.frame.minY < place.area.maxY
+    }
 
     /// The first row on screen, or `nil` while none is.
     var top: Int? { visible.min() }

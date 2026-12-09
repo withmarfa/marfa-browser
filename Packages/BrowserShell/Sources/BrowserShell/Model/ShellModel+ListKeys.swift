@@ -140,6 +140,47 @@ extension ShellModel {
     }
 }
 
+extension ShellModel {
+    /// The ID of the open item once the Marfa no longer holds it, or `nil` while it is there or not yet read.
+    var goneOpenItemID: String? {
+        guard let watcher, case .missing = watcher.status else { return nil }
+        return watcher.itemID
+    }
+
+    /// The selection bar covers `height` of the list's foot, or nothing when it does not show.
+    func selectionBarCovers(_ height: CGFloat) { viewport.cover(foot: height) }
+
+    /// A selected row reports where it sits in the scroll view, or that it no longer does.
+    func rowPlaced(_ index: Int, at place: ListViewport.RowPlace?) { viewport.place(index, at: place) }
+
+    /// Whether the row the selection ends at is on screen or a line from it, where it can be partly under the selection
+    /// bar, for a list of lines `columns` rows wide.
+    func selectedRowIsNearView(columns: Int) -> Bool {
+        guard let listing,
+            let index = selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
+            let first = viewport.top, let last = viewport.visible.max()
+        else { return false }
+        return (first / columns - 1)...(last / columns + 1) ~= index / columns
+    }
+
+    /// Where the row the selection ends at sits, once it is drawn, and whether it shows above the selection bar.
+    var selectedRowPlace: (index: Int, place: ListViewport.RowPlace, isShown: Bool, isClear: Bool)? {
+        guard let listing,
+            let index = selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
+            let place = viewport.places[index]
+        else { return nil }
+        return (index, place, viewport.isShown(place), viewport.isClear(place))
+    }
+
+    /// Takes the open item out of the selection once it is gone.
+    ///
+    /// The selection bar then does not count an item the list no longer holds. It names that ID alone and reads no row.
+    func dropGoneOpenItemFromSelection() {
+        guard let id = goneOpenItemID, selection.contains(id) else { return }
+        selection.remove([id])
+    }
+}
+
 /// A row of the list to scroll to, and whether it goes to the top of the view or only into it.
 struct ListScrollTarget: Equatable {
     var index: Int

@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 /// The page of a place that is a list: its title or tabs, its filters, the rows or cards, and the selection bar.
 struct ListPage: View {
     let model: ShellModel
-    @State private var filtersShown = false
     /// Whether the spinner showed while the list was read, so the list fades in; a quick read swaps with no fade.
     @State private var spinnerShown = false
     /// Whether the list is scrolled away from its top, where the filter button is out of sight.
@@ -19,7 +18,7 @@ struct ListPage: View {
     var body: some View {
         Group {
             if let listing = model.listing {
-                ListContent(model: model, listing: listing, filtersShown: $filtersShown)
+                ListContent(model: model, listing: listing, filtersShown: Bindable(model).filtersShown)
             } else {
                 PageContainer {
                     unreadHeader
@@ -41,7 +40,7 @@ struct ListPage: View {
         // draws nothing when a jump to the top comes with a change of its height that is animated.
         .animation(
             isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
-            value: ListHeader.showsFilters(model: model, filtersShown: filtersShown)
+            value: ListHeader.showsFilters(model: model, filtersShown: model.filtersShown)
         )
         // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
         // far up as the bar reaches, so the last rows can scroll clear of it.
@@ -59,9 +58,9 @@ struct ListPage: View {
                     .transition(.motion(from: .bottom))
             }
         }
+        .onChange(of: showsSelectionBar ? selectionBarHeight : 0, initial: true) { model.selectionBarCovers($1) }
         // The selection bar moves the list's foot, so the rows move with it.
         .motion(value: showsSelectionBar)
-        .onChange(of: model.place) { filtersShown = false }
     }
 
     private var showsSelectionBar: Bool { !model.selection.isEmpty && model.listing != nil }

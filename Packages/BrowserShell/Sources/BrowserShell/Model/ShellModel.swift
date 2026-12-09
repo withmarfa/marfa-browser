@@ -67,9 +67,12 @@ public final class ShellModel {
         }
     }
     var selection = ListSelection()
+    /// Whether the filter row shows because the filter button was pressed, which a place left and entered again starts
+    /// without.
+    var filtersShown = false
     /// How the lists lay out their rows.
     private(set) var layout: ListLayout
-    @ObservationIgnored private(set) var viewport = ListViewport()
+    @ObservationIgnored var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
     /// The row of a selection of several that the mouse went down on, which becomes the only one selected when the mouse
     /// comes up without a drag.
@@ -320,6 +323,7 @@ public final class ShellModel {
         if place != syncedPlace {
             syncedPlace = place
             selection.clear()
+            filtersShown = false
             lastPrefetch = nil
             typedPrefix.reset()
             isRestoringListSpot = true
