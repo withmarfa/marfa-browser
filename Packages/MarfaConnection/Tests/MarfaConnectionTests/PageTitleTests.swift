@@ -26,6 +26,15 @@ struct PageTitleTests {
         #expect(title.count == PageTitle.longest)
     }
 
+    @Test func anHTTPPageIsReadOverHTTPSAndAnHTTPSPageAsItIs() throws {
+        let plain = try #require(URL(string: "http://example.com/a?b=1"))
+        #expect(PageTitle.address(toRead: plain).absoluteString == "https://example.com/a?b=1")
+        let secure = try #require(URL(string: "https://example.com/a"))
+        #expect(PageTitle.address(toRead: secure) == secure)
+        let local = try #require(URL(string: "http://localhost:8080/"))
+        #expect(PageTitle.address(toRead: local) == local)
+    }
+
     @Test func aPageThatCannotBeReachedHasNoTitle() async throws {
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }

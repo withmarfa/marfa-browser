@@ -621,7 +621,7 @@ public final class MarfaShellBackend: ShellBackend {
     // MARK: Helpers
 
     /// The property of a file item that names the bytes it holds.
-    private static let fileField = "blob_ref"
+    static let fileField = "blob_ref"
 
     struct ItemMissing: LocalizedError {
         var errorDescription: String? { Words.deleteGone.string }

@@ -11,7 +11,7 @@ enum PageTitle {
     ///
     /// It reads only as much of the page as it takes to find the end of the title.
     static func read(_ url: URL, session: URLSession) async -> String? {
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: address(toRead: url))
         request.setValue("text/html", forHTTPHeaderField: "Accept")
         guard let (bytes, response) = try? await session.bytes(for: request),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
@@ -33,6 +33,17 @@ enum PageTitle {
             return nil
         }
         return title(in: String(decoding: data, as: UTF8.self))
+    }
+
+    /// The address the title is read from: an `http` page's `https` spelling, since App Transport Security refuses
+    /// a plain load from any host but this Mac's.
+    static func address(toRead url: URL) -> URL {
+        guard url.scheme?.lowercased() == "http", let host = url.host()?.lowercased(),
+            host != "localhost", host != "127.0.0.1", host != "[::1]",
+            var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return url }
+        parts.scheme = "https"
+        return parts.url ?? url
     }
 
     /// The text of the first `<title>` element in `html`, its entities decoded and its runs of spaces made one.
