@@ -395,18 +395,14 @@ Writing section of Apple's Human Interface Guidelines.
   on the bar moves on its own. The main window has no sidebar, and never joins a window tab group, where AppKit's tab
   bar would cover the Standard bar (`BrowserWindows.add(_:)`).
 
-To look at the parts without a window, set `BROWSER_DESIGN_RENDER_DIR` to a folder and run
-`swift test --disable-keychain --package-path Packages/BrowserDesign --filter GalleryRenderTests`. To draw the
-editor's formatting bar at each width, and an item's heading and text as the editor page draws them, at rest and
-scrolled, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` and `EditorHeadingRenderTests` of
-`Packages/ItemEditor` the same way. To draw every pane of the settings window, set `APP_SETTINGS_RENDER_DIR` and run
-the `SettingsRenderTests` of `Packages/AppSettings`; the system's sidebar list is not drawn off screen. To draw the browser
-window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
-`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way (`BROWSER_SHELL_ITEM_RENDER_DIR` and `ItemRenderTests` for an item's page). Each
-render draws at the text sizes 11, 13 and 24 (`Packages/BrowserDesign/AGENTS.md`). The pages are drawn
-with the Standard bar; the window's own buttons and the Native bar are the system's, so they are not drawn.
-`WindowButtonsTests` (`BrowserDesign`) and `NativeToolbarOrderTests` (`BrowserShell`) check where they sit in a real
-window that is never shown, and how they look is checked in the app.
+Render tests draw screens without a window, in light and dark (the text sizes each draws are in
+`Packages/BrowserDesign/AGENTS.md`): set the folder variable and run the suite with `swift test --disable-keychain --package-path <package> --filter <suite>`.
+`BROWSER_DESIGN_RENDER_DIR` and `GalleryRenderTests` (`BrowserDesign`, every part); `ITEM_EDITOR_RENDER_DIR` and
+`FormattingBarRenderTests` and `EditorHeadingRenderTests` (`ItemEditor`); `APP_SETTINGS_RENDER_DIR` and
+`SettingsRenderTests` (`AppSettings`; the sidebar list is not drawn); `BROWSER_SHELL_RENDER_DIR` and `ShellRenderTests`
+(`BrowserShell`, the window's pages with made-up items; `BROWSER_SHELL_ITEM_RENDER_DIR` and `ItemRenderTests` for an
+item's page). The window's own buttons and the Native bar are the system's and not drawn; `WindowButtonsTests` and
+`NativeToolbarOrderTests` check where they sit in a window never shown.
 
 To draw the same screens and the item pages with the real items of a test Marfa, set `MARFA_API_URL`, `MARFA_API_KEY`
 and `BROWSER_LIVE_RENDER_DIR` (and `BROWSER_LIVE_STORE` to keep the working copy between runs) and run
