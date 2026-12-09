@@ -33,6 +33,8 @@ import enum Marfa.ItemState
         var detail: ItemDetail?
         var transcript: String?
         var messages: [ConversationMessage]?
+        /// A page that cannot open another item, as in an item's own window.
+        var cannotOpenItems = false
     }
 
     private static let sample = Date(timeIntervalSince1970: 1_780_000_000)
@@ -142,6 +144,21 @@ import enum Marfa.ItemState
             name: "bin-note", type: "core.note", inBin: true,
             detail: ItemDetail(properties: ["body": .string(Self.binnedText)])),
         Case(name: "bin-note-not-here", type: "core.note", inBin: true),
+        Case(
+            name: "conflicted-copy", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
+        Case(
+            name: "conflicted-copy-in-bin", type: "core.note", inBin: true,
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
+        Case(
+            name: "conflicted-copy-own-window", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train"))), cannotOpenItems: true),
+        Case(
+            name: "conflicted-copy-original-in-bin", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .inBin)),
+        Case(
+            name: "conflicted-copy-original-gone", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .notOnThisMac)),
         Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
 
@@ -212,9 +229,11 @@ import enum Marfa.ItemState
                     }
                 })
         })
+        var openItem: (@MainActor @Sendable (String) -> Void)?
+        if !item.cannotOpenItems { openItem = { _ in } }
         let actions = ItemPageActions(
             close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
-            openItem: { _ in },
+            openItem: openItem,
             copyLink: {}, openInWindow: {}, moveToBin: {})
         let unsaved = UnsavedText()
         let view = ItemPageHarness(
@@ -235,7 +254,7 @@ import enum Marfa.ItemState
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(TextStyle.baseSize))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
