@@ -184,7 +184,8 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         let item: Item
         do {
             guard let held = try await copy.items.get(id) else {
-                return .answered(.refused(UnsentEdit(edit: edit, reason: SaveWords.gone)))
+                let reason = try await Self.isInBin(copy: copy, id: id) ? SaveWords.inBin : SaveWords.gone
+                return .answered(.refused(UnsentEdit(edit: edit, reason: reason)))
             }
             item = held
             if held.unreadableProperties != nil {
@@ -299,13 +300,20 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
 
     static func presence(copy: WorkingCopy, id: String) async -> DocumentPresence {
         do {
-            guard let item = try await copy.items.get(id) else { return .gone }
+            guard let item = try await copy.items.get(id) else {
+                return try await isInBin(copy: copy, id: id) ? .inBin : .gone
+            }
             return item.unreadableProperties == nil ? .here : .notHereYet
         } catch let error as MarfaError where error.isHydrationNeeded {
             return .notHereYet
         } catch {
             return .unavailable(reason: error.localizedDescription)
         }
+    }
+
+    /// Whether the copy holds the item in the Bin, which `get(_:)` answers as it answers an item the copy does not hold.
+    private static func isInBin(copy: WorkingCopy, id: String) async throws -> Bool {
+        try await copy.items.get([id], includingBin: true).rows.first?.state == .trashed
     }
 
     private static func touches(_ update: CopyUpdate, _ id: String) -> Bool {
@@ -536,6 +544,7 @@ public struct MarfaDocuments: ItemDocumentSource {
 /// The words never say where the text is: only the editor knows whether a window still holds it, or a file does.
 enum SaveWords {
     static var gone: String { Words.saveGone.string }
+    static var inBin: String { Words.saveInBin.string }
     static var notHereYet: String { Words.saveNotHereYet.string }
     static var keptItsOwn: String { Words.saveKeptItsOwn.string }
     static var dead: String { Words.saveDead.string }

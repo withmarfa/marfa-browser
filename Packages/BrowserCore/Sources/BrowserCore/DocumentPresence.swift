@@ -6,11 +6,14 @@ public enum DocumentPresence: Hashable, Sendable {
     case notHereYet
     /// Reading the item failed for a reason other than the item missing, so the page can say what failed.
     case unavailable(reason: String)
-    /// The item was deleted, or is no longer held. Text the person has not saved is theirs to keep.
+    /// The item is in the Bin. Text typed meanwhile can be saved to it once it is restored.
+    case inBin
+    /// The item was deleted for good, or is no longer held. Text the person has not saved is theirs to keep.
     case gone
 }
 
-/// A document that says when its item goes away or has not arrived, which ``ItemDocument/read()`` alone cannot say.
+/// A document that says when its item goes to the Bin, goes away or has not arrived, which ``ItemDocument/read()``
+/// alone cannot say.
 public protocol DocumentPresenceReporting: ItemDocument {
     /// Where the item stands now, and again each time that changes.
     func presence() -> AsyncStream<DocumentPresence>
