@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Marfa
 
 /// Where a place's list was left: the item at its top, or the row an item was opened from, and that row's place.
 struct ListSpot: Equatable {
@@ -54,30 +55,58 @@ extension ShellModel {
 
     /// Keeps the first row on screen as where this place's list was left.
     ///
-    /// It waits while the list is being put back where it was, so the first rows drawn do not replace the place.
+    /// It waits while the list is hidden or being put back where it was, so the rows that go and come with it do not
+    /// replace the place. The row an item was opened from stays the place while it is in view.
     func keepListSpot() {
-        guard !isRestoringListSpot, let listing, let top = viewport.top, let id = listing.id(at: top) else { return }
+        guard !isRestoringListSpot, !holdsOpenedRow, !placeIsHidden, let listing, let top = viewport.top,
+            let id = listing.id(at: top)
+        else { return }
+        if let spot = listSpots[place], spot.isOpened, viewport.visible.contains(spot.index),
+            listing.id(at: spot.index) == spot.itemID
+        {
+            return
+        }
         listSpots[place] = ListSpot(itemID: id, index: top, isOpened: false)
     }
 
     /// Keeps the row an item is opened from as where this place's list was left, so it is in view when the list comes
-    /// back.
-    func keepOpenedRow(_ id: String) {
+    /// back, and returns whether the list holds it.
+    @discardableResult
+    func keepOpenedRow(_ id: String) -> Bool {
         guard let listing,
             let index = selection.index(of: id, count: listing.count, idAt: listing.id(at:))
-        else { return }
+        else { return false }
         listSpots[place] = ListSpot(itemID: id, index: index, isOpened: true)
+        return true
     }
 
     /// The row to scroll to when this place's list appears again, and whether it goes to the top, or `nil` for a place
     /// not left before.
     ///
     /// The item is looked for only near where it was. When it is not there, the row at its old place stands in.
-    func listSpotToRestore() -> (index: Int, atTop: Bool)? {
+    func listSpotToRestore() -> ListScrollTarget? {
         guard let listing, listing.count > 0, let spot = listSpots[place] else { return nil }
         let found = ListSelection.locate(
             spot.itemID, near: spot.index, count: listing.count, radius: ListSpot.radius, idAt: listing.id(at:))
-        return (found ?? min(spot.index, listing.count - 1), !spot.isOpened)
+        return ListScrollTarget(index: found ?? min(spot.index, listing.count - 1), atTop: !spot.isOpened)
+    }
+
+    /// Where the list of the place just entered goes: where it was left, or its top for a place not left before.
+    ///
+    /// It waits a turn for the rows to be laid out, then until the listing has rows or has stopped reading, so a listing
+    /// that has not read its IDs yet is put back when it has. It returns `nil` when the wait is cancelled, as when the
+    /// place moves again.
+    func listSpotToPutBack() async -> ListScrollTarget? {
+        await Task.yield()
+        for await ready in Observations({ @MainActor [self] in listing.map(Self.hasReadRows) ?? false }) where ready {
+            break
+        }
+        guard !Task.isCancelled else { return nil }
+        return listSpotToRestore() ?? ListScrollTarget(index: 0, atTop: true)
+    }
+
+    private static func hasReadRows(_ listing: any ItemListing) -> Bool {
+        listing.count > 0 || (!listing.isLoading && listing.completeness != .partial)
     }
 
     /// The list's view has put the list back where it was, or found nothing to put back.
@@ -85,4 +114,29 @@ extension ShellModel {
         isRestoringListSpot = false
         keepListSpot()
     }
+
+    /// The row an item was opened from, when the list is shown again and the row is not in view.
+    ///
+    /// It waits a turn for the rows to be laid out and reads no row. It returns `nil` when the row is in view, or the
+    /// list is not shown again.
+    func openedRowToShow() async -> Int? {
+        await Task.yield()
+        guard !Task.isCancelled, !placeIsHidden, holdsOpenedRow, let spot = listSpots[place], spot.isOpened,
+            !viewport.visible.contains(spot.index)
+        else { return nil }
+        return listSpotToRestore()?.index
+    }
+
+    /// The list is shown again and its opened row is in view, so the row's place is no longer held for it.
+    func releasedOpenedRow() {
+        guard holdsOpenedRow else { return }
+        holdsOpenedRow = false
+        keepListSpot()
+    }
+}
+
+/// A row of the list to scroll to, and whether it goes to the top of the view or only into it.
+struct ListScrollTarget: Equatable {
+    var index: Int
+    var atTop: Bool
 }

@@ -74,6 +74,9 @@ public final class ShellModel {
     /// Whether the list of the place just entered is yet to be put back where it was, which is at its top for a place not
     /// left before.
     @ObservationIgnored var isRestoringListSpot = false
+    /// Whether the row an item was opened from is kept as the list's place until the list is shown again and has that
+    /// row in view.
+    @ObservationIgnored var holdsOpenedRow = false
     /// Counts the moves to another place, which each put the list back where that place's list was left.
     private(set) var placeMoves = 0
     /// How the palette and Quick Add reach this window's keyboard, and what held it when they opened.
@@ -315,6 +318,7 @@ public final class ShellModel {
             lastPrefetch = nil
             typedPrefix.reset()
             isRestoringListSpot = true
+            holdsOpenedRow = false
             placeMoves += 1
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
@@ -576,8 +580,9 @@ public final class ShellModel {
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case .fullPane, .besideList:
-            keepOpenedRow(id)
+            let keptRow = keepOpenedRow(id)
             navigation.show(item: id)
+            holdsOpenedRow = keptRow && placeIsHidden
             sync()
         }
     }

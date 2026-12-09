@@ -91,7 +91,8 @@ private struct ListContent: View {
 
     @ViewBuilder private var header: some View {
         ListHeader(model: model, listing: listing, filtersShown: $filtersShown)
-        if !model.isItemBesideList {
+        // The collections' cards read their pictures, so they are made only while the page is shown.
+        if !model.isItemBesideList, !model.placeIsHidden {
             if case .collection(let id) = model.place {
                 CollectionContents(model: model).id(id)
             } else if model.listsCollections, model.display == .list, listing.count > 0 {

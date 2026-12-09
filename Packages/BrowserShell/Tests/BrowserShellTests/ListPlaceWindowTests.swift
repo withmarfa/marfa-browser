@@ -1,12 +1,13 @@
 import AppKit
 import BrowserCore
 import BrowserDesign
+import Marfa
 import SwiftUI
 import Testing
 
 @testable import BrowserShell
 
-/// Counts how often an editor stand-in appears and goes, to tell a page kept from a page made again.
+/// Counts how often a stand-in for a page's part appears and goes, to tell a page kept from a page made again.
 @MainActor
 final class EditorCount {
     private(set) var appeared = 0
@@ -15,6 +16,9 @@ final class EditorCount {
     var panes: PaneProviders {
         PaneProviders(editor: { [self] _, _ in AnyView(EditorStandIn(count: self)) })
     }
+
+    /// A stand-in for Home's attention, which Home draws only while it is made.
+    var homeAttention: @MainActor () -> AnyView { { [self] in AnyView(EditorStandIn(count: self)) } }
 
     fileprivate func appear() { appeared += 1 }
     fileprivate func disappear() { disappeared += 1 }
@@ -132,6 +136,81 @@ extension RealWindowTests {
 
             #expect(count.appeared == 1, "The page was not made again.")
             #expect(count.disappeared == 0, "The page did not go.")
+        }
+
+        @Test func homeIsNotMadeWhileAnItemFillsThePage() async throws {
+            let home = EditorCount()
+            let rows = (0..<20).map { ItemRow.make("r\($0)", title: "Row \($0)") }
+            let rig = Rig(world: rows, place: .home)
+            rig.preferences.itemOpening = .fullPane
+            let window = ListWindow(rig, homeAttention: home.homeAttention)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { home.appeared == 1 }
+            #expect(home.appeared == 1, "Home is made once it shows.")
+
+            rig.model.open("r3")
+            try await window.settle { home.disappeared == 1 }
+            #expect(home.disappeared == 1, "Home goes while the item fills the page.")
+
+            rig.model.back()
+            try await window.settle { home.appeared == 2 }
+            #expect(home.appeared == 2, "Home is made again when the item closes.")
+        }
+
+        @Test func theCollectionsCardsAreNotMadeWhileAnItemFillsThePage() async throws {
+            let collections = (0..<5).map {
+                ItemRow.make("c\($0)", title: "Collection \($0)", type: BarPlace.collectionType)
+            }
+            let rig = Rig(world: collections, place: .type(BarPlace.collectionType))
+            rig.preferences.itemOpening = .fullPane
+            rig.model.recentlyOpened.record("c1")
+            let window = ListWindow(rig)
+            defer { window.close() }
+            func recentReads() -> Int {
+                rig.source.made.filter { $0.query.filters.filter?.hasPrefix("id in") == true }.count
+            }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { recentReads() == 1 }
+            #expect(recentReads() == 1, "The recent collections are read once the page shows.")
+
+            rig.model.open("c3")
+            try await window.settle { rig.model.placeIsHidden }
+            try await window.settle()
+            #expect(recentReads() == 1, "Nothing is read while the item fills the page.")
+
+            rig.model.back()
+            try await window.settle { !rig.model.placeIsHidden }
+            try await window.settle { recentReads() == 2 }
+            #expect(recentReads() == 2, "The cards went with the page and are made again.")
+            #expect(rig.model.place == .type(BarPlace.collectionType), "The list is still at its place.")
+        }
+
+        @Test func theOpenedRowStaysThePlaceAndIsInViewWhenTheListComesBack() async throws {
+            let rig = Rig(place: .allItems)
+            rig.source.longList = 50_000
+            rig.preferences.itemOpening = .fullPane
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            window.press(ListWindow.Key.end)
+            try await window.settle { rig.model.viewport.visible.contains(49_999) }
+
+            window.press(ListWindow.Key.return)
+            try await window.settle { rig.model.placeIsHidden }
+            try await window.settle()
+            #expect(rig.model.listSpots[.allItems]?.itemID == "id-49999", "Hiding the list keeps the opened row.")
+
+            rig.model.back()
+            try await window.settle { !rig.model.placeIsHidden }
+            try await window.settle { isInView(49_999, rig) }
+            #expect(rig.model.listSpots[.allItems]?.itemID == "id-49999", "The opened row is still the place.")
+            #expect(rig.model.listSpots[.allItems]?.isOpened == true)
+            #expect(isInView(49_999, rig), "The opened row is in view.")
         }
 
         @Test func aHiddenListCannotTakeTheKeyboardAndCostsNoRowRead() async throws {

@@ -17,13 +17,16 @@ final class ListKeyWindow: NSWindow {
 struct ListWindow {
     let window: NSWindow
 
-    init(_ rig: Rig, size: NSSize = NSSize(width: 1440, height: 900), bar: WindowBar = .standard) {
+    init(
+        _ rig: Rig, size: NSSize = NSSize(width: 1440, height: 900), bar: WindowBar = .standard,
+        homeAttention: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }
+    ) {
         let window = ListKeyWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(
-            rootView: ShellWindow(model: rig.model, homeAttention: { AnyView(EmptyView()) })
+            rootView: ShellWindow(model: rig.model, homeAttention: homeAttention)
                 .environment(\.windowBar, bar))
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         self.window = window
