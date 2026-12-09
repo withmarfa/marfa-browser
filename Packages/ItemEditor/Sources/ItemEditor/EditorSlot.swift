@@ -11,30 +11,26 @@ protocol ItemEditing: AnyObject {
     func close() async
 }
 
-/// The editor a pane shows, and the move from one item to the next.
+/// The editor a pane shows.
+///
+/// Each item has its own pane, so the editor of the item before goes with its pane, at the
+/// same time as this one opens.
 @MainActor
 @Observable
 final class EditorSlot<Editor: ItemEditing> {
     private(set) var editor: Editor?
 
-    /// Closes the editor shown, then makes and starts the next, unless the task that asked was cancelled meanwhile.
-    ///
-    /// Leaving an item closes its editor as a window close does, so the person is told at once of text it could not
-    /// save. Another move can run while this one waits for a close, so it closes whatever editor is shown once the wait
-    /// ends, until none is. A cancelled move closes only the editor it waited for: the callers of one close go on in no
-    /// set order, so the editor shown after the wait can be one a newer move made.
-    func show(_ make: () -> Editor?) async {
-        while let previous = editor {
-            await previous.close()
-            if editor === previous { editor = nil }
-            if Task.isCancelled { return }
-        }
+    /// Makes and starts the editor, unless the task that asked was cancelled first because the pane has gone.
+    func open(_ make: () -> Editor?) async {
         guard !Task.isCancelled, let next = make() else { return }
         editor = next
         await next.start()
     }
 
     /// Closes the editor shown, and shows none.
+    ///
+    /// The pane calls it as it goes, so the person is told at once of text the
+    /// editor could not save, since the notices that would say so go with the pane.
     func clear() {
         guard let editor else { return }
         self.editor = nil
