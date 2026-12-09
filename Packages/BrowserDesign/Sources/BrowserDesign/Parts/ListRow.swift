@@ -335,7 +335,9 @@ public struct EmptyState: View {
             Spacer(minLength: 0)
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Its wrapped text would otherwise make the least height one measured at a width of nothing, which the system's
+        // inspector asks for, and the window would lay out taller than it is.
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
     /// The message with a second button before its own, such as "Use a Different Marfa…" beside Try Again.
