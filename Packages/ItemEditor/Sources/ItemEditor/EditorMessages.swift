@@ -126,11 +126,11 @@ enum EditorMessage: Equatable, Sendable {
 }
 
 /// The body's text the page hands over when asked (`flush`), with the number of the showing it was typed into.
-struct HandedOverText: Equatable, Sendable {
-    var markdown: String
-    var generation: Int
+public struct HandedOverText: Hashable, Sendable {
+    public var markdown: String
+    public var generation: Int
 
-    init(markdown: String, generation: Int) {
+    public init(markdown: String, generation: Int) {
         self.markdown = markdown
         self.generation = generation
     }

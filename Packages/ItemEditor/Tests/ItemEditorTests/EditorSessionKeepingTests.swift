@@ -94,7 +94,7 @@ struct EditorSessionKeepingTests {
         await editor.start()
         editor.attach(page)
         // The page hands over text typed into the old text, and its answer comes after the page took the new.
-        page.held = .text("Old and mine", generation: page.generation)
+        page.held = .text(HandedOverText(markdown: "Old and mine", generation: page.generation))
         page.hold()
         let flush = Task { await editor.flush(.body) }
         #expect(await eventually { page.handOvers == 1 })
@@ -126,7 +126,7 @@ struct EditorSessionKeepingTests {
         document.change(body: "Theirs")
         #expect(await eventually { page.shown.last == "Theirs" })
         // The page had not taken in the new text when the close asked it, so it hands over text typed into the old.
-        page.held = .text("Old and mine", generation: typedOn)
+        page.held = .text(HandedOverText(markdown: "Old and mine", generation: typedOn))
 
         await editor.stop()
 

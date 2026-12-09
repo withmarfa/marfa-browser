@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Testing
 import WebKit
@@ -29,7 +30,7 @@ struct EditorPageTests {
     }
 
     /// Waits until the page holds the text it was given and answers that it has nothing to report.
-    private func settle(_ controller: EditorPageController) async -> PageHandOver? {
+    private func settle(_ controller: EditorPageController) async -> PageHandOver<HandedOverText>? {
         await controller.loaded(timeout: .seconds(120))
     }
 
@@ -127,7 +128,87 @@ struct EditorPageTests {
 
         try await run("window.answerFlush()")
 
-        #expect(await handing.value == .text("- [ ] Milk\n", generation: typedOn))
+        #expect(await handing.value == .text(HandedOverText(markdown: "- [ ] Milk\n", generation: typedOn)))
         #expect(reported.isEmpty, "The hand-over took the change, so the page did not report it too.")
+    }
+
+    /// Only an answer of nothing says the page has nothing to hand over.
+    ///
+    /// Any other answer the app cannot read may stand for typing, so the hand-over fails and the person is told.
+    @Test(arguments: ["42", "'Milk'", "[1]", "{ markdown: 'Milk' }", "{ generation: 1 }"])
+    func anAnswerThePageCannotReadFailsTheHandOver(answer: String) async throws {
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
+        defer { controller.teardown() }
+        controller.show("Milk\n")
+        #expect(await settle(controller) == .nothing)
+        _ = try await controller.webView.callAsyncJavaScript(
+            "window.editor.flush = () => (\(answer))", arguments: [:], in: nil, contentWorld: .page)
+
+        guard case .failed(let reason) = await controller.handOver() else {
+            Issue.record("An answer the app cannot read is never taken for nothing to hand over.")
+            return
+        }
+        #expect(reason == "The editor ran into a problem, so your most recent typing might not be saved.")
+    }
+
+    @Test(arguments: ["null", "undefined"])
+    func anAnswerOfNothingHandsNothingOver(answer: String) async throws {
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
+        defer { controller.teardown() }
+        controller.show("Milk\n")
+        #expect(await settle(controller) == .nothing)
+        _ = try await controller.webView.callAsyncJavaScript(
+            "window.editor.flush = () => (\(answer))", arguments: [:], in: nil, contentWorld: .page)
+
+        #expect(await controller.handOver() == .nothing)
+    }
+
+    /// A page that loads again after its process ended shows the text it last handed over, so typing after that is
+    /// saved on top of it and never over it.
+    @Test func textHandedOverIsWhatThePageShowsWhenItLoadsAgain() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Milk\n"))
+        let editor = session(document, rescue: scratch.rescue)
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
+        defer { controller.teardown() }
+        var reported: [String] = []
+        controller.handlers.changed = {
+            reported.append($0)
+            editor.bodyEdited($0, generation: $1)
+        }
+        await editor.start()
+        editor.attach(controller)
+        #expect(await settle(controller) == .nothing)
+        @discardableResult func run(_ script: String) async throws -> Any? {
+            try await controller.webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+
+        // The person makes the line a task just as a flush asks, so the hand-over takes it and the page never reports it.
+        try await run(
+            """
+            const flush = window.editor.flush
+            window.editor.flush = (expected) => {
+              window.editor.format('taskList', null, expected)
+              return flush(expected)
+            }
+            """)
+        _ = await editor.flush(.body)
+        #expect(sameBytes(document.current?.body, "- [ ] Milk\n"))
+        #expect(reported.isEmpty)
+
+        controller.processEnded()
+        #expect(await eventually(timeout: .seconds(30)) { controller.showsText }, "The page loaded again.")
+        #expect(await controller.handOver() == .nothing, "The page shows the text it handed over, and nothing more.")
+
+        try await run("window.editor.format('orderedList')")
+        _ = await editor.flush(.body)
+        #expect(sameBytes(document.current?.body, "1. [ ] Milk\n"), "The change is saved on top of the task.")
+        #expect(document.saves.count == 2)
+        #expect(document.copies.isEmpty)
+        #expect(editor.notices.isEmpty)
     }
 }

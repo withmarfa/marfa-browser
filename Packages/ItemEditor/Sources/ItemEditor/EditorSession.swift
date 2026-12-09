@@ -34,14 +34,15 @@ public struct UnkeptText: Hashable, Sendable {
     public let file: URL?
 }
 
-/// What the page holds that the app has not yet been told.
-public enum PageHandOver: Hashable, Sendable {
+/// What the page holds of one field that the app has not yet been told.
+///
+/// The body's text is a `HandedOverText`, which carries the number of the showing it was typed into. The title has no
+/// showings, so its text is a `String`.
+public enum PageHandOver<Text: Hashable & Sendable>: Hashable, Sendable {
     /// The page holds nothing the session does not.
     case nothing
     /// The page's latest text, which the session did not have.
-    ///
-    /// The body's carries the number of the showing it was typed into. The title has no showings, so its has none.
-    case text(String, generation: Int? = nil)
+    case text(Text)
     /// The page could not hand its text over.
     case failed(String)
 }
@@ -71,7 +72,7 @@ public protocol EditorPageDriving: AnyObject {
     /// Each report of the page's text carries the number of the showing it was typed into.
     @discardableResult func show(_ markdown: String) -> Int
     /// Asks the page for text it has not reported, with the number of the showing it was typed into.
-    func handOver() async -> PageHandOver
+    func handOver() async -> PageHandOver<HandedOverText>
     /// Shows `title` in the title's field, in place of whatever it holds.
     func setTitle(_ title: String)
     /// Shows `title` in the title's field only while the field still holds `expected`, the title the session has, or
@@ -80,13 +81,13 @@ public protocol EditorPageDriving: AnyObject {
     /// A change the person just made may still be on its way to the session, and it must never be replaced.
     func offerTitle(_ title: String, replacing expected: String) async -> TitleShown
     /// Asks the page for a title the person changed that the session may not have yet.
-    func handOverTitle() async -> PageHandOver
+    func handOverTitle() async -> PageHandOver<String>
 }
 
 extension EditorPageDriving {
     public func setTitle(_ title: String) {}
     public func offerTitle(_ title: String, replacing expected: String) async -> TitleShown { .shown }
-    public func handOverTitle() async -> PageHandOver { .nothing }
+    public func handOverTitle() async -> PageHandOver<String> { .nothing }
 }
 
 /// Whether two texts are the same bytes.
@@ -807,7 +808,7 @@ public final class EditorSession {
         case .title:
             switch await page.handOverTitle() {
             case .nothing: return nil
-            case .text(let text, _):
+            case .text(let text):
                 titleEdited(text)
                 return nil
             case .failed(let reason): return reason
@@ -815,10 +816,10 @@ public final class EditorSession {
         case .body:
             switch await page.handOver() {
             case .nothing: return nil
-            case .text(let text, let generation):
+            case .text(let handed):
                 // The answer can come after the page showed newer text, so it goes where a late report goes.
-                if generation.map({ $0 != showing }) ?? false || !same(text, body) {
-                    bodyEdited(text, generation: generation)
+                if handed.generation != showing || !same(handed.markdown, body) {
+                    bodyEdited(handed.markdown, generation: handed.generation)
                 }
                 return nil
             case .failed(let reason): return reason
@@ -1342,7 +1343,7 @@ public final class EditorSession {
         guard !held.isEmpty, let current = try? await document.read() else { return }
         // A change to the title still on its way from the page arrives first, so it is replaced with the rest of
         // what the person chose to replace, and is not taken afterwards for typing over the item's title.
-        if held.contains(.title), let page, case .text(let text, _) = await page.handOverTitle() { titleEdited(text) }
+        if held.contains(.title), let page, case .text(let text) = await page.handOverTitle() { titleEdited(text) }
         latest = current
         for part in held {
             let state = State(held: Self.value(of: part, in: current), version: current.version)
