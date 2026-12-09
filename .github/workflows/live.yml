@@ -52,7 +52,10 @@ jobs:
           persist-credentials: false
       - name: Read the marfa commit it pins
         id: core
-        run: echo "sha=$(tr -d '[:space:]' <.live/marfa-swift/core.pin)" >>"${GITHUB_OUTPUT}"
+        run: |
+          sha="$(tr -d '[:space:]' <.live/marfa-swift/core.pin)"
+          [[ "${sha}" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::core.pin is not a commit"; exit 1; }
+          echo "sha=${sha}" >>"${GITHUB_OUTPUT}"
       # Only what `server-up.sh` and `server-down.sh` need.
       - name: Check out marfa's server scripts at that commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
