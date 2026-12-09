@@ -42,6 +42,7 @@ struct GalleryView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(Words.itemList)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
@@ -135,6 +136,23 @@ struct ShellCard: View {
         .clicks(select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil, open: open)
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
+        .itemElement(
+            label: spoken, isSelected: selected, isOpen: model.navigation.openItemID == row.id,
+            select: selectAction,
+            open: { [model, row, index, selectable] in Self.open(model, row, index, selectable) })
+    }
+
+    private var selectAction: (@MainActor @Sendable () -> Void)? {
+        guard selectable, let index else { return nil }
+        return { [model] in model.click(index, command: false, shift: false) }
+    }
+
+    /// What VoiceOver reads of the card: its name, its type, and the facts under it.
+    private var spoken: String {
+        var parts = [RowText.name(row), model.typeNames.label(row.type)]
+        if let source = RowText.source(row) { parts.append(source) }
+        if let order = model.listOrder { parts.append(ShellDates.when(RowText.date(of: row, sort: order))) }
+        return parts.joined(separator: ", ")
     }
 
     /// Shows the item's own picture on its card when it has one; the card shows the item's preview text otherwise.
@@ -147,7 +165,9 @@ struct ShellCard: View {
         if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
     }
 
-    private func open() {
+    private func open() { Self.open(model, row, index, selectable) }
+
+    private static func open(_ model: ShellModel, _ row: ItemRow, _ index: Int?, _ selectable: Bool) {
         if selectable, let index {
             model.click(index, command: false, shift: false)
             model.openRow(at: index)

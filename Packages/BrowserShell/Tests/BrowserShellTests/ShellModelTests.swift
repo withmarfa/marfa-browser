@@ -45,6 +45,7 @@ struct LongListTests {
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
+        rig.model.restoredListSpot()
         for index in 40_000..<40_030 { rig.model.rowAppeared(index) }
         rig.model.click(40_012, command: false, shift: false)
         rig.model.openRow(at: 40_012)
@@ -65,6 +66,7 @@ struct LongListTests {
         let rig = Rig()
         rig.source.longList = 50_000
         rig.model.sync()
+        rig.model.restoredListSpot()
         for index in 30_000..<30_030 { rig.model.rowAppeared(index) }
         rig.model.go(to: .library)
         rig.model.go(to: .allItems)

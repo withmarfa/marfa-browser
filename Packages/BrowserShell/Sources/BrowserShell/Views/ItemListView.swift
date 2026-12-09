@@ -52,6 +52,7 @@ struct ItemListView<Header: View>: View {
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
             .takesFocusWhenFree($focused, cue: model.listFocusCue)
             .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.list.columns)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(Words.itemList)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
@@ -183,6 +184,28 @@ struct RowColumns {
         }
     }
 
+    /// What VoiceOver reads of the row: its name, its type when no column shows it, then what each column shows.
+    func spoken(_ row: ItemRow, names: TypeNames) -> String {
+        var parts = [RowText.name(row)]
+        if !shown.contains(.type) { parts.append(names.label(row.type)) }
+        for column in shown {
+            switch column {
+            case .type: parts.append(names.label(row.type))
+            case .source: parts.append(contentsOf: RowText.source(row).map { [$0] } ?? [])
+            case .tier: parts.append(contentsOf: RowText.tierLabel(row).map { [$0.name] } ?? [])
+            case .count: parts.append(contentsOf: row.childCount.map { [Words.itemCount($0)] } ?? [])
+            case .deleted: parts.append(ShellDates.deleted(row.updated, now: now))
+            case .expires:
+                if let retentionDays {
+                    parts.append(BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
+                }
+            case .time:
+                if let sort { parts.append(time(RowText.date(of: row, sort: sort))) }
+            }
+        }
+        return parts.joined(separator: ", ")
+    }
+
     /// The date column: only the time of day under the heading of a day, and the date under Earlier.
     private func time(_ date: Date) -> String {
         guard isGrouped, DayGroup(date, now: now) != .earlier else { return ShellDates.when(date, now: now) }
@@ -281,16 +304,18 @@ struct ItemRowView: View {
         } columns: {
             columns.cells(row, names: names)
         }
-        .clicks {
-            model.click(index, command: $0, shift: $1)
-        } open: {
-            model.click(index, command: false, shift: false)
-            model.openRow(at: index)
-        }
+        .clicks(select: { model.click(index, command: $0, shift: $1) }, open: openRow)
         .modifier(RowDrag(model: model, row: row))
         .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .itemElement(
+            label: columns.spoken(row, names: names), isSelected: selected,
+            isOpen: model.navigation.openItemID == row.id,
+            select: { model.click(index, command: false, shift: false) }, open: openRow)
+    }
+
+    private func openRow() {
+        model.click(index, command: false, shift: false)
+        model.openRow(at: index)
     }
 
     private func highlight(selected: Bool) -> RowHighlight {

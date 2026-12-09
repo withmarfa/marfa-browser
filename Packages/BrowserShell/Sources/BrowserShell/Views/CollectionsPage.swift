@@ -74,6 +74,7 @@ private struct CollectionCard: View {
         .clicks(select: nil, open: open)
         .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: true, open: open))
+        .itemElement(label: spoken, open: open)
         .task(id: shown.map(\.id)) { await readPictures(of: shown) }
     }
 
@@ -97,6 +98,16 @@ private struct CollectionCard: View {
     }
 
     private func open() { model.go(to: .collection(row.id)) }
+
+    /// What VoiceOver reads of the card: its name, its type, how many items it holds and its date.
+    private var spoken: String {
+        var parts = [RowText.name(row), model.typeNames.label(row.type)]
+        if let count = row.childCount { parts.append(Words.itemCount(count)) }
+        if let order = model.listOrder {
+            parts.append(ShellDates.when(RowText.date(of: row, sort: order), now: model.now()))
+        }
+        return parts.joined(separator: ", ")
+    }
 }
 
 /// The menu of a collection's row or card.
@@ -207,7 +218,6 @@ private struct NestedCollectionRow: View {
         .clicks(select: nil) { model.go(to: .collection(row.id)) }
         .modifier(OpensFromKeyboard(isOn: true) { model.go(to: .collection(row.id)) })
         .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .itemElement(label: columns.spoken(row, names: model.typeNames)) { model.go(to: .collection(row.id)) }
     }
 }

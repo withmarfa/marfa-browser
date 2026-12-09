@@ -98,6 +98,21 @@ extension RealWindowTests {
             #expect(stayedNear(before, window), "\(String(describing: window.scrollOffset)) \(before)")
         }
 
+        @Test func eachPlaceKeepsItsOwnPlaceInTheList() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let window = try await openAtTheEnd(rig)
+            defer { window.close() }
+
+            rig.model.go(to: .library)
+            try await window.settle { isInView(0, rig) }
+            #expect(isInView(0, rig), "A place not left before starts at its top.")
+            #expect(!isInView(rowCount - 1, rig))
+
+            rig.model.go(to: .allItems)
+            try await window.settle { isInView(rowCount - 1, rig) }
+            #expect(isInView(rowCount - 1, rig), "All Items is where it was left.")
+        }
+
         @Test func changingWhereItemsOpenKeepsTheOpenItemsPage() async throws {
             let count = EditorCount()
             let rig = makeRig(opening: .fullPane, count: count)

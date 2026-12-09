@@ -72,7 +72,8 @@ public final class ShellModel {
     @ObservationIgnored var typedPrefix = TypedPrefix()
     /// Where each place's list was left, so coming back to it finds the same rows.
     @ObservationIgnored var listSpots: [Place: ListSpot] = [:]
-    /// Whether the list of the place just entered is yet to be put back where it was.
+    /// Whether the list of the place just entered is yet to be put back where it was, which is at its top for a place not
+    /// left before.
     @ObservationIgnored var isRestoringListSpot = false
     /// Counts the moves to another place, which each put the list back where that place's list was left.
     private(set) var placeMoves = 0
@@ -319,7 +320,7 @@ public final class ShellModel {
             viewport.reset()
             lastPrefetch = nil
             typedPrefix.reset()
-            isRestoringListSpot = listSpots[place] != nil
+            isRestoringListSpot = true
             placeMoves += 1
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
