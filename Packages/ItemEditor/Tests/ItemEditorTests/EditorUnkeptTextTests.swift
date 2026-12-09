@@ -715,6 +715,32 @@ struct EditorUnkeptTextTests {
         #expect(editor.body == "Restored")
     }
 
+    @Test func anItemMovedToTheBinWhileItsFirstReadIsOutStaysInTheBinWhenThatReadFails() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Read before the Bin"))
+        let presence = ReportingDocument(document, presence: .inBin)
+        let gate = Gate()
+        document.readGate = gate
+        document.readFailure = CocoaError(.fileReadUnknown)
+        let editor = session(presence, rescue: scratch.rescue)
+        let starting = Task { await editor.start() }
+        #expect(await eventually { editor.phase == .inBin })
+
+        gate.open()
+        await starting.value
+
+        #expect(editor.phase == .inBin, "A read that started before the Bin and failed says nothing of the Bin.")
+        #expect(!editor.canEdit)
+
+        document.readFailure = nil
+        document.change(body: "Restored", tell: false)
+        presence.report(.here)
+
+        #expect(await eventually { editor.phase == .ready && editor.canEdit })
+        #expect(editor.body == "Restored")
+    }
+
     @Test func aRefusalOfAnItemDeletedForGoodOffersNoTryAgain() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }

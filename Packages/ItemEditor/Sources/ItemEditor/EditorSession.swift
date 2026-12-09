@@ -512,11 +512,13 @@ public final class EditorSession {
             // The item went to the Bin or was deleted while the read was out, so what it read is not open to edit.
             guard phase != .inBin, phase != .gone else { return }
             guard let text else {
-                if phase != .ready, phase != .inBin { phase = .gone }
+                phase = .gone
                 return
             }
             open(text)
         } catch {
+            // A read that failed after another opened the item, or after the item left, changes nothing.
+            guard !opened, phase != .inBin, phase != .gone else { return }
             // A read of an item the copy has not filled fails, and the document's presence says why.
             if phase != .notHereYet { phase = .unavailable(Self.words(for: error)) }
         }
@@ -1250,7 +1252,8 @@ public final class EditorSession {
         switch state {
         case .here:
             if !opened {
-                phase = .opening
+                // An item that could not be read keeps saying so while it is read again.
+                if phase == .inBin || phase == .gone || phase == .notHereYet { phase = .opening }
                 await read()
             } else if phase == .gone || phase == .inBin {
                 phase = .ready
