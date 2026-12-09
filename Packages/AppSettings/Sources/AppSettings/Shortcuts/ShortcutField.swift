@@ -148,7 +148,7 @@ struct ShortcutField: View {
             RoundedRectangle(cornerRadius: Radius.input)
                 .strokeBorder(.tint, lineWidth: isRecording ? 2 : 0)
         }
-        .frame(width: ControlWidth.choice)
+        .scaledFrame(width: ControlWidth.choice)
         .overlay(alignment: .trailing) {
             if showsClear {
                 Button(action: clear) {

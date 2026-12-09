@@ -51,7 +51,8 @@ enum SettingsPane: String, CaseIterable, Hashable {
 /// It holds the app's own settings, and Account, the one pane about the Marfa the app is signed in to. Its sidebar is
 /// the system's list, ``Metrics/sidebar`` wide, with no button to hide it and its icons in one quiet color. The window
 /// is ``Metrics/windowWidth`` by ``Metrics/windowHeight`` in all, with no title bar of its own: each pane's head carries
-/// its name. It keeps one size for every pane, so a long pane scrolls. The window reopens on the pane last used.
+/// its name. It keeps one size for every pane, so a long pane scrolls. The window and its list grow with the interface's
+/// text size, up to the room the screen has. The window reopens on the pane last used.
 public struct AppSettingsView: View {
     @Bindable private var preferences: AppPreferences
     private let shortcuts: ShortcutStore
@@ -61,6 +62,7 @@ public struct AppSettingsView: View {
     private let account: AccountModel
     private let recentlyOpened: RecentlyOpenedModel
     @State private var pane: SettingsPane
+    @Environment(\.interfaceTextSize) private var textSize
 
     /// - Parameters:
     ///   - updates: The updater, or `nil` in a build that has none, which then shows no update controls.
@@ -78,7 +80,16 @@ public struct AppSettingsView: View {
         _pane = State(initialValue: SettingsPane(stored: preferences.settingsPane))
     }
 
+    /// The window's size at the interface's text size, which the screen's room limits, since each pane scrolls.
+    private var windowSize: CGSize {
+        let room = NSScreen.main?.visibleFrame.size ?? CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
+        return CGSize(
+            width: min(TextScale.points(Metrics.windowWidth, textSize: textSize), room.width),
+            height: min(TextScale.points(Metrics.windowHeight, textSize: textSize), room.height))
+    }
+
     public var body: some View {
+        let sidebar = TextScale.points(Metrics.sidebar, textSize: textSize)
         NavigationSplitView(columnVisibility: .constant(.all)) {
             List(SettingsPane.allCases, id: \.self, selection: $pane) { pane in
                 Label {
@@ -89,8 +100,8 @@ public struct AppSettingsView: View {
                 // The icons are quiet, as the design draws them, where the system would tint each in the accent.
                 .listItemTint(.monochrome)
             }
-            .navigationSplitViewColumnWidth(min: Metrics.sidebar, ideal: Metrics.sidebar, max: Metrics.sidebar)
-            .background(SidebarWidth(width: Metrics.sidebar))
+            .navigationSplitViewColumnWidth(min: sidebar, ideal: sidebar, max: sidebar)
+            .background(SidebarWidth(width: sidebar))
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
@@ -103,7 +114,7 @@ public struct AppSettingsView: View {
         }
         // The content reaches the window's top, and the system counts the title bar's height on top of the height
         // given here, so the window is `windowHeight` in all.
-        .frame(width: Metrics.windowWidth, height: Metrics.windowHeight - Metrics.titleBar)
+        .frame(width: windowSize.width, height: windowSize.height - Metrics.titleBar)
         .background(FixedWindow())
         .onChange(of: pane) { _, pane in preferences.settingsPane = pane.rawValue }
     }
@@ -148,11 +159,15 @@ private struct SidebarWidth: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Finder { Finder(width: width) }
 
-    func updateNSView(_ view: Finder, context: Context) {}
+    func updateNSView(_ view: Finder, context: Context) {
+        view.width = width
+    }
 
     final class Finder: NSView {
-        private let width: CGFloat
-        private var isSet = false
+        /// The sidebar's width, which follows the interface's text size.
+        var width: CGFloat {
+            didSet { if width != oldValue { setWidth() } }
+        }
 
         init(width: CGFloat) {
             self.width = width
@@ -172,18 +187,23 @@ private struct SidebarWidth: NSViewRepresentable {
             setWidth()
         }
 
-        /// Tells the split view's first item, the sidebar, its one width, once.
+        /// Tells the split view's first item, the sidebar, its one width.
         private func setWidth() {
-            guard !isSet else { return }
             var view: NSView? = superview
             while let current = view, !(current is NSSplitView) { view = current.superview }
             guard let split = view as? NSSplitView else { return }
             var responder: NSResponder? = split.nextResponder
             while let current = responder, !(current is NSSplitViewController) { responder = current.nextResponder }
             guard let item = (responder as? NSSplitViewController)?.splitViewItems.first else { return }
-            isSet = true
-            item.minimumThickness = width
-            item.maximumThickness = width
+            guard item.minimumThickness != width || item.maximumThickness != width else { return }
+            // The thickness is set in the order that never leaves the minimum above the maximum.
+            if width > item.maximumThickness {
+                item.maximumThickness = width
+                item.minimumThickness = width
+            } else {
+                item.minimumThickness = width
+                item.maximumThickness = width
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An item's own bar, 48 high at the top of its page: what it is at the left and its own commands at the right.
+/// An item's own bar, ``PartSize/bar`` high at the top of its page: what it is at the left and its own commands at the right.
 ///
 /// It is 12 in at each side. At the left are the type's icon and, 8 after it, the type's name in the quiet gray; a
 /// file shows its file name instead, cut with an ellipsis before the buttons, which never move. An archived item has
@@ -79,7 +79,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     private func newItemBar(_ making: Making) -> some View {
         HStack(spacing: Spacing.step4) {
             HStack(spacing: Spacing.step8) {
-                lead.frame(width: PartSize.icon, height: PartSize.icon)
+                lead.scaledFrame(width: PartSize.icon, height: PartSize.icon)
                 name
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -111,7 +111,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
         }
         .textStyle(.body)
         .padding(.horizontal, Spacing.textEdge)
-        .frame(height: PartSize.bar)
+        .scaledFrame(height: PartSize.bar)
     }
 
     private static var add: KeyboardShortcut { KeyboardShortcut(.return, modifiers: .command) }
@@ -119,7 +119,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
     private var itemBar: some View {
         HStack(spacing: Spacing.step4) {
             HStack(spacing: Spacing.step8) {
-                lead.frame(width: PartSize.icon, height: PartSize.icon)
+                lead.scaledFrame(width: PartSize.icon, height: PartSize.icon)
                 HStack(spacing: Spacing.step6) {
                     name
                         .lineLimit(1)
@@ -157,7 +157,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
         }
         .textStyle(.body)
         .padding(.horizontal, Spacing.textEdge)
-        .frame(height: PartSize.bar)
+        .scaledFrame(height: PartSize.bar)
     }
 }
 

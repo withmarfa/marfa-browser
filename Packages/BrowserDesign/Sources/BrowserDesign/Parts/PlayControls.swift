@@ -42,7 +42,7 @@ public struct WaveformScrubber: View {
                         .onChanged { onScrub(Self.fraction(at: $0.location.x, of: geometry.size.width)) }
                         .onEnded { onSeek(Self.fraction(at: $0.location.x, of: geometry.size.width)) })
         }
-        .frame(width: PartSize.barWaveform.width, height: PartSize.bottomBarButton)
+        .scaledFrame(width: PartSize.barWaveform.width, height: PartSize.bottomBarButton)
         .contentShape(.focusEffect, RoundedRectangle(cornerRadius: Radius.row))
         .focusable(interactions: .activate)
         .onKeyPress(.leftArrow) {
@@ -91,7 +91,7 @@ public struct PlayRing: View {
             SymbolIcon(isPlaying ? .pause : .play, size: IconSize.crumbChevron)
         }
         .padding(PartSize.playRingLine / 2)
-        .frame(width: PartSize.playRing, height: PartSize.playRing)
+        .scaledFrame(width: PartSize.playRing, height: PartSize.playRing)
     }
 }
 

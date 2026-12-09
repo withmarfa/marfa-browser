@@ -35,7 +35,7 @@ public struct ListRow<Lead: View, Name: View, Columns: View>: View {
 
     public var body: some View {
         HStack(spacing: RowSize.list.spacing) {
-            lead.frame(width: PartSize.icon, height: PartSize.icon)
+            lead.scaledFrame(width: PartSize.icon, height: PartSize.icon)
             name
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -244,7 +244,7 @@ public struct ColumnLabels<Columns: View>: View {
 
     public var body: some View {
         HStack(spacing: RowSize.list.spacing) {
-            Color.clear.frame(width: PartSize.icon, height: PartSize.icon)
+            Color.clear.scaledFrame(width: PartSize.icon, height: PartSize.icon)
             name
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,14 +305,14 @@ public struct EmptyState: View {
                 detail
                     .textStyle(.body)
                     .foregroundStyle(DesignColor.textSecondary)
-                    .frame(maxWidth: PartSize.emptyDetail)
+                    .scaledFrame(maxWidth: PartSize.emptyDetail)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let reason {
                 reason
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.textTertiary)
-                    .frame(maxWidth: PartSize.emptyDetail)
+                    .scaledFrame(maxWidth: PartSize.emptyDetail)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

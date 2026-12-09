@@ -30,8 +30,9 @@ public struct SetupLastLine {
 /// The window for signing in and setting up a Marfa: one column with the Marfa mark, a title, a sentence, the slot
 /// (what the step asks for or shows), a line under it, the buttons and a last line.
 ///
-/// Every step is the same size, ``PartSize/setupWindow`` by ``PartSize/setupWindowHeight`` at the text size, and no
-/// taller than ``EnvironmentValues/setupWindowRoom``, where the step's words and slot scroll. The mark, the title and
+/// Every step is the same size, ``PartSize/setupWindow`` by ``PartSize/setupWindowHeight`` at the text size, unless its
+/// words need more height, such as a long refusal, when the window grows to hold them. It is no taller than
+/// ``EnvironmentValues/setupWindowRoom``, where the step's words and slot scroll. The mark, the title and
 /// the sentence keep their places at the top; the buttons and the last line are pinned at the foot, so the main button is
 /// in one place on every step and nothing moves when a refusal shows. A step that asks for something (`asks`) keeps
 /// the line under the slot even when it is empty. A change of step cross-fades the title, the sentence and the slot,
@@ -49,6 +50,8 @@ public struct SetupWindow<Slot: View, Actions: View>: View {
     private let actions: Actions
     @Environment(\.interfaceTextSize) private var textSize
     @Environment(\.setupWindowRoom) private var room
+    @State private var headHeight: CGFloat = 0
+    @State private var footHeight: CGFloat = 0
 
     /// Creates the window's content.
     ///
@@ -83,33 +86,38 @@ public struct SetupWindow<Slot: View, Actions: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // At a large text size the step's words and slot scroll, so the buttons stay in the window.
-            ViewThatFits(in: .vertical) {
+            // The step's words and slot scroll only when the window cannot grow to hold them, so the buttons stay in
+            // the window.
+            ScrollView(.vertical) {
                 head
-                ScrollView(.vertical) { head }
-                    .scrollBounceBehavior(.basedOnSize)
                     .padding(.bottom, Spacing.step16)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { headHeight = $0 })
             }
-            Spacer(minLength: 0)
-            HStack(spacing: Spacing.step8) { actions }
-                .frame(width: PartSize.setupColumn)
-            ZStack {
-                if let last { LastLine(last: last) }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 0) {
+                HStack(spacing: Spacing.step8) { actions }
+                    .scaledFrame(width: PartSize.setupColumn)
+                ZStack {
+                    if let last { LastLine(last: last) }
+                }
+                .scaledFrame(height: PartSize.setupLastLine)
+                .padding(.top, Spacing.step16)
             }
-            .scaledFrame(height: PartSize.setupLastLine)
-            .padding(.top, Spacing.step16)
+            .padding(.bottom, PartSize.setupFoot)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { footHeight = $0 })
         }
-        .padding(.bottom, PartSize.setupFoot)
-        .frame(width: PartSize.setupWindow)
+        .scaledFrame(width: PartSize.setupWindow)
         .frame(height: height, alignment: .top)
         .background(DesignColor.sheet)
         .animation(.easeInOut(duration: Motion.duration), value: step)
         .animation(.easeInOut(duration: Motion.duration), value: under)
     }
 
-    /// The window's height: the design's, at the text size, but never more than ``EnvironmentValues/setupWindowRoom``.
+    /// The window's height: the design's, at the text size, or more when the step's words need more, such as a long
+    /// refusal, but never more than ``EnvironmentValues/setupWindowRoom``.
     private var height: CGFloat {
-        min(TextScale.points(PartSize.setupWindowHeight, textSize: textSize), room ?? .infinity)
+        let design = TextScale.points(PartSize.setupWindowHeight, textSize: textSize)
+        return min(max(design, headHeight + footHeight), room ?? .infinity)
     }
 
     private var head: some View {
@@ -133,7 +141,7 @@ public struct SetupWindow<Slot: View, Actions: View>: View {
             .transition(.opacity)
             .multilineTextAlignment(.center)
         }
-        .frame(width: PartSize.setupColumn)
+        .scaledFrame(width: PartSize.setupColumn)
         .frame(maxWidth: .infinity)
     }
 }
@@ -393,7 +401,7 @@ private struct StepRow: View {
                     SymbolIcon(.warning, size: PartSize.smallIcon).foregroundStyle(DesignColor.needsYou)
                 }
             }
-            .frame(width: PartSize.smallIcon)
+            .scaledFrame(width: PartSize.smallIcon)
             .scaledFrame(height: TextStyle.body.linePoints)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.tight) {
@@ -522,7 +530,7 @@ struct SetupWindowGallery: View {
                         minHeight: PartSize.setupChoice, action: nothing)
                 }
             }
-            .frame(width: PartSize.setupColumn)
+            .scaledFrame(width: PartSize.setupColumn)
             .padding(Spacing.step24)
             .background(DesignColor.sheet)
         }

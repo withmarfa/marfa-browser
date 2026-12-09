@@ -311,6 +311,11 @@ public enum PartSize {
     /// The files the adding files dialog lists before its list scrolls.
     public static let addFilesRows = 6
 
+    /// A settings pane's head, which carries its name, and the room the window's own buttons take beside the list.
+    public static let settingsHead: CGFloat = 52
+    /// A settings pane's foot, when it has one.
+    public static let settingsFoot: CGFloat = 48
+
     /// The setup window's width.
     public static let setupWindow: CGFloat = 400
     /// The setup window's height on every step: as tall as its tallest, setting up on this Mac with a refusal.

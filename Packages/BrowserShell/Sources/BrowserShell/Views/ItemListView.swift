@@ -361,7 +361,7 @@ private struct CollectionName: View {
                     TierLabel(Text(verbatim: Words.stateName(row.state)), style: .outline)
                 }
             }
-            .frame(width: PartSize.nameMinimum, alignment: .leading)
+            .scaledFrame(width: PartSize.nameMinimum, alignment: .leading)
             Text(verbatim: row.preview ?? "")
                 .foregroundStyle(DesignColor.textSecondary)
                 .lineLimit(1)

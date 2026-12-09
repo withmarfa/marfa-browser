@@ -257,10 +257,10 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
                 .overlay(alignment: .leading) {
                     // The arrow points at the plus: the whole button once it is a plus alone, else its first glyph.
                     Color.clear
-                        .frame(width: hasFilters ? PartSize.smallControl : Self.plusWidth)
+                        .scaledFrame(width: hasFilters ? PartSize.smallControl : Self.plusWidth)
                         .allowsHitTesting(false)
                         .popover(isPresented: isEditing, arrowEdge: .bottom) {
-                            editor.frame(width: PartSize.filterEditor)
+                            editor.scaledFrame(width: PartSize.filterEditor)
                         }
                 }
             Spacer(minLength: 0)

@@ -260,7 +260,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             foot
         }
         .textStyle(.body)
-        .frame(maxWidth: PartSize.quickAdd)
+        .scaledFrame(maxWidth: PartSize.quickAdd)
         .floatingSurface(in: RoundedRectangle(cornerRadius: Radius.command, style: .continuous), shadow: .command)
         .disabled(isBusy)
     }
@@ -357,7 +357,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                 .foregroundStyle(DesignColor.text)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(maxWidth: PartSize.quickAddChipValue, alignment: .leading)
+                .scaledFrame(maxWidth: PartSize.quickAddChipValue, alignment: .leading)
                 .fixedSize(horizontal: true, vertical: false)
         }
         .lineLimit(1)
@@ -385,18 +385,18 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                 Text(verbatim: row.key)
                     .fontWeight(.semibold)
                     .foregroundStyle(DesignColor.textSecondary)
-                    .frame(minWidth: PartSize.smallControl, alignment: .leading)
+                    .scaledFrame(minWidth: PartSize.smallControl, alignment: .leading)
                 row.label.foregroundStyle(DesignColor.textTertiary)
             }
             .textStyle(.callout)
-            .frame(width: PartSize.quickAddKeyLabel, height: PartSize.quickAddKeyRow, alignment: .leading)
+            .scaledFrame(width: PartSize.quickAddKeyLabel, height: PartSize.quickAddKeyRow, alignment: .leading)
             if row.showsMatches {
                 matchList
             } else {
                 WholeItemsRow(spacing: Spacing.step4) {
                     ForEach(row.offers) { offer in offerView(offer) }
                 }
-                .frame(height: PartSize.quickAddKeyRow)
+                .scaledFrame(height: PartSize.quickAddKeyRow)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .clipped()
             }
@@ -417,7 +417,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             .foregroundStyle(offer.isOn ? DesignColor.text : DesignColor.textSecondary)
             .padding(.horizontal, Spacing.valueInset)
             .scaledFrame(height: PartSize.smallControl)
-            .frame(maxWidth: PartSize.quickAddOffer)
+            .scaledFrame(maxWidth: PartSize.quickAddOffer)
             .background(offer.isOn ? DesignColor.current : .clear, in: Capsule())
             .contentShape(Capsule())
             .fixedSize()
@@ -514,7 +514,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         }
         .padding(.leading, Spacing.step12)
         .padding(.trailing, Spacing.step6)
-        .frame(height: PartSize.bottomBar)
+        .scaledFrame(height: PartSize.bottomBar)
     }
 
     private func footWords(_ words: Text, keys: String, secondary: Bool) -> some View {

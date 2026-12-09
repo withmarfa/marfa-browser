@@ -34,7 +34,8 @@ public struct Advice: View {
         .foregroundStyle(DesignColor.textSecondary)
         .padding(.vertical, Spacing.step6)
         .padding(.horizontal, Spacing.textEdge)
-        .frame(maxWidth: .infinity, minHeight: PartSize.advice, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scaledFrame(minHeight: PartSize.advice, alignment: .leading)
         .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.row))
         .accessibilityElement(children: .combine)
     }
@@ -47,7 +48,7 @@ struct AdviceGallery: View {
             Advice(Text(verbatim: "Raindrop.io will overwrite changes made here."))
             Advice(Text(verbatim: "It opens here when it arrives."), symbol: .sync)
             Advice(Text(verbatim: "A connector keeps this item, so it’s meant to be read only. You can still edit it."))
-                .frame(width: PartSize.foldedList)
+                .scaledFrame(width: PartSize.foldedList)
         }
         .frame(width: PageWidth.reading.rawValue)
         .padding(Spacing.pageMargin)

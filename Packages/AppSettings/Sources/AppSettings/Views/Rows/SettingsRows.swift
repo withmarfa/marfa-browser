@@ -9,10 +9,6 @@ enum Metrics {
     static let windowHeight: CGFloat = 700
     /// The list of panes.
     static let sidebar: CGFloat = 190
-    /// A pane's head, which carries its name, and the room the window's own buttons take beside the list.
-    static let head: CGFloat = 52
-    /// A pane's foot, when it has one.
-    static let foot: CGFloat = 48
     /// What the system adds above a titled window's content, which the settings window's content reaches under.
     ///
     /// The system counts it on top of the height the content asks for, so the content asks for that much less.
@@ -31,7 +27,7 @@ enum Metrics {
 
 /// A pane of the settings window: its head, its groups, and a foot when it has one.
 ///
-/// The head is ``Metrics/head`` high from the window's top, with the pane's name in Title 3 where a row's words start
+/// The head is ``PartSize/settingsHead`` high from the window's top, with the pane's name in Title 3 where a row's words start
 /// and what the pane puts at its trailing end, such as Shortcuts' search field. The groups scroll under the head when
 /// they are longer than the window, which never changes size between panes. The foot stays under them, past a
 /// hairline, for a command on the whole pane, such as Restore Defaults.
@@ -68,7 +64,7 @@ struct SettingsPage<Content: View, Accessory: View, Foot: View>: View {
             }
             .padding(.leading, Spacing.pageMargin + Spacing.textEdge)
             .padding(.trailing, Spacing.pageMargin)
-            .frame(height: Metrics.head)
+            .scaledFrame(height: PartSize.settingsHead)
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.step24) {
                     content
@@ -85,7 +81,7 @@ struct SettingsPage<Content: View, Accessory: View, Foot: View>: View {
                 }
                 .padding(.leading, Spacing.pageMargin + Spacing.textEdge)
                 .padding(.trailing, Spacing.pageMargin)
-                .frame(height: Metrics.foot)
+                .scaledFrame(height: PartSize.settingsFoot)
             }
         }
         // The head starts at the window's top, beside the window's own buttons over the list of panes.
@@ -121,7 +117,8 @@ extension View {
     /// Makes this view a row of a group: at least a row high, with its content ``Spacing/textEdge`` in from both edges.
     func settingsRow() -> some View {
         padding(.horizontal, Spacing.textEdge)
-            .frame(maxWidth: .infinity, minHeight: RowHeight.settings, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .scaledFrame(minHeight: RowHeight.settings, alignment: .leading)
     }
 }
 
@@ -209,11 +206,11 @@ struct SettingsPopUp<Value: Hashable, Choices: View>: View {
     @ViewBuilder let choices: () -> Choices
 
     var body: some View {
-        Picker(title, selection: $selection, content: choices)
+        Picker(title, selection: $selection) { choices().controlFont() }
             .labelsHidden()
             .pickerStyle(.menu)
             .tint(nil)
             .buttonSizing(.flexible)
-            .frame(width: ControlWidth.choice)
+            .scaledFrame(width: ControlWidth.choice)
     }
 }

@@ -45,7 +45,8 @@ private struct PaletteLayer: View {
 
     var body: some View {
         let top = (room.height * PartSize.paletteTop).rounded()
-        let width = max(0, min(PartSize.palette, room.width - 2 * PartSize.paletteMargin))
+        let width = max(
+            0, min(TextScale.points(PartSize.palette, textSize: textSize), room.width - 2 * PartSize.paletteMargin))
         let field = TextScale.points(PartSize.paletteField, textSize: textSize)
         let listHeight = max(0, room.height - top - field - Spacing.hairline - PartSize.paletteMargin)
         ZStack(alignment: .top) {

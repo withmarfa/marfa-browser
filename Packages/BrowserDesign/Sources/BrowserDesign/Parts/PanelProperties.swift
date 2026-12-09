@@ -85,7 +85,7 @@ public struct PanelPropertyRow<Value: View>: View {
                 label
                     .textStyle(.callout)
                     .foregroundStyle(DesignColor.textSecondary)
-                    .frame(width: PartSize.propertyLabel, alignment: .leading)
+                    .scaledFrame(width: PartSize.propertyLabel, alignment: .leading)
                 value
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let onClear {

@@ -218,7 +218,7 @@ public struct StatusPopover: View {
         .foregroundStyle(DesignColor.text)
         .padding(.vertical, Spacing.statusInset)
         .padding(.horizontal, Spacing.step16)
-        .frame(width: PartSize.statusPopover, alignment: .leading)
+        .scaledFrame(width: PartSize.statusPopover, alignment: .leading)
     }
 
     private var rule: some View {

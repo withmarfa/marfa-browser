@@ -153,7 +153,7 @@ public struct LucideIcon: View {
             Image(nsImage: image)
                 .renderingMode(.template)
                 .resizable()
-                .frame(width: size, height: size)
+                .scaledFrame(width: size, height: size)
                 .accessibilityHidden(true)
         }
     }

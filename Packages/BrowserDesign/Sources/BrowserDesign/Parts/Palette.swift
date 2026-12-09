@@ -23,21 +23,23 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
     private let content: Content
     private let foot: Foot
     private let panel: Panel
+    @Environment(\.interfaceTextSize) private var textSize
 
     /// Creates the palette.
     ///
     /// - Parameters:
-    ///   - listHeight: The most the list is tall, which is at most ``PartSize/paletteList``.
+    ///   - listHeight: The room the list has, which the list is no taller than, and at most ``PartSize/paletteList``
+    ///     at the interface's text size.
     ///   - showsFoot: Whether the capsule shows, so the list keeps room for it at its end.
     ///   - field: The field row, a ``PaletteFieldRow``.
     ///   - content: The list's rows, headings and messages. The palette scrolls them.
     ///   - foot: The capsule at the foot, a ``PaletteBar``, or nothing while no row is chosen.
     ///   - panel: The Actions panel, which sits with its foot ``PartSize/actionsGap`` above the capsule.
     public init(
-        listHeight: CGFloat = PartSize.paletteList, showsFoot: Bool, @ViewBuilder field: () -> Field,
+        listHeight: CGFloat = .infinity, showsFoot: Bool, @ViewBuilder field: () -> Field,
         @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot, @ViewBuilder panel: () -> Panel
     ) {
-        self.listHeight = min(listHeight, PartSize.paletteList)
+        self.listHeight = listHeight
         self.showsFoot = showsFoot
         self.field = field()
         self.content = content()
@@ -47,20 +49,25 @@ public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View
 
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.command)
+        let inset = TextScale.points(PartSize.paletteBarInset, textSize: textSize)
+        let bar = TextScale.points(PartSize.paletteBar, textSize: textSize)
         VStack(spacing: 0) {
             field
             Rectangle().fill(DesignColor.line).frame(height: Spacing.hairline)
-            PaletteScroll(maxHeight: listHeight, keepsFootRoom: showsFoot) { content }
+            PaletteScroll(
+                maxHeight: min(listHeight, TextScale.points(PartSize.paletteList, textSize: textSize)),
+                keepsFootRoom: showsFoot
+            ) { content }
         }
-        .frame(maxWidth: PartSize.palette)
+        .scaledFrame(maxWidth: PartSize.palette)
         .clipShape(shape)
         .overlay(alignment: .bottomTrailing) {
-            foot.padding([.trailing, .bottom], PartSize.paletteBarInset)
+            foot.padding([.trailing, .bottom], inset)
         }
         .overlay(alignment: .bottomTrailing) {
             panel
-                .padding(.trailing, PartSize.paletteBarInset)
-                .padding(.bottom, PartSize.paletteBarInset + PartSize.paletteBar + PartSize.actionsGap)
+                .padding(.trailing, inset)
+                .padding(.bottom, inset + bar + TextScale.points(PartSize.actionsGap, textSize: textSize))
         }
         .floatingSurface(in: shape, shadow: .command)
     }
@@ -74,12 +81,15 @@ struct PaletteScroll<Content: View>: View {
     let maxHeight: CGFloat
     let keepsFootRoom: Bool
     @ViewBuilder let content: Content
+    @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(Spacing.step6)
-                .padding(.bottom, keepsFootRoom ? PartSize.paletteBarRoom - Spacing.step6 : 0)
+                .padding(
+                    .bottom,
+                    keepsFootRoom ? TextScale.points(PartSize.paletteBarRoom, textSize: textSize) - Spacing.step6 : 0)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: maxHeight)
@@ -231,7 +241,7 @@ private struct PaletteLensStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(DesignColor.textSecondary)
-            .frame(width: PartSize.paletteLens, height: PartSize.paletteLens)
+            .scaledFrame(width: PartSize.paletteLens, height: PartSize.paletteLens)
             .background(fill(isPressed: configuration.isPressed), in: Circle())
             .contentShape(Circle())
             .onHover { isHovered = $0 }

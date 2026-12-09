@@ -88,19 +88,23 @@ import enum Marfa.Tier
     }
 
     private func write(_ view: some View, size: NSSize, to url: URL, in colorScheme: ColorScheme) throws {
-        let host = NSHostingView(
-            rootView: view.frame(width: size.width, height: size.height)
-                .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(RenderTextSize.points))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+        for textSize in RenderTextSize.all {
+            let host = NSHostingView(
+                rootView: view.frame(width: size.width, height: size.height)
+                    .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
+                    .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
+            host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+            host.frame = NSRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try #require(bitmap.representation(using: .png, properties: [:])).write(
+                to: RenderTextSize.url(url, at: textSize))
+        }
     }
+
 }
 
 /// Changes held and counted as given, for drawing the popover.

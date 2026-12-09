@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The floating panel: 300 wide, it says where the item is, then shows the item's facts and sections.
+/// The floating panel: ``PartSize/panel`` wide, it says where the item is, then shows the item's facts and sections.
 ///
 /// It floats over the page, 8 in from the sheet's edges: place it with `floatingPanel(isShown:_:)`. Its body is 16 in with its
 /// parts 16 apart, and scrolls when it is taller than the window. Put what says where the item is first
@@ -24,7 +24,7 @@ public struct Panel<Content: View>: View {
 
     public var body: some View {
         PanelBody(onCustomise: onCustomise) { content }
-            .frame(width: PartSize.panel)
+            .scaledFrame(width: PartSize.panel)
             .clipShape(.rect(cornerRadius: Radius.float))
             .floatingSurface(in: RoundedRectangle(cornerRadius: Radius.float), shadow: .float)
     }
@@ -62,6 +62,24 @@ struct PanelBody<Content: View>: View {
     }
 }
 
+private struct FloatingPanelPlacement<Panel: View>: ViewModifier {
+    @Environment(\.interfaceTextSize) private var textSize
+    let isShown: Bool
+    let panel: Panel
+
+    func body(content: Content) -> some View {
+        content
+            .environment(
+                \.floatingPanelRoom, isShown ? TextScale.points(PartSize.panel, textSize: textSize) + Spacing.step8 : 0
+            )
+            .overlay(alignment: .topTrailing) {
+                panel
+                    .padding([.trailing, .bottom], Spacing.step8)
+                    .padding(.top, TextScale.points(PartSize.bar, textSize: textSize) + Spacing.step4)
+            }
+    }
+}
+
 extension View {
     /// Floats a panel over this page, at its trailing side: 8 in from the page's side and foot, and from its top just
     /// under an item's bar.
@@ -70,15 +88,10 @@ extension View {
     ///   - isShown: Whether `panel` draws a panel now. A folded bottom bar on the page then sits clear of it.
     ///   - panel: The panel, or nothing while it is hidden.
     public func floatingPanel(isShown: Bool, @ViewBuilder _ panel: () -> some View) -> some View {
-        environment(\.floatingPanelRoom, isShown ? PartSize.panel + Spacing.step8 : 0)
-            .overlay(alignment: .topTrailing) {
-                panel()
-                    .padding([.trailing, .bottom], Spacing.step8)
-                    .padding(.top, PartSize.bar + Spacing.step4)
-            }
+        modifier(FloatingPanelPlacement(isShown: isShown, panel: panel()))
     }
 
-    /// Shows the panel fixed beside this page, in the system's own inspector, 300 wide.
+    /// Shows the panel fixed beside this page, in the system's own inspector, ``PartSize/panel`` wide.
     ///
     /// The system draws the inspector's animation, and the window's toolbar button and the Mac's Show Inspector
     /// command can drive `isPresented`. The panel draws its own ground, ``DesignColor/panel`` for every window tint,
@@ -99,8 +112,18 @@ extension View {
                 .overlay(alignment: .leading) {
                     Rectangle().fill(DesignColor.line).frame(width: Spacing.hairline).ignoresSafeArea()
                 }
-                .inspectorColumnWidth(min: PartSize.panel, ideal: PartSize.panel, max: PartSize.panel)
+                .modifier(PanelColumnWidth())
         }
+    }
+}
+
+/// The fixed panel's one width, ``PartSize/panel`` at the interface's text size.
+private struct PanelColumnWidth: ViewModifier {
+    @Environment(\.interfaceTextSize) private var textSize
+
+    func body(content: Content) -> some View {
+        let width = TextScale.points(PartSize.panel, textSize: textSize)
+        content.inspectorColumnWidth(min: width, ideal: width, max: width)
     }
 }
 

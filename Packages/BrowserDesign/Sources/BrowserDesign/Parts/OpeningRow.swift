@@ -211,7 +211,7 @@ public struct OpeningRow<Lead: View, Label: View, Trailing: View>: View {
             .contentShape(Rectangle())
             .onTapGesture { isExpanded.wrappedValue.toggle() }
         } else {
-            lead.frame(width: size.iconSize, height: size.iconSize)
+            lead.scaledFrame(width: size.iconSize, height: size.iconSize)
         }
     }
 }

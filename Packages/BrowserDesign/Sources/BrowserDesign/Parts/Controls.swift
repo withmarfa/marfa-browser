@@ -2,9 +2,9 @@ import SwiftUI
 
 /// How big an icon button is.
 public enum IconButtonSize: Sendable, CaseIterable {
-    /// 28 round: in the window's bar, an item's bar and a page's title row.
+    /// ``PartSize/control`` round: in the window's bar, an item's bar and a page's title row.
     case regular
-    /// 24 round: at the end of a row, in the panel and in a popover.
+    /// ``PartSize/smallControl`` round: at the end of a row, in the panel and in a popover.
     case small
 
     /// The button's side.
@@ -34,13 +34,13 @@ public enum IconButtonTint: Sendable {
 }
 
 extension View {
-    /// Draws this icon as the design's icon button face: 28 or 24 round, in the tint's colour, gray when on.
+    /// Draws this icon as the design's icon button face: ``IconButtonSize/side`` round, in the tint's colour, gray when on.
     ///
     /// The button itself is the system's borderless button with a circular border shape, so the system draws the
     /// press and the focus ring. Only the filled circle of a button that is switched on is the design's own.
     func iconButtonFace(size: IconButtonSize, isOn: Bool, tint: IconButtonTint) -> some View {
         foregroundStyle(tint.color(isOn: isOn))
-            .frame(width: size.side, height: size.side)
+            .scaledFrame(width: size.side, height: size.side)
             .background(isOn ? DesignColor.current : .clear, in: Circle())
             .contentShape(Circle())
     }
@@ -132,7 +132,7 @@ public struct IconMenu<Content: View>: View {
             .labelStyle(.iconOnly)
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
+        .modifier(IconMenuStyle())
         .buttonBorderShape(.circle)
         .menuIndicator(.hidden)
         .tint(DesignColor.textSecondary)
@@ -140,6 +140,72 @@ public struct IconMenu<Content: View>: View {
         .fixedSize()
         .help(Text(name))
         .accessibilityLabel(Text(name))
+    }
+}
+
+/// The button style of an icon menu: the system's borderless one, which draws the icon at the system's own size, and,
+/// at any other text size, the plain one, which draws the icon at the size the label gives it.
+private struct IconMenuStyle: ViewModifier {
+    @Environment(\.interfaceTextSize) private var textSize
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if textSize == TextStyle.baseSize {
+            content.buttonStyle(.borderless)
+        } else {
+            content.buttonStyle(.plain)
+        }
+    }
+}
+
+/// The bar's command that is a menu with a primary action, such as New: the system's capsule button.
+///
+/// The system draws a menu button that has a primary action from its control size, and ignores both the font and the
+/// frame its label sets. At any other text size than the base one, the capsule is drawn here, at the size the text
+/// has.
+private struct BarCommandMenu: ViewModifier {
+    @Environment(\.interfaceTextSize) private var textSize
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if textSize == TextStyle.baseSize {
+            content
+                .menuStyle(.button)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .labelStyle(.titleAndIcon)
+                .menuIndicator(.hidden)
+                .fixedSize()
+        } else {
+            content
+                .menuStyle(.button)
+                .buttonStyle(BarCommandStyle())
+                .labelStyle(.titleAndIcon)
+                .menuIndicator(.hidden)
+                .fixedSize()
+        }
+    }
+}
+
+private struct BarCommandStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, Spacing.step12)
+            .scaledFrame(height: PartSize.control)
+            .background(
+                configuration.isPressed ? DesignColor.controlFillStrong : DesignColor.controlFill, in: Capsule()
+            )
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : ControlFade.iconButton)
+    }
+}
+
+extension View {
+    /// Draws this menu, which has a primary action, as the bar's capsule command: the system's bordered capsule, and at
+    /// any other text size than the base one, a capsule drawn to the size of the text.
+    public func barCommandMenu() -> some View {
+        modifier(BarCommandMenu())
     }
 }
 
@@ -156,7 +222,8 @@ public enum CommandKind: Sendable, CaseIterable {
 /// A command: the system's capsule button, in the role the design gives it.
 ///
 /// A standard command is the system's `bordered` capsule, the main one is `borderedProminent` in the tint, and a plain
-/// one is `borderless`. They are 28 high, or 24 for a small one, by the system's own control size. A button whose
+/// one is `borderless`. Their height is the system's own for the control size, large or small, and grows with a label that sets a font of
+/// its own (``SwiftUI/View/controlFont(isSmall:)``). A button whose
 /// words alone say what it does, at a row's end or in a dialog's foot, is at least 80 wide, so pass `minimumWidth: 0`
 /// for a button anywhere else, such as one in a popover.
 public struct CommandButton<Label: View>: View {
@@ -200,7 +267,8 @@ public struct CommandButton<Label: View>: View {
         Button(role: role, action: action) {
             words
                 .lineLimit(1)
-                .frame(minWidth: minimumWidth)
+                .scaledFrame(minWidth: minimumWidth)
+                .controlFont(isSmall: isSmall)
         }
         .commandStyle(kind)
         .buttonBorderShape(.capsule)
@@ -293,8 +361,9 @@ public struct PopUp<Selection: Hashable, Content: View>: View {
     }
 
     public var body: some View {
+        // The pop-up shows the word of the choice made, which it draws in the font that word sets.
         Picker(selection: selection) {
-            content
+            content.controlFont()
         } label: {
             label
         }
@@ -311,7 +380,7 @@ private struct PopUpFrame: ViewModifier {
     func body(content: Content) -> some View {
         switch width {
         case .fitting: content.fixedSize()
-        case .fixed(let width): content.buttonSizing(.flexible).frame(width: width)
+        case .fixed(let width): content.buttonSizing(.flexible).scaledFrame(width: width)
         case .full: content.buttonSizing(.flexible).frame(maxWidth: .infinity)
         }
     }
@@ -370,7 +439,7 @@ struct ControlsGallery: View {
                 PopUp(Text(Words.filterIs), selection: $how, width: .fixed(PartSize.filterOperator)) {
                     ForEach(FilterOperator.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
-                BoxedTextField(Text(Words.search), text: $text).frame(width: ControlWidth.choice)
+                BoxedTextField(Text(Words.search), text: $text).scaledFrame(width: ControlWidth.choice)
             }
         }
         .padding(Spacing.step32)

@@ -112,7 +112,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
             }
         }
         .padding(Spacing.dialogInset)
-        .frame(width: PartSize.addFilesDialog)
+        .scaledFrame(width: PartSize.addFilesDialog)
         .background(DesignColor.raised)
         .overlay {
             if isTargeted {

@@ -4,8 +4,10 @@ import SwiftUI
 ///
 /// The design gives an icon's size as the height of the box a symbol of regular weight sits in: 16 in rows, menus
 /// and buttons, 14 in the sidebar, 10 for a chevron. The symbol's font size is 13/16 of it, which is
-/// the body size for an icon of 16.
+/// the body size for an icon of 16. The icon and its box follow the interface's text size, so that an icon beside
+/// words grows with them.
 public struct SymbolIcon: View {
+    @Environment(\.interfaceTextSize) private var textSize
     private let symbol: Symbol
     private let size: CGFloat
     private let box: CGFloat
@@ -24,8 +26,8 @@ public struct SymbolIcon: View {
 
     public var body: some View {
         Image(symbol: symbol)
-            .font(.system(size: SymbolIcon.fontSize(forIconSize: size)))
-            .frame(width: box, height: box)
+            .font(.system(size: TextScale.points(SymbolIcon.fontSize(forIconSize: size), textSize: textSize)))
+            .scaledFrame(width: box, height: box)
             .accessibilityHidden(true)
     }
 

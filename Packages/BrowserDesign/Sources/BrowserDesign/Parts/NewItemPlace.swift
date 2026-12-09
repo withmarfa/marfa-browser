@@ -177,7 +177,7 @@ public struct CollectionPicker<Rows: RandomAccessCollection>: View where Rows.El
                     }
                 }
             }
-            .frame(maxHeight: PartSize.tagPickerRows)
+            .scaledFrame(maxHeight: PartSize.tagPickerRows)
             Divider()
             Button(action: onNew) {
                 line(icon: CollectionPicker.icon, words: newCollection, isChosen: false)
@@ -185,7 +185,7 @@ public struct CollectionPicker<Rows: RandomAccessCollection>: View where Rows.El
             .buttonStyle(.plain)
         }
         .padding(Spacing.step6)
-        .frame(width: PartSize.tagPicker)
+        .scaledFrame(width: PartSize.tagPicker)
     }
 
     private func line(icon: String, words: Text, isChosen: Bool) -> some View {

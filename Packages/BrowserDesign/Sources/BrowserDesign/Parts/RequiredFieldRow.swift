@@ -21,9 +21,9 @@ public struct RequiredFieldRow<Control: View>: View {
             label
                 .foregroundStyle(DesignColor.textSecondary)
                 .lineLimit(1)
-                .frame(width: PartSize.requiredFieldLabel, alignment: .leading)
+                .scaledFrame(width: PartSize.requiredFieldLabel, alignment: .leading)
             control
-                .frame(maxWidth: ControlWidth.sentence, alignment: .leading)
+                .scaledFrame(maxWidth: ControlWidth.sentence, alignment: .leading)
             Spacer(minLength: 0)
         }
         .textStyle(.body)

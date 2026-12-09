@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The bottom bar: one floating capsule, low on the page, whose controls follow what is shown.
 ///
-/// It is 40 high, with its controls 6 in from each end and 2 apart. Put ``BarButton``, ``BarWordButton`` and
+/// It is ``PartSize/bottomBar`` high, with its controls 6 in from each end and 2 apart. Put ``BarButton``, ``BarWordButton`` and
 /// ``BarValue`` in it, with a ``BarGap`` between groups. A bar that can fold ends in a hairline and the control
 /// that folds it to its one control that matters, 32 high. Show a bar only when there is something to control, and
 /// place it with `bottomBar(_:)`, which keeps 16 clear at each side of the page and tucks a folded bar into the page's
@@ -57,7 +57,7 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
                     .focused($focusedToggle, equals: .open)
                 }
                 .padding(.horizontal, Spacing.tight)
-                .frame(height: PartSize.bottomBarFolded)
+                .scaledFrame(height: PartSize.bottomBarFolded)
                 .environment(\.barIsFolded, true)
                 .bar()
             } else {
@@ -94,7 +94,7 @@ public struct BottomBar<Content: View, Narrow: View, Folded: View>: View {
             }
         }
         .padding(.horizontal, Spacing.step6)
-        .frame(height: PartSize.bottomBar)
+        .scaledFrame(height: PartSize.bottomBar)
         .bar()
     }
 }
@@ -156,7 +156,7 @@ public struct BarForm<Content: View>: View {
     }
 }
 
-/// The menu that holds the controls a narrow bottom bar gave up: an icon, 28 round, that opens the Mac's own menu.
+/// The menu that holds the controls a narrow bottom bar gave up: an icon, ``PartSize/bottomBarButton`` round, that opens the Mac's own menu.
 ///
 /// Put a `Button` in it for each control that moved, named as its icon's tip. The system does not say when a menu is
 /// open, so the button has no open state.
@@ -172,7 +172,7 @@ public struct BarMore<Content: View>: View {
             content.menuItemIcons()
         } label: {
             SymbolIcon(.more, size: IconSize.button)
-                .frame(width: PartSize.bottomBarButton, height: PartSize.bottomBarButton)
+                .scaledFrame(width: PartSize.bottomBarButton, height: PartSize.bottomBarButton)
                 .contentShape(Circle())
         }
         .menuStyle(.button)
@@ -252,7 +252,7 @@ public enum BarButtonRole: Sendable {
     case main
 }
 
-/// An icon alone in the bottom bar: bare, 28 round, with its name as its tip.
+/// An icon alone in the bottom bar: bare, ``PartSize/bottomBarButton`` round, with its name as its tip.
 public struct BarButton: View {
     private let symbol: Symbol
     private let name: Text
@@ -326,7 +326,7 @@ public struct BarButton: View {
     }
 }
 
-/// The one action on a bar that needs its word: an icon and the word on a rounded rectangle, 28 high.
+/// The one action on a bar that needs its word: an icon and the word on a rounded rectangle, ``PartSize/bottomBarButton`` high.
 public struct BarWordButton: View {
     private let symbol: Symbol?
     private let name: Words
@@ -485,7 +485,7 @@ public struct BarReading: View {
             .textStyle(.callout)
             .monospacedDigit()
             .foregroundStyle(DesignColor.textSecondary)
-            .frame(minWidth: 36)
+            .scaledFrame(minWidth: 36)
     }
 }
 
@@ -507,7 +507,7 @@ public struct BarIconButtonStyle: ButtonStyle {
         let side = PartSize.bottomBarButton
         configuration.label
             .foregroundStyle(isDestructive ? DesignColor.destructive : DesignColor.text)
-            .frame(width: side, height: side)
+            .scaledFrame(width: side, height: side)
             .background(fill(isPressed: configuration.isPressed, isDestructive: isDestructive), in: Circle())
             .contentShape(Circle())
             .onHover { hovered = $0 }
@@ -538,7 +538,7 @@ public struct BarWordButtonStyle: ButtonStyle {
             .foregroundStyle(DesignColor.text)
             .padding(.leading, Spacing.related)
             .padding(.trailing, Spacing.step12)
-            .frame(height: PartSize.bottomBarButton)
+            .scaledFrame(height: PartSize.bottomBarButton)
             .background(
                 isOn || configuration.isPressed
                     ? DesignColor.current
@@ -577,8 +577,8 @@ public struct BarValueButtonStyle: ButtonStyle {
             .monospacedDigit()
             .padding(.leading, opensMenu ? Spacing.related : Spacing.valueInset)
             .padding(.trailing, opensMenu ? Spacing.step8 : Spacing.valueInset)
-            .frame(minWidth: isFolded || opensMenu ? 0 : 40)
-            .frame(height: PartSize.bottomBarButton)
+            .scaledFrame(minWidth: isFolded || opensMenu ? 0 : 40)
+            .scaledFrame(height: PartSize.bottomBarButton)
             .background(
                 isOn || configuration.isPressed
                     ? DesignColor.current : (hovered && isEnabled ? DesignColor.hover : .clear), in: Capsule()

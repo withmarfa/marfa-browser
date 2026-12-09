@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The search field in the middle of the bar: 28 high, a magnifying glass, and "Search".
+/// The search field in the middle of the bar: ``PartSize/control`` high, a magnifying glass, and "Search".
 ///
 /// It takes no typing. A click opens the palette on items, where the words are typed, so the field never holds any.
 /// It is raised off the desk with a hairline edge, and reads to assistive apps as the button it is.
@@ -26,7 +26,7 @@ public struct BarSearchField: View {
             .foregroundStyle(DesignColor.textTertiary)
             .padding(.horizontal, Spacing.fieldInset)
             .frame(maxWidth: .infinity)
-            .frame(height: PartSize.control)
+            .scaledFrame(height: PartSize.control)
             .background(isOnDeepTint ? DeepBarInk.raised : DesignColor.raised, in: shape)
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.field + Spacing.hairline)

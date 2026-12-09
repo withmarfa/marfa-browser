@@ -201,7 +201,7 @@ public struct RowTile: View {
     public var body: some View {
         SymbolIcon(symbol, size: PartSize.smallIcon)
             .foregroundStyle(DesignColor.textSecondary)
-            .frame(width: PartSize.rowTile, height: PartSize.rowTile)
+            .scaledFrame(width: PartSize.rowTile, height: PartSize.rowTile)
             .background(DesignColor.controlFill, in: .rect(cornerRadius: Radius.field))
             .accessibilityHidden(true)
     }
