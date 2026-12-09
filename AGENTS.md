@@ -95,8 +95,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
-  conflict. A settlement while newer text of the part is queued answers older text, so it only raises the version.
-  Version never decides it, because an answer with no version gives the base version.
+  conflict. A settlement for text other than the part's queued text answers older text, so it only raises the version:
+  newer text is queued, or was answered or refused since. Version never decides it, because an answer with no version
+  gives the base version.
 - `SaveOutcome.merged(version:fields:)` means the Marfa settled a collision on a field the save sent by the type's merge
   policy, under which the item keeps the text the save sent, at a version that can be more than one past the version the
   save read. The editor treats it as `.saved`. The answer's fields are the item type's names, so the editor does not
