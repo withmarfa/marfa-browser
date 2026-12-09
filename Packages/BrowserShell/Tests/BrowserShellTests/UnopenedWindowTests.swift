@@ -3,6 +3,7 @@ import Testing
 
 @testable import BrowserShell
 
+@MainActor
 struct UnopenedWindowTests {
     private typealias Window = UnopenedWindow<EmptyView>
 
