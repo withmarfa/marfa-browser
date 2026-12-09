@@ -124,8 +124,9 @@ a dependency between two feature packages. When a package needs something from a
 - Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent, then reports at once
   what it could not save, as a window close does (the pane going calls `EditorSlot.clear()`, which closes the
   editor). Flushing one field never cancels the other's pending save. A page that cannot hand its text over is asked
-  once, and the body the session already holds is still saved. A page that has not taken in the text yet, such as one still loading for the first
-  time, has shown nothing to type in, so it is not asked, and a close then waits for no page. The page has taken in
+  once, and the body the session already holds is still saved. A page that has not taken in the text yet, such as one
+  still loading for the first time, has shown nothing to type in, so it is not asked, and a close then waits for no
+  page. The page has taken in
   the text once its `load` call answers, or fails in the page; a page that loads again after its process ended is
   still asked. Text that could not be saved goes to a file, and a field whose text the person has neither acknowledged
   nor been told of stays registered with `UnsavedText` after its editor goes, until a flush whose report the person
