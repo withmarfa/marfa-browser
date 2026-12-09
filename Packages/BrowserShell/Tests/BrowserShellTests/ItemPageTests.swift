@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 
@@ -36,7 +37,42 @@ struct ItemPageTests {
         #expect(plain.refined(by: .pdf) == .pdf)
         #expect(plain.refined(by: .png) == .picture)
         #expect(plain.refined(by: .mpeg4Movie) == .video)
-        #expect(plain.refined(by: .plainText) == .standard)
+        #expect(plain.refined(by: .plainText) == .textFile)
+        #expect(!ItemPageKind.holdsFile(type: "core.note", in: types))
+    }
+
+    @Test(arguments: ["txt", "csv", "md", "json", "log", "swift", "xml"])
+    func aTextFileShowsItsTextAndNeverTheEditor(fileExtension: String) {
+        let type = UTType(filenameExtension: fileExtension)
+        #expect(ItemPageKind.standard.refined(by: type) == .textFile)
+    }
+
+    @Test(arguments: ["zip", "docx", "dmg", "numbers", "sqlite"])
+    func aFileWithNoViewerGetsTheInfoPage(fileExtension: String) {
+        #expect(ItemPageKind.standard.refined(by: UTType(filenameExtension: fileExtension)) == .fileInfo)
+        #expect(ItemPageKind.standard.refined(by: nil) == .fileInfo)
+    }
+
+    @Test(arguments: [ItemFileLoad.State.none, .failed])
+    func aFileItemWithNoFileNeverGetsTheEditor(state: ItemFileLoad.State) {
+        #expect(ItemFileHost<EmptyView>.content(kind: .standard, wantsFile: true, state: state) == .problem)
+        #expect(ItemFileHost<EmptyView>.content(kind: .picture, wantsFile: true, state: state) == .problem)
+    }
+
+    @Test func aTextFileOnAFileItemReachesItsTextAndABinaryReachesTheInfoPage() {
+        let text = URL(filePath: "/tmp/Release checklist.txt")
+        let table = URL(filePath: "/tmp/Backup log.csv")
+        let archive = URL(filePath: "/tmp/Backup.zip")
+        let content = ItemFileHost<EmptyView>.content
+        #expect(content(.standard, true, .ready(text)) == .viewer(text, .textFile))
+        #expect(content(.standard, true, .ready(table)) == .viewer(table, .textFile))
+        #expect(content(.standard, true, .ready(archive)) == .viewer(archive, .fileInfo))
+    }
+
+    @Test func aNoteAndAnyItemWithNoFileOpenInTheEditor() {
+        #expect(ItemFileHost<EmptyView>.content(kind: .standard, wantsFile: false, state: .loading) == .editor)
+        #expect(ItemFileHost<EmptyView>.content(kind: .standard, wantsFile: false, state: .none) == .editor)
+        #expect(ItemPageKind.of(type: "core.note", in: types) == .standard)
         #expect(!ItemPageKind.holdsFile(type: "core.note", in: types))
     }
 

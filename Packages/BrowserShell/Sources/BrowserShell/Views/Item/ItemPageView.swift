@@ -346,7 +346,7 @@ struct ItemFileHost<Editor: View>: View {
     @State private var load = ItemFileLoad()
 
     /// What the page shows now.
-    private enum Content {
+    enum Content: Equatable {
         case editor
         case reading
         case problem
@@ -361,16 +361,17 @@ struct ItemFileHost<Editor: View>: View {
 
     private var wantsFile: Bool { kind.isViewer || holdsFile }
 
-    private var content: Content {
+    private var content: Content { Self.content(kind: kind, wantsFile: wantsFile, state: load.state) }
+
+    /// The page for the item's kind and the state of its file: a file with no viewer never gets the editor.
+    static func content(kind: ItemPageKind, wantsFile: Bool, state: ItemFileLoad.State) -> Content {
         if kind == .conversation { return .conversation }
         guard wantsFile else { return .editor }
-        switch load.state {
+        switch state {
         case .loading: return .reading
-        case .none: return kind == .standard ? .editor : .problem
-        case .failed: return .problem
+        case .none, .failed: return .problem
         case .ready(let url):
-            let refined = kind.refined(by: UTType(filenameExtension: url.pathExtension))
-            return refined == .standard ? .editor : .viewer(url, refined)
+            return .viewer(url, kind.refined(by: UTType(filenameExtension: url.pathExtension)))
         }
     }
 
@@ -413,6 +414,8 @@ struct ItemFileHost<Editor: View>: View {
                 recorded: ItemHeadingChoice(line: .recorded(row.occurred)).lineText(),
                 itemID: itemID, reader: reader, files: files)
         case .video: VideoViewer(url: url)
+        case .textFile: TextFileViewer(url: url)
+        case .fileInfo: FileInfoPage(url: url)
         }
     }
 }

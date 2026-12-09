@@ -13,6 +13,10 @@ enum ItemPageKind: Hashable {
     case webPage
     case audio
     case video
+    /// A text file's text, read only.
+    case textFile
+    /// A file with no viewer: its name, type and size, with Quick Look and Open With.
+    case fileInfo
     /// The messages of a conversation, in place of the editor.
     case conversation
 
@@ -40,14 +44,18 @@ enum ItemPageKind: Hashable {
     }
 
     /// The page for a file of this content type, for a file the type did not place.
+    ///
+    /// A file is never a ``standard`` page, which is the editor: one no viewer shows as text is ``fileInfo``.
     func refined(by contentType: UTType?) -> ItemPageKind {
-        guard self == .standard, let contentType else { return self }
+        guard self == .standard else { return self }
+        guard let contentType else { return .fileInfo }
         if contentType.conforms(to: .pdf) { return .pdf }
         if contentType.conforms(to: .image) { return .picture }
         if contentType.conforms(to: .html) { return .webPage }
         if contentType.conforms(to: .audio) { return .audio }
         if contentType.conforms(to: .audiovisualContent) { return .video }
-        return self
+        if contentType.conforms(to: .text) { return .textFile }
+        return .fileInfo
     }
 
     /// Whether the page shows the item's file in place of the editor.

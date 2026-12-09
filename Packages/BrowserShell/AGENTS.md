@@ -63,3 +63,11 @@ behave, so a change to them keeps these rules.
   window of its own (`canOpenInWindow`); one only the Bin lists opens in the browser window.
 - **Delete for good works from an item window** (`requestPurge`), asks as the Bin does, takes one delete at a time
   (`isDeleting`), and closes the window when the item is gone.
+
+## A file's page
+
+- **A file item never shows the editor.** Its page is a viewer for what the file is (picture, PDF, saved web page,
+  audio, video), or its text read only (`TextFileViewer`: UTF-8 text of at most 1 MB, in a selectable monospaced view),
+  or its name, type and size with Quick Look and Open With… (`FileInfoPage`). A text file over the cap, or one that is
+  not UTF-8, shows the information page. A file that is not held or cannot be read shows the problem page.
+- **The editor is for every other item.** `ItemFileHost.content` decides it from the item's kind and the file's state.
