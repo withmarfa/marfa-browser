@@ -372,18 +372,18 @@ struct DeletePreviewSumTests {
 @MainActor
 struct ListKeyTests {
     @Test func aHeldDeleteKeyDeletesOnce() {
-        #expect(ListKeys.action(for: .delete, shift: false, isRepeat: false) == .delete)
-        #expect(ListKeys.action(for: .delete, shift: false, isRepeat: true) == .nothing)
-        #expect(ListKeys.action(for: .deleteForward, shift: false, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .delete, isRepeat: false) == .delete)
+        #expect(ListKeys.action(for: .delete, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .deleteForward, isRepeat: true) == .nothing)
     }
 
     @Test func aHeldArrowKeepsMovingAndOtherKeysActOnce() {
-        #expect(ListKeys.action(for: .downArrow, shift: false, isRepeat: true) == .move(1, extending: false))
-        #expect(ListKeys.action(for: .upArrow, shift: true, isRepeat: false) == .move(-1, extending: true))
-        #expect(ListKeys.action(for: .return, shift: false, isRepeat: false) == .open)
-        #expect(ListKeys.action(for: .return, shift: false, isRepeat: true) == .nothing)
-        #expect(ListKeys.action(for: .space, shift: false, isRepeat: true) == .nothing)
-        #expect(ListKeys.action(for: "x", shift: false, isRepeat: false) == nil)
+        #expect(ListKeys.action(for: .downArrow, isRepeat: true) == .move(.by(1), extending: false))
+        #expect(ListKeys.action(for: .upArrow, modifiers: .shift, isRepeat: false) == .move(.by(-1), extending: true))
+        #expect(ListKeys.action(for: .return, isRepeat: false) == .open)
+        #expect(ListKeys.action(for: .return, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .space, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: "x", characters: "x", modifiers: .command, isRepeat: false) == nil)
     }
 
     @Test func aCommandThatChangesItemsRunsOnceForEachPress() {

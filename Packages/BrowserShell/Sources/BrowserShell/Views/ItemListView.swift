@@ -16,6 +16,7 @@ struct ItemListView<Header: View>: View {
     @FocusState private var focused: Bool
     @Environment(\.appearsActive) private var appearsActive
     @State private var rowWidth: CGFloat?
+    @State private var keyScroll: Task<Void, Never>?
     @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
@@ -32,12 +33,19 @@ struct ItemListView<Header: View>: View {
                             .id(index)
                     }
                 }
+                .scrollTargetLayout()
                 // The rows' own width, so a legacy scroller's width is not counted.
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width
                 } action: {
-                    rowWidth = $0 > 0 ? $0 : nil
+                    if $0 > 0, !model.placeIsHidden { rowWidth = $0 }
                 }
+                // The rows' own container is the list VoiceOver reads, so it carries the place's name.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(WindowTitle.text(for: model))
+            }
+            .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) {
+                model.rowsOnScreen(Set($0))
             }
             .focusable()
             .focused($focused)
@@ -45,64 +53,22 @@ struct ItemListView<Header: View>: View {
             .focusEffectDisabled()
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
-                guard let moved = ListKeys.handle(press, model: model) else { return .ignored }
-                if let moved { proxy.scrollTo(moved) }
+                guard let moved = ListKeys.handle(press, model: model, grid: .list) else { return .ignored }
+                if let moved {
+                    keyScroll?.cancel()
+                    keyScroll = Task {
+                        await RowScroll.scroll(to: moved, proxy: proxy) { model.viewport.visible.contains(moved) }
+                    }
+                }
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
-            .takesFocusWhenFree($focused)
-            .accessibilityLabel(Words.itemList)
+            .takesFocusWhenFree($focused, cue: model.listFocusCue)
+            .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.list.columns)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.list.columns)
+            .accessibilityElement(children: .contain)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
-    }
-}
-
-/// What a key does in a list.
-enum ListKeyAction: Equatable {
-    case move(Int, extending: Bool)
-    case open
-    case quickLook
-    case clearSelection
-    case delete
-    /// The key is the list's, and held down: it acts once for each press, so the repeat does nothing.
-    case nothing
-}
-
-/// The keys a list answers.
-@MainActor
-enum ListKeys {
-    /// What `key` does in a list, or `nil` when the list does not use it.
-    ///
-    /// Only the arrows repeat while held. Every other key acts once for each press, so a held Delete deletes once.
-    static func action(for key: KeyEquivalent, shift: Bool, isRepeat: Bool) -> ListKeyAction? {
-        let once: ListKeyAction
-        switch key {
-        case .upArrow: return .move(-1, extending: shift)
-        case .downArrow: return .move(1, extending: shift)
-        case .return: once = .open
-        case .space: once = .quickLook
-        case .escape: once = .clearSelection
-        case .delete, .deleteForward: once = .delete
-        default: return nil
-        }
-        return isRepeat ? .nothing : once
-    }
-
-    /// Acts on the key and returns where the selection moved to (`.some(nil)` when it did not move), or `nil` when the
-    /// list does not use the key.
-    static func handle(_ press: KeyPress, model: ShellModel) -> Int?? {
-        let action = action(
-            for: press.key, shift: press.modifiers.contains(.shift), isRepeat: press.phase == .repeat)
-        switch action {
-        case .move(let delta, let extending): return .some(model.moveSelection(by: delta, extending: extending))
-        case .open: model.perform(.openItem)
-        case .quickLook: model.perform(.quickLook)
-        case .clearSelection: model.selection.clear()
-        case .delete: model.perform(.moveToBin)
-        case .nothing: break
-        case nil: return nil
-        }
-        return .some(nil)
     }
 }
 
@@ -231,6 +197,28 @@ struct RowColumns {
         }
     }
 
+    /// What VoiceOver reads of the row: its name, its type when no column shows it, then what each column shows.
+    func spoken(_ row: ItemRow, names: TypeNames) -> String {
+        var parts = [RowText.name(row)]
+        if !shown.contains(.type) { parts.append(names.label(row.type)) }
+        for column in shown {
+            switch column {
+            case .type: parts.append(names.label(row.type))
+            case .source: parts.append(contentsOf: RowText.source(row).map { [$0] } ?? [])
+            case .tier: parts.append(contentsOf: RowText.tierLabel(row).map { [$0.name] } ?? [])
+            case .count: parts.append(contentsOf: row.childCount.map { [Words.itemCount($0)] } ?? [])
+            case .deleted: parts.append(ShellDates.deleted(row.updated, now: now))
+            case .expires:
+                if let retentionDays {
+                    parts.append(BinExpiry.words(deleted: row.updated, retentionDays: retentionDays, now: now))
+                }
+            case .time:
+                if let sort { parts.append(time(RowText.date(of: row, sort: sort))) }
+            }
+        }
+        return parts.joined(separator: ", ")
+    }
+
     /// The date column: only the time of day under the heading of a day, and the date under Earlier.
     private func time(_ date: Date) -> String {
         guard isGrouped, DayGroup(date, now: now) != .earlier else { return ShellDates.when(date, now: now) }
@@ -293,12 +281,11 @@ private struct RowSlot: View {
             }
             if let row = listing.row(at: index) {
                 ItemRowView(model: model, row: row, index: index, columns: columns)
+                    .id(row.id)
             } else {
                 Color.clear.scaledFrame(height: RowHeight.list)
             }
         }
-        .onAppear { model.rowAppeared(index) }
-        .onDisappear { model.rowDisappeared(index) }
     }
 }
 
@@ -328,18 +315,22 @@ struct ItemRowView: View {
         } columns: {
             columns.cells(row, names: names)
         }
-        .onTapGesture(count: 2) {
-            model.click(index, command: false, shift: false)
-            model.openRow(at: index)
-        }
-        .onTapGesture {
-            let flags = NSApp.currentEvent?.modifierFlags ?? []
-            model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
-        }
+        .reportsPlace(ofRow: index, isSelected: selected, in: model)
+        .clicks(
+            select: { model.click(index, command: $0, shift: $1) }, released: { model.releaseClick(index) },
+            open: openRow
+        )
         .modifier(RowDrag(model: model, row: row))
         .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .itemElement(
+            label: columns.spoken(row, names: names), isSelected: selected,
+            isOpen: model.navigation.openItemID == row.id,
+            select: { model.select(only: index) }, open: openRow)
+    }
+
+    private func openRow() {
+        model.select(only: index)
+        model.openRow(at: index)
     }
 
     private func highlight(selected: Bool) -> RowHighlight {

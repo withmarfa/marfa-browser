@@ -1,0 +1,404 @@
+import BrowserCore
+import BrowserDesign
+import Foundation
+import SwiftUI
+import Testing
+
+@testable import BrowserShell
+
+@MainActor
+struct ListKeyActionTests {
+    private func action(
+        _ key: KeyEquivalent, _ modifiers: EventModifiers = [], characters: String = "", repeats: Bool = false,
+        grid: ListGrid = .list, typing: Bool = false
+    ) -> ListKeyAction? {
+        ListKeys.action(
+            for: key, characters: characters, modifiers: modifiers, isRepeat: repeats, grid: grid, isTyping: typing)
+    }
+
+    @Test func aListMovesByARowAndAGalleryByALineOrATile() {
+        #expect(action(.downArrow) == .move(.by(1), extending: false))
+        #expect(action(.upArrow, .shift) == .move(.by(-1), extending: true))
+        #expect(action(.downArrow, grid: .gallery) == .move(.rows(1), extending: false))
+        #expect(action(.upArrow, grid: .gallery) == .move(.rows(-1), extending: false))
+        #expect(action(.rightArrow, grid: .gallery) == .move(.by(1), extending: false))
+        #expect(action(.leftArrow, .shift, grid: .gallery) == .move(.by(-1), extending: true))
+    }
+
+    @Test func leftAndRightMeanNothingInAList() {
+        #expect(action(.leftArrow) == nil)
+        #expect(action(.rightArrow) == nil)
+    }
+
+    @Test func homeEndAndThePageKeysMoveToTheEdgesAndByPages() {
+        #expect(action(.home) == .move(.first, extending: false))
+        #expect(action(.end, .shift) == .move(.last, extending: true))
+        #expect(action(.pageUp) == .move(.page(-1), extending: false))
+        #expect(action(.pageDown, grid: .gallery) == .move(.page(1), extending: false))
+    }
+
+    @Test func optionKeepsTheArrowsAsTheyAreAndCommandAndControlLeaveTheKeysToTheMenus() {
+        #expect(action(.upArrow, .option) == .move(.by(-1), extending: false))
+        #expect(action(.downArrow, .option) == .move(.by(1), extending: false))
+        #expect(action(.downArrow, [.control, .option]) == nil, "VoiceOver's Control-Option-Down is not the list's.")
+        #expect(action(.upArrow, .command) == nil)
+        #expect(action(.home, .command) == nil)
+        #expect(action(.pageDown, .control) == nil)
+        #expect(action("b", .command, characters: "b") == nil)
+    }
+
+    @Test func aLetterIsTypedAndSpaceJoinsLettersTypedJustBefore() {
+        #expect(action("b", characters: "b") == .type("b"))
+        #expect(action("é", .option, characters: "é") == .type("é"))
+        #expect(action(.space) == .quickLook)
+        #expect(action(.space, typing: true) == .type(" "))
+        #expect(action(.escape) == .clearSelection)
+        #expect(action(.tab) == nil)
+    }
+
+    @Test func aHeldPageKeyKeepsMovingAndAHeldReturnOpensOnce() {
+        #expect(action(.pageDown, repeats: true) == .move(.page(1), extending: false))
+        #expect(action(.return, repeats: true) == .nothing)
+        #expect(action("b", characters: "b", repeats: true) == .type("b"))
+    }
+
+    @Test func theFunctionRowAndControlCharactersAreNotLetters() {
+        #expect(!ListKeys.isTypable("\u{F704}"))
+        #expect(!ListKeys.isTypable("\t"))
+        #expect(!ListKeys.isTypable(""))
+        #expect(ListKeys.isTypable("é"))
+    }
+}
+
+struct ListMoveTests {
+    private let grid = ListGrid(columns: 5)
+
+    private func target(_ move: ListMove, from current: Int?, count: Int = 23, grid: ListGrid? = nil) -> Int {
+        move.target(from: current, count: count, grid: grid ?? self.grid, page: 10)
+    }
+
+    @Test func aStepStaysInsideTheListAndKeepsThePlaceAtTheEnds() {
+        #expect(target(.by(1), from: 3) == 4)
+        #expect(target(.by(-1), from: 0) == 0)
+        #expect(target(.by(1), from: 22) == 22)
+        #expect(target(.by(5), from: 21) == 21, "Down from the last line stays.")
+        #expect(target(.by(-5), from: 3) == 3, "Up from the first line stays.")
+    }
+
+    @Test func aStepDownFromAFullLineReachesTheLastTileOfAShortLastLine() {
+        #expect(target(.by(5), from: 18) == 22)
+        #expect(target(.by(5), from: 7) == 12)
+    }
+
+    @Test func theEdgesAndPagesClampToTheList() {
+        #expect(target(.first, from: 9) == 0)
+        #expect(target(.last, from: 9) == 22)
+        #expect(target(.page(1), from: 5) == 15)
+        #expect(target(.page(1), from: 20) == 22)
+        #expect(target(.page(-1), from: 4) == 0)
+    }
+
+    @Test func withNothingSelectedForwardGoesToTheFirstAndBackToTheLast() {
+        #expect(target(.by(1), from: nil) == 0)
+        #expect(target(.by(-5), from: nil) == 22)
+        #expect(target(.page(1), from: nil) == 0)
+        #expect(target(.page(-1), from: nil) == 22)
+        #expect(target(.last, from: nil) == 22)
+    }
+}
+
+struct GalleryRowsTests {
+    /// Five cards to a line, over days of 3, 2, 7, 1 and 6 cards: the stretches of one day in each line as the gallery
+    /// draws them.
+    private static let groups = [3, 2, 7, 1, 6]
+    private static let columns = 5
+    private static let count = groups.reduce(0, +)
+
+    private static func runs(_ line: Int) -> [Range<Int>] {
+        let start = line * columns
+        let end = min(start + columns, count)
+        var bounds = [0]
+        for size in groups { bounds.append(bounds.last! + size) }
+        var runs: [Range<Int>] = []
+        var from = start
+        for edge in bounds where edge > start && edge < end {
+            runs.append(from..<edge)
+            from = edge
+        }
+        return start < end ? runs + [from..<end] : []
+    }
+
+    private func down(_ index: Int, by rows: Int = 1) -> Int {
+        GalleryRows.target(from: index, rows: rows, columns: Self.columns, count: Self.count, runs: Self.runs)
+    }
+
+    @Test func downGoesToTheSameColumnOfTheRowBelowAcrossDays() {
+        #expect(down(3) == 5, "From the first card of a day to the first of the next row.")
+        #expect(down(7) == 11, "The third card of a row goes to the nearest card of a shorter row below.")
+        #expect(down(11) == 12, "A one-card row below takes its only card.")
+        #expect(down(12) == 13, "From a single card, the next row's first card: no row is skipped.")
+        #expect(down(1) == 4, "From a day of three cards to the second card of the day under it.")
+    }
+
+    @Test func upIsTheWayBackFromDown() {
+        #expect(down(13, by: -1) == 12)
+        #expect(down(12, by: -1) == 10)
+        #expect(down(5, by: -1) == 3)
+        #expect(down(3, by: -1) == 0)
+    }
+
+    @Test func theEndsStayWhereTheyAre() {
+        #expect(down(0, by: -1) == 0)
+        #expect(down(Self.count - 1) == Self.count - 1)
+    }
+}
+
+@MainActor
+struct ListKeyModelTests {
+    private func rig(_ titles: [String]) -> Rig {
+        let rig = Rig(world: titles.enumerated().map { .make("r\($0.offset)", title: $0.element) })
+        rig.model.sync()
+        return rig
+    }
+
+    private func show(_ count: Int, in rig: Rig) {
+        rig.model.rowsOnScreen(Set(0..<count))
+    }
+
+    @Test func aPageIsTheRowsOnScreenLessOneAndAGalleryPageIsWholeLines() {
+        var viewport = ListViewport()
+        for index in 10..<30 { viewport.appeared(index) }
+        #expect(viewport.pageItems(columns: 1) == 19)
+        #expect(viewport.pageItems(columns: 5) == 15, "Five lines on screen, so four lines.")
+        #expect(ListViewport().pageItems(columns: 1) == 1)
+    }
+
+    @Test func pageDownAndPageUpMoveByTheRowsOnScreen() {
+        let rig = rig((0..<100).map { "Item \($0)" })
+        show(20, in: rig)
+        rig.model.click(0, command: false, shift: false)
+        #expect(rig.model.moveSelection(.page(1), extending: false) == 19)
+        #expect(rig.model.moveSelection(.page(-1), extending: false) == 0)
+        #expect(rig.model.moveSelection(.last, extending: false) == 99)
+        #expect(rig.model.moveSelection(.first, extending: false) == 0)
+    }
+
+    @Test func shiftWithAnEdgeKeyExtendsTheSelectionFromTheRowClicked() {
+        let rig = rig((0..<50).map { "Item \($0)" })
+        rig.model.click(10, command: false, shift: false)
+        rig.model.moveSelection(.last, extending: true)
+        #expect(rig.model.selection.count == 40)
+        rig.model.moveSelection(.first, extending: true)
+        #expect(rig.model.selection.count == 11)
+    }
+
+    @Test func theGalleryMovesByATileAcrossAndByALineDown() {
+        let rig = rig((0..<40).map { "Item \($0)" })
+        let grid = ListGrid.gallery
+        rig.model.click(7, command: false, shift: false)
+        #expect(rig.model.moveSelection(.by(1), extending: false, grid: grid) == 8)
+        #expect(rig.model.moveSelection(.by(-1), extending: false, grid: grid) == 7)
+        #expect(rig.model.moveSelection(.by(grid.columns), extending: false, grid: grid) == 7 + grid.columns)
+        #expect(rig.model.moveSelection(.by(-grid.columns), extending: false, grid: grid) == 7)
+    }
+
+    @Test func typingSelectsTheFirstRowThatStartsWithTheLettersAmongTheRowsRead() {
+        let rig = rig(["Apple", "Banana", "Blueberry", "Cherry", "Bread"])
+        show(5, in: rig)
+        #expect(rig.model.typeToSelect("b") == 1)
+        #expect(rig.model.selection.ids == ["r1"])
+        #expect(rig.model.typeToSelect("l") == 2, "bl is Blueberry.")
+        #expect(rig.model.typeToSelect("x") == nil)
+        #expect(rig.model.selection.ids == ["r2"], "No match leaves the selection.")
+    }
+
+    @Test func theLettersAreForgottenAfterAboutASecond() {
+        let rig = rig(["Apple", "Banana", "Blueberry", "Cherry"])
+        show(4, in: rig)
+        var clock = Date(timeIntervalSince1970: 1_000)
+        rig.model.now = { clock }
+        rig.model.typeToSelect("b")
+        clock.addTimeInterval(0.5)
+        #expect(rig.model.isTypingToSelect)
+        rig.model.typeToSelect("l")
+        #expect(rig.model.selection.ids == ["r2"])
+        clock.addTimeInterval(1.5)
+        #expect(!rig.model.isTypingToSelect)
+        #expect(rig.model.typeToSelect("c") == 3, "A new word starts afresh: c, not blc.")
+    }
+
+    @Test func aPressOnOneOfSeveralSelectedRowsKeepsThemUntilTheMouseComesUpWithoutADrag() {
+        let rig = rig((0..<10).map { "Row \($0)" })
+        show(10, in: rig)
+        rig.model.click(1, command: false, shift: false)
+        rig.model.click(6, command: false, shift: true)
+        #expect(rig.model.selection.count == 6)
+
+        rig.model.click(3, command: false, shift: false)
+        #expect(rig.model.selection.count == 6, "The press waits to see whether the rows are dragged.")
+        rig.model.releaseClick(3)
+        #expect(rig.model.selection.ids == ["r3"], "No drag: the row alone is selected, as in Finder.")
+    }
+
+    @Test func aDragOfSeveralSelectedRowsLeavesThemSelected() {
+        let rig = rig((0..<10).map { "Row \($0)" })
+        show(10, in: rig)
+        rig.model.click(1, command: false, shift: false)
+        rig.model.click(6, command: false, shift: true)
+        rig.model.click(3, command: false, shift: false)
+        // A drag ends with no release at the row, and the next press starts afresh.
+        rig.model.click(8, command: false, shift: false)
+        rig.model.releaseClick(3)
+        #expect(rig.model.selection.ids == ["r8"], "A release belongs to its own press.")
+    }
+
+    @Test func aPressWithAModifierOrOnAnUnselectedRowActsAtOnce() {
+        let rig = rig((0..<10).map { "Row \($0)" })
+        show(10, in: rig)
+        rig.model.click(1, command: false, shift: false)
+        rig.model.click(4, command: false, shift: true)
+        rig.model.click(8, command: false, shift: false)
+        #expect(rig.model.selection.ids == ["r8"])
+        rig.model.click(2, command: true, shift: false)
+        rig.model.click(3, command: true, shift: false)
+        rig.model.click(2, command: true, shift: false)
+        #expect(rig.model.selection.ids == ["r3", "r8"])
+        rig.model.select(only: 3)
+        #expect(rig.model.selection.ids == ["r3"], "An action that opens a row selects it alone at once.")
+    }
+
+    @Test func typingMatchesIgnoringCaseAndAccents() {
+        let rig = rig(["Éclair", "Zebra"])
+        show(2, in: rig)
+        #expect(rig.model.typeToSelect("e") == 0)
+    }
+
+    @Test func typingReadsOnlyTheRowsTheListAskedFor() throws {
+        let rig = Rig()
+        rig.source.longList = 50_000
+        rig.model.sync()
+        let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
+        rig.model.rowsOnScreen(Set(40_000..<40_030))
+        #expect(rig.model.typeToSelect("x") == nil)
+        let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
+        #expect(listing.rowReads.isSubset(of: Set(window)))
+    }
+}
+
+extension RealWindowTests {
+    /// Each key of a list in a real window that is made but never shown, for a list and for the gallery: where the
+    /// selection goes and that its row comes into view.
+    @MainActor @Suite(.serialized) struct ListKeysWindowTests {
+        private let rowCount = 1_001
+
+        private func open(_ display: ListDisplay) async throws -> (Rig, ListWindow) {
+            let rows = (0..<rowCount).map { ItemRow.make("r\($0)", title: "Row \($0)") }
+            let rig = Rig(world: rows, place: .allItems)
+            rig.model.display = display
+            let window = ListWindow(rig)
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil && !rig.model.viewport.visible.isEmpty }
+            rig.model.click(0, command: false, shift: false)
+            return (rig, window)
+        }
+
+        private func selected(_ rig: Rig) -> Int? {
+            guard let listing = rig.model.listing else { return nil }
+            return rig.model.selection.cursorIndex(count: listing.count, idAt: listing.id(at:))
+        }
+
+        private func isInView(_ index: Int, _ rig: Rig) -> Bool { rig.model.viewport.visible.contains(index) }
+
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func homeAndEndSelectTheFirstAndLastAndScrollThemIntoView(display: ListDisplay) async throws {
+            let (rig, window) = try await open(display)
+            defer { window.close() }
+
+            window.press(ListWindow.Key.end)
+            try await window.settle { isInView(rowCount - 1, rig) }
+            #expect(selected(rig) == rowCount - 1)
+            #expect(isInView(rowCount - 1, rig))
+
+            window.press(ListWindow.Key.home)
+            try await window.settle { isInView(0, rig) }
+            #expect(selected(rig) == 0)
+            #expect(isInView(0, rig))
+        }
+
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func pageDownAndPageUpMoveByTheRowsOnScreen(display: ListDisplay) async throws {
+            let (rig, window) = try await open(display)
+            defer { window.close() }
+            let columns = display == .list ? 1 : PartSize.galleryColumns
+            // The selection bar shows once a row is selected, which leaves the list fewer rows on screen.
+            try await window.settle()
+            let page = rig.model.viewport.pageItems(columns: columns)
+            #expect(page >= 5, "A page is several rows: \(page).")
+
+            window.press(ListWindow.Key.pageDown)
+            try await window.settle { isInView(page, rig) }
+            #expect(selected(rig) == page)
+            #expect(isInView(page, rig))
+
+            // A row more or less may be in view as the page lands, so a page back is within a line of where it began.
+            window.press(ListWindow.Key.pageUp)
+            try await window.settle { (selected(rig) ?? rowCount) < columns * 2 }
+            let back = try #require(selected(rig))
+            #expect(back < columns * 2)
+            #expect(isInView(back, rig))
+        }
+
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func shiftWithEndExtendsTheSelectionToTheLastRow(display: ListDisplay) async throws {
+            let (rig, window) = try await open(display)
+            defer { window.close() }
+
+            window.press(ListWindow.Key.end, .shift)
+            try await window.settle { isInView(rowCount - 1, rig) }
+            #expect(rig.model.selection.count == rowCount)
+        }
+
+        @Test func inTheGalleryLeftAndRightMoveByATileAndUpAndDownByALine() async throws {
+            let (rig, window) = try await open(.gallery)
+            defer { window.close() }
+            let columns = PartSize.galleryColumns
+
+            window.press(ListWindow.Key.right)
+            try await window.settle()
+            #expect(selected(rig) == 1)
+            window.press(ListWindow.Key.down)
+            try await window.settle()
+            #expect(selected(rig) == 1 + columns)
+            window.press(ListWindow.Key.left)
+            try await window.settle()
+            #expect(selected(rig) == columns)
+            window.press(ListWindow.Key.up)
+            try await window.settle()
+            #expect(selected(rig) == 0)
+        }
+
+        @Test func inAListLeftAndRightDoNothingAndDownMovesByARow() async throws {
+            let (rig, window) = try await open(.list)
+            defer { window.close() }
+
+            window.press(ListWindow.Key.right)
+            window.press(ListWindow.Key.left)
+            try await window.settle()
+            #expect(selected(rig) == 0)
+            window.press(ListWindow.Key.down)
+            try await window.settle()
+            #expect(selected(rig) == 1)
+        }
+
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func typingLettersSelectsTheRowThatStartsWithThem(display: ListDisplay) async throws {
+            let (rig, window) = try await open(display)
+            defer { window.close() }
+
+            for character in "Row 7" { window.press(String(character)) }
+            try await window.settle()
+            #expect(selected(rig) == 7, "\(String(describing: selected(rig)))")
+        }
+    }
+}

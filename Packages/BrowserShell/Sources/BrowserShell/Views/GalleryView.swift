@@ -9,6 +9,7 @@ struct GalleryView<Header: View>: View {
     let listing: any ItemListing
     @ViewBuilder let header: Header
     @FocusState private var focused: Bool
+    @State private var keyScroll: Task<Void, Never>?
     @Environment(\.appearsActive) private var appearsActive
 
     private var columns: [GridItem] {
@@ -28,6 +29,14 @@ struct GalleryView<Header: View>: View {
                             .id(line)
                     }
                 }
+                .scrollTargetLayout()
+                // The cards' own container is the list VoiceOver reads, so it carries the place's name.
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(WindowTitle.text(for: model))
+            }
+            .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { lines in
+                let width = PartSize.galleryColumns
+                model.rowsOnScreen(Set(lines.flatMap { ($0 * width)..<min(listing.count, ($0 + 1) * width) }))
             }
             .focusable()
             .focused($focused)
@@ -35,13 +44,22 @@ struct GalleryView<Header: View>: View {
             .focusEffectDisabled()
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
-                guard let moved = ListKeys.handle(press, model: model) else { return .ignored }
-                if let moved { proxy.scrollTo(moved / PartSize.galleryColumns) }
+                guard let moved = ListKeys.handle(press, model: model, grid: .gallery) else { return .ignored }
+                if let moved {
+                    keyScroll?.cancel()
+                    keyScroll = Task {
+                        await RowScroll.scroll(to: moved / PartSize.galleryColumns, proxy: proxy) {
+                            model.viewport.visible.contains(moved)
+                        }
+                    }
+                }
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
-            .takesFocusWhenFree($focused)
-            .accessibilityLabel(Words.itemList)
+            .takesFocusWhenFree($focused, cue: model.listFocusCue)
+            .restoresListSpot(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
+            .keepsPlaceAsFilterRowChanges(model: model, proxy: proxy, columns: ListGrid.gallery.columns)
+            .accessibilityElement(children: .contain)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
     }
@@ -88,8 +106,6 @@ private struct CardSlot: View {
                 Color.clear.aspectRatio(PartSize.cardRatio, contentMode: .fit)
             }
         }
-        .onAppear { model.rowAppeared(index) }
-        .onDisappear { model.rowDisappeared(index) }
     }
 }
 
@@ -131,15 +147,30 @@ struct ShellCard: View {
             }
         }
         .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
-        .contentShape(.rect)
-        .onTapGesture(count: 2) { open() }
-        .onTapGesture {
-            guard selectable, let index else { return open() }
-            let flags = NSApp.currentEvent?.modifierFlags ?? []
-            model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
-        }
+        .reportsPlace(ofRow: index ?? -1, isSelected: selected, in: model)
+        .clicks(
+            select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil,
+            released: selectable ? index.map { index in { model.releaseClick(index) } } : nil, open: open
+        )
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
+        .itemElement(
+            label: spoken, isSelected: selected, isOpen: model.navigation.openItemID == row.id,
+            select: selectAction,
+            open: { [model, row, index, selectable] in Self.open(model, row, index, selectable) })
+    }
+
+    private var selectAction: (@MainActor @Sendable () -> Void)? {
+        guard selectable, let index else { return nil }
+        return { [model] in model.select(only: index) }
+    }
+
+    /// What VoiceOver reads of the card: its name, its type, and the facts under it.
+    private var spoken: String {
+        var parts = [RowText.name(row), model.typeNames.label(row.type)]
+        if let source = RowText.source(row) { parts.append(source) }
+        if let order = model.listOrder { parts.append(ShellDates.when(RowText.date(of: row, sort: order))) }
+        return parts.joined(separator: ", ")
     }
 
     /// Shows the item's own picture on its card when it has one; the card shows the item's preview text otherwise.
@@ -152,9 +183,11 @@ struct ShellCard: View {
         if picture == nil { picture = await model.cardPictures.picture(for: row, from: model.backend) }
     }
 
-    private func open() {
+    private func open() { Self.open(model, row, index, selectable) }
+
+    private static func open(_ model: ShellModel, _ row: ItemRow, _ index: Int?, _ selectable: Bool) {
         if selectable, let index {
-            model.click(index, command: false, shift: false)
+            model.select(only: index)
             model.openRow(at: index)
         } else {
             model.open(row.id)

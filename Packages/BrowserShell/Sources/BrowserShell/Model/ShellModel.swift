@@ -27,15 +27,14 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// What one browser window shows and does.
 ///
 /// It turns the place and the open item of ``NavigationHub`` into the listings the views draw, keeps the selection by
-/// item ID, and runs the commands. It holds no row: the views read them from the listing as they appear.
+/// item ID, runs the commands, and holds the Marfa's catalog of types, views and tags, the sheets, the deletes and the
+/// notices. It holds no row: the views read them from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
     let services: BrowserServices
     let backend: any ShellBackend
-    /// The pictures on the cards on screen.
     let cardPictures = CardPictures()
-    /// The counts on the type tabs.
     let typeCounts = TypeCountModel()
     /// The count of each type among all the Marfa's items, for the New menu and the type tabs where they count every
     /// item.
@@ -61,13 +60,42 @@ public final class ShellModel {
     /// What narrows and orders the place shown.
     private(set) var narrowing = ListNarrowing()
     var display: ListDisplay {
-        didSet { defaults.set(display.rawValue, forKey: Self.displayKey(instanceID)) }
+        didSet {
+            defaults.set(display.rawValue, forKey: Self.displayKey(instanceID))
+            if display != oldValue {
+                // The other display is a new scroll view, which starts at the top. Its lines hold other rows, so the
+                // first row on screen is a different place there: a selected row in view is the place instead.
+                keepSelectedRowInView(columns: oldValue == .list ? ListGrid.list.columns : ListGrid.gallery.columns)
+                isRestoringListSpot = true
+            }
+        }
     }
     var selection = ListSelection()
+    /// Whether the filter row shows because the filter button was pressed, which a place left and entered again starts
+    /// without.
+    var filtersShown = false
     /// How the lists lay out their rows.
     private(set) var layout: ListLayout
-    @ObservationIgnored private var viewport = ListViewport()
+    @ObservationIgnored var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
+    /// The row of a selection of several that the mouse went down on, which becomes the only one selected when the mouse
+    /// comes up without a drag.
+    @ObservationIgnored private var collapsingTo: String?
+    /// The letters typed to select a row.
+    @ObservationIgnored var typedPrefix = TypedPrefix()
+    /// Where each place's list was left, so coming back to it finds the same rows.
+    @ObservationIgnored var listSpots: [Place: ListSpot] = [:]
+    /// Whether the list of the place just entered is yet to be put back where it was, which is at its top for a place not
+    /// left before.
+    @ObservationIgnored var isRestoringListSpot = false
+    /// Whether the list's place is kept as it was while the list is hidden, until the list is shown again and put back.
+    @ObservationIgnored var holdsPlace = false
+    /// Counts the moves to another place, which each put the list back where that place's list was left.
+    private(set) var placeMoves = 0
+    /// How the palette and Quick Add reach this window's keyboard, and what held it when they opened.
+    @ObservationIgnored var keyboard = KeyboardHolding()
+    /// How many times the keyboard was given back to the list as the palette or Quick Add closed.
+    var listKeyboardReturns = 0
 
     /// The item shown in place of the list, followed so the page can say when it is gone.
     private(set) var watcher: ItemWatcher?
@@ -131,11 +159,6 @@ public final class ShellModel {
     /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
     @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
 
-    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
-    func dropQuickAdd() {
-        quickAddFadesOut = false
-        quickAdd = nil
-    }
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.
@@ -263,6 +286,11 @@ public final class ShellModel {
 
     var isItemBesideList: Bool { navigation.openItemID != nil && !itemFillsPage }
 
+    /// Whether an item, or a new item's page, fills the page and leaves no room for the place.
+    var placeIsHidden: Bool {
+        newItem != nil ? newItemFillsPage : navigation.openItemID != nil && itemFillsPage
+    }
+
     // MARK: Catalog
 
     /// Reads what the Marfa offers to narrow by and go to.
@@ -299,8 +327,12 @@ public final class ShellModel {
         if place != syncedPlace {
             syncedPlace = place
             selection.clear()
-            viewport.reset()
+            filtersShown = false
             lastPrefetch = nil
+            typedPrefix.reset()
+            isRestoringListSpot = true
+            holdsPlace = false
+            placeMoves += 1
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
             infoPanelShown = false
@@ -321,6 +353,8 @@ public final class ShellModel {
         let openID = navigation.openItemID
         if titleCaretAfterAdd?.itemID != openID { titleCaretAfterAdd = nil }
         if watcher?.itemID != openID {
+            // The item's page held the keyboard, or its Close button did, so the list takes it back as the item goes.
+            if openID == nil, watcher != nil, !placeIsHidden, !overlayIsOpen { listKeyboardReturns += 1 }
             watcher = openID.map { id in
                 ItemWatcher(itemID: id, source: services.listings) { [weak self] in self?.binRow(of: id) }
             }
@@ -479,22 +513,20 @@ public final class ShellModel {
         guard narrowing != self.narrowing else { return }
         self.narrowing = narrowing
         narrowings[navigation.place] = narrowing
-        viewport.reset()
         lastPrefetch = nil
         updateListing()
     }
 
     // MARK: Rows on screen
 
-    func rowAppeared(_ index: Int) {
-        viewport.appeared(index)
+    /// The list's scroll view shows these rows, and reads ahead of them.
+    func rowsOnScreen(_ rows: Set<Int>) {
+        guard rows != viewport.visible else { return }
+        viewport.show(rows)
+        keepListSpot()
         guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
         lastPrefetch = window
         listing.prefetch(window)
-    }
-
-    func rowDisappeared(_ index: Int) {
-        viewport.disappeared(index)
     }
 
     // MARK: Selection
@@ -502,9 +534,16 @@ public final class ShellModel {
     /// The ID of the row at `index` of the list shown.
     func id(at index: Int) -> String? { listing?.id(at: index) }
 
-    func click(_ index: Int, command: Bool, shift: Bool) {
+    /// The mouse goes down on the row at `index`.
+    ///
+    /// A plain press on a row that is one of several selected keeps the selection, so the selection can be dragged; the
+    /// press selects only that row if the mouse comes up with no drag (``releaseClick(_:)``).
+    func click(_ index: Int, command: Bool, shift: Bool, waitsForDrag: Bool = true) {
         guard let listing, let id = listing.id(at: index) else { return }
-        if shift {
+        collapsingTo = nil
+        if waitsForDrag, !command, !shift, selection.contains(id), selection.count > 1 {
+            collapsingTo = id
+        } else if shift {
             selection.extend(to: index, count: listing.count, idAt: listing.id(at:))
         } else if command {
             selection.toggle(id, at: index)
@@ -513,15 +552,19 @@ public final class ShellModel {
         }
     }
 
+    /// Selects only the row at `index`, as an action that opens or selects it does, with no drag to wait for.
+    func select(only index: Int) { click(index, command: false, shift: false, waitsForDrag: false) }
+
+    /// The mouse comes up on the row at `index` with no drag since it went down.
+    func releaseClick(_ index: Int) {
+        defer { collapsingTo = nil }
+        guard let listing, let id = listing.id(at: index), collapsingTo == id else { return }
+        selection.select(only: id, at: index)
+    }
+
     func selectAll() {
         guard let listing else { return }
         selection.selectAll(count: listing.count, idAt: listing.id(at:))
-    }
-
-    @discardableResult
-    func moveSelection(by delta: Int, extending: Bool) -> Int? {
-        guard let listing else { return nil }
-        return selection.move(by: delta, extending: extending, count: listing.count, idAt: listing.id(at:))
     }
 
     /// The items an action applies to: the selection, or the open item when nothing is selected.
@@ -565,7 +608,9 @@ public final class ShellModel {
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case .fullPane, .besideList:
+            keepOpenedRow(id)
             navigation.show(item: id)
+            holdsPlace = placeIsHidden
             sync()
         }
     }

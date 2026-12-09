@@ -131,10 +131,14 @@ public struct TypeTabs: View {
                     IconButton(.filter, .filter, isOn: filterIsOn, action: onFilter)
                 }
             }
-            // The row takes the keyboard as a whole, so the arrows work after a click as well as after Tab.
+            // The row takes the keyboard as a whole, so the arrows work after a click as well as after Tab. Its tabs and
+            // Filter stay separate elements for VoiceOver.
+            .accessibilityElement(children: .contain)
             .focusable()
             .focused($hasFocus)
             .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                // Control and Option with an arrow are VoiceOver's keys, which move it on, so they are not the row's.
+                guard press.modifiers.isDisjoint(with: [.control, .option, .command]) else { return .ignored }
                 let delta = press.key == .rightArrow ? 1 : -1
                 if let next = TypeTabs.neighbour(of: selection.wrappedValue, in: shown.map(\.id), by: delta) {
                     selection.wrappedValue = next

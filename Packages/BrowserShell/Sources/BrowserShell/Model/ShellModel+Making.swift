@@ -29,6 +29,7 @@ extension ShellModel {
     /// Quick Add already showing stays as it is, with what was typed. The palette closes at once, so only one shows.
     func showQuickAdd(type: String? = nil) {
         guard quickAdd == nil else { return }
+        noteKeyboardBeforeOverlay()
         if palette.isShown { palette.hide(fading: false) }
         quickAddFadesOut = true
         let backend = backend
@@ -56,6 +57,12 @@ extension ShellModel {
     /// Quick Add goes: with a fade on Esc, and at once after Add, as the person moves on.
     func closeQuickAdd(fading: Bool) {
         quickAddFadesOut = fading
+        quickAdd = nil
+    }
+
+    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
+    func dropQuickAdd() {
+        quickAddFadesOut = false
         quickAdd = nil
     }
 

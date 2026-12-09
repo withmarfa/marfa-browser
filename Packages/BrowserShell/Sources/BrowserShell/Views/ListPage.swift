@@ -7,15 +7,18 @@ import UniformTypeIdentifiers
 /// The page of a place that is a list: its title or tabs, its filters, the rows or cards, and the selection bar.
 struct ListPage: View {
     let model: ShellModel
-    @State private var filtersShown = false
     /// Whether the spinner showed while the list was read, so the list fades in; a quick read swaps with no fade.
     @State private var spinnerShown = false
+    /// Whether the list is scrolled away from its top, where the filter button is out of sight.
+    @State private var isScrolledAway = false
+    /// How tall the selection bar is with the room under it, which the list keeps clear at its foot while the bar shows.
+    @State private var selectionBarHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if let listing = model.listing {
-                ListContent(model: model, listing: listing, filtersShown: $filtersShown)
+                ListContent(model: model, listing: listing, filtersShown: Bindable(model).filtersShown)
             } else {
                 PageContainer {
                     unreadHeader
@@ -27,22 +30,37 @@ struct ListPage: View {
         .transition(.opacity)
         .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: model.listing == nil)
         .onChange(of: model.listing == nil) { if !$1 { spinnerShown = false } }
-        // The filter row moves the rows under it, whether the filter button or a filter being set shows it.
-        .motion(value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
-        // An inset, not a bar: the selection bar floats, so the rows around it keep no scroll edge effect.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if showsSelectionBar {
-                    ListSelectionBar(model: model)
-                        .padding(.bottom, Spacing.step16)
-                        .frame(maxWidth: .infinity)
-                        .transition(.motion(from: .bottom))
-                }
+        .onScrollGeometryChange(for: Bool.self) {
+            $0.contentOffset.y + $0.contentInsets.top > 1
+        } action: {
+            isScrolledAway = $1
+        }
+        // The filter row moves the rows under it, whether the filter button or a filter being set shows it. It moves them
+        // at once when the list is scrolled away, where only an accessibility action reaches the button: the lazy list
+        // draws nothing when a jump to the top comes with a change of its height that is animated.
+        .animation(
+            isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
+            value: ListHeader.showsFilters(model: model, filtersShown: model.filtersShown)
+        )
+        // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
+        // far up as the bar reaches, so the last rows can scroll clear of it.
+        .contentMargins(.bottom, showsSelectionBar ? selectionBarHeight : 0, for: .scrollContent)
+        .overlay(alignment: .bottom) {
+            if showsSelectionBar {
+                ListSelectionBar(model: model)
+                    .padding(.bottom, Spacing.step16)
+                    .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        selectionBarHeight = $0
+                    }
+                    .transition(.motion(from: .bottom))
             }
         }
-        // The selection bar moves the page's inset, so the rows move with it.
+        .onChange(of: showsSelectionBar ? selectionBarHeight : 0, initial: true) { model.selectionBarCovers($1) }
+        // The selection bar moves the list's foot, so the rows move with it.
         .motion(value: showsSelectionBar)
-        .onChange(of: model.place) { filtersShown = false }
     }
 
     private var showsSelectionBar: Bool { !model.selection.isEmpty && model.listing != nil }
@@ -91,7 +109,8 @@ private struct ListContent: View {
 
     @ViewBuilder private var header: some View {
         ListHeader(model: model, listing: listing, filtersShown: $filtersShown)
-        if !model.isItemBesideList {
+        // The collections' cards read their pictures, so they are made only while the page is shown.
+        if !model.isItemBesideList, !model.placeIsHidden {
             if case .collection(let id) = model.place {
                 CollectionContents(model: model).id(id)
             } else if model.listsCollections, model.display == .list, listing.count > 0 {
@@ -432,7 +451,6 @@ enum FilterValues {
     }
 }
 
-/// The filter editor behind a list's +: all or any of up to ten conditions, applied as they change.
 extension FilterDraft {
     /// Whether a changed value is typed into a field, not picked from a menu, so it waits for a pause before it applies.
     @MainActor
@@ -444,6 +462,7 @@ extension FilterDraft {
     }
 }
 
+/// The filter editor behind a list's +: all or any of up to ten conditions, applied as they change.
 private struct ListFilterEditor: View {
     let model: ShellModel
     @State private var draft: FilterDraft
