@@ -100,7 +100,8 @@ struct NewItemPage: View {
         return ItemBar(
             new: Text(verbatim: Words.newType(page.typeName)), panelIsShown: panelShown,
             onPanel: { panelShown.toggle() }, cancel: Text(DesignWords.cancel), add: Text(DesignWords.add),
-            canAdd: page.canAdd, canCancel: page.canCancel, addHelp: page.addReason.map { Text(verbatim: $0) },
+            canAdd: page.canAdd, canCancel: page.canCancel, cancelsOnEscape: !page.isInField,
+            addHelp: page.addReason.map { Text(verbatim: $0) },
             onCancel: { shell.cancelNewItem() }, onAdd: { Task { await shell.addNewItem() } },
             onUnavailable: { page.showFirstMissing() },
             lead: { TypeIcon(look.icon, family: look.family) })
@@ -125,7 +126,8 @@ struct NewItemPage: View {
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     ForEach(page.requiredFields) { field in
                         RequiredFieldRow(Text(verbatim: field.label)) {
-                            NewFieldControl(field: field, page: page, placeholder: Text(DesignWords.required))
+                            NewFieldControl(
+                                field: field, page: page, placeholder: Text(DesignWords.required))
                         }
                     }
                 }
@@ -247,14 +249,18 @@ private struct NewItemProperties: View {
             ForEach(shown) { field in
                 if editing == field.name {
                     PanelPropertyRow(Text(verbatim: field.label)) {
-                        NewFieldControl(field: field, page: page, placeholder: Text(verbatim: field.label))
-                            .onSubmit { editing = nil }
+                        NewFieldControl(
+                            field: field, page: page, placeholder: Text(verbatim: field.label),
+                            takesFocus: true, onDone: { editing = nil })
                     }
                 } else {
                     PanelPropertyRow(Text(verbatim: field.label)) {
-                        PanelPropertyValue(value(of: field)) {
+                        PanelPropertyValue(
+                            value(of: field), name: field.label,
+                            isEmpty: page.properties[field.name].flatMap(NewItemModel.words) == nil
+                        ) {
                             editing = field.name
-                            page.ask(.field(field.name))
+                            if field.kind.isTyped { page.ask(.field(field.name)) }
                         }
                     }
                 }
@@ -271,73 +277,39 @@ private struct NewItemProperties: View {
         guard let words = page.properties[field.name].flatMap(NewItemModel.words) else {
             return Text(verbatim: Words.noValue).foregroundStyle(DesignColor.textSecondary)
         }
+        if case .choice = field.kind, case .text(let choice)? = page.properties[field.name] {
+            return Text(verbatim: ItemProperties.choiceWords(choice, of: field.name))
+        }
         return Text(verbatim: words)
     }
 }
 
-/// The control for a field's kind: a text field for words, a number or an address, a pop-up for a choice, the Mac's
-/// date field for a date, and a switch for yes or no.
+/// The control for a field's kind, which is the one the saved item's panel draws: Escape puts the field back and leaves
+/// the page as it is, and a status or a priority reads in words.
 private struct NewFieldControl: View {
     let field: NewItemField
     let page: NewItemModel
     let placeholder: Text
+    /// Whether the control takes the keyboard as it appears.
+    var takesFocus = false
+    /// Return in a field, and Escape: the field is done.
+    var onDone: (@MainActor () -> Void)?
+    /// What the field held when it began, which Escape puts back.
+    @State private var started: PropertyEntry??
 
     var body: some View {
-        switch field.kind {
-        case .text:
-            BoxedTextField(placeholder, text: text, isMultiline: true)
-                .takesKeyboard(once: page.keyboardRequest(for: .field(field.name)))
-        case .number, .url, .email:
-            BoxedTextField(placeholder, text: text)
-                .takesKeyboard(once: page.keyboardRequest(for: .field(field.name)))
-        case .choice(let choices):
-            PopUp(Text(verbatim: field.label), selection: text) {
-                Text(DesignWords.choose).tag("")
-                ForEach(choices) { choice in
-                    Text(verbatim: choice.value).tag(choice.value)
-                }
-            }
-        case .date, .dateTime:
-            if let entry = page.properties[field.name], entry.hasTime != nil {
-                DatePicker(
-                    selection: date(entry),
-                    displayedComponents: entry.hasTime == true ? [.date, .hourAndMinute] : .date
-                ) { Text(verbatim: field.label) }
-                .datePickerStyle(.field)
-                .labelsHidden()
-            } else {
-                Button(DesignWords.choose.string) {
-                    page.set(field.name, to: field.kind.entry(for: nil))
-                }
-            }
-        case .boolean:
-            Toggle(isOn: flag) { Text(verbatim: field.label) }
-                .labelsHidden()
-                .toggleStyle(.switch)
-        }
-    }
-
-    private var text: Binding<String> {
-        Binding(
-            get: { if case .text(let text)? = page.properties[field.name] { text } else { "" } },
-            set: { page.set(field.name, to: .text($0)) })
-    }
-
-    private func date(_ entry: PropertyEntry) -> Binding<Date> {
-        Binding(
-            get: {
-                switch page.properties[field.name] {
-                case .date(let date)?, .day(let date)?: date
-                default: .now
-                }
-            },
-            set: { page.set(field.name, to: entry.hasTime == true ? .date($0) : .day($0)) })
-    }
-
-    private var flag: Binding<Bool> {
-        Binding(
-            get: { if case .flag(let flag)? = page.properties[field.name] { flag } else { false } },
-            set: { page.set(field.name, to: .flag($0)) })
+        PropertyInput(
+            label: field.label, kind: field.kind, entry: page.properties[field.name], placeholder: placeholder,
+            choiceWords: { ItemProperties.choiceWords($0, of: field.name) },
+            popUpWidth: takesFocus ? .full : .fitting, takesFocus: takesFocus,
+            keyboardRequest: page.keyboardRequest(for: .field(field.name)),
+            set: { page.set(field.name, to: $0) }, submit: onDone, chose: onDone,
+            began: { started = .some(page.properties[field.name]) },
+            holdsKeyboard: { page.field(field.name, holdsKeyboard: $0) },
+            cancel: {
+                if let started { page.set(field.name, to: started) }
+                onDone?()
+            })
     }
 }
 

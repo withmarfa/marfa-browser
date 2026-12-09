@@ -328,8 +328,10 @@ public struct EmptyMarfa: View {
 /// A choice that leads on, as a row of a ``SurfaceGroup``: its icon when it has one, its name, a line under it and a
 /// chevron.
 ///
-/// The row is a button with the hover fill under the pointer and while it has the keyboard. Tab reaches it, and Return
-/// or Space chooses it. Arrows between the rows of a list are the list's, through `focused(_:equals:)` on each row.
+/// The row is a button with the hover fill under the pointer. It is focusable, so Tab and a list's `focused(_:equals:)`
+/// reach it with Full Keyboard Access off as well as on, and the system's focus ring, inset to stay inside the group's
+/// edge, shows which row has the keyboard. A focused plain-style button does not take Return or Space from the system,
+/// so the row chooses on both. Arrows between the rows of a list are the list's.
 public struct ChoiceRow: View {
     private let title: Text
     private let detail: Text?
@@ -337,7 +339,6 @@ public struct ChoiceRow: View {
     private let minHeight: CGFloat
     private let action: @MainActor () -> Void
     @State private var isHovered = false
-    @FocusState private var isFocused: Bool
 
     /// Creates the row.
     ///
@@ -380,13 +381,12 @@ public struct ChoiceRow: View {
             .padding(.leading, symbol == nil ? Spacing.textEdge : Spacing.statusInset)
             .padding(.trailing, Spacing.textEdge)
             .scaledFrame(minHeight: minHeight)
-            .background(isHovered || isFocused ? DesignColor.hover : .clear)
+            .background(isHovered ? DesignColor.hover : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contentShape(.focusEffect, RoundedRectangle(cornerRadius: Radius.row).inset(by: Spacing.step4))
         .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
         .onKeyPress(keys: [.return, .space]) { _ in
             action()
             return .handled

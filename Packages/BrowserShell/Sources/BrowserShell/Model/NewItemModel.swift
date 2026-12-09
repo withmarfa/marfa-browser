@@ -56,6 +56,21 @@ final class NewItemModel: Identifiable {
             changed()
         }
     }
+    /// The fields of the type that have the keyboard, by name.
+    ///
+    /// A field that loses it after another took it has no say over the other's.
+    private var fieldsInHand: Set<String> = []
+    /// Whether a field of the type has the keyboard, so Escape is the field's and not Cancel's.
+    var isInField: Bool { !fieldsInHand.isEmpty }
+
+    /// Records that a field of the type took the keyboard or gave it up.
+    func field(_ name: String, holdsKeyboard: Bool) {
+        if holdsKeyboard {
+            fieldsInHand.insert(name)
+        } else {
+            fieldsInHand.remove(name)
+        }
+    }
     private var heldTitle: String
     private var heldText: String
     private(set) var tier: Tier

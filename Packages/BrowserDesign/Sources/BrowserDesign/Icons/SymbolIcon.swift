@@ -11,6 +11,7 @@ public struct SymbolIcon: View {
     private let symbol: Symbol
     private let size: CGFloat
     private let box: CGFloat
+    private let label: Text?
 
     /// Creates an icon.
     ///
@@ -18,17 +19,20 @@ public struct SymbolIcon: View {
     ///   - symbol: The symbol.
     ///   - size: The design's icon size.
     ///   - box: The side of the square the icon sits in, when it is larger than the icon.
-    public init(_ symbol: Symbol, size: CGFloat = PartSize.icon, box: CGFloat? = nil) {
+    ///   - label: What the icon says on its own, where no words beside it do. Without it, VoiceOver skips the icon.
+    public init(_ symbol: Symbol, size: CGFloat = PartSize.icon, box: CGFloat? = nil, label: Text? = nil) {
         self.symbol = symbol
         self.size = size
         self.box = box ?? size
+        self.label = label
     }
 
     public var body: some View {
         Image(symbol: symbol)
             .font(.system(size: TextScale.points(SymbolIcon.fontSize(forIconSize: size), textSize: textSize)))
             .scaledFrame(width: box, height: box)
-            .accessibilityHidden(true)
+            .accessibilityHidden(label == nil)
+            .accessibilityLabel(label ?? Text(verbatim: ""))
     }
 
     static func fontSize(forIconSize size: CGFloat) -> CGFloat {

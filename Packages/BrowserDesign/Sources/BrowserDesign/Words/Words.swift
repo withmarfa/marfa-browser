@@ -48,6 +48,7 @@ public enum Words: String, CaseIterable, Sendable {
     case preview = "button.preview"
     case redeliver = "button.redeliver"
     case remove = "button.remove"
+    case removeFilter = "button.removeFilter"
     case rename = "button.rename"
     case replace = "button.replace"
     case restore = "button.restore"
@@ -162,12 +163,14 @@ public enum Words: String, CaseIterable, Sendable {
 
     case bin = "place.bin"
     case collections = "place.collections"
+    case favourite = "place.favourite"
     case favourites = "place.favourites"
     case feed = "place.feed"
     case home = "place.home"
     case items = "place.items"
     case library = "place.library"
     case needsYou = "place.needsYou"
+    case place = "place.place"
     case views = "place.views"
     case yourMarfa = "place.yourMarfa"
 
@@ -488,6 +491,11 @@ extension Words {
             "message.willOverwrite", defaultValue: "\(connector) will overwrite changes made here.", bundle: bundle)
     }
 
+    /// "Add Description", the name of an empty property's button, where `property` is the property's name.
+    public static func addProperty(_ property: String) -> LocalizedStringResource {
+        LocalizedStringResource("button.addProperty", defaultValue: "Add \(property)", bundle: bundle)
+    }
+
     /// "1 of 3", the page in a PDF's bottom bar.
     public static func page(_ page: Int, of count: Int) -> LocalizedStringResource {
         LocalizedStringResource("bar.pageOf", defaultValue: "\(page) of \(count)", bundle: bundle)
@@ -516,7 +524,8 @@ extension Words {
 
     /// The catalog keys of the words above.
     static let formattedKeys: Set<String> = [
-        "button.addFilesCount", "message.itemsSelected", "message.selectedCount", "message.changesWaiting",
+        "button.addFilesCount", "button.addProperty", "message.itemsSelected", "message.selectedCount",
+        "message.changesWaiting",
         "message.updated", "message.edited", "message.saved", "message.recorded", "message.movesToBin",
         "message.goWithIt",
         "message.restoreFor", "message.restoreForOne", "message.changesNotTaken", "message.changesNotAccepted",

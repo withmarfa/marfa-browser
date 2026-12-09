@@ -306,6 +306,7 @@ struct QuickAddKeyTests {
 
     @Test func tabMovesThroughTheTypesAndOptionTabSwitchesLibraryAndFeed() async throws {
         let rig = try await QuickRig(recent: ["app.plant"])
+        rig.model.tabMovesFocus = { false }
         #expect(rig.model.typeOffers.map(\.id) == ["core.note", "app.plant", "core.task", "core.collection"])
         rig.model.press(.tab)
         #expect(rig.model.type == "app.plant")
@@ -315,6 +316,47 @@ struct QuickAddKeyTests {
         #expect(rig.model.tier == .library)
         rig.model.press(.optionTab)
         #expect(rig.model.tier == .feed)
+    }
+
+    @Test func withFullKeyboardAccessTabMovesThroughTheControlsAndKeepsTheTypeAndTheKeyboardInQuickAdd() async throws {
+        let rig = try await QuickRig(withAddText: true)
+        rig.model.tabMovesFocus = { true }
+        rig.type("Tiles")
+        #expect(rig.model.stops == [.line, .type, .tier, .addText, .add, .addAndOpen])
+        var visited: [QuickAddModel.Stop] = []
+        for _ in 0..<6 {
+            #expect(rig.model.press(.tab))
+            visited.append(rig.model.stop)
+        }
+        #expect(visited == [.type, .tier, .addText, .add, .addAndOpen, .line])
+        #expect(rig.model.type == "core.note")
+    }
+
+    @Test func withFullKeyboardAccessShiftTabFromEveryControlGoesToThePreviousOneAndWraps() async throws {
+        let rig = try await QuickRig(withAddText: true)
+        rig.model.tabMovesFocus = { true }
+        rig.type("Tiles")
+        let stops = rig.model.stops
+        for (index, stop) in stops.enumerated() {
+            rig.model.place(stop: stop)
+            #expect(rig.model.press(.shiftTab))
+            #expect(rig.model.stop == stops[(index + stops.count - 1) % stops.count])
+        }
+        #expect(rig.model.type == "core.note")
+    }
+
+    @Test func withFullKeyboardAccessAddIsOutOfTheOrderWhileItIsDimmed() async throws {
+        let rig = try await QuickRig()
+        rig.model.tabMovesFocus = { true }
+        #expect(rig.model.stops == [.line, .type, .tier])
+        rig.model.place(stop: .add)
+        #expect(rig.model.stop == .line)
+        rig.type("Tiles")
+        rig.model.place(stop: .add)
+        #expect(rig.model.stop == .add)
+        rig.model.title = ""
+        rig.model.place(stop: .add)
+        #expect(rig.model.stop == .line)
     }
 }
 

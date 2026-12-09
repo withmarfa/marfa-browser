@@ -25,6 +25,13 @@ public enum QuickAddFocus: Hashable, Sendable {
     case end
     /// A chosen chip: the field after the chips takes the keys, and no caret shows.
     case chips
+    /// The type pill, which takes the keyboard where Tab moves focus.
+    case type
+    /// The pop-up that says where the item lands.
+    case tier
+    case addText
+    case add
+    case addAndOpen
 }
 
 /// Quick Add: a small window over the app that makes an item from one line.
@@ -260,6 +267,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             foot
         }
         .textStyle(.body)
+        .modifier(QuickAddStopKeys(onKey: { key in onKey(key, true) }))
         .scaledFrame(maxWidth: PartSize.quickAdd)
         .floatingSurface(in: RoundedRectangle(cornerRadius: Radius.command, style: .continuous), shadow: .command)
         .disabled(isBusy)
@@ -289,6 +297,8 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .focused(focus, equals: .type)
+        .menuName(typeLabel)
     }
 
     // MARK: The line
@@ -297,8 +307,14 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
         FlowLayout(spacing: Spacing.step6) {
             titleField
             ForEach(Array(chips.enumerated()), id: \.element.id) { index, chip in
-                chipView(chip, isChosen: chosenChip == index)
-                    .onTapGesture { onChooseChip(index) }
+                Button {
+                    onChooseChip(index)
+                } label: {
+                    chipView(chip, isChosen: chosenChip == index)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityAddTraits(chosenChip == index ? .isSelected : [])
             }
             endField
         }
@@ -482,6 +498,9 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .help(words.tierHelp)
+            .focused(focus, equals: .tier)
+            .menuName(words.tier)
+            .accessibilityHint(words.tierHelp)
             Spacer(minLength: Spacing.step8)
             if let addText = words.addText {
                 Button {
@@ -490,7 +509,7 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                     footWords(addText, keys: "⇧↩", secondary: true)
                 }
                 .buttonStyle(.plain)
-                .focusable(false)
+                .focused(focus, equals: .addText)
             }
             HStack(spacing: Spacing.tight) {
                 Button {
@@ -498,23 +517,31 @@ public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
                 } label: {
                     footWords(words.add, keys: "↩", secondary: false)
                 }
+                .focused(focus, equals: .add)
+                .accessibilityHint(whyNotAdding)
                 Button {
                     _ = onKey(.commandReturn, true)
                 } label: {
                     footWords(words.addAndOpen, keys: "⌘↩", secondary: false)
                 }
+                .focused(focus, equals: .addAndOpen)
+                .accessibilityHint(whyNotAdding)
             }
             .buttonStyle(.plain)
-            .focusable(false)
+            .disabled(!canAdd)
             .padding(Spacing.tight)
             .surface(DesignColor.raised, in: Capsule(), shadow: .bar)
             .opacity(canAdd ? 1 : ControlFade.iconButton)
-            .allowsHitTesting(canAdd)
             .help(addHelp ?? Text(verbatim: ""))
         }
         .padding(.leading, Spacing.step12)
         .padding(.trailing, Spacing.step6)
         .scaledFrame(height: PartSize.bottomBar)
+    }
+
+    /// Why Add is dimmed, which VoiceOver says with the dimmed button.
+    private var whyNotAdding: Text {
+        canAdd ? Text(verbatim: "") : (addHelp ?? Text(verbatim: ""))
     }
 
     private func footWords(_ words: Text, keys: String, secondary: Bool) -> some View {
@@ -553,6 +580,7 @@ private struct QuickAddKeys: ViewModifier {
         content.onKeyPress(
             keys: [
                 .leftArrow, .rightArrow, .delete, QuickAddKey.deleteKey, .upArrow, .downArrow, .return, .escape, .tab,
+                QuickAddKey.backTabKey,
             ],
             phases: .down
         ) { press in
@@ -560,6 +588,19 @@ private struct QuickAddKeys: ViewModifier {
                 // The title wraps, so the field would take any other Return as a line break in the title.
                 return press.key == .return ? .handled : .ignored
             }
+            return onKey(key) ? .handled : .ignored
+        }
+    }
+}
+
+/// Sends Tab, Shift-Tab and Esc to Quick Add from whichever of its controls has the keyboard, so Tab moves from a button
+/// on to the next control, either way, and never leaves Quick Add for the window behind it.
+private struct QuickAddStopKeys: ViewModifier {
+    let onKey: @MainActor (QuickAddKey) -> Bool
+
+    func body(content: Content) -> some View {
+        content.onKeyPress(keys: [.tab, QuickAddKey.backTabKey, .escape], phases: .down) { press in
+            guard let key = QuickAddKey(press.key, modifiers: press.modifiers) else { return .ignored }
             return onKey(key) ? .handled : .ignored
         }
     }
@@ -584,7 +625,7 @@ extension QuickAddKey {
         case (.return, .command): self = .commandReturn
         case (.escape, []): self = .escape
         case (.tab, []): self = .tab
-        case (.tab, .shift): self = .shiftTab
+        case (.tab, .shift), (Self.backTabKey, .shift): self = .shiftTab
         case (.tab, .option): self = .optionTab
         default: return nil
         }
@@ -592,6 +633,9 @@ extension QuickAddKey {
 
     /// The Delete key as `KeyPress` gives it on the Mac: U+007F, where `KeyEquivalent.delete` is U+0008.
     static let deleteKey = KeyEquivalent("\u{7F}")
+
+    /// Shift-Tab as `KeyPress` gives it on the Mac: the back-tab character, U+0019, with Shift, never `KeyEquivalent.tab`.
+    static let backTabKey = KeyEquivalent("\u{19}")
 }
 
 /// Lays its views out on one line, left to right, and leaves out whole every view that does not fit.
@@ -700,7 +744,8 @@ struct QuickAddGallery: View {
             title: title, titleSelection: $selection, chips: chips, chosenChip: chosen, token: token,
             endText: end ?? $end, focus: $focus, keyboard: .title, rows: rows, matches: matching ? matches : [],
             chosenMatch: 0,
-            failure: nil, canAdd: canAdd, addHelp: nil, isBusy: false, onChooseChip: { _ in },
+            failure: nil, canAdd: canAdd, addHelp: canAdd ? nil : Text(verbatim: "Type a title first"),
+            isBusy: false, onChooseChip: { _ in },
             onChooseMatch: { _ in }, onKey: { _, _ in true })
     }
 }

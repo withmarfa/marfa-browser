@@ -200,8 +200,9 @@ public struct FilterToken: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .help(Text(Words.remove))
-            .accessibilityLabel(Text(Words.remove))
+            .help(Text(Words.removeFilter))
+            .accessibilityLabel(Text(Words.removeFilter))
+            .accessibilityValue(words)
         }
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)

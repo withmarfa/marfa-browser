@@ -108,8 +108,7 @@ public struct BarPlaceMenu<Place: Hashable>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel(label)
-        .accessibilityValue(currentName)
+        .menuName(label, value: currentName)
     }
 }
 
