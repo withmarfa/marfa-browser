@@ -20,6 +20,23 @@ struct ItemDetailTests {
         ItemProperties.facts(for: lineage, properties: properties, now: now, calendar: calendar, locale: locale)
     }
 
+    // MARK: Conflicted copy
+
+    @Test func theDetailModelKeepsTheMarkOfACopyAcrossReadsAndShowsNoneForAnOrdinaryItem() async {
+        let backend = FakeBackend()
+        let original = RelatedItem(id: "orig", title: "Plan", type: "core.note")
+        backend.details["copy"] = ItemDetail(conflictedCopyOf: .here(original))
+        backend.details["plain"] = ItemDetail(tags: ["later"])
+        let model = ItemDetailModel()
+        await model.load("copy", properties: [], from: backend)
+        #expect(model.detail(for: "copy")?.conflictedCopyOf == .here(original))
+        await model.reload(from: backend)
+        #expect(model.detail(for: "copy")?.conflictedCopyOf == .here(original))
+        await model.load("plain", properties: [], from: backend)
+        #expect(model.detail(for: "plain")?.conflictedCopyOf == nil)
+        #expect(model.detail(for: "copy") == nil)
+    }
+
     // MARK: Properties
 
     @Test func aTaskReadsItsOwnFieldsInTheOrderTheTypeLists() {

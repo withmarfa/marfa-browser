@@ -12,6 +12,8 @@ final class ScriptedReads: CopyReads {
     var links: [String: BodyLinks] = [:]
     var linksFail = false
     var thumbnails: [String: Thumbnail] = [:]
+    /// The original the package names for each conflicted copy it knows.
+    var originals: [String: String] = [:]
     var rows: [String: [TableRowPage]] = [:]
     private(set) var rowsAsked: [String?] = []
 
@@ -21,6 +23,8 @@ final class ScriptedReads: CopyReads {
     }
 
     func thumbnail(of id: String) async throws -> Thumbnail? { thumbnails[id] }
+
+    func originalOfConflictedCopy(id: String) async throws -> String? { originals[id] }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
         rowsAsked.append(cursor)
@@ -57,6 +61,39 @@ struct ItemDetailTests {
         #expect(detail.shownTags == ["later"])
         #expect(detail.properties.keys == ["status"])
         #expect(detail.headings == ["One", "Two"])
+    }
+
+    @Test func aConflictedCopyNamesItsOriginalWhereItIsHere() async throws {
+        let rig = try Rig(items: [
+            ShellFixtures.item("orig", title: "Plan"),
+            ShellFixtures.item("copy", title: "Plan", tags: ["conflicted-copy"]),
+        ])
+        rig.reads.originals["copy"] = "orig"
+        let detail = try #require(await rig.backend.detail(of: "copy", properties: []))
+        #expect(detail.conflictedCopyOf == .here(RelatedItem(id: "orig", title: "Plan", type: "core.note")))
+    }
+
+    @Test func aConflictedCopyWhoseOriginalIsInTheBinSaysSo() async throws {
+        let rig = try Rig(items: [
+            ShellFixtures.item("orig", title: "Plan", state: .trashed),
+            ShellFixtures.item("copy", title: "Plan", tags: ["conflicted-copy"]),
+        ])
+        rig.reads.originals["copy"] = "orig"
+        #expect(try await rig.backend.detail(of: "copy", properties: [])?.conflictedCopyOf == .inBin)
+    }
+
+    @Test func aConflictedCopyWhoseOriginalIsNotOnThisMacSaysSo() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("copy", title: "Plan", tags: ["conflicted-copy"])])
+        rig.reads.originals["copy"] = "gone"
+        #expect(try await rig.backend.detail(of: "copy", properties: [])?.conflictedCopyOf == .notOnThisMac)
+        rig.reads.originals["copy"] = nil
+        #expect(try await rig.backend.detail(of: "copy", properties: [])?.conflictedCopyOf == .notOnThisMac)
+    }
+
+    @Test func anOrdinaryItemIsNoCopyEvenWhereTheReadWouldNameAnOriginal() async throws {
+        let rig = try Rig(items: [ShellFixtures.item("a", title: "Plan", tags: ["later"])])
+        rig.reads.originals["a"] = "orig"
+        #expect(try await rig.backend.detail(of: "a", properties: [])?.conflictedCopyOf == nil)
     }
 
     @Test func anItemTheCopyDoesNotHoldHasNoDetail() async throws {

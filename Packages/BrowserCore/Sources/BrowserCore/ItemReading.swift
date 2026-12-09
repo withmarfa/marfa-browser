@@ -60,6 +60,16 @@ public struct LinkGroup: Hashable, Sendable, Identifiable {
     }
 }
 
+/// Where the original of a conflicted copy stands, as this Mac's copy holds it.
+public enum ConflictedCopyOriginal: Hashable, Sendable {
+    /// The original is here and not in the Bin, so the page can open it.
+    case here(RelatedItem)
+    /// The original is in the Bin.
+    case inBin
+    /// The copy holds no such item, or the link to it has not reached this Mac.
+    case notOnThisMac
+}
+
 /// What the panel and the page read about one item beyond its row: its tags, the properties the page asked for, what it
 /// links to and is linked from, and the headings of its text.
 public struct ItemDetail: Hashable, Sendable {
@@ -75,12 +85,15 @@ public struct ItemDetail: Hashable, Sendable {
     public var headings: [String]
     /// The version of the item these were read at, which a change to one of its properties is written at.
     public var version: Int64
+    /// Where the original stands when the item is a conflicted copy, and `nil` for any other item.
+    public var conflictedCopyOf: ConflictedCopyOriginal?
 
     public init(
         tags: [String] = [], properties: JSONObject = [:], links: [LinkGroup] = [], headings: [String] = [],
-        version: Int64 = 0
+        version: Int64 = 0, conflictedCopyOf: ConflictedCopyOriginal? = nil
     ) {
         self.version = version
+        self.conflictedCopyOf = conflictedCopyOf
         self.tags = tags
         self.properties = properties
         self.links = links

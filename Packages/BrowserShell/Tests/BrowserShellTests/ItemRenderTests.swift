@@ -127,6 +127,15 @@ import enum Marfa.ItemState
         Case(name: "N2-not-here", type: "core.note", notHere: true),
         Case(name: "item-gone", type: "core.note", gone: true),
         Case(name: "bin-note", type: "core.note", inBin: true),
+        Case(
+            name: "conflicted-copy", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
+        Case(
+            name: "conflicted-copy-original-in-bin", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .inBin)),
+        Case(
+            name: "conflicted-copy-original-gone", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .notOnThisMac)),
         Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
 

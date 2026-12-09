@@ -169,6 +169,7 @@ struct ItemPageView: View {
             let itemID = watcher.itemID
             VStack(spacing: 0) {
                 if case .inBin = status { binNote }
+                if let original = detail.detail(for: row.id)?.conflictedCopyOf { conflictedCopyNote(original) }
                 ItemFileHost(
                     itemID: row.id, kind: ItemPageKind.of(type: row.type, in: context.types), row: row,
                     holdsFile: ItemPageKind.holdsFile(type: row.type, in: context.types),
