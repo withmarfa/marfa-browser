@@ -41,6 +41,7 @@ public struct ItemWindowView: View {
     @State private var watcher: ItemWatcher
     @State private var typesRead = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
 
     /// - Parameters:
     ///   - setAside: The open Marfa's property changes set aside, which the main window lists, so a change this
@@ -98,6 +99,11 @@ public struct ItemWindowView: View {
             typesRead = true
         }
         .onAppear { shell.windowItem?.close = { dismiss() } }
+        .onChange(of: shell.pendingWindow) { _, value in
+            guard let value else { return }
+            shell.pendingWindow = nil
+            openWindow(value: value)
+        }
         .focusedSceneValue(\.shell, shell)
         .sheet(item: shell.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: shell, target: $0) }
         .deleteDialogs(model: shell)

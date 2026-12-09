@@ -51,7 +51,7 @@ extension ShellModel {
 
     /// The actions for the open item `id`, whatever the list has selected.
     ///
-    /// An item's own window has neither a way to open the item in a window nor to open another item.
+    /// An item's own window has no way to open its own item in a window.
     func itemActions(for id: String) -> ItemPageActions {
         // An item only the Bin lists stays in this window, which knows the Bin's row of an item the copy does not hold.
         let openInWindow: (@MainActor @Sendable () -> Void)? =
@@ -77,7 +77,6 @@ extension ShellModel {
         )
         if windowItem != nil {
             actions.openInWindow = nil
-            actions.openItem = nil
         }
         return actions
     }

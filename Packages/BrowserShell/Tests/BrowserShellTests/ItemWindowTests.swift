@@ -256,11 +256,66 @@ struct ItemWindowTests {
         #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 1))
     }
 
-    @Test func theWindowsPageHasNoWayToOpenItselfOrAnotherItemInAWindow() {
+    @Test func theWindowsPageCannotOpenItsOwnItemInAWindowButCanOpenAnother() {
         let (rig, _) = window()
         let actions = rig.model.itemActions(for: "a")
         #expect(actions.openInWindow == nil)
-        #expect(actions.openItem == nil)
+        #expect(actions.openItem != nil)
+    }
+
+    // MARK: Opening a related item
+
+    @Test func aRelatedItemOpensInAWindowOfItsOwnWhereTheSettingSaysSo() throws {
+        let (rig, calls) = window([.make("a"), .make("b")])
+        rig.preferences.itemOpening = .ownWindow
+        let open = try #require(rig.model.itemActions(for: "a").openItem)
+        open("b")
+        #expect(rig.model.pendingWindow == ItemWindowValue(instanceID: rig.backend.instanceID, itemID: "b"))
+        #expect(rig.hub.openRequest == nil)
+        #expect(calls.forwarded == 0)
+    }
+
+    @Test(arguments: [ItemOpening.besideList, .fullPane])
+    func aRelatedItemOpensInABrowserWindowWhereTheSettingSaysSo(setting: ItemOpening) throws {
+        let (rig, calls) = window([.make("a"), .make("b")])
+        rig.preferences.itemOpening = setting
+        let open = try #require(rig.model.itemActions(for: "a").openItem)
+        open("b")
+        #expect(rig.hub.openRequest == .init(itemID: "b", opening: setting))
+        #expect(calls.forwarded == 1)
+        #expect(rig.model.pendingWindow == nil)
+        #expect(rig.hub.openItemID == nil, "The window never moves the browsers' navigation itself.")
+
+        let browser = browser(of: rig)
+        browser.sync()
+        #expect(rig.hub.openItemID == "b")
+        #expect(browser.isItemBesideList == (setting == .besideList))
+    }
+
+    @Test func theWindowsOwnItemOpensNowhere() throws {
+        let (rig, calls) = window()
+        let open = try #require(rig.model.itemActions(for: "a").openItem)
+        for setting in [ItemOpening.ownWindow, .besideList, .fullPane] {
+            rig.preferences.itemOpening = setting
+            open("a")
+        }
+        #expect(rig.model.pendingWindow == nil)
+        #expect(rig.hub.openRequest == nil)
+        #expect(calls.forwarded == 0)
+    }
+
+    @Test(arguments: [
+        (ItemOpening.besideList, ItemOpening.besideList), (.fullPane, .fullPane), (.ownWindow, .fullPane),
+    ])
+    func theOpenControlOfANoticeOpensTheItemAsANewItemOpens(setting: ItemOpening, shown: ItemOpening) {
+        let (rig, calls) = window([.make("a"), .make("b")])
+        rig.preferences.itemOpening = setting
+        rig.model.showNotice("Added.", opens: "b")
+        rig.model.openFromNotice("b")
+        #expect(rig.model.notice == nil)
+        #expect(rig.hub.openRequest == .init(itemID: "b", opening: shown))
+        #expect(calls.forwarded == 1)
+        #expect(rig.model.pendingWindow == nil)
     }
 
     // MARK: Handing over

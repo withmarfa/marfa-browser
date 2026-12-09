@@ -52,4 +52,21 @@ extension ShellModel {
         windowItem.bringBrowserForward()
         return true
     }
+
+    /// Opens the item `id` from an item's own window, as `opening` or the person's setting says.
+    ///
+    /// In its own window it opens a window of its own. Beside the list or in the full pane, a browser window of this
+    /// Marfa shows it and comes forward: this window never moves the navigation the browser windows share. The window's
+    /// own item opens nowhere.
+    func openFromItemWindow(_ id: String, as opening: ItemOpening?, in windowItem: WindowItem) {
+        guard id != windowItem.id else { return }
+        switch opening ?? services.preferences.itemOpening {
+        case .ownWindow:
+            recentlyOpened.record(id)
+            pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
+        case let shown:
+            navigation.open(id, as: shown)
+            windowItem.bringBrowserForward()
+        }
+    }
 }

@@ -610,6 +610,10 @@ public final class ShellModel {
             elsewhere.open(id, opening)
             return
         }
+        if let windowItem {
+            openFromItemWindow(id, as: opening, in: windowItem)
+            return
+        }
         let opening = opening ?? services.preferences.itemOpening
         let inThisWindow = opening != .ownWindow || !canOpenInWindow(id)
         if inThisWindow {
