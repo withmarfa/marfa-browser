@@ -39,7 +39,8 @@ struct PaletteGroupingTests {
         let grouped = PaletteResults.group(hits, by: ["book", "club"])
         #expect(grouped.titles.map(\.id) == ["d", "b", "e", "a"])
         #expect(grouped.text.map(\.id) == ["c", "f"])
-        #expect(PaletteResults.group([hit("x", title: "Café Nata"), hit("y", title: "CAFE")], by: ["café"]).titles.map(\.id) == ["y", "x"])
+        let accented = PaletteResults.group([hit("x", title: "Café Nata"), hit("y", title: "CAFE")], by: ["café"])
+        #expect(accented.titles.map(\.id) == ["y", "x"])
     }
 
     @Test func aTitleHoldsTheWordsWhateverTheirCaseAndAccentsAndOrder() {

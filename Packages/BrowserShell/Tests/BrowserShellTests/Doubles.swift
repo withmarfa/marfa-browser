@@ -163,6 +163,8 @@ final class FakeBackend: ShellBackend {
     private(set) var addedTo: [String?] = []
     /// Files, by name, that fail to add.
     var failingFiles: Set<String> = []
+    /// What a file in ``failingFiles`` fails with.
+    var failingFileError: any Error = FakeFailure()
     var joinRefusal: String?
     /// Whether the Marfa holds each file's bytes, by name; a file not named is not held.
     var fileCopies: [String: FileCopies] = [:]
@@ -380,7 +382,7 @@ final class FakeBackend: ShellBackend {
             holdNextAddFile = nil
             for await _ in gate { break }
         }
-        if failingFiles.contains(file.lastPathComponent) { throw FakeFailure() }
+        if failingFiles.contains(file.lastPathComponent) { throw failingFileError }
         added.append(file)
         addedTo.append(collection)
         return AddedFile(id: "file-\(added.count)", collectionRefusal: joinRefusal)

@@ -35,6 +35,31 @@ import Testing
         }
         try await drawChangeType(folder: folder, name: name, colorScheme: colorScheme)
         try await drawAddTag(folder: folder, name: name, colorScheme: colorScheme)
+        try await drawAddFilesResult(folder: folder, name: name, colorScheme: colorScheme)
+    }
+
+    /// Add Files after a try in which a text file, a folder and an unreadable file were not added, and one was.
+    private func drawAddFilesResult(folder: URL, name: String, colorScheme: ColorScheme) async throws {
+        let backend = FakeBackend()
+        let directory = FileManager.default.temporaryDirectory.appending(path: "Ferry timetables")
+        backend.failingFiles = ["notes.txt", "Ferry timetables", "locked.heic"]
+        backend.failingFileError = AddFailure()
+        backend.fileCopies = ["locked.heic": .unreadable]
+        let model = AddFilesModel(
+            files: [
+                URL(filePath: "/tmp/notes.txt"), directory, URL(filePath: "/tmp/locked.heic"),
+                URL(filePath: "/tmp/miradouro.heic"),
+            ], destination: .init(id: "c", name: "Lisbon, May 2027"), maker: backend, afterTry: { _ in })
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        model.start()
+        for _ in 0..<200 where model.check != .done { try await Task.sleep(for: .milliseconds(10)) }
+        await model.add()
+        try await render(
+            AddFilesSheet(model: model, names: TypeNames(), onCancel: {}).clipShape(.rect(cornerRadius: Radius.float))
+                .shadow(color: .black.opacity(0.18), radius: 24, y: 8),
+            page: "N13-Add-Files-Not-Added", folder: folder, name: name, colorScheme: colorScheme,
+            size: NSSize(width: PartSize.addFilesDialog + 48, height: 420))
     }
 
     /// Add Tag for three items, one of which carries a tag, with a few letters typed.
@@ -69,9 +94,9 @@ import Testing
     }
 
     private func render(
-        _ content: some View, page: String, folder: URL, name: String, colorScheme: ColorScheme
+        _ content: some View, page: String, folder: URL, name: String, colorScheme: ColorScheme,
+        size: NSSize = NSSize(width: PartSize.dialog + 48, height: 280)
     ) async throws {
-        let size = NSSize(width: PartSize.dialog + 48, height: 280)
         let view =
             content
             .frame(width: size.width, height: size.height)
@@ -101,6 +126,10 @@ import Testing
         try await render(
             SheetRenderView(model: model), page: page, folder: folder, name: name, colorScheme: colorScheme)
     }
+}
+
+private struct AddFailure: LocalizedError {
+    var errorDescription: String? { "Marfa can’t be reached." }
 }
 
 private struct SheetRenderView: View {

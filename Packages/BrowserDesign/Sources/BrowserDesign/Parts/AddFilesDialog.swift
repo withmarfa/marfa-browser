@@ -172,6 +172,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         }
         .foregroundStyle(face.isSkipped ? DesignColor.textSecondary : DesignColor.text)
         .padding(.horizontal, Spacing.textEdge)
+        .padding(.vertical, face.problem == nil ? 0 : Spacing.step6)
         .scaledFrame(minHeight: RowHeight.list)
     }
 }

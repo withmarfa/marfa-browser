@@ -152,15 +152,18 @@ struct AnywherePanelTests {
         #expect(rig.rig.model.actions(for: item).joined().contains(.moveToBin))
     }
 
-    @Test func aProblemIsToldInTheBrowser() async throws {
+    @Test func aProblemShowsInThePanelWithTheWordsTyped() async throws {
         let rig = PanelRig()
         rig.rig.backend.makeError = NewItemProblem.needs(label: "Species")
         rig.panel.showSearch()
         rig.shell.palette.type("Nothing like it")
         try await reach { rig.shell.palette.foundNothing }
         rig.shell.runChosenPaletteEntry()
-        try await reach { rig.rig.hub.problemRequest != nil }
-        #expect(rig.forward.count == 1)
+        try await reach { rig.shell.palette.shownProblem != nil }
+        #expect(rig.shell.palette.isShown)
+        #expect(rig.shell.palette.text == "Nothing like it")
+        #expect(rig.shell.palette.shownProblem == "Couldn’t make the item: Species is required")
+        #expect(rig.forward.count == 0)
     }
 
     @Test func returnWithNothingFoundMakesTheItemAndOpensItInTheBrowser() async throws {

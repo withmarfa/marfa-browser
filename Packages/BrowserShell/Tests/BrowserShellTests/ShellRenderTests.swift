@@ -236,6 +236,25 @@ import enum Marfa.Tier
         }
     }
 
+    /// The palette opened again with the words typed and why the item could not be made.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsThePaletteWithAProblem(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
+        await rig.model.loadCatalog()
+        rig.model.sync()
+        if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
+        rig.model.palette.reopen(
+            typing: "azulejo workshop booking", problem: Words.itemNotMade("Marfa can’t be reached."))
+        await waitUntil { rig.model.palette.foundWords == "azulejo workshop booking" }
+        try write(
+            PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).palette(model: rig.model),
+            to: folder.appending(path: "M05-Palette-Problem-\(name).png"), in: colorScheme)
+    }
+
     /// A list with a notice and a selection bar floating over it, as the window stacks them, with Reduce Transparency
     /// and Increase Contrast forced on, in the glass style.
     @Test(arguments: [ColorScheme.light, .dark])
