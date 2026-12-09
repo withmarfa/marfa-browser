@@ -27,7 +27,9 @@ let package = Package(
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
                 .enableUpcomingFeature("InferIsolatedConformances"),
                 .enableUpcomingFeature("MemberImportVisibility"),
-            ]
+            ],
+            // `VideoPlayer` subclasses AppKit's `AVPlayerView`; importing AVKit links only its SwiftUI overlay.
+            linkerSettings: [.linkedFramework("AVKit")]
         ),
         .testTarget(
             name: "BrowserShellTests",
