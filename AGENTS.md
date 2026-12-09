@@ -394,7 +394,7 @@ scrolled, set `ITEM_EDITOR_RENDER_DIR` and run the `FormattingBarRenderTests` an
 `Packages/ItemEditor` the same way. To draw every pane of the settings window, set `APP_SETTINGS_RENDER_DIR` and run
 the `SettingsRenderTests` of `Packages/AppSettings`; the system's sidebar list is not drawn off screen. To draw the browser
 window's pages (Home, the lists, the gallery, the Bin and the empty states) with made-up items, in light and dark, set
-`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way. Set
+`BROWSER_SHELL_RENDER_DIR` and run the `ShellRenderTests` of `Packages/BrowserShell` the same way (`BROWSER_SHELL_ITEM_RENDER_DIR` and `ItemRenderTests` for an item's page). Set
 `BROWSER_TEXT_SIZE` (in points, 11 to 24) with either to draw at another interface text size. The pages are drawn
 with the Standard bar; the window's own buttons and the Native bar are the system's, so they are not drawn.
 `WindowButtonsTests` (`BrowserDesign`) and `NativeToolbarOrderTests` (`BrowserShell`) check where they sit in a real

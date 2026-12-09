@@ -2,9 +2,12 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import Observation
 import Testing
 
 @testable import BrowserShell
+
+private final class Changed: @unchecked Sendable { var value = false }
 
 @MainActor
 struct ItemDetailTests {
@@ -35,6 +38,28 @@ struct ItemDetailTests {
         await model.load("plain", properties: [], from: backend)
         #expect(model.detail(for: "plain")?.conflictedCopyOf == nil)
         #expect(model.detail(for: "copy") == nil)
+    }
+
+    @Test func aViewThatAskedBeforeTheFirstReadSeesTheAnswerArrive() async {
+        let backend = FakeBackend()
+        backend.details["copy"] = ItemDetail(conflictedCopyOf: .inBin)
+        let model = ItemDetailModel()
+        let changed = Changed()
+        withObservationTracking {
+            _ = model.detail(for: "copy")
+        } onChange: {
+            changed.value = true
+        }
+        await model.load("copy", properties: [], from: backend)
+        #expect(changed.value)
+    }
+
+    @Test func aPageThatCannotOpenItemsSaysWhereTheOriginalOpensFrom() {
+        let here = ConflictedCopyOriginal.here(RelatedItem(id: "orig", title: "Plan", type: "core.note"))
+        #expect(ItemPageView.conflictedCopyDetail(here, canOpen: true) == nil)
+        #expect(ItemPageView.conflictedCopyDetail(here, canOpen: false) == "Open it from the main window.")
+        #expect(ItemPageView.conflictedCopyDetail(.inBin, canOpen: false) == "The original is in the Bin.")
+        #expect(ItemPageView.conflictedCopyDetail(.notOnThisMac, canOpen: true) == "The original isn’t on this Mac.")
     }
 
     // MARK: Properties

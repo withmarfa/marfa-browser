@@ -1717,6 +1717,17 @@
         }
       }
     },
+    "Open it from the main window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open it from the main window."
+          }
+        }
+      }
+    },
     "Open Original" : {
       "extractionState" : "manual",
       "localizations" : {

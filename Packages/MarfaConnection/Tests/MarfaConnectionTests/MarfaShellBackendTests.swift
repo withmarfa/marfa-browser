@@ -196,6 +196,7 @@ struct Rig {
         backend = MarfaShellBackend(
             instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), data: data,
             server: server, reads: reads)
+        reads.copy = fake.copy
         keeper.whenSending { [server] in server.keeperSent() }
     }
 }
