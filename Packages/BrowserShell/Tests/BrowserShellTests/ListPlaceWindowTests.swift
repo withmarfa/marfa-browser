@@ -107,9 +107,13 @@ extension RealWindowTests {
             rig.model.page.selectedRowPlace.map { $0.place.frame.minY - $0.place.area.minY }
         }
 
-        @Test func openingTheFirstRowBesideTheListKeepsItInViewUnderTheHeader() async throws {
+        /// The default window, text at its largest, and a window too narrow for the page beside the list.
+        @Test(arguments: zip([1440.0, 1440, 700], [13.0, 24, 13]))
+        func openingTheFirstRowBesideTheListKeepsItInViewUnderTheHeader(width: CGFloat, textSize: CGFloat)
+            async throws
+        {
             let rig = makeRig(opening: .besideList)
-            let window = ListWindow(rig)
+            let window = ListWindow(rig, size: NSSize(width: width, height: 900), textSize: textSize)
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
@@ -126,8 +130,10 @@ extension RealWindowTests {
             #expect(abs((window.scrollOffset ?? 0) - top) < 1, "The list stays at its top.")
         }
 
-        @Test func aRowOpenedBesideTheListStaysWhereItWasOnScreen() async throws {
+        @Test(arguments: [ListDisplay.list, .gallery])
+        func aRowOpenedBesideTheListStaysWhereItWasOnScreen(display: ListDisplay) async throws {
             let rig = makeRig(opening: .besideList)
+            rig.model.page.display = display
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -162,7 +168,8 @@ extension RealWindowTests {
             try await window.settle { rig.model.page.selection.isEmpty }
             try await window.settle()
             #expect(rig.model.page.selection.isEmpty)
-            #expect(abs((window.scrollOffset ?? 0) - before) < 1, "\(String(describing: window.scrollOffset)) \(before)")
+            let after = window.scrollOffset ?? 0
+            #expect(abs(after - before) < 1, "\(after) \(before)")
 
             window.press(ListWindow.Key.up)
             try await window.settle { rig.model.page.selection.ids == ["r\(rowCount - 2)"] }

@@ -142,8 +142,8 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
 
 /// One item as the panel shows it: its file, or nothing with its name for an item with no file.
 private final class PreviewItem: NSObject, QLPreviewItem {
-    let previewItemURL: URL!
-    let previewItemTitle: String!
+    let previewItemURL: URL?
+    let previewItemTitle: String?
 
     init(_ preview: QuickLook.Preview) {
         previewItemURL = preview.url

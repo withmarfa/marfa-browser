@@ -52,4 +52,23 @@ struct QuickLookTests {
         #expect(!rig.model.quickLook.isShown)
         #expect(rig.model.page.selection.ids == ["b"])
     }
+
+    @Test func aListOfOneAndARowGoneWhilePreviewedKeepThePreview() async throws {
+        let rig = Rig(world: [ItemRow.make("a")])
+        rig.backend.fileURLs = ["a": file("a")]
+        rig.model.sync()
+        rig.model.page.select(only: 0)
+        let quickLook = rig.model.quickLook
+        await rig.model.quickLook("a")
+
+        #expect(quickLook.press(.move(.by(1), extending: false)))
+        #expect(quickLook.press(.move(.by(-1), extending: false)))
+        #expect(quickLook.preview?.itemID == "a", "The one row stays the one shown.")
+
+        let listing = try #require(rig.source.made.last)
+        listing.rows.removeAll { $0.id == "a" }
+        #expect(quickLook.press(.move(.by(1), extending: false)))
+        #expect(quickLook.preview?.itemID == "a", "A row moved to the Bin elsewhere leaves the preview as it is.")
+        #expect(quickLook.isShown)
+    }
 }

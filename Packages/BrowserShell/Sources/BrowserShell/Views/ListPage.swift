@@ -49,7 +49,7 @@ struct ListPage: View {
         )
         // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
         // far up as the bar reaches, so the last rows can scroll clear of it.
-        .contentMargins(.bottom, showsSelectionBar || barRoomKeptAt != nil ? selectionBarHeight : 0, for: .scrollContent)
+        .contentMargins(.bottom, keepsBarRoom ? selectionBarHeight : 0, for: .scrollContent)
         // Taking the bar's room from a list at its end would pull the rows down, so the room stays until the list is
         // scrolled up by at least that much.
         .onScrollGeometryChange(for: ListFoot.self) {
@@ -82,6 +82,9 @@ struct ListPage: View {
     }
 
     private var showsSelectionBar: Bool { !model.page.selection.isEmpty && model.page.listing != nil }
+
+    /// Whether the list keeps room at its foot for the selection bar: while it shows, and at the list's end after it went.
+    private var keepsBarRoom: Bool { showsSelectionBar || barRoomKeptAt != nil }
 
     /// What tops a place whose list is not made yet, which is a view whose query is still being read: the views' tabs,
     /// where they will be.
