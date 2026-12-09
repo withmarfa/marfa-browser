@@ -94,8 +94,10 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
   conflict.
 - A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
-  `SaveSettlement`. Queued text counts as kept. An answer that comes after the editor of the item closed reaches no
-  editor: a refusal then is left in the working copy's queue, and the app does not yet show it
+  `SaveSettlement`. Queued text counts as kept. A save keeps its write's answer in the queue
+  (`CopyKeeping.writeKeepingAnswer`) until it or its settlement has told the editor, or the editor closes; then the
+  driver clears it once accepted, merged or conflicted. An answer that comes after the editor of the item closed
+  reaches no editor: a refusal then is left in the working copy's queue, and the app does not yet show it
   (withmarfa/marfa-browser#14).
 - The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
   not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
@@ -299,8 +301,10 @@ These protect a person's text. Every change is held to them.
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
   reports, and never write a second path to the server. Every write the app queues goes through `CopyKeeping` in
-  `MarfaConnection`, which the package's `CopyDriver` answers; a trash, a purge and a view's create or delete are the
-  copy's own calls to the server, not queued writes, so they fail offline.
+  `MarfaConnection`, which the package's `CopyDriver` answers. The driver clears a write from the queue once the Marfa
+  accepts, merges or conflicts it, so code that reads a write's answer from the queue makes it with
+  `writeKeepingAnswer` and ends with `stopKeepingAnswers`; refused, blocked and dead writes stay. A trash, a purge
+  and a view's create or delete are the copy's own calls to the server, not queued writes, so they fail offline.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 

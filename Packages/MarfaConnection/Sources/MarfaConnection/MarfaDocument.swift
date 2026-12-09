@@ -10,6 +10,9 @@ import Synchronization
 /// again after the editor that saved it closed. A save records its write before it reads the queue. An answer the
 /// settlements see before the save has told the editor it is queued is kept for the save, which reports it itself; an
 /// answer seen after is the settlements' to report.
+///
+/// Whoever removes a write's entry stops keeping its answer in the queue. While no settlements are heard, nothing
+/// waits for a queued save's answer, so the ledger keeps no entry for it.
 final class SettlementLedger: Sendable {
     struct Entry: Sendable {
         var edit: DocumentEdit
@@ -27,25 +30,55 @@ final class SettlementLedger: Sendable {
         case told
         /// The settlements saw this answer first.
         case answered(QueuedWrite)
+        /// No settlements are heard, so no one waits for the answer, and the entry is gone.
+        case closed
     }
 
-    private let entries = Mutex<[String: Entry]>([:])
+    private struct State {
+        var entries: [String: Entry] = [:]
+        var listening = 0
+    }
+
+    private let state = Mutex(State())
 
     func record(write: String, edit: DocumentEdit, readAt: Int64) {
-        entries.withLock { $0[write] = Entry(edit: edit, readAt: readAt) }
+        state.withLock { $0.entries[write] = Entry(edit: edit, readAt: readAt) }
     }
 
-    /// Marks the save of `write` as told to the editor as queued, unless its answer was already seen.
+    /// Marks the save of `write` as told to the editor as queued, unless its answer was already seen or no settlements
+    /// are heard.
     func tellQueued(_ write: String) -> Told {
-        entries.withLock { entries in
-            guard var entry = entries[write] else { return .told }
+        state.withLock { state in
+            guard var entry = state.entries[write] else { return .told }
             if let seen = entry.seen {
-                entries[write] = nil
+                state.entries[write] = nil
                 return .answered(seen)
             }
+            guard state.listening > 0 else {
+                state.entries[write] = nil
+                return .closed
+            }
             entry.told = true
-            entries[write] = entry
+            state.entries[write] = entry
             return .told
+        }
+    }
+
+    /// Notes that a settlements stream is heard.
+    func listen() {
+        state.withLock { $0.listening += 1 }
+    }
+
+    /// Notes that a settlements stream ended, and answers the writes of the saves told as queued once none is heard.
+    ///
+    /// Those saves leave the ledger. A save not told yet removes its own entry.
+    func stopListening() -> [String] {
+        state.withLock { state in
+            state.listening -= 1
+            guard state.listening == 0 else { return [] }
+            let told = state.entries.filter(\.value.told).keys.sorted()
+            for write in told { state.entries[write] = nil }
+            return told
         }
     }
 
@@ -53,25 +86,25 @@ final class SettlementLedger: Sendable {
     /// report, or `nil` after keeping the answer for the save, which has not told the editor yet.
     @discardableResult
     func noteAnswered(_ write: QueuedWrite) -> Entry? {
-        entries.withLock { entries in
-            guard var entry = entries[write.id] else { return nil }
+        state.withLock { state in
+            guard var entry = state.entries[write.id] else { return nil }
             if entry.told {
-                entries[write.id] = nil
+                state.entries[write.id] = nil
                 return entry
             }
             entry.seen = write
-            entries[write.id] = entry
+            state.entries[write.id] = entry
             return nil
         }
     }
 
     /// Removes the entry for `write`, and answers it when it was still there.
     func claim(_ write: String) -> Entry? {
-        entries.withLock { $0.removeValue(forKey: write) }
+        state.withLock { $0.entries.removeValue(forKey: write) }
     }
 
     var waiting: [String: Entry] {
-        entries.withLock { $0 }
+        state.withLock { $0.entries }
     }
 }
 
@@ -154,7 +187,8 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         do {
             let fields = try await copy.catalog.itemType(item.type)
             let change = Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version)
-            return .queued(try await keeper.write { [id] copy in try await copy.items.updateAsRead(id, change) })
+            return .queued(
+                try await keeper.writeKeepingAnswer { [id] copy in try await copy.items.updateAsRead(id, change) })
         } catch let error as MarfaError {
             if case .keyChanging = error { throw error }
             return .answered(Self.refusedAtQueue(error, edit: edit))
@@ -187,14 +221,21 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
 
     public func settlements() -> AsyncStream<SaveSettlement> {
         let (stream, continuation) = AsyncStream<SaveSettlement>.makeStream()
-        let (copy, id, ledger) = (copy, id, ledger)
+        let (copy, keeper, id, ledger) = (copy, keeper, id, ledger)
         let updates = copy.updates()
+        ledger.listen()
         let task = Task {
             for await update in updates {
                 guard Self.touchesQueue(update) else { continue }
-                for settlement in await Self.answered(copy: copy, item: id, ledger: ledger) {
+                for settlement in await Self.answered(copy: copy, keeper: keeper, item: id, ledger: ledger) {
                     continuation.yield(settlement)
                 }
+            }
+            // The editor has gone, so the driver may clear its saves' answers. A refusal stays in the queue.
+            let unheard = ledger.stopListening()
+            if !unheard.isEmpty {
+                // A task of its own, so the editor's cancellation does not stop the clearing.
+                await Task { await keeper.stopKeepingAnswers(for: unheard) }.value
             }
             continuation.finish()
         }
@@ -307,13 +348,14 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
         guard let queued = queue.first(where: { $0.id == write }) else {
             _ = ledger.claim(write)
+            await keeper.stopKeepingAnswers(for: [write])
             return .refused(UnsentEdit(edit: edit, reason: SaveWords.noAnswer))
         }
         guard let outcome = Self.outcome(of: queued, edit: edit, item: id, readAt: readAt) else {
             return await told(write, edit: edit, readAt: readAt)
         }
         _ = ledger.claim(write)
-        await forget([queued])
+        await keeper.stopKeepingAnswers(for: [write])
         return outcome
     }
 
@@ -322,22 +364,12 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         switch ledger.tellQueued(write) {
         case .told:
             return .queued
+        case .closed:
+            await keeper.stopKeepingAnswers(for: [write])
+            return .queued
         case .answered(let answered):
-            await forget([answered])
+            await keeper.stopKeepingAnswers(for: [write])
             return Self.outcome(of: answered, edit: edit, item: id, readAt: readAt) ?? .queued
-        }
-    }
-
-    private func forget(_ writes: [QueuedWrite]) async {
-        let finished = writes.filter { $0.verdict.map(Self.isFinished) ?? false }.map(\.id)
-        guard !finished.isEmpty else { return }
-        _ = try? await copy.queue.forgetAnswered(ids: finished)
-    }
-
-    static func isFinished(_ verdict: Verdict) -> Bool {
-        switch verdict {
-        case .accepted, .merged, .conflicted: true
-        case .refused, .blocked, .dead: false
         }
     }
 
@@ -405,15 +437,18 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// The saves in `ledger` the queue has answered since they were told as queued, each with its edit.
     ///
     /// An answer to a save not yet told as queued is kept for that save. A save told as queued whose write left the
-    /// queue without an answer is reported as not saved.
-    static func answered(copy: WorkingCopy, item: String, ledger: SettlementLedger) async -> [SaveSettlement] {
+    /// queue without an answer is reported as not saved. Each save reported here is kept by the keeper no longer.
+    static func answered(
+        copy: WorkingCopy, keeper: any CopyKeeping, item: String, ledger: SettlementLedger
+    ) async -> [SaveSettlement] {
         let waiting = ledger.waiting
         guard !waiting.isEmpty, let queue = try? await copy.queue.all() else { return [] }
         var settlements: [SaveSettlement] = []
-        var answered: [QueuedWrite] = []
+        var settled: [String] = []
         for (id, entry) in waiting.sorted(by: { $0.key < $1.key }) {
             guard let write = queue.first(where: { $0.id == id }) else {
                 if entry.told, let claimed = ledger.claim(id) {
+                    settled.append(id)
                     settlements.append(
                         SaveSettlement(
                             edit: claimed.edit,
@@ -421,14 +456,13 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
                 }
                 continue
             }
-            guard write.verdict != nil, let claimed = ledger.noteAnswered(write),
-                let outcome = outcome(of: write, edit: claimed.edit, item: item, readAt: claimed.readAt)
+            guard let outcome = outcome(of: write, edit: entry.edit, item: item, readAt: entry.readAt),
+                let claimed = ledger.noteAnswered(write)
             else { continue }
-            answered.append(write)
+            settled.append(id)
             settlements.append(SaveSettlement(edit: claimed.edit, outcome: outcome))
         }
-        let finished = answered.filter { $0.verdict.map(isFinished) ?? false }.map(\.id)
-        if !finished.isEmpty { _ = try? await copy.queue.forgetAnswered(ids: finished) }
+        if !settled.isEmpty { await keeper.stopKeepingAnswers(for: settled) }
         return settlements
     }
 }

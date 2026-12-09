@@ -413,8 +413,8 @@ struct OpeningOfflineTests {
         await connection.settled()
 
         #expect(offered.all.count == 1)
-        let queue = try await fake.copy.queue.all()
-        #expect(queue.map(\.verdict) == [.accepted])
+        #expect(fake.writes.map(\.verdict) == [.accepted])
+        #expect(try await fake.copy.queue.all().isEmpty, "the driver clears an accepted write")
         await connection.close()
     }
 
