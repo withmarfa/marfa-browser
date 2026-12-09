@@ -701,9 +701,24 @@ public final class ShellModel {
 
     /// Applies an action to items and says what became of it.
     func apply(_ action: ItemAction, to ids: [String]) async {
+        var ids = ids
+        if action != .restore, action != .moveToBin {
+            let binned = ids.filter(isKnownInBin)
+            if !binned.isEmpty {
+                showProblem(Words.inBinCantChange(count: binned.count))
+                ids.removeAll(where: binned.contains)
+            }
+        }
         guard !ids.isEmpty else { return }
         if action == .moveToBin, !(await savedBeforeBinning(ids)) { return }
         report(await backend.apply(action, to: ids), of: action, on: ids)
+    }
+
+    /// Whether this window knows the item is in the Bin: it is the open item and its page says so, or the Bin's list
+    /// shows it.
+    private func isKnownInBin(_ id: String) -> Bool {
+        if let shown = windowItem?.watcher ?? watcher, shown.itemID == id, case .inBin = shown.status { return true }
+        return binRow(of: id) != nil
     }
 
     /// Saves the text of an item's own window before its item goes to the Bin, which refuses a save after that, and
@@ -755,6 +770,8 @@ public final class ShellModel {
     func undo(_ step: UndoStep) async {
         dismissNotice()
         let result = await backend.apply(step.action, to: step.ids)
+        let failed = Set(result.failures.map(\.id))
+        selection.remove(step.ids.filter { !failed.contains($0) })
         if let first = result.failures.first {
             showProblem(Words.failure(first.reason, count: result.failures.count, of: step.ids.count))
         }

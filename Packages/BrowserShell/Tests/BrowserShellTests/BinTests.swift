@@ -215,6 +215,51 @@ struct BinTests {
         #expect(rig.backend.applied.last?.1 == ["far"])
     }
 
+    @Test func anItemInTheBinIsOfferedOnlyRestoreAndDeleteWhateverTheMenuAsks() {
+        let binned = far("b")
+        let kept = ItemRow.make("k", tier: .library)
+        for command in [BrowserCommand.moveToFeed, .keepInLibrary, .archive, .unarchive, .addTag, .changeType] {
+            #expect(!ShellModel.allows(command, for: binned), "\(command.id) is offered for an item in the Bin.")
+        }
+        #expect(ShellModel.allows(.restore, for: binned))
+        #expect(ShellModel.allows(.moveToFeed, for: kept))
+        #expect(!ShellModel.allows(.restore, for: kept))
+    }
+
+    @Test func aChangeAskedOfAnItemInTheBinSaysSoAndSendsNothing() async throws {
+        let (rig, _) = try onBin([far("far"), far("other")])
+        rig.model.open("far")
+
+        await rig.model.apply(.setTier(.feed), to: ["far"])
+
+        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.model.notice?.text == Words.inBinCantChange(count: 1))
+        #expect(Words.inBinCantChange(count: 1).contains("in the Bin"))
+    }
+
+    @Test func restoringFromTheBinTakesTheRestoredItemsOutOfTheSelection() async throws {
+        let (rig, _) = try onBin([far("x"), far("y"), far("z")])
+        rig.model.click(0, command: false, shift: false)
+        rig.model.click(1, command: true, shift: false)
+        rig.model.click(2, command: true, shift: false)
+        #expect(rig.model.selection.count == 3)
+
+        await rig.model.apply(.restore, to: ["x", "y"])
+        #expect(rig.model.selection.ids == ["z"])
+
+        // So does Undo of a move to the Bin, which restores through the notice.
+        rig.model.click(0, command: false, shift: false)
+        await rig.model.undo(UndoStep(title: "Undo", action: .restore, ids: ["x"]))
+        #expect(rig.model.selection.isEmpty)
+        rig.model.click(2, command: false, shift: false)
+
+        // The page's own Restore on the open item, which is selected as well.
+        rig.model.open("z")
+        rig.model.itemActions(for: "z").restore()
+        try await reach { rig.backend.applied.last?.1 == ["z"] }
+        try await reach { rig.model.selection.isEmpty }
+    }
+
     @Test func anItemInTheBinOpensInTheWindowThatKnowsItsRowWhateverTheSetting() throws {
         let row = far("far")
         let (rig, _) = try onBin([row])

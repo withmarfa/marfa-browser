@@ -23,6 +23,13 @@ extension ShellModel {
     func isEnabled(_ command: BrowserCommand, inWindowOf item: WindowItem) -> Bool {
         if Self.handedToBrowser.contains(command) { return true }
         guard let row = item.watcher.row else { return command == .closeItem }
+        return Self.allows(command, for: row)
+    }
+
+    /// Whether `command` applies to the item `row` in the state it is in, wherever the item is shown.
+    ///
+    /// An item in the Bin can only be restored or deleted for good: the rest are not offered for it.
+    static func allows(_ command: BrowserCommand, for row: ItemRow) -> Bool {
         let inBin = row.state == .trashed
         switch command {
         case .copyLink, .toggleInfo, .closeItem: return true

@@ -89,7 +89,9 @@ struct BinnedTextTests {
     }
 
     /// A window, never shown, holding the page of the binned item `x` whose text is `body`.
-    private func page(_ body: String, editorsMade: (() -> Void)? = nil) -> (NSHostingView<ItemPageView>, FakeBackend) {
+    private func page(
+        _ body: String, editorsMade: (() -> Void)? = nil
+    ) -> (NSHostingView<ItemPageView>, FakeBackend) {
         let backend = FakeBackend()
         backend.details["x"] = ItemDetail(properties: ["body": .string(body)])
         let source = FakeSource()
@@ -147,7 +149,8 @@ struct BinnedTextTests {
     }
 
     @Test func aTextOfThreeHundredKilobytesShowsAtOnceInATextViewThatSelectsAndCopiesItExactly() async throws {
-        let body = Self.awkward + String(repeating: "A line of a long note, with words to wrap onto more.\n", count: 6_000)
+        let body =
+            Self.awkward + String(repeating: "A line of a long note, with words to wrap onto more.\n", count: 6_000)
         #expect(body.utf8.count > 300_000)
         let (host, _) = page(body)
 

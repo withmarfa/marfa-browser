@@ -1651,6 +1651,28 @@
         }
       }
     },
+    "This item is in the Bin. Restore it to change it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin. Restore it to change it."
+          }
+        }
+      }
+    },
+    "These items are in the Bin. Restore them to change them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These items are in the Bin. Restore them to change them."
+          }
+        }
+      }
+    },
     "Nothing was moved to the Bin, because Marfa can’t tell what would go there. %@" : {
       "extractionState" : "manual",
       "localizations" : {

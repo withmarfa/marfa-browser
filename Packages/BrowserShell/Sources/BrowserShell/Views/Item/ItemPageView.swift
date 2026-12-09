@@ -108,18 +108,19 @@ struct ItemPageView: View {
             if let openInWindow = actions.openInWindow {
                 CommandItem(.openInNewWindow, action: openInWindow)
             }
-            Divider()
-            if row.tier == .feed {
-                CommandItem(.moveToLibrary) { actions.setTier(.library) }
-            } else if row.tier == .library {
-                CommandItem(.moveToFeed) { actions.setTier(.feed) }
-            }
-            if row.state == .archived {
+            let toLibrary = row.tier == .feed && ShellModel.allows(.keepInLibrary, for: row)
+            let toFeed = row.tier == .library && ShellModel.allows(.moveToFeed, for: row)
+            let unarchive = ShellModel.allows(.unarchive, for: row)
+            let archive = ShellModel.allows(.archive, for: row)
+            if toLibrary || toFeed || unarchive || archive { Divider() }
+            if toLibrary { CommandItem(.moveToLibrary) { actions.setTier(.library) } }
+            if toFeed { CommandItem(.moveToFeed) { actions.setTier(.feed) } }
+            if unarchive {
                 CommandItem(.unarchive) { actions.setArchived(false) }
-            } else if row.state == .active {
+            } else if archive {
                 CommandItem(.archive) { actions.setArchived(true) }
             }
-            if let moveToBin = actions.moveToBin, row.state != .trashed {
+            if let moveToBin = actions.moveToBin, ShellModel.allows(.moveToBin, for: row) {
                 Divider()
                 CommandItem(.moveToBin, action: moveToBin)
             }

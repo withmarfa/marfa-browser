@@ -185,6 +185,12 @@ enum Words {
             localized: "Nothing was moved to the Bin, because this item’s text was not saved. \(reason)",
             bundle: .module)
     }
+    /// What is said of a change asked of items in the Bin, which cannot be changed until they are restored.
+    static func inBinCantChange(count: Int) -> String {
+        count == 1
+            ? String(localized: "This item is in the Bin. Restore it to change it.", bundle: .module)
+            : String(localized: "These items are in the Bin. Restore them to change them.", bundle: .module)
+    }
     static func couldNotReadDelete(_ reason: String) -> String {
         String(
             localized: "Nothing was moved to the Bin, because Marfa can’t tell what would go there. \(reason)",
