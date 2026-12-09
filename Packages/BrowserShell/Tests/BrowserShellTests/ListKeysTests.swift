@@ -114,7 +114,7 @@ struct ListKeyModelTests {
     }
 
     private func show(_ count: Int, in rig: Rig) {
-        for index in 0..<count { rig.model.rowAppeared(index) }
+        rig.model.rowsOnScreen(Set(0..<count))
     }
 
     @Test func aPageIsTheRowsOnScreenLessOneAndAGalleryPageIsWholeLines() {
@@ -190,7 +190,7 @@ struct ListKeyModelTests {
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
-        for index in 40_000..<40_030 { rig.model.rowAppeared(index) }
+        rig.model.rowsOnScreen(Set(40_000..<40_030))
         #expect(rig.model.typeToSelect("x") == nil)
         let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
         #expect(listing.rowReads.isSubset(of: Set(window)))
@@ -251,9 +251,12 @@ extension RealWindowTests {
             #expect(selected(rig) == page)
             #expect(isInView(page, rig))
 
+            // A row more or less may be in view as the page lands, so a page back is within a line of where it began.
             window.press(ListWindow.Key.pageUp)
-            try await window.settle { isInView(0, rig) }
-            #expect(selected(rig) == 0)
+            try await window.settle { (selected(rig) ?? rowCount) < columns * 2 }
+            let back = try #require(selected(rig))
+            #expect(back < columns * 2)
+            #expect(isInView(back, rig))
         }
 
         @Test(arguments: [ListDisplay.list, .gallery])

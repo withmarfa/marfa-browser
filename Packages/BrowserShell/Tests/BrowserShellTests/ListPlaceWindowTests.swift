@@ -117,6 +117,93 @@ extension RealWindowTests {
             #expect(isInView(rowCount - 1, rig), "All Items is where it was left.")
         }
 
+        /// Scrolls the list down to `fraction` of its length in small steps, as a person's scroll does, so the rows the
+        /// list has drawn behind the screen are left in place.
+        private func scroll(_ window: ListWindow, toward fraction: CGFloat) throws {
+            let scrollView = try #require(window.scrollViews.first)
+            let length = try #require(scrollView.documentView).frame.height
+            let steps = 60
+            for step in 1...steps {
+                scrollView.contentView.scroll(to: NSPoint(x: 0, y: length * fraction * CGFloat(step) / CGFloat(steps)))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+                window.pass()
+            }
+        }
+
+        @Test func roundTripsBetweenPlacesLeaveEachAtTheSameFirstRow() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let libraryRows = (0..<1_300).map { ItemRow.make("l\($0)", title: "Library \($0)") }
+            rig.source.answer = { $0.filters.tier == .library ? libraryRows : nil }
+            rig.source.rereadsOnChange = true
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            rig.model.go(to: .library)
+            try await window.settle { rig.model.place == .library }
+            try await window.settle()
+            try scroll(window, toward: 0.05)
+            try await window.settle()
+            let library = try #require(rig.model.listSpots[.library]?.index)
+            rig.model.go(to: .allItems)
+            try await window.settle()
+            let allItems = try #require(rig.model.listSpots[.allItems]?.index)
+            #expect(allItems > 300, "All Items is far down.")
+
+            for round in 1...3 {
+                rig.model.go(to: .library)
+                try await window.settle()
+                #expect(rig.model.viewport.top.map { abs($0 - library) < 5 } == true, "Library, round \(round): \(String(describing: rig.model.viewport.top)) not \(library)")
+                rig.model.go(to: .allItems)
+                try await window.settle()
+                #expect(rig.model.viewport.top.map { abs($0 - allItems) < 5 } == true, "All Items, round \(round): \(String(describing: rig.model.viewport.top)) not \(allItems)")
+            }
+        }
+
+        @Test(arguments: [ListDisplay.gallery, .list])
+        func showingTheListAsAnotherKeepsItsPlace(display: ListDisplay) async throws {
+            let rig = makeRig(opening: .fullPane)
+            rig.model.display = display == .list ? .gallery : .list
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let top = try #require(rig.model.viewport.top)
+            #expect(top > 100, "The list is far down.")
+
+            rig.model.display = display
+            try await window.settle()
+            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true }
+            #expect(rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true, "\(String(describing: rig.model.viewport.top)) was \(top)")
+        }
+
+        @Test func changingOpenItemsToBesideTheListKeepsTheListsPlace() async throws {
+            let rig = makeRig(opening: .fullPane)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let top = try #require(rig.model.viewport.top)
+            rig.model.open("r\(top + 3)")
+            try await window.settle { rig.model.placeIsHidden }
+            try await window.settle()
+
+            rig.preferences.itemOpening = .besideList
+            try await window.settle { rig.model.isItemBesideList }
+            try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
+            #expect(rig.model.viewport.top.map { abs($0 - top) < 5 } == true, "\(String(describing: rig.model.viewport.top)) was \(top)")
+        }
+
         @Test func changingWhereItemsOpenKeepsTheOpenItemsPage() async throws {
             let count = EditorCount()
             let rig = makeRig(opening: .fullPane, count: count)

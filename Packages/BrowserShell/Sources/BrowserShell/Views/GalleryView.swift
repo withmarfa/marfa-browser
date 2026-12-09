@@ -28,6 +28,11 @@ struct GalleryView<Header: View>: View {
                             .id(line)
                     }
                 }
+                .scrollTargetLayout()
+            }
+            .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) { lines in
+                let width = PartSize.galleryColumns
+                model.rowsOnScreen(Set(lines.flatMap { ($0 * width)..<min(listing.count, ($0 + 1) * width) }))
             }
             .focusable()
             .focused($focused)
@@ -90,8 +95,6 @@ private struct CardSlot: View {
                 Color.clear.aspectRatio(PartSize.cardRatio, contentMode: .fit)
             }
         }
-        .onAppear { model.rowAppeared(index) }
-        .onDisappear { model.rowDisappeared(index) }
     }
 }
 

@@ -16,7 +16,7 @@ struct ListSpotRestoreTests {
 
         let target = Task { await rig.model.listSpotToPutBack() }
         for _ in 0..<5 { await Task.yield() }
-        rig.model.rowAppeared(0)
+        rig.model.rowsOnScreen([0])
         #expect(rig.model.listSpots[.allItems]?.itemID == "r40", "Rows drawn before the restore leave the place.")
 
         listing.rows = (0..<100).map { ItemRow.make("r\($0)") }

@@ -60,7 +60,11 @@ public final class ShellModel {
     /// What narrows and orders the place shown.
     private(set) var narrowing = ListNarrowing()
     var display: ListDisplay {
-        didSet { defaults.set(display.rawValue, forKey: Self.displayKey(instanceID)) }
+        didSet {
+            defaults.set(display.rawValue, forKey: Self.displayKey(instanceID))
+            // The other display is a new scroll view, which starts at the top and is put back where this one was.
+            if display != oldValue { isRestoringListSpot = true }
+        }
     }
     var selection = ListSelection()
     /// How the lists lay out their rows.
@@ -74,9 +78,8 @@ public final class ShellModel {
     /// Whether the list of the place just entered is yet to be put back where it was, which is at its top for a place not
     /// left before.
     @ObservationIgnored var isRestoringListSpot = false
-    /// Whether the row an item was opened from is kept as the list's place until the list is shown again and has that
-    /// row in view.
-    @ObservationIgnored var holdsOpenedRow = false
+    /// Whether the list's place is kept as it was while the list is hidden, until the list is shown again and put back.
+    @ObservationIgnored var holdsPlace = false
     /// Counts the moves to another place, which each put the list back where that place's list was left.
     private(set) var placeMoves = 0
     /// How the palette and Quick Add reach this window's keyboard, and what held it when they opened.
@@ -314,11 +317,10 @@ public final class ShellModel {
         if place != syncedPlace {
             syncedPlace = place
             selection.clear()
-            viewport.reset()
             lastPrefetch = nil
             typedPrefix.reset()
             isRestoringListSpot = true
-            holdsOpenedRow = false
+            holdsPlace = false
             placeMoves += 1
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
@@ -498,24 +500,20 @@ public final class ShellModel {
         guard narrowing != self.narrowing else { return }
         self.narrowing = narrowing
         narrowings[navigation.place] = narrowing
-        viewport.reset()
         lastPrefetch = nil
         updateListing()
     }
 
     // MARK: Rows on screen
 
-    func rowAppeared(_ index: Int) {
-        viewport.appeared(index)
+    /// The list's scroll view shows these rows, and reads ahead of them.
+    func rowsOnScreen(_ rows: Set<Int>) {
+        guard rows != viewport.visible else { return }
+        viewport.show(rows)
         keepListSpot()
         guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
         lastPrefetch = window
         listing.prefetch(window)
-    }
-
-    func rowDisappeared(_ index: Int) {
-        viewport.disappeared(index)
-        keepListSpot()
     }
 
     // MARK: Selection
@@ -580,9 +578,9 @@ public final class ShellModel {
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case .fullPane, .besideList:
-            let keptRow = keepOpenedRow(id)
+            keepOpenedRow(id)
             navigation.show(item: id)
-            holdsOpenedRow = keptRow && placeIsHidden
+            holdsPlace = placeIsHidden
             sync()
         }
     }

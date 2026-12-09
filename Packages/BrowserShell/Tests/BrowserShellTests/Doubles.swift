@@ -63,9 +63,13 @@ final class FakeListing: ItemListing {
 
     func prefetch(_ visible: Range<Int>) { prefetched.append(visible) }
 
+    /// The rows a new query selects, when the listing reads again as its query changes, as the live list does.
+    @ObservationIgnored var rowsForQuery: (@MainActor (ItemQuery) -> [ItemRow])?
+
     func change(to query: ItemQuery) {
         queries.append(query)
         self.query = query
+        if let rowsForQuery { rows = rowsForQuery(query) }
     }
 
     /// What reading the list again changes, such as the rows a delete took.
@@ -93,8 +97,12 @@ final class FakeSource: ItemListingSource {
     /// The rows a query selects, where a test answers it itself; `nil` leaves it to the world.
     var answer: ((ItemQuery) -> [ItemRow]?)?
 
+    /// Whether a listing's rows follow its query as it changes, which a listing of the live copy does.
+    var rereadsOnChange = false
+
     func listing(for query: ItemQuery) -> any ItemListing {
         let listing = FakeListing(query: query, rows: answer?(query) ?? rows(for: query))
+        if rereadsOnChange { listing.rowsForQuery = { [unowned self] in answer?($0) ?? rows(for: $0) } }
         if let longList, query.filters.filter == nil, query.filters.tier == nil, query.filters.types == nil {
             listing.fixedCount = longList
         }

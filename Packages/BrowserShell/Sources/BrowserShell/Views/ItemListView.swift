@@ -16,6 +16,7 @@ struct ItemListView<Header: View>: View {
     @FocusState private var focused: Bool
     @Environment(\.appearsActive) private var appearsActive
     @State private var rowWidth: CGFloat?
+    @State private var keyScroll: Task<Void, Never>?
     @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
@@ -32,12 +33,16 @@ struct ItemListView<Header: View>: View {
                             .id(index)
                     }
                 }
+                .scrollTargetLayout()
                 // The rows' own width, so a legacy scroller's width is not counted.
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width
                 } action: {
                     if $0 > 0, !model.placeIsHidden { rowWidth = $0 }
                 }
+            }
+            .onScrollTargetVisibilityChange(idType: Int.self, threshold: ListViewport.seenThreshold) {
+                model.rowsOnScreen(Set($0))
             }
             .focusable()
             .focused($focused)
@@ -46,7 +51,10 @@ struct ItemListView<Header: View>: View {
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
                 guard let moved = ListKeys.handle(press, model: model, grid: .list) else { return .ignored }
-                if let moved { proxy.scrollTo(moved) }
+                if let moved {
+                    keyScroll?.cancel()
+                    keyScroll = Task { await RowScroll.scroll(to: moved, proxy: proxy) { model.viewport.visible.contains(moved) } }
+                }
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }
@@ -273,8 +281,6 @@ private struct RowSlot: View {
                 Color.clear.scaledFrame(height: RowHeight.list)
             }
         }
-        .onAppear { model.rowAppeared(index) }
-        .onDisappear { model.rowDisappeared(index) }
     }
 }
 

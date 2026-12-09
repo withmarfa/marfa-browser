@@ -19,7 +19,7 @@ struct LongListTests {
         let listing = rig.source.made.last { $0.fixedCount == 50_000 }
         #expect(listing != nil)
 
-        for index in 0..<30 { rig.model.rowAppeared(index) }
+        rig.model.rowsOnScreen(Set(0..<30))
         let asked = listing?.prefetched ?? []
         #expect(!asked.isEmpty)
         #expect(asked.allSatisfy { $0.count <= 30 + ListViewport.margin })
@@ -32,9 +32,9 @@ struct LongListTests {
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 50_000 }
-        for index in 0..<30 { rig.model.rowAppeared(index) }
-        for index in 0..<30 { rig.model.rowDisappeared(index) }
-        for index in 40_000..<40_030 { rig.model.rowAppeared(index) }
+        rig.model.rowsOnScreen(Set(0..<30))
+        rig.model.rowsOnScreen([])
+        rig.model.rowsOnScreen(Set(40_000..<40_030))
         let last = listing?.prefetched.last
         #expect(last == (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin))
         #expect(listing?.prefetched.allSatisfy { $0.count < 200 } == true)
@@ -46,7 +46,7 @@ struct LongListTests {
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
         rig.model.restoredListSpot()
-        for index in 40_000..<40_030 { rig.model.rowAppeared(index) }
+        rig.model.rowsOnScreen(Set(40_000..<40_030))
         rig.model.click(40_012, command: false, shift: false)
         rig.model.openRow(at: 40_012)
         let window = (40_000 - ListViewport.margin)..<(40_030 + ListViewport.margin)
@@ -68,7 +68,7 @@ struct LongListTests {
         rig.source.longList = 50_000
         rig.model.sync()
         rig.model.restoredListSpot()
-        for index in 30_000..<30_030 { rig.model.rowAppeared(index) }
+        rig.model.rowsOnScreen(Set(30_000..<30_030))
         rig.model.go(to: .library)
         rig.model.go(to: .allItems)
 
@@ -83,8 +83,8 @@ struct LongListTests {
         rig.source.longList = 1_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 1_000 }
-        rig.model.rowAppeared(5)
-        rig.model.rowAppeared(5)
+        rig.model.rowsOnScreen([5])
+        rig.model.rowsOnScreen([5])
         #expect(listing?.prefetched.count == 1)
     }
 }

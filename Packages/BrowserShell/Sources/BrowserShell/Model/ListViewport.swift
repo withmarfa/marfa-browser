@@ -2,17 +2,22 @@ import Foundation
 
 /// Which rows of a list are on screen, and the rows to read ahead of them.
 ///
-/// The list reports each row as it appears and disappears, so what a list of any size asks the listing for follows the
-/// screen.
+/// The list reports the rows its scroll view shows, so what a list of any size asks the listing for follows the screen.
+/// A lazy list draws rows beyond the screen and keeps them a while, so the rows drawn are not the rows seen.
 struct ListViewport: Equatable {
     /// How many rows beyond the ones on screen are read ahead, each way.
     static let margin = 25
+
+    /// How much of a row counts it as on screen: more than a sliver of it.
+    static let seenThreshold = 0.5
 
     private(set) var visible: Set<Int> = []
 
     mutating func appeared(_ index: Int) { visible.insert(index) }
     mutating func disappeared(_ index: Int) { visible.remove(index) }
-    mutating func reset() { visible = [] }
+
+    /// Takes `rows` as the ones on screen.
+    mutating func show(_ rows: Set<Int>) { visible = rows }
 
     /// The first row on screen, or `nil` while none is.
     var top: Int? { visible.min() }
