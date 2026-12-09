@@ -140,18 +140,18 @@ extension ShellModel {
     ///
     /// A leave asked for while Add ran goes ahead instead, once the item exists, and a notice names the item with Open.
     func addNewItem() async {
-        guard let page = newItem else { return }
-        let made = await page.add()
+        guard let newPage = newItem else { return }
+        let made = await newPage.add()
         let leave = newItemLeaveAfterAdd
         newItemLeaveAfterAdd = nil
         guard let made else {
             leave?.stay()
             return
         }
-        marfa.recentTypes.made(page.type)
-        let name = RowText.name(title: page.title)
+        marfa.recentTypes.made(newPage.type)
+        let name = RowText.name(title: newPage.title)
         if let reason = made.parentRefusal { showProblem(Words.addedWithoutParent(name, reason: reason)) }
-        guard newItem === page else {
+        guard newItem === newPage else {
             leave?.stay()
             return
         }
@@ -162,11 +162,11 @@ extension ShellModel {
             return
         }
         marfa.recent.record(made.id)
-        self.page.titleCaretAfterAdd = page.titleCaret.map { (made.id, $0) }
+        self.page.titleCaretAfterAdd = newPage.titleCaret.map { (made.id, $0) }
         navigation.show(item: made.id)
         sync()
         await rowArrives(made.id)
-        if newItem === page { newItem = nil }
+        if newItem === newPage { newItem = nil }
     }
 
     /// Waits until the item's row is read, or for as long as ``rowPatience``, whichever is sooner.

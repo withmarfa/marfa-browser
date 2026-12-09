@@ -45,7 +45,7 @@ enum ListMove: Equatable {
         case .first: return 0
         case .last: return last
         case .page(let pages): return min(max(current + pages * page, 0), last)
-        // The rows are the ones the gallery draws, which only the model knows.
+        // The rows are the ones the gallery draws, which only the page model knows.
         case .rows: return current
         case .by(let delta):
             let reached = current + delta
