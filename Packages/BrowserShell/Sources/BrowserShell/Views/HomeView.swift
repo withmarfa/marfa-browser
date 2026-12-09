@@ -71,7 +71,7 @@ private struct HomeLibrary: View {
         if let listing = model.homeLibrary, listing.count > 0 {
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 SectionHeading(
-                    Text(DesignWords.library), count: Text(listing.count, format: .number),
+                    Text(DesignWords.library), count: model.homeCount(of: listing).map { Text($0, format: .number) },
                     actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: .library) })
                 // The gallery's own gap, so a card is one size on Home, in a gallery and on Collections.
                 HStack(alignment: .top, spacing: Spacing.pageMargin) {
@@ -100,7 +100,7 @@ private struct HomeList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.step8) {
             SectionHeading(
-                title, count: listing.map { Text($0.count, format: .number) },
+                title, count: model.homeCount(of: listing).map { Text($0, format: .number) },
                 actionTitle: Text(DesignWords.showAll), onAction: { model.go(to: place) })
             if let listing {
                 VStack(spacing: 0) {
@@ -135,7 +135,7 @@ private struct HomeList: View {
     }
 }
 
-/// The line at the foot of Home: the Marfa's address and how many items it holds.
+/// The line at the foot of Home: the Marfa's address and how many items it holds, or that it is still filling.
 ///
 /// Its size and when it was last backed up are owner reads the shell does not make, so they are not here.
 private struct HomeFooter: View {
@@ -146,7 +146,7 @@ private struct HomeFooter: View {
             if let host = model.services.instanceHost {
                 Text(verbatim: host)
             }
-            Text(verbatim: Words.itemCount(model.overview.count))
+            Text(verbatim: model.homeSummary)
         }
         // The line stays while the page scrolls, so it stands clear of what the page cuts off above it.
         .padding(.top, Spacing.step16)

@@ -125,6 +125,19 @@ public final class ShellModel {
     @ObservationIgnored private var favouriteProbes: [String: any ItemListing] = [:]
     @ObservationIgnored private var probeOrder: [String] = []
 
+    /// The steps of item actions, kept apart from the window's undo manager, which typing uses.
+    ///
+    /// Edit > Undo and Redo run them when no text holds the keyboard (`UndoRouting`). Each step is its own group, so none
+    /// waits for an event.
+    @ObservationIgnored let undoManager: UndoManager = {
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        manager.levelsOfUndo = 100
+        return manager
+    }()
+    /// The step the notice offers, which the notice's button and the undo manager both run, and only one of them once.
+    @ObservationIgnored var noticeUndo: UndoTarget?
+
     /// The palette, which finds items and commands over the page.
     let palette: PaletteModel
     /// Where a model with no window of its own, such as the panel over another app, sends what a window would do and
@@ -762,33 +775,17 @@ public final class ShellModel {
         if let first = result.failures.first {
             let problem = Words.failure(first.reason, count: result.failures.count, of: ids.count)
             if closesWindow { navigation.tell(problem) } else { showProblem(problem) }
-        } else if closesWindow, let undo = Self.undo(for: action, ids: ids) {
+        } else if closesWindow, let undo = Self.undoStep(for: action, ids: ids) {
             navigation.askToShow(
                 HandedNotice(
                     text: Words.done(action, count: ids.count), undoTitle: undo.title, undoAction: undo.action,
                     ids: undo.ids))
         } else {
-            showNotice(Words.done(action, count: ids.count), undo: Self.undo(for: action, ids: ids))
+            let step = Self.undoStep(for: action, ids: ids)
+            showNotice(Words.done(action, count: ids.count), undo: step)
+            step.map(remember)
         }
         if closesWindow { windowItem?.close() }
-    }
-
-    private static func undo(for action: ItemAction, ids: [String]) -> UndoStep? {
-        switch action {
-        case .archive: UndoStep(title: Words.undoArchive, action: .unarchive, ids: ids)
-        case .moveToBin: UndoStep(title: Words.undoBin, action: .restore, ids: ids)
-        default: nil
-        }
-    }
-
-    func undo(_ step: UndoStep) async {
-        dismissNotice()
-        let result = await backend.apply(step.action, to: step.ids)
-        let failed = Set(result.failures.map(\.id))
-        selection.remove(step.ids.filter { !failed.contains($0) })
-        if let first = result.failures.first {
-            showProblem(Words.failure(first.reason, count: result.failures.count, of: step.ids.count))
-        }
     }
 
     /// Starts a delete: for good from the Bin, which always asks first, and to the Bin from anywhere else.

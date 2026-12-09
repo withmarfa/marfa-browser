@@ -4,6 +4,7 @@ import BrowserDesign
 import SwiftUI
 import Testing
 
+import enum Marfa.Completeness
 import enum Marfa.ItemState
 import enum Marfa.JSONValue
 import struct Marfa.SearchExcerpt
@@ -32,6 +33,9 @@ import enum Marfa.Tier
         let name = colorScheme == .dark ? "dark" : "light"
 
         try await draw("K01-Home", at: .home, folder: folder, name: name, colorScheme: colorScheme)
+        try await draw("K01-Home-Filling", at: .home, folder: folder, name: name, colorScheme: colorScheme) {
+            ($0.overview as? FakeListing)?.completeness = .partial
+        }
         try await draw("K02-Items", at: .allItems, folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K02c-Items-Columns", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
             $0.setLayout(ListLayout(columns: ListColumn.allCases, showsColumnLabels: true, groupsByDay: true))

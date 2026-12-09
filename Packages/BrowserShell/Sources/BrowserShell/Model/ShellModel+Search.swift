@@ -68,8 +68,9 @@ extension ShellModel {
         if let mode = navigation.takePaletteRequest() { openPalette(mode) }
         if let problem = navigation.takeProblemRequest() { showProblem(problem) }
         if let notice = navigation.takeNoticeRequest() {
-            showNotice(
-                notice.text, undo: UndoStep(title: notice.undoTitle, action: notice.undoAction, ids: notice.ids))
+            let step = Self.undoStep(undoingWith: notice.undoAction, ids: notice.ids)
+            showNotice(notice.text, undo: step)
+            step.map(remember)
         }
         if let command = navigation.takeCommandRequest() { perform(command) }
     }

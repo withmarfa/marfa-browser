@@ -89,8 +89,8 @@ enum Words {
     static func couldNotDeleteView(_ reason: String) -> String {
         String(localized: "The view was not deleted. \(reason)", bundle: .module)
     }
-    static var undoArchive: String { String(localized: "Undo", bundle: .module) }
-    static var undoBin: String { String(localized: "Undo", bundle: .module) }
+    static var undo: String { String(localized: "Undo", bundle: .module) }
+    static var redo: String { String(localized: "Redo", bundle: .module) }
     /// What VoiceOver says of the row or card of the item that is open.
     static var rowIsOpen: String { String(localized: "Open", bundle: .module) }
     /// The name of the accessibility action that selects a row or card.

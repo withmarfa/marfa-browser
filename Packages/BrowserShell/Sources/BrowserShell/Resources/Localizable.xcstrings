@@ -1552,6 +1552,17 @@
         }
       }
     },
+    "Redo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redo"
+          }
+        }
+      }
+    },
     "Open Item" : {
       "extractionState" : "manual",
       "localizations" : {

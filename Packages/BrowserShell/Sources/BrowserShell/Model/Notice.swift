@@ -19,9 +19,26 @@ struct ShellNotice: Identifiable, Equatable {
     static func == (lhs: ShellNotice, rhs: ShellNotice) -> Bool { lhs.id == rhs.id }
 }
 
-/// What undoes an action on items.
-struct UndoStep: Sendable {
+/// What undoes an action on items, and what redoes it.
+struct UndoStep: Sendable, Identifiable {
+    let id = UUID()
+    /// The words on the notice's button.
     var title: String
+    /// The action's name in the Edit menu, such as "Move to Bin" for Undo Move to Bin.
+    var name: String
+    /// What undoing does.
     var action: ItemAction
+    /// What redoing does.
+    var redo: ItemAction
     var ids: [String]
+
+    /// The step that takes this one back, which a redo is.
+    var reversed: UndoStep {
+        UndoStep(title: title, name: name, action: redo, redo: action, ids: ids)
+    }
+
+    /// The same step for only the items in `ids`.
+    func limited(to ids: Set<String>) -> UndoStep {
+        UndoStep(title: title, name: name, action: action, redo: redo, ids: self.ids.filter(ids.contains))
+    }
 }

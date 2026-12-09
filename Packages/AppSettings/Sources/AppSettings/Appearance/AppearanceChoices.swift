@@ -108,7 +108,8 @@ extension HighlightChoice {
 }
 
 extension MenuStyleChoice {
-    var menuIcons: MenuIcons {
+    /// What the choice makes of every menu, the context menus' and the menu bar's.
+    public var menuIcons: MenuIcons {
         switch self {
         case .withIcons: .shown
         case .mac: .system

@@ -82,3 +82,36 @@ behave, so a change to them keeps these rules.
   or its name, type and size with Quick Look and Open With… (`FileInfoPage`). A text file over the cap, or one that is
   not UTF-8, shows the information page. A file that is not held or cannot be read shows the problem page.
 - **The editor is for every other item.** `ItemFileHost.content` decides it from the item's kind and the file's state.
+
+## Undo
+
+- **The model keeps its own undo manager for item steps** (`ShellModel.undoManager`), never the window's, which typing
+  uses. Archive, Unarchive, Move to Bin and Restore register a step (`ShellModel.remember`) on it, named for the command
+  so the Edit menu reads "Undo Move to Bin". The notice's Undo and Command-Z run the same step once: whichever runs first
+  spends it (`UndoTarget.isSpent`) and the other finds nothing. Redo is the step that takes it back, registered as the
+  undo runs. A step that fails for some items is told, and only the items that failed are offered again.
+- **The manager keeps no target.** `registerUndo(withTarget:handler:)` holds the target weakly, so the handler captures
+  the `UndoTarget` itself; a handler that does not crashes on the next Undo or Redo. The manager does not group by event:
+  each step is its own group, opened and closed in `register`.
+- **Edit > Undo and Redo are ours** (`CommandGroup(replacing: .undoRedo)` in `ShellCommands`, with Command-Z and
+  Command-Shift-Z), decided by `UndoRouting`. While text holds the keyboard they forward `undo:` and `redo:` down the
+  responder chain and take their title and state from the first responder's `undoManager` ("Undo Typing"). Otherwise
+  they act on the model's manager, with its titles. Text is an editable `NSTextView` (which is every field editor) or a
+  view in a `TypingSurface` (`BrowserCore`), which the item editor's web view is; a viewer's web view is not.
+  `UndoMenu` draws the items again when what they would read changes.
+- **Not undoable here:** tier moves, Change Type, tags and Delete for good. A tier move needs each item's earlier tier,
+  which the model does not hold for items it never read, and a type change can drop fields.
+- **A model with no window still has its undo manager**, and the notice's Undo works.
+
+## Home counts
+
+- **No count shows while a Home list is partial.** A partial listing's count falls as well as rises while the first
+  catch-up reads, so Home hides every count and the footer says it is still catching up (`ShellModel.homeCount(of:)`,
+  `homeSummary`). Once every list is whole, the counts show as before.
+
+## The menu bar
+
+- **The menu bar's File, View and Go items follow Settings > Appearance > Menu style.** `Commands` have no window to read
+  the environment from, so the app gives `ShellCommands` the choice (`menuIcons`), and an item shows its symbol only under
+  With Icons. The commands are listed in `fileSections`, `viewSections` and `goSections`, and each has a symbol, so a
+  menu's items all show one or none do.

@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import SwiftUI
 
 /// The window the menu bar acts on.
@@ -33,8 +34,10 @@ public struct ShellCommands: Commands {
     private let catalog: CommandCatalog
     private let bindings: ShortcutBindings
     private let closeMarfa: CloseMarfa?
+    private let menuIcons: MenuIcons
     @FocusedValue(\.shell) private var shell
     @FocusedValue(\.shellListHasFocus) private var listHasFocus
+    @State private var undoMenu = UndoMenu()
 
     /// The app's own command that closes the open Marfa, shown at the end of the File menu's group.
     public struct CloseMarfa {
@@ -47,78 +50,118 @@ public struct ShellCommands: Commands {
         }
     }
 
-    /// - Parameter closeMarfa: The app's command that closes the open Marfa. It sits in the group this replaces,
-    ///   because a group the app adds beside it does not show.
+    /// - Parameters:
+    ///   - closeMarfa: The app's command that closes the open Marfa. It sits in the group this replaces, because a group
+    ///     the app adds beside it does not show.
+    ///   - menuIcons: Whether the items show their symbols, which Settings > Appearance > Menu style sets. The menu bar's
+    ///     `Commands` have no window to read it from, so the app passes the choice the windows' menus follow.
     public init(
-        catalog: CommandCatalog, bindings: ShortcutBindings = ShortcutBindings(), closeMarfa: CloseMarfa? = nil
+        catalog: CommandCatalog, bindings: ShortcutBindings = ShortcutBindings(), closeMarfa: CloseMarfa? = nil,
+        menuIcons: MenuIcons = .shown
     ) {
         self.catalog = catalog
         self.bindings = bindings
         self.closeMarfa = closeMarfa
+        self.menuIcons = menuIcons
+    }
+
+    /// The File menu's commands, in the groups a divider sets apart.
+    static let fileSections: [[BrowserCommand]] = [
+        [.newItem, .quickAdd, .addFiles],
+        [.openItem, .openInNewWindow, .quickLook],
+        [.copyLink, .keepInLibrary, .moveToFeed, .addTag, .changeType],
+        [.newCollection, .renameCollection, .deleteCollection, .addWebAddress],
+        [.archive, .unarchive, .moveToBin, .restore, .emptyBin],
+    ]
+
+    /// The commands the View menu adds, in the groups a divider sets apart.
+    static let viewSections: [[BrowserCommand]] = [
+        [.showAsList, .showAsGallery, .toggleArchived],
+        [.saveAsView, .deleteView],
+        [.toggleInfo],
+    ]
+
+    /// The Go menu's commands, in the groups a divider sets apart.
+    static let goSections: [[BrowserCommand]] = [
+        [.back, .forward, .closeItem],
+        [.goHome, .goAllItems, .goLibrary, .goFeed, .goBin],
+        [.searchItems, .searchCommands],
+    ]
+
+    /// The symbol a menu bar item shows, or `nil` where the menus show names only.
+    ///
+    /// It follows the choice the context menus follow (`menuItemIcons(_:)`), and all the items of a menu have a symbol
+    /// or none.
+    static func symbol(of command: BrowserCommand, icons: MenuIcons) -> Symbol? {
+        icons == .shown ? PaletteCommands.knownSymbol(of: command) : nil
+    }
+
+    /// The symbol of Close Marfa, which the app adds to the File menu, or `nil` where the menus show names only.
+    static func closeMarfaSymbol(icons: MenuIcons) -> Symbol? {
+        icons == .shown ? .close : nil
     }
 
     public var body: some Commands {
+        CommandGroup(replacing: .undoRedo) {
+            undoItems
+        }
         CommandGroup(replacing: .newItem) {
-            item(.newItem)
-            item(.quickAdd)
-            item(.addFiles)
-            Divider()
-            item(.openItem)
-            item(.openInNewWindow)
-            item(.quickLook)
-            Divider()
-            item(.copyLink)
-            item(.keepInLibrary)
-            item(.moveToFeed)
-            item(.addTag)
-            item(.changeType)
-            Divider()
-            item(.newCollection)
-            item(.renameCollection)
-            item(.deleteCollection)
-            item(.addWebAddress)
-            Divider()
-            item(.archive)
-            item(.unarchive)
-            item(.moveToBin)
-            item(.restore)
-            item(.emptyBin)
+            sections(Self.fileSections)
             if let closeMarfa {
                 Divider()
-                Button(Words.closeMarfa) { closeMarfa.action() }
-                    .disabled(!closeMarfa.isEnabled)
+                menuItem(Words.closeMarfa, symbol: Self.closeMarfaSymbol(icons: menuIcons)) {
+                    closeMarfa.action()
+                }
+                .disabled(!closeMarfa.isEnabled)
             }
         }
         CommandGroup(after: .sidebar) {
             Divider()
-            item(.showAsList)
-            item(.showAsGallery)
-            item(.toggleArchived)
-            Divider()
-            item(.saveAsView)
-            item(.deleteView)
-            Divider()
-            item(.toggleInfo)
+            sections(Self.viewSections)
         }
         CommandMenu(Words.goMenu) {
-            item(.back)
-            item(.forward)
-            item(.closeItem)
-            Divider()
-            item(.goHome)
-            item(.goAllItems)
-            item(.goLibrary)
-            item(.goFeed)
-            item(.goBin)
-            Divider()
-            item(.searchItems)
-            item(.searchCommands)
+            sections(Self.goSections)
         }
+    }
+
+    /// Edit > Undo and Redo: the text's own while text holds the keyboard, and the item actions' otherwise.
+    @ViewBuilder private var undoItems: some View {
+        let _ = undoMenu.revision
+        let _ = { undoMenu.model = shell }()
+        let routing = undoMenu.routing(for: shell)
+        Button(routing.undoTitle) { undoMenu.routing(for: shell).undo() }
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(!routing.canUndo)
+        Button(routing.redoTitle) { undoMenu.routing(for: shell).redo() }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!routing.canRedo)
+    }
+
+    @ViewBuilder private func sections(_ sections: [[BrowserCommand]]) -> some View {
+        ForEach(sections.indices, id: \.self) { index in
+            if index > 0 { Divider() }
+            ForEach(sections[index], id: \.id) { item($0) }
+        }
+    }
+
+    @ViewBuilder private func menuItem(_ title: String, symbol: Symbol?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if let symbol {
+                Label {
+                    Text(verbatim: title)
+                } icon: {
+                    Image(symbol: symbol)
+                }
+            } else {
+                Text(verbatim: title)
+            }
+        }
+        .menuItemIcons(menuIcons)
     }
 
     @ViewBuilder private func item(_ command: BrowserCommand) -> some View {
         let known = catalog.command(id: command.id) ?? command
-        Button(shell?.title(of: known) ?? known.title) {
+        menuItem(shell?.title(of: known) ?? known.title, symbol: Self.symbol(of: known, icons: menuIcons)) {
             if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
             shell?.perform(known)
         }

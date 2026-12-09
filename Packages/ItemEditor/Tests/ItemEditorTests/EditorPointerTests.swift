@@ -1,4 +1,5 @@
 import AppKit
+import BrowserCore
 import SwiftUI
 import Testing
 import WebKit
@@ -41,6 +42,11 @@ struct EditorPointerTests {
         #expect(web.isCovered(at: NSPoint(x: 200, y: 20)), "The button is in front at the middle of the foot.")
         #expect(!web.isCovered(at: NSPoint(x: 200, y: 200)), "Nothing is in front of the text.")
         #expect(!web.isCovered(at: NSPoint(x: 30, y: 20)), "Nothing is in front beside the button.")
+    }
+
+    @Test func theEditorsWebViewIsWhereTheKeyboardTypes() {
+        let web = EditorWebKitView(frame: .zero, configuration: WKWebViewConfiguration())
+        #expect((web as AnyObject) is TypingSurface, "Edit > Undo is the page's own while it holds the keyboard.")
     }
 
     @Test func aWebViewInNoWindowIsNotCovered() {
