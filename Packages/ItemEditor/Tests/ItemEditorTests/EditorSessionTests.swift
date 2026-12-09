@@ -434,7 +434,7 @@ struct EditorSessionTests {
         await editor.save()
         let notice = try #require(editor.notices.first)
         #expect(notice.kind == .held)
-        #expect(notice.message.hasPrefix("The text is too large to send."))
+        #expect(notice.reason == .stated("The text is too large to send. Shorten it to save it."))
         #expect(editor.body.count == 250_001, "The text stays where it was typed.")
         #expect(document.current?.body?.count == 250_000)
 

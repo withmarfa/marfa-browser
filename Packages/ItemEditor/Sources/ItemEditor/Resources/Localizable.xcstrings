@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en-GB",
   "strings": {
+    "%@ A copy of your text is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ A copy of your text is in %2$@."
+          }
+        }
+      }
+    },
     "%@ in “%@”": {
       "extractionState": "manual",
       "localizations": {
@@ -12,13 +23,35 @@
         }
       }
     },
-    "A copy of your text is in %@.": {
+    "%@ It couldn’t be written to a file.": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "A copy of your text is in %@."
+            "value": "%@ It couldn’t be written to a file."
+          }
+        }
+      }
+    },
+    "%@ Your text stays here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Your text stays here."
+          }
+        }
+      }
+    },
+    "%@ Your text stays here. A copy of your text is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Your text stays here. A copy of your text is in %2$@."
           }
         }
       }
@@ -210,17 +243,6 @@
         }
       }
     },
-    "It couldn’t be written to a file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It couldn’t be written to a file."
-          }
-        }
-      }
-    },
     "Italic": {
       "extractionState": "manual",
       "localizations": {
@@ -382,6 +404,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some Text in “%@” Isn’t Saved"
+          }
+        }
+      }
+    },
+    "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
+          }
+        }
+      }
+    },
+    "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@."
           }
         }
       }
@@ -650,6 +694,39 @@
         }
       }
     },
+    "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored."
+          }
+        }
+      }
+    },
+    "This item is in the Bin. What you type here is saved to it when it’s restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the Bin. What you type here is saved to it when it’s restored."
+          }
+        }
+      }
+    },
+    "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in %@."
+          }
+        }
+      }
+    },
     "This item was deleted, so this text wasn’t saved.": {
       "extractionState": "manual",
       "localizations": {
@@ -712,28 +789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Untitled"
-          }
-        }
-      }
-    },
-    "What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
-          }
-        }
-      }
-    },
-    "Your text stays here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your text stays here."
           }
         }
       }

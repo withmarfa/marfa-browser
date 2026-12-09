@@ -131,7 +131,9 @@ public final class EditorSession {
         case ready
         /// The copy does not hold the item yet.
         case notHereYet
-        /// The item was deleted, or is no longer held.
+        /// The item is in the Bin: what is typed is kept, and saved to it once it is restored.
+        case inBin
+        /// The item was deleted for good, or is no longer held.
         case gone
         /// The item could not be read, with the reason.
         case unavailable(String)
@@ -149,43 +151,6 @@ public final class EditorSession {
         case flush
         case showItemText
         case stop
-    }
-
-    /// Something the person is told about, until it is settled or dismissed.
-    public struct Notice: Identifiable, Hashable, Sendable {
-        public enum Kind: Hashable, Sendable {
-            /// A save was held back: it stays, and goes again on the next change or Try Again.
-            case held
-            case refused
-            case couldNotKeep
-            /// The Marfa kept its own text and wrote the person's to this item.
-            case keptAsCopy(String)
-            case changedElsewhere
-            case deleted
-            case pageTrouble
-            /// The page did not take text typed into a folded section. Each such text has a notice of its own.
-            case foldedText
-            /// Text that cannot go to the item is in a file.
-            case keptInFile
-        }
-
-        public let id: UUID
-        public var kind: Kind
-        public var message: String
-        /// The part the notice is about, when it is about one.
-        public var part: EditorPart?
-        /// The text a save did not keep, for the person to copy.
-        public var unsent: DocumentEdit?
-        /// The file that holds the text, for the person to find.
-        public var file: URL?
-
-        /// Whether Try Again does anything for this notice.
-        public var canTryAgain: Bool {
-            switch kind {
-            case .held, .refused, .couldNotKeep: true
-            default: false
-            }
-        }
     }
 
     public let itemID: String
@@ -435,16 +400,18 @@ public final class EditorSession {
         let state = states[part, default: PartLedger()]
         let text = draft(part)
         let reason: String
-        if same(state.failed, text) {
-            reason = state.reason ?? Self.notSaved
+        if phase == .inBin, !stopped, state.copy == nil {
+            reason = NoticeWords.inBin
+        } else if same(state.failed, text) {
+            reason = state.reason ?? NoticeWords.notSaved
         } else if state.copy != nil {
-            reason = Self.heldForCopy
+            reason = NoticeWords.heldForCopy
         } else if stopped {
-            reason = Self.closedBeforeSaving
+            reason = NoticeWords.closedBeforeSaving
         } else if phase == .gone {
-            reason = Self.deleted
+            reason = NoticeWords.deleted
         } else if state.failed != nil {
-            reason = state.reason ?? Self.notSaved
+            reason = state.reason ?? NoticeWords.notSaved
         } else {
             return nil
         }
@@ -455,14 +422,10 @@ public final class EditorSession {
     /// What a flush says of `pieces`: why each is not kept, and where it is.
     private static func describe(_ pieces: [UnkeptText]) -> String {
         pieces.map { piece in
-            guard let file = piece.file else { return piece.reason + " " + Self.inNoFile }
-            return piece.reason + whereKept(file)
+            guard let file = piece.file else { return NoticeWords.inNoFile(piece.reason) }
+            return NoticeWords.kept(piece.reason, in: file)
         }
         .joined(separator: " ")
-    }
-
-    private static var inNoFile: String {
-        String(localized: "It couldn’t be written to a file.", bundle: .module)
     }
 
     // MARK: Closing
@@ -630,12 +593,7 @@ public final class EditorSession {
 
     private func reportedLate(_ text: String, generation: Int) {
         guard let shown = showings[generation] else {
-            keepInFile(
-                text,
-                reason: String(
-                    localized:
-                        "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.",
-                    bundle: .module))
+            keepInFile(text, reason: .reachedLate)
             return
         }
         guard !same(text, shown.text), !same(text, body) else { return }
@@ -644,13 +602,7 @@ public final class EditorSession {
             linger(.body)
             return
         }
-        let words = String(
-            localized:
-                "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.",
-            bundle: .module)
-        replaceNotices(
-            of: .body, with: Notice(id: UUID(), kind: .changedElsewhere, message: words, part: .body, unsent: nil),
-            onlyKind: .changedElsewhere)
+        replaceNotices(of: .body, with: Notice(kind: .changedElsewhere, part: .body), onlyKind: .changedElsewhere)
         Task { await self.save() }
     }
 
@@ -691,7 +643,7 @@ public final class EditorSession {
         let outcome = stopped ? keepAfterStopping(part) : await keep(part, shown: true, pageFailure: pageFailure)
         guard let earlier = telling.retell(part) else { return outcome }
         if case .failed(let reason) = outcome { return .failed(reason: earlier + " " + reason) }
-        return .failed(reason: earlier + Self.whereKept(states[part]?.file?.url))
+        return .failed(reason: NoticeWords.kept(earlier, in: states[part]?.file?.url))
     }
 
     /// The latest flush's failure of `part` reached the report the person sees.
@@ -741,7 +693,7 @@ public final class EditorSession {
         if !shown { telling.pageFailedUnseen(part, reason: pageFailure) }
         if case .failed(let reason) = outcome { return .failed(reason: pageFailure + " " + reason) }
         let place = isUnsaved(part) && secured(part) ? states[part]?.file?.url : nil
-        return .failed(reason: pageFailure + Self.whereKept(place))
+        return .failed(reason: NoticeWords.kept(pageFailure, in: place))
     }
 
     /// Saves `part` now, and says whether its text is kept.
@@ -774,7 +726,7 @@ public final class EditorSession {
         guard opened else { return .nothingToSave }
         for text in states[part, default: PartLedger()].takeLate() {
             let place = rescue.keep(text.text, title: fileTitle, label: EditorPart.body.fieldName)
-            telling.file(text.text, reason: Self.closedBeforeSaving, at: place)
+            telling.file(text.text, reason: NoticeWords.closedBeforeSaving, at: place)
         }
         if part == .body { fileUnfiled() }
         if isUnsaved(part) { _ = secured(part) }
@@ -784,29 +736,6 @@ public final class EditorSession {
         guard !untold.isEmpty else { return .kept }
         telling.named(untold, of: part)
         return .failed(reason: Self.describe(untold))
-    }
-
-    private static var closedBeforeSaving: String {
-        String(localized: "The editor closed before this text was saved.", bundle: .module)
-    }
-
-    private static var heldForCopy: String {
-        String(
-            localized: "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item.",
-            bundle: .module)
-    }
-
-    private static var deleted: String {
-        String(localized: "This item was deleted, so this text wasn’t saved.", bundle: .module)
-    }
-
-    private static var notSaved: String {
-        String(localized: "The text wasn’t saved.", bundle: .module)
-    }
-
-    /// What a notice says after why a save was not kept: the editor still shows the text.
-    private static var staysHere: String {
-        String(localized: "Your text stays here.", bundle: .module)
     }
 
     /// Whether a file this session wrote holds exactly the text of `part` now, writing one if none does.
@@ -833,7 +762,7 @@ public final class EditorSession {
         if let earlier = states[part, default: PartLedger()].filed(Rescued(url: url, text: text)) {
             // A file removed outside the app can free its name for the new one.
             if earlier.url != url { rescue.release(earlier.url, holding: earlier.text) }
-            repoint(earlier.url, to: url)
+            follow(earlier.url, to: url)
         }
         return url
     }
@@ -851,30 +780,23 @@ public final class EditorSession {
     private func forget(_ part: EditorPart) {
         guard let file = states[part]?.fileLetGo() else { return }
         if rescue.release(file.url, holding: file.text) || !FileManager.default.fileExists(atPath: file.url.path) {
-            repoint(file.url, to: nil)
+            follow(file.url, to: nil)
         }
     }
 
     /// Makes every notice that names the file at `old` name `new` instead, so none points to a file that is gone.
-    private func repoint(_ old: URL, to new: URL?) {
-        for index in notices.indices where notices[index].file == old {
-            notices[index].message = notices[index].message.replacingOccurrences(
-                of: Self.whereKept(old), with: Self.whereKept(new))
-            notices[index].file = new
-        }
+    private func follow(_ old: URL, to new: URL?) {
+        for index in notices.indices where notices[index].file == old { notices[index].file = new }
     }
 
     /// Text that is not the item's, kept in a file the session never removes, and the person is told.
     ///
     /// It stays unkept until the person dismisses its notice, or answers Quit Anyway after a quit named it.
-    private func keepInFile(_ text: String, reason: String, kind: Notice.Kind = .keptInFile) {
+    private func keepInFile(_ text: String, reason: Notice.Reason?, kind: Notice.Kind = .keptInFile) {
         let place = rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName)
         let id = UUID()
-        telling.file(text, reason: reason, at: place, id: id)
-        notices.append(
-            Notice(
-                id: id, kind: kind, message: reason + Self.whereKept(place), part: nil,
-                unsent: DocumentEdit(body: text), file: place))
+        telling.file(text, reason: reason?.words ?? NoticeWords.foldedText, at: place, id: id)
+        notices.append(Notice(id: id, kind: kind, reason: reason, unsent: DocumentEdit(body: text), file: place))
     }
 
     /// Writes text that never went to the item again where its file is missing, and says whether each now has one.
@@ -886,10 +808,7 @@ public final class EditorSession {
                 continue
             }
             telling.refiled(text.id, at: place)
-            if let notice = notices.firstIndex(where: { $0.id == text.id }) {
-                notices[notice].file = place
-                notices[notice].message = text.reason + Self.whereKept(place)
-            }
+            if let notice = notices.firstIndex(where: { $0.id == text.id }) { notices[notice].file = place }
         }
         return telling.filed.allSatisfy { $0.file != nil }
     }
@@ -897,11 +816,6 @@ public final class EditorSession {
     private var fileTitle: String {
         let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return typed.isEmpty ? states[.title, default: PartLedger()].held : typed
-    }
-
-    private static func whereKept(_ place: URL?) -> String {
-        guard let place else { return "" }
-        return " " + String(localized: "A copy of your text is in \(place.path).", bundle: .module)
     }
 
     // MARK: Saving
@@ -945,6 +859,10 @@ public final class EditorSession {
 
     private func pass(retrying: Bool) async {
         guard opened, !stopped else { return }
+        guard phase != .inBin else {
+            holdForBin()
+            return
+        }
         while let text = states[.body]?.nextLate() { await send(text) }
         let ready = EditorPart.allCases.filter { part in
             let state = states[part, default: PartLedger()]
@@ -992,7 +910,7 @@ public final class EditorSession {
         }
         for (part, _) in parts(of: edit) { states[part, default: PartLedger()].returned() }
         if let outcome { await handle(outcome, for: edit, directly: true) }
-        if let failure { keepUnsent(edit, kind: .couldNotKeep, reason: Self.couldNotKeep(failure)) }
+        if let failure { keepUnsent(edit, kind: .couldNotKeep, reason: .failed(Self.words(for: failure))) }
     }
 
     /// The version to base `edit` on when earlier text of its parts waits in the queue.
@@ -1013,7 +931,7 @@ public final class EditorSession {
             let outcome = try await document.save(edit, readAt: text.version)
             lateAnswered(outcome, text: text.text)
         } catch {
-            lateNotKept(text.text, reason: Self.couldNotKeep(error))
+            keepInFile(text.text, reason: .failed(Self.words(for: error)))
         }
     }
 
@@ -1025,20 +943,10 @@ public final class EditorSession {
         case .queued:
             states[.body, default: PartLedger()].lateEnqueued(text)
         case .keptAsCopy(let copyID, _, _, _):
-            let words = String(
-                localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
-            replaceNotices(
-                of: nil, with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: nil),
-                onlyKind: .keptAsCopy(copyID))
+            replaceNotices(of: nil, with: Notice(kind: .keptAsCopy(copyID)), onlyKind: .keptAsCopy(copyID))
         case .held(let unsent), .refused(let unsent):
-            lateNotKept(text, reason: unsent.reason)
+            keepInFile(text, reason: .stated(unsent.reason))
         }
-    }
-
-    private func lateNotKept(_ text: String, reason: String) {
-        let words =
-            reason.hasSuffix(".") || reason.hasSuffix("?") || reason.hasSuffix("!") ? reason : reason + "."
-        keepInFile(text, reason: words)
     }
 
     private func settled(_ settlement: SaveSettlement) async {
@@ -1089,9 +997,9 @@ public final class EditorSession {
             }
             noticeCopy(copyID)
         case .held(let unsent):
-            keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .held, reason: unsent.reason)
+            keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .held, reason: .stated(unsent.reason))
         case .refused(let unsent):
-            keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: unsent.reason)
+            keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: .stated(unsent.reason))
         }
     }
 
@@ -1191,26 +1099,20 @@ public final class EditorSession {
 
     private func noticeCopy(_ copyID: String) {
         let held = EditorPart.allCases.filter { states[$0]?.copy == copyID }
-        var words = String(
-            localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
-        var unsent: DocumentEdit?
-        var file: URL?
-        if !held.isEmpty {
-            words +=
-                " "
-                + String(
-                    localized:
-                        "What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
-                    bundle: .module)
-            unsent = DocumentEdit(
-                title: held.contains(.title) ? title : nil, body: held.contains(.body) ? body : nil)
-            file = held.compactMap { states[$0]?.file?.url }.last
-            words += Self.whereKept(file)
-        }
         replaceNotices(
-            of: nil,
-            with: Notice(id: UUID(), kind: .keptAsCopy(copyID), message: words, part: nil, unsent: unsent, file: file),
+            of: nil, with: Notice(kind: .keptAsCopy(copyID), unsent: unsent(of: held), file: file(of: held)),
             onlyKind: .keptAsCopy(copyID))
+    }
+
+    /// The drafts of `parts`, for a notice that is about them all, or `nil` when there are none.
+    private func unsent(of parts: [EditorPart]) -> DocumentEdit? {
+        guard !parts.isEmpty else { return nil }
+        return DocumentEdit(title: parts.contains(.title) ? title : nil, body: parts.contains(.body) ? body : nil)
+    }
+
+    /// The latest file this session wrote for one of `parts`.
+    private func file(of parts: [EditorPart]) -> URL? {
+        parts.compactMap { states[$0]?.file?.url }.last
     }
 
     /// Shows what the item holds in place of text typed since a save became a copy.
@@ -1239,21 +1141,17 @@ public final class EditorSession {
     }
 
     /// Text that was not kept: it stays in the editor and in a file, and the person is told why.
-    private func keepUnsent(_ edit: DocumentEdit, kind: Notice.Kind, reason: String) {
+    private func keepUnsent(_ edit: DocumentEdit, kind: Notice.Kind, reason: Notice.Reason) {
         for (part, text) in parts(of: edit) {
-            states[part, default: PartLedger()].notKept(text, reason: reason)
+            states[part, default: PartLedger()].notKept(text, reason: reason.words)
             let place = rescue(part, text: text)
             replaceNotices(
                 of: part,
                 with: Notice(
-                    id: UUID(), kind: kind, message: reason + " " + Self.staysHere + Self.whereKept(place), part: part,
+                    kind: kind, reason: reason, part: part,
                     unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil),
                     file: place))
         }
-    }
-
-    private static func couldNotKeep(_ error: any Error) -> String {
-        String(localized: "The text couldn’t be kept: \(words(for: error))", bundle: .module)
     }
 
     static func words(for error: any Error) -> String {
@@ -1286,17 +1184,12 @@ public final class EditorSession {
             if same(incoming, draft(part)) {
                 states[part, default: PartLedger()].changedElsewhere(incoming, version: text.version, isDraft: true)
                 release(part, holding: incoming)
+                // The item holds the text a notice offers to try again, so there is nothing left to try.
+                removeNotices { $0.part == part && $0.canTryAgain }
                 continue
             }
             if isUnsaved(part) || state.failed != nil {
-                let words = String(
-                    localized:
-                        "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.",
-                    bundle: .module)
-                replaceNotices(
-                    of: part,
-                    with: Notice(id: UUID(), kind: .changedElsewhere, message: words, part: part, unsent: nil),
-                    onlyKind: .changedElsewhere)
+                replaceNotices(of: part, with: Notice(kind: .changedElsewhere, part: part), onlyKind: .changedElsewhere)
                 continue
             }
             states[part, default: PartLedger()].changedElsewhere(incoming, version: text.version, isDraft: false)
@@ -1361,9 +1254,9 @@ public final class EditorSession {
         case .here:
             if !opened {
                 await read()
-            } else if phase == .gone {
+            } else if phase == .gone || phase == .inBin {
                 phase = .ready
-                removeNotices { $0.kind == .deleted }
+                removeNotices { $0.kind == .deleted || $0.kind == .inBin }
                 // Text typed while the item was in the Bin goes to it now it is back.
                 await pass(retrying: true)
             }
@@ -1372,39 +1265,47 @@ public final class EditorSession {
         case .unavailable(let reason):
             // An open item keeps its text and goes on saving; only one not open yet says why it can't be read.
             if !opened { phase = .unavailable(reason) }
+        case .inBin:
+            // An item that was never open has nothing to edit, as one opened in the Bin.
+            guard opened else {
+                phase = .gone
+                return
+            }
+            phase = .inBin
+            removeNotices { $0.kind == .deleted }
+            holdForBin()
         case .gone:
             phase = .gone
             // An item that was never open has no text to keep, and shows that it was not found.
             guard opened else { return }
-            let words = String(
-                localized:
-                    "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it.",
-                bundle: .module)
-            replaceNotices(
-                of: nil, with: Notice(id: UUID(), kind: .deleted, message: words, part: nil, unsent: nil),
-                onlyKind: .deleted)
+            removeNotices { $0.kind == .inBin }
+            replaceNotices(of: nil, with: Notice(kind: .deleted), onlyKind: .deleted)
         }
+    }
+
+    /// Keeps what is typed into an item in the Bin in a file, and says so in the Bin's notice.
+    ///
+    /// Nothing is sent: the item takes no change until it is restored, and then the text is saved to it.
+    private func holdForBin() {
+        let typed = EditorPart.allCases.filter { isUnsaved($0) && states[$0]?.copy == nil }
+        for part in typed { rescueDraft(part) }
+        let notice = Notice(
+            id: notices.first { $0.kind == .inBin }?.id ?? UUID(), kind: .inBin, unsent: unsent(of: typed),
+            file: file(of: typed))
+        replaceNotices(of: nil, with: notice, onlyKind: .inBin)
     }
 
     // MARK: Notices
 
     /// Tells the person something went wrong with the page itself.
     public func pageTrouble(_ message: String) {
-        replaceNotices(
-            of: nil, with: Notice(id: UUID(), kind: .pageTrouble, message: message, part: nil, unsent: nil),
-            onlyKind: .pageTrouble)
+        replaceNotices(of: nil, with: Notice(kind: .pageTrouble, reason: .stated(message)), onlyKind: .pageTrouble)
     }
 
     /// Keeps text the page refused in a new file, and tells the person in a notice of its own.
     public func keepRefusedText(_ text: String) {
         guard !text.isEmpty else { return }
-        keepInFile(
-            text,
-            reason: String(
-                localized:
-                    "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.",
-                bundle: .module),
-            kind: .foldedText)
+        keepInFile(text, reason: nil, kind: .foldedText)
     }
 
     /// Removes `notice`, which acknowledges the unkept text it names in the file it names, as that text is now.

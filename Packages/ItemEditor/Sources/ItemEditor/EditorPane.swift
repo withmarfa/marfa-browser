@@ -64,7 +64,7 @@ private struct EditorContent: View {
                 EmptyState(
                     Text("Item Not Found", bundle: .module),
                     detail: Text("This item was deleted, or it isn’t on this Mac.", bundle: .module))
-            case .ready, .gone:
+            case .ready, .gone, .inBin:
                 editor
             }
         }

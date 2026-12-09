@@ -20,8 +20,8 @@ public enum ItemEditor {
     /// text opens through `navigation`, and `links` says what a link names and which titles to offer after `[[`.
     /// `rescue` is where text a save did not keep is written, and `reports` tells the person at once of text an editor
     /// could not save as its pane went, such as when its window closed. A document that reports where its item stands
-    /// (`DocumentPresenceReporting`) lets the editor show an item that has not reached this Mac yet, or was deleted
-    /// elsewhere while it is open.
+    /// (`DocumentPresenceReporting`) lets the editor show an item that has not reached this Mac yet, or was moved to
+    /// the Bin or deleted elsewhere while it is open.
     @MainActor
     public static func pane(
         for itemID: String, heading: ItemHeadingLines = ItemHeadingLines(), documents: any ItemDocumentSource,

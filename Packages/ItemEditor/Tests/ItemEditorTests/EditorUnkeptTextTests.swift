@@ -460,21 +460,99 @@ struct EditorUnkeptTextTests {
         let editor = session(presence, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
         document.delete()
-        presence.report(.gone)
-        #expect(await eventually { editor.phase == .gone })
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
+        let bin = try #require(editor.notices.first)
+        #expect(bin.kind == .inBin && editor.notices.count == 1)
+        #expect(bin.file == nil && bin.unsent == nil, "Nothing was typed yet.")
+        #expect(editor.canEdit, "What was open stays open.")
+
         editor.bodyEdited("Typed while in the Bin")
         await editor.save()
+        #expect(document.saves.isEmpty, "Nothing is sent to an item in the Bin.")
         #expect(scratch.texts == ["Typed while in the Bin"])
         #expect(editor.hasTextNotKept)
+        let held = try #require(editor.notices.first)
+        #expect(held.id == bin.id, "The one notice says where the text is now.")
+        #expect(held.kind == .inBin && editor.notices.count == 1)
+        #expect(held.file == scratch.files.first)
+        #expect(held.unsent == DocumentEdit(body: "Typed while in the Bin"))
+        #expect(!held.canTryAgain, "Trying again cannot save to an item in the Bin.")
+        #expect(held.message.contains("in the Bin") && !held.message.contains("deleted"))
+        #expect(held.message.contains("restored"))
+        let reason = try #require(editor.unkeptText.first?.reason)
+        #expect(reason.contains("in the Bin") && reason.contains("restored") && !reason.contains("deleted"))
 
         document.putBack()
         presence.report(.here)
 
         #expect(await eventually { document.current?.body == "Typed while in the Bin" })
         #expect(await eventually { scratch.files.isEmpty }, "The file is let go once the text is saved.")
-        #expect(editor.notices.isEmpty, "No notice still says the item was deleted.")
+        #expect(editor.notices.isEmpty, "No notice still says the item is in the Bin.")
         #expect(!editor.hasTextNotKept)
         #expect(await unsaved.flushAll(reportShown: true).canProceed)
+    }
+
+    @Test func aFlushOfAnItemInTheBinSaysTheTextSavesOnRestore() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, rescue: scratch.rescue)
+        await editor.start()
+        document.delete()
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
+        editor.bodyEdited("Typed while in the Bin")
+
+        guard case .failed(let reason) = await editor.flush(.body) else {
+            Issue.record("The flush kept text that an item in the Bin does not hold.")
+            return
+        }
+        let file = try #require(scratch.files.first)
+        #expect(reason.contains("in the Bin") && reason.contains(file.path) && !reason.contains("deleted"))
+        #expect(document.saves.isEmpty)
+    }
+
+    @Test func anItemDeletedForGoodWhileInTheBinTakesTheBinNoticeDown() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, rescue: scratch.rescue)
+        await editor.start()
+        document.delete()
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
+
+        presence.report(.gone)
+
+        #expect(await eventually { editor.phase == .gone })
+        #expect(editor.notices.map(\.kind) == [.deleted])
+    }
+
+    @Test func textTypedIntoAnItemDeletedForGoodIsReportedInAFileAfterTheEditorCloses() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let unsaved = UnsavedText()
+        let editor = session(presence, unsavedText: unsaved, rescue: scratch.rescue)
+        await editor.start()
+        document.delete()
+        presence.report(.gone)
+        #expect(await eventually { editor.phase == .gone })
+
+        editor.bodyEdited("Typed after the purge")
+        await editor.stop()
+        let report = try #require(await editor.reportAfterClosing(), "A report names the file.")
+
+        let file = try #require(scratch.files.first)
+        #expect(scratch.texts == ["Typed after the purge"])
+        #expect(report.files == [file])
+        let reason = try #require(report.failures.first?.reason)
+        #expect(reason.contains(file.path), "The report names the file that holds the text.")
+        #expect(!reason.contains("stays here"), "The editor has gone, so nothing says the text is still there.")
     }
 }
 
