@@ -236,7 +236,7 @@ public final class EditorSession {
     /// Registers the title and the body with `UnsavedText`, follows the item and reads it.
     ///
     /// A document that reports where its item stands (`DocumentPresenceReporting`) tells the session when the item has
-    /// not reached this Mac yet and when it is deleted.
+    /// not reached this Mac yet, and when it is moved to the Bin or deleted.
     public func start() async {
         guard watchers.isEmpty else { return }
         register()
@@ -370,7 +370,7 @@ public final class EditorSession {
     /// The text the Marfa does not hold, with why and where it is.
     ///
     /// While the editor shows, that is text the Marfa refused or held or a save could not send, text typed since a save
-    /// became a copy, text typed into an item that was deleted, and text that never went to the item, kept in a file.
+    /// became a copy, text typed into an item in the Bin or deleted, and text that never went to the item, kept in a file.
     /// Text waiting for its pause is not, since closing saves it. Once the session has stopped, it is all text that is
     /// not saved, since a stopped session sends nothing.
     public var unkeptText: [UnkeptText] {
