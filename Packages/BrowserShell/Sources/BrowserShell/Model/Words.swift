@@ -445,10 +445,6 @@ enum Words {
     static var wayAddFiles: String {
         String(localized: "Pictures, PDFs, recordings, anything on this Mac.", bundle: .module)
     }
-    static var emptyMarfa: String { String(localized: "Nothing in this Marfa yet", bundle: .module) }
-    static var emptyMarfaHint: String {
-        String(localized: "Drop files here to add them, or make an item.", bundle: .module)
-    }
     static var noViews: String { String(localized: "No views yet", bundle: .module) }
     static var noViewsHint: String {
         String(
@@ -460,7 +456,6 @@ enum Words {
     static var noCollectionsHint: String {
         String(localized: "A collection gathers the items you choose, of any type.", bundle: .module)
     }
-    static var emptyPlaceHint: String { String(localized: "Drop files here to add them.", bundle: .module) }
 
     static func emptyPlace(_ place: Place) -> String {
         switch place {

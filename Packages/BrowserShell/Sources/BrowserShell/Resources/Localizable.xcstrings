@@ -419,28 +419,6 @@
         }
       }
     },
-    "Drop files here to add them, or make an item." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drop files here to add them, or make an item."
-          }
-        }
-      }
-    },
-    "Drop files here to add them." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drop files here to add them."
-          }
-        }
-      }
-    },
     "Edited" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -767,17 +745,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "None"
-          }
-        }
-      }
-    },
-    "Nothing in this Marfa yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing in this Marfa yet"
           }
         }
       }
