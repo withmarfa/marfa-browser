@@ -49,6 +49,14 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
   reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
 
+## The catalog
+
+- **A read that fails keeps what the model had.** `ItemCatalog.types()`, `views()` and `tags()` throw when the copy cannot
+  answer, never an empty list, so the model keeps the last types, views and tags it read and draws no empty tabs. Where
+  nothing was read yet, the catalog is empty as before.
+- **Commands ask the count, not the list.** `isEnabled(_:)` reads `targetCount` and `singleTarget`, which copy and sort
+  nothing, and `targets` (sorted) is built only when a command runs.
+
 ## The keyboard after an overlay
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as

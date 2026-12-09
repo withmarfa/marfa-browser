@@ -24,7 +24,7 @@ public enum ExportInterval: String, CaseIterable, Sendable, Hashable {
 /// what the pane itself decides: when to ask first, the state of an export, and when an export is due.
 @MainActor
 @Observable
-public final class AccountModel {
+public final class AccountPaneModel {
     /// Where an export the person asked for stands.
     public enum Transfer: Sendable, Hashable {
         case idle

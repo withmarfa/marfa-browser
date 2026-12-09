@@ -223,7 +223,7 @@ struct CatalogTests {
             SavedView(id: "v1", version: 1, settings: ViewSettings(title: "Reading")),
             SavedView(id: "v2", version: 1, state: .archived, settings: ViewSettings(title: "Old")),
         ])
-        #expect(await rig.backend.views() == [NamedItem(id: "v1", title: "Reading")])
+        #expect(try await rig.backend.views() == [NamedItem(id: "v1", title: "Reading")])
     }
 
     @Test func anItemsWebAddressIsMadeFromTheMarfasAddress() throws {
@@ -236,7 +236,7 @@ struct CatalogTests {
         let rig = try Rig(items: [
             ShellFixtures.item("a", tags: ["later", "plan"]), ShellFixtures.item("b", tags: ["later"]),
         ])
-        #expect(await rig.backend.tags() == [TagUse(name: "later", count: 2), TagUse(name: "plan", count: 1)])
+        #expect(try await rig.backend.tags() == [TagUse(name: "later", count: 2), TagUse(name: "plan", count: 1)])
     }
 }
 

@@ -45,7 +45,7 @@ extension ShellModel {
                 return await Self.attempt {
                     let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
                     guard let self else { return }
-                    self.savedViews = await backend.views()
+                    if let views = try? await backend.views() { self.savedViews = views }
                     self.go(to: .view(view.id))
                 }
             }
@@ -167,7 +167,7 @@ extension ShellModel {
     func deleteView(_ id: String) async {
         do {
             try await backend.deleteView(id)
-            savedViews = await backend.views()
+            if let views = try? await backend.views() { savedViews = views }
             if viewID == id { go(to: .home) }
             showNotice(Words.viewDeleted)
         } catch {

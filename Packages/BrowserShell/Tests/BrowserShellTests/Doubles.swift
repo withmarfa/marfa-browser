@@ -212,10 +212,34 @@ final class FakeBackend: ShellBackend {
 
     func binRetentionDays() async -> Int? { retention }
 
-    func types() async -> [TypeEntry] { typeList }
-    func views() async -> [NamedItem] { viewList }
+    /// What the catalog reads throw while it is set.
+    var catalogFailure: (any Error)?
+    private var catalogListeners: [AsyncStream<CatalogChange>.Continuation] = []
+
+    func types() async throws -> [TypeEntry] {
+        if let catalogFailure { throw catalogFailure }
+        return typeList
+    }
+    func views() async throws -> [NamedItem] {
+        if let catalogFailure { throw catalogFailure }
+        return viewList
+    }
     func query(forView id: String) async -> SavedViewQuery? { nil }
-    func tags() async -> [TagUse] { tagList }
+    func tags() async throws -> [TagUse] {
+        if let catalogFailure { throw catalogFailure }
+        return tagList
+    }
+
+    func catalogChanges() -> AsyncStream<CatalogChange> {
+        let (stream, continuation) = AsyncStream.makeStream(of: CatalogChange.self)
+        catalogListeners.append(continuation)
+        return stream
+    }
+
+    /// Tells every stream `catalogChanges()` gave that `change` happened.
+    func sendCatalogChange(_ change: CatalogChange) {
+        for listener in catalogListeners { listener.yield(change) }
+    }
     func webURL(of itemID: String) -> URL? { nil }
 
     /// A gate each change waits at before it answers, for a test of a request made while one is out.

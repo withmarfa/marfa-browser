@@ -12,7 +12,7 @@ import Testing
 struct SettingsWindowRig {
     let scratch = ScratchDefaults()
     let preferences: AppPreferences
-    let account: AccountModel
+    let account: AccountPaneModel
     let window: NSWindow
 
     /// - Parameters:
@@ -27,16 +27,17 @@ struct SettingsWindowRig {
         preferences.settingsPane = pane.rawValue
         preferences.interfaceTextSize = Int(textSize)
         if showsUpdatesAndExports {
-            scratch.defaults.set(ExportInterval.daily.rawValue, forKey: AccountModel.Key.interval)
+            scratch.defaults.set(ExportInterval.daily.rawValue, forKey: AccountPaneModel.Key.interval)
             scratch.defaults.set(
-                AccountModel.bookmark(for: FileManager.default.temporaryDirectory), forKey: AccountModel.Key.folder)
+                AccountPaneModel.bookmark(for: FileManager.default.temporaryDirectory),
+                forKey: AccountPaneModel.Key.folder)
             scratch.defaults.set(
-                Date(timeIntervalSince1970: 1_800_000_000), forKey: AccountModel.Key.lastExport(of: "a"))
+                Date(timeIntervalSince1970: 1_800_000_000), forKey: AccountPaneModel.Key.lastExport(of: "a"))
         }
         let shortcuts = ShortcutStore(
             catalog: CommandCatalog(BrowserCommand.foundation), defaults: scratch.defaults,
             registrar: FakeRegistrar())
-        account = AccountModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
+        account = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
         let view = AppSettingsView(
             preferences: preferences, shortcuts: shortcuts,
             icon: AppIconStore(defaults: scratch.defaults, surface: FakeDock()), links: OpenLinksModel(),

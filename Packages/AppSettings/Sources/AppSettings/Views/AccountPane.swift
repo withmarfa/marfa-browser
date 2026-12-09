@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// The Marfa the app is signed in to, what it may do there, and what this Mac keeps of it.
 struct AccountPane: View {
-    @Bindable var model: AccountModel
+    @Bindable var model: AccountPaneModel
     @Bindable var preferences: AppPreferences
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 

@@ -273,20 +273,36 @@ public struct SavedViewQuery: Hashable, Sendable {
     }
 }
 
+/// Which parts of the catalog changed.
+public struct CatalogChange: OptionSet, Sendable, Hashable {
+    public let rawValue: Int
+
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    public static let types = CatalogChange(rawValue: 1 << 0)
+    public static let views = CatalogChange(rawValue: 1 << 1)
+    public static let tags = CatalogChange(rawValue: 1 << 2)
+    public static let all: CatalogChange = [.types, .views, .tags]
+}
+
 /// Reads what the shell offers to narrow by and to go to.
+///
+/// A read that fails throws. It never answers an empty list, which a caller cannot tell from a Marfa that holds none.
 @MainActor
 public protocol ItemCatalog: AnyObject, Sendable {
     /// The open Marfa's instance ID, which keys what the shell keeps on this Mac.
     var instanceID: String { get }
 
     /// The types the person can read, with every type beneath another listed as its own entry.
-    func types() async -> [TypeEntry]
+    func types() async throws -> [TypeEntry]
     /// The saved views.
-    func views() async -> [NamedItem]
+    func views() async throws -> [NamedItem]
     /// The query a saved view selects and orders by, or `nil` where the copy cannot answer it.
     func query(forView id: String) async -> SavedViewQuery?
     /// The tags in use.
-    func tags() async -> [TagUse]
+    func tags() async throws -> [TagUse]
+    /// What in the catalog changed, as the copy hears of it. Each call gives a stream of its own.
+    func catalogChanges() -> AsyncStream<CatalogChange>
     /// An item's address on the web, `<address>/i/<item id>` as the Marfa's `web_url` is made, or `nil` where it cannot be made.
     func webURL(of itemID: String) -> URL?
 }
