@@ -27,7 +27,8 @@ import Testing
                 "Lisbon, May 2027"
             ),
             ("N12-Add-Web-Address", .addWebAddress, "https://www.timeout.com/lisbon"),
-            ("N12-Add-Web-Address-Wrong", .addWebAddress, "timeout.com"),
+            ("N12-Add-Web-Address-Wrong", .addWebAddress, "timeout"),
+            ("N12-Add-Web-Address-Bare", .addWebAddress, "timeout.com/lisbon"),
         ]
         for (page, kind, text) in sheets {
             try await draw(

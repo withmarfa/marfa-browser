@@ -65,7 +65,15 @@ enum NameSheetKind: Hashable, Identifiable {
     func accepts(_ text: String) -> Bool {
         let text = Self.cleaned(text)
         guard !text.isEmpty, isChanged(text) else { return false }
-        return self != .addWebAddress || Self.isWebAddress(text)
+        return self != .addWebAddress || WebAddress(typed: text) != nil
+    }
+
+    /// The address a web address sheet saves, where it differs from what was typed, or `nil`.
+    func note(for text: String) -> String? {
+        guard self == .addWebAddress, let address = WebAddress(typed: text),
+            address.url.absoluteString != Self.cleaned(text)
+        else { return nil }
+        return Words.savesAs(address.url.absoluteString)
     }
 
     /// Whether the text says something the starting text does not, so there is something to save.
@@ -78,15 +86,17 @@ enum NameSheetKind: Hashable, Identifiable {
     /// An empty field has no reason: its button is unavailable.
     func problem(with text: String) -> String? {
         let text = Self.cleaned(text)
-        guard self == .addWebAddress, !text.isEmpty, !Self.isWebAddress(text) else { return nil }
+        guard self == .addWebAddress, !text.isEmpty, WebAddress(typed: text) == nil else { return nil }
         return Words.notAWebAddress
     }
+}
 
-    private static func isWebAddress(_ text: String) -> Bool {
-        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https"
-        else { return false }
-        return url.host()?.isEmpty == false
-    }
+/// What a web address sheet does about a bookmark that already holds the address typed.
+struct HeldBookmarks {
+    /// The bookmark that holds the address, or `nil` where none does or the copy cannot say.
+    var find: @MainActor (_ text: String) async -> NamedItem?
+    /// Opens the bookmark with the ID.
+    var open: @MainActor (_ id: String) -> Void
 }
 
 /// A small sheet's text, from the moment it opens to the moment it saves or is cancelled.
@@ -98,6 +108,10 @@ enum NameSheetKind: Hashable, Identifiable {
 ///
 /// A sheet the app takes away, such as with its window, saves what it holds as it goes. What it cannot keep stays
 /// registered and is reported with the text, so nothing typed is dropped.
+///
+/// A web address that a bookmark holds already is said so at the first Add, which saves nothing; Add Another then
+/// adds it, and Open Bookmark opens that bookmark and keeps nothing. A quit or the sheet going adds no second bookmark
+/// for an address held already, since the Marfa holds it.
 @MainActor
 @Observable
 final class NameSheetModel: SheetText {
@@ -120,13 +134,17 @@ final class NameSheetModel: SheetText {
     ///
     /// The key is an item ID, so a sheet that makes an item makes it with that ID.
     @ObservationIgnored private var sent: (text: String, key: String)?
+    @ObservationIgnored private let held: HeldBookmarks?
+    /// The bookmark found holding the text last checked, and that text.
+    private var found: (text: String, bookmark: NamedItem)?
 
     init(
-        _ kind: NameSheetKind, unsaved: UnsavedText, save: @escaping @MainActor (String, String) async -> String?,
-        close: @escaping @MainActor () -> Void
+        _ kind: NameSheetKind, unsaved: UnsavedText, held: HeldBookmarks? = nil,
+        save: @escaping @MainActor (String, String) async -> String?, close: @escaping @MainActor () -> Void
     ) {
         self.kind = kind
         self.unsaved = unsaved
+        self.held = held
         self.save = save
         self.close = close
         text = kind.startingText
@@ -135,8 +153,21 @@ final class NameSheetModel: SheetText {
     /// Whether the main button is available.
     var canSubmit: Bool { kind.accepts(text) && !isSaving }
 
-    /// What to say under the field: why the last save failed, or why the text cannot be saved.
-    var message: String? { failure ?? kind.problem(with: text) }
+    /// The bookmark that already holds the address in the field, once Add has found it.
+    var duplicate: NamedItem? {
+        guard let found, found.text == NameSheetKind.cleaned(text) else { return nil }
+        return found.bookmark
+    }
+
+    /// What to say under the field: why the last save failed, why the text cannot be saved, or that a bookmark
+    /// holds the address already.
+    var message: String? { failure ?? kind.problem(with: text) ?? duplicate.map { Words.bookmarkHeld($0.title) } }
+
+    /// What to say under the field that is not a problem: the address the sheet saves.
+    var note: String? { message == nil ? kind.note(for: text) : nil }
+
+    /// The words of the main button.
+    var mainButton: String { duplicate == nil ? kind.mainButton : Words.addAnother }
 
     /// Adds the sheet to the list of text fields that write Marfa data.
     ///
@@ -165,9 +196,30 @@ final class NameSheetModel: SheetText {
     }
 
     /// Saves, and closes the sheet when it is saved.
+    ///
+    /// A web address a bookmark holds already is not saved until Add is chosen again for the same address.
     func submit() async {
         guard canSubmit else { return }
-        if let reason = await write(NameSheetKind.cleaned(text)) { failure = reason } else { finish() }
+        let cleaned = NameSheetKind.cleaned(text)
+        if let held, duplicate == nil {
+            isSaving = true
+            let bookmark = await held.find(cleaned)
+            isSaving = false
+            guard NameSheetKind.cleaned(text) == cleaned else { return }
+            if let bookmark {
+                failure = nil
+                found = (cleaned, bookmark)
+                return
+            }
+        }
+        if let reason = await write(cleaned) { failure = reason } else { finish() }
+    }
+
+    /// Open Bookmark: opens the bookmark that holds the address, and keeps nothing, as Cancel.
+    func openDuplicate() {
+        guard let bookmark = duplicate, let held else { return }
+        cancel()
+        held.open(bookmark.id)
     }
 
     /// Closes the sheet and keeps nothing.
@@ -193,6 +245,10 @@ final class NameSheetModel: SheetText {
         if let saving { return Self.outcome(await saving.value) }
         guard !NameSheetKind.cleaned(text).isEmpty, kind.isChanged(text) else { return .nothingToSave }
         if let problem = kind.problem(with: text) { return .failed(reason: problem) }
+        if let held, await held.find(NameSheetKind.cleaned(text)) != nil {
+            finish()
+            return .kept
+        }
         guard let reason = await write(NameSheetKind.cleaned(text)) else {
             finish()
             return .kept

@@ -4,7 +4,7 @@ import Foundation
 extension ShellModel {
     // MARK: Making an item
 
-    /// The type a new item is made as: the type of the place shown, or a note, or the first the person may make.
+    /// The type a new item is made as: the type of the place shown, or a note, or the first that can be made here.
     var newItemType: String { quickAddHost.typeShown }
 
     /// What the New menu offers now.

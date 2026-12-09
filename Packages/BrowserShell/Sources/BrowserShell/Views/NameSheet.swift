@@ -38,16 +38,26 @@ struct NameSheetForm: View {
                     .onSubmit { Task { await model.submit() } }
                 if let message = model.message {
                     Text(message).textStyle(.callout).foregroundStyle(DesignColor.destructive)
+                } else if let note = model.note {
+                    Text(note).textStyle(.callout).foregroundStyle(DesignColor.textSecondary)
                 }
             },
             foot: {
                 CommandButton(.cancel) { model.cancel() }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.isSaving)
+                if model.duplicate != nil {
+                    CommandButton {
+                        model.openDuplicate()
+                    } label: {
+                        Text(Words.openBookmark)
+                    }
+                    .disabled(model.isSaving)
+                }
                 CommandButton(.main) {
                     Task { await model.submit() }
                 } label: {
-                    Text(model.kind.mainButton)
+                    Text(model.mainButton)
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.canSubmit)

@@ -246,13 +246,16 @@ struct WebAddressWriteTests {
         #expect(asked.limit == 1)
         let filter = try FilterExpression(decoding: try #require(asked.filter))
         guard case .condition(let condition)? = filter.conditions.first, case .list(let values)? = condition.value
-        else { Issue.record("The filter is \(filter)"); return }
+        else {
+            Issue.record("The filter is \(filter)")
+            return
+        }
         #expect(condition.field == .property("url"))
         #expect(condition.operator == .in)
-        #expect(
-            Set(values) == Set(
-                ["https://example.com/a", "https://example.com/a/", "http://example.com/a", "http://example.com/a/"]
-                    .map(FilterValue.text)))
+        let spellings = [
+            "https://example.com/a", "https://example.com/a/", "http://example.com/a", "http://example.com/a/",
+        ]
+        #expect(Set(values) == Set(spellings.map(FilterValue.text)))
     }
 
     @Test func aBookmarkWithNoTitleIsNamedByItsHost() async throws {

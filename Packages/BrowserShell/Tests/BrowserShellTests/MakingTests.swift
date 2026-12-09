@@ -58,6 +58,7 @@ private struct QuickRig {
         TypeEntry(id: "core.collection", label: "Collection", plural: "Collections"),
         TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"),
         TypeEntry(id: "core.image", label: "Image", plural: "Images", creatable: false),
+        TypeEntry(id: "core.file.audio", label: "Audio", plural: "Audio", unsettable: ["File"]),
     ]
 
     static let noteForm = NewItemForm(
@@ -316,6 +317,14 @@ struct QuickAddKeyTests {
         #expect(rig.model.tier == .library)
         rig.model.press(.optionTab)
         #expect(rig.model.tier == .feed)
+    }
+
+    @Test func theTypePillOffersOnlyTypesThatCanBeMadeHere() async throws {
+        let rig = try await QuickRig(recent: ["core.file.audio"])
+        #expect(!rig.model.typeOffers.map(\.id).contains("core.file.audio"))
+        #expect(rig.model.allTypes.map(\.id) == ["core.collection", "core.note", "app.plant", "core.task"])
+        rig.model.choose(type: "core.file.audio")
+        #expect(rig.model.type == "core.note")
     }
 
     @Test func withFullKeyboardAccessTabMovesThroughTheControlsAndKeepsTheTypeAndTheKeyboardInQuickAdd() async throws {
@@ -1016,6 +1025,18 @@ struct ShellMakingTests {
         #expect(menu.first?.name == "Plant")
         #expect(menu.recent.map(\.id) == ["core.note", "core.task", "core.bookmark", "core.collection"])
         #expect(menu.all.map(\.name) == ["Bookmark", "Collection", "Event", "Note", "Plant", "Task"])
+    }
+
+    @Test func aTypeThatNeedsAFieldTheAppCannotSetIsOfferedNowhere() {
+        let audio = TypeEntry(id: "core.file.audio", label: "Audio", plural: "Audio", unsettable: ["File"])
+        let menu = NewMenu(
+            types: [type("core.note", "Note"), audio], shown: "core.file.audio", recent: ["core.file.audio"])
+        #expect(menu.first == nil)
+        #expect(menu.recent.isEmpty)
+        #expect(menu.all.map(\.id) == ["core.note"])
+        #expect(NewItemType.shown(place: .type("core.file.audio"), narrowed: [], types: [audio]) == MarfaTypes.note)
+        let types = [type("core.note", "Note"), audio]
+        #expect(NewItemType.shown(place: .allItems, narrowed: ["core.file.audio"], types: types) == "core.note")
     }
 
     @Test func withNothingMadeThereIsNoRecent() {

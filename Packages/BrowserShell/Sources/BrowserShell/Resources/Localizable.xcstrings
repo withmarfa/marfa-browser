@@ -1321,17 +1321,6 @@
         }
       }
     },
-    "This isn’t a web address. It starts with http:// or https://." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This isn’t a web address. It starts with http:// or https://."
-          }
-        }
-      }
-    },
     "Up to %lld other items also go to the Bin." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3561,6 +3550,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld files couldn’t be added. Choose Add to try again."
+          }
+        }
+      }
+    },
+    "Items of type “%@” can’t be made in Marfa Browser." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items of type “%@” can’t be made in Marfa Browser."
+          }
+        }
+      }
+    },
+    "This isn’t a web address, such as example.com." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn’t a web address, such as example.com."
+          }
+        }
+      }
+    },
+    "Saves as %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves as %@"
+          }
+        }
+      }
+    },
+    "A bookmark for this address is already in your Marfa: “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bookmark for this address is already in your Marfa: “%@”."
+          }
+        }
+      }
+    },
+    "Open Bookmark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Bookmark"
+          }
+        }
+      }
+    },
+    "Add Another" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Another"
           }
         }
       }

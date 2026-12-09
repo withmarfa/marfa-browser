@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Marfa
 import Testing
@@ -211,14 +212,69 @@ struct OrganisingSheetTests {
 
     // MARK: Web addresses
 
-    @Test func aWebAddressIsSavedAsABookmarkAndOpened() async {
+    @Test func aWebAddressIsSavedAsABookmarkNamedByItsPageAndOpened() async {
         let rig = rig()
+        rig.backend.pageTitles["https://www.timeout.com/lisbon"] = "Lisbon | Time Out"
         rig.model.perform(.addWebAddress)
         #expect(rig.model.sheets.nameSheet == .addWebAddress)
         await sheet(rig, .addWebAddress, text: " https://www.timeout.com/lisbon ").submit()
         #expect(rig.backend.addresses.map(\.absoluteString) == ["https://www.timeout.com/lisbon"])
+        #expect(rig.backend.addressTitles == ["Lisbon | Time Out"])
         #expect(rig.backend.addressIDs.count == 1)
         #expect(rig.model.navigation.openItemID == rig.backend.addressIDs.first)
+    }
+
+    @Test func aBareDomainIsSavedAsHTTPSAndNamedByItsHostWhenItsPageHasNoTitle() async {
+        let rig = rig()
+        let sheet = sheet(rig, .addWebAddress, text: "www.Example.com ")
+        #expect(sheet.note == Words.savesAs("https://www.example.com"))
+        await sheet.submit()
+        #expect(rig.backend.addresses.map(\.absoluteString) == ["https://www.example.com"])
+        #expect(rig.backend.addressTitles == ["example.com"])
+    }
+
+    @Test func aPageThatNeverAnswersIsWaitedForAShortTimeThenNamedByItsHost() async {
+        let rig = rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        defer { open.finish() }
+        rig.backend.titleGate = gate
+        rig.model.sheets.titlePatience = .milliseconds(50)
+        await sheet(rig, .addWebAddress, text: "slow.example/page").submit()
+        #expect(rig.backend.titlesAsked.map(\.absoluteString) == ["https://slow.example/page"])
+        #expect(rig.backend.addressTitles == ["slow.example"])
+        #expect(rig.backend.addressIDs.count == 1)
+    }
+
+    @Test func anAddressAlreadyHeldWarnsFirstAndAddsAnotherOnlyWhenAskedAgain() async {
+        let rig = rig()
+        rig.backend.bookmarksByAddress["http://example.com/a/"] = NamedItem(id: "b1", title: "Example")
+        let sheet = sheet(rig, .addWebAddress, text: "https://example.com/a")
+        await sheet.submit()
+        #expect(rig.backend.addressIDs.isEmpty)
+        #expect(sheet.duplicate == NamedItem(id: "b1", title: "Example"))
+        #expect(sheet.message == Words.bookmarkHeld("Example"))
+        #expect(sheet.mainButton == Words.addAnother)
+
+        sheet.text = "https://example.com/b"
+        #expect(sheet.duplicate == nil)
+        #expect(sheet.mainButton == DesignWords.add.string)
+        sheet.text = "https://example.com/a"
+        await sheet.submit()
+        #expect(rig.backend.addresses.map(\.absoluteString) == ["https://example.com/a"])
+        #expect(rig.model.sheets.nameSheet == nil)
+    }
+
+    @Test func openingTheBookmarkAlreadyHeldAddsNothing() async {
+        let rig = rig()
+        rig.model.perform(.addWebAddress)
+        rig.backend.bookmarksByAddress["https://example.com"] = NamedItem(id: "b1", title: "Example")
+        let sheet = sheet(rig, .addWebAddress, text: "example.com")
+        await sheet.submit()
+        sheet.openDuplicate()
+        #expect(rig.model.navigation.openItemID == "b1")
+        #expect(rig.model.sheets.nameSheet == nil)
+        #expect(rig.model.services.unsavedText.count == 0)
+        #expect(rig.backend.addressIDs.isEmpty)
     }
 
     @Test func anAddressMarfaRefusesKeepsTheText() async {

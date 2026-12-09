@@ -547,7 +547,13 @@ final class RenderBackend: ShellBackend {
     func renameCollection(_ id: String, to title: String, at version: Int64) async throws {
         try await base.renameCollection(id, to: title, at: version)
     }
-    func addWebAddress(_ address: URL, id: String) async throws { try await base.addWebAddress(address, id: id) }
+    func addWebAddress(_ address: URL, titled title: String, id: String) async throws {
+        try await base.addWebAddress(address, titled: title, id: id)
+    }
+    func bookmark(holding address: WebAddress) async throws -> NamedItem? {
+        try await base.bookmark(holding: address)
+    }
+    func pageTitle(of address: URL) async -> String? { await base.pageTitle(of: address) }
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] { [] }
     func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}
     func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {

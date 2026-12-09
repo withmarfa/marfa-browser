@@ -53,6 +53,24 @@ struct NewItemTests {
         return page
     }
 
+    // MARK: What can be made
+
+    @Test func aTypeThatCanNoLongerBeMadeWhenChosenSaysWhyAndOpensNoPage() async throws {
+        let rig = await rig()
+        #expect(rig.model.newMenu.all.contains { $0.id == "app.plant" })
+        rig.backend.typeList = Self.types.map {
+            var type = $0
+            if type.id == "app.plant" { type.unsettable = ["Species"] }
+            return type
+        }
+        await rig.marfa.catalog.read()
+        #expect(!rig.model.newMenu.all.contains { $0.id == "app.plant" })
+
+        rig.model.newItem(type: "app.plant")
+        #expect(rig.model.sheets.newItem == nil)
+        #expect(rig.model.notice?.text == Words.cannotMake("Plant"))
+    }
+
     // MARK: Its panel
 
     @Test func thePanelListsEveryFieldOfTheTypeAtOnceAndHidesTheEmptyOnesOnRequest() async throws {

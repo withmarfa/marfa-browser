@@ -28,10 +28,10 @@ struct NewMenu: Equatable {
     ///   - recent: The types made most recently in this Marfa, newest first.
     init(types: [TypeEntry], shown: String, recent: [String]) {
         var seen = Set<String>()
-        let creatable = types.filter { $0.creatable && seen.insert($0.id).inserted }
-        let names = Self.names(of: creatable)
+        let makeable = types.filter { $0.makeable && seen.insert($0.id).inserted }
+        let names = Self.names(of: makeable)
         let entries = Dictionary(
-            creatable.map { ($0.id, Entry(id: $0.id, name: names[$0.id] ?? $0.label)) }, uniquingKeysWith: { a, _ in a }
+            makeable.map { ($0.id, Entry(id: $0.id, name: names[$0.id] ?? $0.label)) }, uniquingKeysWith: { a, _ in a }
         )
         first = entries[shown]
         var listed: [Entry] = []

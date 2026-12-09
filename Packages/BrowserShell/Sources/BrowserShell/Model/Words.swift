@@ -70,8 +70,17 @@ enum Words {
         String(localized: "Marfa saves the address as a bookmark.", bundle: .module)
     }
     static var notAWebAddress: String {
-        String(localized: "This isn’t a web address. It starts with http:// or https://.", bundle: .module)
+        String(localized: "This isn’t a web address, such as example.com.", bundle: .module)
     }
+    /// The address a web address sheet saves, where it differs from what was typed.
+    static func savesAs(_ address: String) -> String {
+        String(localized: "Saves as \(address)", bundle: .module)
+    }
+    static func bookmarkHeld(_ name: String) -> String {
+        String(localized: "A bookmark for this address is already in your Marfa: “\(name)”.", bundle: .module)
+    }
+    static var openBookmark: String { String(localized: "Open Bookmark", bundle: .module) }
+    static var addAnother: String { String(localized: "Add Another", bundle: .module) }
     static var changeType: String { String(localized: "Change Type", bundle: .module) }
     static var type: String { String(localized: "Type", bundle: .module) }
     static var changeTypeMessage: String {

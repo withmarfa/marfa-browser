@@ -103,6 +103,70 @@ struct QuitWithNameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
+    // MARK: Add Web Address
+
+    private func addressSheet(_ rig: Rig, text: String) -> NameSheetModel {
+        rig.model.perform(.addWebAddress)
+        let sheet = rig.model.sheets.nameSheetModel(for: .addWebAddress)
+        rig.model.sheets.shownSheet.appeared(sheet)
+        sheet.text = text
+        return sheet
+    }
+
+    @Test func aQuitWhileAPageTitleIsBeingReadMakesOneBookmark() async throws {
+        let rig = rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        defer { open.finish() }
+        rig.backend.titleGate = gate
+        rig.model.sheets.titlePatience = .milliseconds(200)
+        let sheet = addressSheet(rig, text: "352.example/quit")
+        let submitting = Task { await sheet.submit() }
+        try await reach { rig.backend.titlesAsked.count == 1 }
+
+        let quit = quit(rig)
+        #expect(quit.start())
+        let deciding = Task { await quit.decide() }
+        let going = quitEndsTheSheet(rig, sheet)
+
+        #expect(await deciding.value)
+        await submitting.value
+        await going?.value
+        #expect(Set(rig.backend.addressIDs).count == 1)
+        #expect(rig.backend.addresses.map(\.absoluteString) == ["https://352.example/quit"])
+        #expect(rig.backend.addressTitles == ["352.example"])
+        #expect(rig.model.services.unsavedText.count == 0)
+    }
+
+    @Test func aQuitSavesAnAddressWithoutWaitingForItsPage() async {
+        let rig = rig()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        defer { open.finish() }
+        rig.backend.titleGate = gate
+        let sheet = addressSheet(rig, text: "352.example/at-once")
+        let quit = quit(rig)
+        quit.start()
+
+        await quitEndsTheSheet(rig, sheet)?.value
+        #expect(await quit.decide())
+        #expect(rig.backend.titlesAsked.isEmpty)
+        #expect(rig.backend.addressTitles == ["352.example"])
+    }
+
+    @Test func aQuitMakesNoSecondBookmarkForAnAddressAlreadyHeld() async {
+        let rig = rig()
+        rig.backend.bookmarksByAddress["https://352.example/"] = NamedItem(id: "b1", title: "Held")
+        let sheet = addressSheet(rig, text: "352.example")
+        await sheet.submit()
+        #expect(sheet.duplicate?.id == "b1")
+        let quit = quit(rig)
+        quit.start()
+
+        await quitEndsTheSheet(rig, sheet)?.value
+        #expect(await quit.decide())
+        #expect(rig.backend.addressIDs.isEmpty)
+        #expect(rig.model.services.unsavedText.count == 0)
+    }
+
     @Test func aFailedSaveStopsTheQuitWithItsReasonAndTheNextQuitSendsTheSameCreate() async {
         let rig = rig()
         rig.backend.organiseRefusal = "Marfa can’t be reached."
