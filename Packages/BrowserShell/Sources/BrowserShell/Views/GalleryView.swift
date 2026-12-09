@@ -35,7 +35,7 @@ struct GalleryView<Header: View>: View {
             .focusEffectDisabled()
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
-                guard let moved = ListKeys.handle(press, model: model) else { return .ignored }
+                guard let moved = ListKeys.handle(press, model: model, grid: .gallery) else { return .ignored }
                 if let moved { proxy.scrollTo(moved / PartSize.galleryColumns) }
                 return .handled
             }
@@ -131,13 +131,7 @@ struct ShellCard: View {
             }
         }
         .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
-        .contentShape(.rect)
-        .onTapGesture(count: 2) { open() }
-        .onTapGesture {
-            guard selectable, let index else { return open() }
-            let flags = NSApp.currentEvent?.modifierFlags ?? []
-            model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
-        }
+        .clicks(select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil, open: open)
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
     }

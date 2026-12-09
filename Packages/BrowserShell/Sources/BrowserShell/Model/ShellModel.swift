@@ -66,8 +66,14 @@ public final class ShellModel {
     var selection = ListSelection()
     /// How the lists lay out their rows.
     private(set) var layout: ListLayout
-    @ObservationIgnored private var viewport = ListViewport()
+    @ObservationIgnored private(set) var viewport = ListViewport()
     @ObservationIgnored private var lastPrefetch: Range<Int>?
+    /// The letters typed to select a row.
+    @ObservationIgnored var typedPrefix = TypedPrefix()
+    /// Where each place's list was left, so coming back to it finds the same rows.
+    @ObservationIgnored var listSpots: [Place: ListSpot] = [:]
+    /// Whether the list of the place just entered is yet to be put back where it was.
+    @ObservationIgnored var isRestoringListSpot = false
 
     /// The item shown in place of the list, followed so the page can say when it is gone.
     private(set) var watcher: ItemWatcher?
@@ -263,6 +269,11 @@ public final class ShellModel {
 
     var isItemBesideList: Bool { navigation.openItemID != nil && !itemFillsPage }
 
+    /// Whether an item, or a new item's page, fills the page and leaves no room for the place.
+    var placeIsHidden: Bool {
+        newItem != nil ? newItemFillsPage : navigation.openItemID != nil && itemFillsPage
+    }
+
     // MARK: Catalog
 
     /// Reads what the Marfa offers to narrow by and go to.
@@ -301,6 +312,8 @@ public final class ShellModel {
             selection.clear()
             viewport.reset()
             lastPrefetch = nil
+            typedPrefix.reset()
+            isRestoringListSpot = listSpots[place] != nil
             narrowing = narrowings[place] ?? ListNarrowing()
             previewURL = nil
             infoPanelShown = false
@@ -488,6 +501,7 @@ public final class ShellModel {
 
     func rowAppeared(_ index: Int) {
         viewport.appeared(index)
+        keepListSpot()
         guard let listing, let window = viewport.window(count: listing.count), window != lastPrefetch else { return }
         lastPrefetch = window
         listing.prefetch(window)
@@ -495,6 +509,7 @@ public final class ShellModel {
 
     func rowDisappeared(_ index: Int) {
         viewport.disappeared(index)
+        keepListSpot()
     }
 
     // MARK: Selection
@@ -516,12 +531,6 @@ public final class ShellModel {
     func selectAll() {
         guard let listing else { return }
         selection.selectAll(count: listing.count, idAt: listing.id(at:))
-    }
-
-    @discardableResult
-    func moveSelection(by delta: Int, extending: Bool) -> Int? {
-        guard let listing else { return nil }
-        return selection.move(by: delta, extending: extending, count: listing.count, idAt: listing.id(at:))
     }
 
     /// The items an action applies to: the selection, or the open item when nothing is selected.
@@ -565,6 +574,7 @@ public final class ShellModel {
         case .ownWindow:
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case .fullPane, .besideList:
+            keepOpenedRow(id)
             navigation.show(item: id)
             sync()
         }

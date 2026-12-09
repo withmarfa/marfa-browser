@@ -83,8 +83,14 @@ struct ListSelection: Equatable, Sendable {
         } else {
             target = delta >= 0 ? 0 : count - 1
         }
+        return move(to: target, extending: extending, count: count, idAt: idAt)
+    }
+
+    /// Moves the selection to the row at `target`, or grows it there with `extending`, and returns where it moved to.
+    @discardableResult
+    mutating func move(to target: Int, extending: Bool, count: Int, idAt: (Int) -> String?) -> Int? {
         guard let id = idAt(target) else { return nil }
-        if extending, current != nil {
+        if extending, cursorIndex(count: count, idAt: idAt) != nil {
             extend(to: target, count: count, idAt: idAt)
         } else {
             select(only: id, at: target)
@@ -117,6 +123,13 @@ struct ListSelection: Equatable, Sendable {
             cursor = nil
             cursorHint = nil
         }
+    }
+
+    /// Where `id` is now when it is the item last clicked or the end a key moves, or `nil` otherwise.
+    func index(of id: String, count: Int, idAt: (Int) -> String?) -> Int? {
+        if cursor == id { return cursorIndex(count: count, idAt: idAt) }
+        if anchor == id { return anchorIndex(count: count, idAt: idAt) }
+        return nil
     }
 
     /// Where the end a key moves is now, or `nil` when the list no longer holds it near where it was.

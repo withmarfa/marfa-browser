@@ -36,7 +36,7 @@ struct ItemListView<Header: View>: View {
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width
                 } action: {
-                    rowWidth = $0 > 0 ? $0 : nil
+                    if $0 > 0, !model.placeIsHidden { rowWidth = $0 }
                 }
             }
             .focusable()
@@ -45,7 +45,7 @@ struct ItemListView<Header: View>: View {
             .focusEffectDisabled()
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
-                guard let moved = ListKeys.handle(press, model: model) else { return .ignored }
+                guard let moved = ListKeys.handle(press, model: model, grid: .list) else { return .ignored }
                 if let moved { proxy.scrollTo(moved) }
                 return .handled
             }
@@ -54,55 +54,6 @@ struct ItemListView<Header: View>: View {
             .accessibilityLabel(Words.itemList)
             .environment(\.selectionIsActive, appearsActive && focused)
         }
-    }
-}
-
-/// What a key does in a list.
-enum ListKeyAction: Equatable {
-    case move(Int, extending: Bool)
-    case open
-    case quickLook
-    case clearSelection
-    case delete
-    /// The key is the list's, and held down: it acts once for each press, so the repeat does nothing.
-    case nothing
-}
-
-/// The keys a list answers.
-@MainActor
-enum ListKeys {
-    /// What `key` does in a list, or `nil` when the list does not use it.
-    ///
-    /// Only the arrows repeat while held. Every other key acts once for each press, so a held Delete deletes once.
-    static func action(for key: KeyEquivalent, shift: Bool, isRepeat: Bool) -> ListKeyAction? {
-        let once: ListKeyAction
-        switch key {
-        case .upArrow: return .move(-1, extending: shift)
-        case .downArrow: return .move(1, extending: shift)
-        case .return: once = .open
-        case .space: once = .quickLook
-        case .escape: once = .clearSelection
-        case .delete, .deleteForward: once = .delete
-        default: return nil
-        }
-        return isRepeat ? .nothing : once
-    }
-
-    /// Acts on the key and returns where the selection moved to (`.some(nil)` when it did not move), or `nil` when the
-    /// list does not use the key.
-    static func handle(_ press: KeyPress, model: ShellModel) -> Int?? {
-        let action = action(
-            for: press.key, shift: press.modifiers.contains(.shift), isRepeat: press.phase == .repeat)
-        switch action {
-        case .move(let delta, let extending): return .some(model.moveSelection(by: delta, extending: extending))
-        case .open: model.perform(.openItem)
-        case .quickLook: model.perform(.quickLook)
-        case .clearSelection: model.selection.clear()
-        case .delete: model.perform(.moveToBin)
-        case .nothing: break
-        case nil: return nil
-        }
-        return .some(nil)
     }
 }
 
@@ -328,13 +279,11 @@ struct ItemRowView: View {
         } columns: {
             columns.cells(row, names: names)
         }
-        .onTapGesture(count: 2) {
+        .clicks {
+            model.click(index, command: $0, shift: $1)
+        } open: {
             model.click(index, command: false, shift: false)
             model.openRow(at: index)
-        }
-        .onTapGesture {
-            let flags = NSApp.currentEvent?.modifierFlags ?? []
-            model.click(index, command: flags.contains(.command), shift: flags.contains(.shift))
         }
         .modifier(RowDrag(model: model, row: row))
         .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }

@@ -77,6 +77,7 @@ extension Desk where Bar == EmptyView {
 public struct PageSheet<Content: View>: View {
     @Environment(\.sheetsFillWindow) private var fillsWindow
     private let width: CGFloat?
+    private let isHidden: Bool
     private let content: Content
 
     /// Creates a sheet.
@@ -84,13 +85,28 @@ public struct PageSheet<Content: View>: View {
     /// - Parameters:
     ///   - width: A fixed width, for the list folded to a column beside an open item. Leave it `nil` for the page,
     ///     which takes the room that is left.
+    ///   - isHidden: Whether the sheet is out of the way while another page fills the desk. A hidden sheet keeps its
+    ///     place in the view tree and so its state, takes no room and no click, and is not there for the keyboard or
+    ///     VoiceOver.
     ///   - content: What the sheet holds.
-    public init(width: CGFloat? = nil, @ViewBuilder content: () -> Content) {
+    public init(width: CGFloat? = nil, isHidden: Bool = false, @ViewBuilder content: () -> Content) {
         self.width = width
+        self.isHidden = isHidden
         self.content = content()
     }
 
     public var body: some View {
+        sheet
+            .frame(width: isHidden ? 0 : nil)
+            .opacity(isHidden ? 0 : 1)
+            .disabled(isHidden)
+            .allowsHitTesting(!isHidden)
+            .accessibilityHidden(isHidden)
+            // The desk puts its spacing between sheets, so a sheet with no width takes its spacing back.
+            .padding(.trailing, isHidden ? -(fillsWindow ? Spacing.hairline : Spacing.sheetInset) : 0)
+    }
+
+    @ViewBuilder private var sheet: some View {
         let sheet =
             content
             .frame(minWidth: width, maxWidth: width ?? .infinity, maxHeight: .infinity)

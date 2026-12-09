@@ -71,8 +71,7 @@ private struct CollectionCard: View {
                 Text(verbatim: ShellDates.when(RowText.date(of: row, sort: order), now: model.now()))
             }
         }
-        .contentShape(.rect)
-        .onTapGesture(perform: open)
+        .clicks(select: nil, open: open)
         .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: true, open: open))
         .task(id: shown.map(\.id)) { await readPictures(of: shown) }
@@ -205,7 +204,7 @@ private struct NestedCollectionRow: View {
         } columns: {
             columns.collectionCells(row, names: model.typeNames)
         }
-        .onTapGesture { model.go(to: .collection(row.id)) }
+        .clicks(select: nil) { model.go(to: .collection(row.id)) }
         .modifier(OpensFromKeyboard(isOn: true) { model.go(to: .collection(row.id)) })
         .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
         .accessibilityElement(children: .combine)

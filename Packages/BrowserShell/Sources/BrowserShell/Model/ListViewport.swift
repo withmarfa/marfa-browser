@@ -14,6 +14,16 @@ struct ListViewport: Equatable {
     mutating func disappeared(_ index: Int) { visible.remove(index) }
     mutating func reset() { visible = [] }
 
+    /// The first row on screen, or `nil` while none is.
+    var top: Int? { visible.min() }
+
+    /// How many items a page moves in a list whose lines hold `columns` items: the lines on screen less one, so the
+    /// last line seen leads the next page, and never less than a line.
+    func pageItems(columns: Int) -> Int {
+        let lines = Set(visible.map { $0 / columns }).count
+        return max(1, lines - 1) * columns
+    }
+
     /// The rows to have read: those on screen and ``margin`` rows beyond them, within a list of `count` rows.
     func window(count: Int) -> Range<Int>? {
         guard let first = visible.min(), let last = visible.max(), count > 0 else { return nil }

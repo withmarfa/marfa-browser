@@ -63,7 +63,7 @@ struct CollectionsTests {
 
         rig.model.click(0, command: false, shift: false)
         #expect(rig.model.selection.contains("c1"))
-        rig.model.moveSelection(by: 1, extending: true)
+        rig.model.moveSelection(.by(1), extending: true)
         #expect(rig.model.selection.count == 2)
         rig.model.selectAll()
         #expect(rig.model.selection.count == 3)

@@ -115,8 +115,7 @@ private struct HomeList: View {
                                     Text(verbatim: ShellDates.when(row.created)), width: ColumnWidth.date,
                                     alignment: .trailing)
                             }
-                            .contentShape(.rect)
-                            .onTapGesture { model.open(row.id) }
+                            .clicks(select: nil) { model.open(row.id) }
                             .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id) })
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
                         } else {
