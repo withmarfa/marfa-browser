@@ -865,18 +865,21 @@ public final class EditorSession {
     }
 
     /// The place of a file that holds exactly `text` of `part`: the one this session wrote for the part, or else a new
-    /// one, which takes the place of the earlier file.
+    /// one, which takes the place of the earlier file in the session and in every notice.
+    ///
+    /// The earlier file is removed only while it holds what the session wrote; one the person changed stays beside the
+    /// new one.
     private func rescue(_ part: EditorPart, text: String) -> URL? {
         if let file = states[part]?.file, same(file.text, text), rescue.holds(file.url, exactly: text) {
             return file.url
         }
         guard let url = rescue.keep(text, title: fileTitle, label: part.fieldName) else { return nil }
-        let earlier = states[part]?.file?.url
+        let earlier = states[part]?.file
         states[part, default: State()].file = Rescued(url: url, text: text)
         if let earlier {
             // A file removed outside the app can free its name for the new one.
-            if earlier != url { rescue.release(earlier) }
-            repoint(earlier, to: url)
+            if earlier.url != url { rescue.release(earlier.url, holding: earlier.text) }
+            repoint(earlier.url, to: url)
         }
         return url
     }
@@ -887,12 +890,16 @@ public final class EditorSession {
         forget(part)
     }
 
-    /// Removes the file this session wrote for `part`, whose text is saved or in the copy.
+    /// Lets go of the file this session wrote for `part`, whose text is saved or in the copy.
+    ///
+    /// The file is removed, and every notice stops naming it, only while it holds what the session wrote. A file the
+    /// person changed, or one that cannot be read, stays where it is, and a notice that names it still does.
     private func forget(_ part: EditorPart) {
         guard let file = states[part]?.file else { return }
-        rescue.release(file.url)
         states[part]?.file = nil
-        repoint(file.url, to: nil)
+        if rescue.release(file.url, holding: file.text) || !FileManager.default.fileExists(atPath: file.url.path) {
+            repoint(file.url, to: nil)
+        }
     }
 
     /// Makes every notice that names the file at `old` name `new` instead, so none points to a file that is gone.
@@ -906,7 +913,7 @@ public final class EditorSession {
 
     /// Text that is not the item's, kept in a file the session never removes, and the person is told.
     ///
-    /// It stays unkept until the person dismisses its notice, or answers Close or Quit Anyway after it was named.
+    /// It stays unkept until the person dismisses its notice, or answers Quit Anyway after a quit named it.
     private func keepInFile(_ text: String, reason: String, kind: Notice.Kind = .keptInFile) {
         let place = rescue.keep(text, title: fileTitle, label: EditorPart.body.fieldName)
         let id = UUID()

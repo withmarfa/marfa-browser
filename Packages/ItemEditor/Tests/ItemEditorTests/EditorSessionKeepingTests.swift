@@ -228,7 +228,7 @@ struct EditorSessionKeepingTests {
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(editor.notices.first?.message.contains(file.path) == true)
         #expect(editor.notices.first?.message.contains(first.path) == false)
-        #expect(scratch.texts == ["A"])
+        #expect(scratch.texts == ["A", "changed"], "The file changed outside the app stays.")
     }
 
     @Test func eachInputRefusedInAFoldedSectionHasAFileAndANoticeOfItsOwn() async throws {
@@ -246,6 +246,133 @@ struct EditorSessionKeepingTests {
         #expect(folded.compactMap { editor.unsentText(of: $0) } == ["one", "two"])
         #expect(folded.allSatisfy { $0.file != nil })
         #expect(editor.notices.filter { $0.kind == .pageTrouble }.count == 1, "Page trouble replaces only itself.")
+    }
+
+    // MARK: Files the person changed
+
+    /// A session whose body "A" was refused and is in a file, and that file.
+    private func refusedIntoAFile(_ scratch: Scratch) async throws -> (EditorSession, FakeDocument, URL) {
+        let document = FakeDocument(item(body: "Old"))
+        document.answer = .refused("Your Marfa won’t take this change.")
+        let editor = session(document, rescue: scratch.rescue)
+        await editor.start()
+        editor.bodyEdited("A")
+        _ = await editor.flush(.body)
+        let file = try #require(editor.notices.first { $0.kind == .refused }?.file)
+        #expect(scratch.texts == ["A"])
+        return (editor, document, file)
+    }
+
+    @Test func aFileThePersonChangedStaysWhenItsTextIsSaved() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try Data("A and my notes".utf8).write(to: file)
+
+        document.answer = .server
+        await editor.tryAgain()
+
+        #expect(document.current?.body == "A")
+        #expect(editor.notices.isEmpty)
+        #expect(
+            try Data(contentsOf: file) == Data("A and my notes".utf8), "The person's changes stay where they put them.")
+        #expect(scratch.files == [file])
+    }
+
+    @Test func aFileThePersonChangedStaysBesideTheFileOfNewerText() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, first) = try await refusedIntoAFile(scratch)
+        try Data("A and my notes".utf8).write(to: first)
+
+        editor.bodyEdited("AB")
+        _ = await editor.flush(.body)
+
+        let notice = try #require(editor.notices.first { $0.kind == .refused })
+        let file = try #require(notice.file)
+        #expect(file != first)
+        #expect(notice.message.contains(file.path), "The notice names the file that holds the text now.")
+        #expect(try Data(contentsOf: first) == Data("A and my notes".utf8))
+        #expect(scratch.texts == ["A and my notes", "AB"])
+
+        document.answer = .server
+        await editor.tryAgain()
+        #expect(document.current?.body == "AB")
+        #expect(
+            scratch.files == [first], "The file the session wrote goes once its text is saved; the changed one stays.")
+    }
+
+    @Test func aFileThePersonDeletedIsNotWrittenAgainOnceItsTextIsSaved() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try FileManager.default.removeItem(at: file)
+
+        document.answer = .server
+        await editor.tryAgain()
+
+        #expect(document.current?.body == "A")
+        #expect(editor.notices.isEmpty)
+        #expect(scratch.files.isEmpty)
+    }
+
+    @Test func textStillNotSavedGoesToANewFileWhenThePersonDeletedItsFile() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, _, first) = try await refusedIntoAFile(scratch)
+        try FileManager.default.removeItem(at: first)
+
+        editor.bodyEdited("AB")
+        _ = await editor.flush(.body)
+
+        let file = try #require(editor.notices.first { $0.kind == .refused }?.file)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(scratch.texts == ["AB"])
+    }
+
+    @Test func aFileThatCannotBeReadIsLeftInPlace() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) }
+
+        document.answer = .server
+        await editor.tryAgain()
+
+        #expect(document.current?.body == "A")
+        #expect(
+            FileManager.default.fileExists(atPath: file.path),
+            "A file the app cannot read is not known to hold its text.")
+    }
+
+    @Test func aNoticeStillNamesAFileThePersonChangedOnceItsTextArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try Data("A and my notes".utf8).write(to: file)
+
+        document.change(body: "A")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        let notice = try #require(editor.notices.first { $0.kind == .refused })
+        #expect(notice.file == file)
+        #expect(notice.message.contains(file.path))
+        #expect(scratch.files == [file])
+    }
+
+    @Test func aNoticeStopsNamingAFileThePersonDeletedOnceItsTextArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        try FileManager.default.removeItem(at: file)
+
+        document.change(body: "A")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        let notice = try #require(editor.notices.first { $0.kind == .refused })
+        #expect(notice.file == nil)
+        #expect(!notice.message.contains(file.path))
     }
 
     // MARK: After a copy

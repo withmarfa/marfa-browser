@@ -29,9 +29,21 @@ struct TextRescueTests {
         #expect(first.pathExtension == "md")
         #expect(first.deletingLastPathComponent().standardizedFileURL == scratch.directory.standardizedFileURL)
 
-        scratch.rescue.release(first)
+        #expect(scratch.rescue.release(first, holding: "first"))
         #expect(scratch.texts == ["second"])
-        scratch.rescue.release(first)
+        #expect(!scratch.rescue.release(first, holding: "first"))
+    }
+
+    @Test func releaseRemovesOnlyAFileThatHoldsWhatWasWritten() throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let changed = try #require(scratch.rescue.keep("written", title: "Plan", label: "Text"))
+        try Data("written, and changed".utf8).write(to: changed)
+        let composed = try #require(scratch.rescue.keep("caf\u{00E9}", title: "Plan", label: "Text"))
+
+        #expect(!scratch.rescue.release(changed, holding: "written"))
+        #expect(!scratch.rescue.release(composed, holding: "cafe\u{0301}"), "Composed differently is different text.")
+        #expect(scratch.texts == ["caf\u{00E9}", "written, and changed"])
     }
 
     @Test func theFolderAndItsFilesAreTheOwnersAlone() throws {
@@ -67,7 +79,7 @@ struct TextRescueTests {
         try Data("outside".utf8).write(to: outside)
         defer { try? FileManager.default.removeItem(at: outside) }
 
-        scratch.rescue.release(outside)
+        #expect(!scratch.rescue.release(outside, holding: "outside"))
 
         #expect(FileManager.default.fileExists(atPath: outside.path))
     }
