@@ -477,7 +477,7 @@ struct LiveOrganisingTests {
         #expect(child.parentRefusal == nil)
         #expect(
             try await live.serverHolds(child.id) {
-                $0.tier == .feed && $0.tags.contains(tag) && $0.properties["body"] == .string(text)
+                $0.tier == .feed && $0.tags.contains(tag) && sameBytes(string(of: $0.properties["body"]), text)
                     && $0.properties["title"] == .string("Live made \(tag)")
             })
         while await keeper.sendNow().unsent > 0 { try await Task.sleep(for: .milliseconds(250)) }
@@ -533,7 +533,7 @@ struct LivePropertyTests {
             let first = try #require(try await live.serverItem(id))
             let body = "  Line one\r\n\tcafe\u{301}  \n"
             #expect(await backend.setProperty("body", to: .string(body), of: id, readAt: first.version) == .saved)
-            #expect(try await live.serverHolds(id) { $0.properties["body"] == .string(body) })
+            #expect(try await live.serverHolds(id) { sameBytes(string(of: $0.properties["body"]), body) })
             let tag = "s321-live-\(UUID().uuidString.prefix(8).lowercased())"
             #expect(await backend.apply(.addTag(tag), to: [id]).isComplete)
             #expect(try await live.serverHolds(id) { $0.tags.contains(tag) })
@@ -545,7 +545,7 @@ struct LivePropertyTests {
             #expect(
                 try await live.serverHolds(id) {
                     $0.properties["title"] == .string("Changed in the panel") && $0.tags.contains(tag)
-                        && $0.tier == first.tier && $0.properties["body"] == .string(body)
+                        && $0.tier == first.tier && sameBytes(string(of: $0.properties["body"]), body)
                 })
 
             let stale = await backend.setProperty("title", to: .string("Written over"), of: id, readAt: read.version)
@@ -577,7 +577,8 @@ struct LivePropertyTests {
             #expect(change.what.localizedCaseInsensitiveContains("place"))
             #expect(change.text?.combined?.contains("Porto") == true)
             #expect(try await live.serverItem(id)?.properties["place"] == .string("Lisbon"))
-            #expect(try await live.serverItem(id)?.properties["body"] == .string(body))
+            let stored = try await live.serverItem(id)?.properties["body"]
+            #expect(sameBytes(string(of: stored), body))
         } catch {
             failure = error
         }

@@ -706,7 +706,7 @@ struct EditorSessionTests {
         _ = await unsaved.flushAll()
         await editor.stop()
 
-        #expect(editor.body == body)
+        #expect(sameBytes(editor.body, body))
         #expect(editor.title == "  Spaced  ")
         #expect(document.saves.isEmpty)
     }
