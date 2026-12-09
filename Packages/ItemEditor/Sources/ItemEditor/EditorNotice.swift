@@ -148,7 +148,7 @@ extension EditorSession {
             case .deleted:
                 return String(
                     localized:
-                        "This item was deleted, so your text can’t be saved to it. When this item closes, your text is kept in a file, and you’re told where.",
+                        "This item was deleted, so what you type can’t be saved to it. When it closes, any text you haven’t saved is kept in a file, and you’re told where.",
                     bundle: .module)
             case .pageTrouble:
                 return reason?.words ?? ""
