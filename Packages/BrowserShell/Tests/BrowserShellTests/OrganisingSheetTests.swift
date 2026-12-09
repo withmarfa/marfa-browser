@@ -125,13 +125,13 @@ struct OrganisingSheetTests {
 
     // MARK: Collections
 
-    @Test func aNewCollectionIsMadeWithItsNameAndOpened() async {
+    @Test func aNewCollectionIsMadeWithItsNameAndOpened() async throws {
         let rig = rig()
         rig.model.perform(.newCollection)
         #expect(rig.model.sheets.nameSheet == .newCollection)
         await sheet(rig, .newCollection, text: " Lisbon, May 2027 ").submit()
         #expect(rig.backend.collectionsMade == ["Lisbon, May 2027"])
-        #expect(rig.model.place == .collection("collection-1"))
+        #expect(rig.model.place == .collection(try #require(rig.backend.collectionIDs.first)))
     }
 
     @Test func aCollectionThatCannotBeMadeKeepsTheName() async {
@@ -217,7 +217,8 @@ struct OrganisingSheetTests {
         #expect(rig.model.sheets.nameSheet == .addWebAddress)
         await sheet(rig, .addWebAddress, text: " https://www.timeout.com/lisbon ").submit()
         #expect(rig.backend.addresses.map(\.absoluteString) == ["https://www.timeout.com/lisbon"])
-        #expect(rig.model.navigation.openItemID == "bookmark-1")
+        #expect(rig.backend.addressIDs.count == 1)
+        #expect(rig.model.navigation.openItemID == rig.backend.addressIDs.first)
     }
 
     @Test func anAddressMarfaRefusesKeepsTheText() async {

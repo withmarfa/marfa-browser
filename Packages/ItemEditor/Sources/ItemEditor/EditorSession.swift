@@ -200,11 +200,11 @@ public final class EditorSession {
     private var watchers: [Task<Void, Never>] = []
     private var debounce: Task<Void, Never>?
     /// The job that runs now, and the jobs waiting their turn behind it, in order.
-    @ObservationIgnored private(set) var running: Job?
+    private(set) var running: Job?
     /// The task that runs `running`, so a job that waits for another job stops at once in a test instead of hanging.
     @ObservationIgnored private var jobTask: Int?
     @ObservationIgnored private var busy = false
-    @ObservationIgnored private var turns: [(job: Job, turn: CheckedContinuation<Void, Never>)] = []
+    private var turns: [(job: Job, turn: CheckedContinuation<Void, Never>)] = []
     var waiting: [Job] { turns.map(\.job) }
     /// The wait before a title changed elsewhere is offered to the page again, after the page gave no answer or while
     /// an input method composes there.

@@ -1,23 +1,25 @@
 import BrowserCore
 import Foundation
+import Synchronization
 import Testing
 
 @testable import ItemEditor
 
-/// A document whose save answers that it is queued only once the editor has had its chance to take the save's
-/// settlement, as the data layer's can when the Marfa answers just as its patience runs out.
+/// A document whose save answers that it is queued only once the editor has taken the save's settlement, as the data
+/// layer's can when the Marfa answers just as its patience runs out.
 ///
-/// It waits for the editor no longer than `patience`, so an editor that takes the settlement only after the save's
-/// answer is not held up for good.
+/// The editor takes it when its job enters the queue, behind the save, or runs at once when the editor is wrong.
 final class SettlingDocument: ItemDocument, Sendable {
     let base: FakeDocument
-    let patience: Duration
+    /// The editor whose queue the save waits on, which the test gives once it has made it.
+    private let waitedOn = Mutex<EditorSession?>(nil)
 
-    init(_ base: FakeDocument, patience: Duration = .milliseconds(300)) {
+    init(_ base: FakeDocument) {
         self.base = base
-        self.patience = patience
         base.answer = .slow
     }
+
+    func waits(on editor: EditorSession) { waitedOn.withLock { $0 = editor } }
 
     var id: String { base.id }
 
@@ -25,10 +27,15 @@ final class SettlingDocument: ItemDocument, Sendable {
 
     func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
         let outcome = try await base.save(edit, readAt: version)
-        guard case .queued = outcome, let current = base.current else { return outcome }
+        guard case .queued = outcome, let current = base.current, let editor = waitedOn.withLock({ $0 }) else {
+            return outcome
+        }
         let handled = base.handledSettlements
         base.settle(SaveSettlement(edit: edit, outcome: .saved(version: current.version)))
-        _ = await eventually(timeout: patience) { self.base.handledSettlements > handled }
+        await until {
+            editor.waiting.contains(.settlement) || editor.running == .settlement
+                || self.base.handledSettlements > handled
+        }
         return outcome
     }
 
@@ -213,6 +220,7 @@ struct EditorSessionQueueTests {
         defer { scratch.remove() }
         let document = SettlingDocument(FakeDocument(item(body: "Old")))
         let editor = session(document, rescue: scratch.rescue)
+        document.waits(on: editor)
         await editor.start()
 
         editor.bodyEdited("Mine")

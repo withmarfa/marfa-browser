@@ -57,6 +57,18 @@ struct ListWindow {
         }
     }
 
+    /// Draws the window until `reached` holds, with no limit of its own.
+    ///
+    /// For what a busy machine can take long to draw: the test's time limit ends a wait that is never met. A list says
+    /// which rows it shows only as it is drawn, so there is no event to wait on instead.
+    func draw(until reached: () -> Bool) async throws {
+        try await settle()
+        while !reached() {
+            pass()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     func press(_ characters: String, _ flags: NSEvent.ModifierFlags = [], code: UInt16 = 0) {
         pass()
         for type in [NSEvent.EventType.keyDown, .keyUp] {

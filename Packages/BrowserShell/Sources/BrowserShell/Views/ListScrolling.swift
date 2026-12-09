@@ -15,13 +15,16 @@ enum RowScroll {
 
     /// Scrolls to the view identified as `line`, and again while `reached` is false.
     ///
-    /// It returns early when its task is cancelled.
+    /// A list shown again can sit at the row's offset while it still reports the rows it drew somewhere else, and it
+    /// ignores a jump to where it already is. While `isStuck`, every fourth ask jumps to the top, so the next jump back
+    /// makes it draw its rows. It returns early when its task is cancelled.
     static func scroll(
-        to line: some Hashable, anchor: UnitPoint? = nil, proxy: ScrollViewProxy, until reached: @MainActor () -> Bool
+        to line: some Hashable, anchor: UnitPoint? = nil, proxy: ScrollViewProxy,
+        isStuck: @MainActor () -> Bool = { false }, until reached: @MainActor () -> Bool
     ) async {
         proxy.scrollTo(line, anchor: anchor)
         var found = 0
-        for _ in 0..<asks {
+        for ask in 1...asks {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
             if reached() {
@@ -29,7 +32,12 @@ enum RowScroll {
                 if found == steady { return }
             } else {
                 found = 0
-                proxy.scrollTo(line, anchor: anchor ?? .center)
+                // Never on the last ask, which would leave the list at the top.
+                if ask.isMultiple(of: 4), ask < asks, isStuck() {
+                    proxy.scrollTo(0, anchor: .top)
+                } else {
+                    proxy.scrollTo(line, anchor: anchor ?? .center)
+                }
             }
         }
     }
@@ -94,7 +102,9 @@ extension View {
         .task(id: model.placeIsHidden) {
             guard !model.placeIsHidden, model.page.holdsPlace else { return }
             if let target = await model.page.spotToReturnTo() {
-                await RowScroll.scroll(to: target, columns: columns, model: model, proxy: proxy)
+                await RowScroll.scroll(
+                    to: target, columns: columns, model: model, proxy: proxy,
+                    isStuck: { model.page.viewport.isFar(from: target.index) })
             }
             guard !Task.isCancelled else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
@@ -122,13 +132,16 @@ enum ListTop: Hashable {
 
 extension RowScroll {
     /// Scrolls the list to `target`, going to the very top, above the header, for its first line at the top.
-    static func scroll(to target: ListScrollTarget, columns: Int, model: ShellModel, proxy: ScrollViewProxy) async {
+    static func scroll(
+        to target: ListScrollTarget, columns: Int, model: ShellModel, proxy: ScrollViewProxy,
+        isStuck: @MainActor () -> Bool = { false }
+    ) async {
         let line = target.index / columns
         guard !(target.atTop && line == 0) else {
             await scroll(to: ListTop.id, anchor: .top, proxy: proxy) { model.page.viewport.top == 0 }
             return
         }
-        await scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
+        await scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy, isStuck: isStuck) {
             target.atTop
                 ? model.page.viewport.top.map { $0 / columns } == line
                 : model.page.viewport.visible.contains(target.index)
