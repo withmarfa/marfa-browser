@@ -216,8 +216,7 @@ struct BarGallery: View {
             }
         } places: {
             BarPlaces(
-                Text(Words.items), places: Sample.allCases, current: current, name: \.name,
-                isAvailable: { $0 != .views || current == .views }, choose: { _ in })
+                Text(Words.items), places: Sample.allCases, current: current, name: \.name, choose: { _ in })
         } foldedPlaces: {
             BarPlaceMenu(
                 Text(Words.items), places: Sample.allCases, current: current,

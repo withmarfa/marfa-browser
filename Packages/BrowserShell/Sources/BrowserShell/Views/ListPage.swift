@@ -127,6 +127,14 @@ private struct ListContent: View {
                 onAction: { Task { await listing.refresh() } })
         } else if listing.isLoading || listing.completeness == .partial {
             LoadingSpinner(onShow: { spinnerShown = true })
+        } else if model.page.listsCollections, !model.page.narrowing.isNarrowed {
+            if model.page.narrowing.archived == .only {
+                EmptyState(Text(Words.noArchivedCollections))
+            } else {
+                EmptyState(
+                    Text(Words.noCollections), detail: Text(Words.noCollectionsHint),
+                    actionTitle: Text(Words.newCollection), onAction: { model.perform(.newCollection) })
+            }
         } else if model.marfa.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.page.narrowing.isNarrowed {
@@ -368,6 +376,29 @@ private struct TypeRow: View {
                 changed.choose(type: chosen == Self.all ? nil : chosen)
                 model.page.setNarrowing(changed)
             })
+    }
+}
+
+/// Views while the Marfa has no saved view: what a view is and how to make one.
+struct NoViewsPage: View {
+    let model: ShellModel
+
+    var body: some View {
+        PageContainer {
+            PageTitle(Text(DesignWords.views))
+        } message: {
+            let catalog = model.marfa.catalog
+            if catalog.viewsAreWhole {
+                EmptyState(Text(Words.noViews), detail: Text(Words.noViewsHint))
+            } else if let error = catalog.viewsFailure {
+                EmptyState(
+                    Text(Words.couldNotReadList), reason: Text(verbatim: Words.reason(error)),
+                    actionTitle: Text(DesignWords.tryAgain), actionSymbol: nil,
+                    onAction: { Task { await catalog.read(.views) } })
+            } else {
+                LoadingSpinner()
+            }
+        }
     }
 }
 

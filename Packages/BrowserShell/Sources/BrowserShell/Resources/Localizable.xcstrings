@@ -78,6 +78,28 @@
         }
       }
     },
+    "A collection gathers the items you choose, of any type." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A collection gathers the items you choose, of any type."
+          }
+        }
+      }
+    },
+    "A view keeps a list’s filters and order. Filter any list, then choose Save as View." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A view keeps a list’s filters and order. Filter any list, then choose Save as View."
+          }
+        }
+      }
+    },
     "Add Tag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -672,6 +694,28 @@
         }
       }
     },
+    "No archived collections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No archived collections"
+          }
+        }
+      }
+    },
+    "No collections yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No collections yet"
+          }
+        }
+      }
+    },
     "No item has all of the types, tags and tier you chose." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -701,6 +745,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No items here"
+          }
+        }
+      }
+    },
+    "No views yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No views yet"
           }
         }
       }

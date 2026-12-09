@@ -2,14 +2,12 @@ import SwiftUI
 
 /// The places on the bar, side by side: each one word, 28 high, 2 apart, the current one raised with a hairline edge.
 ///
-/// A place that cannot be gone to now, such as Views with no view saved, is dimmed. Where the browser is at none of
-/// them, such as in Your Marfa, none is raised.
+/// Where the browser is at none of them, such as in Your Marfa, none is raised.
 public struct BarPlaces<Place: Hashable>: View {
     private let label: Text
     private let places: [Place]
     private let current: Place?
     private let name: (Place) -> Text
-    private let isAvailable: (Place) -> Bool
     private let choose: @MainActor (Place) -> Void
 
     /// Creates the places.
@@ -19,17 +17,15 @@ public struct BarPlaces<Place: Hashable>: View {
     ///   - places: The places, in the bar's order.
     ///   - current: The place the browser is at, or `nil` for none of them.
     ///   - name: A place's one word.
-    ///   - isAvailable: Whether a place can be gone to now.
     ///   - choose: Goes to a place.
     public init(
         _ label: Text, places: [Place], current: Place?, name: @escaping (Place) -> Text,
-        isAvailable: @escaping (Place) -> Bool = { _ in true }, choose: @escaping @MainActor (Place) -> Void
+        choose: @escaping @MainActor (Place) -> Void
     ) {
         self.label = label
         self.places = places
         self.current = current
         self.name = name
-        self.isAvailable = isAvailable
         self.choose = choose
     }
 
@@ -43,7 +39,6 @@ public struct BarPlaces<Place: Hashable>: View {
                     name(place).lineLimit(1)
                 }
                 .buttonStyle(BarPlaceStyle(isCurrent: isCurrent))
-                .disabled(!isAvailable(place))
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         }
@@ -62,7 +57,6 @@ public struct BarPlaceMenu<Place: Hashable>: View {
     private let current: Place?
     private let currentName: Text
     private let name: (Place) -> Text
-    private let isAvailable: (Place) -> Bool
     private let choose: @MainActor (Place) -> Void
 
     /// Creates the menu.
@@ -73,18 +67,16 @@ public struct BarPlaceMenu<Place: Hashable>: View {
     ///   - current: The place the browser is at, or `nil` for none of them.
     ///   - currentName: What the menu says: the current place's word, or where the browser is when it is at none.
     ///   - name: A place's one word.
-    ///   - isAvailable: Whether a place can be gone to now.
     ///   - choose: Goes to a place.
     public init(
         _ label: Text, places: [Place], current: Place?, currentName: Text, name: @escaping (Place) -> Text,
-        isAvailable: @escaping (Place) -> Bool = { _ in true }, choose: @escaping @MainActor (Place) -> Void
+        choose: @escaping @MainActor (Place) -> Void
     ) {
         self.label = label
         self.places = places
         self.current = current
         self.currentName = currentName
         self.name = name
-        self.isAvailable = isAvailable
         self.choose = choose
     }
 
@@ -94,7 +86,6 @@ public struct BarPlaceMenu<Place: Hashable>: View {
                 Toggle(isOn: Binding(get: { place == current }, set: { if $0 { choose(place) } })) {
                     name(place)
                 }
-                .disabled(!isAvailable(place))
             }
         } label: {
             HStack(spacing: Spacing.step6) {

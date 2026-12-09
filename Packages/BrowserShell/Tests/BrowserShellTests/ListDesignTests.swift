@@ -315,14 +315,15 @@ struct BarPlaceTests {
         }
         #expect(BarPlace(.home) == .home)
         #expect(BarPlace(.view("v")) == .views)
+        #expect(BarPlace(.views) == .views)
         #expect(BarPlace(.collection("c")) == .collections)
         #expect(BarPlace(.type(BarPlace.collectionType)) == .collections)
         #expect(BarPlace(.yourMarfa(.overview)) == nil)
     }
 
-    @Test func viewsHasNowhereToGoUntilThereIsAView() {
+    @Test func viewsGoesToViewsItselfUntilThereIsAView() {
         let rig = Rig()
-        #expect(BarPlace.views.destination(in: rig.model) == nil)
+        #expect(BarPlace.views.destination(in: rig.model) == .views)
         #expect(BarPlace.items.destination(in: rig.model) == .allItems)
         #expect(BarPlace.collections.destination(in: rig.model) == .type(BarPlace.collectionType))
     }

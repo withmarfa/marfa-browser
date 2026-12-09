@@ -60,7 +60,7 @@ enum PlaceReading: Equatable {
             return .view(id)
         case .bin:
             return .bin
-        case .yourMarfa:
+        case .views, .yourMarfa:
             return .none
         }
         return .items(filters)

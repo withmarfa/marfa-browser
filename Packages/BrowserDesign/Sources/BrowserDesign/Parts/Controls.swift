@@ -129,7 +129,7 @@ public struct IconMenu<Content: View>: View {
                 SymbolIcon(symbol, size: iconSize ?? size.iconSize)
                     .iconButtonFace(size: size, isOn: false, tint: .quiet)
             }
-            .labelStyle(.iconOnly)
+            .labelStyle(IconMenuLabel())
         }
         .menuStyle(.button)
         .modifier(IconMenuStyle(name: name))
@@ -143,11 +143,10 @@ public struct IconMenu<Content: View>: View {
 }
 
 /// The button style of an icon menu: the system's borderless one, which draws the icon at the system's own size, and,
-/// at any other text size, one that draws the icon at the size the label gives it, with the borderless style's circle
-/// under the pointer and while pressed.
+/// at any other text size, the system's plain menu button around the icon at the size the label gives it, with the
+/// borderless style's circle under the pointer.
 ///
-/// The drawn style leaves the system's button out, and with it the element assistive apps find, so the menu is
-/// given its name and its role as a button here. The system's menu button takes its name from the combined content.
+/// The plain menu button keeps the system's element, so an accessibility press or VoiceOver opens the menu at once.
 private struct IconMenuStyle: ViewModifier {
     let name: Words
     @Environment(\.interfaceTextSize) private var textSize
@@ -157,45 +156,54 @@ private struct IconMenuStyle: ViewModifier {
             content.buttonStyle(.borderless).menuName(Text(name))
         } else {
             content
-                .buttonStyle(DrawnIconMenuStyle())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(name))
-                .accessibilityAddTraits(.isButton)
+                .buttonStyle(.plain)
+                .modifier(HoverFill(shape: Circle()))
+                .menuName(Text(name))
         }
     }
 }
 
-private struct DrawnIconMenuStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Face(configuration: configuration)
+/// An icon menu's label, which shows the icon alone.
+///
+/// At any text size other than the base one, the menu's name stays in the label as text with no width, which the
+/// plain menu button needs to take its name from.
+private struct IconMenuLabel: LabelStyle {
+    @Environment(\.interfaceTextSize) private var textSize
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if textSize == TextStyle.baseSize {
+            Label(configuration).labelStyle(.iconOnly)
+        } else {
+            HStack(spacing: 0) {
+                configuration.icon
+                configuration.title.lineLimit(1).fixedSize().frame(width: 0).clipped()
+            }
+        }
     }
+}
 
-    private struct Face: View {
-        let configuration: Configuration
-        @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @State private var isHovered = false
+/// The fill a drawn control shows under the pointer while it is enabled.
+private struct HoverFill<S: Shape>: ViewModifier {
+    let shape: S
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
 
-        var body: some View {
-            configuration.label
-                .background(fill, in: Circle())
-                .contentShape(Circle())
-                .onHover { isHovered = $0 }
-                .animation(Motion.fade(reduceMotion: reduceMotion), value: isHovered)
-        }
-
-        private var fill: Color {
-            if configuration.isPressed { return DesignColor.current }
-            return isEnabled && isHovered ? DesignColor.hover : .clear
-        }
+    func body(content: Content) -> some View {
+        content
+            .background(isEnabled && isHovered ? DesignColor.hover : .clear, in: shape)
+            .contentShape(shape)
+            .onHover { isHovered = $0 }
+            .animation(Motion.fade(reduceMotion: reduceMotion), value: isHovered)
     }
 }
 
 /// The bar's command that is a menu with a primary action, such as New: the system's capsule button.
 ///
 /// The system draws a menu button that has a primary action from its control size, and ignores both the font and the
-/// frame its label sets. At any other text size than the base one, the capsule is drawn here, at the size the text
-/// has.
+/// frame its label sets. At any other text size than the base one, the label draws the capsule at the size the text
+/// has, in the system's plain menu button, which keeps the menu's own element: a press runs the primary action and
+/// Show Menu opens the menu.
 private struct BarCommandMenu: ViewModifier {
     let name: Text
     @Environment(\.interfaceTextSize) private var textSize
@@ -214,45 +222,37 @@ private struct BarCommandMenu: ViewModifier {
         } else {
             content
                 .menuStyle(.button)
-                .buttonStyle(BarCommandStyle())
-                .labelStyle(.titleAndIcon)
+                .buttonStyle(.plain)
+                .labelStyle(BarCommandLabel())
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(name)
-                .accessibilityAddTraits(.isButton)
+                .menuName(name)
         }
     }
 }
 
-/// The bar's capsule at a text size where the system draws none: gray, a little darker under the pointer and darker
-/// still while pressed, as the system's bordered button is.
-private struct BarCommandStyle: ButtonStyle {
+/// The bar's capsule at a text size where the system draws none: gray, a little darker under the pointer, as the
+/// system's bordered button is.
+private struct BarCommandLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         Face(configuration: configuration)
     }
 
     private struct Face: View {
         let configuration: Configuration
-        @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.interfaceTextSize) private var textSize
-        @State private var isHovered = false
 
         var body: some View {
-            configuration.label
-                .padding(.horizontal, TextScale.points(Spacing.step12, textSize: textSize))
-                .scaledFrame(height: PartSize.control)
-                .background(
-                    configuration.isPressed ? DesignColor.controlFillStrong : DesignColor.controlFill, in: Capsule()
-                )
-                .background(
-                    isEnabled && isHovered && !configuration.isPressed ? DesignColor.hover : .clear, in: Capsule()
-                )
-                .contentShape(Capsule())
-                .onHover { isHovered = $0 }
-                .animation(Motion.fade(reduceMotion: reduceMotion), value: isHovered)
-                .opacity(isEnabled ? 1 : ControlFade.iconButton)
+            Label {
+                configuration.title
+            } icon: {
+                configuration.icon
+            }
+            .labelStyle(.titleAndIcon)
+            .padding(.horizontal, TextScale.points(Spacing.step12, textSize: textSize))
+            .scaledFrame(height: PartSize.control)
+            .background(DesignColor.controlFill, in: Capsule())
+            .modifier(HoverFill(shape: Capsule()))
         }
     }
 }

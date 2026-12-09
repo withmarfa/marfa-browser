@@ -169,4 +169,13 @@ import Testing
         #expect(abs(long.inkEnd - (Spacing.related + labelWidth("Subheading"))) <= 2)
         #expect(long.inkEnd - short.inkEnd >= labelWidth("Subheading") - labelWidth("Body") - 2)
     }
+
+    @Test(arguments: [11, 24] as [CGFloat])
+    func anIconMenuIsAsTallAsItIsWide(textSize: CGFloat) {
+        let host = NSHostingView(
+            rootView: IconMenu(.display, .display) { Button("List", action: {}) }.interfaceTextSize(textSize))
+        let size = host.fittingSize
+        #expect(size.width > 0)
+        #expect(size.height == size.width, "\(size) at \(textSize)")
+    }
 }

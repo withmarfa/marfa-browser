@@ -162,9 +162,11 @@ public final class MarfaShellBackend: ShellBackend {
         }
     }
 
-    public func views() async throws -> [NamedItem] {
-        try await copy.items.views().rows
-            .filter { $0.state == .active }.map { NamedItem(id: $0.id, title: $0.settings.title) }
+    public func views() async throws -> SavedViews {
+        let read = try await copy.items.views()
+        return SavedViews(
+            read.rows.filter { $0.state == .active }.map { NamedItem(id: $0.id, title: $0.settings.title) },
+            isWhole: read.completeness == .complete)
     }
 
     public func query(forView id: String) async -> SavedViewQuery? {

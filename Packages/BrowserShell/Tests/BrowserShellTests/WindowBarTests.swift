@@ -35,14 +35,101 @@ struct BarSlotTests {
         #expect(!DisplayItems.isAvailable(in: nil))
     }
 
-    @Test func viewsCannotBeGoneToWithNoViewSaved() {
+    @Test func viewsShowsWhatAViewIsWhileNoneIsSaved() async {
         let rig = Rig(place: .home)
-        #expect(!rig.model.isAvailable(.views))
-        #expect(rig.model.isAvailable(.items))
+        await rig.marfa.catalog.read()
         rig.model.choose(.views)
+        #expect(rig.hub.place == .views)
+    }
+
+    @Test func viewsGoesToTheFirstSavedView() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.choose(.views)
+        #expect(rig.hub.place == .view("v1"))
+    }
+
+    @Test func aViewSavedWhileViewsShowsNoneTakesItsPlaceWithNoStepOfHistory() async {
+        let rig = Rig(place: .home)
+        rig.model.choose(.views)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v1"))
+        rig.model.back()
         #expect(rig.hub.place == .home)
-        rig.model.choose(.collections)
-        #expect(rig.hub.place == .type(BarPlace.collectionType))
+    }
+
+    @Test func aViewDeletedElsewhereWhileShownGivesWayToViews() async {
+        let rig = Rig(place: .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v1"))
+        rig.backend.viewList = []
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .views)
+    }
+
+    @Test func backNeverShowsAViewDeletedInTheApp() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.go(to: .view("v2"))
+        rig.model.go(to: .view("v1"))
+        rig.backend.viewList = [NamedItem(id: "v2", title: "Trips")]
+        await rig.model.viewDeleted("v1")
+        #expect(rig.hub.place == .view("v2"))
+        rig.model.back()
+        #expect(rig.hub.place == .home)
+    }
+
+    @Test func aWindowOpenedAfterTheViewItShowsWentElsewhereShowsAnother() async {
+        let rig = Rig(place: .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.sync()
+        #expect(rig.hub.place == .view("v1"))
+    }
+
+    @Test func theFirstBackFromAViewThatWentElsewhereGoesAStep() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.go(to: .view("v1"))
+        rig.model.go(to: .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v1"))
+        rig.model.back()
+        #expect(rig.hub.place == .home)
+    }
+
+    @Test func aLinkToAViewNotReadYetStillOpensIt() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.go(to: .view("v9"))
+        #expect(rig.hub.place == .view("v9"))
+    }
+
+    @Test func aCatalogThatCannotBeReadOfflineLeavesTheViewShown() async {
+        let rig = Rig(place: .view("v1"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.backend.catalogFailure = FakeRefusal(reason: "Offline.")
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v1"))
     }
 
     @Test func theFoldedPlacesNameWhereTheBrowserIs() {

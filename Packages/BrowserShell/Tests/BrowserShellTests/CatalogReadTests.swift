@@ -40,6 +40,25 @@ struct CatalogReadTests {
         #expect(rig.marfa.catalog.tags.isEmpty)
     }
 
+    @Test func theViewsAreKnownToBeNoneOnlyAfterAReadOfAWholeCopy() async {
+        let rig = Rig()
+        rig.backend.catalogFailure = Refused()
+        await rig.marfa.catalog.read()
+        #expect(rig.marfa.catalog.hasRead)
+        #expect(!rig.marfa.catalog.viewsAreWhole)
+        #expect(rig.marfa.catalog.viewsFailure != nil)
+
+        rig.backend.catalogFailure = nil
+        rig.backend.viewsAreWhole = false
+        await rig.marfa.catalog.read()
+        #expect(!rig.marfa.catalog.viewsAreWhole)
+        #expect(rig.marfa.catalog.viewsFailure == nil)
+
+        rig.backend.viewsAreWhole = true
+        await rig.marfa.catalog.read()
+        #expect(rig.marfa.catalog.viewsAreWhole)
+    }
+
     @Test func aCatalogThatCannotBeReadAtFirstStaysEmptyAsBefore() async {
         let rig = Rig()
         rig.backend.catalogFailure = Refused()

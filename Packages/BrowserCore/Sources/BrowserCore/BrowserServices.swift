@@ -78,6 +78,15 @@ public final class NavigationHub {
         self.place = place
     }
 
+    /// Shows `place` in place of the current place, with the same item open, as no new step of history.
+    ///
+    /// A step back or forward that would show the same again is dropped, so Back and Forward always move.
+    public func replace(with place: Place) {
+        self.place = place
+        if past.last == current { past.removeLast() }
+        if future.last == current { future.removeLast() }
+    }
+
     /// Shows an item in the page of the current place, or the list again with `nil`, as one step of the history.
     public func show(item itemID: String?) {
         guard itemID != openItemID else { return }

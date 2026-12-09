@@ -120,6 +120,7 @@ public final class ShellModel {
     /// The window calls it when the place, the open item or an open request changes. It does the same work however
     /// often it is called.
     func sync() {
+        settleViews()
         if let request = navigation.takeOpenRequest() { open(request.itemID, as: request.opening) }
 
         let changes = page.sync()

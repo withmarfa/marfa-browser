@@ -21,6 +21,9 @@ public enum Place: Hashable, Sendable, Codable {
     case collection(String)
     /// The items of one saved view. The value is the view's item ID.
     case view(String)
+    /// Views while the Marfa has no saved view, which says what a view is. Once there is one, the first view shows
+    /// in its place.
+    case views
     /// Items that were deleted and not yet removed for good.
     case bin
     /// The owner's pages for looking after the Marfa.
