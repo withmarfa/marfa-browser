@@ -189,7 +189,8 @@ final class PagedListing: ItemListing {
     }
 
     private func more(_ number: Int) async {
-        defer { if paging == number { paging = nil } }
+        // A read a reread overtook leaves the page held, so the reread reads it again once it lands.
+        defer { if paging == number, number == generation { paging = nil } }
         guard number == generation, let cursor = next else { return }
         isLoading = true
         let query = query
@@ -217,6 +218,8 @@ final class PagedListing: ItemListing {
     /// It swaps them in whole, so the list never shows a half-read answer. A page may come back empty with more to
     /// follow.
     private func reread(keeping kept: Int) {
+        // A page held while the list reads again is read with it, so a run of changes cannot stall the list's end.
+        let kept = paging == nil ? kept : max(kept, wanted + Self.margin)
         generation += 1
         let number = generation
         rereading = number
