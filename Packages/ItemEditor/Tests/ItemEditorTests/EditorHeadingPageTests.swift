@@ -14,8 +14,9 @@ import WebKit
 struct EditorHeadingPageTests {
     /// A page that shows `title`, with what it tells the app of the title.
     @MainActor
+    @Observable
     final class Page {
-        let controller: EditorPageController
+        @ObservationIgnored let controller: EditorPageController
         private(set) var titles: [String] = []
 
         init(
@@ -34,10 +35,9 @@ struct EditorHeadingPageTests {
         /// Waits until the page has drawn the heading and holds the text it was given.
         ///
         /// It asks the page for nothing, so a page made with a short `flushLimit` settles on a slow machine too.
-        func settle() async -> Bool {
-            let controller = controller
-            guard await eventually(timeout: .seconds(30), { controller.headingPlace.isDrawn }) else { return false }
-            return await eventually(timeout: .seconds(30)) { controller.showsText }
+        func settle() async {
+            let place = controller.headingPlace
+            await until { place.isDrawn && place.textIsShown }
         }
 
         @discardableResult
@@ -62,9 +62,13 @@ struct EditorHeadingPageTests {
                 """
                 const show = window.editor.showTitle
                 const offers = []
+                const waiting = []
                 window.offered = []
+                window.whenOffered = (title) =>
+                  window.offered.includes(title) ? Promise.resolve() : new Promise((done) => waiting.push([title, done]))
                 window.editor.showTitle = (text, expected) => {
                   window.offered.push(text)
+                  for (const [title, done] of waiting) if (title === text) done()
                   return new Promise((answer) => offers.push(() => answer(show(text, expected))))
                 }
                 window.answerOffers = () => {
@@ -75,15 +79,8 @@ struct EditorHeadingPageTests {
         }
 
         /// Waits until `title` has been offered to the page since it began to hold offers.
-        func offered(_ title: String) async -> Bool {
-            let end = ContinuousClock.now + .seconds(30)
-            while ContinuousClock.now < end {
-                if let offered = try? await run("return window.offered") as? [String], offered.contains(title) {
-                    return true
-                }
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-            return false
+        func offered(_ title: String) async throws {
+            try await run("await window.whenOffered(title)", ["title": title])
         }
 
         /// What the title's field holds, as the field gives it.
@@ -111,13 +108,13 @@ struct EditorHeadingPageTests {
         let title = "One\r\ntwo\rCafe\u{301}  "
         let page = try Page(title: title)
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
         let shown = try #require(try await page.field())
         #expect(sameBytes(shown, "One\ntwo\nCafe\u{301}  "), "WebKit's field gives line endings back as LF.")
 
         try await page.type("X", at: 5)
 
-        #expect(await eventually { page.titles.count == 1 })
+        await until { page.titles.count == 1 }
         let told = try #require(page.titles.first)
         #expect(
             told.utf8.elementsEqual("One\r\ntXwo\rCafe\u{301}  ".utf8),
@@ -128,7 +125,7 @@ struct EditorHeadingPageTests {
     @Test func aTitleShownAndLeftAlonePostsNothingAndHandsNothingOver() async throws {
         let page = try Page(title: "One\r\ntwo\rCafe\u{301}  ")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
 
         try await page.run(
             """
@@ -147,7 +144,7 @@ struct EditorHeadingPageTests {
     @Test func typingStillOnItsWayReachesTheAppBeforeTheAnswerToAnOffer() async throws {
         let page = try Page(title: "Old")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
         // The person typed, and the page has not told the app yet.
         try await page.type(" typed", at: 3, telling: false)
 
@@ -162,7 +159,7 @@ struct EditorHeadingPageTests {
     @Test func anOfferedTitleShowsWhileTheFieldHoldsTheTitleTheAppHas() async throws {
         let page = try Page(title: "Old")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
 
         #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .shown)
 
@@ -175,7 +172,7 @@ struct EditorHeadingPageTests {
     @Test func aTitleTypedAndNotYetToldIsHandedOver() async throws {
         let page = try Page(title: "Old")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
         try await page.type("!", at: 3, telling: false)
 
         #expect(await page.controller.handOverTitle() == .text("Old!"))
@@ -184,7 +181,7 @@ struct EditorHeadingPageTests {
     @Test func anOfferThePageCannotAnswerShowsNothingTheSessionDoesNotHold() async throws {
         let page = try Page(title: "Old")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
         try await page.run("window.editor.showTitle = () => { throw new Error('The page broke.') }")
 
         #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .unanswered)
@@ -223,11 +220,11 @@ struct EditorHeadingPageTests {
         controller.handlers.titleChanged = { editor.titleEdited($0) }
         await editor.start()
         editor.attach(controller)
-        #expect(await page.settle())
+        await page.settle()
         try await page.holdOffers()
 
         document.change(title: "Theirs")
-        #expect(await eventually { editor.running == .update }, "The update waits on the page's answer.")
+        await until { editor.running == .update }
         editor.bodyEdited("Mine\n")
         await editor.save()
 
@@ -236,7 +233,7 @@ struct EditorHeadingPageTests {
 
         try await page.run("window.answerOffers()")
 
-        #expect(await eventually { sameBytes(editor.title, "Theirs") }, "The title offered again is shown.")
+        await until { sameBytes(editor.title, "Theirs") }
         #expect(try await page.field() == "Theirs")
         #expect(editor.notices.isEmpty)
         editor.titleEdited("Theirs, then mine")
@@ -263,23 +260,23 @@ struct EditorHeadingPageTests {
         controller.handlers.titleChanged = { editor.titleEdited($0) }
         await editor.start()
         editor.attach(controller)
-        #expect(await page.settle())
+        await page.settle()
         try await page.holdOffers()
 
         document.change(title: "Theirs")
-        #expect(await page.offered("Theirs"))
-        #expect(await eventually { editor.running == nil }, "The session stopped waiting for the page's answer.")
+        try await page.offered("Theirs")
+        await until { editor.running == nil }
         document.change(title: "Newer")
-        #expect(await page.offered("Newer"))
+        try await page.offered("Newer")
         #expect(editor.title == "Plan", "The session holds no title the page has not said it shows.")
 
         try await page.run("window.answerOffers()")
 
-        #expect(await eventually { sameBytes(editor.title, "Newer") }, "The newer title is the session's.")
+        await until { sameBytes(editor.title, "Newer") }
         #expect(try await page.field() == "Newer", "The field shows the newer title, not the late one.")
         #expect(editor.notices.isEmpty)
         try await page.type(", then mine", at: 5)
-        #expect(await eventually { sameBytes(editor.title, "Newer, then mine") })
+        await until { sameBytes(editor.title, "Newer, then mine") }
         await editor.save()
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Newer, then mine"), readAt: 3)])
         #expect(sameBytes(document.current?.title, "Newer, then mine"))
@@ -299,12 +296,12 @@ struct EditorHeadingPageTests {
         controller.handlers.titleChanged = { editor.titleEdited($0) }
         await editor.start()
         editor.attach(controller)
-        #expect(await page.settle())
+        await page.settle()
         try await page.holdOffers()
 
         document.change(title: "Theirs")
-        #expect(await page.offered("Theirs"))
-        #expect(await eventually { editor.running == nil }, "The session stopped waiting for the page's answer.")
+        try await page.offered("Theirs")
+        await until { editor.running == nil }
         // The late offer reaches the field, and the person types over it before the page tells the session.
         try await page.run(
             """
@@ -314,9 +311,9 @@ struct EditorHeadingPageTests {
             """)
         document.change(title: "Newer")
 
-        #expect(await eventually { sameBytes(editor.title, "Theirs mine") }, "The typing reached the session.")
+        await until { sameBytes(editor.title, "Theirs mine") }
         #expect(try await page.field() == "Theirs mine", "The field keeps what the person typed.")
-        #expect(editor.notices.map(\.kind) == [.changedElsewhere])
+        await until { editor.notices.map(\.kind) == [.changedElsewhere] }
         await editor.save()
         // The session never heard that the field showed "Theirs", so the Marfa decides between the two.
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Theirs mine"), readAt: 1)])
@@ -341,7 +338,7 @@ struct EditorHeadingPageTests {
         controller.apply(Self.heading())
         controller.setTitle("Plan")
         controller.show("Some text\n")
-        #expect(await eventually(timeout: .seconds(30)) { controller.headingPlace.isDrawn })
+        await until { controller.headingPlace.isDrawn }
 
         controller.processEnded()
 
@@ -359,7 +356,7 @@ struct EditorHeadingPageTests {
     @Test func neitherTheTextNorTheTitleIsRingedWhenAKeyMovesTheKeyboardThere() async throws {
         let page = try Page(title: "Title")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
         let script = """
             const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
             const styled = (selector) => rules.filter((rule) => rule.selectorText?.includes(selector))
@@ -383,7 +380,7 @@ struct EditorHeadingPageTests {
     @Test func returnInTheTitleMovesToTheText() async throws {
         let page = try Page(title: "Title")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
 
         let placeScript = """
             const field = document.querySelector('#heading textarea')
@@ -402,7 +399,7 @@ struct EditorHeadingPageTests {
     @Test func theTitleTakesTheKeyboardWithTheCaretWhereTheAppSays() async throws {
         let page = try Page(title: "Lisbon in May")
         defer { page.controller.teardown() }
-        #expect(await page.settle())
+        await page.settle()
 
         page.controller.takeKeyboardInTitle(at: 7..<9)
 
@@ -425,7 +422,7 @@ struct EditorHeadingPageTests {
         var settings = EditorTextSettings(try untouchedPreferences())
         settings.pageWidth = Double(width.column.rawValue)
         page.controller.apply(settings)
-        #expect(await page.settle())
+        await page.settle()
 
         let title = try await page.number("document.querySelector('#heading textarea').getBoundingClientRect().left")
         let text = try await page.number("document.querySelector('#editor p').getBoundingClientRect().left")
@@ -444,7 +441,7 @@ struct EditorHeadingPageTests {
         let page = try Page(title: "Tram 28")
         defer { page.controller.teardown() }
         page.controller.apply(Self.heading(line: "Saved yesterday at 18:52", link: link))
-        #expect(await page.settle())
+        await page.settle()
 
         func style(_ selector: String, _ property: String) async throws -> String? {
             try await page.run(
@@ -499,7 +496,7 @@ struct EditorHeadingPageTests {
         let window = NSWindow(
             contentRect: page.controller.webView.frame, styleMask: [.borderless], backing: .buffered, defer: true)
         window.contentView = page.controller.webView
-        #expect(await page.settle())
+        await page.settle()
         let place = page.controller.headingPlace
         /// Waits for `reached`, drawing the page meanwhile: a page in a window not on screen says what it sees only
         /// as it is drawn.
@@ -620,7 +617,7 @@ struct EditorHeadingPlaceTests {
         // The Editor settings at their defaults, so the column is the reading width.
         page.controller.apply(EditorTextSettings(try untouchedPreferences()))
         page.controller.apply(EditorHeadingPageTests.heading(line: Self.line))
-        #expect(await page.settle())
+        await page.settle()
         if besideAScrollBar { try await Self.takeScrollBarRoom(page) }
         let picture = try await page.controller.webView.takeSnapshot(configuration: nil)
         let bitmap = try #require(
@@ -649,7 +646,7 @@ struct EditorHeadingPlaceTests {
         let page = try EditorHeadingPageTests.Page(title: Self.title, body: Self.body, width: 900, height: 300)
         defer { page.controller.teardown() }
         page.controller.apply(EditorTextSettings(try untouchedPreferences()))
-        #expect(await page.settle())
+        await page.settle()
         try await Self.takeScrollBarRoom(page)
 
         @MainActor func box(_ selector: String) async throws -> [Double] {
@@ -717,7 +714,7 @@ struct EditorHeadingPlaceTests {
         window.appearance = NSAppearance(named: appearance)
         window.contentView = web
         page.controller.apply(EditorTextSettings(try untouchedPreferences()))
-        #expect(await page.settle())
+        await page.settle()
         let name = "ItemPage-\(appearance == .darkAqua ? "dark" : "light")-\(width < 800 ? "narrow" : "default")"
 
         try await write(web, as: "\(name)-at-rest", in: folder, appearance: appearance)

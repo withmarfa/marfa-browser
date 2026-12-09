@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Observation
 import Synchronization
 import Testing
 
@@ -526,6 +527,20 @@ func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> 
         left -= min(ContinuousClock.now - asleep, poll * 5)
     }
     return condition()
+}
+
+/// Waits until `condition` holds, by looking again each time an observable value it reads changes. It has no limit of
+/// its own: a condition that never holds ends with the test's time limit.
+///
+/// `condition` must read an observable value before it reads anything else, because a condition that stops at its first
+/// false part tracks only what it read, and a value that changes with no observable change goes unseen.
+@MainActor
+func until(_ condition: @MainActor () -> Bool) async {
+    while !condition() {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            withObservationTracking({ _ = condition() }, onChange: { continuation.resume() })
+        }
+    }
 }
 
 /// The Editor settings at their defaults, in a store of their own that the test never writes.
