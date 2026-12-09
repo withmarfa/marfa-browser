@@ -568,6 +568,8 @@ enum Words {
     static var searchOrAddTag: String { String(localized: "Search or add a tag", bundle: .module) }
     static var showAllTags: String { String(localized: "Show All Tags", bundle: .module) }
     static var noValue: String { String(localized: "Add", bundle: .module) }
+    /// An empty property that cannot be changed here.
+    static var noValueReadOnly: String { String(localized: "None", bundle: .module) }
 
     static func addAsNewTag(_ name: String) -> String {
         String(localized: "Add “\(name)” as a New Tag", bundle: .module)
