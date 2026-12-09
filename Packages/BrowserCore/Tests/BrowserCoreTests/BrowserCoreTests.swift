@@ -330,6 +330,40 @@ struct LettingGoTests {
         #expect(told.reports.isEmpty)
     }
 
+    @Test func aFieldThatFailsAsItGoesIsToldItsFailureReachedThePersonOnlyWhenTheReportShows() async {
+        let unsaved = UnsavedText()
+        let asked = Asked()
+        let field = unsaved.register(
+            "Name", flush: { .failed(reason: "No.") }, reported: { asked.names.append("Name") })
+
+        await unsaved.letGo(field).value
+        #expect(asked.names.isEmpty, "With no one to show a report, none reached the person.")
+
+        let told = told(unsaved)
+        await unsaved.letGo(field).value
+        #expect(told.reports.count == 1)
+        #expect(asked.names == ["Name"])
+    }
+
+    @Test func aFieldThatGoesFromTheListWhileItSavesIsNotToldOfAReportThatNeverShows() async {
+        let unsaved = UnsavedText()
+        let told = told(unsaved)
+        let asked = Asked()
+        let holder = Held()
+        let field = unsaved.register(
+            "Name",
+            flush: {
+                if let field = holder.field { unsaved.unregister(field) }
+                return .failed(reason: "No.")
+            }, reported: { asked.names.append("Name") })
+        holder.field = field
+
+        await unsaved.letGo(field).value
+
+        #expect(told.reports.isEmpty)
+        #expect(asked.names.isEmpty, "No report named the field, so it was not told one did.")
+    }
+
     @Test func anObserverHearsGoingAheadAndAQuitStoppingAfterTheFieldsOwn() {
         let unsaved = UnsavedText()
         let asked = Asked()
@@ -375,6 +409,12 @@ private final class Gate {
         for continuation in waiting { continuation.resume() }
         waiting = []
     }
+}
+
+/// A field's registration, for its own flush to reach.
+@MainActor
+private final class Held {
+    var field: UnsavedText.Registration?
 }
 
 /// Answers a flush with each outcome in turn, then with the last.

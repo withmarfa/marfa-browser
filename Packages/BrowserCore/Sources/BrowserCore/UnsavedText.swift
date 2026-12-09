@@ -221,9 +221,10 @@ public final class UnsavedText {
         guard entries[registration.id] != nil else { return Task {} }
         entries[registration.id]?.wentAway = true
         return Task {
-            let report = await flush([registration], reportShown: tellNotKept != nil)
-            guard !report.canProceed, holds(registration) else { return }
-            tellNotKept?(
+            let (report, failed) = await flushing(entries.filter { $0.key == registration.id })
+            guard !report.canProceed, holds(registration), let tellNotKept else { return }
+            for entry in failed { entry.reported?() }
+            tellNotKept(
                 UnkeptTextReport(
                     item: item, failures: report.failures, files: [], text: text(), fields: [registration]))
         }
@@ -263,7 +264,16 @@ public final class UnsavedText {
     }
 
     private func flush(_ pending: [UUID: Entry], reportShown: Bool) async -> FlushReport {
-        guard !pending.isEmpty else { return FlushReport() }
+        let (report, failed) = await flushing(pending)
+        if reportShown {
+            for entry in failed { entry.reported?() }
+        }
+        return report
+    }
+
+    /// Asks the fields of `pending` to save, and gives the report with the fields that answered that they failed.
+    private func flushing(_ pending: [UUID: Entry]) async -> (report: FlushReport, failed: [Entry]) {
+        guard !pending.isEmpty else { return (FlushReport(), []) }
         let race = FlushRace(expected: pending.count)
         for entry in pending {
             Task {
@@ -286,10 +296,10 @@ public final class UnsavedText {
             case nil: FlushReport.Failure(name: entry.name, reason: "It did not finish saving in time.")
             }
         }
-        for (id, entry) in pending where reportShown {
-            if case .failed = answers[id] { entry.reported?() }
+        let failed = pending.compactMap { id, entry -> Entry? in
+            if case .failed = answers[id] { entry } else { nil }
         }
-        return FlushReport(failures: failures)
+        return (FlushReport(failures: failures), failed)
     }
 
     /// Takes a field whose view went off the list once a flush keeps its text, whenever the answer comes.
