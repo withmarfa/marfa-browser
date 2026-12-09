@@ -49,15 +49,9 @@ struct EditorMergedSaveTests {
         #expect(await eventually { sameBytes(page.shown.last, merged) }, "The page shows it too.")
     }
 
-    /// Found by this test.
-    ///
-    /// The editor takes the answer `.merged` as `.saved`, which holds the text it sent, and the item's merged text, which reached it before the answer, was passed over as a change made elsewhere. Only a part of the
-    /// item left behind by the merge's version makes the editor catch up, so a save of the title and the body together
-    /// leaves the editor showing text the Marfa no longer holds, and the next save is based on the merge's version.
-    @Test(
-        .disabled("The editor shows its own text, not the merged text, after a merge of a save of both parts (#191)."),
-        arguments: [false, true]
-    ) func aMergeOfASaveOfBothPartsShowsTheMergedText(updateFirst: Bool) async throws {
+    /// With both parts in one save, no part is left behind on an older version, so only the answer itself can tell the
+    /// editor that the merged item, heard of while the save was out, is not its own text.
+    @Test(arguments: [false, true]) func aMergeOfASaveOfBothPartsShowsTheMergedText(updateFirst: Bool) async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let (document, editor, page) = await opened(scratch, updateFirst: updateFirst)
@@ -70,6 +64,54 @@ struct EditorMergedSaveTests {
         #expect(sameBytes(document.current?.body, merged), "The Marfa holds both changes.")
         #expect(await eventually { sameBytes(editor.body, merged) }, "The editor shows what the Marfa holds.")
         #expect(await eventually { sameBytes(page.shown.last, merged) }, "The page shows it too.")
+
+        editor.bodyEdited(editor.body + "\nfour")
+        await editor.save()
+        #expect(sameBytes(document.current?.body, merged + "\nfour"), "The other writer's change is still there.")
+        #expect(document.copies.isEmpty)
+    }
+
+    /// Text typed while a save is out was typed over the text sent, not over the merge, so it must not be saved on the
+    /// merge's version, where the Marfa would take it as written over the merged item.
+    @Test(arguments: [false, true]) func textTypedWhileAMergedSaveIsOutIsKeptAndMergedAgain(updateFirst: Bool)
+        async throws
+    {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (document, editor, page) = await opened(scratch)
+        let gate = Gate()
+        document.answerGate = gate
+        document.tellsSaves = updateFirst
+        let typed = mine + "\nfour"
+
+        editor.bodyEdited(mine)
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 1 }, "The save is out.")
+        if updateFirst {
+            #expect(
+                await eventually { editor.notices.contains { $0.kind == .changedElsewhere } },
+                "The editor heard of the merged item before the answer.")
+        }
+        editor.bodyEdited(typed)
+        gate.open()
+        await saving.value
+        if !updateFirst, let current = document.current { document.send(current) }
+
+        #expect(await eventually { editor.notices.contains { $0.kind == .changedElsewhere } })
+        #expect(sameBytes(editor.body, typed), "What was typed stays.")
+        #expect(!page.shown.contains { sameBytes($0, merged) }, "Nothing replaced the typing.")
+
+        document.answerGate = nil
+        await editor.save()
+
+        #expect(
+            document.saves.last == .init(edit: DocumentEdit(body: typed), readAt: 1),
+            "The typing is saved on the version it was typed over, so the Marfa merges it.")
+        #expect(sameBytes(document.current?.body, merged + "\nfour"), "The other writer's change is still there.")
+        #expect(document.copies.isEmpty)
+        #expect(
+            await eventually { sameBytes(editor.body, merged + "\nfour") }, "The editor shows what the Marfa holds.")
+        #expect(!editor.notices.contains { $0.kind == .changedElsewhere })
     }
 
     @Test(arguments: [false, true]) func textTypedAfterAMergeIsSavedOnTheMergesVersionAndIsNotKeptAsACopy(

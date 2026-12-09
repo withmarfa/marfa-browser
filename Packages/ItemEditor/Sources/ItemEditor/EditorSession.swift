@@ -1105,10 +1105,12 @@ public final class EditorSession {
 
     private func handle(_ outcome: SaveOutcome, for edit: DocumentEdit) async {
         switch outcome {
-        case .saved(let version), .merged(let version, _):
+        case .saved(let version):
             let made = await versionMade(by: edit, answered: version)
             for (part, text) in parts(of: edit) { accepted(part, text, version: made) }
             await catchUp()
+        case .merged(let version, _):
+            await merged(edit, answered: version)
         case .queued:
             for (part, text) in parts(of: edit) {
                 states[part, default: State()].queued = text
@@ -1121,6 +1123,29 @@ public final class EditorSession {
         case .refused(let unsent):
             keepUnsent(unsent.edit.isEmpty ? edit : unsent.edit, kind: .refused, reason: unsent.reason)
         }
+    }
+
+    /// The Marfa merged `edit` with a change made elsewhere, so a part it merged holds neither the text sent nor the
+    /// text read.
+    ///
+    /// A part the copy holds exactly as sent, at the answer's version or later, is saved, as for `.saved`. Any other
+    /// part stays on the version its text was based on: the answer's field names are the item type's, not the
+    /// editor's, so a part the copy cannot show yet counts as merged. The item then reaches the session as a change
+    /// made elsewhere. Where nothing was typed since, the editor shows it. Text typed since stays, and its save is
+    /// based on that earlier version, so the Marfa merges it again and never takes it for a write over the merge.
+    private func merged(_ edit: DocumentEdit, answered version: Int64) async {
+        let current = try? await document.read()
+        for (part, text) in parts(of: edit) {
+            let base = states[part, default: State()].version
+            guard let current, current.version >= version, same(Self.value(of: part, in: current), text) else {
+                accepted(part, text, version: base)
+                continue
+            }
+            // An answer at or below the base gave no version of its own, as `versionMade` describes.
+            accepted(part, text, version: version > base ? version : current.version)
+        }
+        if let current { await received(current) }
+        await catchUp()
     }
 
     /// The version a save of `edit` made, when its answer gave the version the save was based on instead.

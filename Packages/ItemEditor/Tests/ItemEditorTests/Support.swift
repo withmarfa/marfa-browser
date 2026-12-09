@@ -42,6 +42,8 @@ final class FakeDocument: ItemDocument, Sendable {
         var merges = false
         var sizeLimit: Int?
         var pause: Duration?
+        var answerGate: Gate?
+        var tellsSaves = true
         var readPause: Duration?
         var reads = 0
         var otherWriterAfterSave: String?
@@ -89,6 +91,20 @@ final class FakeDocument: ItemDocument, Sendable {
     var pause: Duration? {
         get { state.withLock { $0.pause } }
         set { state.withLock { $0.pause = newValue } }
+    }
+
+    /// A gate a save's answer waits on once the Marfa has taken the save, so the test acts while the save is out.
+    var answerGate: Gate? {
+        get { state.withLock { $0.answerGate } }
+        set { state.withLock { $0.answerGate = newValue } }
+    }
+
+    /// Whether a save the Marfa takes is sent on ``updates()`` at once.
+    ///
+    /// When it is not, the test sends it.
+    var tellsSaves: Bool {
+        get { state.withLock { $0.tellsSaves } }
+        set { state.withLock { $0.tellsSaves = newValue } }
     }
 
     /// How long a read takes to answer, after it has taken the item.
@@ -207,7 +223,9 @@ final class FakeDocument: ItemDocument, Sendable {
             return outcome
         case .failed: throw Failure()
         case .applied(let item, let outcome):
-            send(item)
+            let (tells, gate) = state.withLock { ($0.tellsSaves, $0.answerGate) }
+            if tells { send(item) }
+            await gate?.wait()
             if let other = state.withLock({ state -> String? in
                 defer { state.otherWriterAfterSave = nil }
                 return state.otherWriterAfterSave
@@ -221,29 +239,57 @@ final class FakeDocument: ItemDocument, Sendable {
 
     /// Merges `mine` with `theirs`, both changed from `base`.
     ///
-    /// Each side's changed stretch goes in where it is, and where the two overlap the text of `mine` stays. A side's changed stretch is what lies between the start and the end it
-    /// shares with `base`.
+    /// Each side's changes are the stretches of `base` it replaced, found from the longest run of elements it shares
+    /// with `base`. Every change goes in where it is, and a change both sides made alike goes in once. Where the two
+    /// sides changed the same stretch differently, the text of `mine` stays.
     static func merge<Element: Equatable>(base: [Element], theirs: [Element], mine: [Element]) -> [Element] {
-        func hunk(_ side: [Element]) -> (range: Range<Int>, replacement: [Element]) {
-            var start = 0
-            while start < base.count, start < side.count, base[start] == side[start] { start += 1 }
-            var end = 0
-            while end < base.count - start, end < side.count - start,
-                base[base.count - 1 - end] == side[side.count - 1 - end]
-            { end += 1 }
-            return (start..<(base.count - end), Array(side[start..<(side.count - end)]))
+        typealias Change = (range: Range<Int>, replacement: [Element])
+        func changes(_ side: [Element]) -> [Change] {
+            let (n, m) = (base.count, side.count)
+            var shared = Array(repeating: Array(repeating: 0, count: m + 1), count: n + 1)
+            for i in stride(from: n - 1, through: 0, by: -1) {
+                for j in stride(from: m - 1, through: 0, by: -1) {
+                    shared[i][j] =
+                        base[i] == side[j] ? shared[i + 1][j + 1] + 1 : max(shared[i + 1][j], shared[i][j + 1])
+                }
+            }
+            var result: [Change] = []
+            var (i, j) = (0, 0)
+            var start: (base: Int, side: Int)?
+            while i < n || j < m {
+                if i < n, j < m, base[i] == side[j], shared[i][j] == shared[i + 1][j + 1] + 1 {
+                    if let start { result.append((start.base..<i, Array(side[start.side..<j]))) }
+                    start = nil
+                    i += 1
+                    j += 1
+                    continue
+                }
+                if start == nil { start = (i, j) }
+                if i < n, j == m || shared[i + 1][j] >= shared[i][j + 1] { i += 1 } else { j += 1 }
+            }
+            if let start { result.append((start.base..<i, Array(side[start.side..<j]))) }
+            return result
         }
-        let (theirHunk, myHunk) = (hunk(theirs), hunk(mine))
-        let (first, second): ((Range<Int>, [Element]), (Range<Int>, [Element]))
-        if theirHunk.range.upperBound <= myHunk.range.lowerBound {
-            (first, second) = (theirHunk, myHunk)
-        } else if myHunk.range.upperBound <= theirHunk.range.lowerBound {
-            (first, second) = (myHunk, theirHunk)
-        } else {
-            return mine
+        func overlap(_ a: Change, _ b: Change) -> Bool {
+            a.range.lowerBound == b.range.lowerBound
+                || (a.range.lowerBound < b.range.upperBound && b.range.lowerBound < a.range.upperBound)
         }
-        return Array(base[..<first.0.lowerBound]) + first.1 + Array(base[first.0.upperBound..<second.0.lowerBound])
-            + second.1 + Array(base[second.0.upperBound...])
+        let mineChanges = changes(mine)
+        var all = mineChanges
+        for change in changes(theirs) {
+            if let same = mineChanges.first(where: { overlap($0, change) }) {
+                guard same.range == change.range, same.replacement == change.replacement else { return mine }
+                continue
+            }
+            all.append(change)
+        }
+        var result: [Element] = []
+        var at = 0
+        for change in all.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
+            result += base[at..<change.range.lowerBound] + change.replacement
+            at = change.range.upperBound
+        }
+        return result + base[at...]
     }
 
     /// ``merge(base:theirs:mine:)`` by lines, which it compares by their bytes.

@@ -93,6 +93,11 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
   conflict.
+- `SaveOutcome.merged(version:fields:)` means the item holds neither the text sent nor the text read. The editor reads
+  the item: a part it holds exactly as sent counts as saved, and any other part stays on the version its text was based
+  on, since the answer's fields are the item type's names. The item then reaches the editor as a change made
+  elsewhere: it shows where nothing was typed since, and text typed while the save was out stays and is saved on that
+  earlier version, so the Marfa merges it again and never takes it for a write over the merge.
 - A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
   `SaveSettlement`. Queued text counts as kept. An answer that comes after the editor of the item closed reaches no
   editor: a refusal then is left in the working copy's queue, and the app does not yet show it
