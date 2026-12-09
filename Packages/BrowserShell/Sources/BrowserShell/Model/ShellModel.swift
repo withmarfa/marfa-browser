@@ -741,7 +741,7 @@ public final class ShellModel {
     /// When some text cannot be kept, nothing goes and the window stays open with it.
     private func savedBeforeBinning(_ ids: [String]) async -> Bool {
         guard let windowItem, ids.contains(windowItem.id) else { return true }
-        guard let failure = await services.unsavedText.flushAll().failures.first else { return true }
+        guard let failure = await services.unsavedText.flushAll(reportShown: false).failures.first else { return true }
         showProblem(Words.notBinnedBecauseUnsaved(failure.reason))
         return false
     }

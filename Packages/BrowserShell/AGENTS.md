@@ -42,3 +42,24 @@ behave, so a change to them keeps these rules.
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as
   it closes, through `ShellModel.overlayClosed()`. They never take the keyboard from a text field or the editor.
+
+## An item's own window
+
+- **Its commands act on its item alone** (`ShellModel.windowItem`), whatever a browser window shows. What the item's
+  state allows is `ShellModel.allows(_:for:)`, shared with the page's More menu: an item in the Bin is offered Restore
+  and Delete, and nothing that changes it.
+- **Commands for places and making are handed over.** `handOverFromItemWindow` puts them in the shared
+  `NavigationHub` (`commandRequest`) and brings a browser window forward. The window with the keyboard takes the
+  request (`takesHandedRequests`), and it waits in the hub until one has.
+- **An item's own window never moves the shared navigation.** Beside the list or in the full pane, a related item
+  opens in a browser window and brings it forward. In its own window it opens a window of its own. Related items follow
+  the Open Items setting (`openFromItemWindow`).
+- **Move to Bin saves first** (`savedBeforeBinning`: `flushAll(reportShown: false)`, since the notice names only the
+  reason), because the Bin refuses a save after that. When a field cannot keep its text, nothing is binned and the
+  window stays open. Otherwise the window closes and a browser window shows the notice and Undo
+  (`NavigationHub.noticeRequest`).
+- **An item in the Bin shows its text to read, with no editor** (`BinnedItemText`, `BinnedTextView`): the text
+  of the copy byte for byte, or a line saying the copy does not hold the item. Only an item the copy holds opens in a
+  window of its own (`canOpenInWindow`); one only the Bin lists opens in the browser window.
+- **Delete for good works from an item window** (`requestPurge`), asks as the Bin does, takes one delete at a time
+  (`isDeleting`), and closes the window when the item is gone.
