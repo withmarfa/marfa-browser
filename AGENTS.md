@@ -300,10 +300,9 @@ These protect a person's text. Every change is held to them.
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
   reports, and never write a second path to the server. Every write the app queues goes through `CopyKeeping` in
-  `MarfaConnection`, which the package's `CopyDriver` answers. The driver clears a write from the queue once the Marfa
-  accepts, merges or conflicts it, so code that reads a write's answer from the queue makes it with
-  `writeKeepingAnswer` and ends with `stopKeepingAnswers`; refused, blocked and dead writes stay. A trash, a purge
-  and a view's create or delete are the copy's own calls to the server, not queued writes, so they fail offline.
+  `MarfaConnection`, which the package's `CopyDriver` answers. The driver clears a write once the Marfa takes it, so
+  code that reads an answer from the queue writes with `writeKeepingAnswer` and ends with `stopKeepingAnswers`. A
+  trash, a purge and a view's create or delete are the copy's own calls to the server, so they fail offline.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 
