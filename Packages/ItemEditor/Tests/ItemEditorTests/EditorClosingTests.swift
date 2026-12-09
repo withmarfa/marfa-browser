@@ -62,7 +62,7 @@ struct EditorClosingTests {
             window.editor = {
               setItem() {}, setSettings() {}, setHeading() {}, setHostActive() {},
               showTitle: () => 'shown', flushTitle: () => null, load: fail, reload: fail,
-              flush: () => \(typed.debugDescription),
+              flush: (expected) => ({ markdown: \(typed.debugDescription), generation: expected }),
             }
             webkit.messageHandlers.host.postMessage({ type: 'ready' })
             </script>

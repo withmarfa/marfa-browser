@@ -1,5 +1,6 @@
 import { normalizeLinkAddress } from '@withmarfa/inkkit'
 import { guardedCommand, type EditorSettings, type FormatCommand, type ItemEditor } from './editor'
+import type { HandedOver } from './bridge'
 import type { Heading, ItemHeading, TitleShown } from './heading'
 
 /** What the app calls on `window.editor`. `bridge-messages.json` lists each function with its parameter names, in
@@ -8,7 +9,7 @@ export interface PageApi {
   load(markdown: string, generation: number, editable: boolean): void
   reload(markdown: string, generation: number, editable: boolean): void
   markdown(): string | null
-  flush(expected: number): string | null | { commandError: string; message: string }
+  flush(expected: number): HandedOver | null | { commandError: string; message: string }
   format(command: FormatCommand, arg: string | number | null, expected: number): void
   focus(): void
   setHostActive(active: boolean): void

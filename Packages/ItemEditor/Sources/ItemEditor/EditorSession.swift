@@ -39,7 +39,9 @@ public enum PageHandOver: Hashable, Sendable {
     /// The page holds nothing the session does not.
     case nothing
     /// The page's latest text, which the session did not have.
-    case text(String)
+    ///
+    /// The body's carries the number of the showing it was typed into. The title has no showings, so its has none.
+    case text(String, generation: Int? = nil)
     /// The page could not hand its text over.
     case failed(String)
 }
@@ -68,7 +70,7 @@ public protocol EditorPageDriving: AnyObject {
     ///
     /// Each report of the page's text carries the number of the showing it was typed into.
     @discardableResult func show(_ markdown: String) -> Int
-    /// Asks the page for text it has not reported.
+    /// Asks the page for text it has not reported, with the number of the showing it was typed into.
     func handOver() async -> PageHandOver
     /// Shows `title` in the title's field, in place of whatever it holds.
     func setTitle(_ title: String)
@@ -805,7 +807,7 @@ public final class EditorSession {
         case .title:
             switch await page.handOverTitle() {
             case .nothing: return nil
-            case .text(let text):
+            case .text(let text, _):
                 titleEdited(text)
                 return nil
             case .failed(let reason): return reason
@@ -813,8 +815,11 @@ public final class EditorSession {
         case .body:
             switch await page.handOver() {
             case .nothing: return nil
-            case .text(let text):
-                if !same(text, body) { bodyEdited(text) }
+            case .text(let text, let generation):
+                // The answer can come after the page showed newer text, so it goes where a late report goes.
+                if generation.map({ $0 != showing }) ?? false || !same(text, body) {
+                    bodyEdited(text, generation: generation)
+                }
                 return nil
             case .failed(let reason): return reason
             }
@@ -1337,7 +1342,7 @@ public final class EditorSession {
         guard !held.isEmpty, let current = try? await document.read() else { return }
         // A change to the title still on its way from the page arrives first, so it is replaced with the rest of
         // what the person chose to replace, and is not taken afterwards for typing over the item's title.
-        if held.contains(.title), let page, case .text(let text) = await page.handOverTitle() { titleEdited(text) }
+        if held.contains(.title), let page, case .text(let text, _) = await page.handOverTitle() { titleEdited(text) }
         latest = current
         for part in held {
             let state = State(held: Self.value(of: part, in: current), version: current.version)

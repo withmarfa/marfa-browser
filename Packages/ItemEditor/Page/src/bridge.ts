@@ -20,6 +20,13 @@ export type EditorMessage =
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
 
+/** The body's text the page hands over when the app asks (`flush`), with the number of the showing it was typed into,
+ *  so text from a showing the app has since replaced is not taken for the newer text. */
+export interface HandedOver {
+  markdown: string
+  generation: number
+}
+
 /** The authored spelling identifies the binding; decoded parts serve navigation and display. Forward `raw` unchanged
  *  through opening and resolution: Marfa binds each spelling separately, including an alias that repeats the name and
  *  one with a backslash, as a table cell's `[[Plan\|Label]]` has. The page never guesses which item a name means. */

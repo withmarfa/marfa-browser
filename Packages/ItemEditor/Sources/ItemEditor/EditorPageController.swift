@@ -414,7 +414,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         // could have changed. One that loads again after it ended may have held typing, so it is still asked.
         guard title != nil, hasShownATitle else { return .nothing }
         let handed = await handOver(.flushTitle, values: { [] })
-        if case .text(let text) = handed { title = text }
+        if case .text(let text, _) = handed { title = text }
         return handed
     }
 
@@ -456,7 +456,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             }
             switch await run(script, arguments, within: deadline - clock.now) {
             case .value(let box):
-                if let text = box.value as? String { return .text(text) }
+                if function == .flush, let handed = HandedOverText(page: box.value) {
+                    return .text(handed.markdown, generation: handed.generation)
+                }
+                if function == .flushTitle, let text = box.value as? String { return .text(text) }
                 guard let refusal = box.value as? [String: Any] else { return .nothing }
                 if let code = refusal["commandError"] as? String, Self.passingRefusals.contains(code) {
                     try? await Task.sleep(for: .milliseconds(50))

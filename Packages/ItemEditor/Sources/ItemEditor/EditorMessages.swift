@@ -125,6 +125,24 @@ enum EditorMessage: Equatable, Sendable {
     }
 }
 
+/// The body's text the page hands over when asked (`flush`), with the number of the showing it was typed into.
+struct HandedOverText: Equatable, Sendable {
+    var markdown: String
+    var generation: Int
+
+    init(markdown: String, generation: Int) {
+        self.markdown = markdown
+        self.generation = generation
+    }
+
+    init?(page value: Any?) {
+        guard let dictionary = value as? [String: Any], let markdown = dictionary["markdown"] as? String,
+            let generation = dictionary["generation"] as? Int
+        else { return nil }
+        self.init(markdown: markdown, generation: generation)
+    }
+}
+
 /// What the page asks of the app's items, through the `items` message handler.
 enum ItemRequest: Equatable, Sendable {
     /// Titles that answer what was typed after `[[`.

@@ -85,6 +85,57 @@ struct EditorSessionKeepingTests {
         #expect(document.saves.isEmpty, "Text whose version is not known is never sent.")
     }
 
+    @Test func textAFlushTakesFromAShowingThePageReplacedMeanwhileIsSavedOnTheVersionItWasTypedOn() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        // The page hands over text typed into the old text, and its answer comes after the page took the new.
+        page.held = .text("Old and mine", generation: page.generation)
+        page.hold()
+        let flush = Task { await editor.flush(.body) }
+        #expect(await eventually { page.handOvers == 1 })
+        document.change(body: "Theirs")
+        #expect(await eventually { page.shown.last == "Theirs" })
+
+        await page.release()
+        _ = await flush.value
+
+        #expect(await eventually { document.saves.count == 1 })
+        #expect(document.saves == [.init(edit: DocumentEdit(body: "Old and mine"), readAt: 1)])
+        #expect(document.current?.body == "Theirs", "Another writer’s text is never written over.")
+        #expect(document.copies.values.map(\.body) == ["Old and mine"], "The Marfa keeps the typed text as a copy.")
+        #expect(editor.body == "Theirs")
+        #expect(page.shown.last == "Theirs", "The page keeps showing what the item holds.")
+    }
+
+    @Test func textAClosingEditorTakesFromAShowingThePageHadNotReplacedYetIsSavedOnTheVersionItWasTypedOn()
+        async throws
+    {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Old"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        let typedOn = page.generation
+        document.change(body: "Theirs")
+        #expect(await eventually { page.shown.last == "Theirs" })
+        // The page had not taken in the new text when the close asked it, so it hands over text typed into the old.
+        page.held = .text("Old and mine", generation: typedOn)
+
+        await editor.stop()
+
+        #expect(await eventually { document.saves.count == 1 })
+        #expect(document.saves == [.init(edit: DocumentEdit(body: "Old and mine"), readAt: 1)])
+        #expect(document.current?.body == "Theirs", "Another writer’s text is never written over.")
+        #expect(document.copies.values.map(\.body) == ["Old and mine"], "The Marfa keeps the typed text as a copy.")
+    }
+
     // MARK: Files of text that was not saved
 
     @Test func twoWindowsWhoseSavesAreRefusedEachKeepTheirTextInAFileOfItsOwn() async throws {

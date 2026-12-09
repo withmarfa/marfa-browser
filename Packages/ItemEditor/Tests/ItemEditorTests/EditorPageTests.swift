@@ -92,4 +92,42 @@ struct EditorPageTests {
 
         #expect(text == nil || text is NSNull, "The page says the text is as it was given.")
     }
+
+    @Test func textHandedOverBeforeThePageTookNewerTextCarriesTheShowingItWasTypedInto() async throws {
+        let folder = try #require(ItemEditor.pageFolder)
+        let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
+        defer { controller.teardown() }
+        var reported: [String] = []
+        controller.handlers.changed = { text, _ in reported.append(text) }
+        let typedOn = controller.show("Milk\n")
+        #expect(await settle(controller) == .nothing)
+        // The page changes the text and hands it over at once, and its answer is held until it shows newer text.
+        @discardableResult func run(_ script: String) async throws -> Any? {
+            try await controller.webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+        }
+        try await run(
+            """
+            const flush = window.editor.flush
+            window.editor.flush = (expected) => {
+              window.editor.format('taskList', null, expected)
+              const answer = flush(expected)
+              window.flushed = true
+              return new Promise((answered) => { window.answerFlush = () => answered(answer) })
+            }
+            """)
+        let handing = Task { await controller.handOver() }
+        var flushed = false
+        for _ in 0..<1000 where !flushed {
+            flushed = try await run("return window.flushed === true") as? Bool ?? false
+            if !flushed { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        #expect(flushed)
+        controller.show("Outside\n")
+        #expect(await eventually { controller.showsText })
+
+        try await run("window.answerFlush()")
+
+        #expect(await handing.value == .text("- [ ] Milk\n", generation: typedOn))
+        #expect(reported.isEmpty, "The hand-over took the change, so the page did not report it too.")
+    }
 }
