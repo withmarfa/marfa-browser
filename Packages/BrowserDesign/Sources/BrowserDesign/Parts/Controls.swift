@@ -467,6 +467,14 @@ struct ControlsGallery: View {
                 IconMenu {
                     Button(Words.copyLink.string, action: nothing)
                 }
+                Menu {
+                    Button(Words.copyLink.string, action: nothing)
+                } label: {
+                    Label(Words.copyLink, symbol: .plus)
+                } primaryAction: {
+                    nothing()
+                }
+                .barCommandMenu()
             }
             HStack(spacing: Spacing.step8) {
                 CommandButton(.done, .main, action: nothing)
@@ -498,5 +506,9 @@ struct ControlsGallery: View {
 
 #Preview("Dark") {
     ControlsGallery().preferredColorScheme(.dark)
+}
+
+#Preview("24 points") {
+    ControlsGallery().interfaceTextSize(24)
 }
 #endif
