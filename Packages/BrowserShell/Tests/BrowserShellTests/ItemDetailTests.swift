@@ -19,10 +19,6 @@ struct ItemDetailTests {
     private let locale = Locale(identifier: "en_GB")
     private var now: Date { Date(timeIntervalSince1970: 1_780_000_000) }
 
-    private func facts(_ lineage: [String], _ properties: JSONObject) -> [ItemFact] {
-        ItemProperties.facts(for: lineage, properties: properties, now: now, calendar: calendar, locale: locale)
-    }
-
     // MARK: Conflicted copy
 
     @Test func theDetailModelKeepsTheMarkOfACopyAcrossReadsAndShowsNoneForAnOrdinaryItem() async {
@@ -60,65 +56,6 @@ struct ItemDetailTests {
         #expect(ItemPageView.conflictedCopyDetail(here, canOpen: false) == "Open it from the main window.")
         #expect(ItemPageView.conflictedCopyDetail(.inBin, canOpen: false) == "The original is in the Bin.")
         #expect(ItemPageView.conflictedCopyDetail(.notOnThisMac, canOpen: true) == "The original isn’t on this Mac.")
-    }
-
-    // MARK: Properties
-
-    @Test func aTaskReadsItsOwnFieldsInTheOrderTheTypeLists() {
-        let names = ItemProperties.names(for: ["core.task", "core.item"])
-        #expect(names == ["status", "due_at", "priority", "starts_at", "completed_at", "place"])
-        let shown = facts(
-            ["core.task"], ["priority": .string("high"), "status": .string("in_progress"), "place": .string("Lisbon")])
-        #expect(shown.map(\.label) == [ItemWords.status, ItemWords.priority, ItemWords.place])
-        #expect(shown.map(\.value).last == "Lisbon")
-    }
-
-    @Test func aNoteHasNoPropertiesOfItsOwn() {
-        #expect(ItemProperties.names(for: ["core.note"]).isEmpty)
-        #expect(facts(["core.note"], ["status": .string("completed")]).isEmpty)
-    }
-
-    @Test func aPersonIsAnEntityAndGetsBothSetsOfFields() {
-        let names = ItemProperties.names(for: ["core.entity.person", "core.entity"])
-        #expect(names.contains("given_name"))
-        #expect(names.contains("emails"))
-        #expect(names.count == Set(names).count)
-    }
-
-    @Test func emailsPhonesAndAddressesAreOneFactEachWithTheirLabelAsANote() {
-        let properties: JSONObject = [
-            "emails": .array([
-                .object(["value": .string("a@example.com"), "label": .string("work")]),
-                .object(["value": .string("b@example.com")]),
-                .object(["value": .string("")]),
-            ]),
-            "addresses": .array([
-                .object(["street_address": .string("1 Rua"), "locality": .string("Sintra"), "country": .string("PT")])
-            ]),
-        ]
-        let shown = facts(["core.entity"], properties)
-        #expect(shown.count == 3)
-        #expect(shown[0] == ItemFact(label: ItemWords.email, value: "a@example.com", note: "work"))
-        #expect(shown[1].note == nil)
-        #expect(shown[2].value == "1 Rua, Sintra, PT")
-    }
-
-    @Test func aBookmarkShowsItsAddressWithoutTheSchemeAndLeavesEmptyFieldsOut() {
-        let shown = facts(
-            ["core.bookmark"],
-            ["url": .string("https://example.com/path/"), "author": .string("  "), "description": .string("A page")])
-        #expect(shown.map(\.value) == ["example.com/path", "A page"])
-    }
-
-    @Test func aValueOfTheWrongShapeIsLeftOutNotShownRaw() {
-        #expect(facts(["core.task"], ["status": .array([]), "place": .number(3)]).isEmpty)
-    }
-
-    @Test func aDateOfADayHasNoTimeAndOneWithATimeHasIt() {
-        let day = facts(["core.task"], ["due_at": .string("2026-03-04")])
-        let time = facts(["core.task"], ["due_at": .string("2026-03-04T09:30:00Z")])
-        #expect(day.first?.value.contains(":") == false)
-        #expect(time.first?.value.contains("09:30") == true)
     }
 
     // MARK: File facts

@@ -3,193 +3,118 @@ import BrowserDesign
 import Foundation
 import Marfa
 
-/// The properties of an item that the panel shows, by the item's type.
-///
-/// It reads only what the type's own fields hold, and shows a field only when the item has a value for it.
+/// The properties of an item that the panel shows: every field its type declares, in the catalog's order.
 enum ItemProperties {
-    /// How a field's value is written.
-    private enum Form: Sendable {
-        case text
-        case date
-        case status
-        case priority
-        case address
-        case language
-        case emails
-        case phones
-        case postalAddresses
+    /// Fields the panel leaves out: where the file is kept, and the text the server read from it.
+    private static let hidden: Set<String> = ["blob_ref", "extracted_text"]
+
+    /// The type's fields that the panel lists, without those a file's facts already show.
+    private static func listed(_ properties: [TypeProperty], lineage: [String]) -> [TypeProperty] {
+        let facts = ItemFileFacts.names(for: lineage)
+        return properties.filter { !hidden.contains($0.name) && !facts.contains($0.name) }
     }
 
-    private struct Field: Sendable {
-        let name: String
-        let label: @Sendable () -> String
-        let form: Form
-    }
-
-    private static let task: [Field] = [
-        Field(name: "status", label: { ItemWords.status }, form: .status),
-        Field(name: "due_at", label: { ItemWords.due }, form: .date),
-        Field(name: "priority", label: { ItemWords.priority }, form: .priority),
-        Field(name: "starts_at", label: { ItemWords.starts }, form: .date),
-        Field(name: "completed_at", label: { ItemWords.completed }, form: .date),
-        Field(name: "place", label: { ItemWords.place }, form: .text),
-    ]
-
-    private static let bookmark: [Field] = [
-        Field(name: "url", label: { ItemWords.address }, form: .address),
-        Field(name: "description", label: { ItemWords.summary }, form: .text),
-        Field(name: "author", label: { ItemWords.author }, form: .text),
-        Field(name: "published_at", label: { ItemWords.published }, form: .date),
-        Field(name: "language", label: { ItemWords.language }, form: .language),
-    ]
-
-    private static let person: [Field] = [
-        Field(name: "given_name", label: { ItemWords.givenName }, form: .text),
-        Field(name: "family_name", label: { ItemWords.familyName }, form: .text),
-        Field(name: "nickname", label: { ItemWords.nickname }, form: .text),
-        Field(name: "organization", label: { ItemWords.organization }, form: .text),
-        Field(name: "job_title", label: { ItemWords.jobTitle }, form: .text),
-        Field(name: "department", label: { ItemWords.department }, form: .text),
-        Field(name: "birthday", label: { ItemWords.birthday }, form: .date),
-        Field(name: "pronouns", label: { ItemWords.pronouns }, form: .text),
-    ]
-
-    private static let entity: [Field] = [
-        Field(name: "url", label: { ItemWords.website }, form: .address),
-        Field(name: "legal_name", label: { ItemWords.legalName }, form: .text),
-        Field(name: "emails", label: { ItemWords.email }, form: .emails),
-        Field(name: "phones", label: { ItemWords.phone }, form: .phones),
-        Field(name: "addresses", label: { ItemWords.address }, form: .postalAddresses),
-        Field(name: "founded", label: { ItemWords.founded }, form: .date),
-    ]
-
-    private static func fields(for lineage: [String]) -> [Field] {
-        var fields: [Field] = []
-        if lineage.contains("core.task") { fields += task }
-        if lineage.contains("core.bookmark") { fields += bookmark }
-        if lineage.contains("core.entity.person") { fields += person }
-        if lineage.contains("core.entity") { fields += entity }
-        return fields
-    }
-
-    /// The names of the fields to read for an item of the type `lineage` names, which is the type and those above it.
-    static func names(for lineage: [String]) -> [String] {
-        var names: [String] = []
-        for field in fields(for: lineage) where !names.contains(field.name) { names.append(field.name) }
-        return names
-    }
-
-    /// The facts for the values in `properties`, in the order the type lists its fields.
-    static func facts(
-        for lineage: [String], properties: JSONObject, now: Date = .now, calendar: Calendar = .current,
-        locale: Locale = .current
-    ) -> [ItemFact] {
-        var facts: [ItemFact] = []
-        for field in fields(for: lineage) {
-            guard let value = properties[field.name] else { continue }
-            let label = field.label()
-            switch field.form {
-            case .emails, .phones:
-                for entry in entries(value) {
-                    guard let text = entry["value"]?.string, !text.isEmpty else { continue }
-                    facts.append(ItemFact(label: label, value: text, note: nonEmpty(entry["label"]?.string)))
-                }
-            case .postalAddresses:
-                for entry in entries(value) {
-                    let lines = ["street_address", "locality", "region", "postal_code", "country"]
-                        .compactMap { nonEmpty(entry[$0]?.string) }
-                    if !lines.isEmpty {
-                        facts.append(
-                            ItemFact(
-                                label: label, value: lines.joined(separator: ", "),
-                                note: nonEmpty(entry["label"]?.string)))
-                    }
-                }
-            default:
-                if let text = text(of: value, as: field.form, now: now, calendar: calendar, locale: locale) {
-                    facts.append(ItemFact(label: label, value: text))
-                }
-            }
-        }
-        return facts
+    /// The names of the fields to read for an item of `type`.
+    static func names(for type: String, lineage: [String], in types: TypeNames) -> [String] {
+        listed(types.entry(type)?.properties ?? [], lineage: lineage).map(\.name)
     }
 
     /// One row of the panel's properties: a property of the item's type, and what the item holds in it.
     struct Row: Identifiable, Hashable {
         /// The property's name, or its name and the entry's place for a list of entries.
         var id: String
-        /// The property's name in the item.
-        var name: String
-        var label: String
+        var property: TypeProperty
         /// The value in words, or `nil` where the item holds none.
         var text: String?
         /// A quiet word after the value, such as an email's label.
         var note: String?
         /// The value the item holds, or `nil` where it holds none.
         var value: JSONValue?
+        /// What the value opens or composes, or `nil` where it is not an address.
+        var link: URL?
+
+        var name: String { property.name }
+        var label: String { property.label }
         /// How the property is changed, or `nil` where the panel only shows it.
-        var field: PropertyField?
+        var field: PropertyField? { property.change }
     }
 
     /// The panel's rows, in the order the type lists its fields.
     ///
-    /// A field the type lets the panel change shows even with no value, so a value can be given; the caller leaves
-    /// those out until the person asks for them. A list of entries, such as emails, is shown as it always was and is
-    /// not changed here.
+    /// A field with no value has one row with no text, which the caller leaves out until the person asks for empty
+    /// properties. A list of entries, such as emails, has a row for each entry and is only shown.
     static func rows(
-        for lineage: [String], properties: JSONObject, fields editable: [PropertyField], now: Date = .now,
+        of properties: [TypeProperty], lineage: [String], values: JSONObject, now: Date = .now,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> [Row] {
         var rows: [Row] = []
-        for field in fields(for: lineage) {
-            let label = field.label()
-            switch field.form {
-            case .emails, .phones, .postalAddresses:
-                for fact in facts(
-                    for: lineage, properties: properties.only(field.name), now: now, calendar: calendar, locale: locale)
-                where fact.label == label {
-                    rows.append(
-                        Row(
-                            id: "\(field.name)#\(rows.count)", name: field.name, label: label, text: fact.value,
-                            note: fact.note, value: properties[field.name], field: nil))
+        for property in listed(properties, lineage: lineage) {
+            let value = values[property.name]
+            var found: [Row] = []
+            switch value {
+            case .array(let items)?:
+                let entries = items.compactMap(\.object)
+                if entries.isEmpty {
+                    let words = items.compactMap {
+                        text(of: $0, in: property, now: now, calendar: calendar, locale: locale)
+                    }
+                    if !words.isEmpty {
+                        let joined = words.joined(separator: ", ")
+                        found.append(Row(id: property.name, property: property, text: joined, value: value))
+                    }
                 }
-            default:
-                let value = properties[field.name]
-                let text = value.flatMap { text(of: $0, as: field.form, now: now, calendar: calendar, locale: locale) }
-                let change = editable.first { $0.name == field.name }
-                if text == nil, change == nil { continue }
-                rows.append(
-                    Row(
-                        id: field.name, name: field.name, label: label, text: text, note: nil,
-                        value: text == nil ? nil : value, field: change))
+                for (place, entry) in entries.enumerated() {
+                    guard let row = entryRow(entry, of: property, place: place, value: value) else { continue }
+                    found.append(row)
+                }
+            case .object(let entry)?:
+                if let row = entryRow(entry, of: property, place: 0, value: value) { found.append(row) }
+            case let value?:
+                if let words = text(of: value, in: property, now: now, calendar: calendar, locale: locale) {
+                    let link = value.string.flatMap { property.link?.url(for: $0) }
+                    found.append(Row(id: property.name, property: property, text: words, value: value, link: link))
+                }
+            case nil:
+                break
             }
+            rows += found.isEmpty ? [Row(id: property.name, property: property)] : found
         }
         return rows
     }
 
-    /// The words for a value of the property `name`, such as the status word a status field holds.
+    /// The row for one entry of a list, such as one email address, or `nil` where it holds nothing to read.
+    private static func entryRow(
+        _ entry: JSONObject, of property: TypeProperty, place: Int, value: JSONValue?
+    ) -> Row? {
+        let parts = entry.members.filter { $0.key != "label" }.compactMap { nonEmpty($0.value.string) }
+        guard !parts.isEmpty else { return nil }
+        let link = entry.members.lazy
+            .compactMap { member in
+                member.value.string.flatMap { address in property.entryLinks[member.key]?.url(for: address) }
+            }
+            .first
+        return Row(
+            id: "\(property.name)#\(place)", property: property, text: parts.joined(separator: ", "),
+            note: nonEmpty(entry["label"]?.string), value: value, link: link)
+    }
+
+    /// The words for a value of `property`, such as the status word a status field holds.
     static func display(
-        _ value: JSONValue?, of name: String, for lineage: [String], now: Date = .now, calendar: Calendar = .current,
+        _ value: JSONValue?, of property: TypeProperty?, now: Date = .now, calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String? {
-        guard let value, let field = fields(for: lineage).first(where: { $0.name == name }) else {
-            return value.flatMap { nonEmpty($0.string) ?? $0.description }
-        }
-        return text(of: value, as: field.form, now: now, calendar: calendar, locale: locale)
-            ?? nonEmpty(value.string) ?? (value.string == nil ? value.description : nil)
+        guard let value else { return nil }
+        let words = property.flatMap { text(of: value, in: $0, now: now, calendar: calendar, locale: locale) }
+        return words ?? nonEmpty(value.string) ?? (value.string == nil ? value.description : nil)
     }
 
     /// The words of one choice of the property `name`: a status word, a priority, or the choice made readable.
-    static func choiceWords(_ choice: String, of name: String, for lineage: [String]) -> String {
-        switch fields(for: lineage).first(where: { $0.name == name })?.form {
-        case .status: statusWords(choice)
-        case .priority: priorityWords(choice)
+    static func choiceWords(_ choice: String, of name: String) -> String {
+        switch name {
+        case "status": statusWords(choice)
+        case "priority": priorityWords(choice)
         default: choice.replacing("_", with: " ").localizedCapitalized
         }
-    }
-
-    private static func entries(_ value: JSONValue) -> [JSONObject] {
-        (value.array ?? []).compactMap(\.object)
     }
 
     private static func nonEmpty(_ text: String?) -> String? {
@@ -197,20 +122,28 @@ enum ItemProperties {
         return text
     }
 
-    private static func text(of value: JSONValue, as form: Form, now: Date, calendar: Calendar, locale: Locale)
-        -> String?
-    {
-        guard let raw = nonEmpty(value.string) else { return nil }
-        switch form {
-        case .text, .emails, .phones, .postalAddresses: return raw
-        case .status: return statusWords(raw)
-        case .priority: return priorityWords(raw)
-        case .address: return raw.replacing(/^https?:\/\//, with: "").replacing(/\/$/, with: "")
-        case .language: return locale.localizedString(forIdentifier: raw)?.localizedCapitalized ?? raw
-        case .date:
-            guard let date = ItemDate.parse(raw, calendar: calendar) else { return raw }
-            return date.hasTime
-                ? ItemFacts.when(date.date, now, calendar, locale) : ItemFacts.day(date.date, now, calendar, locale)
+    /// A single value in words, by the kind of the field that holds it.
+    private static func text(
+        of value: JSONValue, in property: TypeProperty, now: Date, calendar: Calendar, locale: Locale
+    ) -> String? {
+        switch value {
+        case .string(let string):
+            guard let raw = nonEmpty(string) else { return nil }
+            switch property.change?.kind {
+            case .date?, .dateTime?:
+                guard let date = ItemDate.parse(raw, calendar: calendar) else { return raw }
+                return date.hasTime
+                    ? ItemFacts.when(date.date, now, calendar, locale) : ItemFacts.day(date.date, now, calendar, locale)
+            case .url?: return raw.replacing(/^https?:\/\//, with: "").replacing(/\/$/, with: "")
+            case .choice?: return choiceWords(raw, of: property.name)
+            default:
+                return property.name == "language"
+                    ? locale.localizedString(forIdentifier: raw)?.localizedCapitalized ?? raw : raw
+            }
+        case .integer(let number): return number.formatted(.number.locale(locale).grouping(.never))
+        case .number(let number): return number.formatted(.number.locale(locale).grouping(.never))
+        case .bool(let flag): return flag ? Words.yes : Words.no
+        case .null, .array, .object: return nil
         }
     }
 
@@ -232,12 +165,5 @@ enum ItemProperties {
         case "urgent": ItemWords.urgent
         default: value.localizedCapitalized
         }
-    }
-}
-
-extension JSONObject {
-    /// An object holding only the member `name`.
-    fileprivate func only(_ name: String) -> JSONObject {
-        self[name].map { JSONObject([(name, $0)]) } ?? [:]
     }
 }

@@ -92,6 +92,82 @@ public struct PropertyField: Hashable, Sendable {
     }
 }
 
+/// Where a value is a link: an email address, which composes a message, or a web address, which opens.
+public enum PropertyLink: Hashable, Sendable {
+    case email
+    case web
+
+    /// The link a value makes, or `nil` where the text is not a usable address.
+    public func url(for text: String) -> URL? {
+        let address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty, !address.contains(" ") else { return nil }
+        switch self {
+        case .email:
+            var parts = URLComponents()
+            parts.scheme = "mailto"
+            parts.path = address
+            return parts.url
+        case .web:
+            guard let url = URL(string: address), let scheme = url.scheme?.lowercased(),
+                scheme == "http" || scheme == "https", url.host()?.isEmpty == false
+            else { return nil }
+            return url
+        }
+    }
+
+    fileprivate init?(type: String, format: String?) {
+        switch (type, format) {
+        case ("email", _), (_, "email"?): self = .email
+        case ("url", _), (_, "url"?): self = .web
+        default: return nil
+        }
+    }
+}
+
+/// A field of an item's type, as the panel lists it.
+public struct TypeProperty: Hashable, Sendable, Identifiable {
+    public var name: String
+    /// The name to show, such as Starts.
+    public var label: String
+    /// How the panel changes it, or `nil` where it only shows the value: a list, an object or a kind it does not know.
+    public var change: PropertyField?
+    /// For a list of entries, which of an entry's members hold an email address or a web address.
+    public var entryLinks: [String: PropertyLink]
+    public var id: String { name }
+
+    /// Where the value of a single field is a link.
+    public var link: PropertyLink? {
+        switch change?.kind {
+        case .email?: .email
+        case .url?: .web
+        default: nil
+        }
+    }
+
+    public init(
+        name: String, label: String, change: PropertyField? = nil, entryLinks: [String: PropertyLink] = [:]
+    ) {
+        self.name = name
+        self.label = label
+        self.change = change
+        self.entryLinks = entryLinks
+    }
+
+    /// The property for a field of the type catalogue, or `nil` for a thumbnail, which the panel draws as a picture
+    /// elsewhere and not as a value.
+    public init?(_ field: TypeField) {
+        guard field.type != "thumbnail" else { return nil }
+        var links: [String: PropertyLink] = [:]
+        for member in field.definition["items_fields"]?.object?.members ?? [] {
+            guard let definition = member.value.object else { continue }
+            let type = definition["type"]?.string ?? ""
+            if let link = PropertyLink(type: type, format: definition["format"]?.string) { links[member.key] = link }
+        }
+        self.init(
+            name: field.name, label: field.label, change: PropertyField(field), entryLinks: links)
+    }
+}
+
 /// What a person has typed or chosen in a property's control.
 public enum PropertyEntry: Hashable, Sendable {
     case text(String)

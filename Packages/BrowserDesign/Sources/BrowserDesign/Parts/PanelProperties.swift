@@ -105,26 +105,48 @@ public struct PanelPropertyRow<Value: View>: View {
 }
 
 /// A property's value as the person reads it, which a click turns into its control.
+///
+/// A value that is an address is a link. Where the value can also be changed, the click changes it and a small button
+/// after it opens the address.
 public struct PanelPropertyValue: View {
     private let text: Text
+    private let link: URL?
     private let onEdit: (@MainActor () -> Void)?
 
     /// Creates a value.
     ///
     /// - Parameters:
     ///   - text: What the property holds, or a quiet word where it holds nothing.
+    ///   - link: The address the value opens or composes a message to, or `nil` where it is not an address.
     ///   - onEdit: Starts changing the value. With `nil`, the value is only read.
-    public init(_ text: Text, onEdit: (@MainActor () -> Void)? = nil) {
+    public init(_ text: Text, link: URL? = nil, onEdit: (@MainActor () -> Void)? = nil) {
         self.text = text
+        self.link = link
         self.onEdit = onEdit
     }
 
     public var body: some View {
         if let onEdit {
-            Button(action: onEdit) {
-                text.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
+                Button(action: onEdit) {
+                    text.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if let link {
+                    Link(destination: link) { SymbolIcon(.external, size: IconSize.smallButton) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.accentText)
+                        .help(Text(Words.open))
+                        .accessibilityLabel(Text(Words.open))
+                }
+            }
+        } else if let link {
+            Link(destination: link) {
+                text.frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
+            .foregroundStyle(.accentText)
+            .help(Text(verbatim: link.absoluteString))
         } else {
             text
         }

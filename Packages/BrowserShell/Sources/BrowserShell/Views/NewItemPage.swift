@@ -236,7 +236,8 @@ struct NewItemPage: View {
 /// The type's fields in the panel: each field's value, which a click turns into its control.
 private struct NewItemProperties: View {
     let page: NewItemModel
-    @State private var showsEmpty = false
+    /// A new item holds no values yet, so its fields show until the person hides the empty ones.
+    @State private var showsEmpty = true
     @State private var editing: String?
 
     var body: some View {

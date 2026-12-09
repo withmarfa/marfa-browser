@@ -45,12 +45,11 @@ struct ItemPanelContents: View {
 
     @ViewBuilder private func properties(_ detail: ItemDetail) -> some View {
         let rows = ItemProperties.rows(
-            for: lineage, properties: detail.properties, fields: types.entry(row.type)?.fields ?? [])
+            of: types.entry(row.type)?.properties ?? [], lineage: lineage, values: detail.properties)
         if !rows.isEmpty {
             PropertiesSection(
                 itemID: row.id, itemType: row.type, itemName: RowText.name(row), version: detail.version,
-                lineage: lineage, rows: rows,
-                model: editing?.properties, reload: reload)
+                rows: rows, model: editing?.properties, reload: reload)
         }
     }
 

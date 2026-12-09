@@ -37,6 +37,24 @@ import enum Marfa.ItemState
         var cannotOpenItems = false
     }
 
+    private static func field(_ name: String, _ label: String, _ kind: PropertyKind? = .text) -> TypeProperty {
+        TypeProperty(name: name, label: label, change: kind.map { PropertyField(name: name, kind: $0) })
+    }
+
+    private static func choice(_ words: String...) -> PropertyKind { .choice(words.map(PropertyChoice.init)) }
+
+    private static let entity: [TypeProperty] = [
+        field("url", "URL", .url), field("description", "Description"),
+        TypeProperty(name: "emails", label: "Emails", entryLinks: ["value": .email]),
+        TypeProperty(name: "phones", label: "Phone Numbers"), TypeProperty(name: "addresses", label: "Addresses"),
+        field("legal_name", "Legal Name"), field("founded", "Founded", .date),
+    ]
+
+    /// The interface text size to draw at: `BROWSER_TEXT_SIZE`, or the base size.
+    private static let textSize =
+        ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap { Double($0) }.map { CGFloat($0) }
+        ?? TextStyle.baseSize
+
     private static let sample = Date(timeIntervalSince1970: 1_780_000_000)
     private static func linked(_ title: String, _ type: String = "core.note") -> RelatedItem {
         RelatedItem(id: title, title: title, type: type)
@@ -77,6 +95,15 @@ import enum Marfa.ItemState
                     LinkGroup(kind: .inCollection, items: [linked("Portugal trip", "core.collection")]),
                     LinkGroup(kind: .references, items: [linked("Train times"), linked("Packing list")], more: 3),
                 ], headings: ["Plan", "Tickets", "Packing"])),
+        Case(
+            name: "A06-event", type: "core.event", panel: true,
+            detail: ItemDetail(
+                properties: [
+                    "starts_at": .string("2026-06-14T09:30:00Z"), "place": .string("Café Tomas, Lisbon"),
+                    "status": .string("confirmed"), "timezone": .string("Europe/Lisbon"),
+                    "url": .string("https://example.com/coffee"),
+                    "attendees": .array([.object(["name": .string("Tomas"), "response": .string("accepted")])]),
+                ])),
         Case(
             name: "A04-person", type: "core.entity.person", panel: true,
             detail: ItemDetail(
@@ -203,11 +230,41 @@ import enum Marfa.ItemState
             TypeEntry(
                 id: "core.file.audio", label: "Audio", plural: "Audio", parent: "core.file", icon: "lucide:mic",
                 isFile: true),
-            TypeEntry(id: "core.task", label: "Task", plural: "Tasks", icon: "lucide:square-check"),
-            TypeEntry(id: "core.bookmark", label: "Bookmark", plural: "Bookmarks", icon: "lucide:bookmark"),
-            TypeEntry(id: "core.entity", label: "Company", plural: "Companies", icon: "lucide:building-2"),
             TypeEntry(
-                id: "core.entity.person", label: "Person", plural: "People", parent: "core.entity", icon: "lucide:user"),
+                id: "core.task", label: "Task", plural: "Tasks", icon: "lucide:square-check",
+                properties: [
+                    Self.field("description", "Description"),
+                    Self.field("due_at", "Due", .dateTime),
+                    Self.field("status", "Status", Self.choice("not_started", "in_progress", "completed")),
+                    Self.field("priority", "Priority", Self.choice("low", "medium", "high", "urgent")),
+                    Self.field("place", "Place"),
+                    Self.field("assignees", "Assignees", nil),
+                ]),
+            TypeEntry(
+                id: "core.event", label: "Event", plural: "Events", icon: "lucide:calendar",
+                properties: [
+                    Self.field("starts_at", "Starts", .dateTime), Self.field("ends_at", "Ends", .dateTime),
+                    Self.field("place", "Place"), Self.field("status", "Status", Self.choice("tentative", "confirmed")),
+                    Self.field("url", "URL", .url), Self.field("timezone", "Time Zone"),
+                    Self.field("attendees", "Attendees", nil),
+                ]),
+            TypeEntry(
+                id: "core.bookmark", label: "Bookmark", plural: "Bookmarks", icon: "lucide:bookmark",
+                properties: [
+                    Self.field("url", "URL", .url), Self.field("description", "Description"),
+                    Self.field("author", "Author"), Self.field("published_at", "Published", .dateTime),
+                    Self.field("language", "Language"),
+                ]),
+            TypeEntry(
+                id: "core.entity", label: "Company", plural: "Companies", icon: "lucide:building-2",
+                properties: Self.entity),
+            TypeEntry(
+                id: "core.entity.person", label: "Person", plural: "People", parent: "core.entity", icon: "lucide:user",
+                properties: Self.entity + [
+                    Self.field("given_name", "Given Name"), Self.field("family_name", "Family Name"),
+                    Self.field("organization", "Organization"), Self.field("job_title", "Job Title"),
+                    Self.field("birthday", "Birthday", .date),
+                ]),
             TypeEntry(
                 id: "core.conversation", label: "Conversation", plural: "Conversations", icon: "lucide:message-square"),
             TypeEntry(id: "core.collection", label: "Collection", plural: "Collections", icon: "lucide:folder"),
@@ -254,7 +311,7 @@ import enum Marfa.ItemState
         .frame(width: item.width, height: 700)
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(TextStyle.baseSize))
+                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(Self.textSize))
         host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)

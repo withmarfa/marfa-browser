@@ -12,7 +12,6 @@ struct PropertiesSection: View {
     let itemType: String
     let itemName: String
     let version: Int64
-    let lineage: [String]
     let rows: [ItemProperties.Row]
     /// What changes a property, or `nil` where the panel only shows them, as for an item in the Bin.
     let model: PropertyEditModel?
@@ -27,7 +26,7 @@ struct PropertiesSection: View {
         PanelProperties(count: filled.count, showsEmpty: hasEmpty ? $showsEmpty : nil) {
             ForEach(shown) { row in
                 PropertyRowView(
-                    itemID: itemID, itemType: itemType, itemName: itemName, version: version, lineage: lineage,
+                    itemID: itemID, itemType: itemType, itemName: itemName, version: version,
                     row: row, model: model,
                     reload: reload)
             }
@@ -36,7 +35,7 @@ struct PropertiesSection: View {
                 let row = rows.first(where: { $0.name == draft.name && $0.text == nil })
             {
                 PropertyRowView(
-                    itemID: itemID, itemType: itemType, itemName: itemName, version: version, lineage: lineage,
+                    itemID: itemID, itemType: itemType, itemName: itemName, version: version,
                     row: row, model: model,
                     reload: reload)
             }
@@ -50,7 +49,6 @@ struct PropertyRowView: View {
     let itemType: String
     let itemName: String
     let version: Int64
-    let lineage: [String]
     let row: ItemProperties.Row
     let model: PropertyEditModel?
     let reload: @MainActor () async -> Void
@@ -63,11 +61,11 @@ struct PropertyRowView: View {
                 value: {
                     PropertyControl(
                         model: model, draft: draft,
-                        choiceWords: { ItemProperties.choiceWords($0, of: row.name, for: lineage) })
+                        choiceWords: { ItemProperties.choiceWords($0, of: row.name) })
                 })
         } else {
             PanelPropertyRow(Text(verbatim: row.label)) {
-                PanelPropertyValue(valueWords, onEdit: edit)
+                PanelPropertyValue(valueWords, link: row.link, onEdit: edit)
             }
         }
     }
@@ -86,7 +84,7 @@ struct PropertyRowView: View {
 
     private var edit: (@MainActor () -> Void)? {
         guard let model, let field = row.field else { return nil }
-        let lineage = lineage
+        let property = row.property
         let name = row.name
         let reload = reload
         return {
@@ -94,7 +92,7 @@ struct PropertyRowView: View {
                 await model.begin(
                     itemID: itemID, itemType: itemType, itemName: itemName, name: name, label: row.label, field: field,
                     value: row.value,
-                    version: version, words: { ItemProperties.display($0, of: name, for: lineage) }, saved: reload)
+                    version: version, words: { ItemProperties.display($0, of: property) }, saved: reload)
             }
         }
     }
