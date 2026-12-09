@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Synchronization
 import Testing
 
 @testable import MarfaConnection
@@ -176,17 +177,24 @@ struct MarfaDocumentTests {
         #expect(unsent.reason.contains("at most"))
     }
 
-    @Test func aSaveBlockedUntilSigningInAgainIsHeldWithItsText() async throws {
+    @Test func aSaveBlockedUntilSigningInAgainStaysQueuedAndIsNotHeld() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         fake.verdict = { _ in .blocked(reason: .credentialRefused) }
-        let edit = DocumentEdit(body: "typed")
-        let outcome = try await documents(fake).document(for: "a").save(edit, readAt: 1)
-        guard case .held(let unsent) = outcome else {
-            Issue.record("The save was \(outcome), not held.")
+        let document = documents(fake).document(for: "a")
+        let settlements = document.settlements()
+        #expect(try await document.save(DocumentEdit(body: "typed"), readAt: 1) == .queued)
+
+        // The person signs in again: the write is released, and the Marfa takes it.
+        fake.verdict = { _ in .accepted }
+        let id = try #require(try await fake.copy.queue.all().first?.id)
+        _ = try await fake.copy.queue.release(id, ifBlockedFor: .credentialRefused)
+        _ = try await fake.copy.queue.drain()
+        let settled = await first(of: settlements) { _ in true }
+        #expect(settled?.edit == DocumentEdit(body: "typed"))
+        guard case .saved? = settled?.outcome else {
+            Issue.record("The settlement was \(String(describing: settled?.outcome)), not saved.")
             return
         }
-        #expect(unsent.edit == edit)
-        #expect(unsent.reason.contains("sign in again"))
     }
 
     @Test func aSaveRefusedForAPermissionTheSignInLacksSaysWhatIsMissing() async throws {
@@ -206,7 +214,7 @@ struct MarfaDocumentTests {
     }
 
     @Test func eachHeldSaveSaysWhyAndThatThisMacWillNotSendIt() {
-        for reason in BlockedReason.allCases where reason != .credentialRefused {
+        for reason in BlockedReason.allCases where reason != .credentialRefused && reason != .keySpent {
             let words = SaveWords.blocked(reason)
             #expect(words.contains("will not send it"), "\(reason): \(words)")
             #expect(!words.contains("kept here"), "Only the editor knows where the text is: \(reason): \(words)")
@@ -216,6 +224,9 @@ struct MarfaDocumentTests {
         }
         #expect(!SaveWords.blocked(.recordUnread).contains("restored"))
         #expect(SaveWords.blocked(.credentialRefused).contains("after you sign in again"))
+        #expect(SaveWords.blocked(.keySpent).contains("after this Mac sent it again"))
+        #expect(SaveWords.blocked(.keySpent).contains("until you choose Send Again"))
+        #expect(!SaveWords.blocked(.keySpent).contains("will not send"))
     }
 
     @Test func anAnswerReachesOnlyTheDocumentThatMadeTheSave() async throws {
@@ -301,6 +312,77 @@ struct MarfaDocumentTests {
         #expect(await MarfaDocument.presence(copy: fake.copy, id: "a") != .notHereYet)
     }
 
+    // MARK: Reading the item again for its presence
+
+    /// The presence of an item as a test sets it, counting each read.
+    private final class ScriptedPresence: Sendable {
+        private struct State {
+            var presence = DocumentPresence.here
+            var reads = 0
+        }
+
+        private let state = Mutex(State())
+
+        var reads: Int { state.withLock { $0.reads } }
+
+        func set(_ presence: DocumentPresence) {
+            state.withLock { $0.presence = presence }
+        }
+
+        func read() -> DocumentPresence {
+            state.withLock { state in
+                state.reads += 1
+                return state.presence
+            }
+        }
+    }
+
+    private static let touchingA = CopyUpdate(
+        reread: .parts(.init(rows: ChangedRows(items: ["a"]))), connection: .following)
+    private static let touchingOther = CopyUpdate(
+        reread: .parts(.init(rows: ChangedRows(items: ["b"]))), connection: .following)
+
+    @Test func presenceIsReadAgainOnlyWhenAnUpdateTouchesTheItemOrTheConnectionChanges() async throws {
+        let script = ScriptedPresence()
+        let (updates, sink) = AsyncStream<CopyUpdate>.makeStream()
+        let presence = MarfaDocument.presences(updates: updates, id: "a") { script.read() }
+        #expect(await first(of: presence) { $0 == .here } == .here)
+        #expect(script.reads == 1)
+
+        // The first update shows a connection the stream has not seen, so it reads once.
+        sink.yield(Self.touchingOther)
+        #expect(await eventually { script.reads == 2 })
+        // Once the connection is following, updates to other items and to the queue do not read the item.
+        script.set(.gone)
+        for _ in 0..<5 { sink.yield(Self.touchingOther) }
+        sink.yield(CopyUpdate(reread: .parts(.init(queue: true)), connection: .following))
+        sink.yield(CopyUpdate(reread: .parts(.init(rows: ChangedRows(removedItems: ["b"]))), connection: .following))
+        // An update that touches the item reads it, and the presence changes as it did before.
+        sink.yield(Self.touchingA)
+        #expect(await first(of: presence) { $0 == .gone } == .gone)
+        // Ending the stream waits for every update before it, so a read on an update that did not touch the item
+        // cannot hide behind the assertion.
+        sink.finish()
+        for await _ in presence {}
+        #expect(script.reads == 3, "the first read, the first update and the update that touched the item")
+    }
+
+    @Test func presenceIsReadAgainWhenTheConnectionDiffersFromTheLastOne() async throws {
+        let script = ScriptedPresence()
+        let (updates, sink) = AsyncStream<CopyUpdate>.makeStream()
+        let presence = MarfaDocument.presences(updates: updates, id: "a") { script.read() }
+        #expect(await first(of: presence) { $0 == .here } == .here)
+        sink.yield(Self.touchingOther)
+        #expect(await eventually { script.reads == 2 })
+        sink.yield(Self.touchingOther)
+
+        script.set(.notHereYet)
+        sink.yield(CopyUpdate(reread: .parts(.init()), connection: .connecting))
+        #expect(await first(of: presence) { $0 == .notHereYet } == .notHereYet)
+        #expect(script.reads == 3, "the first read, the first update and the new connection")
+        sink.finish()
+    }
+
     @Test func anItemTheCopyHasNotFetchedYetStillReadsAsNotHereYet() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", unreadable: "the copy has not been filled")])
         #expect(await MarfaDocument.presence(copy: fake.copy, id: "a") == .notHereYet)
@@ -322,7 +404,8 @@ struct MarfaDocumentTests {
         let write = Self.answered(
             item: "copy-1", verdict: .accepted, version: 1, properties: ["body": .string("typed")])
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "typed"), fields: PartFields(), item: "a", readAt: 3)
+            of: write, edit: DocumentEdit(body: "typed"), fields: PartFields(), item: "a", readAt: 3,
+            queuedKey: write.idempotencyKey)
         #expect(
             outcome
                 == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "typed"), version: 3))
@@ -340,7 +423,8 @@ struct MarfaDocumentTests {
     @Test func aMergedVersionIsTheOneTheWriteItselfMade() throws {
         let write = Self.answered(item: "a", verdict: .merged(fields: ["body"]), version: 7)
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 5)
+            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 5,
+            queuedKey: write.idempotencyKey)
         #expect(outcome == .merged(version: 7, fields: ["body"]))
     }
 
@@ -348,7 +432,8 @@ struct MarfaDocumentTests {
         var write = Self.answered(item: "a", verdict: .accepted, version: 9)
         write.answer = nil
         let outcome = MarfaDocument.outcome(
-            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 4)
+            of: write, edit: DocumentEdit(body: "x"), fields: PartFields(), item: "a", readAt: 4,
+            queuedKey: write.idempotencyKey)
         #expect(outcome == .saved(version: 4))
     }
 
@@ -368,7 +453,7 @@ struct MarfaDocumentTests {
         let edit = DocumentEdit(body: "typed")
         let write = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
-        ledger.record(write: write.id, edit: edit, readAt: 1, fields: PartFields())
+        ledger.record(write: write.id, edit: edit, readAt: 1, fields: PartFields(), key: write.idempotencyKey)
         #expect(ledger.tellQueued(write.id) == .told)
 
         fake.verdict = { _ in .dead }
@@ -388,7 +473,7 @@ struct MarfaDocumentTests {
     @Test func anAnswerSeenBeforeTheSaveSaidQueuedIsGivenToTheSaveNotLost() throws {
         let ledger = SettlementLedger()
         let edit = DocumentEdit(body: "typed")
-        ledger.record(write: "w1", edit: edit, readAt: 1, fields: PartFields())
+        ledger.record(write: "w1", edit: edit, readAt: 1, fields: PartFields(), key: "k")
         let write = Self.answered(id: "w1", item: "a", verdict: .accepted, version: 2)
         ledger.noteAnswered(write)
         #expect(ledger.tellQueued("w1") == .answered(write))
@@ -455,7 +540,9 @@ struct MarfaDocumentTests {
         let (write, edit, fields) = Self.conflicted(strategy: [
             "content": .string("keep_both_copies"), "name": .string("last_writer_wins"),
         ])
-        let outcome = MarfaDocument.outcome(of: write, edit: edit, fields: fields, item: "a", readAt: 3)
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: edit, fields: fields, item: "a", readAt: 3,
+            queuedKey: write.idempotencyKey)
         #expect(
             outcome
                 == .keptAsCopy(
@@ -467,7 +554,9 @@ struct MarfaDocumentTests {
         let (write, edit, fields) = Self.conflicted(strategy: [
             "content": .string("keep_both_copies"), "name": .string("keep_both_copies"),
         ])
-        let outcome = MarfaDocument.outcome(of: write, edit: edit, fields: fields, item: "a", readAt: 3)
+        let outcome = MarfaDocument.outcome(
+            of: write, edit: edit, fields: fields, item: "a", readAt: 3,
+            queuedKey: write.idempotencyKey)
         #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["content", "name"], copied: edit, version: 7))
     }
 
@@ -476,7 +565,9 @@ struct MarfaDocumentTests {
         let otherNames = Self.conflicted(strategy: ["body": .string("keep_both_copies")])
         let noVersion = Self.conflicted(strategy: ["content": .string("keep_both_copies")], version: nil)
         for (write, edit, fields) in [noStrategy, otherNames, noVersion] {
-            let outcome = MarfaDocument.outcome(of: write, edit: edit, fields: fields, item: "a", readAt: 3)
+            let outcome = MarfaDocument.outcome(
+                of: write, edit: edit, fields: fields, item: "a", readAt: 3,
+                queuedKey: write.idempotencyKey)
             #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["content", "name"], copied: edit, version: 3))
         }
     }

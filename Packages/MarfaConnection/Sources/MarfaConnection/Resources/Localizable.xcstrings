@@ -1105,7 +1105,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Marfa could not take this change as it was sent, so this Mac set it aside and will not send it."
+            "value": "Your Marfa could not take this change after this Mac sent it again. It stays on this Mac until you choose Send Again."
           }
         }
       }
