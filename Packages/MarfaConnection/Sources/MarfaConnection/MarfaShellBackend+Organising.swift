@@ -94,12 +94,8 @@ extension MarfaShellBackend {
 
     // MARK: Collections
 
-    public func createCollection(titled title: String) async throws -> String {
-        let write = try await keeper.write {
-            try await $0.items.create(Draft(type: Self.collectionType, properties: ["title": .string(title)]))
-        }
-        guard let id = write.itemId else { throw ItemMissing() }
-        return id
+    public func createCollection(titled title: String, id: String) async throws {
+        try await createOnce(id, Draft(type: Self.collectionType, properties: ["title": .string(title)], id: id))
     }
 
     public func basis(of itemID: String) async throws -> ItemBasis {
@@ -121,17 +117,21 @@ extension MarfaShellBackend {
 
     // MARK: Web addresses
 
-    public func addWebAddress(_ address: URL) async throws -> String {
+    public func addWebAddress(_ address: URL, id: String) async throws {
         guard let scheme = address.scheme?.lowercased(), scheme == "http" || scheme == "https",
             address.host()?.isEmpty == false
         else { throw OrganiseRefusal(reason: Words.organiseAddressInvalid.string) }
-        let text = address.absoluteString
-        let write = try await keeper.write {
-            try await $0.items.create(
-                Draft(type: Self.bookmarkType, properties: ["url": .string(text)], tier: .library))
+        let draft = Draft(
+            type: Self.bookmarkType, properties: ["url": .string(address.absoluteString)], tier: .library, id: id)
+        try await createOnce(id, draft)
+    }
+
+    /// Queues `draft` unless the copy already holds the item `id`, which an earlier send of the same draft made.
+    private func createOnce(_ id: String, _ draft: Draft) async throws {
+        try await keeper.write { copy in
+            if try await copy.items.get(id) != nil { return }
+            _ = try await copy.items.create(draft)
         }
-        guard let id = write.itemId else { throw ItemMissing() }
-        return id
     }
 
     // MARK: Types
