@@ -58,9 +58,7 @@ export type CaretState = InkCaret & {
   inTable: boolean
   canUndo: boolean
   canRedo: boolean
-  generation: number
   formats: Record<string, boolean>
-  tables: Record<string, boolean>
 }
 export type FormatCommand =
   | InkFormat
@@ -179,9 +177,7 @@ export class ItemEditor {
             inTable: !!state.table,
             canUndo: state.commands.undo,
             canRedo: state.commands.redo,
-            generation: state.generation,
             formats: state.commands.format,
-            tables: state.commands.table,
           })
         },
         openLink: events.openLink,
@@ -300,10 +296,6 @@ export class ItemEditor {
     this.events.changed(pending.text, pending.generation)
   }
 
-  get loadedGeneration() {
-    return this.generation
-  }
-
   private replace(text: string, generation: number, editable: boolean, reload: boolean) {
     const request = ++this.replacement
     const documentId = this.item
@@ -375,10 +367,6 @@ export class ItemEditor {
 
   focus() {
     this.engine.focus()
-  }
-
-  blur(expected = this.generation) {
-    this.engine.blur(expected)
   }
 
   /** Native window activation, forwarded to InkKit, which paints the selection from

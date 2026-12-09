@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import type { EditorMessage, ItemRequest } from '../src/bridge'
+import type { ItemEditor } from '../src/editor'
+import type { ItemHeading } from '../src/heading'
+import { pageApi } from '../src/page-api'
 
 /** `bridge-messages.json` is the one list of what the page and the app say to each other. The Swift side reads it in
  *  `EditorBridgeTests.swift`. Here the page's own types and its `window.editor` must match it, so a change on one side
@@ -11,79 +14,70 @@ const list = JSON.parse(
 ) as {
   host: Record<string, Record<string, unknown>>
   items: Record<string, Record<string, unknown>>
-  pageFunctions: string[]
+  pageFunctions: Record<string, { arguments: string[]; testOnly?: boolean }>
 }
 
-type Tagged<K extends string, M> = M extends { type: infer T } ? (K extends T ? M : never) : never
-// The keys a message must carry: those not optional, apart from its `type`.
-type Required<M> = Exclude<{ [P in keyof M]-?: {} extends Pick<M, P> ? never : P }[keyof M], 'type'>
-/** Exactly these keys, each `true`. With no key, only an empty object: `Record<never, true>` is `{}`, which accepts
- *  any object, so a field dropped from a message that then has none would still pass. */
-type Exact<Keys extends string> = [Keys] extends [never]
-  ? Record<string, never>
-  : Record<Keys, true>
-/** One entry for each message type, naming exactly its required fields: TypeScript refuses a type or a field the
- *  page's types have and this lacks, and one they lack. */
-type Fields<M extends { type: string }> = {
-  [K in M['type']]: Exact<Required<Tagged<K, M>> & string>
-}
+type Body<M extends { type: string }, K extends string> = M extends { type: infer T }
+  ? K extends T
+    ? Omit<M, 'type'>
+    : never
+  : never
+/** One sample body for each message type, typed by the page's own types: TypeScript refuses a type the page has and
+ *  this lacks, one it lacks, a field of the wrong type and a required field left out. The list's values must equal
+ *  these, so the list gives each field the type the page sends. */
+type Samples<M extends { type: string }> = { [K in M['type']]: Body<M, K> }
 
-const host: Fields<EditorMessage> = {
+const host: Samples<EditorMessage> = {
   ready: {},
-  error: { message: true },
-  diagnostic: { message: true },
-  hiddenText: { text: true },
-  changed: { markdown: true, generation: true },
+  error: { message: 'x' },
+  diagnostic: { message: 'x' },
+  hiddenText: { text: 'x' },
+  changed: { markdown: 'x', generation: 1 },
   state: {
-    marks: true,
-    block: true,
-    quoted: true,
-    sourceMode: true,
-    inTable: true,
-    canUndo: true,
-    canRedo: true,
-    generation: true,
-    formats: true,
-    tables: true,
+    marks: ['bold'],
+    block: { type: 'paragraph' },
+    quoted: false,
+    sourceMode: false,
+    inTable: false,
+    canUndo: false,
+    canRedo: false,
+    formats: {},
   },
-  openLink: { href: true },
-  openItemLink: { item: true, raw: true, target: true },
-  copy: { text: true },
-  titleChanged: { text: true },
+  openLink: { href: 'https://example.com' },
+  openItemLink: { item: 'x', raw: '[[x]]', target: 'x' },
+  copy: { text: 'x' },
+  titleChanged: { text: 'x' },
   titleVisibility: { visible: true },
 }
-const items: Fields<ItemRequest> = {
-  suggest: { query: true, item: true },
-  resolve: { item: true, links: true },
+const items: Samples<ItemRequest> = {
+  suggest: { query: 'x', item: 'x' },
+  resolve: { item: 'x', links: [{ raw: '[[x]]', target: 'x' }] },
 }
 
-const source = (file: string) => readFileSync(resolve(import.meta.dirname, '../src', file), 'utf8')
-const sorted = (names: Iterable<string>) => [...names].sort()
+test('the page sends the messages the list names, with the fields and value types it names', () => {
+  expect(list.host).toEqual(host)
+})
 
-function shapes(listed: Record<string, Record<string, unknown>>, typed: Record<string, object>) {
-  expect(sorted(Object.keys(listed))).toEqual(sorted(Object.keys(typed)))
-  for (const [type, body] of Object.entries(listed)) {
-    expect(sorted(Object.keys(body)), type).toEqual(sorted(Object.keys(typed[type] ?? {})))
-  }
+test('the page asks the app the requests the list names, with the fields and value types it names', () => {
+  expect(list.items).toEqual(items)
+})
+
+/** The parameter names of an arrow function, in order. */
+function parameters(fn: (...args: never[]) => unknown): string[] {
+  const head = fn.toString().split('=>')[0] ?? ''
+  return head
+    .replace(/[()\s]/g, '')
+    .split(',')
+    .filter((name) => name !== '')
 }
 
-test('the page sends the messages the list names, each with the fields it names', () => {
-  shapes(list.host, host)
-  // The union as written in `bridge.ts`, so a message added there without the list fails here too.
-  const union = source('bridge.ts').split('export type EditorMessage =')[1]?.split('\n\n')[0] ?? ''
-  const written = [...union.matchAll(/type: ((?:'\w+'(?: \| )?)+)/g)].flatMap((m) =>
-    [...(m[1] ?? '').matchAll(/'(\w+)'/g)].map((name) => name[1] ?? ''),
+test('window.editor offers the functions the list names, with the parameters it names', () => {
+  const offered = pageApi({} as ItemEditor, {} as ItemHeading)
+  const functions = Object.entries(offered) as [string, (...args: never[]) => unknown][]
+  expect(functions.length).toBeGreaterThan(0)
+  expect(Object.fromEntries(functions.map(([name, fn]) => [name, parameters(fn)]))).toEqual(
+    Object.fromEntries(
+      Object.entries(list.pageFunctions).map(([name, { arguments: names }]) => [name, names]),
+    ),
   )
-  expect(sorted(written)).toEqual(sorted(Object.keys(list.host)))
-})
-
-test('the page asks the app the requests the list names', () => {
-  shapes(list.items, items)
-})
-
-test('window.editor offers the functions the list names', () => {
-  const block = source('main.ts').split('window.editor = {')[1]?.split('\n}\n')[0] ?? ''
-  const offered = [...block.matchAll(/^ {2}(\w+)[:(]/gm)].map((m) => m[1] ?? '')
-  expect(offered.length).toBeGreaterThan(0)
-  expect(sorted(offered)).toEqual(sorted(list.pageFunctions))
 })

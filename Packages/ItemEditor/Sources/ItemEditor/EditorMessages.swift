@@ -50,7 +50,6 @@ struct CaretState: Hashable, Sendable {
     var sourceMode = false
     var canUndo = false
     var canRedo = false
-    var generation = -1
     /// For each command the page names, whether it can run where the caret is.
     var formats: [String: Bool] = [:]
 }
@@ -97,7 +96,6 @@ enum EditorMessage: Equatable, Sendable {
                     quoted: dictionary["quoted"] as? Bool ?? false, inTable: dictionary["inTable"] as? Bool ?? false,
                     sourceMode: dictionary["sourceMode"] as? Bool ?? false,
                     canUndo: dictionary["canUndo"] as? Bool ?? false, canRedo: dictionary["canRedo"] as? Bool ?? false,
-                    generation: dictionary["generation"] as? Int ?? -1,
                     formats: dictionary["formats"] as? [String: Bool] ?? [:]))
         case "openLink":
             guard let href = dictionary["href"] as? String else { return nil }
@@ -153,9 +151,44 @@ enum ItemRequest: Equatable, Sendable {
     }
 }
 
-/// The functions the page defines on `window.editor`, which the app calls. `Page/bridge-messages.json` lists the same
-/// names, and a test holds the two together.
+/// The functions the page defines on `window.editor`, which the app calls.
+///
+/// Every call the app makes is built from a case and its argument names, so a rename here or in the page fails a
+/// test. `Page/bridge-messages.json` lists the same names, and both sides test against it.
 enum EditorPageFunction: String, CaseIterable, Sendable {
-    case load, reload, markdown, flush, format, focus, blurText, setHostActive, normalizeLinkAddress, undo, redo
+    case load, reload, markdown, flush, format, focus, setHostActive, normalizeLinkAddress, undo, redo
     case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle
+
+    /// The page's parameter names, in order.
+    ///
+    /// Each is also the name its value goes into a script by.
+    var arguments: [String] {
+        switch self {
+        case .load, .reload: ["markdown", "generation", "editable"]
+        case .markdown, .focus, .linksChanged, .flushTitle: []
+        case .flush, .undo, .redo: ["expected"]
+        case .format: ["command", "arg", "expected"]
+        case .setHostActive: ["active"]
+        case .normalizeLinkAddress: ["input"]
+        case .setItem: ["id"]
+        case .setSettings: ["settings"]
+        case .setHeading: ["heading"]
+        case .showTitle: ["text", "expected"]
+        case .focusTitle: ["from", "to"]
+        }
+    }
+
+    /// The expression that calls the function with its arguments by name, as in `undo(expected)`.
+    var expression: String { "window.editor.\(rawValue)(\(arguments.joined(separator: ", ")))" }
+
+    /// The values for the arguments, in the order of `arguments`, by name.
+    ///
+    /// A call with the wrong number of values is a mistake in the app, and gives no arguments.
+    func named(_ values: [Any]) -> [String: Any] {
+        guard values.count == arguments.count else {
+            assertionFailure("\(rawValue) takes \(arguments.count) arguments, not \(values.count).")
+            return [:]
+        }
+        return Dictionary(uniqueKeysWithValues: zip(arguments, values))
+    }
 }

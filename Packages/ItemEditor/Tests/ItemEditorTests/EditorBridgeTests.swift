@@ -43,13 +43,14 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
-        guard case .state(let state) = try message("state") else {
-            Issue.record("The state message did not decode as a state.")
-            return
-        }
-        #expect(state.marks == ["bold"])
-        #expect(state.block == .paragraph)
-        #expect(state.generation == 1)
+        #expect(
+            try message("state")
+                == .state(
+                    CaretState(
+                        marks: ["bold"], block: .paragraph, quoted: false, inTable: false, sourceMode: false,
+                        canUndo: false, canRedo: false, formats: [:])))
+        #expect(try message("error") == .error("x"))
+        #expect(try message("diagnostic") == .diagnostic("x"))
     }
 
     @Test func everyRequestForItemsDecodes() throws {
@@ -61,11 +62,31 @@ struct EditorBridgeTests {
         }
         let suggest = try #require(items["suggest"]).merging(["type": "suggest"]) { _, new in new }
         #expect(ItemRequest(body: suggest) == .suggest("x", item: "x"))
+        let resolve = try #require(items["resolve"]).merging(["type": "resolve"]) { _, new in new }
+        #expect(ItemRequest(body: resolve) == .resolve(item: "x", links: [PageLink(raw: "[[x]]", target: "x")]))
     }
 
-    @Test func theAppCallsExactlyTheFunctionsThePageDefines() throws {
-        let page = try #require(Self.list["pageFunctions"] as? [String])
-        #expect(Set(page) == Set(EditorPageFunction.allCases.map(\.rawValue)))
+    @Test func theAppCallsExactlyTheFunctionsThePageDefinesWithTheArgumentsItNames() throws {
+        let page = try #require(Self.list["pageFunctions"] as? [String: [String: Any]])
+        #expect(Set(page.keys) == Set(EditorPageFunction.allCases.map(\.rawValue)))
+        for function in EditorPageFunction.allCases {
+            let listed = page[function.rawValue]?["arguments"] as? [String]
+            #expect(listed == function.arguments, "The arguments of \(function.rawValue) differ from the list.")
+        }
+    }
+
+    @Test func aCallNamesItsFunctionAndItsArgumentsAndTakesTheValuesByName() {
+        #expect(EditorPageFunction.undo.expression == "window.editor.undo(expected)")
+        #expect(EditorPageFunction.focus.expression == "window.editor.focus()")
+        let values = EditorPageFunction.format.named(["bold", NSNull(), 3])
+        #expect(Set(values.keys) == ["command", "arg", "expected"])
+        #expect(values["expected"] as? Int == 3)
+    }
+
+    @Test func onlyTheFunctionsTheListMarksAsTestOnlyAreNotCalledByTheApp() throws {
+        let page = try #require(Self.list["pageFunctions"] as? [String: [String: Any]])
+        let testOnly = Set(page.filter { $0.value["testOnly"] as? Bool == true }.keys)
+        #expect(testOnly == ["markdown"])
     }
 
     @Test func aMessageWithMissingFieldsOrAnUnknownTypeIsNotTaken() {
