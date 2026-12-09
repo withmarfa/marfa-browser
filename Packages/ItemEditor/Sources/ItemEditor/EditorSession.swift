@@ -72,7 +72,8 @@ public protocol EditorPageDriving: AnyObject {
     func handOver() async -> PageHandOver
     /// Shows `title` in the title's field, in place of whatever it holds.
     func setTitle(_ title: String)
-    /// Shows `title` in the title's field only while the field still holds `expected`, the title the session has.
+    /// Shows `title` in the title's field only while the field still holds `expected`, the title the session has, or
+    /// holds nothing the person typed since the page last showed a title.
     ///
     /// A change the person just made may still be on its way to the session, and it must never be replaced.
     func offerTitle(_ title: String, replacing expected: String) async -> TitleShown
@@ -254,10 +255,13 @@ public final class EditorSession {
     private var debounce: Task<Void, Never>?
     /// The job that runs now, and the jobs waiting their turn behind it, in order.
     @ObservationIgnored private(set) var running: Job?
+    /// The task that runs `running`, so a job that waits for another job stops at once in a test instead of hanging.
+    @ObservationIgnored private var jobTask: Int?
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var turns: [(job: Job, turn: CheckedContinuation<Void, Never>)] = []
     var waiting: [Job] { turns.map(\.job) }
-    /// The wait before a title changed elsewhere is offered to the page again, while an input method composes there.
+    /// The wait before a title changed elsewhere is offered to the page again, after the page gave no answer or while
+    /// an input method composes there.
     private var titleRetry: Task<Void, Never>?
     private static let titleRetryDelay: Duration = .milliseconds(500)
     private var heldBack: ItemText?
@@ -1023,15 +1027,19 @@ public final class EditorSession {
     /// since a save that stops halfway can lose its answer. A job that ends hands its turn to the next one.
     @discardableResult
     private func serially<Value>(_ job: Job, _ work: () async -> Value) async -> Value {
-        await withTaskCancellationShield {
+        let task = withUnsafeCurrentTask { $0?.hashValue }
+        assert(task == nil || task != jobTask, "A job of the session waited for another job, which waits for it.")
+        return await withTaskCancellationShield {
             if busy {
                 await withCheckedContinuation { turns.append((job, $0)) }
             } else {
                 busy = true
             }
             running = job
+            jobTask = task
             let value = await work()
             running = nil
+            jobTask = nil
             if turns.isEmpty { busy = false } else { turns.removeFirst().turn.resume() }
             return value
         }
@@ -1431,9 +1439,10 @@ public final class EditorSession {
     /// Asks the page to take the title of a change made elsewhere, and says whether that settled the title.
     ///
     /// The session can hold an older title than the page's field: a change the person just made may still be on its
-    /// way. So the page takes the title only while its field holds the one the session has. When it refuses, the
-    /// typing has reached the session, which then keeps it as it keeps any unsaved typing. With no page, or nothing
-    /// to replace, the title is not settled here.
+    /// way. So the page takes the title only while its field holds the one the session has, or holds nothing the
+    /// person typed since the session last showed a title there, as after an earlier offer the page took too late for
+    /// the session to hear. When it refuses, the typing has reached the session, which then keeps it as it keeps any
+    /// unsaved typing. With no page, or nothing to replace, the title is not settled here.
     private func offerTitle(of text: ItemText) async -> Bool {
         guard let page, wouldReplaceTitle(with: text) else { return false }
         let incoming = Self.value(of: .title, in: text)
@@ -1447,36 +1456,14 @@ public final class EditorSession {
             offerTitleAgain()
             return true
         case .shown:
+            // Only a job changes the title's version or copy, so both are as `wouldReplaceTitle` found them.
             var state = states[.title, default: State()]
-            // The field went from `expected` to `incoming` in one turn. A newer change taken meanwhile stands, and
-            // the field takes the session's title back only while it still holds `incoming`: what the person typed
-            // over it since is on its way, and stays.
-            guard text.version >= state.version, state.copy == nil else {
-                await restoreTitle(over: incoming)
-                return true
-            }
             state.held = incoming
             state.version = text.version
             states[.title] = state
             // A title that changed meanwhile was typed over `incoming`, so it stays, to be saved on this version.
             if same(title, expected) { title = incoming }
             return true
-        }
-    }
-
-    /// Puts the session's title back in a field that took `shown`, unless the person has typed over it since.
-    private func restoreTitle(over shown: String) async {
-        guard let page, !stopped, !same(title, shown) else { return }
-        switch await page.offerTitle(title, replacing: shown) {
-        case .shown, .typed: break
-        case .composing, .unanswered:
-            titleRetry?.cancel()
-            titleRetry = Task { [weak self] in
-                try? await Task.sleep(for: Self.titleRetryDelay)
-                guard !Task.isCancelled, let self else { return }
-                self.titleRetry = nil
-                await self.serially(.titleRetry) { await self.restoreTitle(over: shown) }
-            }
         }
     }
 
