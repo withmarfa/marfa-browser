@@ -100,7 +100,11 @@ struct SettingsWindowTests {
         let rig = SettingsWindowRig(pane: .general)
         defer { rig.remove() }
 
-        #expect(rig.window.frame.size == CGSize(width: Metrics.windowWidth, height: Metrics.windowHeight))
+        // A screen shorter than the window, such as a build machine's, holds it to the room it has.
+        let room = WindowPlacement.room(of: rig.window.screen)
+        #expect(
+            rig.window.frame.size
+                == CGSize(width: min(Metrics.windowWidth, room.width), height: min(Metrics.windowHeight, room.height)))
         #expect(rig.window.styleMask.contains(.fullSizeContentView))
         #expect(rig.window.titleVisibility == .hidden)
         #expect(!rig.window.styleMask.contains(.resizable), "The window has one size.")
