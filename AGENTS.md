@@ -509,40 +509,35 @@ Sparkle do not count. The roll-up is `Draft CI` on a draft, `Held CI` for Depend
 ## Releasing
 
 A `v*` tag runs `release.yml`. The tag must be on `main`, and **a tag publishes only once its commit's `Full CI` has
-passed**: the workflow's first job, `gate` (`Scripts/release/full_ci.py`), counts only the newest `ci.yml` run that a
-push to `main` started for the commit, never a pull request's. While that run, or a rerun of it, is queued or running,
-or not started yet, the gate waits, asking every minute for up to 100 minutes, so a tag pushed right after a merge waits
-for its CI. Once it ends, the gate passes only if its latest attempt's `Full CI` job succeeded. `gate` holds no environment and reads no secret, and every other job waits for it through
-`needs`, so nothing that can read a secret runs first, except in a withdraw run, which publishes no new build and skips
-the gate. When the gate refuses a tag whose `Full CI` later passes, such as
-on a rerun of the commit's CI, rerun the release's failed jobs: that runs the gate again and the jobs after it.
-Pushes to `main` share one CI queue, so a newer push replaces an older one's queued run, which ends cancelled and
-fails the gate. Tag the newest commit on `main`, or one whose `Full CI` passed; to release a replaced commit, rerun its
-run first (`gh run rerun <run id>`).
-`vX.Y.Z` is a release and `vX.Y.Z-rcN` a candidate, which goes
-to the appcast's `beta` channel and not to the stable download. `Scripts/release/release_notes.py` writes the notes from
-the `feat`, `fix` and `perf` commits since the tag before; with no tag before, the notes are
-`Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
-body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
-that body is then the notes as written. A manual run of the workflow without `withdraw` is a dry run with ad hoc signing
-and a throwaway key, and publishes nothing. Its gate checks the run's own commit, or the commit whose full SHA the
-`gate_commit` input names (`gh workflow run release.yml --ref <branch> -f gate_commit=<sha>`). After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
-run. A pull request runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
-`Scripts/release/verify-app.sh adhoc` on it for every push to `main` that builds and for a pull request that changes what
-the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request that leaves `release` false is built in Debug only.
+passed**. The first job, `gate` (`Scripts/release/full_ci.py`), reads only the newest `ci.yml` run that a push to `main`
+started for the commit, never a pull request's. It waits while that run is not started, queued or running (every minute,
+up to 100 minutes), then passes only if its latest attempt's `Full CI` succeeded. `gate` holds no environment and no
+secret, and every other job needs it, except in a withdraw run, which builds nothing. If the gate refuses a tag whose
+`Full CI` later passes, rerun the release's failed jobs. Pushes to `main` share one CI queue: a newer push cancels a
+queued older run, which then fails the gate. Tag the newest commit on `main` or one whose `Full CI`
+passed, or rerun the replaced run first (`gh run rerun <run id>`).
+`vX.Y.Z` is a release; `vX.Y.Z-rcN` is a candidate, which goes to the appcast's `beta` channel, not the stable
+download. `Scripts/release/release_notes.py` writes the notes from the `feat`, `fix` and `perf` commits since the tag
+before (or `Scripts/release/first-release.md`). When the titles say something other than what shipped, write the
+notes in the annotated tag's body (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, subject line first). A manual run
+without `withdraw` is a dry run (ad hoc signing, a throwaway key, nothing published); its gate checks the run's commit or
+the one `gate_commit` names (`gh workflow run release.yml --ref <branch> -f gate_commit=<sha>`). After stapling,
+`verify-image.sh` runs `codesign` on the app inside the disk image, and `spctl` in a tag run. A pull request runs no
+release workflow: `Build and test` archives Release ad hoc and runs `Scripts/release/verify-app.sh adhoc` on every push
+to `main` that builds and on a pull request that changes what the release reads or signs (`Scripts/ci-changes.sh`);
+otherwise it builds Debug only.
 `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
 `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
 archive is `Marfa Browser.app` with the release's bundle identifier and display name. Before tagging, check that
 `live.yml`'s last run is green, or run it.
 
-**Sparkle never downgrades**, so a bad release is withdrawn, then fixed with a higher version. `gh workflow run
-release.yml --ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves the stable download, for a release, to
-the newest release left (checked against its enclosure's length, address and signature) and marks the GitHub release a
-withdrawn pre-release, with the appcast signed and uploaded last. Only a release tag's ref gets the `release`
-environment, and the run stops before it when the tag's commit is not on `main`. A withdraw lasts: `publish` refuses a
-tag whose GitHub release is marked withdrawn, so rerunning that tag's run fails before any upload. Keep a withdrawn
-GitHub release: deleting it lets a rerun of its tag publish it again.
+**Sparkle never downgrades**: withdraw a bad release, then fix it with a higher version. `gh workflow run release.yml
+--ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves a release's stable download to the
+newest release left (checked against its enclosure's length, address and signature), marks the GitHub release a
+withdrawn pre-release, and signs and uploads the appcast last. It needs a release tag's ref, for the `release`
+environment, and stops first when that tag's commit is not on `main`. `publish` refuses a tag whose GitHub release is
+marked withdrawn, so keep that release: deleting it lets a rerun of its tag publish it again.
 
 The `release` environment has no required reviewer, because agents release. Its one rule is a deployment rule that
 admits only `v*` tags. The `Release tags` ruleset limits who can create, move or delete a `v*` tag: the environment
