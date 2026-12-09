@@ -470,6 +470,14 @@ enum Words {
     static var emptyMarfaHint: String {
         String(localized: "Drop files here to add them, or make an item.", bundle: .module)
     }
+    static var noViews: String { String(localized: "No views yet", bundle: .module) }
+    static var noViewsHint: String {
+        String(localized: "A view keeps a list’s filters and order. Filter any list, then choose Save as View.", bundle: .module)
+    }
+    static var noCollections: String { String(localized: "No collections yet", bundle: .module) }
+    static var noCollectionsHint: String {
+        String(localized: "A collection gathers the items you choose, of any type.", bundle: .module)
+    }
     static var emptyPlaceHint: String { String(localized: "Drop files here to add them.", bundle: .module) }
 
     static func emptyPlace(_ place: Place) -> String {

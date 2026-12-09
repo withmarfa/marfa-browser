@@ -46,6 +46,7 @@ struct ShellWindow: View {
         .task { await model.openStartPlace() }
         .task { model.sync() }
         .onChange(of: model.navigation.place) { model.sync() }
+        .onChange(of: model.marfa.catalog.savedViews.isEmpty) { model.settleViews() }
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }
         .onChange(of: model.page.goneOpenItemID) { model.page.dropGoneOpenItemFromSelection() }
@@ -140,6 +141,7 @@ enum WindowTitle {
         case .type(let id): model.marfa.catalog.typeNames.plural(id)
         case .tag(let name): name
         case .view(let id): model.marfa.catalog.savedViews.first { $0.id == id }?.title ?? Words.items
+        case .views: DesignWords.views.string
         case .collection: Words.items
         case .yourMarfa: Words.yourMarfa
         }

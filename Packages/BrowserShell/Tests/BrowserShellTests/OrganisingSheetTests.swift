@@ -247,7 +247,7 @@ struct OrganisingSheetTests {
 
         await rig.model.deletes.confirm(asked)
         #expect(rig.backend.deletedViews == ["v1"])
-        #expect(rig.model.place == .home)
+        #expect(rig.model.place == .views)
         #expect(rig.marfa.catalog.savedViews.isEmpty)
         #expect(rig.model.notice?.text == Words.viewDeleted)
     }

@@ -35,14 +35,30 @@ struct BarSlotTests {
         #expect(!DisplayItems.isAvailable(in: nil))
     }
 
-    @Test func viewsCannotBeGoneToWithNoViewSaved() {
+    @Test func viewsShowsWhatAViewIsWhileNoneIsSaved() async {
         let rig = Rig(place: .home)
-        #expect(!rig.model.isAvailable(.views))
-        #expect(rig.model.isAvailable(.items))
+        await rig.marfa.catalog.read()
         rig.model.choose(.views)
+        #expect(rig.hub.place == .views)
+    }
+
+    @Test func viewsGoesToTheFirstSavedView() async {
+        let rig = Rig(place: .home)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.choose(.views)
+        #expect(rig.hub.place == .view("v1"))
+    }
+
+    @Test func aViewSavedWhileViewsShowsNoneTakesItsPlaceWithNoStepOfHistory() async {
+        let rig = Rig(place: .home)
+        rig.model.choose(.views)
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews()
+        #expect(rig.hub.place == .view("v1"))
+        rig.model.back()
         #expect(rig.hub.place == .home)
-        rig.model.choose(.collections)
-        #expect(rig.hub.place == .type(BarPlace.collectionType))
     }
 
     @Test func theFoldedPlacesNameWhereTheBrowserIs() {

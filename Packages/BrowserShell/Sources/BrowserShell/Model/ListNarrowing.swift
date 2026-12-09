@@ -134,7 +134,7 @@ public enum PlaceQuery {
     ///   - view: The query a saved view selects, for ``Place/view(_:)``.
     public static func query(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> ItemQuery? {
         switch place {
-        case .home, .yourMarfa:
+        case .home, .views, .yourMarfa:
             return nil
         case .view:
             // The view says which states it lists. Showing archived items adds them and takes nothing away; only

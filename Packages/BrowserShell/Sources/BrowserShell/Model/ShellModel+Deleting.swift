@@ -65,7 +65,7 @@ extension ShellModel {
             viewDeleted: { id in
                 guard let model = reference.model else { return }
                 await model.marfa.catalog.read(.views)
-                if model.page.viewID == id { model.go(to: .home) }
+                if model.page.viewID == id { model.go(to: BarPlace.views.destination(in: model)) }
             },
             collectionGone: { id in
                 guard let model = reference.model, model.page.collectionID == id else { return }

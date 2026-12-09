@@ -19,13 +19,12 @@ struct StandardBar: View {
         } places: {
             BarPlaces(
                 Text(Words.places), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
-                name: { Text($0.name) }, isAvailable: { place in model?.isAvailable(place) ?? true },
-                choose: { model?.choose($0) })
+                name: { Text($0.name) }, choose: { model?.choose($0) })
         } foldedPlaces: {
             BarPlaceMenu(
                 Text(Words.places), places: BarPlace.allCases, current: model.flatMap { BarPlace($0.place) },
                 currentName: Text(BarPlace.currentName(of: model)), name: { Text($0.name) },
-                isAvailable: { place in model?.isAvailable(place) ?? true }, choose: { model?.choose($0) })
+                choose: { model?.choose($0) })
         } field: {
             BarSearchField { model?.openSearchFromBar() }
         } trailing: {
@@ -129,7 +128,6 @@ private struct ToolbarPlaces: View {
         Picker(selection: selection) {
             ForEach(BarPlace.allCases, id: \.self) { place in
                 Text(place.name).tag(Optional(place))
-                    .selectionDisabled(model.map { !$0.isAvailable(place) } ?? false)
             }
         } label: {
             Text(Words.places)
@@ -165,7 +163,7 @@ enum BarPlace: Hashable, CaseIterable {
     init?(_ place: Place) {
         switch place {
         case .home: self = .home
-        case .view: self = .views
+        case .view, .views: self = .views
         case .collection: self = .collections
         case .type(let id) where id == Self.collectionType: self = .collections
         case .allItems, .library, .feed, .type, .tag, .bin: self = .items
@@ -182,12 +180,12 @@ enum BarPlace: Hashable, CaseIterable {
         }
     }
 
-    /// Where the place goes: Views to the first saved view, or `nil` while there is none.
-    @MainActor func destination(in model: ShellModel) -> Place? {
+    /// Where the place goes: Views to the first saved view, or to Views itself while there is none.
+    @MainActor func destination(in model: ShellModel) -> Place {
         switch self {
         case .home: .home
         case .items: .allItems
-        case .views: model.marfa.catalog.savedViews.first.map { .view($0.id) }
+        case .views: model.marfa.catalog.savedViews.first.map { .view($0.id) } ?? .views
         case .collections: .type(Self.collectionType)
         }
     }
@@ -200,15 +198,16 @@ enum BarPlace: Hashable, CaseIterable {
 }
 
 extension ShellModel {
-    /// Whether a place on the bar can be gone to now.
-    func isAvailable(_ place: BarPlace) -> Bool {
-        place.destination(in: self) != nil
+    /// Goes to a place on the bar.
+    func choose(_ place: BarPlace) {
+        go(to: place.destination(in: self))
     }
 
-    /// Goes to a place on the bar, if it can be gone to.
-    func choose(_ place: BarPlace) {
-        guard let destination = place.destination(in: self) else { return }
-        go(to: destination)
+    /// Shows the first saved view in place of Views once the Marfa has one, as no new step of history, so Views says
+    /// what a view is only while there is none.
+    func settleViews() {
+        guard navigation.place == .views, case .view(let id) = BarPlace.views.destination(in: self) else { return }
+        navigation.replace(with: .view(id))
     }
 
     var isInYourMarfa: Bool {
