@@ -21,8 +21,9 @@ private final class HeldReads: Sendable {
     /// Whether a read of the second page answers at once, with no gate.
     private let answersSecondPage: Bool
     let firstPageGate = Gate()
-    /// Opens when a read of the first page starts that ``firstPageGate`` holds.
-    let holding = Gate()
+    /// Gives a value when a read of the first page starts that ``firstPageGate`` holds.
+    let holding: AsyncStream<Void>
+    private let held: AsyncStream<Void>.Continuation
 
     /// What a read of the second page does, as it does it.
     enum SecondPage: Sendable {
@@ -37,6 +38,7 @@ private final class HeldReads: Sendable {
         self.holdFirstPageFrom = holdFirstPageFrom
         self.answersSecondPage = answersSecondPage
         (secondPageEvents, secondPageEvent) = AsyncStream.makeStream(of: SecondPage.self)
+        (holding, held) = AsyncStream.makeStream(of: Void.self)
     }
 
     static let first = (0..<30).map { Fixtures.item("a\($0)", title: "a\($0)") }
@@ -58,7 +60,7 @@ private final class HeldReads: Sendable {
                 return state.firstPageReads
             }
             if let holdFirstPageFrom, number >= holdFirstPageFrom {
-                holding.open()
+                held.yield()
                 await firstPageGate.wait()
             }
             return ItemPage(items: Self.first, next: "second")
@@ -127,7 +129,7 @@ struct PagedListingTests {
 
         // A change reads the list again from the start, and that read waits on the network.
         fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
-        await reads.holding.wait()
+        for await _ in reads.holding { break }
 
         // The new list lands, and the dropped read of its second page starts again by itself.
         reads.firstPageGate.open()
@@ -158,7 +160,7 @@ struct PagedListingTests {
 
         // A change reads the list again from the start, and that read waits on the network.
         fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
-        await reads.holding.wait()
+        for await _ in reads.holding { break }
 
         // Rows near the end are asked for meanwhile. The new list is about to replace the old one, so no page of the
         // old one is read: it would be dropped when the new list lands.

@@ -10,6 +10,7 @@ import WebKit
 
 /// The item's heading as the real page draws it, in a web view that is never shown: what the title's field tells the
 /// app, byte for byte, and where the heading sits.
+@Suite(.timeLimit(.minutes(3)))
 @MainActor
 struct EditorHeadingPageTests {
     /// A page that shows `title`, with what it tells the app of the title.
@@ -78,9 +79,15 @@ struct EditorHeadingPageTests {
                 """)
         }
 
-        /// Waits until `title` has been offered to the page since it began to hold offers.
-        func offered(_ title: String) async throws {
-            try await run("await window.whenOffered(title)", ["title": title])
+        /// Waits until `title` has been offered to the page since it began to hold offers, and says whether it was.
+        ///
+        /// A call into the page cannot be cancelled, so the page itself gives up after two minutes.
+        func offered(_ title: String) async throws -> Bool {
+            let script = """
+                const gaveUp = new Promise((done) => setTimeout(() => done(false), 120000))
+                return await Promise.race([window.whenOffered(title).then(() => true), gaveUp])
+                """
+            return try await run(script, ["title": title]) as? Bool == true
         }
 
         /// What the title's field holds, as the field gives it.
@@ -264,10 +271,10 @@ struct EditorHeadingPageTests {
         try await page.holdOffers()
 
         document.change(title: "Theirs")
-        try await page.offered("Theirs")
+        #expect(try await page.offered("Theirs"))
         await until { editor.running == nil }
         document.change(title: "Newer")
-        try await page.offered("Newer")
+        #expect(try await page.offered("Newer"))
         #expect(editor.title == "Plan", "The session holds no title the page has not said it shows.")
 
         try await page.run("window.answerOffers()")
@@ -300,7 +307,7 @@ struct EditorHeadingPageTests {
         try await page.holdOffers()
 
         document.change(title: "Theirs")
-        try await page.offered("Theirs")
+        #expect(try await page.offered("Theirs"))
         await until { editor.running == nil }
         // The late offer reaches the field, and the person types over it before the page tells the session.
         try await page.run(
@@ -530,6 +537,7 @@ struct EditorHeadingPageTests {
 /// the app's heading has none beside it. AppKit reads that setting once for each process, so a test cannot turn it on:
 /// these take the same room from the page as such a bar does (`scrollBarRoom`) while the web view keeps its width. A Mac
 /// set so, such as CI's runner, also draws a real bar beside the page here, since the text is longer than the page.
+@Suite(.timeLimit(.minutes(3)))
 @MainActor
 struct EditorHeadingPlaceTests {
     private static let size = CGSize(width: 900, height: 220)
@@ -672,7 +680,7 @@ struct EditorHeadingPlaceTests {
 /// It runs only when `ITEM_EDITOR_RENDER_DIR` names a folder to write to, as `FormattingBarRenderTests` does. Each
 /// picture is the web view alone on the sheet's color: the item's bar above it is the shell's, and is drawn by
 /// `ItemBarGallery` in `BrowserDesign`.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"] != nil))
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"] != nil), .timeLimit(.minutes(3)))
 @MainActor struct EditorHeadingRenderTests {
     private static let body = """
         Four nights in Lisbon, 14 to 18 May. Inês and Tom join us for the weekend, and we keep two days free.
