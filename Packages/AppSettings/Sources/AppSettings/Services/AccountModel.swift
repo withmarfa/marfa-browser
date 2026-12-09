@@ -75,7 +75,11 @@ public final class AccountModel {
     private var measuring = 0
     private var measuringCopy = 0
 
+    /// Counts the times an export was written down, so a view that read ``lastExport`` draws again.
+    private var exportsRecorded = 0
+
     @ObservationIgnored private let control: any AccountControl
+    @ObservationIgnored private let instanceID: @MainActor () -> String?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private var exporting: Task<Void, Never>?
@@ -84,17 +88,24 @@ public final class AccountModel {
     /// The longest wait before an export on its own that failed is tried again.
     static let retryAfter: TimeInterval = 15 * 60
 
-    private enum Key {
+    /// The keys the export schedule is kept under.
+    ///
+    /// The interval and the folder are kept once for the app. The times are kept for each Marfa, by its instance ID.
+    enum Key {
         static let interval = "settings.account.exportInterval"
         static let folder = "settings.account.exportFolder"
-        static let lastExport = "settings.account.lastExport"
-        static let lastAttempt = "settings.account.lastExportAttempt"
+
+        static func lastExport(of instance: String) -> String { "settings.account.lastExport.\(instance)" }
+        static func lastAttempt(of instance: String) -> String { "settings.account.lastExportAttempt.\(instance)" }
     }
 
+    /// - Parameter instanceID: The instance ID of the Marfa open now, or `nil` while none is.
     public init(
-        control: any AccountControl, defaults: UserDefaults = .standard, now: @escaping @MainActor () -> Date = { .now }
+        control: any AccountControl, instanceID: @escaping @MainActor () -> String?,
+        defaults: UserDefaults = .standard, now: @escaping @MainActor () -> Date = { .now }
     ) {
         self.control = control
+        self.instanceID = instanceID
         self.defaults = defaults
         self.now = now
         interval = defaults.string(forKey: Key.interval).flatMap(ExportInterval.init(rawValue:)) ?? .never
@@ -293,23 +304,27 @@ public final class AccountModel {
         self.interval = interval
         defaults.set(interval.rawValue, forKey: Key.interval)
         scheduleProblem = nil
-        defaults.removeObject(forKey: Key.lastAttempt)
+        if let instance = instanceID() { defaults.removeObject(forKey: Key.lastAttempt(of: instance)) }
     }
 
     /// Whether a time is chosen but its folder can't be found, so no export runs until it can.
     public var folderMissing: Bool { interval != .never && folder == nil }
 
-    /// The time of the last export made on its own, if any.
-    public var lastExport: Date? { defaults.object(forKey: Key.lastExport) as? Date }
+    /// The time of the last export the open Marfa made on its own, if any.
+    public var lastExport: Date? {
+        _ = exportsRecorded
+        return instanceID().flatMap { defaults.object(forKey: Key.lastExport(of: $0)) as? Date }
+    }
 
-    /// Whether an export on its own is due now: its time has come and the Marfa can be reached.
+    /// Whether an export on its own is due now for the open Marfa: its time has come and it can be reached.
     ///
-    /// After a failure it waits the shorter of its own time and ``retryAfter`` before it tries again.
+    /// After a failure it waits the shorter of its own time and ``retryAfter`` before it tries again. Another Marfa's
+    /// export or failed attempt changes nothing here.
     var isExportDue: Bool {
         guard let seconds = interval.seconds, folder != nil, canReachMarfa, !isExportingAutomatically,
-            export != .running
+            export != .running, let instance = instanceID()
         else { return false }
-        if let attempt = defaults.object(forKey: Key.lastAttempt) as? Date,
+        if let attempt = defaults.object(forKey: Key.lastAttempt(of: instance)) as? Date,
             now().timeIntervalSince(attempt) < min(seconds, Self.retryAfter)
         {
             return false
@@ -324,18 +339,19 @@ public final class AccountModel {
     /// automatically row, and leaves the export the person asked for as it was.
     public func exportIfDue() async {
         refreshFolder()
-        guard isExportDue, let folder, let host = account?.host else { return }
+        guard isExportDue, let folder, let host = account?.host, let instance = instanceID() else { return }
         isExportingAutomatically = true
         let task = Task { [control] in
             let scoped = folder.startAccessingSecurityScopedResource()
             defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
             do throws(AccountFailure) {
                 try await control.exportEverything(to: folder.appending(path: "\(host).tar"))
-                defaults.set(now(), forKey: Key.lastExport)
-                defaults.removeObject(forKey: Key.lastAttempt)
+                defaults.set(now(), forKey: Key.lastExport(of: instance))
+                defaults.removeObject(forKey: Key.lastAttempt(of: instance))
+                exportsRecorded += 1
                 scheduleProblem = nil
             } catch {
-                defaults.set(now(), forKey: Key.lastAttempt)
+                defaults.set(now(), forKey: Key.lastAttempt(of: instance))
                 if !Task.isCancelled { scheduleProblem = error.reason }
             }
             isExportingAutomatically = false

@@ -163,7 +163,8 @@ struct AccountPane: View {
                 }
             }
             SettingsRow(
-                title: Words.exportAutomatically, note: scheduleLine, isError: scheduleFailed,
+                title: Words.exportAutomatically, note: scheduleLine, secondNote: lastExportLine,
+                isError: scheduleFailed,
                 cutsNoteInMiddle: !scheduleFailed
             ) {
                 HStack(spacing: Spacing.step8) {
@@ -192,6 +193,11 @@ struct AccountPane: View {
         if model.folderMissing { return Words.folderMissing }
         guard model.interval != .never, let folder = model.folder else { return nil }
         return folder.path(percentEncoded: false)
+    }
+
+    /// When the open Marfa last exported on its own, in the Mac's date style, or nothing when it never did.
+    private var lastExportLine: String? {
+        model.lastExport.map { Words.lastExported($0.formatted(date: .abbreviated, time: .shortened)) }
     }
 
     private var exportFailed: Bool {

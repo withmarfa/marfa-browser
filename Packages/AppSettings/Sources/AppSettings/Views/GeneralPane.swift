@@ -3,8 +3,7 @@ import BrowserDesign
 import ItemLinks
 import SwiftUI
 
-/// The app's version and updates, how it opens, including whether its windows open again after it quits, and whether
-/// saved web pages load pictures from websites.
+/// The app's version and updates, how it opens, and whether saved web pages load pictures from websites.
 struct GeneralPane: View {
     @Bindable var preferences: AppPreferences
     let links: OpenLinksModel
@@ -27,7 +26,9 @@ struct GeneralPane: View {
                     }
                 }
                 if let updates {
-                    SettingsToggleRow(title: Words.updateAutomatically, isOn: checksAutomatically(updates))
+                    SettingsToggleRow(
+                        title: Words.updateAutomatically, note: Words.updateAutomaticallyNote,
+                        isOn: updatesAutomatically(updates))
                     SettingsToggleRow(
                         title: Words.betaVersions, note: Words.betaVersionsNote, isOn: betaVersions(updates))
                 }
@@ -49,8 +50,8 @@ struct GeneralPane: View {
         }
     }
 
-    private func checksAutomatically(_ updates: any UpdateControl) -> Binding<Bool> {
-        Binding(get: { updates.checksAutomatically }, set: { updates.checksAutomatically = $0 })
+    private func updatesAutomatically(_ updates: any UpdateControl) -> Binding<Bool> {
+        Binding(get: { updates.updatesAutomatically }, set: { updates.updatesAutomatically = $0 })
     }
 
     private func betaVersions(_ updates: any UpdateControl) -> Binding<Bool> {

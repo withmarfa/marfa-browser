@@ -1532,6 +1532,28 @@
         }
       }
     },
+    "Marfa Browser looks for new versions each day, downloads them and installs them when you quit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser looks for new versions each day, downloads them and installs them when you quit."
+          }
+        }
+      }
+    },
+    "Last exported %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last exported %@."
+          }
+        }
+      }
+    },
     "Update automatically" : {
       "extractionState" : "manual",
       "localizations" : {
