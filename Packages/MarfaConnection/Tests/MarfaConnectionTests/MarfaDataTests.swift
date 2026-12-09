@@ -257,8 +257,27 @@ struct MarfaDataTests {
 
     // MARK: Paged sources
 
-    private func pages(_ total: Int, size: Int) -> PagedListing.Reader {
-        { _, cursor in
+    /// Pages of `total` items, `size` at a time, that tell each read as it starts.
+    private final class Pages: Sendable {
+        private let total: Int
+        private let size: Int
+        private let started = Mutex<[String?]>([])
+        private let continuation: AsyncStream<String?>.Continuation
+        /// The cursor of each read as it starts, `nil` for a read from the first page.
+        let reads: AsyncStream<String?>
+
+        init(_ total: Int, size: Int) {
+            self.total = total
+            self.size = size
+            (reads, continuation) = AsyncStream.makeStream(of: String?.self)
+        }
+
+        /// The cursors of the reads started so far.
+        var cursors: [String?] { started.withLock { $0 } }
+
+        @Sendable func read(_ query: ItemQuery, _ cursor: String?) async throws -> ItemPage {
+            started.withLock { $0.append(cursor) }
+            continuation.yield(cursor)
             let start = cursor.flatMap(Int.init) ?? 0
             let end = min(start + size, total)
             let items = (start..<end).map { Fixtures.item("p-\($0)", title: "P \($0)") }
@@ -266,20 +285,30 @@ struct MarfaDataTests {
         }
     }
 
-    @Test func aPagedListingReadsTheNextPageOnlyNearTheEnd() async throws {
-        let (data, fake, _) = data([])
+    @Test(.timeLimit(.minutes(1)))
+    func aPagedListingReadsTheNextPageOnlyNearTheEnd() async throws {
+        let (_, fake, _) = data([])
+        let pages = Pages(500, size: 100)
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .items, reader: pages(500, size: 100))
-        _ = data
-        #expect(await eventually { listing.count == 100 })
+            following: .items, reader: pages.read)
+        // The copy's opening update reads from the start once more, and the rows asked for next wait for it to land.
+        var fromTheStart = 0
+        for await cursor in pages.reads where cursor == nil {
+            fromTheStart += 1
+            if fromTheStart == 2 { break }
+        }
+        await until { listing.count == 100 && !listing.isLoading }
+
+        // Rows far from the end of the page read nothing.
         listing.prefetch(0..<10)
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(listing.count == 100)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(pages.cursors == [nil, nil])
 
         listing.prefetch(60..<90)
-        #expect(await eventually { listing.count == 200 })
+        await until { listing.count == 200 }
         #expect(listing.id(at: 150) == "p-150")
+        #expect(pages.cursors == [nil, nil, "100"], "One read of the next page, from where the first ended.")
     }
 
     @Test func aPagedListingThatCannotReadShowsWhy() async throws {

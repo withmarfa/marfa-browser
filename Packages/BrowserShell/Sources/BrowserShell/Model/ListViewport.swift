@@ -47,6 +47,12 @@ struct ListViewport: Equatable {
         place.frame.maxY > place.area.minY && place.frame.minY < place.area.maxY
     }
 
+    /// Whether rows are reported on screen and none is within a few screens of the row at `index`.
+    func isFar(from index: Int) -> Bool { !visible.isEmpty && !visible.contains { abs($0 - index) <= Self.farAway } }
+
+    /// More rows than a few screens hold.
+    private static let farAway = 200
+
     /// The first row on screen, or `nil` while none is.
     var top: Int? { visible.min() }
 

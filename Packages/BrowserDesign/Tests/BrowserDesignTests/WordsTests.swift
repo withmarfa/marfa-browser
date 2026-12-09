@@ -62,7 +62,6 @@ import Testing
 
     @Test func theWordsFollowTheDesignsCopy() {
         #expect(Words.emptyMarfaDetail.string == "Add files, install a plugin or connect an agent to begin.")
-        #expect(Words.in90Days.string == "In 90 Days")
         #expect(Words.search.string == "Search")
         #expect(Words.allTab.string == "All")
         #expect(Words.filterTagged.string == "Tagged")

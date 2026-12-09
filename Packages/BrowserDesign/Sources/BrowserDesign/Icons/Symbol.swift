@@ -12,17 +12,11 @@ public enum Symbol: String, CaseIterable, Sendable {
     case chevronDown = "chevron.down"
     /// The end of a pop-up.
     case chevronUpDown = "chevron.up.chevron.down"
-    case arrowUp = "arrow.up"
-    case arrowDown = "arrow.down"
-    case arrowRight = "arrow.right"
-    /// A row that is inside another.
-    case child = "arrow.turn.down.right"
     case home = "house"
     case search = "magnifyingglass"
     case command = "command"
     case recent = "clock"
     case external = "arrow.up.right.square"
-    case browser = "safari"
 
     // MARK: The bar and lists
 
@@ -40,15 +34,11 @@ public enum Symbol: String, CaseIterable, Sendable {
     case columns = "rectangle.split.3x1"
     case sort = "arrow.up.arrow.down"
     case view = "rectangle.grid.1x2"
-    case grip = "line.3.horizontal"
     case window = "macwindow"
     case newWindow = "macwindow.badge.plus"
     case quickLook = "eye"
-    case hide = "eye.slash"
     case warning = "exclamationmark.triangle"
     case sync = "arrow.triangle.2.circlepath"
-    case retry = "arrow.clockwise"
-    case cloud = "cloud"
 
     // MARK: Acting on an item
 
@@ -59,36 +49,21 @@ public enum Symbol: String, CaseIterable, Sendable {
     case archive = "archivebox"
     case library = "books.vertical"
     case feed = "tray"
-    /// Move to Library, where it needs a symbol of its own.
-    case keep = "tray.and.arrow.down"
     case tag = "tag"
     case collection = "square.stack.3d.up"
-    case pin = "pin"
     case share = "square.and.arrow.up"
     case edit = "pencil"
     case rename = "pencil.line"
-    case copy = "document.on.document"
     case undo = "arrow.uturn.backward"
     case history = "clock.arrow.circlepath"
-    case folder = "folder"
     case paperclip = "paperclip"
-    case comment = "text.bubble"
-    case download = "arrow.down.circle"
     case upload = "arrow.up.document"
-    case addCircle = "plus.circle"
-    case removeCircle = "minus.circle"
-    case removeCircleFilled = "minus.circle.fill"
-    case clear = "xmark.circle.fill"
     /// A checklist in text, and the panel with Customise Panel.
     case checklist = "checklist"
 
     // MARK: A task's status
 
-    case taskNotStarted = "circle"
     case taskInProgress = "circle.lefthalf.filled"
-    case taskCompleted = "checkmark.circle.fill"
-    case taskCancelled = "xmark.circle"
-    case taskUnknown = "circle.dashed"
 
     // MARK: The bottom bar
 
@@ -96,14 +71,7 @@ public enum Symbol: String, CaseIterable, Sendable {
     case pause = "pause.fill"
     case skipBack = "15.arrow.trianglehead.counterclockwise"
     case skipForward = "15.arrow.trianglehead.clockwise"
-    case speaker = "speaker.wave.2"
-    case captions = "captions.bubble"
     case fullScreen = "arrow.up.left.and.arrow.down.right"
-    case zoomIn = "plus.magnifyingglass"
-    case zoomOut = "minus.magnifyingglass"
-    case fitWidth = "arrow.left.and.right"
-    case pages = "rectangle.portrait.on.rectangle.portrait"
-    case fold = "chevron.compact.down"
     case bold = "bold"
     case italic = "italic"
     case strikethrough = "strikethrough"
@@ -115,39 +83,21 @@ public enum Symbol: String, CaseIterable, Sendable {
     case numberedList = "list.number"
     case quote = "text.quote"
     case table = "tablecells"
-    case addRow = "plus.rectangle"
 
     // MARK: A person's and a company's properties
 
     case person = "person.crop.circle"
-    case envelope = "envelope"
-    case phone = "phone"
-    case building = "building.2"
-    case mapPin = "mappin.and.ellipse"
     case globe = "globe"
-    case birthday = "gift"
-    case briefcase = "briefcase"
-    case calendar = "calendar"
-    case number = "number"
 
     // MARK: Your Marfa and Settings
 
     case gear = "gearshape"
-    case gearFilled = "gearshape.fill"
-    case key = "key.horizontal"
-    case lock = "lock"
-    case shield = "lock.shield"
-    case bell = "bell"
     case plugin = "puzzlepiece.extension"
     case server = "server.rack"
-    case webhook = "paperplane"
-    case activity = "list.bullet.rectangle"
     case devices = "desktopcomputer"
     case types = "cube"
-    case jobs = "gearshape.2"
     case bolt = "bolt"
     case paintbrush = "paintbrush.pointed"
-    case paintbrushFilled = "paintbrush.pointed.fill"
     case keyboard = "keyboard"
 
     /// The symbol's name, for controls that take one.

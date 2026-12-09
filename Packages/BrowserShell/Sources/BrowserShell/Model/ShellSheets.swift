@@ -114,17 +114,6 @@ final class ShellSheets {
             })
     }
 
-    /// Adds a tag to `ids`, or to the targets.
-    ///
-    /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
-    @discardableResult
-    func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
-        let ids = ids ?? window.targets()
-        return await Self.changeTag(.addTag(name), on: ids, through: backend) { [weak self] result, action in
-            self?.window.report(result, action, ids)
-        }
-    }
-
     /// Adds or takes off a tag on `ids` through `backend`, and runs `changed` when some items took it.
     ///
     /// A tag name Marfa would refuse is not sent.
@@ -165,6 +154,8 @@ final class ShellSheets {
     /// What saving a small sheet does: it writes the cleaned text under the idempotency key through the backend, and
     /// gives the reason when it could not.
     ///
+    /// A new collection or bookmark takes the key as its item ID.
+    ///
     /// A sheet can save after its window and this model have gone, so the write holds the backend and the values it
     /// needs, and only what the window shows afterwards, such as the place it goes to, waits on this model.
     func nameSheetSave(for kind: NameSheetKind) -> @MainActor (String, String) async -> String? {
@@ -184,18 +175,18 @@ final class ShellSheets {
                 }
             }
         case .newCollection:
-            return { [weak self] title, _ in
+            return { [weak self] title, id in
                 await Self.attempt {
-                    let id = try await backend.createCollection(titled: title)
+                    try await backend.createCollection(titled: title, id: id)
                     self?.window.go(.collection(id))
                 }
             }
         case .newCollectionToJoin:
             // The new item joins it on the page it was made from, which stays where it is.
             let newItemPage = newItem
-            return { title, _ in
+            return { title, id in
                 await Self.attempt {
-                    let id = try await backend.createCollection(titled: title)
+                    try await backend.createCollection(titled: title, id: id)
                     newItemPage?.join(collection: id, name: title)
                 }
             }
@@ -205,10 +196,10 @@ final class ShellSheets {
                 await Self.attempt { try await backend.renameCollection(id, to: title, at: version) }
             }
         case .addWebAddress:
-            return { [weak self] text, _ in
+            return { [weak self] text, id in
                 guard let address = URL(string: text) else { return Words.notAWebAddress }
                 return await Self.attempt {
-                    let id = try await backend.addWebAddress(address)
+                    try await backend.addWebAddress(address, id: id)
                     self?.window.openAdded(id)
                 }
             }

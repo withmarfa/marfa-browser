@@ -16,32 +16,20 @@ enum Words {
     static var items: String { String(localized: "Items", bundle: .module) }
     static var item: String { String(localized: "Item", bundle: .module) }
     static var yourMarfa: String { String(localized: "Your Marfa", bundle: .module) }
-    static var favourites: String { String(localized: "Favourites", bundle: .module) }
-    static var recentlyOpened: String { String(localized: "Recently Opened", bundle: .module) }
     static var goMenu: String { String(localized: "Go", bundle: .module) }
 
     // MARK: Toolbar and menus
     static var back: String { String(localized: "Back", bundle: .module) }
     static var forward: String { String(localized: "Forward", bundle: .module) }
-    static var display: String { String(localized: "Display", bundle: .module) }
-    static var list: String { String(localized: "List", bundle: .module) }
-    static var gallery: String { String(localized: "Gallery", bundle: .module) }
-    static var sort: String { String(localized: "Sort", bundle: .module) }
-    static var sortBy: String { String(localized: "Sort by", bundle: .module) }
-    static var order: String { String(localized: "Order", bundle: .module) }
     static var created: String { String(localized: "Created", bundle: .module) }
     static var edited: String { String(localized: "Edited", bundle: .module) }
     static var date: String { String(localized: "Date", bundle: .module) }
     static var newItem: String { String(localized: "New Item", bundle: .module) }
     static var share: String { String(localized: "Share", bundle: .module) }
-    static var propertiesSoon: String { String(localized: "The item's properties will appear here.", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }
 
     // MARK: Narrowing
-    static var all: String { String(localized: "All", bundle: .module) }
     static var tier: String { String(localized: "Tier", bundle: .module) }
-    static var bothTiers: String { String(localized: "Library and Feed", bundle: .module) }
-    static var mostTypes: String { String(localized: "A list can be narrowed to ten types at most.", bundle: .module) }
     static var nothingMatches: String { String(localized: "Nothing matches", bundle: .module) }
     static var nothingMatchesHint: String {
         String(localized: "No item has all of the types, tags and tier you chose.", bundle: .module)
@@ -49,7 +37,6 @@ enum Words {
     static var clearNarrowing: String { String(localized: "Show everything here", bundle: .module) }
 
     // MARK: Selection and actions
-    static var clearSelection: String { String(localized: "Clear selection", bundle: .module) }
     static var addTag: String { String(localized: "Add Tag", bundle: .module) }
     static var nothingSelected: String { String(localized: "No item is selected.", bundle: .module) }
 
@@ -95,10 +82,6 @@ enum Words {
     static var rowIsOpen: String { String(localized: "Open", bundle: .module) }
     /// The name of the accessibility action that selects a row or card.
     static var selectRow: String { String(localized: "Select", bundle: .module) }
-
-    static func selected(_ count: Int) -> String {
-        String(localized: "\(count) selected", bundle: .module)
-    }
 
     static func itemCount(_ count: Int) -> String {
         count == 1
@@ -455,13 +438,9 @@ enum Words {
 
     // MARK: States
     static var reading: String { String(localized: "Reading…", bundle: .module) }
-    static var tryAgain: String { String(localized: "Try Again", bundle: .module) }
     static var couldNotReadList: String { String(localized: "Could not read this list", bundle: .module) }
     static var stillFilling: String {
         String(localized: "Still catching up with your Marfa. More items will appear.", bundle: .module)
-    }
-    static var outOfDate: String {
-        String(localized: "This list may be out of date. It updates when your Marfa is reached.", bundle: .module)
     }
     static var wayAddFiles: String {
         String(localized: "Pictures, PDFs, recordings, anything on this Mac.", bundle: .module)

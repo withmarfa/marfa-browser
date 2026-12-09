@@ -32,7 +32,6 @@ import Testing
         #expect(ShadowToken.float.strength(in: .light).shadow == 0.18)
         #expect(ShadowToken.float.strength(in: .dark).shadow == 0.5)
         #expect(ShadowToken.float.ringColor(in: .dark) == Color.white.opacity(0.18))
-        #expect(ShadowToken.tip.ringColor(in: .dark) == Color.black.opacity(0.2))
     }
 
     @Test func aPartMovesEightTowardItsEdge() {

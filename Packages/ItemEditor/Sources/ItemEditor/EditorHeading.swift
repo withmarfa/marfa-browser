@@ -98,7 +98,7 @@ struct EditorHeading: Equatable, Sendable {
     }
 }
 
-/// Where the page's heading stands, which the editor's pane reads.
+/// Where the page's heading stands, which the editor's pane reads, and whether the page has taken in its text.
 @MainActor
 @Observable
 final class EditorHeadingPlace {
@@ -106,4 +106,6 @@ final class EditorHeadingPlace {
     var isDrawn = false
     /// Whether the title is in the page's view, or scrolled out of it.
     var titleIsVisible = true
+    /// Whether the page has taken in the text it was given, which a test waits on.
+    var textIsShown = false
 }

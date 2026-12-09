@@ -1,6 +1,7 @@
 import BrowserCore
 import BrowserDesign
 import Foundation
+import Marfa
 
 /// What a small sheet asks for: one line of text, for one thing to be named or added.
 enum NameSheetKind: Hashable, Identifiable {
@@ -116,6 +117,8 @@ final class NameSheetModel: SheetText {
     /// The save under way, which a quit waits for.
     @ObservationIgnored private var saving: Task<String?, Never>?
     /// The text last sent and its idempotency key, which a retry of the same text sends again.
+    ///
+    /// The key is an item ID, so a sheet that makes an item makes it with that ID.
     @ObservationIgnored private var sent: (text: String, key: String)?
 
     init(
@@ -203,7 +206,7 @@ final class NameSheetModel: SheetText {
     }
 
     private func write(_ cleaned: String) async -> String? {
-        let key = (sent?.text == cleaned ? sent?.key : nil) ?? UUID().uuidString
+        let key = (sent?.text == cleaned ? sent?.key : nil) ?? ItemID.make()
         sent = (cleaned, key)
         isSaving = true
         failure = nil

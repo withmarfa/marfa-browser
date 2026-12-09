@@ -23,6 +23,7 @@ struct TagSheet: View {
             model = picker
         }
         .onDisappear { model?.disappear() }
+        .quitEndsSheet()
     }
 }
 

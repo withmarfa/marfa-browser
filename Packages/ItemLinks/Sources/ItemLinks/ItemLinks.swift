@@ -9,9 +9,7 @@ import Observation
 /// waiting for the copy.
 @MainActor @Observable
 public final class ItemLinkRouter {
-    /// The commands the links package adds.
-    ///
-    /// The app lists them with every package's commands.
+    /// The commands the links package adds: none yet.
     public static let commands: [BrowserCommand] = []
 
     /// The Marfa the app has open.
@@ -35,7 +33,7 @@ public final class ItemLinkRouter {
     @ObservationIgnored private var received = 0
 
     /// - Parameters:
-    ///   - patience: How long a link waits for the copy to open before it says so. Marfa for Mac waited 30 seconds.
+    ///   - patience: How long a link waits for the copy to open before it says so.
     ///   - interval: How often a waiting link asks the copy again.
     public init(
         navigation: NavigationHub, workspace: any LinkWorkspace = SystemLinkWorkspace(),

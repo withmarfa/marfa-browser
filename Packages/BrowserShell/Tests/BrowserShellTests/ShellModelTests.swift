@@ -464,11 +464,14 @@ struct StatesTests {
         #expect(rig.model.sheets.previewURL == URL(filePath: "/tmp/a.txt"))
     }
 
-    @Test func aTagIsAddedToTheTargetsOnly() async {
+    @Test func aTagIsAddedToTheTargetsOnly() async throws {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         rig.model.page.click(1, command: false, shift: false)
-        await rig.model.sheets.addTag("  later ")
+        rig.model.perform(.addTag)
+        let picker = await rig.model.sheets.tagPickerModel(for: try #require(rig.model.sheets.tagSheet))
+        picker.query = "  later "
+        await picker.returnKey()
         #expect(rig.backend.applied.last?.0 == .addTag("later"))
         #expect(rig.backend.applied.last?.1 == ["b"])
     }

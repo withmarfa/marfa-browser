@@ -4,9 +4,7 @@ import SwiftUI
 
 /// The editor for one item's title and text.
 public enum ItemEditor {
-    /// The commands the editor adds.
-    ///
-    /// The app lists them with every package's commands.
+    /// The commands the editor adds: none yet.
     public static let commands: [BrowserCommand] = []
 
     /// The folder that holds the built editor page.

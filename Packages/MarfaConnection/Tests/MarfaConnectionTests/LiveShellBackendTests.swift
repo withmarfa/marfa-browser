@@ -420,7 +420,8 @@ struct LiveOrganisingTests {
         views = []
 
         // New Collection and Rename Collection.
-        let trip = try await backend.createCollection(titled: "Live trip \(tag)")
+        let trip = ItemID.make()
+        try await backend.createCollection(titled: "Live trip \(tag)", id: trip)
         made.append(trip)
         #expect(
             try await live.serverHolds(trip) {
@@ -445,9 +446,11 @@ struct LiveOrganisingTests {
         // Delete Collection: the preview names every depth of `parent-of` and the comment on it, and its member stays.
         let member = try await backend.make(NewItemDraft(type: "core.note", tier: .library)).id
         made.append(member)
-        let nested = try await backend.createCollection(titled: "Live nested \(tag)")
+        let nested = ItemID.make()
+        try await backend.createCollection(titled: "Live nested \(tag)", id: nested)
         made.append(nested)
-        let deeper = try await backend.createCollection(titled: "Live deeper \(tag)")
+        let deeper = ItemID.make()
+        try await backend.createCollection(titled: "Live deeper \(tag)", id: deeper)
         made.append(deeper)
         let comment = try await backend.make(NewItemDraft(type: "core.note", tier: .library)).id
         made.append(comment)
@@ -472,7 +475,8 @@ struct LiveOrganisingTests {
 
         // Add Web Address.
         let address = try #require(URL(string: "https://example.com/\(tag)"))
-        let bookmark = try await backend.addWebAddress(address)
+        let bookmark = ItemID.make()
+        try await backend.addWebAddress(address, id: bookmark)
         made.append(bookmark)
         #expect(
             try await live.serverHolds(bookmark) {
@@ -481,7 +485,8 @@ struct LiveOrganisingTests {
 
         // Making an item: one create with the ID made here, its text as typed, its tags, tier and collection, then
         // the parent's edge; and a file added to a collection joins it.
-        let shelf = try await backend.createCollection(titled: "Live shelf \(tag)")
+        let shelf = ItemID.make()
+        try await backend.createCollection(titled: "Live shelf \(tag)", id: shelf)
         made.append(shelf)
         let parentNote = try await backend.make(NewItemDraft(type: "core.note", title: "Live parent \(tag)")).id
         made.append(parentNote)

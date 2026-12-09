@@ -362,8 +362,14 @@ final class FakeBackend: ShellBackend {
     var viewKeys: [String] = []
     var deletedViews: [String] = []
     var collectionsMade: [String] = []
+    /// The item ID of each try at making a collection, refused ones included.
+    var collectionIDs: [String] = []
     var renamedCollections: [(id: String, title: String, version: Int64)] = []
     var addresses: [URL] = []
+    /// The item ID of each try at adding a web address, refused ones included.
+    var addressIDs: [String] = []
+    /// The items the organising writes made, by the ID each was sent with; a second send with one makes nothing more.
+    private var madeIDs: Set<String> = []
     var changedTypes: [(id: String, type: String, fields: [String: String])] = []
     /// What each type asks for, by the type's identifier.
     var fieldsByType: [String: [RequiredField]] = [:]
@@ -401,10 +407,12 @@ final class FakeBackend: ShellBackend {
         viewList.removeAll { $0.id == id }
     }
 
-    func createCollection(titled title: String) async throws -> String {
+    func createCollection(titled title: String, id: String) async throws {
+        collectionIDs.append(id)
         try await refuse()
+        guard !madeIDs.contains(id) else { return }
+        madeIDs.insert(id)
         collectionsMade.append(title)
-        return "collection-\(collectionsMade.count)"
     }
 
     func basis(of itemID: String) async throws -> ItemBasis {
@@ -417,10 +425,12 @@ final class FakeBackend: ShellBackend {
         renamedCollections.append((id, title, version))
     }
 
-    func addWebAddress(_ address: URL) async throws -> String {
+    func addWebAddress(_ address: URL, id: String) async throws {
+        addressIDs.append(id)
         try await refuse()
+        guard !madeIDs.contains(id) else { return }
+        madeIDs.insert(id)
         addresses.append(address)
-        return "bookmark-\(addresses.count)"
     }
 
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] {

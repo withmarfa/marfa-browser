@@ -45,7 +45,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// Whether the text has gone to the page as it loaded this time.
     private var loadedOnce = false
     /// Whether the page has taken in a text as it loaded this time.
-    private(set) var textIsShown = false
+    private(set) var textIsShown: Bool {
+        get { headingPlace.textIsShown }
+        set { headingPlace.textIsShown = newValue }
+    }
     /// Whether the page has taken in a text, in this load or one before it.
     private(set) var hasShownText = false
     private var latest = ""

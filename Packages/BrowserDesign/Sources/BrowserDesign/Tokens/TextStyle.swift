@@ -2,12 +2,12 @@ import SwiftUI
 
 /// The eleven text styles: the Mac's own, at the weights the design gives them, and one for reading.
 ///
-/// Ten of them are the system's text styles, so their sizes, line heights and tracking are the system's. ``field`` is
-/// title 2 at regular weight, for a field the design draws that way. Only ``reading`` sets a size and a line height of
-/// its own.
+/// All but ``reading`` follow the interface's text size (the `interfaceTextSize` environment value, which Settings
+/// sets). At ``baseSize`` they are the system's text styles, so their sizes, line heights and tracking are the
+/// system's; ``field`` is title 2 at regular weight, for a field the design draws that way. At any other size each is
+/// the system font at its weight, in proportion to ``baseSize``.
 ///
-/// The ten follow the interface's text size (the `interfaceTextSize` environment value, which Settings sets), each in
-/// proportion to ``baseSize``. ``reading`` is an item's text, which has a size of its own in the Editor settings.
+/// ``reading`` is an item's text, which has a size of its own in the Editor settings.
 public enum TextStyle: CaseIterable, Sendable {
     /// An item's title, on its page.
     case largeTitle

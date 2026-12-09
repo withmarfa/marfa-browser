@@ -4,8 +4,9 @@ import Marfa
 import MarfaAPI
 import UniformTypeIdentifiers
 
-/// The calls on items that the package's fake copy cannot make: a purge, a delete with its preview, and asking the
-/// server which of some items are in the Bin.
+/// The calls that the package's fake copy cannot make: a purge, a delete with its preview, and what the adapter asks
+/// only the server, such as which of some items are in the Bin, counts by type, which items hold a file's bytes and how
+/// long the Bin keeps an item.
 ///
 /// The adapter reaches them through this protocol so that a test scripts them.
 @MainActor

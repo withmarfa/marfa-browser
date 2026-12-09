@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import MarfaTesting
+import Observation
 import Synchronization
 
 @testable import MarfaConnection
@@ -209,5 +210,21 @@ func first<Element: Sendable>(
         let found = await group.next() ?? nil
         group.cancelAll()
         return found
+    }
+}
+
+/// Waits until `condition` holds, looking again each time an observable value it reads changes.
+///
+/// It has no limit of its own: a condition that never holds ends when the test's time limit cancels it, so every test
+/// that waits here has one.
+///
+/// `condition` must read an observable value before it reads anything else, because a condition that stops at its first
+/// false part tracks only what it read, and a value that changes with no observable change goes unseen.
+@MainActor
+func until(_ condition: @MainActor () -> Bool) async {
+    while !condition(), !Task.isCancelled {
+        let (changes, change) = AsyncStream.makeStream(of: Void.self)
+        withObservationTracking({ _ = condition() }, onChange: { change.finish() })
+        for await _ in changes {}
     }
 }
