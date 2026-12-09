@@ -22,9 +22,9 @@ name: Release
 #   one macOS job runs: an ad hoc archive held to `verify-app.sh`.
 # - A manual run with `withdraw` set to a tag takes that release out of the appcast and builds nothing, so it publishes
 #   no new build and skips the gate. It runs on a release tag's ref, so the `release` environment admits it; on any
-#   other ref it stops before a job that can read a secret. The stable download moves to the newest release left,
-#   fetched from its enclosure and checked against it, the GitHub release is marked withdrawn, and the appcast is
-#   signed and goes last.
+#   other ref it stops before a job that can read a secret. For a release, the stable download moves to the newest
+#   release left, fetched from its enclosure and checked against it. The GitHub release is marked withdrawn, and the
+#   appcast is signed and goes last.
 on:
   push:
     tags: ['v*']

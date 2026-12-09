@@ -537,7 +537,7 @@ archive is `Marfa Browser.app` with the release's bundle identifier and display 
 `live.yml`'s last run is green, or run it.
 
 **Sparkle never downgrades**, so a bad release is withdrawn, then fixed with a higher version. `gh workflow run
-release.yml --ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves the stable download to
+release.yml --ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves the stable download, for a release, to
 the newest release left (checked against its enclosure's length, address and signature) and marks the GitHub release a
 withdrawn pre-release, with the appcast signed and uploaded last. Only a release tag's ref gets the `release`
 environment. A withdraw lasts: `publish` refuses a tag whose GitHub release is marked withdrawn, so rerunning that tag's
