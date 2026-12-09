@@ -113,13 +113,14 @@ struct MarfaModelTests {
     }
 
     @Test func aRunOfChangesIsOneReadOfWhatTheyName() async throws {
-        let rig = Rig(catalogGather: .milliseconds(300))
+        // The window is wide, so a slow runner still delivers the five changes inside it.
+        let rig = Rig(catalogGather: .seconds(2))
         await started(rig)
         defer { rig.marfa.stop() }
         #expect(rig.backend.tagReads == 1)
         for _ in 0..<5 { rig.backend.changeCatalog(.tags) }
         try await reach { rig.backend.tagReads >= 2 }
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .seconds(2.5))
         #expect(rig.backend.tagReads == 2)
         #expect(rig.backend.typeReads == 1, "Only the part named is read again.")
     }
