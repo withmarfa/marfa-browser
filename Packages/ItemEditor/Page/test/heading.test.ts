@@ -165,7 +165,7 @@ test('Return moves to the text and adds no line to the title', () => {
 
 // MARK: A title from the app
 
-test('the app’s title replaces the field’s only while the field holds the title the app has', () => {
+test('the app’s title replaces the field’s while the field holds the title the app has', () => {
   heading.show('Old', null)
   expect(heading.show('From elsewhere', 'Old')).toBe('shown')
   expect(field.value).toBe('From elsewhere')
@@ -180,6 +180,33 @@ test('a change made elsewhere never replaces typing the app has not heard of yet
   expect(field.value).toBe('Old typed')
   // The app is told before it gets its answer.
   expect(titles()).toEqual(['Old typed'])
+})
+
+test('a field that already shows the offered title has shown it', () => {
+  heading.show('Old', null)
+  // An earlier offer reached the field after the app stopped waiting for its answer.
+  expect(heading.show('From elsewhere', 'Old')).toBe('shown')
+  expect(heading.show('From elsewhere', 'Old')).toBe('shown')
+  expect(field.value).toBe('From elsewhere')
+  expect(posted).toEqual([])
+})
+
+test('a title the app showed, answered too late for the app, gives way to a newer one', () => {
+  heading.show('Old', null)
+  // The app stopped waiting for this answer, so it still holds 'Old'.
+  expect(heading.show('From elsewhere', 'Old')).toBe('shown')
+  expect(heading.show('Newer', 'Old')).toBe('shown')
+  expect(field.value).toBe('Newer')
+  expect(posted).toEqual([])
+})
+
+test('typing over a title the app showed too late is not replaced', () => {
+  heading.show('Old', null)
+  expect(heading.show('From elsewhere', 'Old')).toBe('shown')
+  field.setRangeText(' typed', 14, 14, 'end')
+  expect(heading.show('Newer', 'Old')).toBe('typed')
+  expect(field.value).toBe('From elsewhere typed')
+  expect(titles()).toEqual(['From elsewhere typed'])
 })
 
 test('typing the app already heard of is not replaced either', () => {

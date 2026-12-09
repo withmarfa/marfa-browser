@@ -18,9 +18,12 @@ struct EditorHeadingPageTests {
         let controller: EditorPageController
         private(set) var titles: [String] = []
 
-        init(title: String, body: String = "Some text\n", width: CGFloat = 900, height: CGFloat = 600) throws {
+        init(
+            title: String, body: String = "Some text\n", width: CGFloat = 900, height: CGFloat = 600,
+            flushLimit: Duration = .seconds(30)
+        ) throws {
             let folder = try #require(ItemEditor.pageFolder)
-            controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(30))
+            controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: flushLimit)
             controller.webView.frame = NSRect(x: 0, y: 0, width: width, height: height)
             controller.handlers.titleChanged = { [weak self] in self?.titles.append($0) }
             controller.apply(EditorHeadingPageTests.heading())
@@ -49,6 +52,36 @@ struct EditorHeadingPageTests {
                 field.setRangeText(text, offset, offset, 'end')
                 if (telling) field.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: text }))
                 """, ["text": text, "offset": offset, "telling": telling])
+        }
+
+        /// Makes the page hold each offered title, unrun and unanswered, until `answerOffers()` runs them in order.
+        func holdOffers() async throws {
+            try await run(
+                """
+                const show = window.editor.showTitle
+                const offers = []
+                window.offered = []
+                window.editor.showTitle = (text, expected) => {
+                  window.offered.push(text)
+                  return new Promise((answer) => offers.push(() => answer(show(text, expected))))
+                }
+                window.answerOffers = () => {
+                  window.editor.showTitle = show
+                  for (const offer of offers) offer()
+                }
+                """)
+        }
+
+        /// Waits until `title` has been offered to the page since it began to hold offers.
+        func offered(_ title: String) async -> Bool {
+            let end = ContinuousClock.now + .seconds(30)
+            while ContinuousClock.now < end {
+                if let offered = try? await run("return window.offered") as? [String], offered.contains(title) {
+                    return true
+                }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return false
         }
 
         /// What the title's field holds, as the field gives it.
@@ -170,6 +203,121 @@ struct EditorHeadingPageTests {
         #expect(title == "Old")
         #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .shown)
         #expect(try await page.field() == "From elsewhere")
+    }
+
+    /// A page that takes an offered title but never answers holds the session's queue only for the page's time limit.
+    ///
+    /// So a save still goes out. A title the page took after the session stopped waiting is the session's once the
+    /// page answers again.
+    @Test func aPageThatNeverAnswersAnOfferedTitleHoldsNoSaveBack() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Some text\n"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = try Page(title: "Plan", flushLimit: .milliseconds(300))
+        let controller = page.controller
+        defer { controller.teardown() }
+        controller.handlers.changed = { editor.bodyEdited($0, generation: $1) }
+        controller.handlers.titleChanged = { editor.titleEdited($0) }
+        await editor.start()
+        editor.attach(controller)
+        #expect(await page.settle())
+        try await page.holdOffers()
+
+        document.change(title: "Theirs")
+        #expect(await eventually { editor.running == .update }, "The update waits on the page's answer.")
+        editor.bodyEdited("Mine\n")
+        await editor.save()
+
+        #expect(document.saves.map(\.edit.body) == ["Mine\n"], "The save went out though the page never answered.")
+        #expect(editor.title == "Plan", "The session holds no title the page has not said it shows.")
+
+        try await page.run("window.answerOffers()")
+
+        #expect(await eventually { sameBytes(editor.title, "Theirs") }, "The title offered again is shown.")
+        #expect(try await page.field() == "Theirs")
+        #expect(editor.notices.isEmpty)
+        editor.titleEdited("Theirs, then mine")
+        await editor.save()
+        #expect(sameBytes(document.current?.title, "Theirs, then mine"))
+        #expect(document.copies.isEmpty)
+        #expect(editor.notices.isEmpty, "The title was saved on the version that holds the title the page showed.")
+    }
+
+    /// A title the page took after the session stopped waiting is replaced by a newer one offered after it.
+    ///
+    /// The page runs the offers in the order they were made: the late one puts its title in the field without the
+    /// session knowing, and the newer one, offered in place of the session's title, then finds the field holding the
+    /// late title. Nothing the person typed is in the field, so it takes the newer title.
+    @Test func aLateOfferFollowedByANewerOneShowsTheNewerTitle() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Some text\n"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = try Page(title: "Plan", flushLimit: .milliseconds(300))
+        let controller = page.controller
+        defer { controller.teardown() }
+        controller.handlers.changed = { editor.bodyEdited($0, generation: $1) }
+        controller.handlers.titleChanged = { editor.titleEdited($0) }
+        await editor.start()
+        editor.attach(controller)
+        #expect(await page.settle())
+        try await page.holdOffers()
+
+        document.change(title: "Theirs")
+        #expect(await page.offered("Theirs"))
+        #expect(await eventually { editor.running == nil }, "The session stopped waiting for the page's answer.")
+        document.change(title: "Newer")
+        #expect(await page.offered("Newer"))
+        #expect(editor.title == "Plan", "The session holds no title the page has not said it shows.")
+
+        try await page.run("window.answerOffers()")
+
+        #expect(await eventually { sameBytes(editor.title, "Newer") }, "The newer title is the session's.")
+        #expect(try await page.field() == "Newer", "The field shows the newer title, not the late one.")
+        #expect(editor.notices.isEmpty)
+        try await page.type(", then mine", at: 5)
+        #expect(await eventually { sameBytes(editor.title, "Newer, then mine") })
+        await editor.save()
+        #expect(document.saves == [.init(edit: DocumentEdit(title: "Newer, then mine"), readAt: 3)])
+        #expect(sameBytes(document.current?.title, "Newer, then mine"))
+        #expect(document.copies.isEmpty)
+    }
+
+    /// Typing over a title the page took after the session stopped waiting is never replaced by a newer offer.
+    @Test func typingOverALateOfferIsNeverReplaced() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Some text\n"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = try Page(title: "Plan", flushLimit: .milliseconds(300))
+        let controller = page.controller
+        defer { controller.teardown() }
+        controller.handlers.changed = { editor.bodyEdited($0, generation: $1) }
+        controller.handlers.titleChanged = { editor.titleEdited($0) }
+        await editor.start()
+        editor.attach(controller)
+        #expect(await page.settle())
+        try await page.holdOffers()
+
+        document.change(title: "Theirs")
+        #expect(await page.offered("Theirs"))
+        #expect(await eventually { editor.running == nil }, "The session stopped waiting for the page's answer.")
+        // The late offer reaches the field, and the person types over it before the page tells the session.
+        try await page.run(
+            """
+            window.answerOffers()
+            const field = document.querySelector('#heading textarea')
+            field.setRangeText(' mine', 6, 6, 'end')
+            """)
+        document.change(title: "Newer")
+
+        #expect(await eventually { sameBytes(editor.title, "Theirs mine") }, "The typing reached the session.")
+        #expect(try await page.field() == "Theirs mine", "The field keeps what the person typed.")
+        #expect(editor.notices.map(\.kind) == [.changedElsewhere])
+        await editor.save()
+        // The session never heard that the field showed "Theirs", so the Marfa decides between the two.
+        #expect(document.saves == [.init(edit: DocumentEdit(title: "Theirs mine"), readAt: 1)])
     }
 
     @Test func aPageStillLoadingForTheFirstTimeHasNoTitleToHandOver() async throws {

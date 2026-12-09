@@ -64,6 +64,7 @@ final class FakeDocument: ItemDocument, Sendable {
         var answerGate: Gate?
         var tellsSaves = true
         var readPause: Duration?
+        var readGate: Gate?
         var reads = 0
         var otherWriterAfterSave: String?
         var updates: [Feed<ItemText>] = []
@@ -140,6 +141,12 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.readPause = newValue } }
     }
 
+    /// A gate a read's answer waits on once it has taken the item, so the test acts while the read is out.
+    var readGate: Gate? {
+        get { state.withLock { $0.readGate } }
+        set { state.withLock { $0.readGate = newValue } }
+    }
+
     /// How many reads have started.
     var reads: Int { state.withLock { $0.reads } }
 
@@ -156,11 +163,12 @@ final class FakeDocument: ItemDocument, Sendable {
     var handledSettlements: Int { state.withLock { $0.settlements.map(\.handled).min() ?? 0 } }
 
     func read() async throws -> ItemText? {
-        let (item, pause) = state.withLock { state in
+        let (item, pause, gate) = state.withLock { state in
             state.reads += 1
-            return (state.deleted ? nil : state.current, state.readPause)
+            return (state.deleted ? nil : state.current, state.readPause, state.readGate)
         }
         if let pause { try? await Task.sleep(for: pause) }
+        await gate?.wait()
         return item
     }
 
@@ -507,6 +515,8 @@ final class TitlePage: EditorPageDriving {
     private(set) var field = ""
     /// Whether the field holds typing the session has not been told of.
     private(set) var hasTypingOnItsWay = false
+    /// Whether the person has typed in the field since the page last showed a title, as the page's own `typed` flag.
+    private(set) var typed = false
     /// Whether an input method is composing in the field.
     var isComposing = false
     /// What the page answers when asked for its title, in place of its own answer.
@@ -529,6 +539,7 @@ final class TitlePage: EditorPageDriving {
         set.append(title)
         field = title
         hasTypingOnItsWay = false
+        typed = false
     }
 
     /// The person changes the field.
@@ -537,6 +548,7 @@ final class TitlePage: EditorPageDriving {
     func type(_ title: String) {
         field = title
         hasTypingOnItsWay = true
+        typed = true
     }
 
     /// The page's report of the typing reaches the session.
@@ -557,8 +569,12 @@ final class TitlePage: EditorPageDriving {
         }
         if isComposing { return .composing }
         tell()
-        guard field.utf8.elementsEqual(expected.utf8) else { return .typed }
+        // As the page does: the field takes the offer unless the person has typed something else in it.
+        let takes =
+            !typed || field.utf8.elementsEqual(expected.utf8) || field.utf8.elementsEqual(title.utf8)
+        guard takes else { return .typed }
         field = title
+        typed = false
         await whenShown?()
         return .shown
     }

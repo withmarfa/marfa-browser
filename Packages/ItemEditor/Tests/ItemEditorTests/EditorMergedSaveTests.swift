@@ -32,8 +32,9 @@ struct EditorMergedSaveTests {
 
     /// Saves what the editor holds.
     ///
-    /// The Marfa's update of the save reaches the editor before the answer when `updateFirst` is set, and after it
-    /// otherwise. `whileOut` runs while the save is out, after an update that comes first.
+    /// The Marfa sends its update of the save before the answer when `updateFirst` is set, and after it otherwise.
+    /// An update sent first waits its turn behind the save, so the editor handles it once the answer is in.
+    /// `whileOut` runs while the save is out, after an update sent first has reached the editor.
     private func save(
         _ editor: EditorSession, _ document: FakeDocument, updateFirst: Bool, whileOut: @MainActor () -> Void = {}
     ) async {
@@ -44,12 +45,14 @@ struct EditorMergedSaveTests {
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == saves + 1 }, "The save is out.")
         if updateFirst {
-            #expect(await eventually { document.handledUpdates == heard + 1 }, "The editor heard of the save first.")
+            #expect(await eventually { editor.waiting.contains(.update) }, "The update reached the editor first.")
         }
         whileOut()
         gate.open()
         await saving.value
-        if !updateFirst, let current = document.current {
+        if updateFirst {
+            #expect(await eventually { document.handledUpdates == heard + 1 }, "The editor handled the update after.")
+        } else if let current = document.current {
             document.send(current)
             #expect(await eventually { document.handledUpdates == heard + 1 }, "The editor heard of the save after.")
         }
