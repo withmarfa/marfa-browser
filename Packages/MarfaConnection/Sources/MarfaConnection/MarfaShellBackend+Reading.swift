@@ -11,6 +11,7 @@ protocol CopyReads {
     func bodyLinks(of id: String) async throws -> BodyLinks
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage
     func thumbnail(of id: String) async throws -> Thumbnail?
+    func originalItem(id: String) async throws -> Item?
 }
 
 /// The reads of a working copy.
@@ -23,6 +24,10 @@ struct CopyReadCalls: CopyReads {
 
     func thumbnail(of id: String) async throws -> Thumbnail? {
         try await copy.items.thumbnail(id)
+    }
+
+    func originalItem(id: String) async throws -> Item? {
+        try await copy.items.get([id], includingBin: true).rows.first
     }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {
@@ -41,6 +46,7 @@ extension MarfaShellBackend {
     /// The table of a conversation's messages.
     static let messagesTable = "messages"
 
+    private static let conflictedCopyTag = "conflicted-copy"
     private static let transcriptType = "text/vtt"
 
     // MARK: ItemReading
@@ -67,8 +73,24 @@ extension MarfaShellBackend {
         }
         let groups = try await linkGroups(targets.mapValues { Self.unique($0, without: itemID) })
         let headings = await Self.headings(of: item.body)
+        // A mark that cannot be read is lost alone, as the links in the text are.
+        let mark = try? await conflictedOriginal(of: item, outgoing: outgoing)
         return ItemDetail(
-            tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version)
+            tags: item.tags, properties: properties, links: groups, headings: headings, version: item.version,
+            conflictedCopyOf: mark)
+    }
+
+    /// Where the original of `item` stands, or `nil` when `item` is not a conflicted copy.
+    ///
+    /// The copy's tag and its one `derived-from` edge say so in every state of the copy, the Bin included. The
+    /// original is read from the Bin too, for its own standing.
+    private func conflictedOriginal(of item: Item, outgoing: [Edge]) async throws -> ConflictedCopyOriginal? {
+        guard item.tags.contains(Self.conflictedCopyTag) else { return nil }
+        guard let originalID = outgoing.first(where: { $0.edgeType == Edge.derivedFrom })?.toId,
+            let original = try await reads.originalItem(id: originalID)
+        else { return .notOnThisMac }
+        if original.state == .trashed { return .inBin }
+        return .here(RelatedItem(id: original.id, title: original.title, type: original.type))
     }
 
     public func tags(of itemIDs: [String]) async throws -> [String: [String]] {

@@ -4,6 +4,12 @@ import Foundation
 enum ItemWords {
     static var notOnThisMacYet: String { String(localized: "Not on this Mac yet", bundle: .module) }
     static var opensWhenItArrives: String { String(localized: "It opens here when it arrives.", bundle: .module) }
+    static var openOriginal: String { String(localized: "Open Original", bundle: .module) }
+    static var openOriginalFromMainWindow: String {
+        String(localized: "Open it from the main window.", bundle: .module)
+    }
+    static var originalInBin: String { String(localized: "The original is in the Bin.", bundle: .module) }
+    static var originalNotOnThisMac: String { String(localized: "The original isn’t on this Mac.", bundle: .module) }
     static var readingFile: String { String(localized: "Reading the file…", bundle: .module) }
     static var cantShowFile: String { String(localized: "Can’t show this file", bundle: .module) }
     static var cantShowFileHint: String {

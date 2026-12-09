@@ -27,7 +27,9 @@ final class ItemDetailModel {
     /// The detail of `itemID`, or `nil` while it is not the item this model last read, so a page moved to another item
     /// never shows the last one's.
     func detail(for itemID: String) -> ItemDetail? {
-        request?.itemID == itemID ? detail : nil
+        // Read first, so a view that asks before the first read has begun still sees the answer arrive.
+        let current = detail
+        return request?.itemID == itemID ? current : nil
     }
 
     /// Reads the detail again after the item changed under the page.

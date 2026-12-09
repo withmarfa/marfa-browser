@@ -33,6 +33,8 @@ import enum Marfa.ItemState
         var detail: ItemDetail?
         var transcript: String?
         var messages: [ConversationMessage]?
+        /// A page that cannot open another item, as in an item's own window.
+        var cannotOpenItems = false
     }
 
     private static let sample = Date(timeIntervalSince1970: 1_780_000_000)
@@ -127,6 +129,21 @@ import enum Marfa.ItemState
         Case(name: "N2-not-here", type: "core.note", notHere: true),
         Case(name: "item-gone", type: "core.note", gone: true),
         Case(name: "bin-note", type: "core.note", inBin: true),
+        Case(
+            name: "conflicted-copy", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
+        Case(
+            name: "conflicted-copy-in-bin", type: "core.note", inBin: true,
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
+        Case(
+            name: "conflicted-copy-own-window", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train"))), cannotOpenItems: true),
+        Case(
+            name: "conflicted-copy-original-in-bin", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .inBin)),
+        Case(
+            name: "conflicted-copy-original-gone", type: "core.note",
+            detail: ItemDetail(conflictedCopyOf: .notOnThisMac)),
         Case(name: "N11b-archived-item", type: "core.note", archived: true),
     ]
 
@@ -197,9 +214,11 @@ import enum Marfa.ItemState
                     }
                 })
         })
+        var openItem: (@MainActor @Sendable (String) -> Void)?
+        if !item.cannotOpenItems { openItem = { _ in } }
         let actions = ItemPageActions(
             close: {}, restore: {}, setTier: { _ in }, setArchived: { _ in }, setFavourite: { _ in true },
-            openItem: { _ in },
+            openItem: openItem,
             copyLink: {}, openInWindow: {}, moveToBin: {})
         let unsaved = UnsavedText()
         let view = ItemPageHarness(

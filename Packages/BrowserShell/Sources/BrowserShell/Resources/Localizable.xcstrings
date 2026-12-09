@@ -1717,6 +1717,50 @@
         }
       }
     },
+    "Open it from the main window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open it from the main window."
+          }
+        }
+      }
+    },
+    "Open Original" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Original"
+          }
+        }
+      }
+    },
+    "The original is in the Bin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original is in the Bin."
+          }
+        }
+      }
+    },
+    "The original isn’t on this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original isn’t on this Mac."
+          }
+        }
+      }
+    },
     "Reading the file…" : {
       "extractionState" : "manual",
       "localizations" : {
