@@ -609,6 +609,10 @@ public final class EditorSession {
     ///   longer remembers goes to a file.
     public func bodyEdited(_ markdown: String, generation: Int? = nil) {
         guard opened else { return }
+        // Text from the page arrives as a bridged string, which every comparison would read again in full: read it
+        // into the session's own bytes once.
+        var markdown = markdown
+        markdown.makeContiguousUTF8()
         if let generation, generation != showing {
             reportedLate(markdown, generation: generation)
             return

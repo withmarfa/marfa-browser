@@ -126,6 +126,24 @@ struct EditorLongTextTests {
         #expect(named?.file == nil, "The check that decides what the person is told reads the file.")
     }
 
+    /// Text from the page arrives bridged from `NSString`; the session keeps it as its own bytes, so the comparisons
+    /// each later step makes do not read the whole text again.
+    @Test func bodyTextFromThePageIsKeptAsTheSessionsOwnBytes() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let editor = session(FakeDocument(item(body: "Start\n")), rescue: scratch.rescue)
+        await editor.start()
+        let typed = "Start, caf\u{00E9}\n"
+        let units = Array(typed.utf16)
+        let bridged = NSString(characters: units, length: units.count) as String
+        #expect(bridged.utf8.withContiguousStorageIfAvailable { _ in true } == nil, "The test's text is bridged.")
+
+        editor.bodyEdited(bridged)
+
+        #expect(editor.body.utf8.withContiguousStorageIfAvailable { _ in true } == true)
+        #expect(same(editor.body, typed))
+    }
+
     @Test func textsAreSameOnlyByByte() {
         #expect(same("caf\u{00E9}", "caf\u{00E9}"))
         #expect(!same("caf\u{00E9}", "cafe\u{0301}"), "Composed differently is different text.")
