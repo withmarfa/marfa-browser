@@ -15,6 +15,15 @@ enum ItemWords {
     static var cantShowFileHint: String {
         String(localized: "Marfa Browser can’t read it here. Quick Look may still show it.", bundle: .module)
     }
+    static var file: String { String(localized: "File", bundle: .module) }
+    static var openWith: String { String(localized: "Open With…", bundle: .module) }
+    static var openWithPrompt: String { String(localized: "Open", bundle: .module) }
+    static var openWithMessage: String { String(localized: "Choose an app to open the file with.", bundle: .module) }
+    static var fileText: String { String(localized: "File text", bundle: .module) }
+    /// A file's type and its size, such as `Plain Text, 1.2 MB`.
+    static func typeAndSize(_ type: String, _ size: String) -> String {
+        String(localized: "\(type), \(size)", bundle: .module)
+    }
     static var created: String { String(localized: "Created", bundle: .module) }
     static var edited: String { String(localized: "Edited", bundle: .module) }
     static var date: String { String(localized: "Date", bundle: .module) }

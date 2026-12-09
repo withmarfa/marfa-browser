@@ -65,6 +65,9 @@ import enum Marfa.ItemState
         Case(name: "A02-pdf", type: "core.file", file: "pdf", panel: true),
         Case(name: "A03-audio", type: "core.file.audio", file: "wav", panel: true),
         Case(name: "A12-web", type: "core.file.webpage", file: "html"),
+        Case(name: "A13-text-file", type: "core.file", file: "txt", panel: true),
+        Case(name: "A13-csv-file", type: "core.file", file: "csv"),
+        Case(name: "A14-file-info", type: "core.file", file: "bin", panel: true),
         Case(
             name: "A05-task", type: "core.task", panel: true,
             detail: ItemDetail(
@@ -295,6 +298,14 @@ import enum Marfa.ItemState
             context.closePDF()
         case "wav":
             try WaveformLevelsTests.tone(seconds: 40, loudFirstHalf: true).write(to: url)
+        case "txt":
+            let lines = (1...80).map { "Line \($0): book the 09:14 train to Sintra, and pack for the weekend." }
+            try Data(lines.joined(separator: "\n").utf8).write(to: url)
+        case "csv":
+            try Data("Date,Event,Result\n2026-06-01,Backup,OK\n2026-06-02,Backup,OK\n2026-06-03,Backup,Failed\n".utf8)
+                .write(to: url)
+        case "bin":
+            try Data((0..<2048).map { UInt8($0 % 251) }).write(to: url)
         default:
             try Data("<html><body><h1>Sintra by train</h1><p>A saved page.</p></body></html>".utf8).write(to: url)
         }
