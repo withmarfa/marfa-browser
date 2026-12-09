@@ -64,7 +64,11 @@ private struct EditorContent: View {
                 EmptyState(
                     Text("Item Not Found", bundle: .module),
                     detail: Text("This item was deleted, or it isn’t on this Mac.", bundle: .module))
-            case .ready, .gone:
+            case .inBin where !session.canEdit:
+                EmptyState(
+                    Text("Item in the Bin", bundle: .module),
+                    detail: Text("This item is in the Bin. It opens here if it’s restored.", bundle: .module))
+            case .ready, .gone, .inBin:
                 editor
             }
         }
@@ -184,7 +188,7 @@ private struct EditorContent: View {
     /// What the person can do about a notice, in the order the notice offers it.
     private func actions(for notice: EditorSession.Notice) -> [FloatingNotice.Action] {
         var actions: [FloatingNotice.Action] = []
-        if notice.canTryAgain {
+        if model.session.offersTryAgain(notice) {
             actions.append(.init(Text("Try Again", bundle: .module)) { Task { await model.session.tryAgain() } })
         }
         if let text = model.session.unsentText(of: notice) {

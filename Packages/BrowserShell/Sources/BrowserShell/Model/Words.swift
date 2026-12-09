@@ -495,6 +495,12 @@ enum Words {
     static var itemGoneHint: String {
         String(localized: "It was deleted somewhere else, so there is nothing to show here.", bundle: .module)
     }
+    static var itemGoneTextKept: String {
+        String(
+            localized:
+                "It was deleted somewhere else. Any text you hadn’t saved is kept in a file, and you’re told where.",
+            bundle: .module)
+    }
     static var itemInBin: String { String(localized: "This item is in the Bin.", bundle: .module) }
     static var closeMarfa: String { String(localized: "Close Marfa", bundle: .module) }
     static var closeItem: String { String(localized: "Close", bundle: .module) }

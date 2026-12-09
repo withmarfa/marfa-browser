@@ -254,8 +254,7 @@ struct EditorSessionKeepingTests {
         let file = try #require(notice.file)
         #expect(file != first, "The hand-over wrote a newer file.")
         #expect(FileManager.default.fileExists(atPath: file.path), "Show in Finder finds the file.")
-        #expect(notice.message.contains(file.path))
-        #expect(!notice.message.contains(first.path))
+        #expect(notice.reason == .stated("Your Marfa won’t take this change."))
         #expect(scratch.files == [file])
         #expect(scratch.texts == ["AB"])
     }
@@ -280,8 +279,6 @@ struct EditorSessionKeepingTests {
         #expect(outcome == .failed(reason: reason), "The flush names the file written again.")
         #expect(file != first)
         #expect(FileManager.default.fileExists(atPath: file.path))
-        #expect(editor.notices.first?.message.contains(file.path) == true)
-        #expect(editor.notices.first?.message.contains(first.path) == false)
         #expect(scratch.texts == ["A", "changed"], "The file changed outside the app stays.")
     }
 
@@ -345,7 +342,6 @@ struct EditorSessionKeepingTests {
         let notice = try #require(editor.notices.first { $0.kind == .refused })
         let file = try #require(notice.file)
         #expect(file != first)
-        #expect(notice.message.contains(file.path), "The notice names the file that holds the text now.")
         #expect(try Data(contentsOf: first) == Data("A and my notes".utf8))
         #expect(scratch.texts == ["A and my notes", "AB"])
 
@@ -400,7 +396,20 @@ struct EditorSessionKeepingTests {
             "A file the app cannot read is not known to hold its text.")
     }
 
-    @Test func aNoticeStillNamesAFileThePersonChangedOnceItsTextArrivesFromElsewhere() async throws {
+    @Test func aRefusedNoticeGoesOnceItsTextArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, _) = try await refusedIntoAFile(scratch)
+
+        document.change(body: "A")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        #expect(editor.notices.isEmpty, "The item holds the text, so there is nothing to try again.")
+        #expect(scratch.files.isEmpty, "The file the session wrote goes once the item holds its text.")
+        #expect(!editor.hasTextNotKept)
+    }
+
+    @Test func aFileThePersonChangedStaysOnceItsTextArrivesFromElsewhere() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let (editor, document, file) = try await refusedIntoAFile(scratch)
@@ -409,13 +418,12 @@ struct EditorSessionKeepingTests {
         document.change(body: "A")
         #expect(await eventually { editor.unkeptText.isEmpty })
 
-        let notice = try #require(editor.notices.first { $0.kind == .refused })
-        #expect(notice.file == file)
-        #expect(notice.message.contains(file.path))
+        #expect(editor.notices.isEmpty)
+        #expect(try Data(contentsOf: file) == Data("A and my notes".utf8))
         #expect(scratch.files == [file])
     }
 
-    @Test func aNoticeStopsNamingAFileThePersonDeletedOnceItsTextArrivesFromElsewhere() async throws {
+    @Test func aFileThePersonDeletedIsNotWrittenAgainOnceItsTextArrivesFromElsewhere() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let (editor, document, file) = try await refusedIntoAFile(scratch)
@@ -424,9 +432,38 @@ struct EditorSessionKeepingTests {
         document.change(body: "A")
         #expect(await eventually { editor.unkeptText.isEmpty })
 
+        #expect(editor.notices.isEmpty)
+        #expect(scratch.files.isEmpty)
+    }
+
+    @Test func aRefusedNoticeStaysWhenOtherTextArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+
+        document.change(body: "Theirs")
+        #expect(await eventually { editor.notices.contains { $0.kind == .changedElsewhere } })
+
         let notice = try #require(editor.notices.first { $0.kind == .refused })
-        #expect(notice.file == nil)
-        #expect(!notice.message.contains(file.path))
+        #expect(notice.canTryAgain)
+        #expect(notice.file == file)
+        #expect(editor.body == "A")
+    }
+
+    @Test func aRefusedNoticeStaysWhenTextOtherThanItsOwnArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        editor.bodyEdited("AB")
+
+        document.change(body: "AB")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        let notice = try #require(
+            editor.notices.first { $0.kind == .refused }, "The item holds “AB”, not the refused “A”.")
+        #expect(notice.file == file)
+        #expect(scratch.texts == ["A"], "The file of the refused text stays, and its notice names it.")
+        #expect(!editor.offersTryAgain(notice), "The item holds what the editor shows, so there is nothing to send.")
     }
 
     // MARK: After a copy
@@ -571,7 +608,7 @@ struct EditorSessionKeepingTests {
         let notices = editor.notices.filter { $0.kind == .keptAsCopy("copy-9") }
         #expect(notices.count == 1)
         #expect(notices.first?.file == nil)
-        #expect(notices.first?.message.contains("What you typed since") == false)
+        #expect(notices.first?.unsent == nil, "Nothing typed since waits outside the copy.")
         #expect(scratch.files.isEmpty, "The file of text that is now in the copy goes.")
     }
 
@@ -599,7 +636,6 @@ struct EditorSessionKeepingTests {
 
         #expect(await eventually { !editor.holdsTextOfACopy }, "The item holds what was typed since.")
         let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-9") })
-        #expect(!notice.message.contains("What you typed since"))
         #expect(notice.file == nil)
         #expect(notice.unsent == nil)
         #expect(scratch.files.isEmpty, "The text is saved, so its file goes.")

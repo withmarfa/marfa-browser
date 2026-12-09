@@ -276,14 +276,14 @@ struct MarfaDocumentTests {
         #expect(fake.writes.count == 2)
     }
 
-    @Test func anItemDeletedElsewhereIsReportedAndAnUnsentEditIsKept() async throws {
+    @Test func anItemMovedToTheBinElsewhereIsReportedAsInTheBinAndAnUnsentEditIsKept() async throws {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         let document = try #require(documents(fake).document(for: "a") as? any DocumentPresenceReporting)
         let presence = document.presence()
         #expect(await first(of: presence) { $0 == .here } == .here)
 
         _ = try await fake.copy.items.delete("a")
-        #expect(await first(of: presence) { $0 == .gone } == .gone)
+        #expect(await first(of: presence) { $0 == .inBin } == .inBin)
         #expect(try await document.read() == nil)
 
         let edit = DocumentEdit(body: "typed after it went")
@@ -293,7 +293,23 @@ struct MarfaDocumentTests {
             return
         }
         #expect(unsent.edit == edit)
-        #expect(unsent.reason.contains("deleted"))
+        #expect(unsent.reason == Words.saveInBin.string)
+        #expect(!unsent.reason.contains("deleted"))
+    }
+
+    @Test func anItemTheCopyNoLongerHoldsIsGoneAndAnUnsentEditIsKept() async throws {
+        let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
+        #expect(await MarfaDocument.presence(copy: fake.copy, id: "purged") == .gone)
+
+        let document = documents(fake).document(for: "purged")
+        let edit = DocumentEdit(body: "typed after it went")
+        let outcome = try await document.save(edit, readAt: 1)
+        guard case .refused(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not refused.")
+            return
+        }
+        #expect(unsent.edit == edit)
+        #expect(unsent.reason == Words.saveGone.string)
     }
 
     @Test func anItemThatFailsToReadIsUnavailableNotNotHereYet() async throws {

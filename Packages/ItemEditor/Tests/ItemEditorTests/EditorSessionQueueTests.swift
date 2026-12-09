@@ -119,8 +119,8 @@ struct EditorSessionQueueTests {
                 document.change(title: "Renamed elsewhere")
                 return await eventually { editor.running == job && page.offered.count == 1 }
             case .presence:
-                presence.report(.gone)
-                guard await eventually({ editor.phase == .gone && isIdle }) else { return false }
+                presence.report(.inBin)
+                guard await eventually({ editor.phase == .inBin && isIdle }) else { return false }
                 document.answerGate = gate
                 editor.bodyEdited("Typed in the Bin")
                 presence.report(.here)
@@ -236,8 +236,8 @@ struct EditorSessionQueueTests {
         let presence = ReportingDocument(document)
         let editor = session(presence, rescue: scratch.rescue)
         await editor.start()
-        presence.report(.gone)
-        #expect(await eventually { editor.phase == .gone })
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
         editor.bodyEdited("Typed in the Bin")
 
         presence.report(.here)

@@ -109,11 +109,12 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   queue, and the app does not yet show it
   (withmarfa/marfa-browser#14).
 - The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
-  not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
+  not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is moved to the Bin or
+  deleted while open.
 - An item in the Bin has nothing to edit, so the item page shows no editor for an item opened there
-  (`ItemPageView.showsEditor`). An item moved to the Bin while its editor is open keeps that editor, which holds what
-  was typed and says it can't be saved, as for an item deleted elsewhere. When the item is restored, the editor saves
-  that text to it, lets its file go and takes the notice down.
+  (`ItemPageView.showsEditor`). An item moved to the Bin while its editor is open keeps that editor, which sends
+  nothing, keeps what is typed in a file and says it saves on restore; then it does, and the file and notice go. A
+  purge takes the editor away, and the report names the file.
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
   that editor's earlier file for the field, and that file is removed once the field's text is saved. A rescue file is
   removed only while it holds, byte for byte, what the app wrote: one the person changed, or one the app cannot read,

@@ -162,7 +162,8 @@ struct ItemPageView: View {
             }
         case .missing:
             EmptyState(
-                Text(verbatim: Words.itemGone), detail: Text(verbatim: Words.itemGoneHint),
+                Text(verbatim: Words.itemGone),
+                detail: Text(verbatim: Self.goneDetail(for: watcher.itemID, editorOpenFor: editorOpenFor)),
                 actionTitle: Text(verbatim: Words.closeItem), actionSymbol: nil, onAction: context.actions.close)
         case .present(let row), .inBin(let row):
             let inBin: Bool = if case .inBin = status { true } else { false }
@@ -191,9 +192,15 @@ struct ItemPageView: View {
     /// Whether the page shows the editor for `itemID`.
     ///
     /// An item in the Bin has nothing to edit, so one opened there gets no editor. An item moved to the Bin while its
-    /// editor is open keeps that editor, which holds what the person typed and says the text can't be saved.
+    /// editor is open keeps that editor, which holds what the person typed and saves it once the item is restored.
     static func showsEditor(for itemID: String, inBin: Bool, editorOpenFor: String?) -> Bool {
         !inBin || editorOpenFor == itemID
+    }
+
+    /// What the page says of `itemID` once it is gone: an editor it showed has gone with it, and put any text it
+    /// could not save in a file, which its report names.
+    static func goneDetail(for itemID: String, editorOpenFor: String?) -> String {
+        editorOpenFor == itemID ? Words.itemGoneTextKept : Words.itemGoneHint
     }
 
     /// What the heading shows under the title for `row`, from its kind and the properties the page has read.
