@@ -10,7 +10,34 @@ struct CommandTests {
     private let catalog = CommandCatalog(BrowserCommand.foundation, BrowserShell.commands)
 
     @Test func noTwoCommandsShareAShortcut() {
-        #expect(ShortcutBindings().clashes(in: catalog).isEmpty)
+        let bindings = ShortcutBindings()
+        var byShortcut: [CommandShortcut: [String]] = [:]
+        for command in catalog.commands {
+            guard let shortcut = bindings.shortcut(for: command) else { continue }
+            byShortcut[shortcut, default: []].append(command.id)
+        }
+        #expect(byShortcut.values.filter { $0.count > 1 }.isEmpty)
+    }
+
+    @Test func everyCommandBelongsToTheMenuThatListsIt() {
+        let menus: [(MenuName, [[BrowserCommand]])] = [
+            (.file, ShellCommands.fileSections), (.view, ShellCommands.viewSections), (.go, ShellCommands.goSections),
+        ]
+        for (menu, sections) in menus {
+            for command in sections.flatMap({ $0 }) {
+                let known = catalog.command(id: command.id)
+                #expect(known?.menu == menu, "\(command.title) is listed under \(menu.rawValue).")
+            }
+        }
+    }
+
+    @Test func noShellCommandIsInNoMenu() {
+        #expect(BrowserShell.commands.filter { $0.menu == .none }.isEmpty)
+    }
+
+    @Test func noCommandNothingCanRunIsInTheCatalog() {
+        let ids = Set(catalog.commands.map(\.id))
+        #expect(ids.isDisjoint(with: ["find", "list.select-all"]))
     }
 
     @Test func everyShellCommandHasAUniqueIdentifier() {

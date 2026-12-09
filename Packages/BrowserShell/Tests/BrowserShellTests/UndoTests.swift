@@ -29,6 +29,14 @@ private final class Typing {
 
 @MainActor
 struct UndoTests {
+    @Test func withNoWindowEditUndoAndRedoAreDimmedAndSayPlainly() {
+        let routing = UndoRouting(firstResponder: nil, items: nil)
+        #expect(!routing.canUndo)
+        #expect(!routing.canRedo)
+        #expect(routing.undoTitle == Words.undo)
+        #expect(routing.redoTitle == Words.redo)
+    }
+
     private func rig() -> (Rig, UndoManager) {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
