@@ -249,7 +249,8 @@ struct OpeningOfflineTests {
         #expect(instance.id == firstInstance)
         #expect(instance.name == "Home")
         #expect(calls.storesOpened == [stores.root.appending(path: "\(firstInstance)/store.sqlite")])
-        await connection.settled()
+        // The Marfa cannot answer, so the check stays open until it can or the copy closes.
+        #expect(await eventually { calls.describeCount >= 1 })
         guard case .open = connection.state else {
             Issue.record("The connection is \(connection.state), not open, after the Marfa failed to answer.")
             return
@@ -445,7 +446,8 @@ struct OpeningOfflineTests {
             address: address, method: .key("a-key"), stores: stores, services: calls.services(opening: fake))
 
         await connection.open()
-        await connection.settled()
+        // The Marfa cannot answer, so the check stays open until it can or the copy closes.
+        #expect(await eventually { calls.describeCount >= 1 })
 
         #expect(offered.all.isEmpty)
         await connection.close()
@@ -511,6 +513,72 @@ struct OpeningOfflineTests {
         }
         #expect(instance.id == otherInstance)
         #expect(calls.storesOpened.last == stores.root.appending(path: "\(otherInstance)/store.sqlite"))
+        await connection.close()
+    }
+
+    /// Opens a remembered Marfa while the network is down, and waits until the first check of it has failed.
+    private func openOffline(_ stores: StoreLocation, calls: Calls, fake: FakeCopy) async -> Connection {
+        calls.answers(.failure(offline))
+        let connection = Connection(
+            address: address, method: .key("a-key"), stores: stores, services: calls.services(opening: fake))
+        await connection.open()
+        #expect(await eventually { calls.describeCount == 1 })
+        return connection
+    }
+
+    @Test func aDifferentMarfaThatAnswersAfterAnOfflineOpenClosesTheCopyAndSaysSo() async throws {
+        let stores = temporaryRoot()
+        await openOnce(stores)
+        let calls = Calls()
+        let fake = Fixtures.fake([])
+        let connection = await openOffline(stores, calls: calls, fake: fake)
+
+        // Offline is not asked again, and nothing else is asked until the connection changes.
+        calls.answers(.success(Calls.description(instanceID: otherInstance, name: "Elsewhere")))
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.network(message: "Offline."))))
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        await connection.settled()
+
+        guard case .failed(let reason) = connection.state else {
+            Issue.record("The connection is \(connection.state), not failed.")
+            return
+        }
+        #expect(reason.contains("different Marfa"))
+        #expect(connection.version == nil)
+        #expect(stores.knownInstance(at: address) == nil)
+    }
+
+    @Test func theReleaseShowsOnceTheMarfaAnswersAfterAnOfflineOpen() async throws {
+        let stores = temporaryRoot()
+        await openOnce(stores)
+        let calls = Calls()
+        let fake = Fixtures.fake([])
+        let connection = await openOffline(stores, calls: calls, fake: fake)
+        #expect(connection.version == nil)
+
+        calls.answers(.success(Calls.description(instanceID: firstInstance, name: "Home")))
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        await connection.settled()
+
+        #expect(connection.version == "0.0.1")
+        guard case .open = connection.state else {
+            Issue.record("The connection is \(connection.state), not open.")
+            return
+        }
+        await connection.close()
+    }
+
+    @Test func theCheckEndsWhenTheCopyClosesBeforeTheMarfaAnswers() async throws {
+        let stores = temporaryRoot()
+        await openOnce(stores)
+        let calls = Calls()
+        let fake = Fixtures.fake([])
+        let connection = await openOffline(stores, calls: calls, fake: fake)
+
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .closed))
+        await connection.settled()
+
+        #expect(calls.describeCount == 1)
         await connection.close()
     }
 
