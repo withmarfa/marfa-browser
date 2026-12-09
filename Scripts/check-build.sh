@@ -48,6 +48,11 @@ for entry in "0:${bundle_id}" "1:marfa"; do
     || problems+=("the URL scheme ${scheme} does not have the Editor role")
 done
 
+# The app draws its icons from its own catalog; a package that brings these resource bundles back adds 13.5 MB nothing reads.
+for bundle in Marfa_MarfaIcons Marfa_MarfaBrandIcons; do
+  [[ ! -e "${app}/Contents/Resources/${bundle}.bundle" ]] || problems+=("the app carries ${bundle}.bundle, which nothing uses")
+done
+
 if ((${#problems[@]} > 0)); then
   printf 'check-build.sh: %s\n' "${problems[@]}" >&2
   exit 1

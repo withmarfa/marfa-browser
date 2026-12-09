@@ -362,7 +362,7 @@ class VerifyAppTests(unittest.TestCase):
         self.display_name = values["APP_DISPLAY_NAME"]
 
     def make_app(self, group_in_plist="", entitlement_groups=None, public_key=None, profile=False, url_types=None,
-                 name=None, display_name=None):
+                 name=None, display_name=None, resource_folders=()):
         app = self.directory / f"{name or self.product}.app"
         shutil.rmtree(app, ignore_errors=True)
         (app / "Contents/MacOS").mkdir(parents=True)
@@ -380,6 +380,9 @@ class VerifyAppTests(unittest.TestCase):
             ],
         }
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
+        for folder in resource_folders:
+            (app / "Contents/Resources" / folder).mkdir(parents=True)
+            (app / "Contents/Resources" / folder / "Assets.car").write_bytes(b"icons")
         if profile:
             (app / "Contents/embedded.provisionprofile").write_bytes(b"profile")
         command = ["codesign", "--force", "--sign", "-", "--options", "runtime"]
@@ -410,6 +413,13 @@ class VerifyAppTests(unittest.TestCase):
         result = self.verify(self.make_app(name="MarfaBrowser"))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('The app is named "MarfaBrowser.app"', result.stdout)
+
+    def test_an_app_carrying_an_unused_icon_bundle_is_refused(self):
+        for folder in ("Marfa_MarfaIcons.bundle", "Marfa_MarfaBrandIcons.bundle"):
+            with self.subTest(folder=folder):
+                result = self.verify(self.make_app(resource_folders=[folder]))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"The app carries {folder}", result.stdout)
 
     def test_an_app_showing_another_name_is_refused(self):
         result = self.verify(self.make_app(display_name="Marfa Browser Debug"))
