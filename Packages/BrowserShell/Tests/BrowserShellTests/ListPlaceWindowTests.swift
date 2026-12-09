@@ -420,7 +420,8 @@ extension RealWindowTests {
             #expect(rig.model.place == .type(BarPlace.collectionType), "The list is still at its place.")
         }
 
-        @Test func theOpenedRowStaysThePlaceAndIsInViewWhenTheListComesBack() async throws {
+        @Test(.timeLimit(.minutes(3)))
+        func theOpenedRowStaysThePlaceAndIsInViewWhenTheListComesBack() async throws {
             let rig = Rig(place: .allItems)
             rig.source.longList = 50_000
             rig.preferences.itemOpening = .fullPane
@@ -428,18 +429,18 @@ extension RealWindowTests {
             defer { window.close() }
             try await window.settle()
             rig.model.sync()
-            try await window.settle { rig.model.page.listing != nil }
+            try await window.draw { rig.model.page.listing != nil }
             window.press(ListWindow.Key.end)
-            try await window.settle { rig.model.page.viewport.visible.contains(49_999) }
+            try await window.draw { rig.model.page.viewport.visible.contains(49_999) }
 
             window.press(ListWindow.Key.return)
-            try await window.settle { rig.model.placeIsHidden }
+            try await window.draw { rig.model.placeIsHidden }
             try await window.settle()
             #expect(rig.model.page.listSpots[.allItems]?.itemID == "id-49999", "Hiding the list keeps the opened row.")
 
             rig.model.back()
-            try await window.settle { !rig.model.placeIsHidden }
-            try await window.settle { isInView(49_999, rig) }
+            try await window.draw { !rig.model.placeIsHidden }
+            try await window.draw { isInView(49_999, rig) }
             #expect(rig.model.page.listSpots[.allItems]?.itemID == "id-49999", "The opened row is still the place.")
             #expect(rig.model.page.listSpots[.allItems]?.isOpened == true)
             #expect(isInView(49_999, rig), "The opened row is in view.")
