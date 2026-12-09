@@ -28,6 +28,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
         let add: Text
         let canAdd: Bool
         let canCancel: Bool
+        let cancelsOnEscape: Bool
         let addHelp: Text?
         let onCancel: @MainActor () -> Void
         let onAdd: @MainActor () -> Void
@@ -89,7 +90,7 @@ public struct ItemBar<Lead: View, MoreMenu: View>: View {
             IconButton(.info, panelIsShown ? .hidePanel : .showPanel, isOn: panelIsShown, action: onPanel)
             HStack(spacing: Spacing.step6) {
                 CommandButton(isSmall: true, minimumWidth: 0, action: making.onCancel) { making.cancel }
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(making.cancelsOnEscape ? .cancelAction : nil)
                     .disabled(!making.canCancel)
                 CommandButton(.main, isSmall: true, minimumWidth: 0, action: making.onAdd) { making.add }
                     .keyboardShortcut(making.canAdd ? Self.add : nil)
@@ -175,6 +176,8 @@ extension ItemBar where MoreMenu == EmptyView {
     ///   - add: Add.
     ///   - canAdd: Whether the item can be made.
     ///   - canCancel: Whether Cancel is available. It is dimmed while the item is being made, which Cancel can't stop.
+    ///   - cancelsOnEscape: Whether Esc runs Cancel. Pass `false` while a field holds the keyboard, so Esc reaches the
+    ///     field first.
     ///   - addHelp: Why it cannot, as Add's tip.
     ///   - onCancel: Leaves the new item.
     ///   - onAdd: Makes the item.
@@ -182,7 +185,8 @@ extension ItemBar where MoreMenu == EmptyView {
     ///   - lead: The type's icon, 16 square.
     public init(
         new name: Text, panelIsShown: Bool, onPanel: @escaping @MainActor () -> Void, cancel: Text, add: Text,
-        canAdd: Bool, canCancel: Bool = true, addHelp: Text?, onCancel: @escaping @MainActor () -> Void,
+        canAdd: Bool, canCancel: Bool = true, cancelsOnEscape: Bool = true, addHelp: Text?,
+        onCancel: @escaping @MainActor () -> Void,
         onAdd: @escaping @MainActor () -> Void, onUnavailable: (@MainActor () -> Void)? = nil,
         @ViewBuilder lead: () -> Lead
     ) {
@@ -197,7 +201,8 @@ extension ItemBar where MoreMenu == EmptyView {
         self.lead = lead()
         menu = EmptyView()
         making = Making(
-            cancel: cancel, add: add, canAdd: canAdd, canCancel: canCancel, addHelp: addHelp, onCancel: onCancel,
+            cancel: cancel, add: add, canAdd: canAdd, canCancel: canCancel, cancelsOnEscape: cancelsOnEscape,
+            addHelp: addHelp, onCancel: onCancel,
             onAdd: onAdd, onUnavailable: onUnavailable)
     }
 }

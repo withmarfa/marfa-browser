@@ -435,6 +435,7 @@ public struct PaletteCommandRow: View {
             .rowFill(isChosen ? .current : .none, isHovered: false, radius: Radius.row)
         }
         .buttonStyle(.plain)
+        .disabled(!isEnabled)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
@@ -664,7 +665,8 @@ struct PaletteGallery: View {
                 isChosen: true, action: nothing)
             PaletteCommandRow(
                 icon: .symbol(.link), title: Text(Words.copyLink),
-                shortcut: ShortcutKeys("c", [.option, .shift, .command]), isChosen: false, action: nothing)
+                shortcut: ShortcutKeys("c", [.option, .shift, .command]), isEnabled: false, isChosen: false,
+                action: nothing)
             PaletteCommandRow(
                 icon: .symbol(.bin), title: Text(Words.moveToBin), shortcut: ShortcutKeys("\u{7F}", .command),
                 isDestructive: true, isChosen: false, action: nothing)

@@ -93,9 +93,8 @@ public struct RowName: View {
                 }
             }
             if isFavourite {
-                SymbolIcon(.starFilled, size: IconSize.selectionClose)
+                SymbolIcon(.starFilled, size: IconSize.selectionClose, label: Text(Words.favourite))
                     .foregroundStyle(DesignColor.star)
-                    .accessibilityLabel(Text(Words.favourites))
             }
         }
     }

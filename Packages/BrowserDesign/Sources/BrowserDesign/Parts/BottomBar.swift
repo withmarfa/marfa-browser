@@ -181,7 +181,7 @@ public struct BarMore<Content: View>: View {
         .foregroundStyle(DesignColor.text)
         .fixedSize()
         .help(Text(Words.more))
-        .accessibilityLabel(Text(Words.more))
+        .menuName(Text(Words.more))
     }
 }
 
@@ -432,8 +432,7 @@ public struct BarMenuValue<Choices: View>: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help(name)
-        .accessibilityLabel(name)
-        .accessibilityValue(value)
+        .menuName(name, value: value)
     }
 
     static func label(_ value: Text) -> some View {
@@ -611,6 +610,7 @@ struct BottomBarGallery: View {
                     PlayRing(isPlaying: false, played: 0.38)
                 }
                 .buttonStyle(BarIconButtonStyle())
+                .accessibilityLabel(Text(Words.play))
             }
             BottomBar(isFolded: $isFolded) {
                 BarButton(.chevronUp, .previousPage, iconSize: 12) {}.disabled(true)
@@ -632,6 +632,7 @@ struct BottomBarGallery: View {
                         PlayRing(isPlaying: false, played: 0.38)
                     }
                     .buttonStyle(BarIconButtonStyle())
+                    .accessibilityLabel(Text(Words.play))
                 }
                 BottomBar(isFolded: $foldedIsFolded) {
                     EmptyView()

@@ -275,6 +275,7 @@ struct PageContainerGallery: View {
                             PlayRing(isPlaying: false, played: 0.38)
                         }
                         .buttonStyle(BarIconButtonStyle())
+                        .accessibilityLabel(Text(Words.play))
                     }
                 }
             }

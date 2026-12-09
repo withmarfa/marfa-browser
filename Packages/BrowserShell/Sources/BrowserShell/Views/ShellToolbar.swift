@@ -35,7 +35,7 @@ struct StandardBar: View {
             }
             .disabled(!DisplayItems.isAvailable(in: model))
             NewItemMenu(model: model)
-                .barCommandMenu()
+                .barCommandMenu(Text(DesignWords.new))
             MarfaMarkButton(isCurrent: model?.isInYourMarfa ?? false) { model?.goToYourMarfa() }
                 .disabled(model?.yourMarfaHome == nil)
         }

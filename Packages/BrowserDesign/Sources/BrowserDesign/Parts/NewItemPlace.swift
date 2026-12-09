@@ -58,6 +58,7 @@ public struct NewItemPlace<TierMenu: View, Collections: View, TagPicking: View>:
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
+            .menuName(tier)
             Button {
                 collectionsShown.wrappedValue.toggle()
             } label: {

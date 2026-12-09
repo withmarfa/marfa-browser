@@ -69,11 +69,84 @@ import Testing
 
     @Test(arguments: [
         ColorAsset.line, .lineStrong, .controlFill, .controlFillStrong, .hover, .current, .textSecondary,
-        .textTertiary,
+        .textTertiary, .destructive, .star, .attention, .mark, .typeGold, .typeClay, .typeLeaf, .typeTeal,
+        .typeSky, .typeViolet, .typePink, .typeSlate,
     ])
     func increaseContrastGivesEachColorItsOwnValues(asset: ColorAsset) throws {
         for dark in [false, true] {
             #expect(try Self.value(asset, dark: dark, high: true) != Self.value(asset, dark: dark, high: false))
+        }
+    }
+
+    /// What a color is drawn on: a plain surface, or the fill of the chosen row over one.
+    private enum Ground: String, CaseIterable {
+        case sheet, panel, desk, chosenSheet, chosenPanel
+    }
+
+    private struct Floor {
+        let asset: ColorAsset
+        let grounds: [Ground]
+        /// The WCAG 2 ratio the pair must reach: 4.5 for text, 3 for a meaningful icon.
+        let ratio: Double
+        /// Whether it holds at rest, with Increase Contrast, or both.
+        let rest: Bool
+        let high: Bool
+    }
+
+    private static let typeColors: [ColorAsset] = [
+        .typeGold, .typeClay, .typeLeaf, .typeTeal, .typeSky, .typeViolet, .typePink, .typeSlate,
+    ]
+
+    /// Each state color against what it is drawn on, so a new value cannot fall below its floor.
+    ///
+    /// The chosen row is the `Current` fill over the surface, so Increase Contrast's stronger fill is held to the same
+    /// floor.
+    private static let floors: [Floor] =
+        [
+            Floor(
+                asset: .destructive, grounds: [.sheet, .panel, .chosenSheet, .chosenPanel], ratio: 4.5, rest: true,
+                high: true),
+            Floor(asset: .destructive, grounds: [.sheet, .panel], ratio: 7, rest: false, high: true),
+            Floor(asset: .star, grounds: [.sheet, .chosenSheet], ratio: 3, rest: true, high: true),
+            Floor(
+                asset: .star, grounds: [.sheet, .panel, .chosenSheet, .chosenPanel], ratio: 4.5, rest: false, high: true
+            ),
+            Floor(asset: .attention, grounds: [.sheet, .panel, .desk], ratio: 3, rest: true, high: true),
+            Floor(asset: .attention, grounds: [.sheet, .panel, .desk], ratio: 4.5, rest: false, high: true),
+            Floor(asset: .mark, grounds: [.sheet, .desk], ratio: 4.5, rest: false, high: true),
+        ]
+        + typeColors.flatMap { asset in
+            [
+                Floor(asset: asset, grounds: [.chosenSheet, .chosenPanel], ratio: 3, rest: true, high: true),
+                Floor(asset: asset, grounds: [.chosenSheet, .chosenPanel], ratio: 4.5, rest: false, high: true),
+            ]
+        }
+
+    @Test(arguments: [false, true], [false, true])
+    func eachStateColorHoldsItsContrastOnWhatItIsDrawnOn(dark: Bool, high: Bool) throws {
+        for floor in Self.floors where high ? floor.high : floor.rest {
+            let color = try Self.value(floor.asset, dark: dark, high: high)
+            for ground in floor.grounds {
+                let surface = try Self.surface(ground, dark: dark, high: high)
+                let ratio = Self.contrast(Self.over(color, surface), surface)
+                #expect(
+                    ratio >= floor.ratio,
+                    "\(floor.asset.rawValue) on \(ground.rawValue), \(dark ? "dark" : "light")\(high ? ", Increase Contrast" : ""): \(ratio) is under \(floor.ratio)"
+                )
+            }
+        }
+    }
+
+    private static func surface(_ ground: Ground, dark: Bool, high: Bool) throws -> Value {
+        let sheet = try value(.sheet, dark: dark, high: false)
+        let panel = try value(.panel, dark: dark, high: false)
+        let current = try value(.current, dark: dark, high: high)
+        switch ground {
+        case .sheet: return sheet
+        case .panel: return panel
+        case .desk: return try value(.desk, dark: dark, high: false)
+        case .chosenSheet: return over(current, sheet)
+        case .chosenPanel: return over(current, panel)
         }
     }
 

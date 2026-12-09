@@ -29,6 +29,20 @@ public final class QuickAddModel {
         case end
     }
 
+    /// A place Tab can put the keyboard while it moves focus, in the order Tab visits them.
+    public enum Stop: Hashable, Sendable, CaseIterable {
+        /// The line: the title, or the field after the chips.
+        case line
+        /// The type pill.
+        case type
+        /// The pop-up that says where the item lands.
+        case tier
+        /// Add Text, where it is offered.
+        case addText
+        case add
+        case addAndOpen
+    }
+
     /// What `#`, `@` and `/` start.
     public enum Prefix: Character, Sendable, CaseIterable {
         case tag = "#"
@@ -126,6 +140,8 @@ public final class QuickAddModel {
     public private(set) var chips: [Chip] = []
     public private(set) var token: Token?
     public private(set) var cursor: Cursor = .title
+    /// Which of Quick Add's controls Tab has moved the keyboard to, while Tab moves focus.
+    public private(set) var stop: Stop = .line
     public private(set) var tier: Tier
     /// What the type asks of a new item, or `nil` until it is read.
     public private(set) var form: NewItemForm?
@@ -148,6 +164,10 @@ public final class QuickAddModel {
     @ObservationIgnored private let onAdded: @MainActor (MadeItem, NewItemDraft, Bool) -> Void
     @ObservationIgnored private let onClose: @MainActor () -> Void
     @ObservationIgnored private let onAddText: (@MainActor (NewItemDraft, _ names: [String: String]) -> Void)?
+    /// Whether Tab moves focus through Quick Add's controls.
+    ///
+    /// With Full Keyboard Access on, Tab is the Mac's way to every control. Off, Tab moves through the types.
+    @ObservationIgnored var tabMovesFocus: @MainActor () -> Bool = { NSApplication.shared.isFullKeyboardAccessEnabled }
     @ObservationIgnored private var registration: UnsavedText.Registration?
     @ObservationIgnored private var isShown = false
     @ObservationIgnored private var adding: Task<Result<MadeItem, any Error>, Never>?
@@ -370,8 +390,8 @@ public final class QuickAddModel {
             action = Task { await add(open: true) }
             return true
         case .escape: return escape()
-        case .tab: return nextType(1)
-        case .shiftTab: return nextType(-1)
+        case .tab: return tabMovesFocus() ? moveStop(1) : nextType(1)
+        case .shiftTab: return tabMovesFocus() ? moveStop(-1) : nextType(-1)
         case .optionTab:
             tier = tier == .library ? .feed : .library
             return true
@@ -468,6 +488,29 @@ public final class QuickAddModel {
         let shown = min(matches.count, Self.matchRows)
         guard token != nil, shown > 0 else { return false }
         chosenMatch = (chosenMatch + step + shown) % shown
+        return true
+    }
+
+    /// The places Tab visits.
+    ///
+    /// They are the line, the type, where the item lands, Add Text where offered, then Add and Add and Open while they
+    /// are available. Tab goes round, so the keyboard never leaves Quick Add.
+    public var stops: [Stop] {
+        var stops: [Stop] = [.line, .type, .tier]
+        if offersAddText { stops.append(.addText) }
+        if canAdd { stops += [.add, .addAndOpen] }
+        return stops
+    }
+
+    /// Puts the keyboard on `stop`, as a click or Tab does; one that is not available puts it on the line.
+    public func place(stop: Stop) {
+        self.stop = stops.contains(stop) ? stop : .line
+    }
+
+    private func moveStop(_ step: Int) -> Bool {
+        let stops = stops
+        let index = stops.firstIndex(of: stop) ?? 0
+        stop = stops[(index + step + stops.count) % stops.count]
         return true
     }
 

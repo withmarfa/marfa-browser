@@ -178,8 +178,7 @@ public struct PanelPlace: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .accessibilityLabel(Text(Words.items))
-            .accessibilityValue(Text(place.name))
+            .menuName(Text(Words.place), value: Text(place.name))
             if let note {
                 note
                     .textStyle(.callout)
@@ -284,9 +283,11 @@ extension PanelSection {
     @ViewBuilder fileprivate func addButton(_ onAdd: @escaping @MainActor () -> Void) -> some View {
         if let isAddShown {
             IconButton(.plus, .add, size: .small, action: onAdd)
+                .accessibilityLabel(Text(Words.addProperty(title.string)))
                 .popover(isPresented: isAddShown, arrowEdge: .bottom) { addPopover }
         } else {
             IconButton(.plus, .add, size: .small, action: onAdd)
+                .accessibilityLabel(Text(Words.addProperty(title.string)))
         }
     }
 }
@@ -519,15 +520,25 @@ public struct Tags: View {
 ///
 /// Each line sits at the leading or trailing edge, as `alignment` says. A view wider than the width given is offered
 /// that width, so it never reaches past the layout.
-struct FlowLayout: Layout {
+public struct FlowLayout: Layout {
     var spacing: CGFloat
     var alignment: HorizontalAlignment = .leading
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// Creates the layout.
+    ///
+    /// - Parameters:
+    ///   - spacing: The space between views, across and down.
+    ///   - alignment: Which edge each line sits at.
+    public init(spacing: CGFloat, alignment: HorizontalAlignment = .leading) {
+        self.spacing = spacing
+        self.alignment = alignment
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(width: proposal.width ?? .infinity, subviews: subviews).size
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let arrangement = arrange(width: bounds.width, subviews: subviews)
         for (index, subview) in subviews.enumerated() {
             let frame = arrangement.frames[index]

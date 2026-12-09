@@ -65,7 +65,8 @@ struct PropertyRowView: View {
                 })
         } else {
             PanelPropertyRow(Text(verbatim: row.label)) {
-                PanelPropertyValue(valueWords, link: row.link, onEdit: edit)
+                PanelPropertyValue(
+                    valueWords, name: row.label, isEmpty: row.text == nil, link: row.link, onEdit: edit)
             }
         }
     }
@@ -107,105 +108,22 @@ struct PropertyControl: View {
     let model: PropertyEditModel
     let draft: PropertyEditModel.Draft
     let choiceWords: (String) -> String
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: Spacing.step8) {
-            control
-            if draft.field.kind == .dateTime, let hasTime = draft.entry.hasTime {
-                Button(hasTime ? Words.removeTime : Words.addTime) { model.set(draft.entry.withTime(!hasTime)) }
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
-            }
+            PropertyInput(
+                label: draft.label, kind: draft.field.kind, entry: draft.entry,
+                placeholder: Text(verbatim: draft.label),
+                choiceWords: choiceWords, takesFocus: true,
+                set: { model.set($0) }, submit: { Task { await model.commit() } },
+                chose: { Task { await model.commit() } }, cancel: { model.cancel() },
+                leftField: { Task { await model.flush() } })
             // A pop-up or a switch has no Return to send its value again after a conflict.
             if model.problem != nil, !draft.field.kind.isTyped, draft.entry.hasTime == nil {
                 Button(DesignWords.sendAgain.string) { Task { await model.commit() } }
                     .controlSize(.small)
             }
         }
-    }
-
-    private var isDate: Bool { draft.field.kind == .date || draft.field.kind == .dateTime }
-
-    private var control: some View {
-        let label = Text(verbatim: draft.label)
-        return Group {
-            switch draft.field.kind {
-            case .text:
-                BoxedTextField(label, text: text, isMultiline: true)
-            case .number, .url, .email:
-                BoxedTextField(label, text: text)
-            case .date, .dateTime:
-                DatePicker(
-                    selection: date, displayedComponents: draft.entry.hasTime == true ? [.date, .hourAndMinute] : .date
-                ) { label }
-                .datePickerStyle(.field)
-                .labelsHidden()
-            case .choice(let choices):
-                PopUp(label, selection: word, width: .full) {
-                    Text(DesignWords.choose).tag("")
-                    ForEach(choices) { choice in
-                        Text(verbatim: choiceWords(choice.value)).tag(choice.value)
-                    }
-                    if case .text(let now) = draft.entry, !now.isEmpty, !choices.contains(where: { $0.value == now }) {
-                        Text(verbatim: now).tag(now)
-                    }
-                }
-            case .boolean:
-                Toggle(isOn: flag) { label }
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
-        }
-        .focused($isFocused)
-        .onSubmit { Task { await model.commit() } }
-        .onKeyPress(.return) {
-            guard isDate else { return .ignored }
-            Task { await model.commit() }
-            return .handled
-        }
-        .onExitCommand { model.cancel() }
-        .onAppear {
-            if draft.field.kind.isTyped || isDate { isFocused = true }
-        }
-        .onChange(of: isFocused) { was, now in
-            if was, !now { Task { await model.flush() } }
-        }
-    }
-
-    private var text: Binding<String> {
-        Binding(
-            get: { if case .text(let text) = draft.entry { text } else { "" } },
-            set: { model.set(.text($0)) })
-    }
-
-    private var date: Binding<Date> {
-        Binding(
-            get: {
-                switch draft.entry {
-                case .date(let date), .day(let date): date
-                case .text, .flag: .now
-                }
-            },
-            set: { model.set(draft.entry.hasTime == false ? .day($0) : .date($0)) })
-    }
-
-    private var word: Binding<String> {
-        Binding(
-            get: { if case .text(let word) = draft.entry { word } else { "" } },
-            set: { word in
-                model.set(.text(word))
-                Task { await model.commit() }
-            })
-    }
-
-    private var flag: Binding<Bool> {
-        Binding(
-            get: { if case .flag(let flag) = draft.entry { flag } else { false } },
-            set: { flag in
-                model.set(.flag(flag))
-                Task { await model.commit() }
-            })
     }
 }
 

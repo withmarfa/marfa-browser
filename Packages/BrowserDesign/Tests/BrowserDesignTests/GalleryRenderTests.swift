@@ -40,18 +40,9 @@ import Testing
         }
     }
 
-    nonisolated static let drawings =
-        textSizes.map { Drawing(textSize: $0, contrast: .standard) } + [
-            Drawing(textSize: TextStyle.baseSize, contrast: .increased)
-        ]
-
-    @Test(arguments: [ColorScheme.light, .dark], drawings)
-    func drawsEveryGallery(colorScheme: ColorScheme, drawing: Drawing) throws {
-        let folder = URL(
-            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = (colorScheme == .dark ? "dark" : "light") + drawing.suffix
-        let galleries: [(String, AnyView)] = [
+    /// Each part's preview, by name.
+    static var galleries: [(String, AnyView)] {
+        [
             ("Desk", AnyView(DeskGallery())), ("BottomBar", AnyView(BottomBarGallery())),
             ("SelectionBar", AnyView(SelectionBarGallery())), ("OpeningRow", AnyView(OpeningRowGallery())),
             ("Panel", AnyView(PanelGallery())), ("PanelProperties", AnyView(PanelPropertiesGallery())),
@@ -71,7 +62,20 @@ import Testing
             ("NewItemPlace", AnyView(NewItemPlaceGallery())), ("PlainTextArea", AnyView(PlainTextAreaGallery())),
             ("CardMosaic", AnyView(CardMosaicGallery())), ("SetupWindow", AnyView(SetupWindowGallery())),
         ]
-        for (part, gallery) in galleries {
+    }
+
+    nonisolated static let drawings =
+        textSizes.map { Drawing(textSize: $0, contrast: .standard) } + [
+            Drawing(textSize: TextStyle.baseSize, contrast: .increased)
+        ]
+
+    @Test(arguments: [ColorScheme.light, .dark], drawings)
+    func drawsEveryGallery(colorScheme: ColorScheme, drawing: Drawing) throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = (colorScheme == .dark ? "dark" : "light") + drawing.suffix
+        for (part, gallery) in Self.galleries {
             try write(
                 gallery, to: folder.appending(path: "\(part)-\(name).png"), in: colorScheme,
                 increasedContrast: drawing.contrast == .increased, textSize: drawing.textSize)

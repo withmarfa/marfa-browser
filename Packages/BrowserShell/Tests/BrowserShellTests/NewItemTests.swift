@@ -153,6 +153,23 @@ struct NewItemTests {
         #expect(page.addReason == nil)
     }
 
+    @Test func aFieldThatLosesTheKeyboardLateLeavesTheFieldThatHasItAlone() async throws {
+        let rig = await rig()
+        let page = try await open(rig, type: "app.plant")
+        #expect(!page.isInField)
+
+        page.field("species", holdsKeyboard: true)
+        page.field("height", holdsKeyboard: true)
+        page.field("species", holdsKeyboard: false)
+        #expect(page.isInField)
+
+        page.field("species", holdsKeyboard: false)
+        #expect(page.isInField)
+
+        page.field("height", holdsKeyboard: false)
+        #expect(!page.isInField)
+    }
+
     @Test func aValueThatIsNotOfItsKindIsWhatCommandReturnGoesTo() async throws {
         let rig = await rig()
         let page = try await open(rig, type: "app.plant")

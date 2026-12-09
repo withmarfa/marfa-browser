@@ -139,7 +139,6 @@ public struct IconMenu<Content: View>: View {
         .foregroundStyle(DesignColor.textSecondary)
         .fixedSize()
         .help(Text(name))
-        .accessibilityLabel(Text(name))
     }
 }
 
@@ -148,18 +147,18 @@ public struct IconMenu<Content: View>: View {
 /// under the pointer and while pressed.
 ///
 /// The drawn style leaves the system's button out, and with it the element assistive apps find, so the menu is
-/// given its name and its role as a button here.
+/// given its name and its role as a button here. The system's menu button takes its name from the combined content.
 private struct IconMenuStyle: ViewModifier {
     let name: Words
     @Environment(\.interfaceTextSize) private var textSize
 
     @ViewBuilder func body(content: Content) -> some View {
         if textSize == TextStyle.baseSize {
-            content.buttonStyle(.borderless)
+            content.buttonStyle(.borderless).menuName(Text(name))
         } else {
             content
                 .buttonStyle(DrawnIconMenuStyle())
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(name))
                 .accessibilityAddTraits(.isButton)
         }
@@ -198,6 +197,7 @@ private struct DrawnIconMenuStyle: ButtonStyle {
 /// frame its label sets. At any other text size than the base one, the capsule is drawn here, at the size the text
 /// has.
 private struct BarCommandMenu: ViewModifier {
+    let name: Text
     @Environment(\.interfaceTextSize) private var textSize
 
     @ViewBuilder func body(content: Content) -> some View {
@@ -210,6 +210,7 @@ private struct BarCommandMenu: ViewModifier {
                 .labelStyle(.titleAndIcon)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .accessibilityLabel(name)
         } else {
             content
                 .menuStyle(.button)
@@ -217,6 +218,9 @@ private struct BarCommandMenu: ViewModifier {
                 .labelStyle(.titleAndIcon)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(.isButton)
         }
     }
 }
@@ -256,8 +260,20 @@ private struct BarCommandStyle: ButtonStyle {
 extension View {
     /// Draws this menu, which has a primary action, as the bar's capsule command: the system's bordered capsule, and at
     /// any other text size than the base one, a capsule drawn to the size of the text.
-    public func barCommandMenu() -> some View {
-        modifier(BarCommandMenu())
+    ///
+    /// - Parameter name: What assistive apps call the menu, which the drawn capsule gives no name of its own.
+    public func barCommandMenu(_ name: Text) -> some View {
+        modifier(BarCommandMenu(name: name))
+    }
+
+    /// Gives a menu the name and the value VoiceOver reads.
+    ///
+    /// A `Menu` in the plain button style leaves its accessibility label and value off the menu button, so VoiceOver finds
+    /// no name. Combining its content into one element gives the name a place to stay.
+    func menuName(_ label: Text, value: Text? = nil) -> some View {
+        accessibilityElement(children: .combine)
+            .accessibilityLabel(label)
+            .accessibilityValue(value ?? Text(verbatim: ""))
     }
 }
 
@@ -494,7 +510,7 @@ struct ControlsGallery: View {
                 } primaryAction: {
                     nothing()
                 }
-                .barCommandMenu()
+                .barCommandMenu(Text(Words.copyLink))
             }
             HStack(spacing: Spacing.step8) {
                 CommandButton(.done, .main, action: nothing)

@@ -33,10 +33,38 @@ public struct QuickAddView: View {
         .onChange(of: focus) { _, focus in
             // A click into a field moves the cursor there. A chosen chip keeps the keyboard in the field at the end.
             switch focus {
-            case .title: if model.cursor != .title { model.place(.title) }
-            case .end: if model.cursor == .title { model.place(.end) }
-            case .chips, nil: break
+            case .title:
+                model.place(stop: .line)
+                if model.cursor != .title { model.place(.title) }
+            case .end:
+                model.place(stop: .line)
+                if model.cursor == .title { model.place(.end) }
+            case .chips: model.place(stop: .line)
+            case .type: model.place(stop: .type)
+            case .tier: model.place(stop: .tier)
+            case .addText: model.place(stop: .addText)
+            case .add: model.place(stop: .add)
+            case .addAndOpen: model.place(stop: .addAndOpen)
+            case nil: break
             }
+        }
+        .onChange(of: model.stop) { _, stop in
+            focus = Self.focus(of: stop, cursor: model.cursor)
+        }
+        .onChange(of: model.canAdd) { _, canAdd in
+            // Add and Add and Open are dimmed and cannot hold the keyboard, so it goes back to the line.
+            if !canAdd, model.stop == .add || model.stop == .addAndOpen { model.place(stop: .line) }
+        }
+    }
+
+    private static func focus(of stop: QuickAddModel.Stop, cursor: QuickAddModel.Cursor) -> QuickAddFocus {
+        switch stop {
+        case .line: keyboard(for: cursor)
+        case .type: .type
+        case .tier: .tier
+        case .addText: .addText
+        case .add: .add
+        case .addAndOpen: .addAndOpen
         }
     }
 
@@ -86,7 +114,7 @@ public struct QuickAddView: View {
         let matching = model.token?.prefix
         var rows: [QuickAddKeyRow] = [
             .init(
-                id: "type", key: "⇥", label: Text(verbatim: Words.quickAddType),
+                id: "type", key: model.tabMovesFocus() ? "" : "⇥", label: Text(verbatim: Words.quickAddType),
                 offers: model.typeOffers.map { entry in
                     .init(
                         id: entry.id, title: entry.label, icon: model.icon(of: entry.id), isOn: entry.id == model.type,
