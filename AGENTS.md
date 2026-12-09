@@ -400,7 +400,7 @@ claiming, and the password and setup code are only ever typed on Marfa's own pag
 through its one-time setup link (`Connection.signIn(throughSetupLink:using:)`). To draw every step without a window,
 set `SETUP_RENDER_DIR` and run the `SetupRenderTests` of `Packages/Setup`.
 
-This Mac (`ThisMacPage`, reached from the palette until Your Marfa has its sidebar) shows Marfa on this Mac when one is
+This Mac (`ThisMacPage`, reached from the Marfa mark and the palette until Your Marfa has its sidebar) shows Marfa on this Mac when one is
 installed, and the connector host always. Every install, update, stop and removal runs in `LocalPrograms`, never in the
 view, so leaving the page or closing the window does not stop it, and a quit during work that must finish (installing,
 updating or removing a program) asks first, then stops it and waits for it to end. Marfa updates through the server's
