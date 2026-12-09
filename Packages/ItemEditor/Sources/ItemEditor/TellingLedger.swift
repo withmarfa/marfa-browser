@@ -96,7 +96,7 @@ struct TellingLedger: Hashable, Sendable {
 
     // MARK: Flushes
 
-    /// A flush of `part` started, which `pieces` are the part's unkept text at.
+    /// A flush of `part` started while `pieces` were the part's unkept text.
     ///
     /// While the editor shows, only this flush's report counts for Quit Anyway, not an earlier one's.
     mutating func flushStarted(_ part: EditorPart, with pieces: [UnkeptText], editorShows: Bool) {

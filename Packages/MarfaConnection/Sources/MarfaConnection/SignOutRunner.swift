@@ -4,9 +4,9 @@ import Foundation
 /// Runs one sign-out at a time, and lets a quit or a disconnect save the text fields while one runs.
 ///
 /// While a sign-out runs, its driver refuses every save but those its own flush makes. So before a quit or a disconnect
-/// saves the text fields, ``flush(_:)`` answers the open question Stay Signed In, and every question asked after it,
-/// and waits for the sign-out to return, for no longer than `patience`. Then the copy takes the saves again, and a save
-/// it still refuses comes back held, which the quit's report offers to quit anyway.
+/// saves the text fields, ``flush(_:reportShown:)`` answers the open question Stay Signed In, and every question asked
+/// after it, and waits for the sign-out to return, for no longer than `patience`. Then the copy takes the saves again,
+/// and a save it still refuses comes back held, which the quit's report offers to quit anyway.
 @MainActor
 public final class SignOutRunner {
     private let prompt: SignOutPrompt
@@ -17,7 +17,7 @@ public final class SignOutRunner {
 
     /// - Parameters:
     ///   - prompt: Shows the sign-out's question and takes the person's answer.
-    ///   - patience: How long ``flush(_:)`` waits for a running sign-out to return.
+    ///   - patience: How long ``flush(_:reportShown:)`` waits for a running sign-out to return.
     public init(prompt: SignOutPrompt, patience: Duration = UnsavedText.patience) {
         self.prompt = prompt
         self.patience = patience
@@ -55,8 +55,8 @@ public final class SignOutRunner {
     /// A sign-out can run a long time, such as sending a long queue or ending the sign-in at the Marfa. It goes on
     /// running when the wait ends.
     ///
-    /// - Parameter reportShown: Whether the caller shows the person the report, as ``UnsavedText/flushAll(reportShown:)``
-    ///   takes it.
+    /// - Parameter reportShown: Whether the caller shows the person the report, as
+    ///   ``UnsavedText/flushAll(reportShown:)`` takes it.
     public func flush(_ text: UnsavedText, reportShown: Bool) async -> FlushReport {
         if let running {
             staying = true
