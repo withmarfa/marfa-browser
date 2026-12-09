@@ -577,7 +577,9 @@ struct ListSelectionBar: View {
     let model: ShellModel
 
     var body: some View {
-        SelectionBar(count: model.page.selection.count, actions: actions) { model.page.selection.clear() }
+        SelectionBar(count: model.page.selection.count, actions: actions) {
+            model.page.selection.clear(keepingPlace: true)
+        }
     }
 
     private var actions: [SelectionAction] {

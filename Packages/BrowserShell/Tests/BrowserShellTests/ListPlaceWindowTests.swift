@@ -102,6 +102,55 @@ extension RealWindowTests {
             #expect(stayedNear(before, window), "\(String(describing: window.scrollOffset)) \(before)")
         }
 
+        /// How far the selected row sits below the top of the list's scroll view.
+        private func selectedRowOffset(_ rig: Rig) -> CGFloat? {
+            rig.model.page.selectedRowPlace.map { $0.place.frame.minY - $0.place.area.minY }
+        }
+
+        @Test func openingTheFirstRowBesideTheListKeepsItInViewUnderTheHeader() async throws {
+            let rig = makeRig(opening: .besideList)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.page.listing != nil && isInView(0, rig) }
+            let scrollView = try #require(window.scrollViews.first)
+            let top = -scrollView.contentInsets.top
+            #expect(abs((window.scrollOffset ?? 0) - top) < 1, "A place entered first shows its header.")
+
+            window.press(ListWindow.Key.down)
+            window.press(ListWindow.Key.return)
+            try await window.settle { rig.model.isItemBesideList }
+            try await window.settle { rig.model.page.selectedRowPlace?.isClear == true }
+            #expect(rig.model.page.selectedRowPlace?.isClear == true, "The first row is in view.")
+            #expect(abs((window.scrollOffset ?? 0) - top) < 1, "The list stays at its top.")
+        }
+
+        @Test func aRowOpenedBesideTheListStaysWhereItWasOnScreen() async throws {
+            let rig = makeRig(opening: .besideList)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.page.listing != nil }
+            try scroll(window, toward: 0.2)
+            try await window.settle()
+            let top = try #require(rig.model.page.viewport.top)
+            rig.model.page.select(only: top + 3)
+            try await window.settle { selectedRowOffset(rig) != nil }
+            let before = try #require(selectedRowOffset(rig))
+
+            window.press(ListWindow.Key.return)
+            try await window.settle { rig.model.isItemBesideList }
+            try await window.settle { selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true }
+            #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
+
+            rig.model.closeItem()
+            try await window.settle { !rig.model.isItemBesideList }
+            try await window.settle { selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true }
+            #expect(selectedRowOffset(rig).map { abs($0 - before) <= 1 } == true, "\(before)")
+        }
+
         @Test func eachPlaceKeepsItsOwnPlaceInTheList() async throws {
             let rig = makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)

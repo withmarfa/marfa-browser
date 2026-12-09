@@ -456,12 +456,12 @@ struct StatesTests {
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         await rig.model.quickLook("a")
-        #expect(rig.model.sheets.previewURL == nil)
+        #expect(!rig.model.quickLook.isShown)
         #expect(rig.model.notice?.kind == .info)
 
         rig.backend.fileURL = URL(filePath: "/tmp/a.txt")
         await rig.model.quickLook("a")
-        #expect(rig.model.sheets.previewURL == URL(filePath: "/tmp/a.txt"))
+        #expect(rig.model.quickLook.preview?.url == URL(filePath: "/tmp/a.txt"))
     }
 
     @Test func aTagIsAddedToTheTargetsOnly() async {

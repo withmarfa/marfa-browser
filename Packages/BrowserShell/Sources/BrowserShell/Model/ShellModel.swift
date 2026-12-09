@@ -72,6 +72,8 @@ public final class ShellModel {
     let sheets: ShellSheets
     /// The window's deletes, with their question and progress.
     let deletes: DeleteFlow
+    /// Quick Look over the window, which follows the list's selection.
+    let quickLook: QuickLook
     private(set) var notice: ShellNotice?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
@@ -85,6 +87,7 @@ public final class ShellModel {
         self.page = page
         sheets = ShellSheets(marfa: marfa, page: page, window: Self.sheetsWindow(reference))
         deletes = DeleteFlow(backend: marfa.backend, window: Self.deleteWindow(reference))
+        quickLook = QuickLook(window: Self.quickLookWindow(reference))
         self.marfa = marfa
         services = marfa.services
         backend = marfa.backend
@@ -123,7 +126,7 @@ public final class ShellModel {
         if let request = navigation.takeOpenRequest() { open(request.itemID, as: request.opening) }
 
         let changes = page.sync()
-        if changes.placeMoved { sheets.previewURL = nil }
+        if changes.placeMoved { quickLook.close() }
         if changes.placeMoved || changes.itemChanged {
             sheets.infoPanelShown = false
             sheets.panelTagPickerShown = false
@@ -385,17 +388,47 @@ public final class ShellModel {
 
     // MARK: Files and links
 
-    /// Shows the file of the item `id` in Quick Look.
+    /// Shows the file of the item `id` in Quick Look, which then follows the list's selection.
     func quickLook(_ id: String) async {
-        do {
-            guard let url = try await backend.fileCopy(of: id) else {
-                showNotice(Words.noFile)
-                return
-            }
-            sheets.previewURL = url
-        } catch {
-            showProblem(Words.couldNotShowFile)
+        await quickLook.open(id, title: listedItem(id)?.title ?? "")
+    }
+
+    /// Closes Quick Look while it shows, and otherwise shows the selected item's file, as Space does in the list.
+    func toggleQuickLook() {
+        if quickLook.isShown {
+            quickLook.close()
+        } else {
+            perform(.quickLook)
         }
+    }
+
+    /// The item the list's selection ends at, with its name, or `nil` while there is none.
+    var cursorItem: (id: String, title: String)? {
+        guard let listing = page.listing,
+            let index = page.selection.cursorIndex(count: listing.count, idAt: listing.id(at:)),
+            let id = listing.id(at: index)
+        else { return nil }
+        return (id, listing.row(at: index).map(RowText.name) ?? "")
+    }
+
+    /// The item `id` as the selection ends at it, or `nil` when the selection ends elsewhere.
+    private func listedItem(_ id: String) -> (id: String, title: String)? {
+        cursorItem.flatMap { $0.id == id ? $0 : nil }
+    }
+
+    /// What Quick Look needs of the window of `reference`, held weakly so Quick Look, which the model owns, keeps no
+    /// cycle.
+    static func quickLookWindow(_ reference: ModelReference) -> QuickLook.Window {
+        QuickLook.Window(
+            cursorItem: { reference.model?.cursorItem },
+            fileCopy: { id in try await reference.model?.backend.fileCopy(of: id) },
+            grid: { reference.model?.page.display == .gallery ? .gallery : .list },
+            listKey: { action in
+                guard let model = reference.model else { return }
+                ListKeys.act(action, model: model, grid: model.quickLook.grid)
+            },
+            tell: { reference.model?.showNotice($0) },
+            tellProblem: { reference.model?.showProblem($0) })
     }
 
     /// The link to hand to another app: the web address when the Marfa gave one, else the app's own link.

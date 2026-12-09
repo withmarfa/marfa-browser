@@ -85,6 +85,8 @@ final class PageModel {
     @ObservationIgnored var holdsPlace = false
     /// Counts the moves to another place, which each put the list back where that place's list was left.
     private(set) var placeMoves = 0
+    /// The row a key moved the selection to, which the list brings into view.
+    private(set) var rowToReveal: RowToReveal?
 
     /// The item shown in place of the list, followed so the page can say when it is gone.
     private(set) var watcher: ItemWatcher?
@@ -340,6 +342,11 @@ final class PageModel {
         selection.select(only: id, at: index)
     }
 
+    /// Has the list bring the row at `index` into view.
+    func reveal(_ index: Int) {
+        rowToReveal = RowToReveal(index: index, count: (rowToReveal?.count ?? 0) + 1)
+    }
+
     func selectAll() {
         guard let listing else { return }
         selection.selectAll(count: listing.count, idAt: listing.id(at:))
@@ -381,4 +388,10 @@ extension PageModel {
 
     /// Whether the list can be saved as a view: a list of items, never the Bin.
     var canSaveAsView: Bool { place != .bin && shownQuery != nil }
+}
+
+/// A row a key moved the selection to, counted so a second move to the same row is brought into view too.
+struct RowToReveal: Equatable {
+    var index: Int
+    var count: Int
 }

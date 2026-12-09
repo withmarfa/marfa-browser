@@ -12,6 +12,9 @@ struct ListSelection: Equatable, Sendable {
     /// The end of the selection a key moves, which is the anchor until a range grows.
     private var cursor: String?
     private var cursorHint: Int?
+    /// Where the keys go on from after the selection was cleared in place, so the next arrow moves from that row.
+    private var resume: String?
+    private var resumeHint: Int?
 
     var count: Int { ids.count }
     var isEmpty: Bool { ids.isEmpty }
@@ -20,6 +23,8 @@ struct ListSelection: Equatable, Sendable {
 
     /// Selects this item alone.
     mutating func select(only id: String, at index: Int) {
+        resume = nil
+        resumeHint = nil
         ids = [id]
         anchor = id
         anchorHint = index
@@ -98,7 +103,12 @@ struct ListSelection: Equatable, Sendable {
         return target
     }
 
-    mutating func clear() {
+    /// Selects nothing.
+    ///
+    /// With `keepingPlace`, the next key moves on from the row the keys were at, as after Escape.
+    mutating func clear(keepingPlace: Bool = false) {
+        resume = keepingPlace ? cursor : nil
+        resumeHint = keepingPlace ? cursorHint : nil
         ids = []
         anchor = nil
         anchorHint = nil
@@ -136,6 +146,12 @@ struct ListSelection: Equatable, Sendable {
     func cursorIndex(count: Int, idAt: (Int) -> String?) -> Int? {
         guard let cursor, let hint = cursorHint else { return nil }
         return Self.locate(cursor, near: hint, count: count, idAt: idAt)
+    }
+
+    /// Where the keys go on from when nothing is selected: the row the selection was cleared at, or `nil`.
+    func resumeIndex(count: Int, idAt: (Int) -> String?) -> Int? {
+        guard ids.isEmpty, let resume, let hint = resumeHint else { return nil }
+        return Self.locate(resume, near: hint, count: count, idAt: idAt)
     }
 
     /// Where the item last clicked is now, or `nil` when the list no longer holds it near where it was.

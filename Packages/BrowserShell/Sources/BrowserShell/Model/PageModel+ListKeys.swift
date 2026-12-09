@@ -16,11 +16,15 @@ struct ListSpot: Equatable {
 extension PageModel {
     /// Moves the selection as `move` says in a list laid out as `grid`, and returns the row it reached, or `nil` when
     /// the list holds none.
+    ///
+    /// After Escape it moves on from the row the selection was cleared at, not from an end of the list.
     @discardableResult
     func moveSelection(_ move: ListMove, extending: Bool, grid: ListGrid = .list) -> Int? {
         guard let listing, listing.count > 0 else { return nil }
         let count = listing.count
-        let current = selection.cursorIndex(count: count, idAt: listing.id(at:))
+        let current =
+            selection.cursorIndex(count: count, idAt: listing.id(at:))
+            ?? selection.resumeIndex(count: count, idAt: listing.id(at:))
         var target = move.target(
             from: current, count: count, grid: grid, page: viewport.pageItems(columns: grid.columns))
         if case .rows(let rows) = move, let current {

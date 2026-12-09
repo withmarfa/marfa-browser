@@ -13,11 +13,11 @@ enum RowScroll {
     private static let asks = 40
     private static let steady = 3
 
-    /// Scrolls to `line`, and again while `reached` is false.
+    /// Scrolls to the view identified as `line`, and again while `reached` is false.
     ///
     /// It returns early when its task is cancelled.
     static func scroll(
-        to line: Int, anchor: UnitPoint? = nil, proxy: ScrollViewProxy, until reached: @MainActor () -> Bool
+        to line: some Hashable, anchor: UnitPoint? = nil, proxy: ScrollViewProxy, until reached: @MainActor () -> Bool
     ) async {
         proxy.scrollTo(line, anchor: anchor)
         var found = 0
@@ -82,12 +82,7 @@ extension View {
     func restoresListSpot(model: ShellModel, proxy: ScrollViewProxy, columns: Int) -> some View {
         task(id: model.page.placeMoves) {
             guard let target = await model.page.listSpotToPutBack() else { return }
-            let line = target.index / columns
-            await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
-                target.atTop
-                    ? model.page.viewport.top.map { $0 / columns } == line
-                    : model.page.viewport.visible.contains(target.index)
-            }
+            await RowScroll.scroll(to: target, columns: columns, model: model, proxy: proxy)
             guard !Task.isCancelled else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
             guard !Task.isCancelled else { return }
@@ -99,18 +94,85 @@ extension View {
         .task(id: model.placeIsHidden) {
             guard !model.placeIsHidden, model.page.holdsPlace else { return }
             if let target = await model.page.spotToReturnTo() {
-                let line = target.index / columns
-                await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
-                    target.atTop
-                        ? model.page.viewport.top.map { $0 / columns } == line
-                        : model.page.viewport.visible.contains(target.index)
-                }
+                await RowScroll.scroll(to: target, columns: columns, model: model, proxy: proxy)
             }
             guard !Task.isCancelled else { return }
             await RowScroll.clearSelected(model: model, proxy: proxy, columns: columns)
             guard !Task.isCancelled else { return }
             model.page.returnedToPlace()
         }
+    }
+
+    /// Keeps the selected row where it was on screen as the list folds beside an item or opens out again, which
+    /// changes the height of what sits above the rows.
+    ///
+    /// A list at its top stays at its top, header and all.
+    func keepsSelectedRowAsListFolds(model: ShellModel, proxy: ScrollViewProxy) -> some View {
+        modifier(KeepsSelectedRowAsListFolds(model: model, proxy: proxy))
+    }
+}
+
+/// The top of a list's page, above its header, which a list scrolls to when it goes to its top.
+enum ListTop: Hashable {
+    case id
+
+    /// Marks the top of the page, before its header.
+    static var marker: some View { Color.clear.frame(height: 0).id(ListTop.id) }
+}
+
+extension RowScroll {
+    /// Scrolls the list to `target`, going to the very top, above the header, for its first line at the top.
+    static func scroll(to target: ListScrollTarget, columns: Int, model: ShellModel, proxy: ScrollViewProxy) async {
+        let line = target.index / columns
+        guard !(target.atTop && line == 0) else {
+            await scroll(to: ListTop.id, anchor: .top, proxy: proxy) { model.page.viewport.top == 0 }
+            return
+        }
+        await scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
+            target.atTop
+                ? model.page.viewport.top.map { $0 / columns } == line
+                : model.page.viewport.visible.contains(target.index)
+        }
+    }
+}
+
+private struct KeepsSelectedRowAsListFolds: ViewModifier {
+    let model: ShellModel
+    let proxy: ScrollViewProxy
+    @State private var isAtTop = true
+    @State private var keeping: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top <= 1
+            } action: {
+                isAtTop = $1
+            }
+            .onChange(of: model.isItemBesideList) {
+                // A list at its top stays there by itself; the rows only move down by what the header gains.
+                guard !isAtTop, !model.placeIsHidden, let held = model.page.selectedRowPlace, held.isShown,
+                    let id = model.page.id(at: held.index)
+                else { return }
+                let offset = held.place.frame.minY - held.place.area.minY
+                keeping?.cancel()
+                keeping = Task { await keep(id, at: offset) }
+            }
+    }
+
+    /// Scrolls the row `id` back to `offset` below the top of the scroll view once the list has been laid out again.
+    private func keep(_ id: String, at offset: CGFloat) async {
+        func drift() -> CGFloat? {
+            guard let now = model.page.selectedRowPlace, model.page.id(at: now.index) == id else { return nil }
+            return now.place.frame.minY - now.place.area.minY - offset
+        }
+        try? await Task.sleep(for: .milliseconds(40))
+        guard !Task.isCancelled, let now = model.page.selectedRowPlace, let moved = drift(), abs(moved) > 1 else {
+            return
+        }
+        let room = now.place.area.height - now.place.frame.height
+        let anchor = UnitPoint(x: 0.5, y: room > 0 ? min(max(offset / room, 0), 1) : 0)
+        await RowScroll.scroll(to: id, anchor: anchor, proxy: proxy) { drift().map { abs($0) <= 1 } ?? true }
     }
 }
 
