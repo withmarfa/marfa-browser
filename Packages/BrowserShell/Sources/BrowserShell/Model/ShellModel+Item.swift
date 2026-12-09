@@ -23,6 +23,8 @@ struct ItemPageActions {
     var openInWindow: (@MainActor @Sendable () -> Void)?
     /// `nil` where the page cannot ask the question that deleting asks.
     var moveToBin: (@MainActor @Sendable () -> Void)?
+    /// Asks the question that deleting an item in the Bin for good asks.
+    var deleteForGood: (@MainActor @Sendable () -> Void)?
 }
 
 extension ItemPageActions {
@@ -51,9 +53,9 @@ extension ShellModel {
     ///
     /// An item's own window has neither a way to open the item in a window nor to open another item.
     func itemActions(for id: String) -> ItemPageActions {
-        // An item in the Bin stays in this window, which knows the Bin's row of an item the copy does not hold.
+        // An item only the Bin lists stays in this window, which knows the Bin's row of an item the copy does not hold.
         let openInWindow: (@MainActor @Sendable () -> Void)? =
-            place == .bin ? nil : { @MainActor [self] in open(id, as: .ownWindow) }
+            canOpenInWindow(id) ? { @MainActor [self] in open(id, as: .ownWindow) } : nil
         var actions = ItemPageActions(
             close: { [self] in closeItem() },
             restore: { [self] in Task { await apply(.restore, to: [id]) } },
@@ -70,7 +72,8 @@ extension ShellModel {
             },
             shareLink: shareLink(of: id),
             openInWindow: openInWindow,
-            moveToBin: { [self] in requestMoveToBin([id]) }
+            moveToBin: { [self] in requestMoveToBin([id]) },
+            deleteForGood: { [self] in requestPurge([id]) }
         )
         if windowItem != nil {
             actions.openInWindow = nil

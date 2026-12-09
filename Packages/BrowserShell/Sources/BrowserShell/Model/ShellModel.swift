@@ -588,9 +588,19 @@ public final class ShellModel {
 
     // MARK: Opening
 
+    /// Whether the item `id` can open in a window of its own.
+    ///
+    /// Any item can, except one only the Marfa's Bin lists: a window of its own reads the copy alone, so it would say
+    /// the item is gone. An item in the Bin that the copy holds opens there, with its text and Restore.
+    func canOpenInWindow(_ id: String) -> Bool {
+        guard place == .bin else { return true }
+        return watcher?.itemID == id && watcher?.heldVersion != nil
+    }
+
     /// Opens the item as `opening` or the person's setting says.
     ///
-    /// An item in the Bin opens in this window, which knows the Bin's row of an item the copy does not hold.
+    /// An item only the Marfa's Bin lists opens in this window, which knows the Bin's row of an item the copy does not
+    /// hold.
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
     func open(_ id: String, as opening: ItemOpening? = nil) {
@@ -601,13 +611,13 @@ public final class ShellModel {
             return
         }
         let opening = opening ?? services.preferences.itemOpening
-        let inThisWindow = opening != .ownWindow || place == .bin
+        let inThisWindow = opening != .ownWindow || !canOpenInWindow(id)
         if inThisWindow {
             guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
         }
         recentlyOpened.record(id)
         switch opening {
-        case .ownWindow where place == .bin:
+        case .ownWindow where !canOpenInWindow(id):
             navigation.show(item: id)
             sync()
         case .ownWindow:
@@ -790,6 +800,11 @@ public final class ShellModel {
         startDelete(ids, permanently: false)
     }
 
+    /// Starts a delete for good of items in the Bin: the Bin's list shows them, or this window's open item is one.
+    func requestPurge(_ ids: [String]) {
+        startDelete(ids, permanently: true)
+    }
+
     private func startDelete(_ ids: [String], permanently: Bool) {
         guard !ids.isEmpty, !isDeleting, !isAsking else { return }
         heldConfirmation = nil
@@ -918,18 +933,37 @@ public final class ShellModel {
             reportPurge(BatchResult(failures: plan.refused), on: plan.refused.map(\.id))
             return
         }
-        let name = plan.items.count == 1 ? plan.items.first.flatMap { binRow(of: $0.id) }.map(RowText.name) : nil
+        let only = plan.items.count == 1 ? plan.items.first : nil
+        let name = only.flatMap { shownBinnedRow(of: $0.id) }.map(RowText.name)
         ask(Confirmation(kind: .purge, ids: plan.items.map(\.id), purge: plan, name: name ?? ""))
     }
 
-    /// Each of `ids` that the Bin's list shows, at the version it shows, in the order of `ids`.
+    /// Each of `ids` that the Bin's list shows, or that is the open item and in the Bin, at the version shown, in the
+    /// order of `ids`.
     ///
-    /// It reads only the rows the list has read.
+    /// It reads only the rows the list has read, and the open item's row in the copy.
     func shownInBin(_ ids: [String]) -> [PurgePlan.Item] {
         let wanted = Set(ids)
-        let shown = Dictionary(
+        var shown = Dictionary(
             binShown().filter { wanted.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if let open = openBinnedItem(), wanted.contains(open.id), shown[open.id] == nil { shown[open.id] = open }
         return ids.compactMap { shown[$0] }
+    }
+
+    /// The item this window has open, when its page says it is in the Bin and the copy holds it, at its version.
+    private func openBinnedItem() -> PurgePlan.Item? {
+        guard let shown = windowItem?.watcher ?? watcher, case .inBin = shown.status,
+            let version = shown.heldVersion
+        else { return nil }
+        return PurgePlan.Item(id: shown.itemID, version: version)
+    }
+
+    /// The row of `id` as the Bin's list shows it, or as this window's open item stands in the Bin.
+    private func shownBinnedRow(of id: String) -> ItemRow? {
+        if let row = binRow(of: id) { return row }
+        guard let shown = windowItem?.watcher ?? watcher, shown.itemID == id, case .inBin(let row) = shown.status
+        else { return nil }
+        return row
     }
 
     /// Every item the Bin's list shows, each once, at the version it shows, in the list's order.
@@ -958,6 +992,10 @@ public final class ShellModel {
         let deleted = ids.filter { !failed.contains($0) }
         selection.remove(deleted)
         closeOpenItem(ifAmong: deleted)
+        if let windowItem, deleted.contains(windowItem.id) {
+            windowItem.close()
+            return
+        }
         if let first = result.failures.first {
             showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
         } else {

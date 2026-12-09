@@ -332,4 +332,42 @@ struct ItemWindowTests {
         #expect(browser.palette.isShown)
         #expect(browser.palette.mode == .commands)
     }
+
+    // MARK: A binned item
+
+    @Test func theMoreMenuOfAnItemInTheBinOffersRestoreAndDeleteAndNothingThatChangesIt() {
+        let (rig, _) = window([.make("a", state: .trashed)])
+        let binned = ItemRow.make("a", state: .trashed)
+        let entries = ItemPageView.menuEntries(for: binned, actions: rig.model.itemActions(for: "a"))
+        #expect(entries.contains(.restore))
+        #expect(entries.contains(.deleteForGood))
+        #expect(entries.contains(.copyLink))
+        for entry in [ItemPageView.MenuEntry.moveToBin, .archive, .unarchive, .moveToFeed, .moveToLibrary] {
+            #expect(!entries.contains(entry))
+        }
+
+        let kept = ItemPageView.menuEntries(for: .make("a"), actions: rig.model.itemActions(for: "a"))
+        #expect(kept.contains(.moveToBin))
+        #expect(!kept.contains(.restore) && !kept.contains(.deleteForGood))
+    }
+
+    @Test func aBinnedItemTheCopyHoldsCanOpenInAWindowOfItsOwn() throws {
+        let rig = Rig(world: [.make("a", state: .trashed)], place: .bin)
+        rig.model.open("a")
+        #expect(try #require(rig.model.watcher).heldVersion != nil)
+        #expect(rig.model.isEnabled(.openInNewWindow))
+        #expect(rig.model.itemActions(for: "a").openInWindow != nil)
+    }
+
+    @Test func deletingTheWindowsBinnedItemForGoodAsksNamingItAndClosesTheWindow() async throws {
+        let (rig, calls) = window([.make("a", state: .trashed)])
+        await rig.model.preparePurge(["a"])
+        let question = try #require(rig.model.confirmation)
+        #expect(Words.confirmTitle(question) == "Delete “Item a” permanently?")
+        #expect(rig.backend.purgePlanned.last?.map(\.id) == ["a"])
+
+        await rig.model.confirm(question)
+        #expect(rig.backend.purged.last?.items.map(\.id) == ["a"])
+        #expect(calls.closed == 1)
+    }
 }
