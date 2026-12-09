@@ -69,11 +69,9 @@ struct PagedListingTests {
         listing.prefetch(0..<30)
         #expect(await eventually { reads.secondPageReads == 1 })
 
-        // A change reads the list again from the start, and the newer read of the second page starts.
+        // A change reads the list again from the start, which drops the older read and starts the second page again.
         fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
-        #expect(await eventually { reads.firstPageReads == 3 && !listing.isLoading })
-        listing.prefetch(0..<30)
-        #expect(await eventually { reads.secondPageReads == 2 })
+        #expect(await eventually { reads.firstPageReads == 3 && reads.secondPageReads == 2 })
 
         // The older read answers while the newer one still waits, and the rows are asked for again.
         reads.release(read: 0)
@@ -110,12 +108,9 @@ struct PagedListingTests {
         listing.prefetch(0..<30)
         #expect(await eventually { reads.secondPageReads == 1 })
 
-        // The new list lands, and its own second page is read.
+        // The new list lands, and the dropped read of its second page starts again by itself.
         reads.firstPageGate.open()
-        #expect(await eventually { !listing.isLoading })
-        await Task.yield()
-        listing.prefetch(0..<30)
-        #expect(await eventually { reads.secondPageReads == 2 })
+        #expect(await eventually { reads.secondPageReads == 2 && listing.count == 30 })
 
         // The new list's read answers first, then the old one.
         reads.release(read: 1)

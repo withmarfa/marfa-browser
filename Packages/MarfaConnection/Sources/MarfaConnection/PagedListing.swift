@@ -47,6 +47,8 @@ final class PagedListing: ItemListing {
     @ObservationIgnored private var generation = 0
     /// The generation a read of the next page was started for, while it waits, so only that read clears it.
     @ObservationIgnored private var paging: Int?
+    /// The end of the rows the last page read was started for, so a read a reread drops is started again.
+    @ObservationIgnored private var wanted = 0
     @ObservationIgnored private var follow: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var settling: Task<Void, Never>?
@@ -177,6 +179,7 @@ final class PagedListing: ItemListing {
         guard error == nil, paging != generation, next != nil, end + Self.margin >= items.count else { return }
         let number = generation
         paging = number
+        wanted = end
         Task { await self.more(number) }
     }
 
@@ -242,6 +245,7 @@ final class PagedListing: ItemListing {
         guard number == generation else { return }
         // A page read started before the swap reads from the old list's cursor, so it must not append.
         generation += 1
+        let dropped = paging != nil
         paging = nil
         isLoading = false
         if let failure {
@@ -252,5 +256,6 @@ final class PagedListing: ItemListing {
         items = read
         next = cursor
         self.completeness = completeness
+        if dropped { wantsMore(upTo: wanted) }
     }
 }
