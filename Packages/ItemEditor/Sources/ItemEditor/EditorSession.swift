@@ -959,9 +959,15 @@ public final class EditorSession {
         guard !ready.isEmpty else { return }
         // The core moves an edit behind one that becomes a copy onto that copy only when the edit changes nothing but
         // the fields the copy keeps (`queue-and-verdicts/edit-follows-copy`). An edit that also changed the title would
-        // stay on the item and could make a second copy, so behind a queued save each part goes on its own.
+        // stay on the item and could make a second copy, so behind a queued save each part goes on its own. The Marfa
+        // judges each field by its value at the version the edit names, so parts on different versions go apart too.
         let behind = ready.contains { states[$0]?.queued != nil }
-        for group in behind ? ready.map({ [$0] }) : [ready] { await send(parts: group) }
+        let together = !behind && Set(ready.map { states[$0, default: PartLedger()].version }).count == 1
+        for group in together ? [ready] : ready.map({ [$0] }) {
+            // An answer to an earlier group can take up an update that holds a later group's text.
+            let unsaved = group.filter { isUnsaved($0) }
+            if !unsaved.isEmpty { await send(parts: unsaved) }
+        }
         removeNotices { $0.kind == .changedElsewhere && !isUnsaved($0.part ?? .body) }
     }
 
