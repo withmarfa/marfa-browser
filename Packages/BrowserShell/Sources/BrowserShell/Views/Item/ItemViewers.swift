@@ -11,23 +11,36 @@ import WebKit
 typealias DesignWords = BrowserDesign.Words
 
 /// A picture, fitted to the page or at a zoom, with the bottom bar's zoom.
+///
+/// It decodes the picture away from the main actor at the size it is drawn at, and again at a larger size when the
+/// zoom needs one.
 struct PictureViewer: View {
     let url: URL
     @State private var zoom: Double?
-    @State private var image: NSImage?
+    @State private var picture: DecodedPicture?
+    @State private var viewport = CGSize.zero
     @State private var failed = false
+    @Environment(\.displayScale) private var scale
+
+    /// What the decode follows: the file, the room in steps of ``PictureReading/step`` pixels, the zoom and the screen.
+    private struct Wanted: Hashable {
+        let url: URL
+        let steps: Int
+        let zoom: Double?
+        let scale: CGFloat
+    }
 
     var body: some View {
         Group {
-            if let image {
+            if let picture {
                 ScrollView([.horizontal, .vertical]) {
                     if let zoom {
-                        Image(nsImage: image)
+                        Image(nsImage: picture.image)
                             .resizable()
-                            .frame(width: image.size.width * zoom, height: image.size.height * zoom)
+                            .frame(width: picture.naturalSize.width * zoom, height: picture.naturalSize.height * zoom)
                             .clipShape(.rect(cornerRadius: Radius.row))
                     } else {
-                        Image(nsImage: image)
+                        Image(nsImage: picture.image)
                             .resizable()
                             .scaledToFit()
                             .clipShape(.rect(cornerRadius: Radius.row))
@@ -42,16 +55,25 @@ struct PictureViewer: View {
                 LoadingSpinner(Text(verbatim: ItemWords.readingFile))
             }
         }
-        .task(id: url) {
-            image = nil
-            failed = false
-            let loaded = await Self.read(url)
-            image = loaded
-            failed = loaded == nil
+        .onGeometryChange(for: CGSize.self, of: \.size) { viewport = $0 }
+        .task(id: Wanted(url: url, steps: PictureReading.steps(in: viewport, scale: scale), zoom: zoom, scale: scale)) {
+            await decode()
         }
     }
 
-    @concurrent private static func read(_ url: URL) async -> NSImage? { NSImage(contentsOf: url) }
+    /// Decodes the picture at the size now wanted, keeping the one on show until it is ready.
+    private func decode() async {
+        guard viewport.width > 0, viewport.height > 0 else { return }
+        if picture?.url != url {
+            picture = nil
+            failed = false
+        }
+        let side = PictureReading.longestSide(viewport: viewport, scale: scale, zoom: zoom, picture: picture)
+        if let picture, picture.decodedSide == min(side ?? picture.fullSide, picture.fullSide) { return }
+        let decoded = await PictureReading.read(url, longestSide: side)
+        guard !Task.isCancelled else { return }
+        if let decoded { picture = decoded } else if picture == nil { failed = true }
+    }
 }
 
 /// The zoom of a picture or a saved web page: the bottom bar's minus, value and plus.
@@ -431,6 +453,7 @@ struct WebPageViewer: View {
 @MainActor
 @Observable
 final class Playback {
+    /// Whether the player is playing or waiting to play, as the player itself says.
     private(set) var isPlaying = false
     private(set) var time: Double = 0
     private(set) var duration: Double = 0
@@ -442,6 +465,7 @@ final class Playback {
     @ObservationIgnored var onTick: (@MainActor (Double) -> Void)?
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var status: NSKeyValueObservation?
+    @ObservationIgnored private var control: NSKeyValueObservation?
     @ObservationIgnored private var size: NSKeyValueObservation?
     @ObservationIgnored private var ended: (any NSObjectProtocol)?
 
@@ -463,6 +487,10 @@ final class Playback {
                 if seconds.isFinite { self.duration = seconds }
             }
         }
+        control = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
+            let playing = player.timeControlStatus != .paused
+            Task { @MainActor in self?.isPlaying = playing }
+        }
         size = item.observe(\.presentationSize, options: [.initial, .new]) { [weak self] item, _ in
             let size = item.presentationSize
             Task { @MainActor in
@@ -472,10 +500,7 @@ final class Playback {
         ended = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.isPlaying = false
-                self?.player.seek(to: .zero)
-            }
+            MainActor.assumeIsolated { self?.player.seek(to: .zero) }
         }
     }
 
@@ -492,12 +517,11 @@ final class Playback {
     }
 
     func toggle() {
-        if isPlaying {
-            player.pause()
-        } else {
+        if player.timeControlStatus == .paused {
             player.play()
+        } else {
+            player.pause()
         }
-        isPlaying.toggle()
     }
 
     func skip(_ seconds: Double) { seek(to: time + seconds) }
@@ -509,14 +533,13 @@ final class Playback {
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
-    var speed: Float = 1 {
-        didSet { if isPlaying { player.rate = speed } }
-    }
+    private(set) var speed: Float = 1
 
+    /// Sets the speed that Play starts at, and the rate now when the player is not paused.
     func setSpeed(_ value: Float) {
         speed = value
         player.defaultRate = value
-        if isPlaying { player.rate = value }
+        if player.timeControlStatus != .paused { player.rate = value }
     }
 
     /// `1.5×`.
