@@ -98,7 +98,7 @@ struct EditorHeading: Equatable, Sendable {
     }
 }
 
-/// Where the page's heading stands, which the editor's pane reads.
+/// Where the page's heading stands, which the editor's pane reads, and whether the page has taken in its text.
 @MainActor
 @Observable
 final class EditorHeadingPlace {
