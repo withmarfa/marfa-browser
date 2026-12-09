@@ -103,6 +103,7 @@ public struct ItemWindowView: View {
         .focusedSceneValue(\.shell, shell)
         .sheet(item: shell.sheets.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(sheets: shell.sheets, target: $0) }
         .deleteDialogs(shell.deletes, catalog: shell.marfa.catalog)
+        .quickLookPanel(shell.quickLook)
         .navigationTitle(watcher.row.map(RowText.name) ?? Words.item)
         .frame(minWidth: 480, minHeight: 360)
     }
