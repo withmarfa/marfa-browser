@@ -42,11 +42,14 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 - **`DeleteFlow` runs every delete.** Each window's `ShellModel` has its own (`deletes`), never the `MarfaModel`. It
   reads what it needs of the window through `DeleteFlow.Window` at the moment it needs it (the Bin's listing, the open
-  item, saving before the Bin, the notice), and a delete under way holds the window's model (`owner`) until it ends.
+  item, saving before the Bin, the notice). A request holds the window's model (`owner`) until its delete ends, and so
+  does a confirmed answer, so what the delete saves, says and closes still reaches the window.
+- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow` sends to the Bin. When
+  the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each item it named.
 - **One delete at a time.** `DeleteFlow.isDeleting` is set while a move to the Bin, a collection delete, a delete for
-  good or an empty of the Bin is read or made, and `isAsking` while its question is up. Every request checks both, and
-  every case of `confirm(_:)` that moves items to the Bin or deletes them for good sets `isDeleting` until the server
-  answers, so a second Delete does nothing.
+  good, an empty of the Bin, a view or a collection is read or made, and `isAsking` while its question is up. Every
+  request checks both, and every case of `confirm(_:)` guards on `isDeleting` and sets it until the server answers, so a
+  second Delete does nothing.
 - **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
   when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:

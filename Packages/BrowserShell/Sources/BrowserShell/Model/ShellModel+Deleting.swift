@@ -38,7 +38,10 @@ extension ShellModel {
                 return model.windowItem?.watcher ?? model.watcher
             },
             canAskServer: { reference.model?.marfa.link.canAskServer ?? false },
-            unsavedBeforeBinning: { ids in await reference.model?.unsavedBeforeBinning(ids) },
+            unsavedBeforeBinning: { ids in
+                guard let model = reference.model else { return Words.windowGoneBeforeSaving }
+                return await model.unsavedBeforeBinning(ids)
+            },
             report: { result, action, ids in reference.model?.report(result, of: action, on: ids) },
             purged: { deleted in
                 guard let model = reference.model else { return false }

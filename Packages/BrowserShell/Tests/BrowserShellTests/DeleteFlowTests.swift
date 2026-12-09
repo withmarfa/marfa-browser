@@ -17,7 +17,11 @@ private final class RecordingWindow {
     var emptied: [[String]] = []
     var told: [ShellNotice] = []
     var collectionsLeft: [String] = []
+    /// The window's model, which a test lets go to make the window gone.
     weak var owner: AnyObject?
+    private let model = NSObject()
+
+    init() { owner = model }
 
     var window: DeleteFlow.Window {
         DeleteFlow.Window(
@@ -128,6 +132,47 @@ struct DeleteFlowTests {
         #expect(!deletes.isDeleting)
     }
 
+    @Test func aSecondDeleteViewRequestWhileOneIsAskedOrRunningDoesNothing() async throws {
+        recorded.bin = FakeListing(rows: [.make("a", state: .trashed)])
+        let deletes = flow()
+        deletes.requestEmptyBin()
+        let asked = try #require(deletes.confirmation)
+        deletes.requestDeleteView("v", named: "Trips")
+        #expect(deletes.confirmation?.id == asked.id)
+
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        backend.deleteViewGate = gate
+        let question = DeleteFlow.Confirmation(kind: .deleteView, ids: ["v"], name: "Trips")
+        let first = Task { await deletes.confirm(question) }
+        try await reach { deletes.isDeleting }
+        deletes.requestDeleteView("w", named: "Plans")
+        await deletes.confirm(DeleteFlow.Confirmation(kind: .deleteView, ids: ["w"], name: "Plans"))
+        await deletes.confirm(DeleteFlow.Confirmation(kind: .deleteCollection, ids: ["c"], name: "Trip"))
+        #expect(deletes.confirmation == nil)
+        #expect(backend.deletedViews.isEmpty)
+        #expect(backend.deleted.isEmpty)
+        open.finish()
+        await first.value
+        #expect(backend.deletedViews == ["v"])
+        #expect(!deletes.isDeleting)
+    }
+
+    @Test func aCollectionDeleteConfirmedWhileADeleteRunsDoesNothing() async throws {
+        let deletes = flow()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        backend.purgeGate = gate
+        let plan = PurgePlan(items: [.init(id: "a", version: 1)])
+        let first = Task { await deletes.confirm(DeleteFlow.Confirmation(kind: .purge, ids: ["a"], purge: plan)) }
+        try await reach { backend.purged.count == 1 }
+
+        await deletes.confirm(
+            DeleteFlow.Confirmation(
+                kind: .deleteCollection, ids: ["c"], preview: DeletePreview(named: ["c"]), name: "Trip"))
+        #expect(backend.deleted.isEmpty)
+        open.finish()
+        await first.value
+    }
+
     // MARK: Cancel
 
     @Test func cancelStopsTheReadAndNothingGoes() async throws {
@@ -201,6 +246,24 @@ struct DeleteFlowTests {
         await deletes.confirm(DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a"]))
         #expect(backend.applied.isEmpty)
         #expect(recorded.reports.isEmpty)
+    }
+
+    @Test func aWindowThatHasGoneSendsNothingToTheBin() async {
+        let rig = Rig(world: [.make("a")])
+        var model: ShellModel? = ShellModel(marfa: rig.marfa)
+        let deletes = model?.deletes
+        weak let window = model
+        model = nil
+        #expect(window == nil)
+
+        await deletes?.confirm(DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a"]))
+        await deletes?.confirm(
+            DeleteFlow.Confirmation(kind: .moveToBin, ids: ["a"], preview: DeletePreview(named: ["a"])))
+        let result = await deletes?.delete(DeletePreview(named: ["a", "b"]))
+
+        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(result?.failures.map(\.id) == ["a", "b"])
     }
 
     // MARK: Collections

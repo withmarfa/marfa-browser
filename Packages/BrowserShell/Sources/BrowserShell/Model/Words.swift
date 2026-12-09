@@ -197,6 +197,11 @@ enum Words {
             bundle: .module)
     }
 
+    /// Why nothing goes to the Bin when the window that asked has gone, so nothing there can be saved first.
+    static var windowGoneBeforeSaving: String {
+        String(localized: "The window closed before its text could be saved.", bundle: .module)
+    }
+
     // MARK: Confirmations
     @MainActor static func confirmTitle(_ confirmation: DeleteFlow.Confirmation?) -> String {
         switch confirmation?.kind {

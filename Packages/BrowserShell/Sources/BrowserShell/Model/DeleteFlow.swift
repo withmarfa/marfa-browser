@@ -22,6 +22,8 @@ final class DeleteFlow {
         var openItem: @MainActor () -> ItemWatcher?
         var canAskServer: @MainActor () -> Bool
         /// Saves what must be saved before `ids` go to the Bin, and gives why they may not go, having said so, or `nil`.
+        ///
+        /// Where the window has gone and nothing can be saved, it gives a reason, so nothing goes unsaved.
         var unsavedBeforeBinning: @MainActor (_ ids: [String]) async -> String?
         /// Says what became of an action on items, as the window's other actions do.
         var report: @MainActor (_ result: BatchResult, _ action: ItemAction, _ ids: [String]) -> Void
@@ -207,8 +209,6 @@ final class DeleteFlow {
     /// be reached, the person is told that what goes cannot be shown, and asked. Where the server refuses to say for any
     /// other reason, the person is told why, and nothing is deleted.
     func prepareDelete(_ ids: [String]) async {
-        let owner = window.owner()
-        defer { withExtendedLifetime(owner) {} }
         isDeleting = true
         defer {
             isDeleting = false
@@ -292,8 +292,6 @@ final class DeleteFlow {
     /// The delete for good goes at those versions, so an item that changed after it was shown is refused. An item the
     /// list does not show is not in the Bin as far as the person knows, and is refused before the server is asked.
     func preparePurge(_ ids: [String]) async {
-        let owner = window.owner()
-        defer { withExtendedLifetime(owner) {} }
         isDeleting = true
         defer { isDeleting = false }
         let shown = shownInBin(ids)
@@ -386,6 +384,7 @@ final class DeleteFlow {
 
     /// Asks before the view `id` is deleted for every app.
     func requestDeleteView(_ id: String, named name: String) {
+        guard !isDeleting, !isAsking else { return }
         ask(Confirmation(kind: .deleteView, ids: [id], name: name))
     }
 
@@ -406,8 +405,6 @@ final class DeleteFlow {
     /// Where the Marfa cannot be reached, the person is told that what goes cannot be shown, and asked. Where the server
     /// refuses to say for any other reason, the person is told why, and nothing is deleted.
     func prepareDeleteCollection(_ id: String, named name: String) async {
-        let owner = window.owner()
-        defer { withExtendedLifetime(owner) {} }
         isDeleting = true
         defer {
             isDeleting = false
@@ -425,7 +422,7 @@ final class DeleteFlow {
         }
     }
 
-    func deleteView(_ id: String) async {
+    private func deleteView(_ id: String) async {
         do {
             try await backend.deleteView(id)
             await window.viewDeleted(id)
@@ -442,8 +439,6 @@ final class DeleteFlow {
     /// reached to read one, the collection alone is queued and the server takes the rest when it arrives. When any of
     /// it stays, the page stays, with why.
     func deleteCollection(_ id: String, as preview: DeletePreview?) async {
-        isDeleting = true
-        defer { isDeleting = false }
         let result: BatchResult
         if let preview {
             result = await deleteStoppably(preview)
@@ -480,10 +475,14 @@ final class DeleteFlow {
                 on: plan.items.map(\.id) + plan.refused.map(\.id))
             await refreshBin()
         case .deleteView:
-            guard let id = confirmation.ids.first else { return }
+            guard let id = confirmation.ids.first, !isDeleting else { return }
+            isDeleting = true
+            defer { isDeleting = false }
             await deleteView(id)
         case .deleteCollection:
-            guard let id = confirmation.ids.first else { return }
+            guard let id = confirmation.ids.first, !isDeleting else { return }
+            isDeleting = true
+            defer { isDeleting = false }
             await deleteCollection(id, as: confirmation.preview)
         case .emptyBin:
             guard let plan = confirmation.purge, !isDeleting else { return }
