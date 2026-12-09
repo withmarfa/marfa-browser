@@ -49,8 +49,10 @@ public protocol ItemOrganising: AnyObject, Sendable {
     /// Deletes a view for good. The items it listed stay.
     func deleteView(_ id: String) async throws
 
-    /// Makes a collection called `title` and returns its ID.
-    func createCollection(titled title: String) async throws -> String
+    /// Makes a collection called `title` with the item ID `id`, made on this Mac.
+    ///
+    /// A second call with the same `id` makes nothing more, so a name sent twice makes one collection.
+    func createCollection(titled title: String, id: String) async throws
     /// The type, title and version of an item as the copy holds it now.
     func basis(of itemID: String) async throws -> ItemBasis
     /// Gives a collection a new name, if it is still at `version`.
@@ -58,8 +60,10 @@ public protocol ItemOrganising: AnyObject, Sendable {
     /// A collection changed since `version` is refused with the reason, and keeps the name it has.
     func renameCollection(_ id: String, to title: String, at version: Int64) async throws
 
-    /// Saves a web address as a new bookmark and returns its ID.
-    func addWebAddress(_ address: URL) async throws -> String
+    /// Saves a web address as a new bookmark with the item ID `id`, made on this Mac.
+    ///
+    /// A second call with the same `id` makes nothing more, so an address sent twice makes one bookmark.
+    func addWebAddress(_ address: URL, id: String) async throws
 
     /// The fields `type` requires that the item does not hold, in the type's order.
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField]

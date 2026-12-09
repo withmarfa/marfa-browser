@@ -540,14 +540,14 @@ final class RenderBackend: ShellBackend {
         try await base.saveView(titled: title, as: query, idempotencyKey: idempotencyKey)
     }
     func deleteView(_ id: String) async throws { try await base.deleteView(id) }
-    func createCollection(titled title: String) async throws -> String {
-        try await base.createCollection(titled: title)
+    func createCollection(titled title: String, id: String) async throws {
+        try await base.createCollection(titled: title, id: id)
     }
     func basis(of itemID: String) async throws -> ItemBasis { try await base.basis(of: itemID) }
     func renameCollection(_ id: String, to title: String, at version: Int64) async throws {
         try await base.renameCollection(id, to: title, at: version)
     }
-    func addWebAddress(_ address: URL) async throws -> String { try await base.addWebAddress(address) }
+    func addWebAddress(_ address: URL, id: String) async throws { try await base.addWebAddress(address, id: id) }
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] { [] }
     func changeType(of itemID: String, to type: String, supplying fields: [String: String]) async throws {}
     func search(_ text: String, in tier: Tier?, limit: Int) async throws -> [FoundItem] {

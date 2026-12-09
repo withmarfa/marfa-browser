@@ -154,16 +154,28 @@ struct SavedViewWriteTests {
 struct CollectionWriteTests {
     @Test func aCollectionIsMadeWithItsTitleThroughTheKeeper() async throws {
         let rig = try OrganisingRig()
-        let id = try await rig.backend.createCollection(titled: "Lisbon, May 2027")
+        let id = ItemID.make()
+        try await rig.backend.createCollection(titled: "Lisbon, May 2027", id: id)
         let item = try #require(try await rig.fake.copy.items.get(id))
         #expect(item.type == "core.collection")
         #expect(item.title == "Lisbon, May 2027")
         #expect(rig.keeper.writes == 1)
     }
 
+    @Test func aCollectionSentTwiceWithOneIDIsMadeOnce() async throws {
+        let rig = try OrganisingRig()
+        let id = ItemID.make()
+        try await rig.backend.createCollection(titled: "352 Lisbon", id: id)
+        try await rig.backend.createCollection(titled: "352 Lisbon", id: id)
+        let collections = try await rig.fake.copy.items.list(ListFilters(types: ["core.collection"]))
+        #expect(collections.rows.map(\.id) == [id])
+        #expect(try await rig.fake.copy.items.get(id)?.title == "352 Lisbon")
+    }
+
     @Test func aCollectionIsRenamedAtTheVersionRead() async throws {
         let rig = try OrganisingRig()
-        let id = try await rig.backend.createCollection(titled: "Lisbon")
+        let id = ItemID.make()
+        try await rig.backend.createCollection(titled: "Lisbon", id: id)
         let basis = try await rig.backend.basis(of: id)
         #expect(basis.type == "core.collection")
         #expect(basis.title == "Lisbon")
@@ -196,7 +208,8 @@ struct CollectionWriteTests {
 
     @Test func aDeleteMovesTheCollectionToTheBinAndLeavesItsItemsWhereTheyAre() async throws {
         let rig = try OrganisingRig(items: [ShellFixtures.item("a")])
-        let id = try await rig.backend.createCollection(titled: "Trip")
+        let id = ItemID.make()
+        try await rig.backend.createCollection(titled: "Trip", id: id)
         #expect(await rig.backend.apply(.moveToBin, to: [id]).isComplete)
         let bin = try await rig.fake.copy.items.list(ListFilters(states: [.trashed]))
         #expect(bin.rows.map(\.id) == [id])
@@ -209,17 +222,30 @@ struct WebAddressWriteTests {
     @Test func aWebAddressIsSavedAsABookmarkWithItsAddress() async throws {
         let rig = try OrganisingRig()
         let address = try #require(URL(string: "https://www.timeout.com/lisbon"))
-        let id = try await rig.backend.addWebAddress(address)
+        let id = ItemID.make()
+        try await rig.backend.addWebAddress(address, id: id)
         let item = try #require(try await rig.fake.copy.items.get(id))
         #expect(item.type == "core.bookmark")
         #expect(item.properties["url"]?.string == "https://www.timeout.com/lisbon")
         #expect(rig.keeper.writes == 1)
     }
 
+    @Test func aWebAddressSentTwiceWithOneIDIsSavedOnce() async throws {
+        let rig = try OrganisingRig()
+        let address = try #require(URL(string: "https://www.timeout.com/lisbon"))
+        let id = ItemID.make()
+        try await rig.backend.addWebAddress(address, id: id)
+        try await rig.backend.addWebAddress(address, id: id)
+        let bookmarks = try await rig.fake.copy.items.list(ListFilters(types: ["core.bookmark"]))
+        #expect(bookmarks.rows.map(\.id) == [id])
+    }
+
     @Test func anAddressWithNoHostIsRefusedBeforeAnythingIsWritten() async throws {
         let rig = try OrganisingRig()
         let address = try #require(URL(string: "mailto:a@b.example"))
-        let error = await #expect(throws: (any Error).self) { try await rig.backend.addWebAddress(address) }
+        let error = await #expect(throws: (any Error).self) {
+            try await rig.backend.addWebAddress(address, id: ItemID.make())
+        }
         #expect(error?.localizedDescription == Words.organiseAddressInvalid.string)
         #expect(rig.keeper.writes == 0)
     }

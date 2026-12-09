@@ -186,8 +186,10 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
   `.dialogPreventsAppTermination(false)`. A quit ends such a dialog without running a button, as a dismissal does. A
   report's alert is only hidden (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it, and
-  shows again when the quit stops (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete
-  progress sheet still refuse a quit: the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
+  shows again when the quit stops (`UnsavedText.quitStopped()`). The name, tag and change-type sheets never refuse a quit
+  (`quitEndsSheet()`): the quit saves what they hold first, and ending one is not the person's dismissal, so its view
+  shares that save. A name sheet's saves share one key, a new item's ID. The delete progress sheet still refuses a
+  quit, and leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
   so the app owns the Quit command and the quit Apple Event that the Dock, a logout, a script and Sparkle's Install
   and Relaunch send (Sparkle's installer quits the app from its own process with `NSRunningApplication.terminate()`)
