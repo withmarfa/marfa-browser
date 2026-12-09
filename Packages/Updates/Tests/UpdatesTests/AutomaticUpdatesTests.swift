@@ -7,8 +7,18 @@ import Testing
 @MainActor
 private final class FakeUpdater: UpdaterProperties {
     var automaticallyChecksForUpdates = false
-    var automaticallyDownloadsUpdates = false
-    var allowsAutomaticUpdates = true
+    /// As Sparkle does: a write is ignored while automatic updates are not allowed, and a read is false then.
+    var automaticallyDownloadsUpdates: Bool {
+        get { storedDownloads && allowsAutomaticUpdates }
+        set { if allowsAutomaticUpdates { storedDownloads = newValue } }
+    }
+    /// As Sparkle does: follows the checks unless the app's `SUAllowsAutomaticUpdates` sets it.
+    var allowsAutomaticUpdates: Bool {
+        get { allowsSetting ?? automaticallyChecksForUpdates }
+        set { allowsSetting = newValue }
+    }
+    private(set) var storedDownloads = false
+    private var allowsSetting: Bool?
     private var onChange: (@MainActor () -> Void)?
 
     func observeChanges(_ change: @escaping @MainActor () -> Void) -> Any {
@@ -18,7 +28,7 @@ private final class FakeUpdater: UpdaterProperties {
 
     func changedBySparkle(checks: Bool, downloads: Bool) {
         automaticallyChecksForUpdates = checks
-        automaticallyDownloadsUpdates = downloads
+        storedDownloads = downloads
         onChange?()
     }
 }
@@ -47,6 +57,7 @@ struct AutomaticUpdatesTests {
         updater.updatesAutomatically = false
         #expect(!fake.automaticallyChecksForUpdates)
         #expect(!fake.automaticallyDownloadsUpdates)
+        #expect(!fake.storedDownloads)
         #expect(!updater.updatesAutomatically)
     }
 

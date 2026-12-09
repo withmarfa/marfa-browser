@@ -45,11 +45,14 @@ public final class AppUpdater {
                 && (properties.automaticallyDownloadsUpdates || !properties.allowsAutomaticUpdates)
         }
         set {
-            properties.automaticallyChecksForUpdates = newValue
+            // Sparkle ignores the download setting while automatic updates are not allowed, which follows the checks,
+            // so checks go on before downloads and off after them.
             if newValue {
+                properties.automaticallyChecksForUpdates = true
                 if properties.allowsAutomaticUpdates { properties.automaticallyDownloadsUpdates = true }
             } else {
                 properties.automaticallyDownloadsUpdates = false
+                properties.automaticallyChecksForUpdates = false
             }
             changes += 1
         }
