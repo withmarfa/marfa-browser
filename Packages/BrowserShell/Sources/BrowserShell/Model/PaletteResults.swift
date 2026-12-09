@@ -152,14 +152,12 @@ enum PaletteResults {
     ) -> [Candidate] {
         let needle = fold(text.trimmingCharacters(in: .whitespaces))
         guard !needle.isEmpty else { return candidates }
-        let scored = candidates.enumerated().compactMap { index, candidate -> (Candidate, Int, Int)? in
-            score(fold(title(candidate)), needle).map { (candidate, $0, index) }
+        let scored = candidates.enumerated().compactMap { index, candidate -> (Candidate, Int, Int, Bool)? in
+            score(fold(title(candidate)), needle).map { (candidate, $0, index, isEnabled(candidate)) }
         }
         return scored.sorted { lhs, rhs in
             if lhs.1 != rhs.1 { return lhs.1 < rhs.1 }
-            let left = isEnabled(lhs.0)
-            let right = isEnabled(rhs.0)
-            if left != right { return left }
+            if lhs.3 != rhs.3 { return lhs.3 }
             return lhs.2 < rhs.2
         }.map(\.0)
     }

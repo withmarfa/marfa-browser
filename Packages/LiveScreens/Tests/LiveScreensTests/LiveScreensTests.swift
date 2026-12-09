@@ -53,7 +53,7 @@ import Testing
         note("copy filled: \(overview.count) items, \(overview.completeness), in \(filled.duration(to: .now))")
         try #require(overview.count > 0, "the copy holds no item")
 
-        let types = await backend.types()
+        let types = try await backend.types()
         note("types: " + types.map(\.id).joined(separator: ", "))
         let world = World(data: data, backend: backend, connection: connection, types: types)
 
@@ -235,7 +235,7 @@ struct Screens {
         where world.types.contains(where: { $0.id == type }) {
             try await draw(frame, at: .type(type), change: { $0.display = .gallery })
         }
-        if let view = await world.backend.views().first {
+        if let view = try await world.backend.views().first {
             try await draw("K13-View", at: .view(view.id))
         } else {
             note("no saved view in the Marfa for K13")

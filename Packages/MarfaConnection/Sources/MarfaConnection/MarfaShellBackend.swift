@@ -151,9 +151,8 @@ public final class MarfaShellBackend: ShellBackend {
 
     // MARK: ItemCatalog
 
-    public func types() async -> [TypeEntry] {
-        guard let types = try? await copy.catalog.itemTypes() else { return [] }
-        return types.map { type in
+    public func types() async throws -> [TypeEntry] {
+        try await copy.catalog.itemTypes().map { type in
             TypeEntry(
                 id: type.id, label: type.label ?? type.plural, plural: type.plural, parent: type.parent,
                 icon: type.icon, isFile: type.fields.contains { $0.name == Self.fileField }, creatable: type.creatable,
@@ -162,9 +161,9 @@ public final class MarfaShellBackend: ShellBackend {
         }
     }
 
-    public func views() async -> [NamedItem] {
-        guard let views = try? await copy.items.views() else { return [] }
-        return views.rows.filter { $0.state == .active }.map { NamedItem(id: $0.id, title: $0.settings.title) }
+    public func views() async throws -> [NamedItem] {
+        try await copy.items.views().rows
+            .filter { $0.state == .active }.map { NamedItem(id: $0.id, title: $0.settings.title) }
     }
 
     public func query(forView id: String) async -> SavedViewQuery? {
@@ -201,9 +200,44 @@ public final class MarfaShellBackend: ShellBackend {
         return Sort(field: field, direction: direction)
     }
 
-    public func tags() async -> [TagUse] {
-        guard let counted = try? await copy.tags.counts() else { return [] }
-        return counted.rows.map { TagUse(name: $0.tag, count: $0.count) }
+    public func tags() async throws -> [TagUse] {
+        try await copy.tags.counts().rows.map { TagUse(name: $0.tag, count: $0.count) }
+    }
+
+    public func catalogChanges() -> AsyncStream<CatalogChange> {
+        Self.catalogChanges(following: copy.updates())
+    }
+
+    /// The changes `updates` tell, which end with `updates` and stop the following of `updates` when dropped.
+    static func catalogChanges(following updates: some AsyncSequence<CopyUpdate, Never> & Sendable)
+        -> AsyncStream<CatalogChange>
+    {
+        let (stream, continuation) = AsyncStream.makeStream(of: CatalogChange.self)
+        let following = Task {
+            for await update in updates {
+                let change = Self.catalogChange(of: update.reread)
+                if !change.isEmpty { continuation.yield(change) }
+            }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in following.cancel() }
+        return stream
+    }
+
+    /// What a copy's update changes in the catalog.
+    ///
+    /// A tag changes with an item. A view this copy writes is `views`, and a view another device writes arrives as an
+    /// item, which a view is. A changed edge or table changes neither.
+    static func catalogChange(of reread: Reread) -> CatalogChange {
+        switch reread {
+        case .everything: return .all
+        case .parts(let parts):
+            var change: CatalogChange = []
+            if parts.catalog { change.insert(.types) }
+            if parts.views { change.insert(.views) }
+            if !parts.rows.items.isEmpty || !parts.rows.removedItems.isEmpty { change.formUnion([.tags, .views]) }
+            return change
+        }
     }
 
     public func webURL(of itemID: String) -> URL? {

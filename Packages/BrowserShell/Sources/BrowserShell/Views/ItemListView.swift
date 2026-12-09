@@ -413,7 +413,8 @@ struct RowMenu: View {
             CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
                 let change: ItemAction =
                     isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag)
-                Task { await model.apply(change, to: targets) }
+                let ids = targets
+                Task { await model.apply(change, to: ids) }
             }
             if row.tier == .feed {
                 CommandItem(.moveToLibrary) { act(.keepInLibrary) }

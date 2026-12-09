@@ -63,7 +63,7 @@ final class AppRoot {
     @ObservationIgnored private(set) lazy var recentlyOpened = RecentlyOpenedModel(
         instanceID: { [weak self] in self?.connection?.opened?.instance.id }, defaults: defaults)
     /// The Account pane's model, which reads the open Marfa through the package and exports it on its schedule.
-    @ObservationIgnored private(set) lazy var account = AccountModel(
+    @ObservationIgnored private(set) lazy var account = AccountPaneModel(
         control: MarfaAccount(
             connection: { [weak self] in self?.connection }, sync: { [weak self] in self?.shell?.sync },
             signOut: { [weak self] in await self?.signOut() }, unsavedText: unsavedText),

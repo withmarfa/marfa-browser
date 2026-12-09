@@ -50,8 +50,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
 - `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
   read one at a time for a saved view and the Bin, which it reads from the server.
 - `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
-- `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views, tags,
-  item actions, deletes, making items (`ItemMaking`: one queued create with an ID made on this Mac) and adding files,
+- `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags and
+  when they change, item actions, deletes, making items (`ItemMaking`: one queued create with an ID made on this Mac) and adding files,
   search, files, card thumbnails, counts by type, and the reads an item's page and panel make.
   `MarfaShellBackend` implements it.
 - `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is

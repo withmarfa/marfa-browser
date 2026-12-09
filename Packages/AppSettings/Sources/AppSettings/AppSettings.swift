@@ -59,7 +59,7 @@ public struct AppSettingsView: View {
     @Bindable private var icon: AppIconStore
     private let links: OpenLinksModel
     private let updates: (any UpdateControl)?
-    private let account: AccountModel
+    private let account: AccountPaneModel
     private let recentlyOpened: RecentlyOpenedModel
     @State private var pane: SettingsPane
     @State private var room = WindowPlacement.room(of: nil)
@@ -69,7 +69,7 @@ public struct AppSettingsView: View {
     ///   - updates: The updater, or `nil` in a build that has none, which then shows no update controls.
     public init(
         preferences: AppPreferences, shortcuts: ShortcutStore, icon: AppIconStore, links: OpenLinksModel,
-        updates: (any UpdateControl)?, account: AccountModel, recentlyOpened: RecentlyOpenedModel
+        updates: (any UpdateControl)?, account: AccountPaneModel, recentlyOpened: RecentlyOpenedModel
     ) {
         self.preferences = preferences
         self.shortcuts = shortcuts

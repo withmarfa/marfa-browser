@@ -512,9 +512,9 @@ final class RenderBackend: ShellBackend {
 
     init(readsViews: Bool = true) { self.readsViews = readsViews }
 
-    func types() async -> [TypeEntry] { RenderWorld.types }
+    func types() async throws -> [TypeEntry] { RenderWorld.types }
     func binRetentionDays() async -> Int? { 60 }
-    func views() async -> [NamedItem] {
+    func views() async throws -> [NamedItem] {
         [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
     }
     func query(forView id: String) async -> SavedViewQuery? {
@@ -522,7 +522,8 @@ final class RenderBackend: ShellBackend {
         if !readsViews { try? await Task.sleep(for: .seconds(60)) }
         return SavedViewQuery(query: ItemQuery())
     }
-    func tags() async -> [TagUse] { [TagUse(name: "lisbon", count: 4)] }
+    func tags() async throws -> [TagUse] { [TagUse(name: "lisbon", count: 4)] }
+    func catalogChanges() -> AsyncStream<CatalogChange> { base.catalogChanges() }
     func webURL(of itemID: String) -> URL? { nil }
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult { BatchResult() }
     func deletePreview(of ids: [String], progress: (Int) -> Void) async throws -> DeletePreview {

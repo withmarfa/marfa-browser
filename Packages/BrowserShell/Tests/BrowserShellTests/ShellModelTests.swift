@@ -455,12 +455,12 @@ struct StatesTests {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.click(0, command: false, shift: false)
-        await rig.model.quickLook()
+        await rig.model.quickLook("a")
         #expect(rig.model.previewURL == nil)
         #expect(rig.model.notice?.kind == .info)
 
         rig.backend.fileURL = URL(filePath: "/tmp/a.txt")
-        await rig.model.quickLook()
+        await rig.model.quickLook("a")
         #expect(rig.model.previewURL == URL(filePath: "/tmp/a.txt"))
     }
 

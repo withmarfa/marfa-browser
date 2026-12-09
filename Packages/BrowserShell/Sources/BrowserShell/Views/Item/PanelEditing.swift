@@ -21,7 +21,7 @@ struct PanelEditing {
     ) {
         self.properties = properties
         self.unsaved = unsaved
-        loadTags = { await backend.tags() }
+        loadTags = { (try? await backend.tags()) ?? [] }
         setTag = { itemID, tag, on in
             let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [itemID])
             if result.failures.isEmpty { await tagsChanged?() }

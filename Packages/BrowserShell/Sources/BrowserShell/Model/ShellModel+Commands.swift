@@ -17,13 +17,13 @@ extension ShellModel {
     /// A menu item that cannot run is dimmed. The palette's list with no words leaves such a command out.
     func isEnabled(_ command: BrowserCommand) -> Bool {
         if let windowItem { return isEnabled(command, inWindowOf: windowItem) }
-        let hasTargets = !targets.isEmpty
-        let single = targets.count == 1
+        let hasTargets = targetCount > 0
+        let single = targetCount == 1
         switch command {
         case .back: return canGoBack
         case .forward: return navigation.canGoForward
         case .openItem: return single
-        case .openInNewWindow: return single && targets.first.map(canOpenInWindow) == true
+        case .openInNewWindow: return singleTarget.map(canOpenInWindow) == true
         case .quickLook: return single
         case .copyLink: return single
         case .keepInLibrary, .moveToFeed, .addTag: return hasTargets && place != .bin
@@ -70,18 +70,19 @@ extension ShellModel {
             changed.archived = narrowing.archived == .show ? .hide : .show
             setNarrowing(changed)
         case .openItem:
-            if let id = targets.first { if selection.isEmpty { open(id) } else { openListed(id) } }
+            if let id = singleTarget { if selection.isEmpty { open(id) } else { openListed(id) } }
         case .openInNewWindow:
-            if let id = targets.first { open(id, as: .ownWindow) }
-        case .quickLook: Task { await quickLook() }
+            if let id = singleTarget { open(id, as: .ownWindow) }
+        case .quickLook:
+            if let id = singleTarget { Task { await quickLook(id) } }
         case .copyLink: copyLink()
-        case .keepInLibrary: Task { await apply(.setTier(.library), to: targets) }
-        case .moveToFeed: Task { await apply(.setTier(.feed), to: targets) }
-        case .archive: Task { await apply(.archive, to: targets) }
-        case .unarchive: Task { await apply(.unarchive, to: targets) }
+        case .keepInLibrary: applyToTargets(.setTier(.library))
+        case .moveToFeed: applyToTargets(.setTier(.feed))
+        case .archive: applyToTargets(.archive)
+        case .unarchive: applyToTargets(.unarchive)
         case .addTag: openTagPicker()
         case .moveToBin: requestDelete(targets)
-        case .restore: Task { await apply(.restore, to: targets) }
+        case .restore: applyToTargets(.restore)
         case .toggleInfo: infoPanelShown.toggle()
         case .emptyBin: requestEmptyBin()
         case .closeItem: closeItem()
@@ -91,10 +92,16 @@ extension ShellModel {
         case .renameCollection: Task { await openRenameCollection() }
         case .deleteCollection: requestDeleteCollection()
         case .changeType:
-            if let id = targets.first { changeTypeTarget = ChangeTypeTarget(itemID: id) }
+            if let id = singleTarget { changeTypeTarget = ChangeTypeTarget(itemID: id) }
         case .addWebAddress: nameSheet = .addWebAddress
         default: break
         }
+    }
+
+    /// Applies `action` to the items chosen now, which are fixed before the task starts.
+    private func applyToTargets(_ action: ItemAction) {
+        let ids = targets
+        Task { await apply(action, to: ids) }
     }
 
     /// Does what the person chose from the More menu of a change set aside, which the row `rowID` stands for.
@@ -113,7 +120,7 @@ extension ShellModel {
 
     /// Puts the link of the one selected or open item on the pasteboard, as the app's link.
     func copyLink() {
-        copyLink(of: targets.first)
+        copyLink(of: singleTarget)
     }
 
     /// Puts the link of the item `id` on the pasteboard, as the app's link.

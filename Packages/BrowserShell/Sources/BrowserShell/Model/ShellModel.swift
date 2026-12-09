@@ -312,18 +312,18 @@ public final class ShellModel {
 
     /// Reads what the Marfa offers to narrow by and go to.
     ///
-    /// Safe to call again.
+    /// Safe to call again. A part that cannot be read keeps what the model last had of it.
     func loadCatalog() async {
-        async let types = backend.types()
-        async let views = backend.views()
-        async let tags = backend.tags()
-        self.types = await types
-        savedViews = await views
-        self.tags = await tags
+        async let types = try? backend.types()
+        async let views = try? backend.views()
+        async let tags = try? backend.tags()
+        if let types = await types { self.types = types }
+        if let views = await views { savedViews = views }
+        if let tags = await tags { self.tags = tags }
     }
 
     func refreshTags() async {
-        tags = await backend.tags()
+        if let tags = try? await backend.tags() { self.tags = tags }
     }
 
     /// Reads how long the Bin keeps an item, for its rule and its Expires column.
@@ -597,6 +597,23 @@ public final class ShellModel {
 
     private var orderedSelection: [String] {
         selection.ids.sorted()
+    }
+
+    /// How many items an action applies to, worked out as `targets` is but from the selection's count, so asking
+    /// copies and sorts nothing.
+    var targetCount: Int {
+        if windowItem != nil { return 1 }
+        if newItem != nil { return newItemFillsPage ? 0 : selection.count }
+        if !selection.isEmpty { return selection.count }
+        return navigation.openItemID == nil ? 0 : 1
+    }
+
+    /// The one item an action applies to, or `nil` when it applies to none or to several.
+    var singleTarget: String? {
+        guard targetCount == 1 else { return nil }
+        if let windowItem { return windowItem.id }
+        if newItem != nil || !selection.isEmpty { return selection.ids.first }
+        return navigation.openItemID
     }
 
     // MARK: Opening
@@ -1113,9 +1130,8 @@ public final class ShellModel {
 
     // MARK: Files and links
 
-    /// Shows the file of the one selected or open item in Quick Look.
-    func quickLook() async {
-        guard let id = targets.first, targets.count == 1 else { return }
+    /// Shows the file of the item `id` in Quick Look.
+    func quickLook(_ id: String) async {
         do {
             guard let url = try await backend.fileCopy(of: id) else {
                 showNotice(Words.noFile)
@@ -1136,7 +1152,4 @@ public final class ShellModel {
     func appLink(of id: String) -> URL? {
         ItemAppLink(instanceID: instanceID, itemID: id)?.url
     }
-
-    /// The item's address on the web, or `nil` while the Marfa has not given one.
-    func webLink(of id: String) -> URL? { backend.webURL(of: id) }
 }
