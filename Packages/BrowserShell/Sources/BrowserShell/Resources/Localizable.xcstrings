@@ -573,6 +573,17 @@
         }
       }
     },
+    "It was deleted somewhere else. Any text you hadn’t saved is kept in a file, and you’re told where." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was deleted somewhere else. Any text you hadn’t saved is kept in a file, and you’re told where."
+          }
+        }
+      }
+    },
     "Item" : {
       "extractionState" : "manual",
       "localizations" : {

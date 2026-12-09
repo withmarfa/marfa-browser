@@ -66,4 +66,25 @@ struct ItemPageTests {
         row.occurred = now - 40 * 86_400
         #expect(ItemFacts.of(row, now: now).map(\.label).contains("Date"))
     }
+
+    @Test func anItemThatGoesWhileItsEditorIsOpenSaysItsTextIsKeptInAFile() {
+        let source = FakeSource()
+        source.world = [.make("a")]
+        let watcher = ItemWatcher(itemID: "a", source: source)
+        guard case .present = watcher.status else {
+            Issue.record("The item was not there to open.")
+            return
+        }
+        // The page showed the editor for the item, as `ItemPageView` records when the editor appears.
+        let editorOpenFor: String? = "a"
+
+        source.itemListing("a")?.rows = []
+
+        #expect(watcher.status == .missing)
+        let detail = ItemPageView.goneDetail(for: watcher.itemID, editorOpenFor: editorOpenFor)
+        #expect(detail == Words.itemGoneTextKept)
+        #expect(detail.contains("kept in a file"))
+        #expect(ItemPageView.goneDetail(for: "a", editorOpenFor: nil) == Words.itemGoneHint, "No editor, no text.")
+        #expect(ItemPageView.goneDetail(for: "a", editorOpenFor: "b") == Words.itemGoneHint)
+    }
 }
