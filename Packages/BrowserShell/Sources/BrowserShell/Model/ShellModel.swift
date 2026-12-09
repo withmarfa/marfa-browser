@@ -1059,7 +1059,9 @@ public final class ShellModel {
                 await apply(.moveToBin, to: confirmation.ids)
             }
         case .purge:
-            guard let plan = confirmation.purge else { return }
+            guard let plan = confirmation.purge, !isDeleting else { return }
+            isDeleting = true
+            defer { isDeleting = false }
             let result = await backend.purge(plan)
             reportPurge(
                 BatchResult(failures: plan.refused + result.failures),

@@ -370,4 +370,71 @@ struct ItemWindowTests {
         #expect(rig.backend.purged.last?.items.map(\.id) == ["a"])
         #expect(calls.closed == 1)
     }
+
+    @Test func deletingTheWindowsBinnedItemForGoodSendsTheVersionTheCopyHolds() async throws {
+        let (rig, _) = window([.make("a", state: .trashed)])
+        try #require(rig.source.itemListing("a")).versions["a"] = 7
+        await rig.model.preparePurge(["a"])
+        #expect(rig.backend.purgePlanned == [[.init(id: "a", version: 7)]])
+
+        await rig.model.confirm(try #require(rig.model.confirmation))
+        #expect(rig.backend.purged.map(\.items) == [[.init(id: "a", version: 7)]])
+    }
+
+    @Test func theWindowDeletesForGoodNothingButItsOwnItemInTheBin() async {
+        let (active, activeCalls) = window([.make("a")])
+        active.model.requestPurge(["a"])
+        await active.model.preparePurge(["a"])
+        #expect(active.backend.purgePlanned.isEmpty)
+        #expect(active.model.confirmation == nil)
+        #expect(activeCalls.closed == 0)
+
+        let (other, otherCalls) = window([.make("a", state: .trashed), .make("b", state: .trashed)])
+        await other.model.preparePurge(["b"])
+        await other.model.preparePurge(["a", "b"])
+        #expect(other.backend.purgePlanned == [[.init(id: "a", version: 1)]])
+        #expect(other.model.confirmation?.ids == ["a"])
+        #expect(other.backend.purged.isEmpty)
+        #expect(otherCalls.closed == 0)
+    }
+
+    @Test func aDeleteForGoodTheMarfaRefusesKeepsTheWindowOpenWithWhy() async throws {
+        let (checked, checkedCalls) = window([.make("a", state: .trashed)])
+        checked.backend.refusedOnPurgePlan = ["a": "The item changed."]
+        await checked.model.preparePurge(["a"])
+        #expect(checked.model.confirmation == nil)
+        #expect(checked.backend.purged.isEmpty)
+        #expect(checked.model.notice?.text == "The item changed.")
+        #expect(checkedCalls.closed == 0)
+
+        let (refused, refusedCalls) = window([.make("a", state: .trashed)])
+        refused.backend.failing = ["a"]
+        await refused.model.preparePurge(["a"])
+        await refused.model.confirm(try #require(refused.model.confirmation))
+        #expect(refused.backend.purged.count == 1)
+        #expect(refused.model.notice?.kind == .problem)
+        #expect(refusedCalls.closed == 0)
+    }
+
+    @Test func aSecondDeleteForGoodWhileOneIsOutDoesNothing() async throws {
+        let (rig, calls) = window([.make("a", state: .trashed)])
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.purgeGate = gate
+        await rig.model.preparePurge(["a"])
+        let question = try #require(rig.model.confirmation)
+        let first = Task { await rig.model.confirm(question) }
+        while rig.backend.purged.isEmpty { await Task.yield() }
+
+        rig.model.requestPurge(["a"])
+        let second = Task { await rig.model.confirm(question) }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(rig.backend.purgePlanned.count == 1)
+        #expect(rig.backend.purged.count == 1)
+        #expect(rig.model.confirmation == nil)
+
+        open.finish()
+        await first.value
+        await second.value
+        #expect(calls.closed == 1)
+    }
 }
