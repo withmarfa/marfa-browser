@@ -689,6 +689,13 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertLess(guard, upload.index('"$APP_DOWNLOAD_NAME.dmg"'))
         self.assertLess(upload.index('"$APP_DOWNLOAD_NAME.dmg"'), upload.index("appcast.xml application/xml"))
 
+    def test_the_appcast_upload_is_the_last_upload_to_the_bucket(self):
+        publish = self.text[self.text.index("\n  publish:"):self.text.index("\n  dry-run-appcast:")]
+        calls = [line for line in publish.splitlines() if "upload-r2.sh" in line and not line.lstrip().startswith("#")]
+        self.assertGreaterEqual(len(calls), 3)
+        self.assertIn("appcast.xml application/xml", calls[-1])
+        self.assertEqual(sum("appcast.xml" in call for call in calls), 1)
+
     def test_the_release_is_titled_with_the_app_name_and_version_on_create_and_on_rebuild(self):
         step = self.text[self.text.index("- name: Create the GitHub release"):self.text.index("- name: Build the appcast")]
         self.assertIn('title="$APP_DISPLAY_NAME ${TAG#v}"', step)

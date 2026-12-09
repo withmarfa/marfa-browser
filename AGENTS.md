@@ -30,16 +30,15 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `Packages/LiveScreens/` | A test-only package that draws the browser's real screens offscreen with the data of a live test Marfa, light, dark and offline, so they can be set beside the design. It runs only when its environment names a test Marfa. |
 | `Packages/Updates/` | The updater: Sparkle's standard controller, made only for a build that carries a feed and a key. |
 | `Config/` | The build settings: `Base`, `Debug` and `Release`, and `Distribution/`. `Config/Local.xcconfig` is git-ignored. |
-| `Scripts/` | `configure`, `lint.sh`, `check-pins.sh`, `check-build.sh`, `check-build-warnings.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
+| `Scripts/` | `configure`, `lint.sh`, `check-rules.sh`, `check-workflows.sh`, `check-pins.sh`, `check-build.sh`, `check-build-warnings.sh`, `lucide-icons.py`, the CI scripts and `release/`. |
 | `MarfaBrowser.xcodeproj` | The Xcode project. It uses synchronized folders, so a new file in `App/` joins the target without a project edit. |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme, `MarfaBrowser Tests`, builds the app and runs every package's tests in one build (the project's `MarfaBrowser` scheme is the one to run and archive; the names differ because `xcodebuild` cannot tell two schemes of one name apart). A project alone cannot run a local package's tests, so a new package or test target is added to the workspace and to that scheme's build and test actions. |
 
 Dependencies between packages are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`,
 `ItemLinks`, `OwnerPages` and `Setup` depend on `BrowserCore`, and `AppSettings` depends on `BrowserCore` and
-`ItemLinks`. Any
-package that draws a screen may also depend on `BrowserDesign`, which depends on no other package. Do not add
-a dependency between two feature packages. When a package needs something from another, put the type or protocol in
-`BrowserCore` and let `AppRoot` connect them.
+`ItemLinks`. Any package that draws a screen may also depend on `BrowserDesign`, which depends on no other package. The
+test-only `LiveScreens` also depends on `BrowserShell`, `ItemEditor` and `MarfaConnection`. Add no other dependency
+between two feature packages (`lint.sh` checks): put the type or protocol in `BrowserCore` and let `AppRoot` connect them.
 
 ### The shared types
 
@@ -298,7 +297,7 @@ These protect a person's text. Every change is held to them.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
   reports, and never write a second path to the server. Every write the app queues goes through `CopyKeeping` in
   `MarfaConnection`, which the package's `CopyDriver` answers; a trash, a purge and a view's create or delete are the
-  copy's own calls to the server, not queued writes, so they fail offline. `Scripts/lint.sh` fails on a `drain()` or `hydrate()` in the app's own code.
+  copy's own calls to the server, not queued writes, so they fail offline.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 
@@ -504,12 +503,15 @@ Hold every change to these. A violation is a defect, not a preference.
   the person at once of text that could not be saved.
 - A change rewrites an item's Markdown bytes it was not asked to edit, such as by normalizing, trimming or re-encoding.
 - A change reads a whole list, or counts or filters in memory what the package can ask for a page at a time.
-- A change adds a singleton, a global store, a sync driver of its own or a second path to the server.
-- A package depends on the app or on another feature package, or an area edits a file another area owns.
+- A change adds a singleton (`static let shared`), a global store, a sync driver of its own (`drain(`, `hydrate(`) or a
+  second path to the server (`URLSession` outside `MarfaConnection`): `lint.sh` flags each. Pass an instance in from
+  `AppRoot`; use `CopyKeeping`.
+- A package depends on the app or on another feature package (flagged), or an area edits another area's file.
 - A Debug build reaches the login keychain, an updater or a provisioning profile.
 - The app target stays thin: logic that a test could run belongs in a package, with a test.
-- No `#available`, no force unwrap, no `try!`, no warning, and no Swift 5 mode or relaxed concurrency setting. A package
-  target or test target lists the three upcoming features of the app's concurrency settings.
+- No `#available`, force unwrap, warning, Swift 5 mode or relaxed concurrency setting, and no `try!` in `App/` or
+  `Sources/`. Every target and test target lists Swift 6 and the three upcoming features. `lint.sh` flags `#available`,
+  `try!` and a missing setting.
 - Every dependency is pinned exactly, in every place that names it, and `Scripts/check-pins.sh` passes.
 - The sign-in asks for more access than the owner's, or the app claims a URL scheme other than its bundle identifier and
   `marfa`.
@@ -519,8 +521,10 @@ Hold every change to these. A violation is a defect, not a preference.
 - A new view invents a look instead of using plain system controls or the agreed design.
 - A view writes a color, a number that a token covers or words into itself instead of taking them from `BrowserDesign`
   (or, for words, from its own package's `Words`), or draws by hand a control the system has.
-- A release script prints names, never values, and the upload puts the appcast last.
-- Every action is pinned by commit SHA, and no workflow other than `pr-description.yml` runs on an edited description.
+- A release script prints names, never values, and the upload puts the appcast last (`test_release.py` checks the order).
+- An action is not pinned by commit SHA, or a workflow other than `pr-description.yml` runs on an edited description
+  (`check-workflows.sh` flags both).
+- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 53,248 until it is cut.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
   that is not raised as an issue on withmarfa/docs in the same work. The README holds no feature list: Marfa's docs
   describe what the app does.
