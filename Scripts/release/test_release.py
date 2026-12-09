@@ -4,20 +4,24 @@ import datetime
 import hashlib
 import http.server
 import io
+import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import appcast
 import check_profile
+import full_ci
 import newest
 import release_notes
 import version
@@ -746,6 +750,300 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertLess(
             publish.index("- name: Name the address of the disk image"), publish.index("- name: Create the GitHub release")
         )
+
+
+COMMIT = "cf70b4ea05f6404dd8af9e012181e384f8d40991"
+RUNNING = {"status": "in_progress", "conclusion": None}
+
+
+def ci_run(run_id, status="completed", conclusion="success", attempt=1, event="push", branch="main", sha=COMMIT):
+    return {"id": run_id, "status": status, "conclusion": conclusion, "run_attempt": attempt, "event": event,
+            "head_branch": branch, "head_sha": sha, "html_url": f"https://github.com/example/example-app/actions/runs/{run_id}"}
+
+
+def ci_job(job_id, name="Full CI", status="completed", conclusion="success"):
+    return {"id": job_id, "name": name, "status": status, "conclusion": conclusion}
+
+
+class FakeCi:
+    """Answers each read of the commit's push runs with the next of `answers` (a list of runs, or an exception), the last
+    one from then on, and each read of an attempt's jobs from `jobs`, keyed by run and attempt. Its clock moves only by
+    the gate's own sleeps."""
+
+    def __init__(self, *answers, jobs=None):
+        self.answers = list(answers)
+        self.jobs = jobs or {}
+        self.reads = 0
+        self.job_reads = []
+        self.now = 0.0
+        self.sleeps = []
+
+    def get(self, path):
+        # Far more reads than 100 minutes of polling makes, so a gate that never gives up fails instead of hanging.
+        assert self.reads < 1000, "the gate never gave up"
+        if path == full_ci.runs_path(COMMIT):
+            answer = self.answers[min(self.reads, len(self.answers) - 1)]
+            self.reads += 1
+            if isinstance(answer, Exception):
+                raise answer
+            return {"total_count": len(answer), "workflow_runs": answer}
+        match = re.fullmatch(r"actions/runs/(\d+)/attempts/(\d+)/jobs\?per_page=100", path)
+        assert match, path
+        key = (int(match.group(1)), int(match.group(2)))
+        self.job_reads.append(key)
+        answer = self.jobs[key]
+        if isinstance(answer, Exception):
+            raise answer
+        return {"total_count": len(answer), "jobs": answer}
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def wait(self, **options):
+        return full_ci.wait(COMMIT, get=self.get, sleep=self.sleep, clock=lambda: self.now, log=lambda _: None, **options)
+
+
+GREEN = {(5, 1): [ci_job(1, name="Build and test"), ci_job(2)]}
+
+
+class FullCiGateTests(unittest.TestCase):
+    def test_a_green_push_run_passes_at_once(self):
+        ci = FakeCi([ci_run(5)], jobs=GREEN)
+        verdict = ci.wait()
+        self.assertEqual(verdict.state, "pass")
+        self.assertIn("actions/runs/5 (attempt 1)", verdict.reason)
+        self.assertEqual(ci.sleeps, [])
+        self.assertEqual(ci.job_reads, [(5, 1)])
+
+    def test_every_other_ending_of_full_ci_fails_at_once(self):
+        for conclusion in ["failure", "cancelled", "timed_out", "skipped", "neutral", "action_required", "stale", None]:
+            with self.subTest(conclusion=conclusion):
+                ci = FakeCi([ci_run(5, conclusion="failure")], jobs={(5, 1): [ci_job(2, conclusion=conclusion)]})
+                verdict = ci.wait()
+                self.assertEqual(verdict.state, "fail")
+                self.assertIn(f"ended {conclusion}", verdict.reason)
+                self.assertEqual(ci.sleeps, [])
+
+    def test_a_pull_request_run_or_another_branch_or_commit_never_counts(self):
+        others = [ci_run(9, event="pull_request", branch="feature"), ci_run(10, branch="feature"),
+                  ci_run(11, sha="0" * 40), ci_run(12, event="workflow_dispatch")]
+        jobs = {(run, 1): [ci_job(run)] for run in [9, 10, 11, 12]}
+        ci = FakeCi(others, jobs=jobs)
+        verdict = ci.wait(interval=60, timeout=180)
+        self.assertEqual(verdict.state, "fail")
+        self.assertIn("has no ci.yml run from a push to main yet", verdict.reason)
+        self.assertEqual(ci.job_reads, [])
+        # A passing pull request run, even a newer one, never stands for main's own run.
+        ci = FakeCi(others + [ci_run(5, **RUNNING)], others + [ci_run(5, conclusion="failure")],
+                    jobs={**jobs, (5, 1): [ci_job(2, conclusion="failure")]})
+        self.assertEqual(ci.wait().state, "fail")
+        self.assertEqual(ci.job_reads, [(5, 1)])
+
+    def test_a_push_run_in_progress_is_waited_for_and_its_full_ci_decides(self):
+        ci = FakeCi([ci_run(5, **RUNNING)], [ci_run(5, **RUNNING)], [ci_run(5)], jobs=GREEN)
+        self.assertEqual(ci.wait(interval=60).state, "pass")
+        self.assertEqual(ci.sleeps, [60, 60])
+        self.assertEqual(ci.job_reads, [(5, 1)])
+        red = FakeCi([ci_run(5, status="queued", conclusion=None)], [ci_run(5, conclusion="failure")],
+                     jobs={(5, 1): [ci_job(2, conclusion="failure")]})
+        self.assertEqual(red.wait().state, "fail")
+
+    def test_a_rerun_in_progress_after_a_failed_attempt_is_waited_for_then_decides(self):
+        jobs = {(5, 1): [ci_job(2, conclusion="failure")], (5, 2): [ci_job(3)]}
+        ci = FakeCi([ci_run(5, attempt=2, **RUNNING)], [ci_run(5, attempt=2, **RUNNING)], [ci_run(5, attempt=2)], jobs=jobs)
+        verdict = ci.wait(interval=60)
+        self.assertEqual(verdict.state, "pass")
+        self.assertIn("(attempt 2)", verdict.reason)
+        self.assertEqual(ci.sleeps, [60, 60])
+        self.assertEqual(ci.job_reads, [(5, 2)])
+
+    def test_a_completed_run_with_no_full_ci_job_fails_at_once(self):
+        for jobs in [[], [ci_job(1, name="Classify changes", conclusion="cancelled"), ci_job(2, name="Draft CI")]]:
+            with self.subTest(jobs=jobs):
+                ci = FakeCi([ci_run(5, conclusion="cancelled")], jobs={(5, 1): jobs})
+                verdict = ci.wait()
+                self.assertEqual(verdict.state, "fail")
+                self.assertIn("ended cancelled with no Full CI job", verdict.reason)
+                self.assertEqual(ci.sleeps, [])
+
+    def test_the_newest_push_run_decides(self):
+        jobs = {(7, 1): [ci_job(70, conclusion="failure")], (8, 1): [ci_job(80, conclusion="cancelled")], (9, 1): [ci_job(90)]}
+        self.assertEqual(FakeCi([ci_run(7), ci_run(9), ci_run(8)], jobs=jobs).wait().state, "pass")
+        self.assertEqual(FakeCi([ci_run(9), ci_run(7)], jobs={**jobs, (9, 1): [ci_job(90, conclusion="failure")]}).wait().state, "fail")
+        newer_running = FakeCi([ci_run(9), ci_run(10, **RUNNING)], [ci_run(9), ci_run(10, conclusion="failure")],
+                               jobs={**jobs, (10, 1): [ci_job(100, conclusion="failure")]})
+        self.assertEqual(newer_running.wait().state, "fail")
+        self.assertEqual(newer_running.job_reads, [(10, 1)])
+
+    def test_a_missing_push_run_is_waited_for_until_it_appears_and_passes(self):
+        ci = FakeCi([], [], [ci_run(5, status="queued", conclusion=None)], [ci_run(5)], jobs=GREEN)
+        self.assertEqual(ci.wait(interval=60).state, "pass")
+        self.assertEqual(ci.sleeps, [60, 60, 60])
+
+    def test_it_gives_up_when_the_time_runs_out(self):
+        ci = FakeCi([ci_run(5, **RUNNING)])
+        verdict = ci.wait(interval=60, timeout=100 * 60)
+        self.assertEqual(verdict.state, "fail")
+        self.assertIn("Gave up after 100 minutes", verdict.reason)
+        self.assertIn("in_progress", verdict.reason)
+        self.assertEqual(sum(ci.sleeps), 100 * 60)
+
+    def test_it_gives_up_when_no_push_run_ever_appears(self):
+        verdict = FakeCi([]).wait(interval=60, timeout=100 * 60)
+        self.assertEqual(verdict.state, "fail")
+        self.assertIn("Gave up after 100 minutes", verdict.reason)
+        self.assertIn("has no ci.yml run from a push to main yet", verdict.reason)
+
+    def test_the_production_limits_outlast_the_macos_job(self):
+        self.assertEqual(full_ci.INTERVAL, 60)
+        self.assertEqual(full_ci.TIMEOUT, 100 * 60)
+
+    def test_api_errors_are_retried_and_then_fail_closed(self):
+        error = full_ci.ApiError("HTTP 502")
+        ci = FakeCi(error)
+        verdict = ci.wait(retries=3, retry_delay=15)
+        self.assertEqual(verdict.state, "fail")
+        self.assertIn("after 4 tries", verdict.reason)
+        self.assertEqual(ci.reads, 4)
+        self.assertEqual(ci.sleeps, [15, 15, 15])
+        jobs_fail = FakeCi([ci_run(5)], jobs={(5, 1): error})
+        self.assertIn("after 4 tries", jobs_fail.wait(retries=3).reason)
+        self.assertEqual(len(jobs_fail.job_reads), 4)
+
+    def test_an_api_error_that_clears_does_not_count_against_later_ones(self):
+        error = full_ci.ApiError("HTTP 502")
+        running = [ci_run(5, **RUNNING)]
+        ci = FakeCi(error, error, error, running, error, error, error, [ci_run(5)], jobs=GREEN)
+        self.assertEqual(ci.wait(retries=3).state, "pass")
+
+    def test_a_reply_that_is_not_runs_or_jobs_is_an_api_error(self):
+        for reply in [{"message": "Not Found"}, {"workflow_runs": None}, {"workflow_runs": ["x"]}, []]:
+            with self.subTest(reply=reply):
+                with self.assertRaises(full_ci.ApiError):
+                    full_ci.judge(COMMIT, lambda _: reply)
+        replies = {full_ci.runs_path(COMMIT): {"workflow_runs": [ci_run(5)]}}
+        with self.assertRaises(full_ci.ApiError):
+            full_ci.judge(COMMIT, lambda path: replies.get(path, {"message": "Not Found"}))
+        bin_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bin_dir)
+        gh = bin_dir / "gh"
+        for body, status in [("not json", 0), ("", 1)]:
+            with self.subTest(body=body, status=status):
+                gh.write_text(f"#!/bin/sh\nprintf '%s' '{body}'\necho 'gh: failed' >&2\nexit {status}\n")
+                gh.chmod(0o755)
+                with unittest.mock.patch.dict(os.environ, {"PATH": f"{bin_dir}:{os.environ['PATH']}"}):
+                    with self.assertRaises(full_ci.ApiError):
+                        full_ci.get_with_gh(full_ci.runs_path(COMMIT))
+
+    def run_command(self, runs, jobs):
+        """Runs the script as the workflow does, with a fake `gh` that answers runs and jobs and records what it was asked."""
+        bin_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bin_dir)
+        (bin_dir / "runs.json").write_text(json.dumps({"workflow_runs": runs}))
+        (bin_dir / "jobs.json").write_text(json.dumps({"jobs": jobs}))
+        gh = bin_dir / "gh"
+        gh.write_text(
+            f'#!/bin/sh\necho "$@" >> "{bin_dir}/args"\n'
+            f'case "$2" in *"/jobs?"*) cat "{bin_dir}/jobs.json" ;; *) cat "{bin_dir}/runs.json" ;; esac\n'
+        )
+        gh.chmod(0o755)
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "example/example-app"}
+        result = subprocess.run(
+            [sys.executable, str(HERE / "full_ci.py"), COMMIT], capture_output=True, text=True, env=env,
+        )
+        return result, (bin_dir / "args").read_text().splitlines()
+
+    def test_the_command_reads_mains_push_runs_and_the_attempts_jobs_and_passes_on_success(self):
+        result, args = self.run_command([ci_run(5, attempt=2)], [ci_job(2)])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(args, [
+            f"api repos/example/example-app/actions/workflows/ci.yml/runs?head_sha={COMMIT}&event=push&branch=main&per_page=100",
+            "api repos/example/example-app/actions/runs/5/attempts/2/jobs?per_page=100",
+        ])
+        self.assertIn("succeeded", result.stdout)
+
+    def test_the_command_fails_with_an_error_line_on_failure(self):
+        result, _ = self.run_command([ci_run(5, conclusion="failure")], [ci_job(2, conclusion="failure")])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("::error::Full CI for", result.stdout)
+        self.assertIn("ended failure", result.stdout)
+        self.assertIn("rerun this workflow's failed jobs", result.stdout)
+
+    def test_the_command_refuses_anything_but_a_full_sha(self):
+        for commit in ["cf70b4e", COMMIT.upper(), COMMIT + "0", "v0.1.5", "", f"{COMMIT[:39]}g"]:
+            with self.subTest(commit=commit):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    status = full_ci.main(["full_ci.py", commit], get=lambda _: self.fail("read the CI"))
+                self.assertEqual(status, 1)
+                self.assertIn("is not a full commit SHA", output.getvalue())
+
+
+class ReleaseGateWorkflowTests(unittest.TestCase):
+    """The gate runs before every job that can read a secret, and reads none itself."""
+
+    def setUp(self):
+        text = (HERE.parent.parent / ".github/workflows/release.yml").read_text()
+        body = text[text.index("\njobs:\n") + len("\njobs:\n"):]
+        starts = [(m.start(), m.group(1)) for m in re.finditer(r"^  ([a-z][a-z0-9-]*):$", body, re.MULTILINE)]
+        self.jobs = {
+            name: body[start:(starts[i + 1][0] if i + 1 < len(starts) else len(body))]
+            for i, (start, name) in enumerate(starts)
+        }
+
+    def needs(self, job):
+        match = re.search(r"^    needs: (\[[^\]]*\]|\S+)$", self.jobs[job], re.MULTILINE)
+        if not match:
+            return set()
+        return {name.strip() for name in match.group(1).strip("[]").split(",") if name.strip()}
+
+    def test_build_needs_the_gate(self):
+        self.assertIn("gate", self.needs("build"))
+
+    def test_every_other_job_waits_for_the_gate(self):
+        for job in self.jobs:
+            if job == "gate":
+                continue
+            with self.subTest(job=job):
+                seen, todo = set(), [job]
+                while todo:
+                    for need in self.needs(todo.pop()) - seen:
+                        seen.add(need)
+                        todo.append(need)
+                self.assertIn("gate", seen)
+
+    def test_no_job_runs_after_a_job_it_needs_did_not_succeed(self):
+        # A status function in a job's `if:` replaces the implied `success()`, so the job would run after a failed gate.
+        for job, text in self.jobs.items():
+            with self.subTest(job=job):
+                header = text[:text.index("\n    steps:")]
+                self.assertNotRegex(header, r"\b(always|cancelled|failure)\(\)")
+
+    def test_the_gate_holds_no_environment_reads_no_secret_and_only_reads_actions(self):
+        gate = self.jobs["gate"]
+        self.assertNotIn("environment:", gate)
+        self.assertNotIn("secrets.", gate)
+        self.assertEqual(self.needs("gate"), set())
+        permissions = gate[gate.index("\n    permissions:\n"):gate.index("\n    steps:")]
+        self.assertEqual(
+            sorted(line.strip() for line in permissions.splitlines()[2:]), ["actions: read", "contents: read"],
+        )
+        self.assertIn('python3 Scripts/release/full_ci.py "$commit"', gate)
+
+    def test_the_gate_outlasts_the_scripts_wait(self):
+        minutes = int(re.search(r"^    timeout-minutes: (\d+)$", self.jobs["gate"], re.MULTILINE).group(1))
+        self.assertGreater(minutes * 60, full_ci.TIMEOUT)
+
+    def test_a_tag_checks_its_own_commit_and_only_a_dry_run_may_name_another(self):
+        gate = self.jobs["gate"]
+        self.assertIn('commit="$GITHUB_SHA"', gate)
+        self.assertIn('if [ "$EVENT" != push ] && [ -n "$GATE_COMMIT" ]; then commit="$GATE_COMMIT"; fi', gate)
+
+    def test_a_commit_off_main_is_refused_before_the_wait(self):
+        gate = self.jobs["gate"]
+        self.assertIn("fetch-depth: 0", gate)
+        self.assertLess(gate.index('git merge-base --is-ancestor "$commit" origin/main'), gate.index("full_ci.py"))
 
 
 if __name__ == "__main__":

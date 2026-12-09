@@ -481,13 +481,21 @@ Sparkle do not count. The roll-up is `Draft CI` on a draft, `Held CI` for Depend
 
 ## Releasing
 
-A `v*` tag runs `release.yml`. The tag must be on `main`. `vX.Y.Z` is a release and `vX.Y.Z-rcN` a candidate, which goes
+A `v*` tag runs `release.yml`. The tag must be on `main`, and **a tag publishes only once its commit's `Full CI` has
+passed**: the workflow's first job, `gate` (`Scripts/release/full_ci.py`), counts only the newest `ci.yml` run that a
+push to `main` started for the commit, never a pull request's. While that run, or a rerun of it, is queued or running,
+or not started yet, the gate waits, asking every minute for up to 100 minutes, so a tag pushed right after a merge waits
+for its CI. Once it ends, the gate passes only if its latest attempt's `Full CI` job succeeded. `gate` holds no environment and reads no secret, and every other job waits for it through
+`needs`, so nothing that can read a secret runs first. When the gate refuses a tag whose `Full CI` later passes, such as
+on a rerun of the commit's CI, rerun the release's failed jobs: that runs the gate again and the jobs after it.
+`vX.Y.Z` is a release and `vX.Y.Z-rcN` a candidate, which goes
 to the appcast's `beta` channel and not to the stable download. `Scripts/release/release_notes.py` writes the notes from
 the `feat`, `fix` and `perf` commits since the tag before; with no tag before, the notes are
 `Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
 body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
 that body is then the notes as written. A manual run of the workflow is a dry run with ad hoc signing
-and a throwaway key, and publishes nothing. After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
+and a throwaway key, and publishes nothing. Its gate checks the run's own commit, or the commit whose full SHA the
+`gate_commit` input names (`gh workflow run release.yml --ref <branch> -f gate_commit=<sha>`). After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
 run. A pull request runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
 `Scripts/release/verify-app.sh adhoc` on it for every push to `main` that builds and for a pull request that changes what
 the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request that leaves `release` false is built in Debug only.
@@ -496,10 +504,12 @@ the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request t
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
 archive is `Marfa Browser.app` with the release's bundle identifier and display name.
 
-The `release` environment needs a required reviewer and a deployment rule that admits only `v*` tags. A tag ruleset must
-also limit who can create `v*` tags: the environment admits any such tag, and a tag's own workflow decides what runs. The
-`gh api` commands for both are in the
-[template's README](https://github.com/withmarfa/marfa-swift-app-template#release). The environment holds these secrets:
+The `release` environment has no required reviewer, because agents release. Its one rule is a deployment rule that
+admits only `v*` tags. The `Release tags` ruleset limits who can create, move or delete a `v*` tag: the environment
+admits any such tag, and a tag's own workflow decides what runs. That ruleset and the gate are the protection. The
+`gh api` commands for the rule and the ruleset are in the
+[template's README](https://github.com/withmarfa/marfa-swift-app-template#release), whose environment command also adds
+a reviewer: leave that out here. The environment holds these secrets:
 `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY`, `APPLE_NOTARY_KEY_ID`,
 `APPLE_NOTARY_ISSUER_ID`, `APPLE_TEAM_ID`, `SPARKLE_ED_PRIVATE_KEY`, `SPARKLE_ED_PUBLIC_KEY`, `DOWNLOADS_URL`,
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. The keychain access group and the profile
@@ -537,7 +547,7 @@ Hold every change to these. A violation is a defect, not a preference.
 - A release script prints names, never values, and the upload puts the appcast last (`test_release.py` checks the order).
 - An action is not pinned by commit SHA, or a workflow other than `pr-description.yml` runs on an edited description
   (`check-workflows.sh` flags both).
-- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 53,248 until it is cut.
+- A guidance file is over Codex's 32,768 bytes. `lint.sh` holds the root `AGENTS.md` at 57,344 until it is cut.
 - An instruction in this file or the README that the change makes stale, or a change to behavior a reader would notice
   that is not raised as an issue on withmarfa/docs in the same work. The README holds no feature list: Marfa's docs
   describe what the app does.

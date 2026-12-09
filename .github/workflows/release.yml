@@ -3,6 +3,9 @@ name: Release
 # A `v*` tag publishes the app: a Developer ID signed, notarized and stapled app in a notarized, stapled disk image, a
 # Sparkle appcast and a GitHub release. A tag `vX.Y.Z-rcN` is a candidate: it goes to the `beta` channel of the appcast
 # and not to the stable download. AGENTS.md's Releasing section says how it runs.
+# - `gate` runs first and waits for the tagged commit's `Full CI` to pass in the `ci.yml` run its push to `main` started,
+#   and the job after it does not start otherwise. It holds no environment and reads no secret, so nothing that can read
+#   one runs before the commit is known green.
 # - `build` signs and notarizes, and holds the Apple identity and the Sparkle key; it has no write access to the
 #   repository and no access to the downloads bucket.
 # - `publish` creates the GitHub release and uploads to the bucket; it holds those, and no Apple identity. The disk
@@ -18,6 +21,12 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      gate_commit:
+        description: The full SHA of a commit whose Full CI the gate checks (empty checks this run's own commit)
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: release-${{ github.ref }}
@@ -27,8 +36,39 @@ permissions:
   contents: read
 
 jobs:
+  # A tag is checked at its own commit. A dry run checks its own commit, or the one `gate_commit` names, and publishes
+  # nothing either way.
+  gate:
+    name: Wait for a green Full CI
+    runs-on: ubuntu-latest
+    # Above the script's 100 minutes, so the script and not the runner says why it stopped.
+    timeout-minutes: 110
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, to refuse at once a commit that is not on main's, which never gets main's CI.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Wait for the commit's Full CI to pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          GATE_COMMIT: ${{ inputs.gate_commit }}
+        run: |
+          commit="$GITHUB_SHA"
+          if [ "$EVENT" != push ] && [ -n "$GATE_COMMIT" ]; then commit="$GATE_COMMIT"; fi
+          if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$commit is not on main's history, so it has no Full CI from main. Tag a commit that has been merged."
+            exit 1
+          fi
+          python3 Scripts/release/full_ci.py "$commit"
+
   build:
     name: Build, sign and notarize
+    needs: gate
     runs-on: xcode-27
     timeout-minutes: 90
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
