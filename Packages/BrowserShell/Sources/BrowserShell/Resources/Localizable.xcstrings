@@ -1640,6 +1640,17 @@
         }
       }
     },
+    "Nothing was moved to the Bin, because this item’s text was not saved. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was moved to the Bin, because this item’s text was not saved. %@"
+          }
+        }
+      }
+    },
     "Nothing was moved to the Bin, because Marfa can’t tell what would go there. %@" : {
       "extractionState" : "manual",
       "localizations" : {

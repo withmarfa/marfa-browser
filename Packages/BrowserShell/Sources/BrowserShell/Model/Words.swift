@@ -180,6 +180,11 @@ enum Words {
         String(localized: "\(done) of \(total) items", bundle: .module)
     }
 
+    static func notBinnedBecauseUnsaved(_ reason: String) -> String {
+        String(
+            localized: "Nothing was moved to the Bin, because this item’s text was not saved. \(reason)",
+            bundle: .module)
+    }
     static func couldNotReadDelete(_ reason: String) -> String {
         String(
             localized: "Nothing was moved to the Bin, because Marfa can’t tell what would go there. \(reason)",

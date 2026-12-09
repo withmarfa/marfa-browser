@@ -702,12 +702,25 @@ public final class ShellModel {
     /// Applies an action to items and says what became of it.
     func apply(_ action: ItemAction, to ids: [String]) async {
         guard !ids.isEmpty else { return }
+        if action == .moveToBin, !(await savedBeforeBinning(ids)) { return }
         report(await backend.apply(action, to: ids), of: action, on: ids)
+    }
+
+    /// Saves the text of an item's own window before its item goes to the Bin, which refuses a save after that, and
+    /// says whether it may go.
+    ///
+    /// When some text cannot be kept, nothing goes and the window stays open with it.
+    private func savedBeforeBinning(_ ids: [String]) async -> Bool {
+        guard let windowItem, ids.contains(windowItem.id) else { return true }
+        guard let failure = await services.unsavedText.flushAll().failures.first else { return true }
+        showProblem(Words.notBinnedBecauseUnsaved(failure.reason))
+        return false
     }
 
     /// Says what became of `action` on `ids`: why it failed, or that it is done.
     ///
-    /// Both kinds of window word it here. An item's own window closes once its item is in the Bin.
+    /// Both kinds of window word it here. An item's own window closes once its item is in the Bin, so a browser window
+    /// tells the person how it went, when one is open.
     func report(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
         let failed = Set(result.failures.map(\.id))
         let done = ids.filter { !failed.contains($0) }
@@ -716,12 +729,19 @@ public final class ShellModel {
             selection.remove(done)
         default: break
         }
-        if action == .moveToBin, let windowItem, done.contains(windowItem.id) { windowItem.close() }
+        let closesWindow = action == .moveToBin && windowItem.map { done.contains($0.id) } == true
         if let first = result.failures.first {
-            showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
+            let problem = Words.failure(first.reason, count: result.failures.count, of: ids.count)
+            if closesWindow { navigation.tell(problem) } else { showProblem(problem) }
+        } else if closesWindow, let undo = Self.undo(for: action, ids: ids) {
+            navigation.askToShow(
+                HandedNotice(
+                    text: Words.done(action, count: ids.count), undoTitle: undo.title, undoAction: undo.action,
+                    ids: undo.ids))
         } else {
             showNotice(Words.done(action, count: ids.count), undo: Self.undo(for: action, ids: ids))
         }
+        if closesWindow { windowItem?.close() }
     }
 
     private static func undo(for action: ItemAction, ids: [String]) -> UndoStep? {
@@ -945,6 +965,7 @@ public final class ShellModel {
 
     func delete(_ preview: DeletePreview) async {
         defer { deleteProgress = nil }
+        guard await savedBeforeBinning(preview.named) else { return }
         let result =
             preview.named.isEmpty
             ? BatchResult()

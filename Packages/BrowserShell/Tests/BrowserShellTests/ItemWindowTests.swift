@@ -166,6 +166,61 @@ struct ItemWindowTests {
         #expect(rig.backend.deleted.map(\.named) == [["a"]])
     }
 
+    // MARK: Saving before the Bin
+
+    /// What a registered text field did, in order with the backend's calls.
+    @MainActor final class FieldLog {
+        var flushedAfterDeletes: [Int] = []
+    }
+
+    private func registerField(
+        in rig: Rig, log: FieldLog, outcome: FlushOutcome = .kept
+    ) {
+        let backend = rig.backend
+        _ = rig.model.services.unsavedText.register("Text in “Item a”") {
+            log.flushedAfterDeletes.append(backend.deleted.count + backend.applied.count)
+            return outcome
+        }
+    }
+
+    @Test func theWindowSavesItsTextBeforeTheItemGoesToTheBin() async throws {
+        let (rig, calls) = window()
+        let log = FieldLog()
+        registerField(in: rig, log: log)
+        rig.model.perform(.moveToBin)
+        try await reach { calls.closed == 1 }
+        #expect(log.flushedAfterDeletes == [0], "The save came before the Bin's call.")
+        #expect(rig.backend.deleted.map(\.named) == [["a"]])
+    }
+
+    @Test func theWindowSavesItsTextBeforeTheBinWhenTheQuestionIsAnswered() async throws {
+        let (rig, calls) = window()
+        rig.backend.takenWithDelete = [.init(id: "b", type: "core.note")]
+        let log = FieldLog()
+        registerField(in: rig, log: log)
+        rig.model.perform(.moveToBin)
+        try await reach { rig.model.confirmation != nil }
+        #expect(log.flushedAfterDeletes.isEmpty, "Nothing is saved while the question stands.")
+        let question = try #require(rig.model.confirmation)
+        await rig.model.confirm(question)
+        #expect(log.flushedAfterDeletes == [0])
+        #expect(calls.closed == 1)
+    }
+
+    @Test func textThatCannotBeKeptStopsTheBinAndKeepsTheWindowOpen() async throws {
+        let (rig, calls) = window()
+        let log = FieldLog()
+        registerField(in: rig, log: log, outcome: .failed(reason: "The disk is full."))
+        rig.model.perform(.moveToBin)
+        try await reach { rig.model.notice != nil }
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(rig.backend.applied.isEmpty)
+        #expect(calls.closed == 0)
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text.contains("The disk is full.") == true)
+        #expect(!rig.model.isDeleting)
+    }
+
     // MARK: Saying how an action went
 
     @Test(arguments: [ItemAction.restore, .setTier(.feed), .setTier(.library), .archive, .unarchive])
@@ -227,6 +282,30 @@ struct ItemWindowTests {
     /// A browser window of the same Marfa, which shares the window's navigation hub.
     private func browser(of rig: Rig) -> ShellModel {
         ShellModel(services: rig.model.services, backend: rig.backend, defaults: rig.defaults)
+    }
+
+    @Test func theBinNoticeOfAClosedWindowShowsInABrowserWindowWithItsUndo() async throws {
+        let (rig, calls) = window()
+        rig.model.perform(.moveToBin)
+        try await reach { calls.closed == 1 }
+        #expect(rig.model.notice == nil, "The window that closed shows nothing.")
+        let browser = browser(of: rig)
+        browser.takeHandedRequests()
+        #expect(browser.notice?.text == Words.done(.moveToBin, count: 1))
+        #expect(browser.notice?.undo?.action == .restore)
+        #expect(browser.notice?.undo?.ids == ["a"])
+        #expect(rig.hub.noticeRequest == nil)
+    }
+
+    @Test func aBinNoticeNoBrowserWindowTookIsNotShownLater() async throws {
+        let (rig, calls) = window()
+        rig.model.perform(.moveToBin)
+        try await reach { calls.closed == 1 }
+        let browser = browser(of: rig)
+        let later = Date().addingTimeInterval(HandedNotice.lifetime + 1)
+        #expect(rig.hub.takeNoticeRequest(now: later) == nil)
+        browser.takeHandedRequests()
+        #expect(browser.notice == nil)
     }
 
     @Test func aBrowserWindowRunsWhatTheWindowHandedToIt() {

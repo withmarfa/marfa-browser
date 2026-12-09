@@ -38,6 +38,10 @@ public final class NavigationHub {
     /// ``takeCommandRequest()``.
     public private(set) var commandRequest: BrowserCommand?
 
+    /// The latest notice a window of one item asks a browser window to show, until a window takes it with
+    /// ``takeNoticeRequest(now:)``.
+    public private(set) var noticeRequest: HandedNotice?
+
     private struct Stop: Hashable {
         var place: Place
         var itemID: String?
@@ -129,6 +133,22 @@ public final class NavigationHub {
         return commandRequest
     }
 
+    /// Asks a browser window to show `notice`, as a window of one item does when it closes after its item went to the
+    /// Bin.
+    public func askToShow(_ notice: HandedNotice) {
+        noticeRequest = notice
+    }
+
+    /// The pending notice, which is then cleared, or `nil` when it has waited longer than ``HandedNotice/lifetime``
+    /// for a browser window, so one opened later never shows what was done long before.
+    public func takeNoticeRequest(now: Date = Date()) -> HandedNotice? {
+        defer { noticeRequest = nil }
+        guard let notice = noticeRequest, now.timeIntervalSince(notice.madeAt) < HandedNotice.lifetime else {
+            return nil
+        }
+        return notice
+    }
+
     /// Asks a browser window to tell the person of a problem, in words to show.
     public func tell(_ problem: String) {
         problemRequest = problem
@@ -138,6 +158,26 @@ public final class NavigationHub {
     public func takeProblemRequest() -> String? {
         defer { problemRequest = nil }
         return problemRequest
+    }
+}
+
+/// A notice with an Undo that one window asks another to show.
+public struct HandedNotice: Hashable, Sendable {
+    /// How long, in seconds, a notice stays worth showing.
+    public static let lifetime: TimeInterval = 10
+
+    public var text: String
+    public var undoTitle: String
+    public var undoAction: ItemAction
+    public var ids: [String]
+    public var madeAt: Date
+
+    public init(text: String, undoTitle: String, undoAction: ItemAction, ids: [String], madeAt: Date = Date()) {
+        self.text = text
+        self.undoTitle = undoTitle
+        self.undoAction = undoAction
+        self.ids = ids
+        self.madeAt = madeAt
     }
 }
 
