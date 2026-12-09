@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import BrowserShell
@@ -32,6 +33,18 @@ struct CommandTests {
         #expect(BrowserCommand.restore.title == "Restore")
         #expect(BrowserCommand.moveToBin.defaultShortcut == CommandShortcut("\u{7F}"))
         #expect(BrowserCommand.restore.defaultShortcut == CommandShortcut("\u{7F}", [.command, .option]))
+    }
+
+    @Test func theBinCommandsGiveTheMenuSwiftUIsDeleteKeyWithTheirModifiers() throws {
+        // A menu takes `KeyEquivalent.delete` (U+0008) for the Mac's Delete, which a shortcut holds as U+007F.
+        let moveToBin = try #require(BrowserCommand.moveToBin.defaultShortcut)
+        let restore = try #require(BrowserCommand.restore.defaultShortcut)
+        #expect(moveToBin.keyEquivalent == .delete)
+        #expect(moveToBin.eventModifiers == .command)
+        #expect(restore.keyEquivalent == .delete)
+        #expect(restore.eventModifiers == [.command, .option])
+        #expect(CommandShortcut("\u{F728}").keyEquivalent == .deleteForward)
+        #expect(CommandShortcut("e").keyEquivalent == "e")
     }
 
     @Test func moveToBinSaysDeleteInTheBinWhereItDeletesPermanently() {

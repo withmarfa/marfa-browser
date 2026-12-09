@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import Marfa
 import SwiftUI
 import Testing
 
@@ -73,6 +74,52 @@ extension RealWindowTests {
             try await window.settle()
             #expect(rig.model.selection.ids == ["r1"], "Down moves the selection: \(rig.model.selection.ids)")
         }
+
+        /// What the Mac's Delete key sends: U+007F with key code 51, which is neither `KeyEquivalent.delete` (U+0008)
+        /// nor `.deleteForward` (U+F728).
+        @Test(arguments: [NSEvent.ModifierFlags(), .command])
+        func theMacsDeleteKeyMovesTheSelectionToTheBinOnceInTheList(flags: NSEvent.ModifierFlags) async throws {
+            let rig = makeRig()
+            let window = try await openList(rig)
+            defer { window.close() }
+            try await window.settle()
+
+            window.press("\u{7F}", flags, code: 51)
+            try await window.settle { !rig.backend.deleted.isEmpty }
+            #expect(rig.backend.deleted.map(\.named) == [["r0"]])
+        }
+
+        @Test func optionCommandDeleteRestoresInTheBinAndDoesNotDelete() async throws {
+            let rig = Rig(world: [.make("r0", state: .trashed), .make("r1", state: .trashed)], place: .bin)
+            let window = ListWindow(rig)
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            rig.model.click(0, command: false, shift: false)
+            try await window.settle()
+
+            window.press("\u{7F}", [.command, .option], code: 51)
+            try await window.settle { !rig.backend.applied.isEmpty }
+            #expect(rig.backend.applied.map(\.0) == [.restore])
+            #expect(rig.backend.applied.map(\.1) == [["r0"]])
+            #expect(rig.model.confirmation == nil)
+        }
+
+        /// The menu bar reads `shellListHasFocus` from the focused list, so Move to Bin has its shortcut only if the
+        /// list publishes it while it holds the keyboard.
+        @Test func theListPublishesThatItHoldsTheKeyboardForTheMenuBar() async throws {
+            let rig = makeRig()
+            let seen = FocusedListSeen()
+            let window = ListWindow(rig, alongside: AnyView(FocusedListProbe(seen: seen)))
+            defer { window.close() }
+            try await window.settle()
+            rig.model.sync()
+            try await window.settle { rig.model.listing != nil }
+            rig.model.click(0, command: false, shift: false)
+            try await window.settle { seen.value == true }
+            #expect(seen.value == true)
+        }
     }
 }
 
@@ -141,5 +188,19 @@ struct KeyboardReturnTests {
         rig.model.overlayClosed()
 
         #expect(rig.model.listKeyboardReturns == 0)
+    }
+}
+
+@MainActor
+final class FocusedListSeen {
+    var value: Bool?
+}
+
+private struct FocusedListProbe: View {
+    let seen: FocusedListSeen
+    @FocusedValue(\.shellListHasFocus) private var hasFocus
+
+    var body: some View {
+        Color.clear.onChange(of: hasFocus, initial: true) { seen.value = hasFocus }
     }
 }
