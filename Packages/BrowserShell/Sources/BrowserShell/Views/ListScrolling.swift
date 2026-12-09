@@ -5,8 +5,7 @@ import SwiftUI
 /// A lazy list guesses the height of the rows it has not drawn, so one jump to a row far away can land a few rows short.
 /// The rows drawn on the way correct the guess, and a row only just in the scroll view's frame can lie under what covers
 /// its foot, so the jump is made again, to the middle when it had no place to go to, until the scroll view reports the
-/// row. A list that sits at the row's offset but has stopped reporting its rows ignores a jump to where it already is, so
-/// every fourth miss jumps away first, and the next jump back makes it draw the rows again.
+/// row.
 @MainActor
 enum RowScroll {
     /// How many times the scroll view is asked, and how many asks in a row find the row reported, which show the rows
@@ -16,14 +15,16 @@ enum RowScroll {
 
     /// Scrolls to `line`, and again while `reached` is false.
     ///
-    /// It returns early when its task is cancelled.
+    /// A list shown again can sit at the row's offset while it still reports the rows it drew somewhere else, and it
+    /// ignores a jump to where it already is. While `isStuck`, every fourth ask jumps to the top, so the next jump back
+    /// makes it draw its rows. It returns early when its task is cancelled.
     static func scroll(
-        to line: Int, anchor: UnitPoint? = nil, proxy: ScrollViewProxy, until reached: @MainActor () -> Bool
+        to line: Int, anchor: UnitPoint? = nil, proxy: ScrollViewProxy, isStuck: @MainActor () -> Bool = { false },
+        until reached: @MainActor () -> Bool
     ) async {
         proxy.scrollTo(line, anchor: anchor)
         var found = 0
-        var missed = 0
-        for _ in 0..<asks {
+        for ask in 1...asks {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
             if reached() {
@@ -31,9 +32,9 @@ enum RowScroll {
                 if found == steady { return }
             } else {
                 found = 0
-                missed += 1
-                if missed.isMultiple(of: 4) {
-                    proxy.scrollTo(max(line - 40, 0), anchor: .top)
+                // Never on the last ask, which would leave the list at the top.
+                if ask.isMultiple(of: 4), ask < asks, isStuck() {
+                    proxy.scrollTo(0, anchor: .top)
                 } else {
                     proxy.scrollTo(line, anchor: anchor ?? .center)
                 }
@@ -107,7 +108,10 @@ extension View {
             guard !model.placeIsHidden, model.page.holdsPlace else { return }
             if let target = await model.page.spotToReturnTo() {
                 let line = target.index / columns
-                await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
+                await RowScroll.scroll(
+                    to: line, anchor: target.atTop ? .top : nil, proxy: proxy,
+                    isStuck: { model.page.viewport.isFar(from: target.index) }
+                ) {
                     target.atTop
                         ? model.page.viewport.top.map { $0 / columns } == line
                         : model.page.viewport.visible.contains(target.index)
