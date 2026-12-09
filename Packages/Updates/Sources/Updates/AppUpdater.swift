@@ -75,6 +75,9 @@ public final class AppUpdater {
 
     /// Answers which channels the updater may look in each time it checks, so a change to the beta choice applies to
     /// the next check without a restart.
+    ///
+    /// It leaves the relaunch alone: Sparkle's installer quits the app with a quit Apple Event, which the app decides
+    /// as it does a quit from the Dock, and a quit started here as well would be a second one.
     private final class Channels: NSObject, SPUUpdaterDelegate {
         private let defaults: UserDefaults
         weak var owner: AppUpdater?

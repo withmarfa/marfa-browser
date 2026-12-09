@@ -175,7 +175,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   shows again when the quit stops (`UnsavedText.quitStopped()`). The name, tag and change-type sheets and the delete
   progress sheet still refuse a quit: the quit saves a sheet's fields first, and the delete progress sheet leaves its delete under way. SwiftUI shows a window's
   `dismissalConfirmationDialog` at the start of `terminate(_:)`, before the delegate, and its Close quits with no flush,
-  so the app owns the Quit command and the quit Apple Event that the Dock, a logout and a script send
+  so the app owns the Quit command and the quit Apple Event that the Dock, a logout, a script and Sparkle's Install
+  and Relaunch send (Sparkle's installer quits the app from its own process with `NSRunningApplication.terminate()`)
   (`AppRoot.quit(answer:)`; `AppDelegate` takes the event from AppKit as the app finishes launching). `QuitDecision`
   (`BrowserCore`) decides every quit in its order, and `AppDelegate` owns `AppRoot`, so a quit has the text fields
   from launch, whichever window draws first. `AppRoot.quit(answer:)` sets

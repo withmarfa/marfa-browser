@@ -250,6 +250,51 @@ struct QuitDecisionTests {
         #expect(answers == ["first true", "second true"])
     }
 
+    /// Sparkle's Install and Relaunch quits the app with a quit Apple Event from its own process, and its Retry sends
+    /// another one after Don't Quit: each is a quit of its own that asks once.
+    @Test func aQuitAskedAgainAfterDontQuitAsksOnceMoreAndQuits() async {
+        let text = UnsavedText()
+        var wentAhead = 0
+        _ = text.register(
+            "Note", flush: { @MainActor in .failed(reason: "Refused.") }, wentAhead: { wentAhead += 1 })
+        let questions = Steps()
+        let decision = QuitDecision(
+            text: text, flush: { await text.flushAll() }, signOutIsRunning: { false },
+            work: QuitDecision.Work(isUnderWay: { false }, askToStop: { true }, stop: {}),
+            askQuitAnyway: { _ in
+                let quitsAnyway = !questions.all.isEmpty
+                questions.add(quitsAnyway ? "Quit Anyway" : "Don't Quit")
+                return quitsAnyway
+            })
+        var answers: [Bool] = []
+
+        #expect(decision.start { answers.append($0) })
+        #expect(await decision.decide() == false)
+        #expect(answers == [false])
+        #expect(!text.quitting)
+
+        #expect(decision.start { answers.append($0) })
+        #expect(await decision.decide())
+        decision.ended()
+
+        #expect(questions.all == ["Don't Quit", "Quit Anyway"])
+        #expect(answers == [false, true])
+        #expect(wentAhead == 1)
+    }
+
+    @Test func aQuitWithNothingPendingAsksNothingAndQuits() async {
+        let quit = Quit()
+        let decision = quit.decision()
+        var answers: [Bool] = []
+
+        #expect(decision.start { answers.append($0) })
+        #expect(await decision.decide())
+        decision.ended()
+
+        #expect(quit.steps.all == ["flush", "stop work"])
+        #expect(answers == [true])
+    }
+
     @Test func aQuitTheAppDidNotStartQuitsAtOnceWhenNothingIsPending() {
         let quit = Quit()
         let decision = quit.decision()
