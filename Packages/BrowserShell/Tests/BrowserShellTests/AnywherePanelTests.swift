@@ -356,7 +356,7 @@ struct AnywherePanelTests {
         #expect(unsaved.count == 0)
     }
 
-    /// An item opened through a model with no window leaves the fifty most recent in place (#195).
+    /// An item opened from the panel, which has no shell model, leaves the fifty most recent in place (#195).
     @Test func anItemOpenedFromThePanelLeavesTheFiftyAndThePaletteStillListsTwenty() throws {
         let world = (0..<30).map { ItemRow.make("old\($0)") } + [.make("a")]
         let rig = PanelRig(world: world)

@@ -20,7 +20,7 @@ struct OverlayHostTests {
         let palette: PaletteHost
         let quickAdd: QuickAddHost
 
-        init(offersMoveToBin: Bool = false, addText: Bool = false) {
+        init(movesToBin: Bool = false, addText: Bool = false) {
             let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: .home)
             rig.backend.typeList = [TypeEntry(id: "core.note", label: "Note", plural: "Notes")]
             rig.marfa.start()
@@ -33,7 +33,7 @@ struct OverlayHostTests {
             quickAdd = QuickAddHost(marfa: rig.marfa, window: quickWindow)
             var paletteWindow = PaletteHost.Window(
                 open: { id, _ in told.opened.append(id) }, tell: { told.problems.append($0) }, noteKeyboard: note)
-            if offersMoveToBin { paletteWindow.moveToBin = { _ in } }
+            if movesToBin { paletteWindow.moveToBin = { _ in } }
             palette = PaletteHost(marfa: rig.marfa, quickAdd: quickAdd, window: paletteWindow)
         }
     }
@@ -41,7 +41,7 @@ struct OverlayHostTests {
     @Test func theActionsOfAHostWithNoWindowToAskInOfferNoMoveToBin() {
         let item = ItemRow.make("a", title: "Lisbon in May")
         #expect(!Hosts().palette.actions(for: item).joined().contains(.moveToBin))
-        #expect(Hosts(offersMoveToBin: true).palette.actions(for: item).joined().contains(.moveToBin))
+        #expect(Hosts(movesToBin: true).palette.actions(for: item).joined().contains(.moveToBin))
     }
 
     @Test func aHostThatListsTheCommandsItselfSwitchesToThem() {

@@ -49,8 +49,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   reads what it needs of the window through `DeleteFlow.Window` at the moment it needs it (the Bin's listing, the open
   item, saving before the Bin, the notice). A request holds the window's model (`owner`) until its delete ends, and so
   does a confirmed answer, so what the delete saves, says and closes still reaches the window.
-- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow` sends to the Bin. When
-  the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each item it named.
+- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow`
+  sends to the Bin. When the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each
+  item it named.
 - **One delete at a time.** `DeleteFlow.isDeleting` is set while a move to the Bin, a collection delete, a delete for
   good, an empty of the Bin, a view or a collection is read or made, and `isAsking` while its question is up. Every
   request checks both, and every case of `confirm(_:)` guards on `isDeleting` and sets it until the server answers, so a
@@ -81,16 +82,16 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   and with no singleton, and gives it to every browser window, item window and the panel over another app. Each window
   makes its own `ShellModel(marfa:)` on it, keyed on the model (`.id(ObjectIdentifier(marfa))`) so a new model makes the
   window's models again, and the panel makes a `PaletteHost` and a `QuickAddHost` on it. It holds the catalog, the
-  overview (every item) and its counts by type, the favourites and their probes, the held changes, the set-aside changes, and the recent items and types. A window never
-  reads these again itself and starts no loop for them.
+  overview (every item) and its counts by type, the favourites and their probes, the held changes, the set-aside
+  changes, and the recent items and types. A window never reads these again itself and starts no loop for them.
 - **`AppRoot` stops it when the copy closes.** `MarfaModel.stop()` ends every read, which sign-out, Close Marfa and a
   replaced copy reach through `composed`, and a copy the connection closes by itself reaches through `AppRoot`'s watch
   of `Connection.opened`. After it `isFavourite` answers `false` and makes no probe. A window or panel that still holds
   it draws what it last had.
 - **Recent items keep 50 in one store** (`MarfaModel.recent`). The palette shows the first `PaletteHost.recentShown` (20),
   so no path can cut the list: every open records into it, the panel's too.
-- **Setting a favourite is quiet.** The page, the palette and every row menu use `ShellModel.setFavourite(_:of:)`, which
-  says only a failure. A menu fixes its targets before the task starts.
+- **Setting a favourite is quiet.** The page and every row menu use `ShellModel.setFavourite(_:of:)`, and the palette
+  `PaletteHost.setFavourite`, which it calls; each says only a failure. A menu fixes its targets before the task starts.
 
 ## The catalog
 
