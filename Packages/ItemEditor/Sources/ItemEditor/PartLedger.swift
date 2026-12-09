@@ -166,10 +166,10 @@ struct PartLedger: Hashable, Sendable {
 
     /// An update shows the item holds `text`, the part's held text, unchanged at `version`.
     ///
-    /// A save of both parts is based on the older part's version, so the part rises to `version`: on an older one,
-    /// the Marfa takes the other part's own save since for a change made by another writer. Typing since and failed
-    /// text were typed over the held text, which is still the item's at `version`, so they rise too. Queued text waits
-    /// on the version it was sent on, and text held for a copy is not saved to the item, so neither part changes.
+    /// The part rises to `version`, so it can go in one edit with the other part once both are on one version. Typing
+    /// since and failed text were typed over the held text, which is still the item's at `version`, so they rise too.
+    /// Queued text waits on the version it was sent on, and text held for a copy is not saved to the item, so neither
+    /// part changes.
     mutating func confirmed(_ text: String, version: Int64) {
         guard same(text, held), queued == nil, copy == nil, version > self.version else { return }
         self.version = version

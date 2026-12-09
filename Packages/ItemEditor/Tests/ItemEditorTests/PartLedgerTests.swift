@@ -55,7 +55,7 @@ struct PartLedgerTests {
         #expect(!ledger.isUnsaved("C"))
     }
 
-    /// A save of two parts is based on the older part's version, which an answer with no version gives back.
+    /// An answer with no version gives back the version the save was based on, which can be older than the part's.
     @Test func aDirectAnswerIsTakenWhateverItsVersion() throws {
         var ledger = PartLedger(held: "Theirs", version: 2)
         let answer = ledger.accepted("Mine", version: 1, draft: "Mine", directly: true)

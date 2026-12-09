@@ -6,10 +6,8 @@ import Testing
 
 /// A save of one part makes a version that the other part's text is unchanged at.
 ///
-/// A save of both parts is based on the older of their versions, so the other part must rise to the version the
-/// update shows it unchanged at. On the older version, the Marfa takes the person's own earlier save of the first part
-/// for a change made since: under `keep_both_copies` the new text goes to a copy, and text sent at the value the older
-/// version held is an echo the Marfa does not write.
+/// The other part rises to the version the update shows it unchanged at, so a later save of both parts goes as one
+/// edit on that version and lands with no copy.
 @MainActor
 struct EditorPartVersionTests {
     /// An editor of an item whose type keeps both copies of a colliding title or body.
