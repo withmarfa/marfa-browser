@@ -5,6 +5,8 @@ import Testing
 
 @MainActor
 struct VideoPlayerLinkTests {
+    /// Draws the system's video player.
+    ///
     /// `VideoPlayer` is drawn by a subclass of AppKit's `AVPlayerView`, which the runtime finds only when AVKit is
     /// linked. Without it, drawing the player stops the process.
     @Test func theSystemPlayerDrawsInAWindow() {
