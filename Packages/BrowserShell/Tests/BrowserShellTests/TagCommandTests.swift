@@ -85,16 +85,20 @@ struct TagCommandTests {
         #expect(TagSheet.note(count: ShellSheets.mostItemsReadForTags) == nil)
     }
 
-    /// The command's own tag write holds to the same name rule as the picker.
-    @Test func aTagMarfaWouldRefuseIsNotSent() async {
+    /// A refused name is offered as no new tag, and the write refuses it too, for a tag chosen from those in use.
+    @Test func aTagMarfaWouldRefuseIsNotSent() async throws {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
-        rig.model.open("a")
-        #expect(await rig.model.sheets.addTag(" .. ", to: ["a"]).problem == Words.tagProblem(.dotSegment))
-        #expect(
-            await rig.model.sheets.addTag(String(repeating: "a", count: TagName.longest + 1), to: ["a"]).problem != nil)
+        let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a"]))
+        for name in [" .. ", String(repeating: "a", count: TagName.longest + 1)] {
+            picker.query = name
+            #expect(picker.nameProblem != nil)
+            await picker.returnKey()
+        }
+        picker.query = ""
+        picker.update(use: [TagUse(name: "..", count: 1)])
+        await picker.choose(try #require(picker.rows.first))
+        #expect(picker.problem == Words.notAccepted(Words.tagProblem(.dotSegment)))
         #expect(rig.backend.applied.isEmpty)
-        #expect(await rig.model.sheets.addTag("  later ", to: ["a"]).kept == ["a"])
-        #expect(rig.backend.applied.last?.0 == .addTag("later"))
     }
 }
