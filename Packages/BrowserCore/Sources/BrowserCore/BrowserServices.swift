@@ -262,7 +262,7 @@ public struct YourMarfaPlace: Hashable, Sendable {
 
 /// Everything the shell and the packages share, made once by the app for one open Marfa.
 ///
-/// It is the only way a package gets what another package makes. A package never reaches another's types: it asks this.
+/// A package never reaches another package's types: the app connects them, through this and what it passes beside it.
 @MainActor
 public struct BrowserServices {
     public var listings: any ItemListingSource

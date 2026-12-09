@@ -34,17 +34,6 @@ public enum QuickAddFocus: Hashable, Sendable {
     case addAndOpen
 }
 
-/// Quick Add: a small window over the app that makes an item from one line.
-///
-/// The type is a pill in the type's colour at the start, level with the first line however the line wraps. After it,
-/// on one left edge: the line (the title, then each chip, then where a chip is typed), and under it one row for each key
-/// that adds something, with what the key offers, or what matches while a chip is typed. The match rows keep room for
-/// three, so the window changes height once when matching starts and once when it ends. At the foot are where the item
-/// lands, Add Text, and Add with Add and Open, which are always there and dimmed until the item can be added.
-///
-/// It draws its own ground, shadow and corners of 20, solid or Liquid Glass as the `interfaceStyle` environment value
-/// says, and is as wide as it is given, up to ``PartSize/quickAdd``, so it needs no window of the app's: a panel of its
-/// own can hold it. It grows downwards only when it is placed by its top edge.
 /// A type's icon, as Marfa names it, in its family's colour.
 public struct QuickAddIcon: Hashable, Sendable {
     public var name: String?
@@ -151,6 +140,17 @@ public struct QuickAddWords {
     }
 }
 
+/// Quick Add: a small window over the app that makes an item from one line.
+///
+/// The type is a pill in the type's colour at the start, level with the first line however the line wraps. After it,
+/// on one left edge: the line (the title, then each chip, then where a chip is typed), and under it one row for each key
+/// that adds something, with what the key offers, or what matches while a chip is typed. The match rows keep room for
+/// three, so the window changes height once when matching starts and once when it ends. At the foot are where the item
+/// lands, Add Text, and Add with Add and Open, which are always there and dimmed until the item can be added.
+///
+/// It draws its own ground, shadow and corners, solid or Liquid Glass as the `interfaceStyle` environment value
+/// says, and is as wide as it is given, up to ``PartSize/quickAdd``, so it needs no window of the app's: a panel of its
+/// own can hold it. It grows downwards only when it is placed by its top edge.
 public struct QuickAdd<TypeMenu: View, TierMenu: View>: View {
     @Environment(\.interfaceTextSize) private var textSize
     private let typeIcon: QuickAddIcon

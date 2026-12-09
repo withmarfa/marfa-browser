@@ -18,9 +18,9 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | Path | What it holds |
 | --- | --- |
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and the open Marfa's `MarfaModel`, and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
-| `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
+| `Packages/BrowserCore/` | The types and protocols every package shares, such as `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
-| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its live suites (`Live*Tests`) run only against a test Marfa that the environment names (see Live tests), because the package's fake copy cannot send a write or preview a delete, trash or purge. |
+| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its live suites (`Live*Tests`) run only against a test Marfa that the environment names (see Live tests), and prove writes and deletes end to end against a server. |
 | `Packages/BrowserShell/` | The browser window: its bar, the lists, how an item opens, the window before its Marfa opens, and the app's commands. Also the panel (`Anywhere/`) that shows the palette and Quick Add over another app, on the open Marfa's model, with a palette and Quick Add of its own. |
 | `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
@@ -106,8 +106,7 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
 - A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
   `SaveSettlement`. Queued text counts as kept, and its answer is kept until the editor has it or closes. An answer
   that comes after the editor of the item closed reaches no editor: a refusal then is left in the working copy's
-  queue, and the app does not yet show it
-  (withmarfa/marfa-browser#14).
+  queue, and the status popover lists it.
 - The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
   not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is moved to the Bin or
   deleted while open.
@@ -116,17 +115,17 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   nothing, keeps what is typed in a file and says it saves on restore; then it does, and the file and notice go. A
   purge takes the editor away, and the report names the file.
 - Every text written to a file is a new file of its own. A newer draft of the same field from the same editor replaces
-  that editor's earlier file for the field, and that file is removed once the field's text is saved. A rescue file is
-  removed only while it holds, byte for byte, what the app wrote: one the person changed, or one the app cannot read,
-  stays where it is, and once its text is saved a notice that named it still does. Otherwise a notice names the file
-  that holds its text now, never one that was removed.
+  that editor's earlier file for the field, and that file is removed once the field's text is saved, if it still holds,
+  byte for byte, what the app wrote. One the person changed, or one the app cannot read, stays where it is, and once its
+  text is saved a notice that named it still does. Otherwise a notice names the file that holds its text now, never one
+  that was removed.
 - **Text not kept has one rule.** `EditorSession.unkeptText` is the one list of text the Marfa does not hold: each
   piece has its field, its text, why it is not kept (`reason`, which never says where the text is) and the file that
   holds it byte for byte as it is now, if one does. The close dialog, every flush and the report after a close read
-  this list. A piece is acknowledged only when the person answers something that named it and its file: Close in the
-  dialog (only the pieces that dialog showed, `CloseQuestion`), Quit Anyway (`UnsavedText.wentAhead()`, which reaches
-  `EditorSession.quitConfirmed()`, for the pieces the quit's flush named), OK or Show in Finder on a report, or Dismiss
-  on the notice that names it. A notice that only shows acknowledges nothing. Text that changes, or goes to a new file,
+  this list. A piece is acknowledged only when the person answers something that named it and its file: Quit Anyway
+  (`UnsavedText.wentAhead()`, which reaches `EditorSession.quitConfirmed()`, for the pieces the quit's flush named), OK
+  or Show in Finder on a report, or Dismiss on the notice that names it. A notice that only shows acknowledges nothing,
+  and neither does Close in the close dialog, which names no file. Text that changes, or goes to a new file,
   after it was acknowledged needs a new answer, and text in no file is never acknowledged. `hasTextNotKept` is true
   while some piece is not acknowledged. While the editor shows, a flush the person sees fails for every piece not
   acknowledged, naming the item, the field, the reason and the file, so after Don't Quit the next quit asks again. A
@@ -205,11 +204,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   (`QuitDecision.Work`, over `LocalPrograms`); once the quit goes ahead it stops the install and replies only after the
   install's programs have ended.
 - A window whose editor holds text not acknowledged asks before it closes, with SwiftUI's `dismissalConfirmationDialog`
-  (`EditorSession.closeQuestion`). The view takes the question once for each render and gives the same question to the
-  message and to Close, so Close acknowledges only what the message named. The message names only files that hold the
-  text byte for byte as it is now; text in no such file is said to go to a file when the window closes, and the report
-  then names it. Anything that changed or went to a new file while the dialog was up is reported after the close.
-  Cancel keeps the window open. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the
+  (`EditorPane`). Its message (`EditorSession.closeMessage`) names no file, since SwiftUI does not redraw a dialog's
+  message while it shows, and a file can be written meanwhile. So Close acknowledges nothing: the window closes, and
+  the report after it names each file. Cancel keeps the window open. `shouldPresent` is a plain `Bool` from the view's last render, not read again at the
   close. That is safe: when it is stale, such as text refused after that render, the close goes ahead and the report
   after the close tells the person. On macOS the dialog also shows when code dismisses the window, not only when the
   person closes it. It asks nothing while `UnsavedText.quitting` is set, since the quit's alert asks instead.
@@ -346,7 +343,7 @@ Writing section of Apple's Human Interface Guidelines.
 `BrowserDesign` holds the design system, and a screen takes these from it:
 
 - **Tokens:** `DesignColor` (color sets with light and dark values, and `PageWordColor` for the words of a part drawn
-  in a web page), `TextStyle` (ten styles; `caption`, 10 points, is only for a card's excerpt), `Spacing`, `RowHeight`,
+  in a web page), `TextStyle` (eleven styles; `caption`, 10 points, is only for a card's excerpt), `Spacing`, `RowHeight`,
   `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion` (the one
   duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day). Write no color and no number on a screen that a token covers. The accent is
   the system's tint, and `appAccent(_:)` sets the app's own.
@@ -428,9 +425,9 @@ its Marfa still lists is kept in the app's settings, one for each Marfa, and sho
 forgets it. After an install that did not finish, the Marfa is asked to forget its host only when a read of the host on
 this Mac says it is not linked here: when the read fails, nothing is forgotten and Try Again reads again. A quit waits
 at most `forgetLimitAtQuit` (5 seconds) for that step, and the host stays on record. A Debug build
-installs and removes only in the test root and test home `local-install.sh` names (`MARFA_INSTALL_TEST_HOME` for the
-host, which always installs with `--no-service`), but the host's `uninstall` and `status` in plugins v0.0.29 and earlier
-act on the launchd job `so.marfa.connector-host` whatever home they run with, so a Debug build refuses to remove a host
+installs and removes only in the test root (`MARFA_INSTALL_TEST_ROOT`) and, for the host, the test home
+(`MARFA_INSTALL_TEST_HOME`), where it always installs with `--no-service`. But the host's `uninstall` and `status` in
+plugins v0.0.29 and earlier act on the launchd job `so.marfa.connector-host` whatever home they run with, so a Debug build refuses to remove a host
 while that job is loaded. To draw every state without a window, set `THIS_MAC_RENDER_DIR` and run the
 `ThisMacRenderTests` of `Packages/Setup`; set `APP_SETTINGS_RENDER_DIR` and run the `SettingsRenderTests` of
 `Packages/AppSettings` to draw the settings window's panes.
@@ -499,8 +496,9 @@ one derived data folder, and the packages' tests run from that build. It builds 
 It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Package.resolved`) and never derived data.
 `Scripts/check-build-warnings.sh` then reads the build's log and fails on a `warning:` in `App/` or `Packages/`, because the
 compiler prints a few diagnostics as plain warnings even under `.treatAllWarnings(as: .error)`; warnings in marfa-swift and
-Sparkle do not count. The roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full CI` otherwise; `Full CI` and
-`Pull request description` are the required checks. Pin every action by commit SHA with its tag in a comment.
+Sparkle do not count. The roll-up is `Draft CI` on a draft and `Full CI` otherwise; `Full CI` and
+`Pull request description` are the required checks. A run Dependabot starts is held: every job is skipped, so `Full CI`
+stays expected. Pin every action by commit SHA with its tag in a comment.
 `Lint Swift` runs in a `swift` container named by digest in `ci.yml`: move it when the Swift release Xcode ships moves.
 
 ## Releasing

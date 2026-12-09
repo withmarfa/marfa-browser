@@ -387,8 +387,7 @@ public enum Radius {
     /// The corner of a macOS 27 window with a toolbar.
     ///
     /// Apple publishes no value: the macOS 27.2 SDK (`NSView.cornerConfiguration`) and WWDC26 session 289, "Modernize
-    /// your AppKit app", give none. This is measured from Marfa Browser's windows on Atlas (about 14 to 18 points), and
-    /// is to be confirmed there.
+    /// your AppKit app", give none. This is measured from Marfa Browser's windows on macOS 27 (about 14 to 18 points).
     public static let windowCorner: CGFloat = 16
     /// A sheet's corner: the window's less the sheet's inset, and never under `surface`.
     ///

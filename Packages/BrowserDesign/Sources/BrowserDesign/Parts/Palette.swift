@@ -13,7 +13,7 @@ public enum PaletteFinding: Sendable, Hashable {
 /// and the Actions panel (``ActionsPanel``) rises from its trailing button.
 ///
 /// It draws its own ground, shadow and corners, so it needs no window of the app behind it: on a floating surface with
-/// the command shadow and corners of 20, solid in Classic and Liquid Glass in Glass. It is as wide as it is given, up
+/// the command shadow and ``Radius/command`` corners, solid in Classic and Liquid Glass in Glass. It is as wide as it is given, up
 /// to ``PartSize/palette``; whoever shows it gives it the window's width less ``PartSize/paletteMargin`` at each side.
 /// Its height follows what its list holds, up to `listHeight`, and changes at once: nothing in it is animated.
 public struct Palette<Field: View, Content: View, Foot: View, Panel: View>: View {

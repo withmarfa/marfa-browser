@@ -540,8 +540,9 @@ public final class Connection {
             try? stores.remember(.init(id: remembered.id, name: description.name), at: address)
             state = .open(Instance(id: instance.id, name: description.name, address: address), driver)
         }
-        // The core refuses a drain to another instance, so a queue is never sent to a different Marfa. The driver
-        // sends only after a write made through it, so this starts a queue left by an earlier run sooner.
+        // The core refuses a drain to another instance, so a queue is never sent to a different Marfa. The driver also
+        // sends after a write, when the app resigns, when the Mac wakes and when the network returns; this sends a
+        // queue an earlier run left without waiting for one of those.
         await driver.sendNow()
     }
 }
