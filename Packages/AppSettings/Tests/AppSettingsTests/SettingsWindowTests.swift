@@ -12,21 +12,37 @@ import Testing
 struct SettingsWindowRig {
     let scratch = ScratchDefaults()
     let preferences: AppPreferences
+    let account: AccountModel
     let window: NSWindow
 
-    /// - Parameter pane: The pane the window opens on.
-    init(pane: SettingsPane, colorScheme: ColorScheme = .light) {
+    /// - Parameters:
+    ///   - pane: The pane the window opens on.
+    ///   - textSize: The interface text size in points.
+    ///   - showsUpdatesAndExports: Whether the window has an updater, and the open Marfa has a schedule and a last export.
+    init(
+        pane: SettingsPane, colorScheme: ColorScheme = .light, textSize: Int = 13, showsUpdatesAndExports: Bool = false
+    ) {
         preferences = AppPreferences(defaults: scratch.defaults)
         preferences.settingsPane = pane.rawValue
+        preferences.interfaceTextSize = textSize
+        if showsUpdatesAndExports {
+            scratch.defaults.set(ExportInterval.daily.rawValue, forKey: AccountModel.Key.interval)
+            scratch.defaults.set(
+                AccountModel.bookmark(for: FileManager.default.temporaryDirectory), forKey: AccountModel.Key.folder)
+            scratch.defaults.set(
+                Date(timeIntervalSince1970: 1_800_000_000), forKey: AccountModel.Key.lastExport(of: "a"))
+        }
         let shortcuts = ShortcutStore(
             catalog: CommandCatalog(BrowserCommand.foundation), defaults: scratch.defaults,
             registrar: FakeRegistrar())
+        account = AccountModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
         let view = AppSettingsView(
             preferences: preferences, shortcuts: shortcuts,
             icon: AppIconStore(defaults: scratch.defaults, surface: FakeDock()), links: OpenLinksModel(),
-            updates: nil, account: AccountModel(control: FakeAccount(), defaults: scratch.defaults),
+            updates: showsUpdatesAndExports ? FakeUpdates() : nil, account: account,
             recentlyOpened: RecentlyOpenedModel(instanceID: { nil }, defaults: scratch.defaults)
         )
+        .appearance(of: preferences)
         .environment(\.colorScheme, colorScheme)
         let controller = NSHostingController(rootView: view)
         window = NSWindow(
@@ -54,6 +70,15 @@ struct SettingsWindowRig {
         }
         return window.contentView.flatMap(find)
     }
+}
+
+@MainActor
+private final class FakeUpdates: UpdateControl {
+    var canCheckForUpdates = true
+    var availableVersion: String?
+    var updatesAutomatically = true
+    var betaVersions = false
+    func checkForUpdates() {}
 }
 
 @MainActor
@@ -96,7 +121,9 @@ struct SettingsWindowTests {
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["APP_SETTINGS_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for pane in SettingsPane.allCases {
-            let rig = SettingsWindowRig(pane: pane, colorScheme: colorScheme)
+            let size = ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap(Int.init) ?? 13
+            let rig = SettingsWindowRig(
+                pane: pane, colorScheme: colorScheme, textSize: size, showsUpdatesAndExports: true)
             defer { rig.remove() }
             let view = try #require(rig.window.contentView)
             // The account's sizes and the app's own links are read as the pane appears.
@@ -107,5 +134,31 @@ struct SettingsWindowTests {
             let name = "Settings-\(pane.rawValue)-\(colorScheme == .dark ? "dark" : "light").png"
             try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
         }
+        try drawWholeAccountPane(colorScheme: colorScheme, folder: folder)
+    }
+
+    /// The window is one height, so the Account pane's last rows are drawn from the pane itself, as tall as it is.
+    private func drawWholeAccountPane(colorScheme: ColorScheme, folder: URL) throws {
+        let size = ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap(Int.init) ?? 13
+        let rig = SettingsWindowRig(
+            pane: .account, colorScheme: colorScheme, textSize: size, showsUpdatesAndExports: true)
+        defer { rig.remove() }
+        let pane = AccountPane(model: rig.account, preferences: rig.preferences)
+            .appearance(of: rig.preferences)
+            .environment(\.colorScheme, colorScheme)
+            .frame(width: Metrics.windowWidth - Metrics.sidebar, height: 1100)
+        let host = NSHostingView(rootView: pane)
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: Metrics.windowWidth - Metrics.sidebar, height: 1100),
+            styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        window.contentView = host
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let name = "Settings-account-whole-\(colorScheme == .dark ? "dark" : "light").png"
+        try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
     }
 }

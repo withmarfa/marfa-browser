@@ -34,12 +34,35 @@ public final class AppUpdater {
     }
     /// When the updater last asked the feed, if it has.
     public var lastCheckDate: Date? { controller.updater.lastUpdateCheckDate }
-    /// Whether the updater looks by itself, once a day.
-    public var checksAutomatically: Bool {
-        didSet { controller.updater.automaticallyChecksForUpdates = checksAutomatically }
+    /// Whether the updater looks for new versions by itself and downloads them to install when the app quits.
+    ///
+    /// It reads and writes Sparkle's own properties, which Sparkle keeps and tells of when its own alert changes them.
+    /// Turning it on also sets `automaticallyDownloadsUpdates`, but only where the updater allows automatic updates.
+    public var updatesAutomatically: Bool {
+        get {
+            _ = changes
+            return properties.automaticallyChecksForUpdates
+                && (properties.automaticallyDownloadsUpdates || !properties.allowsAutomaticUpdates)
+        }
+        set {
+            // Sparkle ignores the download setting while automatic updates are not allowed, which follows the checks,
+            // so checks go on before downloads and off after them.
+            if newValue {
+                properties.automaticallyChecksForUpdates = true
+                if properties.allowsAutomaticUpdates { properties.automaticallyDownloadsUpdates = true }
+            } else {
+                properties.automaticallyDownloadsUpdates = false
+                properties.automaticallyChecksForUpdates = false
+            }
+            changes += 1
+        }
     }
 
+    /// Counts what Sparkle changed under the settings, so a view that read `updatesAutomatically` draws again.
+    private var changes = 0
     private let controller: SPUStandardUpdaterController
+    private let properties: any UpdaterProperties
+    private var propertyObservation: Any?
     private let defaults: UserDefaults
     private let channels: Channels
     private var observation: NSKeyValueObservation?
@@ -52,16 +75,22 @@ public final class AppUpdater {
     }
 
     /// Starts the updater unless a test asks it not to.
-    public init(defaults: UserDefaults, startingUpdater: Bool = true) {
+    public convenience init(defaults: UserDefaults, startingUpdater: Bool = true) {
+        self.init(defaults: defaults, startingUpdater: startingUpdater, properties: nil)
+    }
+
+    /// A test passes its own properties in place of the updater's.
+    init(defaults: UserDefaults, startingUpdater: Bool, properties: (any UpdaterProperties)?) {
         let channels = Channels(defaults: defaults)
         let controller = SPUStandardUpdaterController(
             startingUpdater: startingUpdater, updaterDelegate: channels, userDriverDelegate: nil)
         self.channels = channels
         self.controller = controller
         self.defaults = defaults
+        self.properties = properties ?? controller.updater
         betaVersions = defaults.bool(forKey: UpdateSettings.betaKey)
-        checksAutomatically = controller.updater.automaticallyChecksForUpdates
         channels.owner = self
+        propertyObservation = self.properties.observeChanges { [weak self] in self?.changes += 1 }
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) {
             [weak self] updater, _ in
             MainActor.assumeIsolated { self?.canCheckForUpdates = updater.canCheckForUpdates }

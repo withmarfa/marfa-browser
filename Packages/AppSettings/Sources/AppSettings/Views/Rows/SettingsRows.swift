@@ -132,14 +132,21 @@ extension View {
 struct SettingsRow<Control: View>: View {
     let title: String
     var note: String?
+    /// A second quiet line under the note.
+    var secondNote: String?
     var isError = false
     var cutsNoteInMiddle = false
     @ViewBuilder let control: () -> Control
 
     var body: some View {
         SurfaceRow(Text(title)) {
-            if let note {
-                RowDetail(Text(note), tone: isError ? .needsYou : .quiet, cutsInMiddle: cutsNoteInMiddle)
+            VStack(alignment: .leading, spacing: 0) {
+                if let note {
+                    RowDetail(Text(note), tone: isError ? .needsYou : .quiet, cutsInMiddle: cutsNoteInMiddle)
+                }
+                if let secondNote {
+                    RowDetail(Text(secondNote))
+                }
             }
         } trailing: {
             control()

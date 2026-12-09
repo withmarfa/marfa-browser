@@ -8,8 +8,8 @@ public protocol UpdateControl: AnyObject {
     var canCheckForUpdates: Bool { get }
     /// The version the last check found, if it found one.
     var availableVersion: String? { get }
-    /// Whether the updater looks by itself.
-    var checksAutomatically: Bool { get set }
+    /// Whether the updater looks for new versions by itself and downloads them to install when the app quits.
+    var updatesAutomatically: Bool { get set }
     /// Whether the person is offered beta versions as well as releases.
     var betaVersions: Bool { get set }
     /// Asks the feed now and shows the answer.

@@ -86,6 +86,11 @@ enum Words {
     static var checkForUpdates: String { String(localized: "Check for Updates", bundle: .module) }
     static var update: String { String(localized: "Update", bundle: .module) }
     static var updateAutomatically: String { String(localized: "Update automatically", bundle: .module) }
+    static var updateAutomaticallyNote: String {
+        String(
+            localized: "Marfa Browser looks for new versions each day, downloads them and installs them when you quit.",
+            bundle: .module)
+    }
     static var betaVersions: String { String(localized: "Beta Versions", bundle: .module) }
     static var betaVersionsNote: String {
         String(localized: "Offers test versions before they are released. They may have more faults.", bundle: .module)
@@ -294,6 +299,9 @@ enum Words {
     }
     static func othersSendWhenReachable(_ host: String) -> String {
         String(localized: "The others send when \(host) can be reached.", bundle: .module)
+    }
+    static func lastExported(_ when: String) -> String {
+        String(localized: "Last exported \(when).", bundle: .module)
     }
     static func exportedTo(_ name: String) -> String {
         String(localized: "Exported to \(name).", bundle: .module)

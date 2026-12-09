@@ -67,7 +67,7 @@ final class AppRoot {
         control: MarfaAccount(
             connection: { [weak self] in self?.connection }, sync: { [weak self] in self?.shell?.sync },
             signOut: { [weak self] in await self?.signOut() }, unsavedText: unsavedText),
-        defaults: defaults)
+        instanceID: { [weak self] in self?.connection?.opened?.instance.id }, defaults: defaults)
     /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
     let programs: LocalPrograms
     /// Decides every quit: the Quit command's, a quit Apple Event's (an update's relaunch is one) and any other
