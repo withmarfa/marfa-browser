@@ -240,6 +240,8 @@ final class PagedListing: ItemListing {
         failure: (any Error)?
     ) {
         guard number == generation else { return }
+        // A page read started before the swap reads from the old list's cursor, so it must not append.
+        generation += 1
         paging = nil
         isLoading = false
         if let failure {

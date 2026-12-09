@@ -16,6 +16,13 @@ private final class HeldReads: Sendable {
     }
 
     private let state = Mutex(State())
+    /// Holds each read of the first page from this one on (counting from 1) until the test opens it.
+    private let holdFirstPageFrom: Int?
+    let firstPageGate = Gate()
+
+    init(holdFirstPageFrom: Int? = nil) {
+        self.holdFirstPageFrom = holdFirstPageFrom
+    }
 
     static let first = (0..<30).map { Fixtures.item("a\($0)", title: "a\($0)") }
     static let second = (0..<10).map { Fixtures.item("b\($0)", title: "b\($0)") }
@@ -31,7 +38,11 @@ private final class HeldReads: Sendable {
 
     @Sendable func read(_ query: ItemQuery, _ cursor: String?) async throws -> ItemPage {
         guard cursor != nil else {
-            state.withLock { $0.firstPageReads += 1 }
+            let number = state.withLock { state -> Int in
+                state.firstPageReads += 1
+                return state.firstPageReads
+            }
+            if let holdFirstPageFrom, number >= holdFirstPageFrom { await firstPageGate.wait() }
             return ItemPage(items: Self.first, next: "second")
         }
         let gate = Gate()
@@ -79,6 +90,42 @@ struct PagedListingTests {
 
         let ids = (0..<listing.count).compactMap { listing.id(at: $0) }
         #expect(Set(ids).count == ids.count, "No item appears twice.")
+        #expect(ids == (HeldReads.first + HeldReads.second).map(\.id))
+    }
+
+    @Test func aPageReadStartedBeforeARereadLandsIsNotAppendedToTheNewList() async throws {
+        let fake = Fixtures.fake(HeldReads.first)
+        let reads = HeldReads(holdFirstPageFrom: 3)
+        let listing = PagedListing(
+            copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
+            following: .items, reader: reads.read)
+        #expect(await eventually { reads.firstPageReads == 2 && !listing.isLoading })
+        #expect(listing.count == 30)
+
+        // A change reads the list again from the start, and that read waits on the network.
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+        #expect(await eventually { reads.firstPageReads == 3 })
+
+        // Meanwhile the rows near the end of the old list are read, which reads its second page.
+        listing.prefetch(0..<30)
+        #expect(await eventually { reads.secondPageReads == 1 })
+
+        // The new list lands, and its own second page is read.
+        reads.firstPageGate.open()
+        #expect(await eventually { !listing.isLoading })
+        await Task.yield()
+        listing.prefetch(0..<30)
+        #expect(await eventually { reads.secondPageReads == 2 })
+
+        // The new list's read answers first, then the old one.
+        reads.release(read: 1)
+        #expect(await eventually { reads.secondPageReturned == 1 && listing.count == 40 })
+        reads.release(read: 0)
+        #expect(await eventually { reads.secondPageReturned == 2 })
+        await Task.yield()
+        await Task.yield()
+
+        let ids = (0..<listing.count).compactMap { listing.id(at: $0) }
         #expect(ids == (HeldReads.first + HeldReads.second).map(\.id))
     }
 }

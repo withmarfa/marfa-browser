@@ -107,6 +107,8 @@ final class RowDetails {
     @ObservationIgnored private(set) var itemsRead = 0
 
     @ObservationIgnored private var follow: Task<Void, Never>?
+    // A failing read of the names is made again only when the copy becomes reachable, not on every update.
+    @ObservationIgnored private var wasReachable = false
 
     init(copy: WorkingCopy, sources: SourceNames) {
         self.copy = copy
@@ -125,7 +127,9 @@ final class RowDetails {
     }
 
     private func heard(_ update: CopyUpdate) {
-        if MarfaAccount.reach(update.connection) == .reachable { sources.reload() }
+        let reachable = MarfaAccount.reach(update.connection) == .reachable
+        if reachable && !wasReachable { sources.reload() }
+        wasReachable = reachable
         switch update.reread {
         case .everything:
             Task { await self.checkCatalog() }
