@@ -154,6 +154,7 @@ public final class ShellModel {
                 guard let model = reference.model else { return }
                 model.open(id, as: model.newItemOpening)
             },
+            open: { reference.model?.open($0) },
             tell: { reference.model?.showNotice($0) },
             tellProblem: { reference.model?.showProblem($0) })
     }

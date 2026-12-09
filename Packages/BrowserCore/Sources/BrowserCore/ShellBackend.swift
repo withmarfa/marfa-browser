@@ -15,14 +15,16 @@ public struct TypeEntry: Hashable, Sendable, Identifiable {
     public var icon: String?
     /// Whether items of this type hold a file, so Quick Look, drag out and Share apply.
     public var isFile: Bool
-    /// Whether the person may make an item of this type.
+    /// Whether Marfa offers the type for people to make items of.
     public var creatable: Bool
+    /// The labels of the fields the type requires that this app has no control for, such as a file or a list.
+    public var unsettable: [String]
     /// The fields the panel lists for an item of the type, with those it inherits, in the catalog's order.
     public var properties: [TypeProperty]
 
     public init(
         id: String, label: String, plural: String, parent: String? = nil, icon: String? = nil, isFile: Bool = false,
-        creatable: Bool = true, properties: [TypeProperty] = []
+        creatable: Bool = true, unsettable: [String] = [], properties: [TypeProperty] = []
     ) {
         self.properties = properties
         self.id = id
@@ -32,7 +34,12 @@ public struct TypeEntry: Hashable, Sendable, Identifiable {
         self.icon = icon
         self.isFile = isFile
         self.creatable = creatable
+        self.unsettable = unsettable
     }
+
+    /// Whether an item of the type can be made in this app: Marfa offers the type, and the app has a control for every
+    /// field it requires.
+    public var makeable: Bool { creatable && unsettable.isEmpty }
 }
 
 /// A saved view or a collection, by name.

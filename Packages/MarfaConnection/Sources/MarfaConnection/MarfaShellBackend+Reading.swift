@@ -12,6 +12,8 @@ protocol CopyReads {
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage
     func thumbnail(of id: String) async throws -> Thumbnail?
     func originalItem(id: String) async throws -> Item?
+    /// The first item `filters` select, which names a limit of one.
+    func firstItem(_ filters: ListFilters) async throws -> Item?
 }
 
 /// The reads of a working copy.
@@ -28,6 +30,10 @@ struct CopyReadCalls: CopyReads {
 
     func originalItem(id: String) async throws -> Item? {
         try await copy.items.get([id], includingBin: true).rows.first
+    }
+
+    func firstItem(_ filters: ListFilters) async throws -> Item? {
+        try await copy.items.list(filters).rows.first
     }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {

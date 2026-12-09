@@ -46,14 +46,15 @@ private struct OrganisingRig {
     let keeper: RecordingKeeper
     let backend: MarfaShellBackend
 
-    init(items: [Item] = [], edges: [Edge] = []) throws {
+    init(items: [Item] = [], edges: [Edge] = [], reads: ScriptedReads? = nil) throws {
         fake = WorkingCopy.fake(
             items: items, edges: edges,
             itemTypes: [ShellFixtures.note, Types.collection, Types.bookmark, Types.plant, Types.tree, Types.contact])
         keeper = RecordingKeeper(copy: fake.copy)
         let data = MarfaData(copy: fake.copy, keeper: keeper)
         backend = MarfaShellBackend(
-            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), data: data)
+            instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")), data: data,
+            server: nil, reads: reads)
     }
 }
 
@@ -219,23 +220,62 @@ struct CollectionWriteTests {
 
 @MainActor
 struct WebAddressWriteTests {
-    @Test func aWebAddressIsSavedAsABookmarkWithItsAddress() async throws {
+    @Test func aWebAddressIsSavedAsABookmarkWithItsAddressAndItsName() async throws {
         let rig = try OrganisingRig()
         let address = try #require(URL(string: "https://www.timeout.com/lisbon"))
         let id = ItemID.make()
-        try await rig.backend.addWebAddress(address, id: id)
+        try await rig.backend.addWebAddress(address, titled: "Lisbon guide", id: id)
         let item = try #require(try await rig.fake.copy.items.get(id))
         #expect(item.type == "core.bookmark")
         #expect(item.properties["url"]?.string == "https://www.timeout.com/lisbon")
+        #expect(item.properties["title"]?.string == "Lisbon guide")
         #expect(rig.keeper.writes == 1)
+    }
+
+    @Test func aBookmarkIsAskedOfTheCopyByEverySpellingOfItsAddressForOneRow() async throws {
+        let reads = ScriptedReads()
+        let rig = try OrganisingRig(reads: reads)
+        #expect(try await rig.backend.bookmark(holding: try #require(WebAddress(typed: "example.com/a"))) == nil)
+        reads.firstItems = [bookmark("b1", url: "http://example.com/a/", title: "Example")]
+        let found = try await rig.backend.bookmark(holding: try #require(WebAddress(typed: "example.com/a")))
+        #expect(found == NamedItem(id: "b1", title: "Example"))
+
+        let asked = try #require(reads.listed.last)
+        #expect(asked.types == ["core.bookmark"])
+        #expect(asked.states == [.active, .archived])
+        #expect(asked.limit == 1)
+        let filter = try FilterExpression(decoding: try #require(asked.filter))
+        guard case .condition(let condition)? = filter.conditions.first, case .list(let values)? = condition.value
+        else {
+            Issue.record("The filter is \(filter)")
+            return
+        }
+        #expect(condition.field == .property("url"))
+        #expect(condition.operator == .in)
+        let spellings = [
+            "https://example.com/a", "https://example.com/a/", "http://example.com/a", "http://example.com/a/",
+        ]
+        #expect(Set(values) == Set(spellings.map(FilterValue.text)))
+    }
+
+    @Test func aBookmarkWithNoTitleIsNamedByItsHost() async throws {
+        let reads = ScriptedReads()
+        reads.firstItems = [bookmark("b1", url: "https://www.example.com", title: nil)]
+        let rig = try OrganisingRig(reads: reads)
+        let found = try await rig.backend.bookmark(holding: try #require(WebAddress(typed: "www.example.com/")))
+        #expect(found?.title == "example.com")
+    }
+
+    private func bookmark(_ id: String, url: String, title: String?) -> Item {
+        ShellFixtures.item(id, title: title, type: "core.bookmark", extra: ["url": .string(url)])
     }
 
     @Test func aWebAddressSentTwiceWithOneIDIsSavedOnce() async throws {
         let rig = try OrganisingRig()
         let address = try #require(URL(string: "https://www.timeout.com/lisbon"))
         let id = ItemID.make()
-        try await rig.backend.addWebAddress(address, id: id)
-        try await rig.backend.addWebAddress(address, id: id)
+        try await rig.backend.addWebAddress(address, titled: "Lisbon", id: id)
+        try await rig.backend.addWebAddress(address, titled: "Lisbon", id: id)
         let bookmarks = try await rig.fake.copy.items.list(ListFilters(types: ["core.bookmark"]))
         #expect(bookmarks.rows.map(\.id) == [id])
     }
@@ -244,7 +284,7 @@ struct WebAddressWriteTests {
         let rig = try OrganisingRig()
         let address = try #require(URL(string: "mailto:a@b.example"))
         let error = await #expect(throws: (any Error).self) {
-            try await rig.backend.addWebAddress(address, id: ItemID.make())
+            try await rig.backend.addWebAddress(address, titled: "b.example", id: ItemID.make())
         }
         #expect(error?.localizedDescription == Words.organiseAddressInvalid.string)
         #expect(rig.keeper.writes == 0)

@@ -25,6 +25,8 @@ final class ShellSheets {
         var go: @MainActor (_ place: Place) -> Void = { _ in }
         /// Opens an item the person just added, as a new item opens.
         var openAdded: @MainActor (_ id: String) -> Void = { _ in }
+        /// Opens an item the window already shows elsewhere, as items open.
+        var open: @MainActor (_ id: String) -> Void = { _ in }
         /// Says something to the person.
         var tell: @MainActor (String) -> Void = { _ in }
         /// Says something went wrong.
@@ -142,11 +144,28 @@ final class ShellSheets {
 
     // MARK: The small sheets
 
+    /// How long Add Web Address waits for the page's title before it names the bookmark by its host.
+    var titlePatience: Duration = .seconds(2)
+
     /// The model of a small sheet, with what saving it does.
     func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
-        NameSheetModel(kind, unsaved: services.unsavedText, save: nameSheetSave(for: kind)) { [weak self] in
+        NameSheetModel(
+            kind, unsaved: services.unsavedText, held: kind == .addWebAddress ? heldBookmarks : nil,
+            save: nameSheetSave(for: kind)
+        ) { [weak self] in
             self?.nameSheet = nil
         }
+    }
+
+    /// Finds a bookmark that holds a typed address, in the copy; a copy that cannot say finds none.
+    private var heldBookmarks: HeldBookmarks {
+        let backend = backend
+        return HeldBookmarks(
+            find: { text in
+                guard let address = WebAddress(typed: text) else { return nil }
+                return try? await backend.bookmark(holding: address)
+            },
+            open: { [weak self] id in self?.window.open(id) })
     }
 
     /// What saving a small sheet does: it writes the cleaned text under the idempotency key through the backend, and
@@ -194,12 +213,34 @@ final class ShellSheets {
                 await Self.attempt { try await backend.renameCollection(id, to: title, at: version) }
             }
         case .addWebAddress:
+            // A quit does not wait on the web: the bookmark is named by its host then.
+            let unsaved = services.unsavedText
+            let patience = titlePatience
             return { [weak self] text, id in
-                guard let address = URL(string: text) else { return Words.notAWebAddress }
+                guard let address = WebAddress(typed: text) else { return Words.notAWebAddress }
+                let title =
+                    unsaved.quitting
+                    ? nil : await Self.first(within: patience) { await backend.pageTitle(of: address.url) }
                 return await Self.attempt {
-                    try await backend.addWebAddress(address, id: id)
+                    try await backend.addWebAddress(address.url, titled: title ?? address.name, id: id)
                     self?.window.openAdded(id)
                 }
+            }
+        }
+    }
+
+    /// What `read` answers within `limit`, or `nil` once the limit has passed, whether or not `read` has finished.
+    private static func first(
+        within limit: Duration, _ read: @escaping @MainActor () async -> String?
+    ) async -> String? {
+        let answer = FirstAnswer()
+        return await withCheckedContinuation { continuation in
+            answer.continuation = continuation
+            let reading = Task { answer.give(await read()) }
+            Task {
+                try? await Task.sleep(for: limit)
+                answer.give(nil)
+                reading.cancel()
             }
         }
     }
@@ -244,5 +285,16 @@ final class ShellSheets {
                 }
             },
             close: { [weak self] in self?.changeTypeTarget = nil })
+    }
+}
+
+/// The first of two answers to a wait, given once.
+@MainActor
+private final class FirstAnswer {
+    var continuation: CheckedContinuation<String?, Never>?
+
+    func give(_ value: String?) {
+        continuation?.resume(returning: value)
+        continuation = nil
     }
 }

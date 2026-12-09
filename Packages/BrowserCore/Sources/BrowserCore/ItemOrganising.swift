@@ -60,10 +60,16 @@ public protocol ItemOrganising: AnyObject, Sendable {
     /// A collection changed since `version` is refused with the reason, and keeps the name it has.
     func renameCollection(_ id: String, to title: String, at version: Int64) async throws
 
-    /// Saves a web address as a new bookmark with the item ID `id`, made on this Mac.
+    /// Saves a web address as a new bookmark called `title`, with the item ID `id`, made on this Mac.
     ///
     /// A second call with the same `id` makes nothing more, so an address sent twice makes one bookmark.
-    func addWebAddress(_ address: URL, id: String) async throws
+    func addWebAddress(_ address: URL, titled title: String, id: String) async throws
+    /// A bookmark outside the Bin that holds the address in any of its spellings, by its name, or `nil`.
+    func bookmark(holding address: WebAddress) async throws -> NamedItem?
+    /// The title of the page at `address`, read from the web, or `nil` where it cannot be read.
+    ///
+    /// It can take seconds, so a caller that cannot wait sets its own limit.
+    func pageTitle(of address: URL) async -> String?
 
     /// The fields `type` requires that the item does not hold, in the type's order.
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField]

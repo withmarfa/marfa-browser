@@ -17,6 +17,9 @@ final class ScriptedReads: CopyReads {
     var copy: WorkingCopy?
     var rows: [String: [TableRowPage]] = [:]
     private(set) var rowsAsked: [String?] = []
+    /// What the first-item read answers, and the filters each read asked with.
+    var firstItems: [Item] = []
+    private(set) var listed: [ListFilters] = []
 
     func bodyLinks(of id: String) async throws -> BodyLinks {
         if linksFail { throw MarfaError.noConnection(message: "The copy cannot answer.") }
@@ -28,6 +31,11 @@ final class ScriptedReads: CopyReads {
     func originalItem(id: String) async throws -> Item? {
         if originalFails { throw MarfaError.noConnection(message: "The copy cannot answer.") }
         return try await copy?.items.get([id], includingBin: true).rows.first
+    }
+
+    func firstItem(_ filters: ListFilters) async throws -> Item? {
+        listed.append(filters)
+        return firstItems.first
     }
 
     func messageRows(of id: String, after cursor: String?, limit: Int) async throws -> TableRowPage {

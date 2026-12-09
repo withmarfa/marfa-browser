@@ -48,6 +48,14 @@ private enum MakingTypes {
             TypeField(name: "attendees", label: "Attendees", type: "array", declaredBy: "core.event"),
             TypeField(name: "cover", type: "thumbnail", declaredBy: "core.event"),
         ], titleField: "title", bodyField: "description")
+    static let image = ItemType(
+        id: "core.file.image", label: "Image", plural: "Images",
+        fields: [
+            TypeField(name: "title", type: "string", declaredBy: "core.file"),
+            TypeField(
+                name: "blob_ref", label: "Blob Reference", type: "string", required: true, declaredBy: "core.file"),
+            TypeField(name: "mime_type", label: "MIME Type", type: "string", required: true, declaredBy: "core.file"),
+        ], titleField: "title")
     static let fixed = ItemType(
         id: "app.fixed", label: "Fixed", plural: "Fixed", fields: [], titleField: "title", creatable: false)
 
@@ -71,7 +79,7 @@ private struct MakingRig {
             items: items,
             itemTypes: [
                 MakingTypes.note, MakingTypes.collection, MakingTypes.plant, MakingTypes.album, MakingTypes.fixed,
-                MakingTypes.event,
+                MakingTypes.event, MakingTypes.image,
             ],
             edgeTypes: [MakingTypes.parentOf, MakingTypes.inCollection])
         keeper = RecordingKeeper(copy: fake.copy)
@@ -115,6 +123,25 @@ struct NewItemFormTests {
     @Test func aRequiredFieldTheAppCannotSetIsNamed() async throws {
         let form = try await MakingRig().backend.form(for: "app.album")
         #expect(form.unsettable == ["Tracks"])
+    }
+
+    @Test func theCatalogSaysWhichTypesCanBeMadeHere() async throws {
+        let types = try await MakingRig().backend.types()
+        let album = try #require(types.first { $0.id == "app.album" })
+        #expect(album.unsettable == ["Tracks"])
+        #expect(!album.makeable)
+        #expect(types.first { $0.id == "app.plant" }?.makeable == true)
+        #expect(types.first { $0.id == "app.fixed" }?.makeable == false)
+    }
+
+    @Test func aFileTypeIsMadeOnlyByAddingAFile() async throws {
+        let rig = try MakingRig()
+        let image = try #require(try await rig.backend.types().first { $0.id == "core.file.image" })
+        #expect(image.unsettable == ["Blob Reference"])
+        #expect(!image.makeable)
+        let form = try await rig.backend.form(for: "core.file.image")
+        #expect(form.unsettable == ["Blob Reference"])
+        #expect(form.field("blob_ref") == nil)
     }
 
     @Test func aTypeThatCannotBeMadeOrIsUnknownIsRefused() async throws {

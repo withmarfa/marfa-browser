@@ -30,6 +30,11 @@ extension Words {
         String(localized: "New Tag “\(name)”", bundle: .module)
     }
 
+    /// A type chosen to make that can no longer be made here, by its name.
+    static func cannotMake(_ type: String) -> String {
+        String(localized: "Items of type “\(type)” can’t be made in Marfa Browser.", bundle: .module)
+    }
+
     static func added(_ name: String) -> String {
         String(localized: "Added “\(name)”", bundle: .module)
     }

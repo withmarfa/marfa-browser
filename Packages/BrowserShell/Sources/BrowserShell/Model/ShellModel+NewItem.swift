@@ -12,6 +12,11 @@ extension ShellModel {
     /// and the Feed, where it lands.
     func newItem(type: String? = nil) {
         let type = type ?? newItemType
+        // A menu can be chosen from after the catalog said the type can no longer be made here.
+        if let entry = marfa.catalog.typeNames.entry(type), !entry.makeable {
+            showProblem(Words.cannotMake(marfa.catalog.typeNames.label(type)))
+            return
+        }
         var draft = NewItemDraft(type: type, tier: place == .feed ? .feed : .library)
         var names: [String: String] = [:]
         if case .collection(let id) = place {

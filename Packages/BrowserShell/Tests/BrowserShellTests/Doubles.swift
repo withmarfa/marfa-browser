@@ -369,6 +369,8 @@ final class FakeBackend: ShellBackend {
     var collectionIDs: [String] = []
     var renamedCollections: [(id: String, title: String, version: Int64)] = []
     var addresses: [URL] = []
+    /// The title each new bookmark was made with.
+    var addressTitles: [String] = []
     /// The item ID of each try at adding a web address, refused ones included.
     var addressIDs: [String] = []
     /// The items the organising writes made, by the ID each was sent with; a second send with one makes nothing more.
@@ -428,12 +430,32 @@ final class FakeBackend: ShellBackend {
         renamedCollections.append((id, title, version))
     }
 
-    func addWebAddress(_ address: URL, id: String) async throws {
+    func addWebAddress(_ address: URL, titled title: String, id: String) async throws {
         addressIDs.append(id)
         try await refuse()
         guard !madeIDs.contains(id) else { return }
         madeIDs.insert(id)
         addresses.append(address)
+        addressTitles.append(title)
+    }
+
+    /// The bookmarks the backend holds, by the address each holds.
+    var bookmarksByAddress: [String: NamedItem] = [:]
+
+    func bookmark(holding address: WebAddress) async throws -> NamedItem? {
+        address.spellings.lazy.compactMap { self.bookmarksByAddress[$0] }.first
+    }
+
+    /// The title of each page, by its address; a page not named has none, as offline.
+    var pageTitles: [String: String] = [:]
+    /// A gate every title read waits at, for a page that is slow or never answers.
+    var titleGate: AsyncStream<Void>?
+    private(set) var titlesAsked: [URL] = []
+
+    func pageTitle(of address: URL) async -> String? {
+        titlesAsked.append(address)
+        if let titleGate { for await _ in titleGate { break } }
+        return pageTitles[address.absoluteString]
     }
 
     func fieldsNeeded(by type: String, for itemID: String) async throws -> [RequiredField] {

@@ -203,7 +203,7 @@ public final class QuickAddModel {
         self.tier = tier
         names = TypeNames(types)
         var seen = Set<String>()
-        self.types = types.filter { $0.creatable && seen.insert($0.id).inserted }
+        self.types = types.filter { $0.makeable && seen.insert($0.id).inserted }
         self.tags = tags.sorted { ($0.count ?? 0) > ($1.count ?? 0) }
         self.recent = recent
         self.offers = offers
@@ -220,13 +220,13 @@ public final class QuickAddModel {
     /// The types the Type row offers, in an order that holds while ⇥ moves through them: the first type, those made
     /// most recently, then the catalog's, with the type chosen from More in the last place.
     public var typeOffers: [TypeEntry] {
-        let creatable = Set(types.map(\.id))
+        let makeable = Set(types.map(\.id))
         var ids: [String] = []
-        for id in [firstType] + recent.types + types.map(\.id) where creatable.contains(id) && !ids.contains(id) {
+        for id in [firstType] + recent.types + types.map(\.id) where makeable.contains(id) && !ids.contains(id) {
             ids.append(id)
         }
         var offered = Array(ids.prefix(Self.offeredTypes))
-        if !offered.contains(type), creatable.contains(type) { offered[offered.count - 1] = type }
+        if !offered.contains(type), makeable.contains(type) { offered[offered.count - 1] = type }
         return offered.compactMap { names.entry($0) }
     }
 
@@ -327,7 +327,7 @@ public final class QuickAddModel {
     ///
     /// Chips the new type has no field for stay, and say so as Add's reason.
     public func choose(type id: String) {
-        guard id != type, names.entry(id)?.creatable == true else { return }
+        guard id != type, names.entry(id)?.makeable == true else { return }
         type = id
         form = nil
         readForm()

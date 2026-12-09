@@ -11,19 +11,27 @@ extension MarfaShellBackend {
         }
         guard target.creatable else { throw OrganiseRefusal(reason: Words.makingNotCreatable.string) }
         var fields: [NewItemField] = []
-        var unsettable: [String] = []
-        for field in target.fields where field.name != target.titleField && field.name != target.bodyField {
+        for field in target.fields
+        where field.name != target.titleField && field.name != target.bodyField && field.name != Self.fileField {
             if let kind = PropertyKind(field) {
                 fields.append(NewItemField(name: field.name, label: field.label, kind: kind, required: field.required))
-            } else if field.required {
-                unsettable.append(field.label)
             }
         }
         let required = { (name: String?) in target.fields.first { $0.name == name }?.required ?? false }
         return NewItemForm(
             type: type, titleField: target.titleField, titleRequired: required(target.titleField),
             bodyField: target.bodyField, bodyRequired: required(target.bodyField), fields: fields,
-            unsettable: unsettable)
+            unsettable: Self.unsettable(in: target))
+    }
+
+    /// The labels of the fields `type` requires, besides its title and text, that the app has no control for.
+    ///
+    /// The file a file type holds is one: only Add Files gives an item its bytes.
+    static func unsettable(in type: ItemType) -> [String] {
+        type.fields.filter { field in
+            field.required && field.name != type.titleField && field.name != type.bodyField
+                && (field.name == fileField || PropertyKind(field) == nil)
+        }.map(\.label)
     }
 
     /// Makes the item in one queued write, with its ID made here, its tags and its collections; then queues its
