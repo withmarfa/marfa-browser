@@ -87,7 +87,7 @@ struct EditorPageTests {
         #expect(await settle(controller) == .nothing)
 
         let text = try await controller.webView.callAsyncJavaScript(
-            "return \(EditorPageFunction.markdown.expression)", arguments: EditorPageFunction.markdown.named([]),
+            "return \(EditorPageFunction.markdown.expression)", arguments: EditorPageFunction.markdown.named([]) ?? [:],
             in: nil, contentWorld: .page)
 
         #expect(text == nil || text is NSNull, "The page says the text is as it was given.")

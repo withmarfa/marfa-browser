@@ -181,13 +181,16 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
     /// The expression that calls the function with its arguments by name, as in `undo(expected)`.
     var expression: String { "window.editor.\(rawValue)(\(arguments.joined(separator: ", ")))" }
 
-    /// The values for the arguments, in the order of `arguments`, by name.
+    /// The values for the arguments, in the order of `arguments`, by name, or `nil` when there are not exactly one
+    /// for each.
     ///
-    /// A call with the wrong number of values is a mistake in the app, and gives no arguments.
-    func named(_ values: [Any]) -> [String: Any] {
+    /// A call with the wrong number of values is a mistake in the app. It is not sent: a function called with
+    /// missing arguments would read the page's own elements of those names, such as `heading`. A debug build stops
+    /// at it, unless `asserting` is `false`, as a test that the call is refused needs.
+    func named(_ values: [Any], asserting: Bool = true) -> [String: Any]? {
         guard values.count == arguments.count else {
-            assertionFailure("\(rawValue) takes \(arguments.count) arguments, not \(values.count).")
-            return [:]
+            if asserting { assertionFailure("\(rawValue) takes \(arguments.count) arguments, not \(values.count).") }
+            return nil
         }
         return Dictionary(uniqueKeysWithValues: zip(arguments, values))
     }

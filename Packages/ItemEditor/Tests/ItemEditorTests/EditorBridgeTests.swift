@@ -14,6 +14,8 @@ struct EditorBridgeTests {
         return object
     }
 
+    static var pageFunctions: [String: [String: Any]]? { list["pageFunctions"] as? [String: [String: Any]] }
+
     private func entries(_ key: String) throws -> [String: [String: Any]] {
         try #require(Self.list[key] as? [String: [String: Any]])
     }
@@ -75,18 +77,12 @@ struct EditorBridgeTests {
         }
     }
 
-    @Test func aCallNamesItsFunctionAndItsArgumentsAndTakesTheValuesByName() {
+    @Test func aCallNamesItsFunctionAndItsArgumentsAndTakesTheValuesByName() throws {
         #expect(EditorPageFunction.undo.expression == "window.editor.undo(expected)")
         #expect(EditorPageFunction.focus.expression == "window.editor.focus()")
-        let values = EditorPageFunction.format.named(["bold", NSNull(), 3])
+        let values = try #require(EditorPageFunction.format.named(["bold", NSNull(), 3]))
         #expect(Set(values.keys) == ["command", "arg", "expected"])
         #expect(values["expected"] as? Int == 3)
-    }
-
-    @Test func onlyTheFunctionsTheListMarksAsTestOnlyAreNotCalledByTheApp() throws {
-        let page = try #require(Self.list["pageFunctions"] as? [String: [String: Any]])
-        let testOnly = Set(page.filter { $0.value["testOnly"] as? Bool == true }.keys)
-        #expect(testOnly == ["markdown"])
     }
 
     @Test func aMessageWithMissingFieldsOrAnUnknownTypeIsNotTaken() {

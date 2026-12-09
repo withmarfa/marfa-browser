@@ -45,9 +45,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// Whether the text has gone to the page as it loaded this time.
     private var loadedOnce = false
     /// Whether the page has taken in a text as it loaded this time.
-    private var textIsShown = false
+    private(set) var textIsShown = false
     /// Whether the page has taken in a text, in this load or one before it.
-    private var hasShownText = false
+    private(set) var hasShownText = false
     private var latest = ""
     private var settings: EditorTextSettings?
     private var heading: EditorHeading?
@@ -62,6 +62,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// When the page last failed to hand its text over, and why.
     private var lastFailure: (reason: String, at: ContinuousClock.Instant, function: EditorPageFunction)?
     private var watchers: [Task<Void, Never>] = []
+    /// Told of each function just before the page is called with it, so a test sees what the app calls.
+    var onPageCall: ((EditorPageFunction) -> Void)?
 
     /// Refusals of a flush that pass once the page is done composing or importing.
     private static let passingRefusals: Set<String> = [
@@ -141,9 +143,22 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     ///
     /// The callers check that the page is ready first.
     private func call(_ function: EditorPageFunction, _ values: Any...) {
+        callPage(function, values)
+    }
+
+    /// Calls `function`, unless `values` are not one for each of its arguments, which sends nothing.
+    func callPage(_ function: EditorPageFunction, _ values: [Any], asserting: Bool = true) {
+        guard let arguments = prepare(function, values, asserting: asserting) else { return }
         webView.callAsyncJavaScript(
-            "return \(function.expression)", arguments: function.named(values), in: nil, in: .page
+            "return \(function.expression)", arguments: arguments, in: nil, in: .page
         ) { _ in }
+    }
+
+    /// The arguments of a call to the page, or `nil` when it must not be made.
+    private func prepare(_ function: EditorPageFunction, _ values: [Any], asserting: Bool = true) -> [String: Any]? {
+        guard let arguments = function.named(values, asserting: asserting) else { return nil }
+        onPageCall?(function)
+        return arguments
     }
 
     @discardableResult
@@ -157,24 +172,34 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     private func pushText() {
         let function = loadedOnce ? EditorPageFunction.reload : .load
+        let pushed = generation
+        guard let arguments = prepare(function, [latest, pushed, true]) else { return }
         loadedOnce = true
         textIsShown = false
         webView.callAsyncJavaScript(
-            "return \(function.expression)",
-            arguments: function.named([latest, generation, true]), in: nil, in: .page
+            "return \(function.expression)", arguments: arguments, in: nil, in: .page
         ) { [weak self] result in
-            guard let self else { return }
+            var ran = true
             // A load that threw ran in the page, and may have shown part of the text, so the page is asked for it. A
             // call that did not reach the page, as when its process ended, showed nothing.
             if case .failure(let error) = result,
                 (error as NSError).domain != WKError.errorDomain
                     || (error as NSError).code != WKError.javaScriptExceptionOccurred.rawValue
             {
-                return
+                ran = false
             }
-            self.textIsShown = true
-            self.hasShownText = true
+            self?.pushAnswered(generation: pushed, ran: ran)
         }
+    }
+
+    /// Takes the page's answer to the push of the text shown as `pushed`.
+    ///
+    /// The page holds the text of the newest showing only once it answers that push: an answer to an earlier one,
+    /// which a later `show` has replaced, says the page ran that load and may hold some of its text, and no more.
+    func pushAnswered(generation pushed: Int, ran: Bool) {
+        guard ran else { return }
+        hasShownText = true
+        if pushed == generation { textIsShown = true }
     }
 
     func format(_ format: Format, argument: String? = nil) {
@@ -191,10 +216,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     /// The address the page would make of `input`, or `nil` when it is not one it can link.
     func normalizedAddress(_ input: String) async -> String? {
-        guard isReady else { return nil }
+        guard isReady, let arguments = prepare(.normalizeLinkAddress, [input]) else { return nil }
         let result = try? await webView.callAsyncJavaScript(
             "return \(EditorPageFunction.normalizeLinkAddress.expression)",
-            arguments: EditorPageFunction.normalizeLinkAddress.named([input]), in: nil, contentWorld: .page)
+            arguments: arguments, in: nil, contentWorld: .page)
         return result as? String
     }
 
@@ -250,11 +275,11 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     /// Shows the title in place of whatever the field holds, and says once the page has drawn it.
     private func pushTitle() {
-        guard let title else { return }
+        guard let title, let arguments = prepare(.showTitle, [title, NSNull()]) else { return }
         let caret = titleCaret
         webView.callAsyncJavaScript(
             "return \(EditorPageFunction.showTitle.expression)",
-            arguments: EditorPageFunction.showTitle.named([title, NSNull()]), in: nil, in: .page
+            arguments: arguments, in: nil, in: .page
         ) { [weak self] result in
             guard let self, case .success = result else { return }
             self.titleIsShown = true
@@ -270,9 +295,10 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             setTitle(title)
             return .shown
         }
+        guard let arguments = prepare(.showTitle, [title, expected]) else { return .unanswered }
         let answer = try? await webView.callAsyncJavaScript(
             "return \(EditorPageFunction.showTitle.expression)",
-            arguments: EditorPageFunction.showTitle.named([title, expected]), in: nil, contentWorld: .page)
+            arguments: arguments, in: nil, contentWorld: .page)
         switch answer as? String {
         case "shown":
             self.title = title
@@ -419,7 +445,13 @@ public final class EditorPageController: NSObject, EditorPageDriving {
                 try { return \(function.expression) }
                 catch (error) { return { commandError: 'exception', message: String(error) } }
                 """
-            switch await run(script, function.named(values()), within: deadline - clock.now) {
+            guard let arguments = prepare(function, values()) else {
+                return .failed(
+                    String(
+                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
+                        bundle: .module))
+            }
+            switch await run(script, arguments, within: deadline - clock.now) {
             case .value(let box):
                 if let text = box.value as? String { return .text(text) }
                 guard let refusal = box.value as? [String: Any] else { return .nothing }
