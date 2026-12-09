@@ -18,12 +18,12 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
     }
 }
 
-/// What one browser window does: it runs the commands, opens items, and holds the sheets and the notices.
+/// What one browser window does: it runs the commands, opens items, and holds the notices.
 ///
-/// What the window shows of its place (the list, its selection, the open item) is its ``PageModel``. Its deletes run in
-/// its ``DeleteFlow``. What every window of the Marfa shares (the catalog, the counts, the favourites, the recent items
-/// and the held changes) is the ``MarfaModel`` it is made from. It holds no row: the views read them from the listing as
-/// they appear.
+/// What the window shows of its place (the list, its selection, the open item) is its ``PageModel``. Its sheets and
+/// prompts are its ``ShellSheets``, and its deletes run in its ``DeleteFlow``. What every window of the Marfa shares
+/// (the catalog, the counts, the favourites, the recent items and the held changes) is the ``MarfaModel`` it is made
+/// from. It holds no row: the views read them from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
@@ -68,16 +68,6 @@ public final class ShellModel {
     /// The item commands then act on it, whatever the browser shows.
     var windowItem: WindowItem?
 
-    // Panels and prompts.
-    var infoPanelShown = false
-    /// The small sheet that is open, if one is.
-    var nameSheet: NameSheetKind?
-    /// The items the Add Tag sheet's tag picker changes, while it is open.
-    var tagSheet: TagSheetTarget?
-    /// Whether the open item's panel shows its tag picker.
-    var panelTagPickerShown = false
-    /// The item the Change Type sheet is open for, if it is.
-    var changeTypeTarget: ChangeTypeTarget?
     /// The type the palette's Return with nothing found makes, as its offer names it.
     var paletteNewType = MarfaTypes.note
     /// Quick Add, while it shows.
@@ -89,23 +79,11 @@ public final class ShellModel {
     /// A model with no window, such as one that hosts Quick Add in a panel over other apps, sets it to `false`, so
     /// nothing it shows offers to open a new item’s page.
     @ObservationIgnored var showsPages = true
-    /// A new item's page, while it shows.
-    var newItem: NewItemModel?
-    /// Leaving a new item's page that holds words, while the person is asked whether to discard them.
-    var newItemLeave: NewItemLeave?
-    /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
-    @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
-
-    /// The files chosen or dropped, while the dialog that adds them shows.
-    var addingFiles: AddFilesModel?
-    /// Whether the file chooser for Add Files shows.
-    var isChoosingFiles = false
-    /// The name or Change Type sheet that shows, which a dismissal the person chooses cancels.
-    @ObservationIgnored let shownSheet = ShownSheet()
+    /// The sheets and prompts the window shows over its page, and a new item's page.
+    let sheets: ShellSheets
     /// The window's deletes, with their question and progress.
     let deletes: DeleteFlow
     private(set) var notice: ShellNotice?
-    var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
     let instanceID: String
@@ -114,7 +92,9 @@ public final class ShellModel {
     ///   recent items from.
     public init(marfa: MarfaModel) {
         let reference = ModelReference()
-        page = PageModel(marfa: marfa, window: Self.pageWindow(reference))
+        let page = PageModel(marfa: marfa, window: Self.pageWindow(reference))
+        self.page = page
+        sheets = ShellSheets(marfa: marfa, page: page, window: Self.sheetsWindow(reference))
         deletes = DeleteFlow(backend: marfa.backend, window: Self.deleteWindow(reference))
         self.marfa = marfa
         services = marfa.services
@@ -142,7 +122,7 @@ public final class ShellModel {
 
     /// Whether an item, or a new item's page, fills the page and leaves no room for the place.
     var placeIsHidden: Bool {
-        newItem != nil ? newItemFillsPage : navigation.openItemID != nil && itemFillsPage
+        sheets.newItem != nil ? sheets.newItemFillsPage : navigation.openItemID != nil && itemFillsPage
     }
 
     // MARK: Keeping the page in step with navigation
@@ -155,13 +135,36 @@ public final class ShellModel {
         if let request = navigation.takeOpenRequest() { open(request.itemID, as: request.opening) }
 
         let changes = page.sync()
-        if changes.placeMoved { previewURL = nil }
+        if changes.placeMoved { sheets.previewURL = nil }
         if changes.placeMoved || changes.itemChanged {
-            infoPanelShown = false
-            panelTagPickerShown = false
+            sheets.infoPanelShown = false
+            sheets.panelTagPickerShown = false
         }
         // The item's page held the keyboard, or its Close button did, so the list takes it back as the item goes.
         if changes.itemClosed, !placeIsHidden, !overlayIsOpen { listKeyboardReturns += 1 }
+    }
+
+    /// What the sheets need of the window of `reference`, which holds the model weakly so the sheets, which it owns,
+    /// keep no cycle.
+    static func sheetsWindow(_ reference: ModelReference) -> ShellSheets.Window {
+        ShellSheets.Window(
+            targets: { reference.model?.targets ?? [] },
+            openItemID: {
+                guard let model = reference.model else { return nil }
+                return model.windowItem?.id ?? model.navigation.openItemID
+            },
+            hidePalette: {
+                guard let palette = reference.model?.palette, palette.isShown else { return }
+                palette.hide(fading: false)
+            },
+            report: { result, action, ids in reference.model?.report(result, of: action, on: ids) },
+            go: { reference.model?.go(to: $0) },
+            openAdded: { id in
+                guard let model = reference.model else { return }
+                model.open(id, as: model.newItemOpening)
+            },
+            tell: { reference.model?.showNotice($0) },
+            tellProblem: { reference.model?.showProblem($0) })
     }
 
     /// What the page needs of this window, held weakly so the page, which the model owns, keeps no cycle.
@@ -178,7 +181,7 @@ public final class ShellModel {
     /// open item, which the page stands over. An item's own window acts on its item alone.
     var targets: [String] {
         if let windowItem { return [windowItem.id] }
-        if newItem != nil { return newItemFillsPage ? [] : orderedSelection }
+        if sheets.newItem != nil { return sheets.newItemFillsPage ? [] : orderedSelection }
         if !page.selection.isEmpty { return orderedSelection }
         return navigation.openItemID.map { [$0] } ?? []
     }
@@ -191,7 +194,7 @@ public final class ShellModel {
     /// copies and sorts nothing.
     var targetCount: Int {
         if windowItem != nil { return 1 }
-        if newItem != nil { return newItemFillsPage ? 0 : page.selection.count }
+        if sheets.newItem != nil { return sheets.newItemFillsPage ? 0 : page.selection.count }
         if !page.selection.isEmpty { return page.selection.count }
         return navigation.openItemID == nil ? 0 : 1
     }
@@ -200,7 +203,7 @@ public final class ShellModel {
     var singleTarget: String? {
         guard targetCount == 1 else { return nil }
         if let windowItem { return windowItem.id }
-        if newItem != nil || !page.selection.isEmpty { return page.selection.ids.first }
+        if sheets.newItem != nil || !page.selection.isEmpty { return page.selection.ids.first }
         return navigation.openItemID
     }
 
@@ -235,7 +238,7 @@ public final class ShellModel {
         let opening = opening ?? services.preferences.itemOpening
         let inThisWindow = opening != .ownWindow || !canOpenInWindow(id)
         if inThisWindow {
-            guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
+            guard sheets.leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
         }
         marfa.recent.record(id)
         switch opening {
@@ -268,8 +271,8 @@ public final class ShellModel {
             windowItem.close()
             return
         }
-        if newItem != nil {
-            leaveNewItem(then: {})
+        if sheets.newItem != nil {
+            sheets.leaveNewItem(then: {})
             return
         }
         navigation.show(item: nil)
@@ -277,15 +280,15 @@ public final class ShellModel {
     }
 
     func go(to place: Place) {
-        guard leaveNewItem(then: { [weak self] in self?.go(to: place) }) else { return }
+        guard sheets.leaveNewItem(then: { [weak self] in self?.go(to: place) }) else { return }
         navigation.go(to: place)
         sync()
     }
 
     /// Goes back, or leaves a new item's page for what showed before it.
     func back() {
-        if newItem != nil {
-            leaveNewItem(then: {})
+        if sheets.newItem != nil {
+            sheets.leaveNewItem(then: {})
             return
         }
         navigation.back()
@@ -293,7 +296,7 @@ public final class ShellModel {
     }
 
     func forward() {
-        guard leaveNewItem(then: { [weak self] in self?.forward() }) else { return }
+        guard sheets.leaveNewItem(then: { [weak self] in self?.forward() }) else { return }
         navigation.forward()
         sync()
     }
@@ -412,7 +415,7 @@ public final class ShellModel {
                 showNotice(Words.noFile)
                 return
             }
-            previewURL = url
+            sheets.previewURL = url
         } catch {
             showProblem(Words.couldNotShowFile)
         }

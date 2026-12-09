@@ -12,7 +12,7 @@ struct NameSheetTests {
         rig.backend.organiseRefusal = failing ? "No." : nil
         rig.model.sync()
         rig.model.perform(.newCollection)
-        let sheet = rig.model.nameSheetModel(for: .newCollection)
+        let sheet = rig.model.sheets.nameSheetModel(for: .newCollection)
         sheet.appear()
         return (rig, sheet)
     }
@@ -48,7 +48,7 @@ struct NameSheetTests {
         sheet.cancel()
         #expect(sheet.text.isEmpty)
         #expect(rig.backend.collectionsMade.isEmpty)
-        #expect(rig.model.nameSheet == nil)
+        #expect(rig.model.sheets.nameSheet == nil)
         #expect(rig.model.services.unsavedText.count == 0)
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(report.canProceed)
@@ -87,7 +87,7 @@ struct NameSheetTests {
         sheet.text = "Reading"
         #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.collectionsMade == ["Reading"])
-        #expect(rig.model.nameSheet == nil)
+        #expect(rig.model.sheets.nameSheet == nil)
 
         let (failing, other) = collectionSheet(failing: true)
         other.text = "Reading"

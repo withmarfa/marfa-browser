@@ -148,7 +148,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "app.plant")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             try await reach { page.form != nil }
             try await settle(window)
             type("Monstera", in: window)
@@ -160,13 +160,13 @@ extension RealWindowTests {
             try await settle(window)
             #expect(page.properties["species"].flatMap(NewItemModel.words) == nil, "The field is put back.")
             #expect(page.title == "Monstera")
-            #expect(rig.model.newItem === page, "The page stays.")
-            #expect(rig.model.newItemLeave == nil, "The page asks nothing yet.")
+            #expect(rig.model.sheets.newItem === page, "The page stays.")
+            #expect(rig.model.sheets.newItemLeave == nil, "The page asks nothing yet.")
 
             escape(in: window)
-            try await settle(window) { rig.model.newItemLeave != nil }
-            #expect(rig.model.newItemLeave != nil, "A second Escape, outside a field, asks as it did.")
-            rig.model.keepEditingNewItem()
+            try await settle(window) { rig.model.sheets.newItemLeave != nil }
+            #expect(rig.model.sheets.newItemLeave != nil, "A second Escape, outside a field, asks as it did.")
+            rig.model.sheets.keepEditingNewItem()
         }
 
         @Test func aStatusOnTheNewPageReadsInWordsAndEscapePutsItBack() async throws {
@@ -175,7 +175,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "core.task")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             try await reach { page.form != nil }
             try await settle(window)
             let tree = AccessibilityTree(root: try #require(window.contentView))
@@ -195,7 +195,7 @@ extension RealWindowTests {
             escape(in: window)
             try await settle(window) { !tree.controls(named: "Add Status").isEmpty }
             #expect(page.properties["status"] == nil)
-            #expect(rig.model.newItemLeave == nil)
+            #expect(rig.model.sheets.newItemLeave == nil)
         }
 
         // MARK: The Due editor

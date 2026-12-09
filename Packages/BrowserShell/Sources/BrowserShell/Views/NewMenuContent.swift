@@ -20,7 +20,7 @@ struct NewMenuContent: View {
         }
         Divider()
         Button {
-            model.chooseFilesToAdd()
+            model.sheets.chooseFilesToAdd()
         } label: {
             Label {
                 Text(verbatim: BrowserCommand.addFiles.title)

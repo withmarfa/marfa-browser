@@ -605,7 +605,7 @@ struct EmptyMarfaView: View {
     static func ways(for model: ShellModel) -> [ArrivalWay] {
         [
             ArrivalWay(.addFiles, symbol: .upload, detail: Text(verbatim: Words.wayAddFiles)) {
-                model.chooseFilesToAdd()
+                model.sheets.chooseFilesToAdd()
             }
         ]
     }

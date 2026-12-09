@@ -16,7 +16,7 @@ protocol SheetText: AnyObject {
 /// The sheet with text that a browser window shows, so a dismissal the person chooses cancels it.
 ///
 /// SwiftUI dismisses a sheet on Escape by setting its binding to `nil`, before the sheet's view goes and without
-/// running the sheet's Cancel button. A binding from ``ShellModel/dismissing(_:)`` tells the shown sheet first, so its
+/// running the sheet's Cancel button. A binding from ``ShellSheets/dismissing(_:)`` tells the shown sheet first, so its
 /// view going finds it already off the list of unsaved text and saves nothing. A sheet the app takes away, such as when
 /// its window or its Marfa closes, sets no binding, so its view going saves what it holds, as every text field does.
 @MainActor
@@ -44,11 +44,11 @@ final class ShownSheet {
     }
 }
 
-extension ShellModel {
+extension ShellSheets {
     /// A binding that presents a sheet with text from `path`, and cancels the sheet when SwiftUI dismisses it.
     ///
     /// The app's own code closes a sheet by setting the property, not through the binding.
-    func dismissing<Value>(_ path: ReferenceWritableKeyPath<ShellModel, Value?>) -> Binding<Value?> {
+    func dismissing<Value>(_ path: ReferenceWritableKeyPath<ShellSheets, Value?>) -> Binding<Value?> {
         Binding(
             get: { self[keyPath: path] },
             set: { value in

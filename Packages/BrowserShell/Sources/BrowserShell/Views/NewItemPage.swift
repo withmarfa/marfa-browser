@@ -62,11 +62,11 @@ struct NewItemPage: View {
         .alert(
             Words.newItemLeaveTitle,
             isPresented: Binding(
-                get: { shell.newItemLeave != nil }, set: { if !$0 { shell.keepEditingNewItem() } })
+                get: { shell.sheets.newItemLeave != nil }, set: { if !$0 { shell.sheets.keepEditingNewItem() } })
         ) {
-            Button(Words.keepEditing, role: .cancel) { shell.keepEditingNewItem() }
+            Button(Words.keepEditing, role: .cancel) { shell.sheets.keepEditingNewItem() }
                 .keyboardShortcut(.defaultAction)
-            Button(Words.discard, role: .destructive) { shell.discardNewItem() }
+            Button(Words.discard, role: .destructive) { shell.sheets.discardNewItem() }
         } message: {
             Text(Words.newItemLeaveMessage)
         }
@@ -76,7 +76,7 @@ struct NewItemPage: View {
             Text(Words.newItemLeaveTitle),
             shouldPresent: page.asksBeforeClosing && !shell.services.unsavedText.quitting
         ) {
-            Button(Words.discard, role: .destructive) { shell.discardNewItemAsWindowCloses() }
+            Button(Words.discard, role: .destructive) { shell.sheets.discardNewItemAsWindowCloses() }
             Button(Words.keepEditing, role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
         } message: {
@@ -102,7 +102,7 @@ struct NewItemPage: View {
             onPanel: { panelShown.toggle() }, cancel: Text(DesignWords.cancel), add: Text(DesignWords.add),
             canAdd: page.canAdd, canCancel: page.canCancel, cancelsOnEscape: !page.isInField,
             addHelp: page.addReason.map { Text(verbatim: $0) },
-            onCancel: { shell.cancelNewItem() }, onAdd: { Task { await shell.addNewItem() } },
+            onCancel: { shell.sheets.cancelNewItem() }, onAdd: { Task { await shell.addNewItem() } },
             onUnavailable: { page.showFirstMissing() },
             lead: { TypeIcon(look.icon, family: look.family) })
     }
@@ -173,7 +173,7 @@ struct NewItemPage: View {
                 onToggle: { page.toggle(collection: $0.id, name: $0.name) },
                 onNew: {
                     collectionsShown = false
-                    shell.nameSheet = .newCollectionToJoin
+                    shell.sheets.nameSheet = .newCollectionToJoin
                 })
         } else {
             Color.clear

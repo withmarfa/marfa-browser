@@ -112,23 +112,23 @@ struct ItemWindowTests {
     @Test func addTagOpensThePanelsTagPickerForTheItem() {
         let (rig, _) = window()
         rig.model.perform(.addTag)
-        #expect(rig.model.infoPanelShown)
-        #expect(rig.model.panelTagPickerShown)
-        #expect(rig.model.tagSheet == nil)
+        #expect(rig.model.sheets.infoPanelShown)
+        #expect(rig.model.sheets.panelTagPickerShown)
+        #expect(rig.model.sheets.tagSheet == nil)
     }
 
     @Test func changeTypeOpensItsSheetForTheItem() {
         let (rig, _) = window()
         rig.model.perform(.changeType)
-        #expect(rig.model.changeTypeTarget?.itemID == "a")
+        #expect(rig.model.sheets.changeTypeTarget?.itemID == "a")
     }
 
     @Test func showPropertiesTogglesTheWindowsPanel() {
         let (rig, _) = window()
         rig.model.perform(.toggleInfo)
-        #expect(rig.model.infoPanelShown)
+        #expect(rig.model.sheets.infoPanelShown)
         rig.model.perform(.toggleInfo)
-        #expect(!rig.model.infoPanelShown)
+        #expect(!rig.model.sheets.infoPanelShown)
     }
 
     @Test func closeClosesTheWindow() {
@@ -343,7 +343,7 @@ struct ItemWindowTests {
         #expect(calls.forwarded == 1)
         #expect(rig.hub.commandRequest == command)
         #expect(rig.model.quickAdd == nil)
-        #expect(rig.model.newItem == nil)
+        #expect(rig.model.sheets.newItem == nil)
         #expect(!rig.model.palette.isShown)
     }
 
@@ -382,7 +382,7 @@ struct ItemWindowTests {
         rig.model.perform(.newItem)
         let browser = browser(of: rig)
         browser.takeHandedRequests()
-        #expect(browser.newItem != nil)
+        #expect(browser.sheets.newItem != nil)
         #expect(rig.hub.commandRequest == nil)
     }
 

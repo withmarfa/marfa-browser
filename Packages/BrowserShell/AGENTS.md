@@ -60,6 +60,21 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
   reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
 
+## Sheets and prompts
+
+- **`ShellSheets` presents every sheet and prompt a window shows over its page.** Each window's `ShellModel` has its own
+  (`sheets`), never the `MarfaModel`: the info panel and its tag picker, the name, Add Tag and Change Type sheets, a new
+  item's page and its leave question, the Add Files dialog and Quick Look. It reads the window only through
+  `ShellSheets.Window` (the targets, the open item, the palette, the notices, a place to go to and what became of an
+  action), and holds the window's page only to read what a sheet opens on.
+- **A sheet's save never holds the window's model.** It holds the backend and the values it writes, and reaches the
+  window through `ShellSheets.Window` only for what the window shows afterwards, so a save that answers after the
+  window has gone still writes. A sheet with text is presented through `ShellSheets.dismissing(_:)`, so Escape cancels
+  it and keeps nothing.
+- **`ShellModel` routes and does not present.** A command opens a sheet by setting its state on `sheets`, and
+  `newItem(type:)`, `newItem(from:names:)` and `addNewItem()` stay on the model because they read the place and
+  navigate.
+
 ## The open Marfa's model
 
 - **One `MarfaModel` for each open copy, shared by every window.** `AppRoot` makes it, keyed by the Marfa's instance ID

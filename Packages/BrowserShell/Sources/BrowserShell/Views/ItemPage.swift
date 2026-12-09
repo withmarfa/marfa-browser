@@ -20,8 +20,8 @@ struct ItemPage: View {
                         tags: { [catalog = model.marfa.catalog] in catalog.tags }),
                     webPictures: model.services.preferences.webPictures,
                     titleCaret: model.page.titleCaretAfterAdd.flatMap { $0.itemID == watcher.itemID ? $0.range : nil }),
-                besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
-                tagPickerShown: $model.panelTagPickerShown)
+                besideList: model.isItemBesideList, panelShown: Bindable(model.sheets).infoPanelShown,
+                tagPickerShown: Bindable(model.sheets).panelTagPickerShown)
         } else {
             LoadingSpinner()
         }
@@ -84,8 +84,8 @@ public struct ItemWindowView: View {
                             unsaved: marfa.services.unsavedText,
                             tags: { [catalog = marfa.catalog] in catalog.tags }),
                         webPictures: marfa.services.preferences.webPictures),
-                    besideList: false, panelShown: Bindable(shell).infoPanelShown,
-                    tagPickerShown: Bindable(shell).panelTagPickerShown
+                    besideList: false, panelShown: Bindable(shell.sheets).infoPanelShown,
+                    tagPickerShown: Bindable(shell.sheets).panelTagPickerShown
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBar(model: shell) }
                 // The notice moves the page's inset, so the page and the notice move together, as in the main window.
@@ -101,7 +101,7 @@ public struct ItemWindowView: View {
             openWindow(value: value)
         }
         .focusedSceneValue(\.shell, shell)
-        .sheet(item: shell.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: shell, target: $0) }
+        .sheet(item: shell.sheets.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(sheets: shell.sheets, target: $0) }
         .deleteDialogs(shell.deletes, catalog: shell.marfa.catalog)
         .navigationTitle(watcher.row.map(RowText.name) ?? Words.item)
         .frame(minWidth: 480, minHeight: 360)

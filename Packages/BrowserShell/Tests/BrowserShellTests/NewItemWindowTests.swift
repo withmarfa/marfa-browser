@@ -100,7 +100,7 @@ extension RealWindowTests {
             type("Fern", in: window)
 
             #expect(fieldWithKeyboard(in: window) == titleField)
-            #expect(rig.model.newItem?.title == "Fern")
+            #expect(rig.model.sheets.newItem?.title == "Fern")
         }
 
         @Test func commandReturnWithAFieldMissingMovesTheKeyboardToIt() async throws {
@@ -110,7 +110,7 @@ extension RealWindowTests {
             try await settle(window)
             rig.model.newItem(type: "app.plant")
             type("Monstera", in: window)
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             try await reach { page.form != nil }
             try await settle(window)
 
@@ -136,14 +136,14 @@ extension RealWindowTests {
             try await settle(window)
 
             press("\u{1B}", code: 53, in: window)
-            #expect(rig.model.newItem == nil)
+            #expect(rig.model.sheets.newItem == nil)
 
             rig.model.newItem(type: "core.note")
             type("Fern", in: window)
             press("\u{1B}", code: 53, in: window)
-            #expect(rig.model.newItem?.title == "Fern")
-            #expect(rig.model.newItemLeave != nil)
-            rig.model.keepEditingNewItem()
+            #expect(rig.model.sheets.newItem?.title == "Fern")
+            #expect(rig.model.sheets.newItemLeave != nil)
+            rig.model.sheets.keepEditingNewItem()
         }
 
         @Test func returnInTheTitleGoesToTheTextWhichHoldsItsBytes() async throws {
@@ -152,7 +152,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "core.note")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             page.text = NewItemTests.untidyText
             type("Fern", in: window)
             try await reach { page.form != nil }
@@ -174,7 +174,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "core.note")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             type("Fern", in: window)
             try await reach { page.form != nil }
             try await settle(window) { textArea(in: window.contentView) != nil }
@@ -197,7 +197,7 @@ extension RealWindowTests {
             // The made item's row is not in the copy, so the page waits for it.
             try await reach { page.made != nil }
             try await settle(window)
-            #expect(rig.model.newItem === page)
+            #expect(rig.model.sheets.newItem === page)
             type(" daily", in: window)
             #expect(area.string == "Water", "The text takes no key while the page waits for the item's row.")
             #expect(page.text == "Water")
@@ -213,7 +213,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "core.note")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             type("Fern", in: window)
             try await reach { page.form != nil }
             try await settle(window) { textArea(in: window.contentView) != nil }
@@ -237,7 +237,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "core.note")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             type("Fern", in: window)
             try await reach { page.form != nil }
             try await settle(window)
@@ -255,7 +255,7 @@ extension RealWindowTests {
             open.finish()
             try await reach { page.made != nil }
             try await settle(window)
-            #expect(rig.model.newItem === page)
+            #expect(rig.model.sheets.newItem === page)
             type("s", in: window)
             #expect(page.title == "Fern")
             #expect(fieldText(in: window) ?? "Fern" == "Fern", "The title takes no key while the page waits.")
@@ -268,7 +268,7 @@ extension RealWindowTests {
             defer { window.close() }
             try await settle(window)
             rig.model.newItem(type: "core.note")
-            let page = try #require(rig.model.newItem)
+            let page = try #require(rig.model.sheets.newItem)
             page.text = "Fern"
             try await reach { page.form != nil }
             try await settle(window) { textArea(in: window.contentView) != nil }

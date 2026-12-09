@@ -25,20 +25,22 @@ struct ShellWindow: View {
         .givesTheKeyboardBack(model: model)
         .takesHandedRequests(model: model)
         .quickAdd(model: model)
-        .addFiles(model: model)
+        .addFiles(model.sheets)
         .onChange(of: model.place) { model.rememberPlace() }
         .focusedSceneValue(\.shell, model)
         // Escape dismisses a sheet through its binding without running Cancel, so these bindings cancel the sheet.
-        .sheet(item: model.dismissing(\.nameSheet)) { NameSheet(shell: model, kind: $0) }
-        .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
-        .sheet(item: model.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: model, target: $0) }
+        .sheet(item: model.sheets.dismissing(\.nameSheet)) { NameSheet(sheets: model.sheets, kind: $0) }
+        .sheet(item: Bindable(model.sheets).tagSheet) { TagSheet(sheets: model.sheets, target: $0) }
+        .sheet(item: model.sheets.dismissing(\.changeTypeTarget)) {
+            ChangeTypeSheet(sheets: model.sheets, target: $0)
+        }
         .deleteDialogs(model.deletes, catalog: model.marfa.catalog)
-        .quickLookPreview(Bindable(model).previewURL)
+        .quickLookPreview(Bindable(model.sheets).previewURL)
         // A drop while files are being added is refused, so it is never taken and then lost.
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
-            guard !files.isEmpty, model.takesDroppedFiles else { return false }
-            Task { await model.addFiles(files) }
+            guard !files.isEmpty, model.sheets.takesDroppedFiles else { return false }
+            Task { await model.sheets.addFiles(files) }
             return true
         }
         .task { await model.openStartPlace() }

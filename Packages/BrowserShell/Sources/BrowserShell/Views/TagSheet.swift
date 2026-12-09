@@ -4,22 +4,22 @@ import SwiftUI
 
 /// Add Tag for the selected items: the tag picker in a small sheet, which stays open while the person chooses.
 struct TagSheet: View {
-    let shell: ShellModel
+    let sheets: ShellSheets
     let target: TagSheetTarget
     @State private var model: TagPickerModel?
 
     /// What the sheet says under the picker for `count` items: that no tag is marked, where too many are selected to
     /// read their tags, or `nil`.
     static func note(count: Int) -> String? {
-        count > ShellModel.mostItemsReadForTags ? Words.tagsNotMarked(ShellModel.mostItemsReadForTags) : nil
+        count > ShellSheets.mostItemsReadForTags ? Words.tagsNotMarked(ShellSheets.mostItemsReadForTags) : nil
     }
 
     var body: some View {
         TagSheetForm(model: model, count: target.ids.count, note: Self.note(count: target.ids.count)) {
-            shell.tagSheet = nil
+            sheets.tagSheet = nil
         }
         .task {
-            let picker = await shell.tagPickerModel(for: target)
+            let picker = await sheets.tagPickerModel(for: target)
             model = picker
         }
         .onDisappear { model?.disappear() }

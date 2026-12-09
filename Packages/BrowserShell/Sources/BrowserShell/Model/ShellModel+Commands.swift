@@ -35,7 +35,7 @@ extension ShellModel {
         case .showAsList, .showAsGallery: return page.listing != nil
         case .toggleArchived: return page.listing != nil && place != .bin
         case .toggleInfo: return navigation.openItemID != nil
-        case .closeItem: return navigation.openItemID != nil || newItem != nil
+        case .closeItem: return navigation.openItemID != nil || sheets.newItem != nil
         case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
         case .saveAsView: return page.canSaveAsView
         case .deleteView: return page.viewID != nil && marfa.link.canAskServer
@@ -56,7 +56,7 @@ extension ShellModel {
         case .searchItems: openPalette(.items)
         case .newItem: newItem()
         case .quickAdd: showQuickAdd()
-        case .addFiles: chooseFilesToAdd()
+        case .addFiles: sheets.chooseFilesToAdd()
         case .searchCommands: openPalette(.commands)
         case .goHome: go(to: .home)
         case .goAllItems: go(to: .allItems)
@@ -80,20 +80,20 @@ extension ShellModel {
         case .moveToFeed: applyToTargets(.setTier(.feed))
         case .archive: applyToTargets(.archive)
         case .unarchive: applyToTargets(.unarchive)
-        case .addTag: openTagPicker()
+        case .addTag: sheets.openTagPicker()
         case .moveToBin: requestDelete(targets)
         case .restore: applyToTargets(.restore)
-        case .toggleInfo: infoPanelShown.toggle()
+        case .toggleInfo: sheets.infoPanelShown.toggle()
         case .emptyBin: deletes.requestEmptyBin()
         case .closeItem: closeItem()
-        case .saveAsView: nameSheet = .saveAsView
+        case .saveAsView: sheets.nameSheet = .saveAsView
         case .deleteView: requestDeleteView()
-        case .newCollection: nameSheet = .newCollection
-        case .renameCollection: Task { await openRenameCollection() }
+        case .newCollection: sheets.nameSheet = .newCollection
+        case .renameCollection: Task { await sheets.openRenameCollection() }
         case .deleteCollection: requestDeleteCollection()
         case .changeType:
-            if let id = singleTarget { changeTypeTarget = ChangeTypeTarget(itemID: id) }
-        case .addWebAddress: nameSheet = .addWebAddress
+            if let id = singleTarget { sheets.changeTypeTarget = ChangeTypeTarget(itemID: id) }
+        case .addWebAddress: sheets.nameSheet = .addWebAddress
         default: break
         }
     }
@@ -131,88 +131,5 @@ extension ShellModel {
         }
         Pasteboard.copy(url.absoluteString)
         showNotice(Words.linkCopied)
-    }
-
-    /// Opens the tag picker: in the open item's panel where the open item is what the command changes, else in a sheet
-    /// for the selected items.
-    func openTagPicker() {
-        let ids = targets
-        if let open = windowItem?.id ?? navigation.openItemID, ids == [open] {
-            infoPanelShown = true
-            panelTagPickerShown = true
-        } else if !ids.isEmpty {
-            tagSheet = TagSheetTarget(ids: ids)
-        }
-    }
-
-    /// The most items whose tags are read to mark which tags they carry; for more, no tag is marked.
-    static let mostItemsReadForTags = 200
-
-    /// The tag picker for the items of the Add Tag sheet, with the tags each of them carries.
-    ///
-    /// The tags of up to ``mostItemsReadForTags`` items are read together; for more, none is read or marked.
-    func tagPickerModel(for target: TagSheetTarget) async -> TagPickerModel {
-        let ids = target.ids
-        var carriers: [String: Set<String>] = [:]
-        if ids.count <= Self.mostItemsReadForTags, let read = try? await backend.tags(of: ids) {
-            for (id, tags) in read {
-                for tag in tags { carriers[tag, default: []].insert(id) }
-            }
-        }
-        // A write the person chose can answer after the window has gone, so it holds the backend, not this model.
-        let backend = backend
-        return TagPickerModel(
-            ids: ids, carriers: carriers, use: marfa.catalog.tags, unsaved: services.unsavedText,
-            setTag: { [weak self] tag, on in
-                await Self.changeTag(on ? .addTag(tag) : .removeTag(tag), on: ids, through: backend) { result, action in
-                    self?.report(result, of: action, on: ids)
-                }
-            })
-    }
-
-    /// Adds a tag to `ids`, or to the targets.
-    ///
-    /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
-    @discardableResult
-    func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
-        let ids = ids ?? targets
-        return await Self.changeTag(.addTag(name), on: ids, through: backend) { [weak self] result, action in
-            self?.report(result, of: action, on: ids)
-        }
-    }
-
-    /// Adds or takes off a tag on `ids` through `backend`, and runs `changed` when some items took it.
-    ///
-    /// A tag name Marfa would refuse is not sent.
-    private static func changeTag(
-        _ action: ItemAction, on ids: [String], through backend: any ShellBackend,
-        changed: @MainActor (BatchResult, ItemAction) -> Void
-    ) async -> TagChange {
-        var action = action
-        if case .addTag(let name) = action {
-            let tag = TagName.cleaned(name)
-            guard !tag.isEmpty else { return TagChange(kept: [], problem: nil) }
-            if let problem = TagName.problem(with: tag) {
-                return TagChange(kept: [], problem: Words.tagProblem(problem))
-            }
-            action = .addTag(tag)
-        }
-        guard !ids.isEmpty else { return TagChange(kept: [], problem: Words.nothingSelected) }
-        let result = await backend.apply(action, to: ids)
-        let failed = Set(result.failures.map(\.id))
-        let kept = ids.filter { !failed.contains($0) }
-        let problem = result.failures.first.map {
-            Words.failure($0.reason, count: result.failures.count, of: ids.count)
-        }
-        guard !kept.isEmpty else { return TagChange(kept: [], problem: problem) }
-        changed(result, action)
-        return TagChange(kept: kept, problem: problem)
-    }
-
-    /// The model of a small sheet, with what saving it does.
-    func nameSheetModel(for kind: NameSheetKind) -> NameSheetModel {
-        NameSheetModel(kind, unsaved: services.unsavedText, save: nameSheetSave(for: kind)) { [weak self] in
-            self?.nameSheet = nil
-        }
     }
 }
