@@ -218,8 +218,12 @@ final class FakeBackend: ShellBackend {
     func tags() async -> [TagUse] { tagList }
     func webURL(of itemID: String) -> URL? { nil }
 
+    /// A gate each change waits at before it answers, for a test of a request made while one is out.
+    var applyGate: AsyncStream<Void>?
+
     func apply(_ action: ItemAction, to ids: [String]) async -> BatchResult {
         applied.append((action, ids))
+        if let applyGate { for await _ in applyGate { break } }
         return BatchResult(failures: ids.filter(failing.contains).map { .init(id: $0, reason: "No.") })
     }
 

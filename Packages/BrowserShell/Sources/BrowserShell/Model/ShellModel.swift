@@ -187,8 +187,8 @@ public final class ShellModel {
     @ObservationIgnored var isDeleting = false
     /// How far a long delete has got, while one shows its progress.
     var deleteProgress: DeleteProgress?
-    /// The delete being read or made, which Cancel stops.
-    @ObservationIgnored var deleteTask: Task<Void, Never>?
+    /// Stops the delete being read or made, for Cancel.
+    @ObservationIgnored var stopDelete: (() -> Void)?
     private(set) var notice: ShellNotice?
     var previewURL: URL?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -724,7 +724,7 @@ public final class ShellModel {
             }
         }
         guard !ids.isEmpty else { return }
-        if action == .moveToBin, !(await savedBeforeBinning(ids)) { return }
+        if action == .moveToBin, await unsavedBeforeBinning(ids) != nil { return }
         report(await backend.apply(action, to: ids), of: action, on: ids)
     }
 
@@ -736,14 +736,14 @@ public final class ShellModel {
     }
 
     /// Saves the text of an item's own window before its item goes to the Bin, which refuses a save after that, and
-    /// says whether it may go.
+    /// gives why it may not go, having said so, or `nil` when it may.
     ///
     /// When some text cannot be kept, nothing goes and the window stays open with it.
-    private func savedBeforeBinning(_ ids: [String]) async -> Bool {
-        guard let windowItem, ids.contains(windowItem.id) else { return true }
-        guard let failure = await services.unsavedText.flushAll(reportShown: false).failures.first else { return true }
+    private func unsavedBeforeBinning(_ ids: [String]) async -> String? {
+        guard let windowItem, ids.contains(windowItem.id) else { return nil }
+        guard let failure = await services.unsavedText.flushAll(reportShown: false).failures.first else { return nil }
         showProblem(Words.notBinnedBecauseUnsaved(failure.reason))
-        return false
+        return failure.reason
     }
 
     /// Says what became of `action` on `ids`: why it failed, or that it is done.
@@ -817,7 +817,8 @@ public final class ShellModel {
         if permanently {
             Task { await preparePurge(ids) }
         } else {
-            deleteTask = Task { await prepareDelete(ids) }
+            let task = Task { await prepareDelete(ids) }
+            stopDelete = { task.cancel() }
         }
     }
 
@@ -858,7 +859,15 @@ public final class ShellModel {
 
     /// Stops the delete being read or made, leaving in the Bin what it already moved there.
     func cancelDelete() {
-        deleteTask?.cancel()
+        stopDelete?()
+    }
+
+    /// Makes the delete `preview` names as the one Cancel stops, and gives what became of it.
+    @discardableResult
+    func deleteStoppably(_ preview: DeletePreview) async -> BatchResult {
+        let task = Task { await delete(preview) }
+        stopDelete = { task.cancel() }
+        return await task.value
     }
 
     /// Reads what a delete takes to the Bin, and asks the person first when it takes more than the items named or
@@ -1022,16 +1031,20 @@ public final class ShellModel {
         return error.isOffline
     }
 
-    func delete(_ preview: DeletePreview) async {
+    /// Moves to the Bin what `preview` names, says what became of it, and gives that.
+    @discardableResult
+    func delete(_ preview: DeletePreview) async -> BatchResult {
         defer { deleteProgress = nil }
-        guard await savedBeforeBinning(preview.named) else { return }
+        if let unsaved = await unsavedBeforeBinning(preview.named) {
+            return BatchResult(failures: preview.named.map { BatchResult.Failure(id: $0, reason: unsaved) })
+        }
         let result =
             preview.named.isEmpty
             ? BatchResult()
             : await backend.delete(preview) { showProgress(.deleting, done: $0, of: preview.named.count) }
-        report(
-            BatchResult(failures: preview.refused + result.failures), of: .moveToBin,
-            on: preview.named + preview.refused.map(\.id))
+        let outcome = BatchResult(failures: preview.refused + result.failures)
+        report(outcome, of: .moveToBin, on: preview.named + preview.refused.map(\.id))
+        return outcome
     }
 
     /// Asks about deleting for good every item the Bin's list shows, at the versions it shows.
@@ -1053,12 +1066,11 @@ public final class ShellModel {
         self.confirmation = nil
         switch confirmation.kind {
         case .moveToBin:
+            guard !isDeleting else { return }
+            isDeleting = true
+            defer { isDeleting = false }
             if let preview = confirmation.preview {
-                isDeleting = true
-                defer { isDeleting = false }
-                let task = Task { await delete(preview) }
-                deleteTask = task
-                await task.value
+                await deleteStoppably(preview)
             } else {
                 await apply(.moveToBin, to: confirmation.ids)
             }

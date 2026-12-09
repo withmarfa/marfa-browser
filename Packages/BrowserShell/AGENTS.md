@@ -38,6 +38,17 @@ behave, so a change to them keeps these rules.
 - **An open item that is gone leaves the selection.** If the Marfa no longer holds the open item, it is dropped from
   the selection.
 
+## Deleting
+
+- **One delete at a time.** `isDeleting` is set while a move to the Bin, a collection delete, a delete for good or an
+  empty of the Bin is read or made, and `isAsking` while its question is up. Every request checks both, and every case
+  of `confirm(_:)` that moves items to the Bin or deletes them for good sets `isDeleting` until the server answers, so
+  a second Delete does nothing.
+- **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
+  when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
+  reading a delete's preview, and making a delete through `deleteStoppably(_:)`.
+
 ## The keyboard after an overlay
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as
@@ -54,10 +65,10 @@ behave, so a change to them keeps these rules.
 - **An item's own window never moves the shared navigation.** Beside the list or in the full pane, a related item
   opens in a browser window and brings it forward. In its own window it opens a window of its own. Related items follow
   the Open Items setting (`openFromItemWindow`).
-- **Move to Bin saves first** (`savedBeforeBinning`: `flushAll(reportShown: false)`, since the notice names only the
+- **Move to Bin saves first** (`unsavedBeforeBinning`: `flushAll(reportShown: false)`, since the notice names only the
   reason), because the Bin refuses a save after that. When a field cannot keep its text, nothing is binned and the
-  window stays open. Otherwise the window closes and a browser window shows the notice and Undo
-  (`NavigationHub.noticeRequest`).
+  window stays open, and a delete gives a failure for each item it named. Otherwise the window closes and a browser
+  window shows the notice and Undo (`NavigationHub.noticeRequest`).
 - **An item in the Bin shows its text to read, with no editor** (`BinnedItemText`, `BinnedTextView`): the text
   of the copy byte for byte, or a line saying the copy does not hold the item. Only an item the copy holds opens in a
   window of its own (`canOpenInWindow`); one only the Bin lists opens in the browser window.

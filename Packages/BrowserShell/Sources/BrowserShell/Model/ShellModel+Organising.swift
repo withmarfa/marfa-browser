@@ -137,7 +137,8 @@ extension ShellModel {
     func requestDeleteCollection() {
         guard let id = collectionID, !isDeleting, !isAsking else { return }
         isDeleting = true
-        deleteTask = Task { await prepareDeleteCollection(id) }
+        let task = Task { await prepareDeleteCollection(id) }
+        stopDelete = { task.cancel() }
     }
 
     /// Reads what deleting the collection takes to the Bin, and asks the person with all of it named.
@@ -174,20 +175,22 @@ extension ShellModel {
         }
     }
 
-    /// Moves the collection to the Bin with what the person was shown would go with it, and leaves its page.
+    /// Moves the collection to the Bin with what the person was shown would go with it, and leaves its page once all
+    /// of it has gone.
     ///
     /// The server refuses the delete when more or less would go than the preview read. Where the Marfa could not be
-    /// reached to read one, the collection alone is queued and the server takes the rest when it arrives.
+    /// reached to read one, the collection alone is queued and the server takes the rest when it arrives. When any of
+    /// it stays, the page stays, with why.
     func deleteCollection(_ id: String, as preview: DeletePreview?) async {
         isDeleting = true
         defer { isDeleting = false }
+        let result: BatchResult
         if let preview {
-            let task = Task { await delete(preview) }
-            deleteTask = task
-            await task.value
+            result = await deleteStoppably(preview)
         } else {
-            await apply(.moveToBin, to: [id])
+            result = await backend.apply(.moveToBin, to: [id])
+            report(result, of: .moveToBin, on: [id])
         }
-        if notice?.kind != .problem, collectionID == id { go(to: .home) }
+        if result.failures.isEmpty, collectionID == id { go(to: .home) }
     }
 }

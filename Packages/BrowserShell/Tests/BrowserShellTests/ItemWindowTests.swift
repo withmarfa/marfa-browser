@@ -221,6 +221,18 @@ struct ItemWindowTests {
         #expect(!rig.model.isDeleting)
     }
 
+    @Test func aDeleteStoppedByTextThatCannotBeKeptFailsEachItemAndSaysSoOnce() async throws {
+        let (rig, calls) = window()
+        let log = FieldLog()
+        registerField(in: rig, log: log, outcome: .failed(reason: "The disk is full."))
+        let result = await rig.model.delete(DeletePreview(named: ["a"], taken: [], takenIsWhole: true, othersCount: 0))
+        #expect(result.failures.map(\.id) == ["a"], "A caller never reads an unsaved stop as a delete that worked.")
+        #expect(result.failures.first?.reason == "The disk is full.")
+        #expect(rig.backend.deleted.isEmpty)
+        #expect(calls.closed == 0)
+        #expect(rig.model.notice?.text.contains("The disk is full.") == true)
+    }
+
     // MARK: Saying how an action went
 
     @Test(arguments: [ItemAction.restore, .setTier(.feed), .setTier(.library), .archive, .unarchive])
