@@ -46,7 +46,7 @@ struct ShellWindow: View {
         .task { await model.openStartPlace() }
         .task { model.sync() }
         .onChange(of: model.navigation.place) { model.sync() }
-        .onChange(of: model.marfa.catalog.savedViews.isEmpty) { model.settleViews() }
+        .onChange(of: model.marfa.catalog.savedViews) { model.settleViews(catalogChanged: true) }
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }
         .onChange(of: model.page.goneOpenItemID) { model.page.dropGoneOpenItemFromSelection() }

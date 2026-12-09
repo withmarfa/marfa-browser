@@ -104,7 +104,8 @@ import enum Marfa.Tier
             size: short)
     }
 
-    /// A list while it holds no row: narrowed to nothing, loading, failed, and an empty Bin and Marfa.
+    /// A list while it holds no row: narrowed to nothing, loading, failed, an empty Bin and Marfa, and Views and
+    /// Collections with none.
     ///
     /// The spinner of a long read does not draw in a window that is never shown.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -134,9 +135,14 @@ import enum Marfa.Tier
             name: name, colorScheme: colorScheme)
         try await draw(
             "L02-Empty-Marfa-List", at: .allItems, world: [], folder: folder, name: name, colorScheme: colorScheme)
+        try await draw("L02-No-Views", at: .views, folder: folder, name: name, colorScheme: colorScheme, views: [])
+        try await draw(
+            "L02-No-Collections", at: .type(BarPlace.collectionType),
+            world: RenderWorld.rows.filter { $0.type != BarPlace.collectionType }, folder: folder, name: name,
+            colorScheme: colorScheme)
     }
 
-    /// A view, a collection and the Bin in a narrow window.
+    /// A view, a collection, the Bin, and Views and Collections with none, in a narrow window.
     @Test(arguments: [ColorScheme.light, .dark])
     func drawsNarrowPlaces(colorScheme: ColorScheme) async throws {
         let folder = URL(
@@ -149,6 +155,12 @@ import enum Marfa.Tier
             "A01n-Collection", at: .collection("c1"), folder: folder, name: name, colorScheme: colorScheme,
             size: narrow)
         try await draw("K15n-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme, size: narrow)
+        try await draw(
+            "L02n-No-Views", at: .views, folder: folder, name: name, colorScheme: colorScheme, size: narrow, views: [])
+        try await draw(
+            "L02n-No-Collections", at: .type(BarPlace.collectionType),
+            world: RenderWorld.rows.filter { $0.type != BarPlace.collectionType }, folder: folder, name: name,
+            colorScheme: colorScheme, size: narrow)
     }
 
     /// A list folded beside an open item, with rows selected so the selection bar floats over its foot.
@@ -310,9 +322,9 @@ import enum Marfa.Tier
     private func draw(
         _ page: String, at place: Place, world: [ItemRow] = RenderWorld.rows, folder: URL, name: String,
         colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, tint: WindowTint = .sky,
-        readsView: Bool = true, change: (ShellModel) -> Void = { _ in }
+        readsView: Bool = true, views: [NamedItem] = RenderBackend.views, change: (ShellModel) -> Void = { _ in }
     ) async throws {
-        let rig = RenderRig(world: world, place: place, readsViews: readsView)
+        let rig = RenderRig(world: world, place: place, readsViews: readsView, views: views)
         await rig.marfa.catalog.read()
         rig.model.sync()
         // A view's query is read after the place opens, so the picture waits for it as the window does.
@@ -503,20 +515,24 @@ final class RenderSource: ItemListingSource {
     }
 }
 
-/// A backend with the made-up types and one saved view.
+/// A backend with the made-up types and two saved views, or the views it is given.
 @MainActor
 final class RenderBackend: ShellBackend {
     let base = FakeBackend()
     var instanceID: String { "render" }
     private let readsViews: Bool
+    private let savedViews: [NamedItem]
 
-    init(readsViews: Bool = true) { self.readsViews = readsViews }
+    init(readsViews: Bool = true, views: [NamedItem] = RenderBackend.views) {
+        self.readsViews = readsViews
+        savedViews = views
+    }
+
+    static let views = [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
 
     func types() async throws -> [TypeEntry] { RenderWorld.types }
     func binRetentionDays() async -> Int? { 60 }
-    func views() async throws -> [NamedItem] {
-        [NamedItem(id: "v1", title: "Lisbon trip"), NamedItem(id: "v2", title: "To read")]
-    }
+    func views() async throws -> [NamedItem] { savedViews }
     func query(forView id: String) async -> SavedViewQuery? {
         // A view whose query never arrives, for the picture of one still being read.
         if !readsViews { try? await Task.sleep(for: .seconds(60)) }
@@ -578,7 +594,7 @@ struct RenderRig {
 
     init(
         world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil,
-        readsViews: Bool = true
+        readsViews: Bool = true, views: [NamedItem] = RenderBackend.views
     ) {
         let defaults = UserDefaults(suiteName: "shell-render-\(UUID().uuidString)") ?? .standard
         let services = BrowserServices(
@@ -586,7 +602,8 @@ struct RenderRig {
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
             changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })
-        marfa = MarfaModel(services: services, backend: RenderBackend(readsViews: readsViews), defaults: defaults)
+        marfa = MarfaModel(
+            services: services, backend: RenderBackend(readsViews: readsViews, views: views), defaults: defaults)
         model = ShellModel(marfa: marfa)
     }
 }

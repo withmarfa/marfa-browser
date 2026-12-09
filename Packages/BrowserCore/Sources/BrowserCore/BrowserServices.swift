@@ -78,11 +78,9 @@ public final class NavigationHub {
         self.place = place
     }
 
-    /// Shows `place` in place of the current place, as no new step of history.
+    /// Shows `place` in place of the current place, with the same item open, as no new step of history.
     public func replace(with place: Place) {
-        guard place != self.place || openItemID != nil else { return }
         self.place = place
-        openItemID = nil
     }
 
     /// Shows an item in the page of the current place, or the list again with `nil`, as one step of the history.

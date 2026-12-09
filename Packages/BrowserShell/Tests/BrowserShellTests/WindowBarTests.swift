@@ -61,6 +61,32 @@ struct BarSlotTests {
         #expect(rig.hub.place == .home)
     }
 
+    @Test func aViewDeletedElsewhereWhileShownGivesWayToViews() async {
+        let rig = Rig(place: .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews(catalogChanged: true)
+        #expect(rig.hub.place == .view("v2"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.model.settleViews(catalogChanged: true)
+        #expect(rig.hub.place == .view("v1"))
+        rig.backend.viewList = []
+        await rig.marfa.catalog.read()
+        rig.model.settleViews(catalogChanged: true)
+        #expect(rig.hub.place == .views)
+    }
+
+    @Test func aCatalogThatCannotBeReadOfflineLeavesTheViewShown() async {
+        let rig = Rig(place: .view("v1"))
+        rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
+        await rig.marfa.catalog.read()
+        rig.backend.catalogFailure = FakeRefusal(reason: "Offline.")
+        await rig.marfa.catalog.read()
+        rig.model.settleViews(catalogChanged: true)
+        #expect(rig.hub.place == .view("v1"))
+    }
+
     @Test func theFoldedPlacesNameWhereTheBrowserIs() {
         let rig = Rig(place: .tag("lisbon"))
         #expect(BarPlace.currentName(of: rig.model) == .items)
