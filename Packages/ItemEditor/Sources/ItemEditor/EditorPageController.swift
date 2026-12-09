@@ -70,7 +70,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         "composition", "operation-pending", "stale-document", "hidden-text",
     ]
 
-    /// - Parameter folder: The editor page's folder, which holds `index.html`.
+    /// - Parameters:
+    ///   - folder: The editor page's folder, which holds `index.html`.
+    ///   - flushLimit: How long the page has to hand its text over or to answer an offered title.
     init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5)) {
         self.folder = folder
         self.pageURL = folder.appending(path: "index.html")
@@ -296,10 +298,11 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             return .shown
         }
         guard let arguments = prepare(.showTitle, [title, expected]) else { return .unanswered }
-        let answer = try? await webView.callAsyncJavaScript(
-            "return \(EditorPageFunction.showTitle.expression)",
-            arguments: arguments, in: nil, contentWorld: .page)
-        switch answer as? String {
+        // The session waits for the answer and saves nothing meanwhile, so a page that does not answer in time counts
+        // as one that did not take the title.
+        let answer = await run("return \(EditorPageFunction.showTitle.expression)", arguments, within: flushLimit)
+        guard case .value(let box) = answer else { return .unanswered }
+        switch box.value as? String {
         case "shown":
             self.title = title
             return .shown

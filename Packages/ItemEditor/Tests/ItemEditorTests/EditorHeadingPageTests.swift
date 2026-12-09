@@ -18,9 +18,12 @@ struct EditorHeadingPageTests {
         let controller: EditorPageController
         private(set) var titles: [String] = []
 
-        init(title: String, body: String = "Some text\n", width: CGFloat = 900, height: CGFloat = 600) throws {
+        init(
+            title: String, body: String = "Some text\n", width: CGFloat = 900, height: CGFloat = 600,
+            flushLimit: Duration = .seconds(30)
+        ) throws {
             let folder = try #require(ItemEditor.pageFolder)
-            controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(30))
+            controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: flushLimit)
             controller.webView.frame = NSRect(x: 0, y: 0, width: width, height: height)
             controller.handlers.titleChanged = { [weak self] in self?.titles.append($0) }
             controller.apply(EditorHeadingPageTests.heading())
@@ -170,6 +173,56 @@ struct EditorHeadingPageTests {
         #expect(title == "Old")
         #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .shown)
         #expect(try await page.field() == "From elsewhere")
+    }
+
+    /// A page that takes an offered title but never answers holds the session's queue only for the page's time limit.
+    ///
+    /// So a save still goes out. A title the page took after the session stopped waiting is the session's once the
+    /// page answers again.
+    @Test func aPageThatNeverAnswersAnOfferedTitleHoldsNoSaveBack() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Some text\n"))
+        let editor = session(document, rescue: scratch.rescue)
+        let page = try Page(title: "Plan", flushLimit: .milliseconds(300))
+        let controller = page.controller
+        defer { controller.teardown() }
+        controller.handlers.changed = { editor.bodyEdited($0, generation: $1) }
+        controller.handlers.titleChanged = { editor.titleEdited($0) }
+        await editor.start()
+        editor.attach(controller)
+        #expect(await page.settle())
+        // The page takes each offer and holds its answer until the test lets the offers through.
+        try await page.run(
+            """
+            const show = window.editor.showTitle
+            const offers = []
+            window.editor.showTitle = (text, expected) =>
+              new Promise((answer) => offers.push(() => answer(show(text, expected))))
+            window.answerOffers = () => {
+              window.editor.showTitle = show
+              for (const offer of offers) offer()
+            }
+            """)
+
+        document.change(title: "Theirs")
+        #expect(await eventually { editor.running == .update }, "The update waits on the page's answer.")
+        editor.bodyEdited("Mine\n")
+        await editor.save()
+
+        #expect(document.saves.map(\.edit.body) == ["Mine\n"], "The save went out though the page never answered.")
+        #expect(editor.title == "Plan", "The session holds no title the page has not said it shows.")
+
+        try await page.run("window.answerOffers()")
+
+        #expect(await eventually { sameBytes(editor.title, "Theirs") }, "The title offered again is shown.")
+        #expect(try await page.field() == "Theirs")
+        #expect(editor.notices.isEmpty)
+        editor.titleEdited("Theirs, then mine")
+        await editor.save()
+        #expect(sameBytes(document.current?.title, "Theirs, then mine"))
+        #expect(document.copies.isEmpty)
+        #expect(editor.notices.isEmpty, "The title was saved on the version that holds the title the page showed.")
     }
 
     @Test func aPageStillLoadingForTheFirstTimeHasNoTitleToHandOver() async throws {

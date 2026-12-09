@@ -182,6 +182,15 @@ test('a change made elsewhere never replaces typing the app has not heard of yet
   expect(titles()).toEqual(['Old typed'])
 })
 
+test('a field that already shows the offered title has shown it', () => {
+  heading.show('Old', null)
+  // An earlier offer reached the field after the app stopped waiting for its answer.
+  expect(heading.show('From elsewhere', 'Old')).toBe('shown')
+  expect(heading.show('From elsewhere', 'Old')).toBe('shown')
+  expect(field.value).toBe('From elsewhere')
+  expect(posted).toEqual([])
+})
+
 test('typing the app already heard of is not replaced either', () => {
   heading.show('Old', null)
   type('!')

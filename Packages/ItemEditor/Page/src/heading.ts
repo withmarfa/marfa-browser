@@ -212,14 +212,15 @@ export class ItemHeading {
   /** Shows `text` as the title in place of `expected`, the title the app holds.
    *
    *  The app can hold an older title than the field: a change the person just made may still be on its way to it. So
-   *  the field takes `text` only while it holds exactly `expected`, and the person's typing is never replaced. With
+   *  the field takes `text` only while it holds exactly `expected`, and the person's typing is never replaced. A field
+   *  that holds `text` already shows it, as when an earlier offer of it was answered too late for the app. With
    *  `expected` null the app replaces whatever the field holds, as when the item first shows or the person asks for
    *  the item's own text. */
   show(text: string, expected: string | null): TitleShown {
     if (expected !== null) {
       if (this.composing) return 'composing'
       this.report()
-      if (this.exact !== expected) return 'typed'
+      if (this.exact !== expected && this.exact !== text) return 'typed'
     }
     this.exact = text
     this.field.value = text
