@@ -1640,6 +1640,39 @@
         }
       }
     },
+    "Nothing was moved to the Bin, because this item’s text was not saved. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was moved to the Bin, because this item’s text was not saved. %@"
+          }
+        }
+      }
+    },
+    "This item is in the Bin. Restore it to change it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin. Restore it to change it."
+          }
+        }
+      }
+    },
+    "These items are in the Bin. Restore them to change them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These items are in the Bin. Restore them to change them."
+          }
+        }
+      }
+    },
     "Nothing was moved to the Bin, because Marfa can’t tell what would go there. %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1849,6 +1882,28 @@
         }
       }
     },
+    "The text isn’t on this Mac. It shows once the item is restored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text isn’t on this Mac. It shows once the item is restored."
+          }
+        }
+      }
+    },
+    "Marfa Browser can’t read the text right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marfa Browser can’t read the text right now."
+          }
+        }
+      }
+    },
     "The file shows once the item is restored." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1977,6 +2032,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this item permanently?"
+          }
+        }
+      }
+    },
+    "Delete “%@” permanently?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete “%@” permanently?"
           }
         }
       }

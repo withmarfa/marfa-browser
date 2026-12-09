@@ -12,7 +12,8 @@ struct ItemPage: View {
             ItemPageView(
                 watcher: watcher,
                 context: ItemPageContext(
-                    panes: model.services.panes, files: model.backend, reader: model.backend, types: model.typeNames,
+                    panes: model.services.panes, files: model.backend, reader: model.backend, forms: model.backend,
+                    types: model.typeNames,
                     actions: model.itemActions(for: watcher.itemID),
                     editing: PanelEditing(
                         backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
@@ -29,31 +30,36 @@ struct ItemPage: View {
 
 /// An item in a window of its own.
 ///
-/// The window follows its item as the main window does, and says when it is gone. Its title is the item's name.
+/// The window follows its item as the main window does, and says when it is gone. Its title is the item's name. It
+/// runs on a shell model of its own that acts on the item alone, so the item commands in the menus, the page's menu
+/// and what is said of an action are the main window's.
 public struct ItemWindowView: View {
     private let value: ItemWindowValue
     private let services: BrowserServices
     private let backend: any ShellBackend
+    @State private var shell: ShellModel
     @State private var watcher: ItemWatcher
-    @State private var panelShown = false
-    @State private var tagPickerShown = false
-    @State private var types: TypeNames?
-    @State private var notice: String?
-    /// The property the panel is changing, kept by the window so a value outlives the page it was typed on.
-    @State private var propertyEdits: PropertyEditModel
+    @State private var typesRead = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
 
-    /// - Parameter setAside: The open Marfa's property changes set aside, which the main window lists, so a change
-    ///   this window sets aside is not lost with it.
+    /// - Parameters:
+    ///   - setAside: The open Marfa's property changes set aside, which the main window lists, so a change this
+    ///     window sets aside is not lost with it.
+    ///   - bringBrowserForward: Brings a browser window forward, opening one when there is none, for the commands
+    ///     this window hands to it.
     public init(
-        value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges
+        value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges,
+        bringBrowserForward: @escaping @MainActor () -> Void
     ) {
         self.value = value
         self.services = services
         self.backend = backend
-        _watcher = State(initialValue: ItemWatcher(itemID: value.itemID, source: services.listings))
-        _propertyEdits = State(
-            initialValue: PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside))
+        let watcher = ItemWatcher(itemID: value.itemID, source: services.listings)
+        let shell = ShellModel(services: services, backend: backend, setAside: setAside)
+        shell.windowItem = WindowItem(id: value.itemID, watcher: watcher, bringBrowserForward: bringBrowserForward)
+        _watcher = State(initialValue: watcher)
+        _shell = State(initialValue: shell)
     }
 
     public var body: some View {
@@ -67,62 +73,41 @@ public struct ItemWindowView: View {
     private var content: some View {
         Group {
             // The page waits for the types, so a file item is never drawn first as a note.
-            if let types {
+            if typesRead {
                 ItemPageView(
                     watcher: watcher,
                     context: ItemPageContext(
-                        panes: services.panes, files: backend, reader: backend, types: types, actions: actions,
+                        panes: services.panes, files: backend, reader: backend, forms: backend,
+                        types: shell.typeNames,
+                        actions: shell.itemActions(for: value.itemID),
                         editing: PanelEditing(
-                            backend: backend, properties: propertyEdits, unsaved: services.unsavedText),
+                            backend: backend, properties: shell.propertyEdits, unsaved: services.unsavedText,
+                            tagsChanged: { [shell] in await shell.refreshTags() }),
                         webPictures: services.preferences.webPictures),
-                    besideList: false, panelShown: $panelShown, tagPickerShown: $tagPickerShown
+                    besideList: false, panelShown: Bindable(shell).infoPanelShown,
+                    tagPickerShown: Bindable(shell).panelTagPickerShown
                 )
-                .safeAreaInset(edge: .bottom, spacing: 0) { noticeBar }
+                .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBar(model: shell) }
                 // The notice moves the page's inset, so the page and the notice move together, as in the main window.
-                .motion(value: notice)
+                .motion(value: shell.notice)
             } else {
                 LoadingSpinner()
             }
         }
-        .task { types = TypeNames(await backend.types()) }
+        .task {
+            await shell.loadCatalog()
+            typesRead = true
+        }
+        .onAppear { shell.windowItem?.close = { dismiss() } }
+        .onChange(of: shell.pendingWindow) { _, value in
+            guard let value else { return }
+            shell.pendingWindow = nil
+            openWindow(value: value)
+        }
+        .focusedSceneValue(\.shell, shell)
+        .sheet(item: shell.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: shell, target: $0) }
+        .deleteDialogs(model: shell)
         .navigationTitle(watcher.row.map(RowText.name) ?? Words.item)
         .frame(minWidth: 480, minHeight: 360)
-    }
-
-    /// The window's short message, floating at its foot as the main window's is.
-    @ViewBuilder private var noticeBar: some View {
-        if let notice {
-            FloatingNotice(Text(verbatim: notice), onDismiss: { self.notice = nil })
-                .padding(.horizontal, Spacing.step16)
-                .padding(.bottom, Spacing.step16)
-                .task(id: notice) {
-                    try? await Task.sleep(for: .seconds(8))
-                    if !Task.isCancelled { self.notice = nil }
-                }
-        }
-    }
-
-    private var actions: ItemPageActions {
-        let id = value.itemID
-        let instanceID = value.instanceID
-        let backend = backend
-        return ItemPageActions(
-            close: { dismiss() },
-            restore: { Task { _ = await backend.apply(.restore, to: [id]) } },
-            setTier: { tier in Task { _ = await backend.apply(.setTier(tier), to: [id]) } },
-            setArchived: { archived in Task { _ = await backend.apply(archived ? .archive : .unarchive, to: [id]) } },
-            setFavourite: { on in
-                let tag = ItemDetail.favouriteTag
-                let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [id])
-                if let first = result.failures.first { notice = Words.failure(first.reason, count: 1, of: 1) }
-                return result.failures.isEmpty
-            },
-            openItem: nil,
-            copyLink: {
-                notice =
-                    ItemPageActions.copyAppLink(instanceID: instanceID, itemID: id) ? Words.linkCopied : Words.noLink
-            },
-            shareLink: ShellLinks.share(instanceID: instanceID, itemID: id, web: backend.webURL(of: id)),
-            openInWindow: nil, moveToBin: nil)
     }
 }

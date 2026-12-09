@@ -180,6 +180,17 @@ enum Words {
         String(localized: "\(done) of \(total) items", bundle: .module)
     }
 
+    static func notBinnedBecauseUnsaved(_ reason: String) -> String {
+        String(
+            localized: "Nothing was moved to the Bin, because this item’s text was not saved. \(reason)",
+            bundle: .module)
+    }
+    /// What is said of a change asked of items in the Bin, which cannot be changed until they are restored.
+    static func inBinCantChange(count: Int) -> String {
+        count == 1
+            ? String(localized: "This item is in the Bin. Restore it to change it.", bundle: .module)
+            : String(localized: "These items are in the Bin. Restore them to change them.", bundle: .module)
+    }
     static func couldNotReadDelete(_ reason: String) -> String {
         String(
             localized: "Nothing was moved to the Bin, because Marfa can’t tell what would go there. \(reason)",
@@ -219,9 +230,13 @@ enum Words {
                     localized: "Delete the \(confirmation?.ids.count ?? 0) items shown permanently?", bundle: .module)
             }
         case .purge:
-            (confirmation?.ids.count ?? 1) == 1
-                ? String(localized: "Delete this item permanently?", bundle: .module)
-                : String(localized: "Delete \(confirmation?.ids.count ?? 0) items permanently?", bundle: .module)
+            if (confirmation?.ids.count ?? 1) != 1 {
+                String(localized: "Delete \(confirmation?.ids.count ?? 0) items permanently?", bundle: .module)
+            } else if let name = confirmation?.name, !name.isEmpty {
+                String(localized: "Delete “\(name)” permanently?", bundle: .module)
+            } else {
+                String(localized: "Delete this item permanently?", bundle: .module)
+            }
         case .moveToBin, nil:
             (confirmation?.ids.count ?? 1) == 1
                 ? String(localized: "Move this item to the Bin?", bundle: .module)

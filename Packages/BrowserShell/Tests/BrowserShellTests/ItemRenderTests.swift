@@ -42,6 +42,18 @@ import enum Marfa.ItemState
         RelatedItem(id: title, title: title, type: type)
     }
 
+    private static let binnedText = """
+        Four nights in Lisbon, 14 to 18 May.
+
+        - Fly out on the Thursday morning
+        - Stay in Alfama, near the tram
+
+          Book the table at Taberna da Rua das Flores before we go.
+
+        # Still to decide
+        Whether to take the train to Sintra on the Saturday or the Sunday.
+        """
+
     private let cases = [
         Case(name: "K04-note", type: "core.note", panel: true),
         Case(name: "K05-beside", type: "core.note", width: 560, beside: true),
@@ -128,7 +140,10 @@ import enum Marfa.ItemState
                 properties: ["url": .string("https://www.example.com/a/very/long/address/to/sintra-by-train/")])),
         Case(name: "N2-not-here", type: "core.note", notHere: true),
         Case(name: "item-gone", type: "core.note", gone: true),
-        Case(name: "bin-note", type: "core.note", inBin: true),
+        Case(
+            name: "bin-note", type: "core.note", inBin: true,
+            detail: ItemDetail(properties: ["body": .string(Self.binnedText)])),
+        Case(name: "bin-note-not-here", type: "core.note", inBin: true),
         Case(
             name: "conflicted-copy", type: "core.note",
             detail: ItemDetail(conflictedCopyOf: .here(linked("Sintra by train")))),
@@ -224,7 +239,7 @@ import enum Marfa.ItemState
         let view = ItemPageHarness(
             watcher: watcher,
             context: ItemPageContext(
-                panes: panes, files: backend, reader: backend, types: types, actions: actions,
+                panes: panes, files: backend, reader: backend, forms: backend, types: types, actions: actions,
                 editing: PanelEditing(
                     backend: backend,
                     properties: PropertyEditModel(

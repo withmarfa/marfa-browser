@@ -8,20 +8,22 @@ extension ShellModel {
     ///
     /// In the Bin, Move to Bin deletes the chosen items permanently, so it says Delete there.
     func title(of command: BrowserCommand) -> String {
-        command.id == BrowserCommand.moveToBin.id && place == .bin ? DesignWords.delete.string : command.title
+        command.id == BrowserCommand.moveToBin.id && place == .bin && windowItem == nil
+            ? DesignWords.delete.string : command.title
     }
 
     /// Whether the command can run now.
     ///
-    /// A menu item or a palette row that cannot run is dimmed, never hidden.
+    /// A menu item that cannot run is dimmed. The palette's list with no words leaves such a command out.
     func isEnabled(_ command: BrowserCommand) -> Bool {
+        if let windowItem { return isEnabled(command, inWindowOf: windowItem) }
         let hasTargets = !targets.isEmpty
         let single = targets.count == 1
         switch command {
         case .back: return canGoBack
         case .forward: return navigation.canGoForward
         case .openItem: return single
-        case .openInNewWindow: return single && place != .bin
+        case .openInNewWindow: return single && targets.first.map(canOpenInWindow) == true
         case .quickLook: return single
         case .copyLink: return single
         case .keepInLibrary, .moveToFeed, .addTag: return hasTargets && place != .bin
@@ -47,6 +49,7 @@ extension ShellModel {
     /// Runs the command, if it can run now.
     func perform(_ command: BrowserCommand) {
         guard isEnabled(command) else { return }
+        if handOverFromItemWindow(command) { return }
         switch command {
         case .back: back()
         case .forward: forward()
@@ -128,7 +131,7 @@ extension ShellModel {
     /// for the selected items.
     func openTagPicker() {
         let ids = targets
-        if let open = navigation.openItemID, ids == [open] {
+        if let open = windowItem?.id ?? navigation.openItemID, ids == [open] {
             infoPanelShown = true
             panelTagPickerShown = true
         } else if !ids.isEmpty {

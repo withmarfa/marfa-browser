@@ -59,6 +59,14 @@ final class ItemWatcher {
         return listing.count == 0 && !listing.isLoading && listing.completeness != .complete && binRow() == nil
     }
 
+    /// The version of the item as this Mac's copy holds it now, or `nil` while the copy holds no row for it.
+    ///
+    /// An item only the Marfa's own Bin lists has none, so a window of its own could not show it.
+    var heldVersion: Int64? {
+        guard let listing, listing.count > 0, listing.row(at: 0)?.id == itemID else { return nil }
+        return listing.version(at: 0)
+    }
+
     /// The row of the item as last read, which the page keeps showing while it reads again.
     var row: ItemRow? {
         switch status {

@@ -142,6 +142,62 @@ struct BinTests {
         #expect(rig.backend.purged.first?.items == [.init(id: "y", version: 6)])
     }
 
+    @Test func deletingTheOpenItemForGoodClosesItsPage() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.open("x")
+        try #require(rig.hub.openItemID == "x")
+
+        await rig.model.preparePurge(["x"])
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.backend.purged.first?.items.map(\.id) == ["x"])
+        #expect(rig.hub.openItemID == nil)
+        #expect(rig.model.watcher == nil)
+    }
+
+    @Test func deletingAnotherItemForGoodLeavesTheOpenItemOpen() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.open("x")
+
+        await rig.model.preparePurge(["y"])
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.hub.openItemID == "x")
+    }
+
+    @Test func anOpenItemTheBinRefusedToDeleteStaysOpen() async throws {
+        let (rig, _) = try onBin([far("x")])
+        rig.backend.failing = ["x"]
+        rig.model.open("x")
+
+        await rig.model.preparePurge(["x"])
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.hub.openItemID == "x")
+        #expect(rig.model.notice?.kind == .problem)
+    }
+
+    @Test func emptyingTheBinClosesTheOpenItem() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.open("y")
+
+        rig.model.requestEmptyBin()
+        await rig.model.confirm(try #require(rig.model.confirmation))
+
+        #expect(rig.hub.openItemID == nil)
+    }
+
+    @Test func theQuestionNamesTheOneItemItDeletesForGood() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        await rig.model.preparePurge(["y"])
+        let one = try #require(rig.model.confirmation)
+        #expect(Words.confirmTitle(one) == "Delete “Item y” permanently?")
+
+        rig.model.confirmation = nil
+        await rig.model.preparePurge(["x", "y"])
+        #expect(Words.confirmTitle(rig.model.confirmation) == "Delete 2 items permanently?")
+    }
+
     @Test func anItemOnlyTheMarfasBinHoldsOpensInTheBinAndCanBeRestored() async throws {
         let row = far("far")
         let (rig, _) = try onBin([row])
@@ -157,6 +213,51 @@ struct BinTests {
         await rig.model.apply(.restore, to: ["far"])
         #expect(rig.backend.applied.last?.0 == .restore)
         #expect(rig.backend.applied.last?.1 == ["far"])
+    }
+
+    @Test func anItemInTheBinIsOfferedOnlyRestoreAndDeleteWhateverTheMenuAsks() {
+        let binned = far("b")
+        let kept = ItemRow.make("k", tier: .library)
+        for command in [BrowserCommand.moveToFeed, .keepInLibrary, .archive, .unarchive, .addTag, .changeType] {
+            #expect(!ShellModel.allows(command, for: binned), "\(command.id) is offered for an item in the Bin.")
+        }
+        #expect(ShellModel.allows(.restore, for: binned))
+        #expect(ShellModel.allows(.moveToFeed, for: kept))
+        #expect(!ShellModel.allows(.restore, for: kept))
+    }
+
+    @Test func aChangeAskedOfAnItemInTheBinSaysSoAndSendsNothing() async throws {
+        let (rig, _) = try onBin([far("far"), far("other")])
+        rig.model.open("far")
+
+        await rig.model.apply(.setTier(.feed), to: ["far"])
+
+        #expect(rig.backend.applied.isEmpty)
+        #expect(rig.model.notice?.text == Words.inBinCantChange(count: 1))
+        #expect(Words.inBinCantChange(count: 1).contains("in the Bin"))
+    }
+
+    @Test func restoringFromTheBinTakesTheRestoredItemsOutOfTheSelection() async throws {
+        let (rig, _) = try onBin([far("x"), far("y"), far("z")])
+        rig.model.click(0, command: false, shift: false)
+        rig.model.click(1, command: true, shift: false)
+        rig.model.click(2, command: true, shift: false)
+        #expect(rig.model.selection.count == 3)
+
+        await rig.model.apply(.restore, to: ["x", "y"])
+        #expect(rig.model.selection.ids == ["z"])
+
+        // So does Undo of a move to the Bin, which restores through the notice.
+        rig.model.click(0, command: false, shift: false)
+        await rig.model.undo(UndoStep(title: "Undo", action: .restore, ids: ["x"]))
+        #expect(rig.model.selection.isEmpty)
+        rig.model.click(2, command: false, shift: false)
+
+        // The page's own Restore on the open item, which is selected as well.
+        rig.model.open("z")
+        rig.model.itemActions(for: "z").restore()
+        try await reach { rig.backend.applied.last?.1 == ["z"] }
+        try await reach { rig.model.selection.isEmpty }
     }
 
     @Test func anItemInTheBinOpensInTheWindowThatKnowsItsRowWhateverTheSetting() throws {

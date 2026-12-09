@@ -289,8 +289,12 @@ final class FakeBackend: ShellBackend {
             refused: shown.compactMap { item in refusedOnPurgePlan[item.id].map { .init(id: item.id, reason: $0) } })
     }
 
+    /// A gate each purge waits at before it answers, for a test of a request made while one is out.
+    var purgeGate: AsyncStream<Void>?
+
     func purge(_ plan: PurgePlan) async -> BatchResult {
         purged.append(plan)
+        if let purgeGate { for await _ in purgeGate { break } }
         return BatchResult(failures: plan.items.map(\.id).filter(failing.contains).map { .init(id: $0, reason: "No.") })
     }
 

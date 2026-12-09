@@ -24,6 +24,12 @@ enum ItemWords {
     static var fileShowsWhenRestored: String {
         String(localized: "The file shows once the item is restored.", bundle: .module)
     }
+    static var textShowsWhenRestored: String {
+        String(localized: "The text isn’t on this Mac. It shows once the item is restored.", bundle: .module)
+    }
+    static var cantReadText: String {
+        String(localized: "Marfa Browser can’t read the text right now.", bundle: .module)
+    }
     static var playbackProblem: String { String(localized: "This file can’t be played.", bundle: .module) }
     static var webPicturesNotLoaded: String {
         String(localized: "Pictures from websites aren’t loaded.", bundle: .module)

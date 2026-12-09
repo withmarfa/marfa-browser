@@ -10,6 +10,8 @@ struct ItemPageContext {
     let files: any ItemFileAccess
     /// Reads what the page shows beyond the item's row.
     let reader: any ItemReading
+    /// Names the fields an item's title and text are held in, for the text of an item opened in the Bin.
+    let forms: any ItemMaking
     let types: TypeNames
     let actions: ItemPageActions
     /// What changes the item's properties and tags.
@@ -23,8 +25,9 @@ struct ItemPageContext {
 /// The open item: its bar, its page and its panel.
 ///
 /// The page is the editor from the pane provider for a note or any type with no page of its own, and a viewer for a
-/// picture, PDF, web page, recording or video. An item deleted elsewhere is a state the page says, not a fault: the
-/// editor is taken away so nothing is saved into an item that is no longer there.
+/// picture, PDF, web page, recording or video. An item opened in the Bin has its title and text to read, with no
+/// editor. An item deleted elsewhere is a state the page says, not a fault: the editor is taken away so nothing is
+/// saved into an item that is no longer there.
 struct ItemPageView: View {
     let watcher: ItemWatcher
     let context: ItemPageContext
@@ -98,29 +101,65 @@ struct ItemPageView: View {
         ) {
             TypeIcon(look.icon, family: look.family)
         } menu: {
-            CommandItem(.copyLink, action: actions.copyLink)
-            if let link = actions.shareLink {
-                ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
-            }
-            if let openInWindow = actions.openInWindow {
-                CommandItem(.openInNewWindow, action: openInWindow)
-            }
-            Divider()
-            if row.tier == .feed {
-                CommandItem(.moveToLibrary) { actions.setTier(.library) }
-            } else if row.tier == .library {
-                CommandItem(.moveToFeed) { actions.setTier(.feed) }
-            }
-            if row.state == .archived {
-                CommandItem(.unarchive) { actions.setArchived(false) }
-            } else if row.state == .active {
-                CommandItem(.archive) { actions.setArchived(true) }
-            }
-            if let moveToBin = actions.moveToBin, row.state != .trashed {
-                Divider()
-                CommandItem(.moveToBin, action: moveToBin)
+            ForEach(Array(Self.menuEntries(for: row, actions: actions).enumerated()), id: \.offset) { _, entry in
+                switch entry {
+                case .copyLink: CommandItem(.copyLink, action: actions.copyLink)
+                case .share:
+                    if let link = actions.shareLink {
+                        ShareLink(item: link) { Label(Words.share, systemImage: Symbol.share.systemName) }
+                    }
+                case .openInNewWindow:
+                    if let openInWindow = actions.openInWindow {
+                        CommandItem(.openInNewWindow, action: openInWindow)
+                    }
+                case .divider: Divider()
+                case .moveToLibrary: CommandItem(.moveToLibrary) { actions.setTier(.library) }
+                case .moveToFeed: CommandItem(.moveToFeed) { actions.setTier(.feed) }
+                case .unarchive: CommandItem(.unarchive) { actions.setArchived(false) }
+                case .archive: CommandItem(.archive) { actions.setArchived(true) }
+                case .moveToBin:
+                    if let moveToBin = actions.moveToBin { CommandItem(.moveToBin, action: moveToBin) }
+                case .restore: CommandItem(.restore, action: actions.restore)
+                case .deleteForGood:
+                    if let deleteForGood = actions.deleteForGood { CommandItem(.delete, action: deleteForGood) }
+                }
             }
         }
+    }
+
+    /// One line of the bar's More menu.
+    enum MenuEntry: Hashable {
+        case copyLink, share, openInNewWindow, divider
+        case moveToLibrary, moveToFeed, unarchive, archive, moveToBin
+        case restore, deleteForGood
+    }
+
+    /// The lines of the More menu for `row`, in order, by what the item's state allows (``ShellModel/allows(_:for:)``).
+    ///
+    /// An item in the Bin is offered Restore and Delete, and nothing that changes it.
+    static func menuEntries(for row: ItemRow, actions: ItemPageActions) -> [MenuEntry] {
+        var entries: [MenuEntry] = [.copyLink]
+        if actions.shareLink != nil { entries.append(.share) }
+        if actions.openInWindow != nil { entries.append(.openInNewWindow) }
+        if ShellModel.allows(.restore, for: row) {
+            entries += [.divider, .restore]
+            if actions.deleteForGood != nil { entries += [.divider, .deleteForGood] }
+            return entries
+        }
+        let toLibrary = row.tier == .feed && ShellModel.allows(.keepInLibrary, for: row)
+        let toFeed = row.tier == .library && ShellModel.allows(.moveToFeed, for: row)
+        let unarchive = ShellModel.allows(.unarchive, for: row)
+        let archive = ShellModel.allows(.archive, for: row)
+        if toLibrary || toFeed || unarchive || archive { entries.append(.divider) }
+        if toLibrary { entries.append(.moveToLibrary) }
+        if toFeed { entries.append(.moveToFeed) }
+        if unarchive {
+            entries.append(.unarchive)
+        } else if archive {
+            entries.append(.archive)
+        }
+        if actions.moveToBin != nil, ShellModel.allows(.moveToBin, for: row) { entries += [.divider, .moveToBin] }
+        return entries
     }
 
     /// Adds the item to the favourites or takes it out, as the star stands now, then reads its tags again.
@@ -183,6 +222,10 @@ struct ItemPageView: View {
                         context.panes.editor(itemID, heading(for: row).lines(titleCaret: context.titleCaret))
                             .id(itemID)
                             .onAppear { editorOpenFor = itemID }
+                    } else if inBin {
+                        BinnedItemText(
+                            row: row, line: heading(for: row).lineText(), reader: context.reader,
+                            forms: context.forms)
                     }
                 }
             }

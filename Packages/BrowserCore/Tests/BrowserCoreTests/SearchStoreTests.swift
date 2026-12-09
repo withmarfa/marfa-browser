@@ -113,6 +113,13 @@ struct PaletteRequestTests {
         #expect(hub.takePaletteRequest() == nil)
     }
 
+    @Test func aCommandAskedOfABrowserWindowIsTakenOnce() {
+        let hub = NavigationHub()
+        hub.askToRun(.newItem)
+        #expect(hub.takeCommandRequest() == .newItem)
+        #expect(hub.takeCommandRequest() == nil)
+    }
+
     @Test func aProblemToTellIsTakenOnce() {
         let hub = NavigationHub()
         hub.tell("Couldn’t add it.")

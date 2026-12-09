@@ -32,21 +32,7 @@ struct ShellWindow: View {
         .sheet(item: model.dismissing(\.nameSheet)) { NameSheet(shell: model, kind: $0) }
         .sheet(item: Bindable(model).tagSheet) { TagSheet(shell: model, target: $0) }
         .sheet(item: model.dismissing(\.changeTypeTarget)) { ChangeTypeSheet(shell: model, target: $0) }
-        .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
-            DeleteProgressSheet(model: model)
-        }
-        .alert(
-            Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
-        ) { confirmation in
-            Button(Words.cancel, role: .cancel) {}
-            Button(Words.confirmButton(confirmation), role: .destructive) {
-                Task { await model.confirm(confirmation) }
-            }
-        } message: { confirmation in
-            Text(Words.confirmMessage(confirmation, names: model.typeNames))
-        }
-        // A quit ends the question as Cancel does, rather than being refused without a word.
-        .dialogPreventsAppTermination(false)
+        .deleteDialogs(model: model)
         .quickLookPreview(Bindable(model).previewURL)
         // A drop while files are being added is refused, so it is never taken and then lost.
         .dropDestination(for: URL.self) { urls, _ in
@@ -78,6 +64,30 @@ struct ShellWindow: View {
 
     /// The least a main window is, which the bar fits with its places folded and the field at its least.
     nonisolated static let minimumSize = CGSize(width: 640, height: 420)
+}
+
+/// The question a delete asks and the progress sheet of a long one, for a window whose model runs deletes.
+private struct DeleteDialogs: ViewModifier {
+    let model: ShellModel
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: deleting, onDismiss: { model.progressSheetDismissed() }) {
+                DeleteProgressSheet(model: model)
+            }
+            .alert(
+                Words.confirmTitle(model.confirmation), isPresented: confirming, presenting: model.confirmation
+            ) { confirmation in
+                Button(Words.cancel, role: .cancel) {}
+                Button(Words.confirmButton(confirmation), role: .destructive) {
+                    Task { await model.confirm(confirmation) }
+                }
+            } message: { confirmation in
+                Text(Words.confirmMessage(confirmation, names: model.typeNames))
+            }
+            // A quit ends the question as Cancel does, rather than being refused without a word.
+            .dialogPreventsAppTermination(false)
+    }
 
     private var deleting: Binding<Bool> {
         Binding(get: { model.deleteProgress != nil }, set: { _ in })
@@ -85,6 +95,13 @@ struct ShellWindow: View {
 
     private var confirming: Binding<Bool> {
         Binding(get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } })
+    }
+}
+
+extension View {
+    /// Shows the delete question and the progress of a long delete, which `model` runs.
+    func deleteDialogs(model: ShellModel) -> some View {
+        modifier(DeleteDialogs(model: model))
     }
 }
 

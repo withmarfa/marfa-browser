@@ -62,7 +62,7 @@ extension AppRoot {
 
 /// Brings the app's browser window in front of the app the person is in.
 @MainActor
-private enum ShownWindow {
+enum ShownWindow {
     /// Brings the browser window forward, opening one when there is none, even when only Settings or an item window is
     /// open.
     ///

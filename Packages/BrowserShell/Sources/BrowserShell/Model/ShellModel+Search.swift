@@ -63,10 +63,15 @@ extension ShellModel {
     }
 
     /// Takes what the app handed to a browser window and acts on it here: the palette it asked for, then a problem to
-    /// tell.
+    /// tell, a notice to show and a command to run.
     func takeHandedRequests() {
         if let mode = navigation.takePaletteRequest() { openPalette(mode) }
         if let problem = navigation.takeProblemRequest() { showProblem(problem) }
+        if let notice = navigation.takeNoticeRequest() {
+            showNotice(
+                notice.text, undo: UndoStep(title: notice.undoTitle, action: notice.undoAction, ids: notice.ids))
+        }
+        if let command = navigation.takeCommandRequest() { perform(command) }
     }
 
     /// One listing of every recently opened item, which the palette orders by when each was opened, or `nil` where the
