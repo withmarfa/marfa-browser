@@ -95,8 +95,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
-  conflict. An answer older than the version a part is based on, such as a settlement after a newer save's answer, only
-  takes its text out of the queue.
+  conflict. A settlement while newer text of the part is queued answers older text, so it only raises the version.
+  Version never decides it, because an answer with no version gives the base version.
 - `SaveOutcome.merged(version:fields:)` means the Marfa settled a collision on a field the save sent by the type's merge
   policy, under which the item keeps the text the save sent, at a version that can be more than one past the version the
   save read. The editor treats it as `.saved`. The answer's fields are the item type's names, so the editor does not
@@ -214,9 +214,11 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
   nothing but the fields the copy keeps.
-- After a save is kept as a copy, text typed since in each part that collided goes to a file, never to the item on the
-  version the copy was made from, until the person opens the copy or shows the item's text. A part of that save the
-  item holds exactly landed, so it saves to the item as before. A save queued before the copy follows it to the copy;
+- After a save is kept as a copy, text typed since in each part that went to the copy goes to a file, never to the item
+  on the version the copy was made from, until the person opens the copy or shows the item's text. The answer says
+  which parts went to the copy (`SaveOutcome.keptAsCopy`'s `copied`, from the answer's strategy for each field); the
+  others are saved at the answer's version, with no read, because the working copy can show sent text it does not
+  hold. When the answer does not say, every part is held. A save queued before the copy follows it to the copy;
   when it lands on the item instead, the item holds that text, so saving goes on to the item and the notice says so.
 
 - **The title is typed in the page.** The page draws the item's heading (the title's field, the line under it and a

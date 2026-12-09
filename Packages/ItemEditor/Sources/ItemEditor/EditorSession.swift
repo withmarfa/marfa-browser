@@ -1018,7 +1018,7 @@ public final class EditorSession {
             break
         case .queued:
             states[.body, default: PartLedger()].lateEnqueued(text)
-        case .keptAsCopy(let copyID, _):
+        case .keptAsCopy(let copyID, _, _, _):
             let words = String(
                 localized: "The Marfa kept its own text for this item, and saved yours as a copy.", bundle: .module)
             replaceNotices(
@@ -1070,17 +1070,15 @@ public final class EditorSession {
             await catchUp()
         case .queued:
             for (part, text) in parts(of: edit) { states[part, default: PartLedger()].enqueued(text) }
-        case .keptAsCopy(let copyID, _):
-            // The Marfa writes the parts that did not collide to the item (`versions/merge-stale`) and keeps the item's
-            // value of each one that did (`auto-keep-both`). The answer names the colliding fields by the type's
-            // names, so the item says which parts landed: one that holds exactly the text sent.
-            let sent = parts(of: edit)
-            let current = sent.count > 1 ? try? await document.read() : nil
-            for (part, text) in sent {
-                if let current, same(Self.value(of: part, in: current), text) {
-                    accepted(part, text, version: current.version, directly: directly)
+        case .keptAsCopy(let copyID, _, let copied, let version):
+            // The working copy can still show the text sent for a part that went to the copy, so only the answer
+            // says where each part went.
+            let toCopy = parts(of: copied).map(\.part)
+            for (part, text) in parts(of: edit) {
+                if toCopy.contains(part) {
+                    await keptAsCopy(part, text, copyID: copyID)
                 } else {
-                    await keptAsCopy(part, text, copyID: copyID, read: current)
+                    accepted(part, text, version: version, directly: directly)
                 }
             }
             noticeCopy(copyID)
@@ -1144,9 +1142,7 @@ public final class EditorSession {
     /// Where nothing was typed since, the editor shows what the item holds now. Text typed since is held: it goes to a
     /// file on each pause, never to the item on the version the copy was made from. A save queued before the copy that
     /// follows it there leaves nothing held, so the editor goes back to the item.
-    ///
-    /// - Parameter read: The item as read after the answer, if it was read already.
-    private func keptAsCopy(_ part: EditorPart, _ text: String, copyID: String, read: ItemText?) async {
+    private func keptAsCopy(_ part: EditorPart, _ text: String, copyID: String) async {
         states[part, default: PartLedger()].keptAsCopy(text)
         release(part, holding: text)
         guard same(draft(part), text) else {
@@ -1154,8 +1150,7 @@ public final class EditorSession {
             holdForCopy(part)
             return
         }
-        let current: ItemText?
-        if let read { current = read } else { current = try? await document.read() }
+        let current = try? await document.read()
         // Text typed while the item was read is held as if it had been typed before the answer.
         guard same(draft(part), text) else {
             states[part]?.holdForCopy(copyID)

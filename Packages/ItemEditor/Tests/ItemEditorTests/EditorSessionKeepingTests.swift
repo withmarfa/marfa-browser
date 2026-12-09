@@ -172,7 +172,10 @@ struct EditorSessionKeepingTests {
         #expect(scratch.texts == ["AB"])
 
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "A"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "A"), version: 1)))
 
         #expect(await eventually { editor.notices.contains { $0.kind == .keptAsCopy("copy-9") } })
         #expect(scratch.texts == ["AB"], "Only text that is in the copy lets its file go.")
@@ -500,10 +503,16 @@ struct EditorSessionKeepingTests {
         document.change(body: "Theirs", tell: false)
 
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "A"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "A"), version: 2)))
         #expect(await eventually { editor.holdsTextOfACopy })
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "AB"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "AB"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "AB"), version: 2)))
 
         #expect(await eventually { !editor.holdsTextOfACopy }, "Everything typed is in the copy.")
         #expect(editor.body == "Theirs")
@@ -529,7 +538,10 @@ struct EditorSessionKeepingTests {
         await editor.save()
 
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "A"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "A"), version: 1)))
         #expect(await eventually { editor.holdsTextOfACopy })
         #expect(scratch.texts == ["AB"])
         document.settle(SaveSettlement(edit: DocumentEdit(body: "AB"), outcome: .saved(version: 3)))

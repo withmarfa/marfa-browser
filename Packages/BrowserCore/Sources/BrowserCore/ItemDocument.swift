@@ -68,8 +68,13 @@ public enum SaveOutcome: Hashable, Sendable {
     case queued
     /// The server applied the edit over changes made since, field by field.
     case merged(version: Int64, fields: [String])
-    /// The server kept its own value and wrote the edit to a new item, a conflicted copy, so both texts exist.
-    case keptAsCopy(copyID: String, fields: [String])
+    /// The server kept its own value of a field the edit sent and wrote the edit's value to a new item, a conflicted
+    /// copy, so both texts exist.
+    ///
+    /// `fields` names each colliding field by the item type's names. `copied` is the part of the edit that went to the
+    /// copy; the item took the rest of the edit at `version`, the version the write made. When the answer does not say
+    /// which fields went to the copy, or gives no version, `copied` is the whole edit.
+    case keptAsCopy(copyID: String, fields: [String], copied: DocumentEdit, version: Int64)
     /// The edit is held and not sent until something changes, such as the person's sign-in. The text is in the value.
     case held(UnsentEdit)
     /// The server refused the edit. The text is in the value, to show the person and keep.

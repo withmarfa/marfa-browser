@@ -14,8 +14,9 @@ import Testing
 /// - A field another writer changed since the save read it collides, even where both wrote the same text. The field's
 ///   merge policy (``titlePolicy``, ``bodyPolicy``) settles it. Under `lastWriterWins` the item takes the text sent and
 ///   the answer is `.merged(version:fields:)`. Under `keepBothCopies` the item keeps its own text and the text sent
-///   goes into a conflicted copy, answered `.keptAsCopy(copyID:fields:)`, which names every colliding field, kept or
-///   not. The copy is the item as it stood, with only the kept fields taken from the save.
+///   goes into a conflicted copy, answered `.keptAsCopy(copyID:fields:copied:version:)`, which names every colliding
+///   field, kept or not, and gives the part of the save that went to the copy. The copy is the item as it stood, with
+///   only the kept fields taken from the save.
 /// - Any other field takes the text sent, beside the other writer's changes to fields the save did not send. It takes
 ///   it even when another field was kept as a copy.
 ///
@@ -67,6 +68,8 @@ final class FakeDocument: ItemDocument, Sendable {
         var readGate: Gate?
         var reads = 0
         var otherWriterAfterSave: String?
+        var readsSentAfterCopy = false
+        var shownAfterCopy: ItemText?
         var updates: [Feed<ItemText>] = []
         var settlements: [Feed<SaveSettlement>] = []
         var deleted = false
@@ -156,6 +159,13 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.otherWriterAfterSave = newValue } }
     }
 
+    /// Whether a read after a save kept as a copy shows the item with every field the save sent, as the working copy
+    /// shows a queued edit until it reads the item back, until the next save or change.
+    var readsSentAfterCopy: Bool {
+        get { state.withLock { $0.readsSentAfterCopy } }
+        set { state.withLock { $0.readsSentAfterCopy = newValue } }
+    }
+
     /// The fewest updates any reader of ``updates()`` has finished handling.
     var handledUpdates: Int { state.withLock { $0.updates.map(\.handled).min() ?? 0 } }
 
@@ -165,7 +175,7 @@ final class FakeDocument: ItemDocument, Sendable {
     func read() async throws -> ItemText? {
         let (item, pause, gate) = state.withLock { state in
             state.reads += 1
-            return (state.deleted ? nil : state.current, state.readPause, state.readGate)
+            return (state.deleted ? nil : state.shownAfterCopy ?? state.current, state.readPause, state.readGate)
         }
         if let pause { try? await Task.sleep(for: pause) }
         await gate?.wait()
@@ -192,6 +202,7 @@ final class FakeDocument: ItemDocument, Sendable {
         }
         let step: Step = state.withLock { state in
             state.saves.append(Save(edit: edit, readAt: version))
+            state.shownAfterCopy = nil
             guard !state.deleted, var item = state.current else {
                 return .answered(.refused(UnsentEdit(edit: edit, reason: "The item was deleted.")))
             }
@@ -247,10 +258,24 @@ final class FakeDocument: ItemDocument, Sendable {
                     state.current = item
                     state.versions[item.version] = item
                 }
+                if copyID != nil, state.readsSentAfterCopy {
+                    var shown = item
+                    if let title = edit.title { shown.title = title }
+                    if let body = edit.body { shown.body = body }
+                    state.shownAfterCopy = shown
+                }
                 // The version this write made, which a later change does not move.
                 let outcome: SaveOutcome
                 if let copyID {
-                    outcome = .keptAsCopy(copyID: copyID, fields: colliding)
+                    if case .serverWithoutVersion = state.answer {
+                        outcome = .keptAsCopy(copyID: copyID, fields: colliding, copied: edit, version: version)
+                    } else {
+                        let copied = DocumentEdit(
+                            title: kept.contains("title") ? edit.title : nil,
+                            body: kept.contains("body") ? edit.body : nil)
+                        outcome = .keptAsCopy(
+                            copyID: copyID, fields: colliding, copied: copied, version: item.version)
+                    }
                 } else {
                     switch state.answer {
                     case .slow: outcome = .queued
@@ -291,6 +316,7 @@ final class FakeDocument: ItemDocument, Sendable {
     func change(title: String? = nil, body: String? = nil, tell: Bool = true) {
         let item: ItemText? = state.withLock { state in
             guard var item = state.current else { return nil }
+            state.shownAfterCopy = nil
             if let title { item.title = title }
             if let body { item.body = body }
             item.version += 1
