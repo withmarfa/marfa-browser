@@ -70,7 +70,8 @@ struct ShellWindow: View {
         .onChange(of: model.link) { _, link in
             if link == .online { Task { await model.loadCatalog() } }
         }
-        .frame(minWidth: ShellWindow.minimumSize.width, minHeight: ShellWindow.minimumSize.height)
+        .scaledFrame(minWidth: ShellWindow.minimumSize.width)
+        .frame(minHeight: ShellWindow.minimumSize.height)
     }
 
     /// The least a main window is, which the bar fits with its places folded and the field at its least.
@@ -101,7 +102,7 @@ struct DeleteProgressSheet: View {
                 .keyboardShortcut(.cancelAction)
         }
         .padding(Spacing.step24)
-        .frame(width: PartSize.emptyDetail)
+        .scaledFrame(width: PartSize.emptyDetail)
         .interactiveDismissDisabled()
         .onAppear { model.progressSheetAppeared() }
     }

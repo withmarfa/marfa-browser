@@ -93,7 +93,7 @@ public struct FavouriteTile<Icon: View>: View {
     public var body: some View {
         Button(action: open) {
             HStack(spacing: Spacing.step8) {
-                icon.frame(width: PartSize.icon, height: PartSize.icon)
+                icon.scaledFrame(width: PartSize.icon, height: PartSize.icon)
                 name.lineLimit(1).truncationMode(.tail)
             }
             .textStyle(.body)
@@ -315,7 +315,7 @@ public struct EmptyMarfa: View {
                     ChoiceRow(Text(way.title), detail: way.detail, symbol: way.symbol, action: way.action)
                 }
             }
-            .frame(width: PartSize.ways)
+            .scaledFrame(width: PartSize.ways)
             .padding(.top, Spacing.step24 - Spacing.step6)
             Color.clear.frame(height: PartSize.waysLift)
             Spacer(minLength: 0)

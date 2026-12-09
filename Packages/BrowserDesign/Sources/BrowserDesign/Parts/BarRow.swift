@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The window's bar: 48 high on the desk, with the window's buttons, the way round the app, the search field in the
+/// The window's bar: ``PartSize/bar`` high on the desk, with the window's buttons, the way round the app, the search field in the
 /// middle of the room left, and the commands at the end.
 ///
 /// Every slot is always there, so nothing on the bar moves on its own: a command with nothing to do is dimmed, never
@@ -12,6 +12,7 @@ import SwiftUI
 public struct BarRow<Navigation: View, Places: View, FoldedPlaces: View, Field: View, Trailing: View>: View {
     @Environment(\.windowTint) private var windowTint
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.interfaceTextSize) private var textSize
     @State private var room = PartSize.windowButtons
     @State private var width: CGFloat = 0
     @State private var navigationWidth: CGFloat = 0
@@ -46,7 +47,11 @@ public struct BarRow<Navigation: View, Places: View, FoldedPlaces: View, Field: 
     public var body: some View {
         let isNarrow = BarRowRule.isNarrow(
             width: width, room: room, navigation: navigationWidth, places: placesWidth, trailing: trailingWidth)
-        BarLayout(room: room, fieldWidest: isNarrow ? PartSize.barFieldNarrow : PartSize.barField) {
+        let height = TextScale.points(PartSize.bar, textSize: textSize)
+        BarLayout(
+            room: room, fieldWidest: isNarrow ? PartSize.barFieldNarrow : PartSize.barField, height: height,
+            fieldHeight: TextScale.points(PartSize.control, textSize: textSize)
+        ) {
             HStack(spacing: Spacing.placesLead) {
                 navigation
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { navigationWidth = $0 })
@@ -67,12 +72,12 @@ public struct BarRow<Navigation: View, Places: View, FoldedPlaces: View, Field: 
                 .hidden()
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { placesWidth = $0 })
         }
-        .frame(height: PartSize.bar)
+        .frame(height: height)
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
         .foregroundStyle(DesignColor.text)
         .textStyle(.body)
-        .windowButtons(centredIn: PartSize.bar, room: $room)
+        .windowButtons(centredIn: height, room: $room)
         .modifier(BarScheme(scheme: windowTint.barColorScheme(in: colorScheme)))
     }
 }
@@ -136,6 +141,8 @@ enum BarRowRule {
 private struct BarLayout: Layout {
     let room: CGFloat
     let fieldWidest: CGFloat
+    let height: CGFloat
+    let fieldHeight: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
@@ -143,7 +150,7 @@ private struct BarLayout: Layout {
             BarRowRule.leadingInset(room: room) + (widths.first ?? 0) + PartSize.barFieldMinimum + (widths.last ?? 0)
             + 2 * Spacing.barGroup
             + Spacing.barEnd
-        return CGSize(width: proposal.width ?? least, height: PartSize.bar)
+        return CGSize(width: proposal.width ?? least, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -159,7 +166,7 @@ private struct BarLayout: Layout {
         let fieldWidth = frames.field.upperBound - frames.field.lowerBound
         subviews[1].place(
             at: CGPoint(x: bounds.minX + frames.field.lowerBound, y: bounds.midY), anchor: .leading,
-            proposal: ProposedViewSize(width: fieldWidth, height: PartSize.control))
+            proposal: ProposedViewSize(width: fieldWidth, height: fieldHeight))
         subviews[2].place(
             at: CGPoint(x: bounds.minX + frames.trailing, y: bounds.midY), anchor: .leading,
             proposal: ProposedViewSize(trailing))

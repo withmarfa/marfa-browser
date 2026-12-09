@@ -153,6 +153,20 @@ import Testing
                 to: folder.appending(path: "\(frame)-\(name).png"),
                 in: colorScheme)
         }
+        // A Debug build outside Applications, under its own name: Install is dimmed and the reason shows.
+        let debugCalls = Calls()
+        debugCalls.inApplications = false
+        let debug = flow(calls: debugCalls, appName: "Marfa Browser Debug")
+        debug.show(.thisMac)
+        try write(
+            SetupStepView(flow: debug, browser: FakeBrowser().open),
+            to: folder.appending(path: "S11d-Debug-Not-In-Applications-\(name).png"), in: colorScheme)
+        // A Debug build with no test folder set: Install is dimmed, and the long reason shows under the slot.
+        let unset = flow(installer: nil, appName: "Marfa Browser Debug")
+        unset.show(.thisMac)
+        try write(
+            SetupStepView(flow: unset, browser: FakeBrowser().open),
+            to: folder.appending(path: "S11c-Not-This-Build-\(name).png"), in: colorScheme)
         // At the largest text size on a short screen, the words and the slot scroll and the buttons stay in the window.
         let flow = flow(calls: Calls())
         flow.show(.thisMac)
@@ -162,18 +176,31 @@ import Testing
             to: folder.appending(path: "S11-24pt-Short-Screen-\(name).png"), in: colorScheme)
     }
 
+    /// Draws the view at the three interface text sizes.
+    ///
+    /// They are 11, 13 and 24 points, the least, the base and the most, so a part that does not follow the size shows. A name ends in its size, such as `S5-Sign-In-light-24pt.png`, except at 13.
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
-        let host = NSHostingView(
-            rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        // A window that is never ordered onto the screen, so that the system's own controls draw.
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+        for textSize in [11, 13, 24] as [CGFloat] {
+            let host = NSHostingView(
+                rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
+                    .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
+            host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            // A window that is never ordered onto the screen, so that the system's own controls draw.
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            // The window measures its words as it lays out, and takes the height they need.
+            for _ in 0..<2 {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+                host.frame = NSRect(origin: .zero, size: host.fittingSize)
+                host.layoutSubtreeIfNeeded()
+            }
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let name = url.deletingPathExtension().lastPathComponent + (textSize == 13 ? "" : "-\(Int(textSize))pt")
+            try #require(bitmap.representation(using: .png, properties: [:])).write(
+                to: url.deletingLastPathComponent().appending(path: name).appendingPathExtension("png"))
+        }
     }
 }

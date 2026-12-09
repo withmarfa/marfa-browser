@@ -140,6 +140,7 @@ extension View {
 private struct QuickAddOverlay: ViewModifier {
     let model: ShellModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.interfaceTextSize) private var textSize
 
     /// How far down the window Quick Add's top sits, as a share of the window's height.
     private static let topShare: CGFloat = 0.12
@@ -154,7 +155,11 @@ private struct QuickAddOverlay: ViewModifier {
                             .contentShape(.rect)
                             .onTapGesture { quickAdd.clickedOutside() }
                         QuickAddView(model: quickAdd)
-                            .frame(width: min(PartSize.quickAdd, window.size.width - Spacing.step24 * 2))
+                            .frame(
+                                width: min(
+                                    TextScale.points(PartSize.quickAdd, textSize: textSize),
+                                    window.size.width - Spacing.step24 * 2)
+                            )
                             .padding(.top, window.size.height * Self.topShare)
                     }
                 }

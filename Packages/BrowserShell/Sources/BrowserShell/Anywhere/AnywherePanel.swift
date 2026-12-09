@@ -191,10 +191,10 @@ struct AnywherePanelRoot: View {
         Group {
             if let quickAdd = shell.quickAdd {
                 QuickAddView(model: quickAdd)
-                    .frame(width: PartSize.quickAdd)
+                    .scaledFrame(width: PartSize.quickAdd)
             } else if shell.palette.isShown {
-                PaletteView(model: shell, listHeight: PartSize.paletteList)
-                    .frame(width: PartSize.palette)
+                PaletteView(model: shell, listHeight: .infinity)
+                    .scaledFrame(width: PartSize.palette)
             }
         }
         .padding(.horizontal, ShadowToken.command.blur)

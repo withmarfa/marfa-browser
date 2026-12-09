@@ -51,7 +51,7 @@ public struct SheetForm<Content: View, Foot: View>: View {
             }
         }
         .padding(Spacing.dialogInset)
-        .frame(width: PartSize.dialog)
+        .scaledFrame(width: PartSize.dialog)
         .background(DesignColor.raised)
     }
 }

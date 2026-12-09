@@ -183,7 +183,7 @@ public struct CollectionHeading<Icon: View, MoreMenu: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             PageCrumb(parent: parent, name: title, onOpenParent: onOpenParent)
             PageTitle(title, count: count) {
-                icon.frame(width: PartSize.titleIcon, height: PartSize.titleIcon)
+                icon.scaledFrame(width: PartSize.titleIcon, height: PartSize.titleIcon)
             } controls: {
                 IconButton(
                     isFavourite ? .starFilled : .star, isFavourite ? .removeFromFavourites : .addToFavourites,

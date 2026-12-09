@@ -132,7 +132,7 @@ public struct TagPicker: View {
             }
         }
         .padding(Spacing.step8)
-        .frame(width: PartSize.tagPicker)
+        .scaledFrame(width: PartSize.tagPicker)
         .onAppear { isFocused = true }
     }
 
@@ -153,7 +153,7 @@ public struct TagPicker: View {
         switch row.kind {
         case .tag(let name, let count, let mark):
             HStack(spacing: Spacing.step8) {
-                Image(symbol: .tag).foregroundStyle(DesignColor.textSecondary).frame(width: PartSize.icon)
+                Image(symbol: .tag).foregroundStyle(DesignColor.textSecondary).scaledFrame(width: PartSize.icon)
                 Text(verbatim: name).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 if let count {
@@ -166,11 +166,11 @@ public struct TagPicker: View {
                     case .off: Color.clear
                     }
                 }
-                .frame(width: PartSize.icon)
+                .scaledFrame(width: PartSize.icon)
             }
         case .new(let name):
             HStack(spacing: Spacing.step8) {
-                Image(symbol: .plus).foregroundStyle(DesignColor.textSecondary).frame(width: PartSize.icon)
+                Image(symbol: .plus).foregroundStyle(DesignColor.textSecondary).scaledFrame(width: PartSize.icon)
                 newWords(name).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }

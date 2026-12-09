@@ -139,7 +139,7 @@ private struct BarPlaceFace: ViewModifier {
         content
             .foregroundStyle(isCurrent ? DesignColor.text : DesignColor.textSecondary)
             .padding(.horizontal, Spacing.placeInset)
-            .frame(height: PartSize.control)
+            .scaledFrame(height: PartSize.control)
             .background {
                 if isCurrent {
                     shape.fill(isOnDeepTint ? DeepBarInk.raised : DesignColor.raised)

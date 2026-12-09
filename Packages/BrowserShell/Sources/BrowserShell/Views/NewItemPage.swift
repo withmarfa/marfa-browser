@@ -175,7 +175,7 @@ struct NewItemPage: View {
                 })
         } else {
             Color.clear
-                .frame(width: PartSize.tagPicker, height: PartSize.tagPickerRows)
+                .scaledFrame(width: PartSize.tagPicker, height: PartSize.tagPickerRows)
                 .onAppear {
                     choices = CollectionChoices(listings: shell.services.listings, search: shell.backend)
                 }
@@ -188,7 +188,7 @@ struct NewItemPage: View {
                 .task { tagPicker.update(use: shell.tags, have: page.tags) }
         } else {
             Color.clear
-                .frame(width: PartSize.tagPicker, height: PartSize.tagPickerRows)
+                .scaledFrame(width: PartSize.tagPicker, height: PartSize.tagPickerRows)
                 .onAppear { tagPicker = makeTagPicker() }
         }
     }

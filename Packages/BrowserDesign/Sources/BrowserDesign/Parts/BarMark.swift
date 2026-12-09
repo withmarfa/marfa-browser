@@ -20,7 +20,7 @@ public struct MarfaMark: View {
                 .renderingMode(.template)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(height: height)
+                .scaledFrame(height: height)
                 .foregroundStyle(DesignColor.mark)
                 .accessibilityHidden(true)
         }
@@ -65,7 +65,7 @@ public struct MarfaMarkButton: View {
     public var body: some View {
         Button(action: action) {
             MarfaMark()
-                .frame(width: PartSize.control, height: PartSize.control)
+                .scaledFrame(width: PartSize.control, height: PartSize.control)
                 .background {
                     if isCurrent {
                         Circle().fill(isOnDeepTint ? DeepBarInk.raised : DesignColor.raised)

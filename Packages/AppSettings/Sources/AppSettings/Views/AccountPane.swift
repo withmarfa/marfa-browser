@@ -51,7 +51,7 @@ struct AccountPane: View {
             SettingsRow(title: Words.address, note: addressLine(account)) {
                 HStack(spacing: Spacing.step8) {
                     SettingsValue(account.host)
-                    Button(Words.signOut) { Task { await model.signOut() } }
+                    SettingsButton(Words.signOut) { Task { await model.signOut() } }
                         .disabled(model.isAllowing || account.isAllowingMore)
                 }
             }
@@ -66,10 +66,9 @@ struct AccountPane: View {
                                 ? Words.allPermissions(permissions.total)
                                 : Words.somePermissions(permissions.held, of: permissions.total))
                         if permissions.canAllowMore {
-                            Button(Words.allowMore) {
+                            SettingsButton(Words.allowMore, isProminent: true) {
                                 Task { await model.allowMore(using: webAuthenticationSession) }
                             }
-                            .buttonStyle(.borderedProminent)
                             .disabled(model.isAllowing || account.isAllowingMore || account.isSigningOut)
                         }
                     } else if model.isRefreshing {
@@ -134,7 +133,7 @@ struct AccountPane: View {
             SettingsRow(title: Words.openedFiles, note: model.filesProblem, isError: model.filesProblem != nil) {
                 HStack(spacing: Spacing.step8) {
                     Size(bytes: model.sizes.opened, isMeasuring: model.isMeasuring)
-                    Button(Words.clear) { Task { await model.clear() } }
+                    SettingsButton(Words.clear) { Task { await model.clear() } }
                         .disabled(model.isClearing || (model.sizes.opened ?? 0) == 0)
                 }
             }
@@ -152,12 +151,14 @@ struct AccountPane: View {
                 HStack(spacing: Spacing.step8) {
                     if model.export == .running || model.export == .waiting {
                         Spinner(label: Words.exporting)
-                        Button(Words.cancel) { model.cancelExport() }
+                        SettingsButton(Words.cancel) { model.cancelExport() }
                     } else {
                         if case .finished(let file) = model.export {
-                            Button(Words.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                            SettingsButton(Words.showInFinder) {
+                                NSWorkspace.shared.activateFileViewerSelecting([file])
+                            }
                         }
-                        Button(Words.export) { Task { await chooseAndExport() } }
+                        SettingsButton(Words.export) { Task { await chooseAndExport() } }
                             .disabled(!model.canReachMarfa)
                     }
                 }
@@ -170,7 +171,7 @@ struct AccountPane: View {
                 HStack(spacing: Spacing.step8) {
                     if model.isExportingAutomatically {
                         Spinner(label: Words.exporting)
-                        Button(Words.cancel) { model.cancelAutomaticExport() }
+                        SettingsButton(Words.cancel) { model.cancelAutomaticExport() }
                     }
                     SettingsPopUp(
                         title: Words.exportAutomatically,

@@ -15,11 +15,10 @@ struct GeneralPane: View {
                 SettingsRow(title: AppVersion.line(), note: updates?.availableVersion.map { Words.versionReady($0) }) {
                     if let updates {
                         HStack(spacing: Spacing.step8) {
-                            Button(Words.checkForUpdates) { updates.checkForUpdates() }
+                            SettingsButton(Words.checkForUpdates) { updates.checkForUpdates() }
                                 .disabled(!updates.canCheckForUpdates)
                             if updates.availableVersion != nil {
-                                Button(Words.update) { updates.checkForUpdates() }
-                                    .buttonStyle(.borderedProminent)
+                                SettingsButton(Words.update, isProminent: true) { updates.checkForUpdates() }
                                     .disabled(!updates.canCheckForUpdates)
                             }
                         }

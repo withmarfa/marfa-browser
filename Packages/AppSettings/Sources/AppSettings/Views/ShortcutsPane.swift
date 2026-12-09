@@ -24,14 +24,15 @@ struct ShortcutsPane: View {
         let sections = store.sections(matching: query)
         SettingsPage {
             SettingsSearchField(text: $query, prompt: DesignWords.search.string)
-                .frame(width: ControlWidth.choice)
+                .scaledFrame(width: ControlWidth.choice)
         } foot: {
-            Button(Words.restoreDefaults) { confirmsRestore = true }
+            SettingsButton(Words.restoreDefaults) { confirmsRestore = true }
                 .disabled(!store.hasChanges)
         } content: {
             if actions.isEmpty && sections.isEmpty {
                 EmptyState(Text(Words.noResults))
-                    .frame(maxWidth: .infinity, minHeight: Metrics.windowHeight / 2)
+                    .frame(maxWidth: .infinity)
+                    .scaledFrame(minHeight: Metrics.windowHeight / 2)
             }
             if !actions.isEmpty {
                 SettingsSection(title: Words.anywhereTitle, caption: Words.anywhereNote) {

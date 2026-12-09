@@ -17,14 +17,15 @@ struct SettingsWindowRig {
 
     /// - Parameters:
     ///   - pane: The pane the window opens on.
-    ///   - textSize: The interface text size in points.
+    ///   - textSize: The interface's text size in points, which Settings sets.
     ///   - showsUpdatesAndExports: Whether the window has an updater, and the open Marfa has a schedule and a last export.
     init(
-        pane: SettingsPane, colorScheme: ColorScheme = .light, textSize: Int = 13, showsUpdatesAndExports: Bool = false
+        pane: SettingsPane, colorScheme: ColorScheme = .light, textSize: CGFloat = TextStyle.baseSize,
+        showsUpdatesAndExports: Bool = false
     ) {
         preferences = AppPreferences(defaults: scratch.defaults)
         preferences.settingsPane = pane.rawValue
-        preferences.interfaceTextSize = textSize
+        preferences.interfaceTextSize = Int(textSize)
         if showsUpdatesAndExports {
             scratch.defaults.set(ExportInterval.daily.rawValue, forKey: AccountModel.Key.interval)
             scratch.defaults.set(
@@ -83,15 +84,57 @@ private final class FakeUpdates: UpdateControl {
 
 @MainActor
 struct SettingsWindowTests {
+    @Test func aWindowTooBigForItsScreenIsMovedOntoIt() {
+        let screen = CGRect(x: 0, y: 25, width: 1440, height: 875)
+        let low = CGRect(x: 570, y: 100, width: 1000, height: 600)
+        #expect(WindowPlacement.moved(low, inside: screen) == CGRect(x: 440, y: 100, width: 1000, height: 600))
+        let off = CGRect(x: 570, y: -400, width: 780, height: 700)
+        #expect(WindowPlacement.moved(off, inside: screen).minY == 25)
+        let tall = CGRect(x: 0, y: 0, width: 780, height: 999)
+        #expect(WindowPlacement.moved(tall, inside: screen).maxY == screen.maxY, "The title bar stays in view.")
+        let inside = CGRect(x: 100, y: 100, width: 780, height: 700)
+        #expect(WindowPlacement.moved(inside, inside: screen) == inside)
+    }
+
     @Test func theWindowIsOneSizeInAllWithNoTitleBarOfItsOwn() throws {
         let rig = SettingsWindowRig(pane: .general)
         defer { rig.remove() }
 
-        #expect(rig.window.frame.size == CGSize(width: Metrics.windowWidth, height: Metrics.windowHeight))
+        // A screen shorter than the window, such as a build machine's, holds it to the room it has.
+        let room = WindowPlacement.room(of: rig.window.screen)
+        #expect(
+            rig.window.frame.size
+                == CGSize(width: min(Metrics.windowWidth, room.width), height: min(Metrics.windowHeight, room.height)))
         #expect(rig.window.styleMask.contains(.fullSizeContentView))
         #expect(rig.window.titleVisibility == .hidden)
         #expect(!rig.window.styleMask.contains(.resizable), "The window has one size.")
         #expect(rig.window.title == "General", "The window is still named for its pane.")
+    }
+
+    @Test func theTitleIsSetAgainWheneverTheSystemChangesIt() throws {
+        let rig = SettingsWindowRig(pane: .appearance, textSize: 24)
+        defer { rig.remove() }
+
+        for name in [
+            NSWindow.didResignKeyNotification, NSWindow.didBecomeKeyNotification, NSWindow.didUpdateNotification,
+        ] {
+            rig.window.titleVisibility = .visible
+            rig.window.title = "Marfa Browser Settings"
+            NotificationCenter.default.post(name: name, object: rig.window)
+            #expect(rig.window.titleVisibility == .hidden)
+            #expect(rig.window.title == "Appearance")
+        }
+    }
+
+    @Test func theWindowAndItsListGrowWithTheTextSize() throws {
+        let rig = SettingsWindowRig(pane: .general, textSize: 24)
+        defer { rig.remove() }
+        let room = NSScreen.main?.visibleFrame.size ?? CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
+        let sidebar = try #require(rig.split?.arrangedSubviews.first)
+
+        #expect(rig.window.frame.width == min(TextScale.points(Metrics.windowWidth, textSize: 24), room.width))
+        #expect(rig.window.frame.height == min(TextScale.points(Metrics.windowHeight, textSize: 24), room.height))
+        #expect(sidebar.frame.width == TextScale.points(Metrics.sidebar, textSize: 24))
     }
 
     @Test func theListOfPanesIsTheSystemsAtItsWidth() throws {
@@ -111,45 +154,50 @@ struct SettingsWindowTests {
 ///
 ///     APP_SETTINGS_RENDER_DIR=/tmp/settings swift test --disable-keychain --filter SettingsRenderTests
 ///
+/// Each pane is drawn at the interface's text size of 13 points, and again at 11 and 24, the least and the most Settings
+/// allows, so a frame that holds text and does not follow the size shows. A name ends in its size, such as
+/// `Settings-general-light-24pt.png`.
+///
 /// The window is not in front, so the list's selected pane is drawn as the system draws it in a window that is not key.
-/// The window's own buttons and its corners are the system's, and are not drawn.
+/// The window's corners are the system's, and are not drawn.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["APP_SETTINGS_RENDER_DIR"] != nil))
 @MainActor struct SettingsRenderTests {
-    @Test(arguments: [ColorScheme.light, .dark])
-    func drawsEveryPane(colorScheme: ColorScheme) throws {
+    @Test(arguments: [ColorScheme.light, .dark], [11, TextStyle.baseSize, 24])
+    func drawsEveryPane(colorScheme: ColorScheme, textSize: CGFloat) throws {
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["APP_SETTINGS_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for pane in SettingsPane.allCases {
-            let size = ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap(Int.init) ?? 13
             let rig = SettingsWindowRig(
-                pane: pane, colorScheme: colorScheme, textSize: size, showsUpdatesAndExports: true)
+                pane: pane, colorScheme: colorScheme, textSize: textSize, showsUpdatesAndExports: true)
             defer { rig.remove() }
-            let view = try #require(rig.window.contentView)
+            // The window's own frame, so the title bar's buttons and any title it draws show.
+            let view = try #require(rig.window.contentView?.superview)
             // The account's sizes and the app's own links are read as the pane appears.
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
             view.layoutSubtreeIfNeeded()
             let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
             view.cacheDisplay(in: view.bounds, to: bitmap)
-            let name = "Settings-\(pane.rawValue)-\(colorScheme == .dark ? "dark" : "light").png"
+            let size = textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt"
+            let name = "Settings-\(pane.rawValue)-\(colorScheme == .dark ? "dark" : "light")\(size).png"
             try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
         }
-        try drawWholeAccountPane(colorScheme: colorScheme, folder: folder)
+        try drawWholeAccountPane(colorScheme: colorScheme, textSize: textSize, folder: folder)
     }
 
     /// The window is one height, so the Account pane's last rows are drawn from the pane itself, as tall as it is.
-    private func drawWholeAccountPane(colorScheme: ColorScheme, folder: URL) throws {
-        let size = ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap(Int.init) ?? 13
+    private func drawWholeAccountPane(colorScheme: ColorScheme, textSize: CGFloat, folder: URL) throws {
         let rig = SettingsWindowRig(
-            pane: .account, colorScheme: colorScheme, textSize: size, showsUpdatesAndExports: true)
+            pane: .account, colorScheme: colorScheme, textSize: textSize, showsUpdatesAndExports: true)
         defer { rig.remove() }
+        let paneWidth = TextScale.points(Metrics.windowWidth - Metrics.sidebar, textSize: textSize)
         let pane = AccountPane(model: rig.account, preferences: rig.preferences)
             .appearance(of: rig.preferences)
             .environment(\.colorScheme, colorScheme)
-            .frame(width: Metrics.windowWidth - Metrics.sidebar, height: 1100)
+            .frame(width: paneWidth, height: 1100)
         let host = NSHostingView(rootView: pane)
         let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: Metrics.windowWidth - Metrics.sidebar, height: 1100),
+            contentRect: CGRect(x: 0, y: 0, width: paneWidth, height: 1100),
             styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
@@ -158,7 +206,8 @@ struct SettingsWindowTests {
         host.layoutSubtreeIfNeeded()
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        let name = "Settings-account-whole-\(colorScheme == .dark ? "dark" : "light").png"
+        let size = textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt"
+        let name = "Settings-account-whole-\(colorScheme == .dark ? "dark" : "light")\(size).png"
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
     }
 }

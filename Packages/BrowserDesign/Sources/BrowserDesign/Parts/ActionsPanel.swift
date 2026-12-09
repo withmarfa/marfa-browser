@@ -71,11 +71,11 @@ public struct ActionsPanel<Rows: View, Field: View>: View {
                 .padding(.top, Spacing.step6)
             field
                 .padding(.horizontal, Spacing.statusInset - Spacing.step6)
-                .frame(height: PartSize.actionsField)
+                .scaledFrame(height: PartSize.actionsField)
                 .padding(.bottom, -Spacing.step6)
         }
         .padding(Spacing.step6)
-        .frame(width: PartSize.actionsPanel)
+        .scaledFrame(width: PartSize.actionsPanel)
         .surface(DesignColor.menuBackground, in: shape, shadow: .menu)
     }
 }

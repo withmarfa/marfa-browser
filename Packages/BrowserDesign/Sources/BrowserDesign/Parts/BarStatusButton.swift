@@ -59,7 +59,7 @@ public struct BarStatusButton<Popover: View>: View {
             .popover(isPresented: $isShown, arrowEdge: .bottom) { popover }
         } else {
             Color.clear
-                .frame(width: PartSize.control, height: PartSize.control)
+                .scaledFrame(width: PartSize.control, height: PartSize.control)
                 .accessibilityHidden(true)
         }
     }

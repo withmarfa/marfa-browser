@@ -143,7 +143,7 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
         .textStyle(.body)
         .foregroundStyle(DesignColor.text)
         .padding(Spacing.step12)
-        .frame(width: PartSize.filterEditor, alignment: .leading)
+        .scaledFrame(width: PartSize.filterEditor, alignment: .leading)
     }
 }
 

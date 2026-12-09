@@ -49,7 +49,8 @@ public struct UnopenedWindow<Content: View>: View {
             appIsActive = false
         }
         .windowChrome(model: nil, title: title)
-        .frame(minWidth: ShellWindow.minimumSize.width, minHeight: ShellWindow.minimumSize.height)
+        .scaledFrame(minWidth: ShellWindow.minimumSize.width)
+        .frame(minHeight: ShellWindow.minimumSize.height)
     }
 }
 

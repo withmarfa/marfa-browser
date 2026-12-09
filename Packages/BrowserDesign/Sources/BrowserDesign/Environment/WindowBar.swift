@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Which bar a main window has, which Settings sets.
 public enum WindowBar: String, CaseIterable, Sendable {
-    /// The design's own bar, 48 high on the desk, with the window's buttons in it.
+    /// The design's own bar, ``PartSize/bar`` high on the desk, with the window's buttons in it.
     case standard
     /// The system's toolbar, with no band, over a page that fills the window.
     case native

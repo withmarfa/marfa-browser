@@ -160,7 +160,7 @@ final class Calls {
 @MainActor
 func flow(
     answer: @escaping @Sendable (String) async -> AddressAnswer = { _ in .notAnAddress("unused") },
-    installer: SteppedInstaller? = SteppedInstaller(), calls: Calls = Calls()
+    installer: SteppedInstaller? = SteppedInstaller(), calls: Calls = Calls(), appName: String = "Marfa Browser"
 ) -> SetupFlow {
     let services = SetupServices(
         check: answer, signIn: { _, _ in .failed("The tests sign in through a fake browser.") },
@@ -169,7 +169,7 @@ func flow(
             calls.closes += 1
             return calls.closeProblem
         })
-    return SetupFlow(programs: LocalPrograms(installer: installer), services: services, appName: "Marfa Browser")
+    return SetupFlow(programs: LocalPrograms(installer: installer), services: services, appName: appName)
 }
 
 func url(_ text: String) throws -> URL { try #require(URL(string: text)) }

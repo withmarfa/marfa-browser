@@ -31,12 +31,13 @@ public enum TextScale {
     }
 }
 
+/// Whether a scaled size is exact, a least or a most.
+private enum ScaleBound { case exactly, atLeast, atMost }
+
 /// A view's height at the interface's text size, read from the environment: fixed, at least or at most.
 private struct ScaledHeight: ViewModifier {
-    enum Bound { case exactly, atLeast, atMost }
-
     let points: CGFloat
-    let bound: Bound
+    let bound: ScaleBound
     let alignment: Alignment
     @Environment(\.interfaceTextSize) private var textSize
 
@@ -48,20 +49,80 @@ private struct ScaledHeight: ViewModifier {
     }
 }
 
-/// A view's width at the interface's text size, read from the environment.
+/// A view's width at the interface's text size, read from the environment: fixed, at least or at most.
 private struct ScaledWidth: ViewModifier {
     let points: CGFloat
-    let isMinimum: Bool
+    let bound: ScaleBound
     let alignment: Alignment
     @Environment(\.interfaceTextSize) private var textSize
 
     func body(content: Content) -> some View {
         let width = TextScale.points(points, textSize: textSize)
-        content.frame(minWidth: width, maxWidth: isMinimum ? nil : width, alignment: alignment)
+        content.frame(
+            minWidth: bound == .atMost ? nil : width, maxWidth: bound == .atLeast ? nil : width, alignment: alignment)
+    }
+}
+
+/// The words of a system control, at the interface's text size.
+private struct ControlFont: ViewModifier {
+    let isSmall: Bool
+    @Environment(\.interfaceTextSize) private var textSize
+
+    func body(content: Content) -> some View {
+        if textSize == TextStyle.baseSize {
+            content
+        } else {
+            content.font(.system(size: TextScale.points(isSmall ? 11 : TextStyle.baseSize, textSize: textSize)))
+        }
+    }
+}
+
+/// The size of a system control at the interface's text size.
+private struct InterfaceControlSize: ViewModifier {
+    @Environment(\.interfaceTextSize) private var textSize
+
+    func body(content: Content) -> some View {
+        if textSize == TextStyle.baseSize {
+            content
+        } else {
+            content.controlSize(ControlSize(textSize: textSize))
+        }
+    }
+}
+
+extension ControlSize {
+    /// The system's control size whose words are nearest the interface's text size: small at 11 points, regular at 12 to
+    /// 14, large at 15 to 19 and extra large from 20.
+    public init(textSize: CGFloat) {
+        switch textSize {
+        case ..<12: self = .small
+        case ..<15: self = .regular
+        case ..<20: self = .large
+        default: self = .extraLarge
+        }
     }
 }
 
 extension View {
+    /// Gives the system's controls in this view the control size that matches the interface's text size.
+    ///
+    /// A pop-up, a switch or a field then grows with the words in it. At the base text size it sets none, so the
+    /// controls keep the system's.
+    public func interfaceControlSize() -> some View {
+        modifier(InterfaceControlSize())
+    }
+
+    /// Draws the words and icon inside a system control's label at the interface's text size.
+    ///
+    /// The system draws a bordered button or a menu button from its control size and ignores the font the
+    /// environment sets, but it sizes the control to a label that sets a font of its own. At the base text size it sets
+    /// none, so the control keeps the system's.
+    ///
+    /// - Parameter isSmall: Whether the control is the small size, whose words are 11 points at the base size.
+    public func controlFont(isSmall: Bool = false) -> some View {
+        modifier(ControlFont(isSmall: isSmall))
+    }
+
     /// Sets this view's height to `height` at the base text size, following the interface's text size.
     public func scaledFrame(height: CGFloat, alignment: Alignment = .center) -> some View {
         modifier(ScaledHeight(points: height, bound: .exactly, alignment: alignment))
@@ -77,13 +138,24 @@ extension View {
         modifier(ScaledHeight(points: maxHeight, bound: .atMost, alignment: alignment))
     }
 
+    /// Sets this view's width and height to `width` and `height` at the base text size, following the interface's text
+    /// size.
+    public func scaledFrame(width: CGFloat, height: CGFloat, alignment: Alignment = .center) -> some View {
+        scaledFrame(width: width, alignment: alignment).scaledFrame(height: height, alignment: alignment)
+    }
+
     /// Sets this view's width to `width` at the base text size, following the interface's text size.
     public func scaledFrame(width: CGFloat, alignment: Alignment = .center) -> some View {
-        modifier(ScaledWidth(points: width, isMinimum: false, alignment: alignment))
+        modifier(ScaledWidth(points: width, bound: .exactly, alignment: alignment))
     }
 
     /// Makes this view at least `minWidth` wide at the base text size, following the interface's text size.
     public func scaledFrame(minWidth: CGFloat, alignment: Alignment = .center) -> some View {
-        modifier(ScaledWidth(points: minWidth, isMinimum: true, alignment: alignment))
+        modifier(ScaledWidth(points: minWidth, bound: .atLeast, alignment: alignment))
+    }
+
+    /// Makes this view at most `maxWidth` wide at the base text size, following the interface's text size.
+    public func scaledFrame(maxWidth: CGFloat, alignment: Alignment = .center) -> some View {
+        modifier(ScaledWidth(points: maxWidth, bound: .atMost, alignment: alignment))
     }
 }

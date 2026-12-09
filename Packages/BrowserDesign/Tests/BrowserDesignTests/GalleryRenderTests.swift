@@ -11,25 +11,46 @@ import Testing
 ///     BROWSER_DESIGN_RENDER_DIR=/tmp/parts swift test --disable-keychain --filter GalleryRenderTests
 ///
 /// Each part is drawn in light and dark, with and without Increase Contrast, in a window that is never put on the
-/// screen. The glass style and the desk's reach under the bar are checked in Xcode's previews or in the app.
+/// screen, at the interface's text size of 13 points. It is drawn again, in standard contrast only, at 11 and 24 points,
+/// the least and the most Settings allows, so a frame that holds text and does not follow the size shows. A name ends
+/// in its size, such as `Bar-light-24pt.png`. The glass style and the desk's reach under the bar are checked in Xcode's previews or in the app.
 ///
 /// The increased-contrast pictures use the high-contrast appearance, but the system applies a color set's
 /// high-contrast values only when the person turns the setting on, so the design's own colors keep their standard
 /// values in them. `TokenTests` checks those values from the catalog.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"] != nil))
 @MainActor struct GalleryRenderTests {
-    /// The interface's text size to draw at: `BROWSER_TEXT_SIZE` in points, or the base size.
-    static var textSize: CGFloat {
-        ProcessInfo.processInfo.environment["BROWSER_TEXT_SIZE"].flatMap(Double.init).map { CGFloat($0) }
-            ?? TextStyle.baseSize
+    /// The interface's text sizes to draw at, in points: the least, the base and the most.
+    nonisolated static let textSizes: [CGFloat] = [11, TextStyle.baseSize, 24]
+
+    /// One picture's setting: the text size and the contrast.
+    ///
+    /// Increase Contrast is drawn at the base size only.
+    struct Drawing: Sendable, CustomTestStringConvertible {
+        let textSize: CGFloat
+        let contrast: ColorSchemeContrast
+
+        var testDescription: String {
+            "\(Int(textSize)) points, \(contrast == .increased ? "increased" : "standard") contrast"
+        }
+
+        var suffix: String {
+            (contrast == .increased ? "-increased-contrast" : "")
+                + (textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt")
+        }
     }
 
-    @Test(arguments: [ColorScheme.light, .dark], [ColorSchemeContrast.standard, .increased])
-    func drawsEveryGallery(colorScheme: ColorScheme, contrast: ColorSchemeContrast) throws {
+    nonisolated static let drawings =
+        textSizes.map { Drawing(textSize: $0, contrast: .standard) } + [
+            Drawing(textSize: TextStyle.baseSize, contrast: .increased)
+        ]
+
+    @Test(arguments: [ColorScheme.light, .dark], drawings)
+    func drawsEveryGallery(colorScheme: ColorScheme, drawing: Drawing) throws {
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = (colorScheme == .dark ? "dark" : "light") + (contrast == .increased ? "-increased-contrast" : "")
+        let name = (colorScheme == .dark ? "dark" : "light") + drawing.suffix
         let galleries: [(String, AnyView)] = [
             ("Desk", AnyView(DeskGallery())), ("BottomBar", AnyView(BottomBarGallery())),
             ("SelectionBar", AnyView(SelectionBarGallery())), ("OpeningRow", AnyView(OpeningRowGallery())),
@@ -53,7 +74,7 @@ import Testing
         for (part, gallery) in galleries {
             try write(
                 gallery, to: folder.appending(path: "\(part)-\(name).png"), in: colorScheme,
-                increasedContrast: contrast == .increased)
+                increasedContrast: drawing.contrast == .increased, textSize: drawing.textSize)
         }
     }
 
@@ -62,10 +83,13 @@ import Testing
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = "SelectionControls-\(style.rawValue)-\(colorScheme == .dark ? "dark" : "light").png"
-        try write(
-            SelectionBarGallery().environment(\.interfaceStyle, style), to: folder.appending(path: name),
-            in: colorScheme)
+        for textSize in Self.textSizes {
+            let size = textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt"
+            let name = "SelectionControls-\(style.rawValue)-\(colorScheme == .dark ? "dark" : "light")\(size).png"
+            try write(
+                SelectionBarGallery().environment(\.interfaceStyle, style), to: folder.appending(path: name),
+                in: colorScheme, textSize: textSize)
+        }
     }
 
     /// The floating parts as one glass container, with Reduce Transparency and Increase Contrast forced on.
@@ -74,26 +98,31 @@ import Testing
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = colorScheme == .dark ? "dark" : "light"
-        for (label, reduce, contrast) in [
-            ("standard", false, ColorSchemeContrast.standard), ("reduce-transparency", true, .standard),
-            ("increase-contrast", false, .increased),
-        ] {
-            try write(
-                GlassPartsGallery().environment(\.reduceTransparencyOverride, reduce).environment(
-                    \.interfaceStyle, .glass),
-                to: folder.appending(path: "GlassParts-\(label)-\(name).png"), in: colorScheme,
-                increasedContrast: contrast == .increased)
+        for textSize in Self.textSizes {
+            let name =
+                (colorScheme == .dark ? "dark" : "light")
+                + (textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt")
+            for (label, reduce, contrast) in [
+                ("standard", false, ColorSchemeContrast.standard), ("reduce-transparency", true, .standard),
+                ("increase-contrast", false, .increased),
+            ] {
+                try write(
+                    GlassPartsGallery().environment(\.reduceTransparencyOverride, reduce).environment(
+                        \.interfaceStyle, .glass),
+                    to: folder.appending(path: "GlassParts-\(label)-\(name).png"), in: colorScheme,
+                    increasedContrast: contrast == .increased, textSize: textSize)
+            }
         }
     }
 
     private func write(
-        _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false
+        _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false,
+        textSize: CGFloat = TextStyle.baseSize
     ) throws {
         let host = NSHostingView(
             rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key).environment(
                 \.locale, Locale(identifier: "en_GB")
-            ).interfaceTextSize(Self.textSize))
+            ).interfaceTextSize(textSize))
         host.appearance = NSAppearance(
             named: increasedContrast
                 ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)

@@ -35,13 +35,7 @@ struct StandardBar: View {
             }
             .disabled(!DisplayItems.isAvailable(in: model))
             NewItemMenu(model: model)
-                .menuStyle(.button)
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .labelStyle(.titleAndIcon)
-                .menuIndicator(.hidden)
-                .fixedSize()
+                .barCommandMenu()
             MarfaMarkButton(isCurrent: model?.isInYourMarfa ?? false) { model?.goToYourMarfa() }
                 .disabled(model?.yourMarfaHome == nil)
         }
