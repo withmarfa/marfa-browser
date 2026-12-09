@@ -65,10 +65,10 @@ behave, so a change to them keeps these rules.
 - **An item's own window never moves the shared navigation.** Beside the list or in the full pane, a related item
   opens in a browser window and brings it forward. In its own window it opens a window of its own. Related items follow
   the Open Items setting (`openFromItemWindow`).
-- **Move to Bin saves first** (`savedBeforeBinning`: `flushAll(reportShown: false)`, since the notice names only the
+- **Move to Bin saves first** (`unsavedBeforeBinning`: `flushAll(reportShown: false)`, since the notice names only the
   reason), because the Bin refuses a save after that. When a field cannot keep its text, nothing is binned and the
-  window stays open. Otherwise the window closes and a browser window shows the notice and Undo
-  (`NavigationHub.noticeRequest`).
+  window stays open, and a delete gives a failure for each item it named. Otherwise the window closes and a browser
+  window shows the notice and Undo (`NavigationHub.noticeRequest`).
 - **An item in the Bin shows its text to read, with no editor** (`BinnedItemText`, `BinnedTextView`): the text
   of the copy byte for byte, or a line saying the copy does not hold the item. Only an item the copy holds opens in a
   window of its own (`canOpenInWindow`); one only the Bin lists opens in the browser window.

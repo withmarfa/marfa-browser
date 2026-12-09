@@ -724,7 +724,7 @@ public final class ShellModel {
             }
         }
         guard !ids.isEmpty else { return }
-        if action == .moveToBin, !(await savedBeforeBinning(ids)) { return }
+        if action == .moveToBin, await unsavedBeforeBinning(ids) != nil { return }
         report(await backend.apply(action, to: ids), of: action, on: ids)
     }
 
@@ -736,14 +736,14 @@ public final class ShellModel {
     }
 
     /// Saves the text of an item's own window before its item goes to the Bin, which refuses a save after that, and
-    /// says whether it may go.
+    /// gives why it may not go, having said so, or `nil` when it may.
     ///
     /// When some text cannot be kept, nothing goes and the window stays open with it.
-    private func savedBeforeBinning(_ ids: [String]) async -> Bool {
-        guard let windowItem, ids.contains(windowItem.id) else { return true }
-        guard let failure = await services.unsavedText.flushAll(reportShown: false).failures.first else { return true }
+    private func unsavedBeforeBinning(_ ids: [String]) async -> String? {
+        guard let windowItem, ids.contains(windowItem.id) else { return nil }
+        guard let failure = await services.unsavedText.flushAll(reportShown: false).failures.first else { return nil }
         showProblem(Words.notBinnedBecauseUnsaved(failure.reason))
-        return false
+        return failure.reason
     }
 
     /// Says what became of `action` on `ids`: why it failed, or that it is done.
@@ -1035,7 +1035,9 @@ public final class ShellModel {
     @discardableResult
     func delete(_ preview: DeletePreview) async -> BatchResult {
         defer { deleteProgress = nil }
-        guard await savedBeforeBinning(preview.named) else { return }
+        if let unsaved = await unsavedBeforeBinning(preview.named) {
+            return BatchResult(failures: preview.named.map { BatchResult.Failure(id: $0, reason: unsaved) })
+        }
         let result =
             preview.named.isEmpty
             ? BatchResult()
