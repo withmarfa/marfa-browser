@@ -554,6 +554,142 @@ struct EditorUnkeptTextTests {
         #expect(reason.contains(file.path), "The report names the file that holds the text.")
         #expect(!reason.contains("stays here"), "The editor has gone, so nothing says the text is still there.")
     }
+
+    @Test func aTitleAndTextTypedInTheBinHaveANoticeAndAFileEach() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, unsavedText: UnsavedText(), rescue: scratch.rescue)
+        await editor.start()
+        document.delete()
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
+
+        editor.title = "Typed title"
+        editor.bodyEdited("Typed text")
+        await editor.save()
+
+        #expect(document.saves.isEmpty)
+        #expect(scratch.texts == ["Typed text", "Typed title"])
+        let bin = editor.notices.filter { $0.kind == .inBin }
+        #expect(bin.count == 2, "Each part's text is in a file of its own, so each has a notice of its own.")
+        let title = try #require(bin.first { $0.part == .title })
+        let body = try #require(bin.first { $0.part == .body })
+        #expect(title.unsent == DocumentEdit(title: "Typed title"))
+        #expect(body.unsent == DocumentEdit(body: "Typed text"))
+        #expect(try String(contentsOf: #require(title.file), encoding: .utf8) == "Typed title")
+        #expect(try String(contentsOf: #require(body.file), encoding: .utf8) == "Typed text")
+        #expect(title.message.contains("your title") && body.message.contains("your text"))
+
+        editor.dismiss(body)
+        #expect(editor.hasTextNotKept, "Dismissing the text's notice leaves the title's text unanswered.")
+        editor.dismiss(title)
+        #expect(!editor.hasTextNotKept)
+    }
+
+    @Test func aTitleAndTextHeldForACopyHaveANoticeAndAFileEach() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        document.titlePolicy = .keepBothCopies
+        let editor = session(document, unsavedText: UnsavedText(), rescue: scratch.rescue)
+        await editor.start()
+        document.change(title: "Their plan", body: "Theirs", tell: false)
+        document.pause = .milliseconds(300)
+        editor.title = "My plan"
+        editor.bodyEdited("Mine")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 1 })
+        editor.title = "My plan, more"
+        editor.bodyEdited("Mine and more")
+        await saving.value
+        await editor.save()
+        try #require(document.copies["copy-1"] == DocumentEdit(title: "My plan", body: "Mine"))
+
+        let copy = editor.notices.filter { $0.kind == .keptAsCopy("copy-1") }
+        #expect(copy.count == 2, "Each part's text is in a file of its own, so each has a notice of its own.")
+        let title = try #require(copy.first { $0.part == .title })
+        let body = try #require(copy.first { $0.part == .body })
+        #expect(title.unsent == DocumentEdit(title: "My plan, more"))
+        #expect(body.unsent == DocumentEdit(body: "Mine and more"))
+        #expect(try String(contentsOf: #require(title.file), encoding: .utf8) == "My plan, more")
+        #expect(try String(contentsOf: #require(body.file), encoding: .utf8) == "Mine and more")
+        #expect(title.message != body.message)
+
+        editor.dismiss(body)
+        #expect(editor.hasTextNotKept, "Dismissing the text's notice leaves the title's text unanswered.")
+        editor.dismiss(title)
+        #expect(!editor.hasTextNotKept)
+    }
+
+    @Test func closingAnItemInTheBinAsksThePageForItsTextOnce() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, unsavedText: UnsavedText(), rescue: scratch.rescue)
+        let page = FakePage()
+        await editor.start()
+        editor.attach(page)
+        document.delete()
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
+        editor.bodyEdited("Typed in the Bin")
+
+        await editor.stop()
+
+        #expect(page.handOvers == 1, "Nothing can be sent to an item in the Bin, so leaving asks the page once.")
+        #expect(scratch.texts == ["Typed in the Bin"])
+        #expect(document.saves.isEmpty)
+    }
+
+    @Test func anItemMovedToTheBinBeforeItOpensSaysItIsInTheBinAndOpensOnRestore() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "In the Bin"))
+        document.delete()
+        let presence = ReportingDocument(document, presence: .inBin)
+        let editor = session(presence, rescue: scratch.rescue)
+        await editor.start()
+
+        #expect(await eventually { editor.phase == .inBin }, "The item is in the Bin, not deleted.")
+        #expect(!editor.canEdit)
+        #expect(editor.notices.isEmpty)
+
+        document.putBack()
+        presence.report(.here)
+
+        #expect(await eventually { editor.phase == .ready && editor.canEdit })
+        #expect(editor.body == "In the Bin")
+    }
+
+    @Test func aRefusalOfASaveOutWhenTheItemWentToTheBinOffersNoTryAgain() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, rescue: scratch.rescue)
+        await editor.start()
+        document.answer = .refused("Your Marfa won’t take this change.")
+        document.pause = .milliseconds(200)
+        editor.bodyEdited("A")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 1 })
+        document.delete()
+        presence.report(.inBin)
+        await saving.value
+        #expect(await eventually { editor.phase == .inBin })
+
+        let refused = try #require(editor.notices.first { $0.kind == .refused })
+        #expect(!editor.offersTryAgain(refused), "Nothing can be sent to an item in the Bin.")
+
+        document.putBack()
+        document.answer = .server
+        presence.report(.here)
+        #expect(await eventually { document.current?.body == "A" }, "The text is saved once the item is restored.")
+        #expect(await eventually { editor.notices.isEmpty })
+    }
 }
 
 /// A page that never answers when asked for its text.

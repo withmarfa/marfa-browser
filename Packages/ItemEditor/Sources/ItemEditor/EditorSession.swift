@@ -307,10 +307,12 @@ public final class EditorSession {
     }
 
     /// Whether `part` holds text that a save could still send.
+    ///
+    /// Nothing is sent of text held for a copy or typed into an item in the Bin.
     private func hasUnsentText(_ part: EditorPart) -> Bool {
         let state = states[part, default: PartLedger()]
         if state.sending != nil || !state.late.isEmpty { return true }
-        guard isUnsaved(part), state.copy == nil else { return false }
+        guard isUnsaved(part), state.copy == nil, phase != .inBin else { return false }
         return !same(state.failed, draft(part))
     }
 
@@ -508,7 +510,7 @@ public final class EditorSession {
             // A read the presence started while the first was out finds the item open already.
             guard !opened else { return }
             guard let text else {
-                if phase != .ready { phase = .gone }
+                if phase != .ready, phase != .inBin { phase = .gone }
                 return
             }
             open(text)
@@ -1098,21 +1100,7 @@ public final class EditorSession {
     }
 
     private func noticeCopy(_ copyID: String) {
-        let held = EditorPart.allCases.filter { states[$0]?.copy == copyID }
-        replaceNotices(
-            of: nil, with: Notice(kind: .keptAsCopy(copyID), unsent: unsent(of: held), file: file(of: held)),
-            onlyKind: .keptAsCopy(copyID))
-    }
-
-    /// The drafts of `parts`, for a notice that is about them all, or `nil` when there are none.
-    private func unsent(of parts: [EditorPart]) -> DocumentEdit? {
-        guard !parts.isEmpty else { return nil }
-        return DocumentEdit(title: parts.contains(.title) ? title : nil, body: parts.contains(.body) ? body : nil)
-    }
-
-    /// The latest file this session wrote for one of `parts`.
-    private func file(of parts: [EditorPart]) -> URL? {
-        parts.compactMap { states[$0]?.file?.url }.last
+        noticeEach(.keptAsCopy(copyID), about: EditorPart.allCases.filter { states[$0]?.copy == copyID })
     }
 
     /// Shows what the item holds in place of text typed since a save became a copy.
@@ -1147,10 +1135,7 @@ public final class EditorSession {
             let place = rescue(part, text: text)
             replaceNotices(
                 of: part,
-                with: Notice(
-                    kind: kind, reason: reason, part: part,
-                    unsent: DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil),
-                    file: place))
+                with: Notice(kind: kind, reason: reason, part: part, unsent: Notice.edit(part, text), file: place))
         }
     }
 
@@ -1184,8 +1169,8 @@ public final class EditorSession {
             if same(incoming, draft(part)) {
                 states[part, default: PartLedger()].changedElsewhere(incoming, version: text.version, isDraft: true)
                 release(part, holding: incoming)
-                // The item holds the text a notice offers to try again, so there is nothing left to try.
-                removeNotices { $0.part == part && $0.canTryAgain }
+                // The item holds the text such a notice offers to try again. A notice for other text stays.
+                removeNotices { $0.part == part && $0.canTryAgain && same($0.unsent(of: part), incoming) }
                 continue
             }
             if isUnsaved(part) || state.failed != nil {
@@ -1266,12 +1251,9 @@ public final class EditorSession {
             // An open item keeps its text and goes on saving; only one not open yet says why it can't be read.
             if !opened { phase = .unavailable(reason) }
         case .inBin:
-            // An item that was never open has nothing to edit, as one opened in the Bin.
-            guard opened else {
-                phase = .gone
-                return
-            }
+            // An item that was never open has nothing to edit, as one opened in the Bin, until it is restored.
             phase = .inBin
+            guard opened else { return }
             removeNotices { $0.kind == .deleted }
             holdForBin()
         case .gone:
@@ -1289,10 +1271,7 @@ public final class EditorSession {
     private func holdForBin() {
         let typed = EditorPart.allCases.filter { isUnsaved($0) && states[$0]?.copy == nil }
         for part in typed { rescueDraft(part) }
-        let notice = Notice(
-            id: notices.first { $0.kind == .inBin }?.id ?? UUID(), kind: .inBin, unsent: unsent(of: typed),
-            file: file(of: typed))
-        replaceNotices(of: nil, with: notice, onlyKind: .inBin)
+        noticeEach(.inBin, about: typed)
     }
 
     // MARK: Notices
@@ -1320,15 +1299,47 @@ public final class EditorSession {
         switch piece.source {
         case .filed(let id): return notice.id == id
         case .part(let part):
-            let unsent = part == .title ? notice.unsent?.title : notice.unsent?.body
-            return (notice.part == part || notice.part == nil) && same(unsent, piece.text)
+            return (notice.part == part || notice.part == nil) && same(notice.unsent(of: part), piece.text)
         }
+    }
+
+    /// Whether the notice offers Try Again now: nothing is sent to an item in the Bin, and nothing of a part the item
+    /// holds as the editor shows it.
+    public func offersTryAgain(_ notice: Notice) -> Bool {
+        guard notice.canTryAgain, phase != .inBin else { return false }
+        return notice.part.map(isUnsaved) ?? true
     }
 
     /// The text of a notice for the person to copy, with the title first.
     public func unsentText(of notice: Notice) -> String? {
         guard let unsent = notice.unsent else { return nil }
         return [unsent.title, unsent.body].compactMap { $0 }.joined(separator: "\n\n")
+    }
+
+    /// Shows a notice of `kind` for each of `parts`, in place of every notice of `kind`.
+    ///
+    /// Each holds its part's text and the file that holds it, so each is acknowledged on its own. With no parts, one
+    /// notice is about none. A notice keeps the identity of the one it replaces.
+    private func noticeEach(_ kind: Notice.Kind, about parts: [EditorPart]) {
+        let wanted: [EditorPart?] = parts.isEmpty ? [nil] : parts
+        var spare = notices.filter { $0.kind == kind }.map { (part: $0.part, id: $0.id) }
+        var ids: [EditorPart?: UUID] = [:]
+        for part in wanted {
+            if let index = spare.firstIndex(where: { $0.part == part }) { ids[part] = spare.remove(at: index).id }
+        }
+        for part in wanted where ids[part] == nil { ids[part] = spare.isEmpty ? UUID() : spare.removeFirst().id }
+        removeNotices { $0.kind == kind }
+        for part in wanted {
+            let id = ids[part] ?? UUID()
+            guard let part else {
+                notices.append(Notice(id: id, kind: kind))
+                continue
+            }
+            notices.append(
+                Notice(
+                    id: id, kind: kind, part: part, unsent: Notice.edit(part, draft(part)),
+                    file: fileHoldingDraft(part)))
+        }
     }
 
     private func replaceNotices(of part: EditorPart?, with notice: Notice, onlyKind: Notice.Kind? = nil) {

@@ -56,6 +56,36 @@ import Testing
         #expect(holding.message.contains(file.path))
     }
 
+    @Test func twoNoticesOfOneKindSayWhichPartEachIsAbout() {
+        func pair(_ kind: Notice.Kind, reason: Notice.Reason? = nil, file: URL?) -> (Notice, Notice) {
+            (
+                Notice(kind: kind, reason: reason, part: .title, unsent: DocumentEdit(title: "T"), file: file),
+                Notice(kind: kind, reason: reason, part: .body, unsent: DocumentEdit(body: "T"), file: file)
+            )
+        }
+        let pairs = [
+            pair(.refused, reason: .stated("Your Marfa won’t take this change."), file: file),
+            pair(.held, reason: .stated("The text is too large to send."), file: nil),
+            pair(.couldNotKeep, reason: .failed("The disk is full."), file: file),
+            pair(.inBin, file: file),
+            pair(.keptAsCopy("copy"), file: nil),
+            pair(.keptAsCopy("copy"), file: file),
+        ]
+        for (title, body) in pairs {
+            #expect(title.message != body.message, "\(title.kind)")
+            #expect(title.message.contains("title"), "\(title.message)")
+            #expect(!body.message.contains("title"), "\(body.message)")
+        }
+    }
+
+    @Test func theDeletedNoticeSaysTheTextGoesToAFileAndNeverThatItStaysHere() {
+        let message = Notice(kind: .deleted).message
+
+        #expect(message.contains("deleted"))
+        #expect(message.contains("file"))
+        #expect(!message.contains("stays here"))
+    }
+
     @Test func onlyAHeldRefusedOrUnkeptSaveCanBeTriedAgain() {
         let again: [Notice.Kind] = [.held, .refused, .couldNotKeep]
         let not: [Notice.Kind] = [
@@ -69,8 +99,8 @@ import Testing
         let plain = Notice(kind: .keptAsCopy("copy"))
         let since = Notice(kind: .keptAsCopy("copy"), unsent: DocumentEdit(body: "B"), file: file)
 
-        #expect(!plain.message.contains("What you typed since"))
-        #expect(since.message.contains("What you typed since"))
+        #expect(!plain.message.contains("typed since"))
+        #expect(since.message.contains("The text you typed since"))
         #expect(since.message.contains(file.path))
     }
 
@@ -124,7 +154,10 @@ import Testing
 
         private static let file = URL(
             fileURLWithPath: "/Users/someone/Library/Application Support/Marfa Browser/Unsaved Text/Lisbon – Text.md")
+        private static let titleFile = URL(
+            fileURLWithPath: "/Users/someone/Library/Application Support/Marfa Browser/Unsaved Text/Lisbon – Title.md")
         private static let typed = DocumentEdit(body: "Typed")
+        private static let typedTitle = DocumentEdit(title: "Typed")
 
         private static let notices: [Notice] = [
             Notice(
@@ -133,12 +166,17 @@ import Testing
             Notice(
                 kind: .refused, reason: .stated("Your Marfa won’t take this change."), part: .body, unsent: typed,
                 file: file),
+            Notice(
+                kind: .refused, reason: .stated("Your Marfa won’t take this change."), part: .title,
+                unsent: typedTitle, file: titleFile),
             Notice(kind: .couldNotKeep, reason: .failed("The disk is full."), part: .body, unsent: typed),
             Notice(kind: .keptAsCopy("copy")),
-            Notice(kind: .keptAsCopy("copy"), unsent: typed, file: file),
+            Notice(kind: .keptAsCopy("copy"), part: .title, unsent: typedTitle, file: titleFile),
+            Notice(kind: .keptAsCopy("copy"), part: .body, unsent: typed, file: file),
             Notice(kind: .changedElsewhere, part: .body),
             Notice(kind: .inBin),
-            Notice(kind: .inBin, unsent: typed, file: file),
+            Notice(kind: .inBin, part: .title, unsent: typedTitle, file: titleFile),
+            Notice(kind: .inBin, part: .body, unsent: typed, file: file),
             Notice(kind: .deleted),
             Notice(kind: .pageTrouble, reason: .stated("The editor stopped, so it was opened again.")),
             Notice(kind: .foldedText, unsent: typed, file: file),

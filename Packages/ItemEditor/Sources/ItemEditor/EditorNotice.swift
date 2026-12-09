@@ -60,6 +60,16 @@ extension EditorSession {
             self.file = file
         }
 
+        /// An edit of `part` alone, holding `text`.
+        static func edit(_ part: EditorPart, _ text: String) -> DocumentEdit {
+            DocumentEdit(title: part == .title ? text : nil, body: part == .body ? text : nil)
+        }
+
+        /// The text of `part` the notice is about, if any.
+        func unsent(of part: EditorPart) -> String? {
+            part == .title ? unsent?.title : unsent?.body
+        }
+
         /// Whether Try Again does anything for this notice.
         public var canTryAgain: Bool {
             switch kind {
@@ -69,31 +79,51 @@ extension EditorSession {
         }
 
         /// What the notice says, built from its data now.
+        ///
+        /// A notice about the title says so, so two notices of one kind tell their parts apart.
         public var message: String {
+            let isTitle = part == .title
             switch kind {
             case .held, .refused, .couldNotKeep:
                 let why = reason?.words ?? NoticeWords.notSaved
-                guard let path = file?.path else {
-                    return String(localized: "\(why) Your text stays here.", bundle: .module)
+                switch (isTitle, file?.path) {
+                case (false, nil): return String(localized: "\(why) Your text stays here.", bundle: .module)
+                case (true, nil): return String(localized: "\(why) Your title stays here.", bundle: .module)
+                case (false, let path?):
+                    return String(
+                        localized: "\(why) Your text stays here. A copy of your text is in \(path).", bundle: .module)
+                case (true, let path?):
+                    return String(
+                        localized: "\(why) Your title stays here. A copy of your title is in \(path).", bundle: .module)
                 }
-                return String(
-                    localized: "\(why) Your text stays here. A copy of your text is in \(path).", bundle: .module)
             case .keptAsCopy:
                 guard unsent != nil else {
                     return String(
                         localized: "The Marfa kept its own text for this item, and saved yours as a copy.",
                         bundle: .module)
                 }
-                guard let path = file?.path else {
+                switch (isTitle, file?.path) {
+                case (false, nil):
                     return String(
                         localized:
-                            "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
+                            "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
+                        bundle: .module)
+                case (true, nil):
+                    return String(
+                        localized:
+                            "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.",
+                        bundle: .module)
+                case (false, let path?):
+                    return String(
+                        localized:
+                            "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in \(path).",
+                        bundle: .module)
+                case (true, let path?):
+                    return String(
+                        localized:
+                            "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in \(path).",
                         bundle: .module)
                 }
-                return String(
-                    localized:
-                        "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in \(path).",
-                    bundle: .module)
             case .changedElsewhere:
                 return String(
                     localized:
@@ -105,6 +135,12 @@ extension EditorSession {
                         localized: "This item is in the Bin. What you type here is saved to it when it’s restored.",
                         bundle: .module)
                 }
+                if isTitle {
+                    return String(
+                        localized:
+                            "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in \(path).",
+                        bundle: .module)
+                }
                 return String(
                     localized:
                         "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in \(path).",
@@ -112,7 +148,7 @@ extension EditorSession {
             case .deleted:
                 return String(
                     localized:
-                        "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it.",
+                        "This item was deleted, so your text can’t be saved to it. When this item closes, your text is kept in a file, and you’re told where.",
                     bundle: .module)
             case .pageTrouble:
                 return reason?.words ?? ""

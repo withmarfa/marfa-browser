@@ -56,6 +56,28 @@
         }
       }
     },
+    "%@ Your title stays here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Your title stays here."
+          }
+        }
+      }
+    },
+    "%@ Your title stays here. A copy of your title is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Your title stays here. A copy of your title is in %2$@."
+          }
+        }
+      }
+    },
     "Add Link": {
       "extractionState": "manual",
       "localizations": {
@@ -254,6 +276,17 @@
         }
       }
     },
+    "Item in the Bin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item in the Bin"
+          }
+        }
+      }
+    },
     "Item Not Found": {
       "extractionState": "manual",
       "localizations": {
@@ -408,24 +441,46 @@
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
+    "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
+            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
           }
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@.": {
+    "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@.": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy. What you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@."
+            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@."
+          }
+        }
+      }
+    },
+    "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
+          }
+        }
+      }
+    },
+    "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in %@."
           }
         }
       }
@@ -705,6 +760,17 @@
         }
       }
     },
+    "This item is in the Bin. It opens here if it’s restored.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the Bin. It opens here if it’s restored."
+          }
+        }
+      }
+    },
     "This item is in the Bin. What you type here is saved to it when it’s restored.": {
       "extractionState": "manual",
       "localizations": {
@@ -723,6 +789,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in %@."
+          }
+        }
+      }
+    },
+    "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in %@."
           }
         }
       }
@@ -749,13 +826,13 @@
         }
       }
     },
-    "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it.": {
+    "This item was deleted, so your text can’t be saved to it. When this item closes, your text is kept in a file, and you’re told where.": {
       "extractionState": "manual",
       "localizations": {
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "This item was deleted. Anything you type here can’t be saved, but it stays here until you close it."
+            "value": "This item was deleted, so your text can’t be saved to it. When this item closes, your text is kept in a file, and you’re told where."
           }
         }
       }

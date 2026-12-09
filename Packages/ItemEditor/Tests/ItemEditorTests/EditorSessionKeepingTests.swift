@@ -450,6 +450,22 @@ struct EditorSessionKeepingTests {
         #expect(editor.body == "A")
     }
 
+    @Test func aRefusedNoticeStaysWhenTextOtherThanItsOwnArrivesFromElsewhere() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let (editor, document, file) = try await refusedIntoAFile(scratch)
+        editor.bodyEdited("AB")
+
+        document.change(body: "AB")
+        #expect(await eventually { editor.unkeptText.isEmpty })
+
+        let notice = try #require(
+            editor.notices.first { $0.kind == .refused }, "The item holds “AB”, not the refused “A”.")
+        #expect(notice.file == file)
+        #expect(scratch.texts == ["A"], "The file of the refused text stays, and its notice names it.")
+        #expect(!editor.offersTryAgain(notice), "The item holds what the editor shows, so there is nothing to send.")
+    }
+
     // MARK: After a copy
 
     @Test func textTypedWhileASaveBecameACopyIsHeldAndNeverSentOnTheOldVersion() async throws {

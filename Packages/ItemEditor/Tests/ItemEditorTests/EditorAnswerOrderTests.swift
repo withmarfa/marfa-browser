@@ -241,8 +241,8 @@ struct EditorAnswerOrderTests {
         let (editor, _) = await keptAsACopyWhileTyping(document, scratch)
 
         #expect(Set(editor.unkeptText.map(\.source)) == [.part(.title), .part(.body)])
-        let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") })
-        #expect(notice.unsent == DocumentEdit(title: "Mine, more", body: "mine, more"))
+        let notices = editor.notices.filter { $0.kind == .keptAsCopy("copy-1") }
+        #expect(notices.map(\.unsent) == [DocumentEdit(title: "Mine, more"), DocumentEdit(body: "mine, more")])
 
         await editor.save()
 
