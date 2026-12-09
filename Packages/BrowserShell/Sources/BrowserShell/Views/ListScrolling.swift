@@ -13,7 +13,9 @@ enum RowScroll {
     private static let asks = 40
     private static let steady = 3
 
-    /// Scrolls to `line`, and again while `reached` is false. It returns early when its task is cancelled.
+    /// Scrolls to `line`, and again while `reached` is false.
+    ///
+    /// It returns early when its task is cancelled.
     static func scroll(
         to line: Int, anchor: UnitPoint? = nil, proxy: ScrollViewProxy, until reached: @MainActor () -> Bool
     ) async {
@@ -48,7 +50,8 @@ extension View {
             guard let target = await model.listSpotToPutBack() else { return }
             let line = target.index / columns
             await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
-                target.atTop ? model.viewport.top.map { $0 / columns } == line : model.viewport.visible.contains(target.index)
+                target.atTop
+                    ? model.viewport.top.map { $0 / columns } == line : model.viewport.visible.contains(target.index)
             }
             guard !Task.isCancelled else { return }
             model.restoredListSpot()
@@ -61,7 +64,9 @@ extension View {
             if let target = await model.spotToReturnTo() {
                 let line = target.index / columns
                 await RowScroll.scroll(to: line, anchor: target.atTop ? .top : nil, proxy: proxy) {
-                    target.atTop ? model.viewport.top.map { $0 / columns } == line : model.viewport.visible.contains(target.index)
+                    target.atTop
+                        ? model.viewport.top.map { $0 / columns } == line
+                        : model.viewport.visible.contains(target.index)
                 }
             }
             guard !Task.isCancelled else { return }

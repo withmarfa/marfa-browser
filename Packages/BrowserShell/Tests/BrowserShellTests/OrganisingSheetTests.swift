@@ -512,6 +512,7 @@ struct OrganisingSheetTests {
         none.model.selectAll()
         #expect(!none.model.isEnabled(.changeType))
         none.model.click(0, command: false, shift: false)
+        none.model.releaseClick(0)
         #expect(none.model.isEnabled(.changeType))
     }
 }

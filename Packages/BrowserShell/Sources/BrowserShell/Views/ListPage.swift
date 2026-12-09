@@ -31,7 +31,9 @@ struct ListPage: View {
         .transition(.opacity)
         .animation(spinnerShown ? Motion.animation(reduceMotion: reduceMotion) : nil, value: model.listing == nil)
         .onChange(of: model.listing == nil) { if !$1 { spinnerShown = false } }
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: {
+        .onScrollGeometryChange(for: Bool.self) {
+            $0.contentOffset.y + $0.contentInsets.top > 1
+        } action: {
             isScrolledAway = $1
         }
         // The filter row moves the rows under it, whether the filter button or a filter being set shows it. It moves them
@@ -39,7 +41,8 @@ struct ListPage: View {
         // draws nothing when a jump to the top comes with a change of its height that is animated.
         .animation(
             isScrolledAway ? nil : Motion.animation(reduceMotion: reduceMotion),
-            value: ListHeader.showsFilters(model: model, filtersShown: filtersShown))
+            value: ListHeader.showsFilters(model: model, filtersShown: filtersShown)
+        )
         // The selection bar floats over the list, which keeps no scroll edge effect under it, and the list's foot is as
         // far up as the bar reaches, so the last rows can scroll clear of it.
         .contentMargins(.bottom, showsSelectionBar ? selectionBarHeight : 0, for: .scrollContent)
@@ -48,7 +51,11 @@ struct ListPage: View {
                 ListSelectionBar(model: model)
                     .padding(.bottom, Spacing.step16)
                     .frame(maxWidth: .infinity)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { selectionBarHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        selectionBarHeight = $0
+                    }
                     .transition(.motion(from: .bottom))
             }
         }

@@ -157,10 +157,14 @@ extension RealWindowTests {
             for round in 1...3 {
                 rig.model.go(to: .library)
                 try await window.settle()
-                #expect(rig.model.viewport.top.map { abs($0 - library) < 5 } == true, "Library, round \(round): \(String(describing: rig.model.viewport.top)) not \(library)")
+                #expect(
+                    rig.model.viewport.top.map { abs($0 - library) < 5 } == true,
+                    "Library, round \(round): \(String(describing: rig.model.viewport.top)) not \(library)")
                 rig.model.go(to: .allItems)
                 try await window.settle()
-                #expect(rig.model.viewport.top.map { abs($0 - allItems) < 5 } == true, "All Items, round \(round): \(String(describing: rig.model.viewport.top)) not \(allItems)")
+                #expect(
+                    rig.model.viewport.top.map { abs($0 - allItems) < 5 } == true,
+                    "All Items, round \(round): \(String(describing: rig.model.viewport.top)) not \(allItems)")
             }
         }
 
@@ -181,7 +185,9 @@ extension RealWindowTests {
             rig.model.display = display
             try await window.settle()
             try await window.settle { rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true }
-            #expect(rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true, "\(String(describing: rig.model.viewport.top)) was \(top)")
+            #expect(
+                rig.model.viewport.top.map { abs($0 - top) < PartSize.galleryColumns } == true,
+                "\(String(describing: rig.model.viewport.top)) was \(top)")
         }
 
         @Test func changingOpenItemsToBesideTheListKeepsTheListsPlace() async throws {
@@ -201,7 +207,9 @@ extension RealWindowTests {
             rig.preferences.itemOpening = .besideList
             try await window.settle { rig.model.isItemBesideList }
             try await window.settle { rig.model.viewport.top.map { abs($0 - top) < 5 } == true }
-            #expect(rig.model.viewport.top.map { abs($0 - top) < 5 } == true, "\(String(describing: rig.model.viewport.top)) was \(top)")
+            #expect(
+                rig.model.viewport.top.map { abs($0 - top) < 5 } == true,
+                "\(String(describing: rig.model.viewport.top)) was \(top)")
         }
 
         @Test func theSelectionBarLeavesTheListRoomToScrollClearOfIt() async throws {

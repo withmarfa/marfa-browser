@@ -53,7 +53,9 @@ struct ItemListView<Header: View>: View {
                 guard let moved = ListKeys.handle(press, model: model, grid: .list) else { return .ignored }
                 if let moved {
                     keyScroll?.cancel()
-                    keyScroll = Task { await RowScroll.scroll(to: moved, proxy: proxy) { model.viewport.visible.contains(moved) } }
+                    keyScroll = Task {
+                        await RowScroll.scroll(to: moved, proxy: proxy) { model.viewport.visible.contains(moved) }
+                    }
                 }
                 return .handled
             }
@@ -312,7 +314,8 @@ struct ItemRowView: View {
         }
         .clicks(
             select: { model.click(index, command: $0, shift: $1) }, released: { model.releaseClick(index) },
-            open: openRow)
+            open: openRow
+        )
         .modifier(RowDrag(model: model, row: row))
         .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
         .itemElement(
