@@ -77,7 +77,41 @@ private struct ControlFont: ViewModifier {
     }
 }
 
+/// The size of a system control at the interface's text size.
+private struct InterfaceControlSize: ViewModifier {
+    @Environment(\.interfaceTextSize) private var textSize
+
+    func body(content: Content) -> some View {
+        if textSize == TextStyle.baseSize {
+            content
+        } else {
+            content.controlSize(ControlSize(textSize: textSize))
+        }
+    }
+}
+
+extension ControlSize {
+    /// The system's control size whose words are nearest the interface's text size: small at 11 points, regular at 12 to
+    /// 14, large at 15 to 19 and extra large from 20.
+    public init(textSize: CGFloat) {
+        switch textSize {
+        case ..<12: self = .small
+        case ..<15: self = .regular
+        case ..<20: self = .large
+        default: self = .extraLarge
+        }
+    }
+}
+
 extension View {
+    /// Gives the system's controls in this view the control size that matches the interface's text size.
+    ///
+    /// A pop-up, a switch or a field then grows with the words in it. At the base text size it sets none, so the
+    /// controls keep the system's.
+    public func interfaceControlSize() -> some View {
+        modifier(InterfaceControlSize())
+    }
+
     /// Draws the words and icon inside a system control's label at the interface's text size.
     ///
     /// The system draws a bordered button or a menu button from its control size and ignores the font the

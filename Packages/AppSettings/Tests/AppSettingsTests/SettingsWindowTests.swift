@@ -95,6 +95,18 @@ struct SettingsWindowTests {
         #expect(rig.window.title == "General", "The window is still named for its pane.")
     }
 
+    @Test func theTitleStaysHiddenWhenTheWindowChangesWhetherItIsKey() throws {
+        let rig = SettingsWindowRig(pane: .appearance, textSize: 24)
+        defer { rig.remove() }
+
+        for name in [NSWindow.didResignKeyNotification, NSWindow.didBecomeKeyNotification] {
+            rig.window.titleVisibility = .visible
+            NotificationCenter.default.post(name: name, object: rig.window)
+            #expect(rig.window.titleVisibility == .hidden)
+        }
+        #expect(rig.window.title == "Appearance")
+    }
+
     @Test func theWindowAndItsListGrowWithTheTextSize() throws {
         let rig = SettingsWindowRig(pane: .general, textSize: 24)
         defer { rig.remove() }
@@ -128,7 +140,7 @@ struct SettingsWindowTests {
 /// `Settings-general-light-24pt.png`.
 ///
 /// The window is not in front, so the list's selected pane is drawn as the system draws it in a window that is not key.
-/// The window's own buttons and its corners are the system's, and are not drawn.
+/// The window's corners are the system's, and are not drawn.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["APP_SETTINGS_RENDER_DIR"] != nil))
 @MainActor struct SettingsRenderTests {
     @Test(arguments: [ColorScheme.light, .dark], [11, TextStyle.baseSize, 24])
@@ -140,7 +152,8 @@ struct SettingsWindowTests {
             let rig = SettingsWindowRig(
                 pane: pane, colorScheme: colorScheme, textSize: textSize, showsUpdatesAndExports: true)
             defer { rig.remove() }
-            let view = try #require(rig.window.contentView)
+            // The window's own frame, so the title bar's buttons and any title it draws show.
+            let view = try #require(rig.window.contentView?.superview)
             // The account's sizes and the app's own links are read as the pane appears.
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
             view.layoutSubtreeIfNeeded()

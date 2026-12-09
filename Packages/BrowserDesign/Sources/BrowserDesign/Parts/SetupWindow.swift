@@ -200,16 +200,22 @@ private struct LastLine: View {
 private struct SetupMark: View {
     let isDone: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.interfaceTextSize) private var textSize
 
     var body: some View {
         MarfaMark(height: PartSize.setupMark)
-            .frame(width: PartSize.setupMark, height: PartSize.setupMark)
+            .scaledFrame(width: PartSize.setupMark, height: PartSize.setupMark)
             .overlay(alignment: .bottomTrailing) {
                 if isDone {
                     Image(symbol: .check)
-                        .font(.system(size: SymbolIcon.fontSize(forIconSize: PartSize.icon), weight: .bold))
+                        .font(
+                            .system(
+                                size: TextScale.points(
+                                    SymbolIcon.fontSize(forIconSize: PartSize.icon), textSize: textSize),
+                                weight: .bold)
+                        )
                         .foregroundStyle(DesignColor.onAccent)
-                        .frame(width: PartSize.setupMarkTick, height: PartSize.setupMarkTick)
+                        .scaledFrame(width: PartSize.setupMarkTick, height: PartSize.setupMarkTick)
                         .background(DesignColor.done, in: .circle)
                         .overlay(Circle().strokeBorder(DesignColor.sheet, lineWidth: Spacing.tight))
                         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.symbolEffect(.drawOn)))

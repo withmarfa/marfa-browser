@@ -20,7 +20,7 @@ public struct MarfaMark: View {
                 .renderingMode(.template)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(height: height)
+                .scaledFrame(height: height)
                 .foregroundStyle(DesignColor.mark)
                 .accessibilityHidden(true)
         }

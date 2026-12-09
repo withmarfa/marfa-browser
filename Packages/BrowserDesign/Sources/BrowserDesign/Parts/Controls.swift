@@ -144,7 +144,8 @@ public struct IconMenu<Content: View>: View {
 }
 
 /// The button style of an icon menu: the system's borderless one, which draws the icon at the system's own size, and,
-/// at any other text size, the plain one, which draws the icon at the size the label gives it.
+/// at any other text size, one that draws the icon at the size the label gives it, with the borderless style's circle
+/// under the pointer and while pressed.
 private struct IconMenuStyle: ViewModifier {
     @Environment(\.interfaceTextSize) private var textSize
 
@@ -152,7 +153,33 @@ private struct IconMenuStyle: ViewModifier {
         if textSize == TextStyle.baseSize {
             content.buttonStyle(.borderless)
         } else {
-            content.buttonStyle(.plain)
+            content.buttonStyle(DrawnIconMenuStyle())
+        }
+    }
+}
+
+private struct DrawnIconMenuStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration)
+    }
+
+    private struct Face: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .background(fill, in: Circle())
+                .contentShape(Circle())
+                .onHover { isHovered = $0 }
+                .animation(Motion.fade(reduceMotion: reduceMotion), value: isHovered)
+        }
+
+        private var fill: Color {
+            if configuration.isPressed { return DesignColor.current }
+            return isEnabled && isHovered ? DesignColor.hover : .clear
         }
     }
 }
@@ -186,18 +213,35 @@ private struct BarCommandMenu: ViewModifier {
     }
 }
 
+/// The bar's capsule at a text size where the system draws none: gray, a little darker under the pointer and darker
+/// still while pressed, as the system's bordered button is.
 private struct BarCommandStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, Spacing.step12)
-            .scaledFrame(height: PartSize.control)
-            .background(
-                configuration.isPressed ? DesignColor.controlFillStrong : DesignColor.controlFill, in: Capsule()
-            )
-            .contentShape(Capsule())
-            .opacity(isEnabled ? 1 : ControlFade.iconButton)
+        Face(configuration: configuration)
+    }
+
+    private struct Face: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.interfaceTextSize) private var textSize
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, TextScale.points(Spacing.step12, textSize: textSize))
+                .scaledFrame(height: PartSize.control)
+                .background(
+                    configuration.isPressed ? DesignColor.controlFillStrong : DesignColor.controlFill, in: Capsule()
+                )
+                .background(
+                    isEnabled && isHovered && !configuration.isPressed ? DesignColor.hover : .clear, in: Capsule()
+                )
+                .contentShape(Capsule())
+                .onHover { isHovered = $0 }
+                .animation(Motion.fade(reduceMotion: reduceMotion), value: isHovered)
+                .opacity(isEnabled ? 1 : ControlFade.iconButton)
+        }
     }
 }
 
@@ -369,6 +413,7 @@ public struct PopUp<Selection: Hashable, Content: View>: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
+        .interfaceControlSize()
         .modifier(PopUpFrame(width: width))
     }
 }

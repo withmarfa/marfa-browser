@@ -97,6 +97,12 @@ public struct AppSettingsView: View {
                 } icon: {
                     Image(symbol: pane.symbol)
                 }
+                // The system's list sets its own font and row height, so a size other than the base one sets both.
+                .controlFont()
+                .frame(
+                    minHeight: textSize == TextStyle.baseSize
+                        ? nil : TextScale.points(RowHeight.sidebar, textSize: textSize)
+                )
                 // The icons are quiet, as the design draws them, where the system would tint each in the accent.
                 .listItemTint(.monochrome)
             }
@@ -106,16 +112,13 @@ public struct AppSettingsView: View {
         } detail: {
             detail
                 .environment(\.settingsPaneTitle, pane.title)
-                // The window is still named for its pane, for the Window menu and for assistive apps. The pane's
-                // head shows the name, so the window draws no title of its own.
-                .navigationTitle(pane.title)
-                .toolbar(removing: .title)
+                .interfaceControlSize()
                 .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         // The content reaches the window's top, and the system counts the title bar's height on top of the height
         // given here, so the window is `windowHeight` in all.
         .frame(width: windowSize.width, height: windowSize.height - Metrics.titleBar)
-        .background(FixedWindow())
+        .background(FixedWindow(title: pane.title))
         .onChange(of: pane) { _, pane in preferences.settingsPane = pane.rawValue }
     }
 
@@ -133,19 +136,61 @@ public struct AppSettingsView: View {
 
 /// Dims the window's minimise and zoom buttons, since the settings window has one size, and lets its content reach the
 /// window's top, so the window is as large as its content and no larger.
+///
+/// It also names the window for its pane, for the Window menu and for assistive apps, and keeps the title from being
+/// drawn: the pane's head shows the name. The name is set here and not with `navigationTitle`, because SwiftUI then
+/// draws the title itself in the window's toolbar, in the interface's text size, over the head.
 private struct FixedWindow: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Chrome() }
-    func updateNSView(_ view: NSView, context: Context) {}
+    let title: String
 
-    private final class Chrome: NSView {
+    func makeNSView(context: Context) -> Chrome { Chrome(title: title) }
+
+    func updateNSView(_ view: Chrome, context: Context) {
+        view.title = title
+    }
+
+    final class Chrome: NSView {
+        var title: String {
+            didSet { apply() }
+        }
+        private var observers: [any NSObjectProtocol] = []
+
+        init(title: String) {
+            self.title = title
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { nil }
+
         override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
             guard let window else { return }
             window.styleMask.remove([.miniaturizable, .resizable])
             window.styleMask.insert(.fullSizeContentView)
             window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
             window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
             window.standardWindowButton(.zoomButton)?.isEnabled = false
+            // The system lays the title bar out again when the window becomes or stops being the key or main window,
+            // so the title stays hidden through each change.
+            let names: [Notification.Name] = [
+                NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification,
+            ]
+            observers = names.map { name in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.apply() }
+                }
+            }
+            apply()
+        }
+
+        private func apply() {
+            guard let window else { return }
+            window.title = title
+            window.titleVisibility = .hidden
         }
     }
 }
