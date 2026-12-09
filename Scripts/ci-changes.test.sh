@@ -68,8 +68,16 @@ releases "a release fixture" true Scripts/release/fixtures/feed-existing.xml
 releases "a build setting" true Config/Base.xcconfig
 releases "the app's Info.plist" true App/Info.plist
 releases "an app source leaves the release check out" false App/AppRoot.swift
-releases "a package source leaves it out" false Packages/Updates/Sources/Updates/AppUpdater.swift
-releases "the project file leaves it out" false MarfaBrowser.xcodeproj/project.pbxproj
+releases "an entitlements file starts it" true App/Entitlements/KeychainAccessGroup.entitlements
+releases "the project file starts it" true MarfaBrowser.xcodeproj/project.pbxproj
+releases "the project's shared scheme starts it" true MarfaBrowser.xcodeproj/xcshareddata/xcschemes/MarfaBrowser.xcscheme
+releases "the updater package starts it" true Packages/Updates/Sources/Updates/AppUpdater.swift
+releases "the project's Package.resolved starts it" true MarfaBrowser.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+releases "the workspace's Package.resolved starts it" true MarfaBrowser.xcworkspace/xcshareddata/swiftpm/Package.resolved
+releases "the workspace starts it" true MarfaBrowser.xcworkspace/contents.xcworkspacedata
+releases "a Package.resolved at the root starts it" true Package.resolved
+releases "another package's source leaves it out" false Packages/BrowserCore/Sources/BrowserCore/Words.swift
+releases "a file that only ends like a Package.resolved leaves it out" false Packages/BrowserCore/NotPackage.resolved
 releases "documentation leaves it out" false README.md
 releases "a mix with one release path starts it" true README.md Scripts/release/archive.sh
 releases "an empty change cannot be told from an unread one" true
@@ -104,6 +112,34 @@ check "a pull request that changes a release script does both" "$(pull_request)"
 git -C "${scratch}" reset -q --hard "${base}"
 echo docs >"${scratch}/README.md"
 check "a pull request that changes only documentation does neither" "$(pull_request)" "validate=false release=false"
+
+# A push to main archives Release whatever it changed, and whether or not the commit before it had a green run.
+bin="$(mktemp -d)"
+rm -f "${scratch}/output"
+trap 'rm -rf "${scratch}" "${bin}"' EXIT
+push() {
+  git -C "${scratch}" add -A
+  git -C "${scratch}" commit -q -m change
+  (
+    cd "${scratch}"
+    : >"${bin}/output"
+    PATH="${bin}:${PATH}" GITHUB_REPOSITORY=example/example GITHUB_EVENT_NAME=push BASE="${base}" HEAD="$(git rev-parse HEAD)" \
+      GITHUB_OUTPUT="${bin}/output" "${classifier}" >/dev/null
+    paste -sd' ' "${bin}/output"
+  )
+}
+git -C "${scratch}" reset -q --hard "${base}"
+printf '#!/usr/bin/env bash\necho 1\n' >"${bin}/gh"
+chmod +x "${bin}/gh"
+echo docs >"${scratch}/README.md"
+check "a push after a green run that changes only documentation still archives Release" "$(push)" "validate=false release=true"
+git -C "${scratch}" reset -q --hard "${base}"
+echo b >"${scratch}/App/A.swift"
+check "a push after a green run that changes only app code archives Release" "$(push)" "validate=true release=true"
+git -C "${scratch}" reset -q --hard "${base}"
+printf '#!/usr/bin/env bash\necho 0\n' >"${bin}/gh"
+echo b >"${scratch}/App/A.swift"
+check "a push after a run that was not green runs everything" "$(push)" "validate=true release=true"
 
 workflow="${root}/.github/workflows/ci.yml"
 validate_if="$(sed -n '/^  validate:$/,/^    runs-on:/p' "${workflow}")"

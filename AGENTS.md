@@ -468,6 +468,7 @@ It caches the packages' checkouts and downloads (`SourcePackages`, keyed on `Pac
 compiler prints a few diagnostics as plain warnings even under `.treatAllWarnings(as: .error)`; warnings in marfa-swift and
 Sparkle do not count. The roll-up is `Draft CI` on a draft, `Held CI` for Dependabot and `Full CI` otherwise; `Full CI` and
 `Pull request description` are the required checks. Pin every action by commit SHA with its tag in a comment.
+`Lint Swift` runs in a `swift` container named by digest in `ci.yml`: move it when the Swift release Xcode ships moves.
 
 ## Releasing
 
@@ -477,10 +478,11 @@ the `feat`, `fix` and `perf` commits since the tag before; with no tag before, t
 `Scripts/release/first-release.md`. When the commit titles say something other than what shipped, put the notes in the
 body of the annotated tag's message instead (`git tag -a vX.Y.Z --cleanup=whitespace -F <file>`, the subject line first):
 that body is then the notes as written. A manual run of the workflow is a dry run with ad hoc signing
-and a throwaway key, and publishes nothing. A pull request that changes the workflow, `Scripts/release/`, `Config/` or
-`App/Info.plist` runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
-`Scripts/release/verify-app.sh adhoc` on it, as `Scripts/ci-changes.sh` decides. A change that leaves `release` false is built
-in Debug only. `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
+and a throwaway key, and publishes nothing. After the disk image is stapled, `verify-image.sh` runs `codesign` on the app inside it, and `spctl` in a tag
+run. A pull request runs no release workflow: `Build and test`, the one macOS job, archives Release ad hoc and runs
+`Scripts/release/verify-app.sh adhoc` on it for every push to `main` that builds and for a pull request that changes what
+the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request that leaves `release` false is built in Debug only.
+`Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
 `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
 archive is `Marfa Browser.app` with the release's bundle identifier and display name.

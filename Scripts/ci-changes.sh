@@ -4,8 +4,11 @@
 #   Scripts/ci-changes.sh                    # in CI: writes validate=true|false and release=true|false to GITHUB_OUTPUT
 #   Scripts/ci-changes.sh - [validate|release]   # prints that answer for NUL-separated paths on stdin (default validate)
 #
-# `release` is true for what the release workflow reads: the workflow itself, `Scripts/release/`, `Config/` and
-# `App/Info.plist`. `Build and test` archives Release ad hoc and verifies the app only then.
+# `release` is true for every push to main, so the code at each commit a tag can name has been archived and verified (a
+# push that changes nothing `Build and test` reads skips the job, but its code is the commit before it), and for a pull
+# request that changes what the release signs or links: the release workflow and CI, `Scripts/release/`, `Config/`,
+# `App/Info.plist`, `App/Entitlements/`, the Xcode project and workspace, `Packages/Updates/` and any `Package.resolved`.
+# `Build and test` archives Release ad hoc and verifies the app only then.
 #
 # A push to main is classified only when the commit before it had a green `ci.yml` run, so a commit
 # that touches nothing the job reads never shows green on top of one that was red or unchecked.
@@ -24,6 +27,7 @@ affects() {
 releases() {
   case "$1" in
     .github/workflows/release.yml | .github/workflows/ci.yml | Scripts/ci-changes.sh | Scripts/release/* | Config/* | App/Info.plist) return 0 ;;
+    App/Entitlements/* | MarfaBrowser.xcodeproj/* | MarfaBrowser.xcworkspace/* | Packages/Updates/* | Package.resolved | */Package.resolved) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -48,7 +52,7 @@ previous_green() {
   [[ "${count}" =~ ^[0-9]+$ ]] && ((count > 0))
 }
 
-# Prints the validate answer, then the release answer.
+# Prints the validate answer, then the release answer. A push always archives, so its release answer is true.
 classify() {
   local list
   [[ "${BASE:-}" =~ ^[0-9a-f]{40}$ && "${HEAD:-}" =~ ^[0-9a-f]{40}$ ]] || return 1
@@ -59,7 +63,7 @@ classify() {
   list="$(mktemp)"
   if git diff --name-only --no-renames -z "${BASE}...${HEAD}" -- >"${list}"; then
     answer affects <"${list}"
-    answer releases <"${list}"
+    if [[ "${GITHUB_EVENT_NAME}" == push ]]; then echo true; else answer releases <"${list}"; fi
     rm -f "${list}"
   else
     rm -f "${list}"

@@ -218,6 +218,14 @@ jobs:
           xcrun stapler validate "$APP"
           xcrun stapler validate "$dmg"
 
+      # Opens the image as a person's Mac does and assesses the app inside it. A dry run signs ad hoc, which Gatekeeper
+      # rejects, so it runs the `codesign` check only.
+      - name: Assess the app inside the disk image
+        env:
+          FILE: ${{ steps.release.outputs.file }}
+          MODE: ${{ github.event_name == 'push' && 'signed' || 'adhoc' }}
+        run: bash Scripts/release/verify-image.sh "$RUNNER_TEMP/artifacts/$FILE" "$MODE"
+
       - name: Sign the disk image for Sparkle
         env:
           SPARKLE_ED_PRIVATE_KEY: ${{ github.event_name == 'push' && secrets.SPARKLE_ED_PRIVATE_KEY || env.SPARKLE_ED_PRIVATE_KEY }}

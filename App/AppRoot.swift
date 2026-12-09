@@ -118,7 +118,7 @@ final class AppRoot {
         shortcuts = ShortcutStore(catalog: commands, defaults: defaults)
         appIcon = AppIconStore(defaults: defaults)
 
-        #if DEVELOPER_ID && !DEBUG
+        #if !DEBUG
         updater = AppUpdater.standard(info: bundle.infoDictionary, defaults: defaults)
         #else
         updater = nil
