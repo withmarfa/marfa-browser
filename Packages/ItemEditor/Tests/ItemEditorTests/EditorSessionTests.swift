@@ -309,7 +309,7 @@ struct EditorSessionTests {
         let page = FakePage()
         await editor.start()
         editor.attach(page)
-        page.held = .text("Typed and not yet reported")
+        page.held = .text(HandedOverText(markdown: "Typed and not yet reported", generation: page.generation))
 
         let report = await unsaved.flushAll()
 

@@ -93,10 +93,17 @@ test('a flush of a generation the page has reloaded past hands back nothing, sin
 test('explicit flush returns a pending edit without a later duplicate report', async () =>
   withEditor('Milk\n', async (editor, changes) => {
     editor.format('taskList')
-    expect(editor.flush(1)).toBe('- [ ] Milk\n')
+    expect(editor.flush(1)).toEqual({ markdown: '- [ ] Milk\n', generation: 1 })
     await Promise.resolve()
     expect(changes).toEqual([])
     expect(editor.flush(1)).toBeNull()
+  }))
+
+test('a flush hands over the number of the showing its text was typed into', async () =>
+  withEditor('Milk\n', (editor) => {
+    editor.reload('Bread\n', 4)
+    editor.format('taskList')
+    expect(editor.flush(4)).toEqual({ markdown: '- [ ] Bread\n', generation: 4 })
   }))
 
 test('text typed and not yet reported goes to the app before a load replaces it', async () =>

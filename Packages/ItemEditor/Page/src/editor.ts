@@ -6,7 +6,14 @@ import {
   type TableCommand,
   type WikiLinkReference,
 } from '@withmarfa/inkkit'
-import { askLinks, postToHost, suggestItems, type EditorMessage, type LinkRef } from './bridge'
+import {
+  askLinks,
+  postToHost,
+  suggestItems,
+  type EditorMessage,
+  type HandedOver,
+  type LinkRef,
+} from './bridge'
 import { ItemLinkStatus } from './links'
 
 /** A preview that could not be drawn is a diagnostic for the log, not an error in the person's edit. */
@@ -354,15 +361,15 @@ export class ItemEditor {
     return snapshot.text === this.original ? null : snapshot.text
   }
 
-  /** The text not yet reported, or null when the app already has it. */
-  flush(expected = this.generation): string | null {
+  /** The text not yet reported, with the showing it was typed into, or null when the app already has it. */
+  flush(expected = this.generation): HandedOver | null {
     // A later load or reload reported this generation's text before it replaced it.
     if (expected < this.generation) return null
-    const text = this.snapshot(expected).text
+    const { text, generation } = this.snapshot(expected)
     if (this.pendingChanged?.generation === expected) this.pendingChanged = undefined
     if (text === this.reported) return null
     this.reported = text
-    return text
+    return { markdown: text, generation }
   }
 
   focus() {

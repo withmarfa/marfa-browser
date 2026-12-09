@@ -1,5 +1,5 @@
 {
-  "about": "The one list of what the page and the app say to each other. Each host and items entry is a minimal valid body: its keys are the fields the page must send, its values are samples whose types the page's test checks, and the Swift decoder must read the whole body. Each page function lists its parameter names in order, and the app builds its calls from the same names. A function marked testOnly is called by tests and not by the app. Page/test/bridge-messages.test.ts and Tests/ItemEditorTests/EditorBridgeTests.swift both read it.",
+  "about": "The one list of what the page and the app say to each other. Each host and items entry is a minimal valid body: its keys are the fields the page must send, its values are samples whose types the page's test checks, and the Swift decoder must read the whole body. Each page function lists its parameter names in order, and the app builds its calls from the same names; a function whose answer the app reads gives a sample answer, which the page's test types and the Swift decoder must read. A function marked testOnly is called by tests and not by the app. Page/test/bridge-messages.test.ts and Tests/ItemEditorTests/EditorBridgeTests.swift both read it.",
   "host": {
     "ready": {},
     "error": {
@@ -72,7 +72,11 @@
       "testOnly": true
     },
     "flush": {
-      "arguments": ["expected"]
+      "arguments": ["expected"],
+      "answer": {
+        "markdown": "x",
+        "generation": 1
+      }
     },
     "format": {
       "arguments": ["command", "arg", "expected"]

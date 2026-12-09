@@ -77,6 +77,16 @@ struct EditorBridgeTests {
         }
     }
 
+    @Test func everyAnswerOfThePageThatTheAppReadsDecodes() throws {
+        let page = try #require(Self.list["pageFunctions"] as? [String: [String: Any]])
+        let answered = page.filter { $0.value["answer"] != nil }.map(\.key)
+        #expect(answered == ["flush"], "Each answer the list gives is read by the app.")
+        let answer = page["flush"]?["answer"]
+        #expect(HandedOverText(page: answer) == HandedOverText(markdown: "x", generation: 1))
+        #expect(HandedOverText(page: ["markdown": "x"]) == nil)
+        #expect(HandedOverText(page: "x") == nil)
+    }
+
     @Test func aCallNamesItsFunctionAndItsArgumentsAndTakesTheValuesByName() throws {
         #expect(EditorPageFunction.undo.expression == "window.editor.undo(expected)")
         #expect(EditorPageFunction.focus.expression == "window.editor.focus()")
