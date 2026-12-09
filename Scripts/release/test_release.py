@@ -1,5 +1,6 @@
 """Tests for version.py, appcast.py and release_notes.py. Run: python3 -m unittest discover -s Scripts/release"""
 
+import base64
 import datetime
 import hashlib
 import http.server
@@ -22,6 +23,7 @@ from pathlib import Path
 import appcast
 import check_profile
 import full_ci
+import feed_signature
 import newest
 import release_notes
 import version
@@ -29,6 +31,22 @@ import version
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
 DOWNLOADS = "https://downloads.example.com/example-app/"
+
+
+def find_openssl():
+    """Why the signing tests cannot run here, or None. Linux CI has OpenSSL 3, so there they always run. A Mac's own
+    `openssl` is LibreSSL, so a Mac uses Homebrew's when OPENSSL names none, and skips them when it has neither."""
+    if sys.platform == "linux" or os.environ.get("OPENSSL"):
+        return None
+    for candidate in ("openssl", "/opt/homebrew/opt/openssl@3/bin/openssl", "/opt/homebrew/bin/openssl"):
+        os.environ["OPENSSL"] = candidate
+        if feed_signature.openssl_problem() is None:
+            return None
+    del os.environ["OPENSSL"]
+    return "no OpenSSL 3 or later: set OPENSSL to run the signing tests"
+
+
+OPENSSL_PROBLEM = find_openssl()
 RELEASES = "https://github.com/example/example-app/releases"
 NS = {"sparkle": appcast.SPARKLE}
 PUBLISHED = datetime.datetime(2026, 11, 23, 12, 0, tzinfo=datetime.timezone.utc)
@@ -38,6 +56,12 @@ def add(feed, tag, notes="", signature="SIG==", length=123):
     release = version.parse(tag)
     name = f"ExampleApp-{tag.removeprefix('v')}.dmg"
     return appcast.build(feed, "Example App", release, DOWNLOADS, name, signature, length, notes, RELEASES, PUBLISHED)
+
+
+def appcast_bytes(tree):
+    buffer = io.BytesIO()
+    tree.write(buffer, encoding="utf-8", xml_declaration=True)
+    return buffer.getvalue()
 
 
 def items(tree):
@@ -673,6 +697,201 @@ class PublishedAddressTests(unittest.TestCase):
         self.assertIn("does not serve the file that was uploaded", result.stdout)
 
 
+class MissingOpenSSLTests(unittest.TestCase):
+    """Without OpenSSL 3, signing stops and says why, and leaves the feed as it was."""
+
+    def test_signing_with_no_usable_openssl_fails_and_keeps_the_feed(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = folder / "appcast.xml"
+        feed = appcast_bytes(add(None, "v0.1.7"))
+        path.write_bytes(feed)
+        environment = {**os.environ, "OPENSSL": str(folder / "no-openssl"), "SPARKLE_ED_PRIVATE_KEY": base64.b64encode(bytes(32)).decode()}
+        result = subprocess.run([sys.executable, str(HERE / "feed_signature.py"), "sign", str(path)], capture_output=True, text=True, env=environment)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("needs OpenSSL 3 or later", result.stderr)
+        self.assertEqual(path.read_bytes(), feed)
+
+
+@unittest.skipIf(OPENSSL_PROBLEM, OPENSSL_PROBLEM or "")
+class Ed25519Tests(unittest.TestCase):
+    """OpenSSL, as feed_signature.py calls it, makes RFC 8032's own keys and signatures."""
+
+    # RFC 8032 section 7.1, tests 2 and 3. Test 1 signs an empty message, which OpenSSL 3.0's pkeyutl cannot read.
+    VECTORS = [
+        (
+            "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+            "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+            "72",
+            "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00",
+        ),
+        (
+            "c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7",
+            "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025",
+            "af82",
+            "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a",
+        ),
+    ]
+
+    def test_the_public_keys_and_signatures_are_the_rfcs(self):
+        for seed, public, message, signature in self.VECTORS:
+            self.assertEqual(feed_signature.ed25519_public_key(bytes.fromhex(seed)).hex(), public)
+            self.assertEqual(feed_signature.ed25519_sign(bytes.fromhex(seed), bytes.fromhex(message)).hex(), signature)
+            self.assertTrue(feed_signature.ed25519_verify(bytes.fromhex(public), bytes.fromhex(message), bytes.fromhex(signature)))
+
+    def test_a_changed_message_signature_or_key_does_not_verify(self):
+        seed, public, message, signature = (bytes.fromhex(part) for part in self.VECTORS[1])
+        self.assertFalse(feed_signature.ed25519_verify(public, message + b"x", signature))
+        self.assertFalse(feed_signature.ed25519_verify(public, message, signature[:-1] + bytes([signature[-1] ^ 1])))
+        self.assertFalse(feed_signature.ed25519_verify(bytes.fromhex(self.VECTORS[0][1]), message, signature))
+        self.assertFalse(feed_signature.ed25519_verify(public, message, signature[:63]))
+
+
+@unittest.skipIf(OPENSSL_PROBLEM, OPENSSL_PROBLEM or "")
+class FeedSignatureTests(unittest.TestCase):
+    """The appcast carries a signature that a client holding the public key can check, and the checks refuse the rest."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        seed = bytes(range(32))
+        self.private = base64.b64encode(seed).decode()
+        self.public = base64.b64encode(feed_signature.ed25519_public_key(seed)).decode()
+        self.feed = appcast_bytes(add(None, "v0.1.7", notes="### Fixed\n- Something"))
+
+    def run_script(self, *args, public=None, private=None):
+        environment = {**os.environ, "SPARKLE_ED_PUBLIC_KEY": public or self.public, "SPARKLE_ED_PRIVATE_KEY": private or self.private}
+        return subprocess.run([sys.executable, str(HERE / "feed_signature.py"), *map(str, args)], capture_output=True, text=True, env=environment)
+
+    def signed(self, name="appcast.xml"):
+        path = self.folder / name
+        path.write_bytes(self.feed)
+        result = self.run_script("sign", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return path
+
+    def test_signing_keeps_the_feeds_bytes_and_adds_one_block_that_verifies(self):
+        path = self.signed()
+        data = path.read_bytes()
+        self.assertTrue(data.startswith(self.feed))
+        self.assertEqual(data.count(b"<!-- sparkle-signatures:\n"), 1)
+        self.assertTrue(data.endswith(b"-->\n"))
+        self.assertEqual(self.run_script("verify", path).returncode, 0)
+        ET.fromstring(data)
+
+    def test_a_feed_with_no_signature_fails(self):
+        path = self.folder / "appcast.xml"
+        path.write_bytes(self.feed)
+        result = self.run_script("verify", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("has no signature", result.stderr)
+
+    def test_a_feed_changed_after_signing_fails(self):
+        path = self.signed()
+        path.write_bytes(path.read_bytes().replace(b"Something", b"Anything!"))
+        result = self.run_script("verify", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not valid", result.stderr)
+
+    def test_a_feed_signed_by_another_key_fails(self):
+        path = self.signed()
+        other = base64.b64encode(feed_signature.ed25519_public_key(bytes(32))).decode()
+        result = self.run_script("verify", path, public=other)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not valid", result.stderr)
+
+    def test_a_signature_that_is_damaged_or_names_another_length_fails(self):
+        path = self.signed()
+        data = path.read_bytes()
+        signature = data.split(b"edSignature: ")[1].split(b"\n")[0]
+        damaged = signature[:-6] + (b"AAAA==" if not signature.endswith(b"AAAA==") else b"BBBB==")
+        for broken in (data.replace(signature, damaged), data.replace(signature, b"not base64!"), data.replace(b"\nlength: ", b"\nlength: 1")):
+            path.write_bytes(broken)
+            self.assertEqual(self.run_script("verify", path).returncode, 1, broken[-200:])
+
+    def test_a_block_with_no_end_is_not_a_signature(self):
+        path = self.folder / "appcast.xml"
+        path.write_bytes(self.feed + b"<!-- sparkle-signatures:\nedSignature: AAAA\n")
+        self.assertEqual(self.run_script("verify", path).returncode, 1)
+
+    def test_signing_again_replaces_the_block_and_a_changed_feed_signs_afresh(self):
+        path = self.signed()
+        path.write_bytes(path.read_bytes().replace(b"Something", b"Anything!"))
+        self.assertEqual(self.run_script("sign", path).returncode, 0)
+        self.assertEqual(path.read_bytes().count(b"sparkle-signatures"), 1)
+        self.assertEqual(self.run_script("verify", path).returncode, 0)
+
+    def test_a_feed_built_from_a_signed_live_feed_carries_no_old_signature(self):
+        live = self.signed("live.xml")
+        out = self.folder / "next.xml"
+        status = appcast.main(
+            ["appcast.py", "--feed", str(live), "--out", str(out), "--tag", "v0.1.8", "--downloads-url", DOWNLOADS,
+             "--app-name", "Example App", "--file-name", "x.dmg", "--signature", "SIG==", "--length", "1", "--releases-url", RELEASES],
+        )
+        self.assertEqual(status, 0)
+        self.assertNotIn(b"sparkle-signatures", out.read_bytes())
+        self.assertEqual(self.run_script("verify", out).returncode, 1)
+
+    def test_a_key_that_is_not_32_bytes_is_refused_and_never_printed(self):
+        path = self.folder / "appcast.xml"
+        path.write_bytes(self.feed)
+        result = self.run_script("sign", path, private="c2hvcnQ=")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("c2hvcnQ=", result.stdout + result.stderr)
+        self.assertEqual(path.read_bytes(), self.feed)
+
+    def test_a_generated_pair_signs_and_verifies(self):
+        result = self.run_script("generate")
+        private, public = result.stdout.split()
+        self.assertEqual(base64.b64encode(feed_signature.ed25519_public_key(base64.b64decode(private))).decode(), public)
+        path = self.folder / "appcast.xml"
+        path.write_bytes(self.feed)
+        self.assertEqual(self.run_script("sign", path, private=private).returncode, 0)
+        self.assertEqual(self.run_script("verify", path, public=public).returncode, 0)
+
+    def test_the_public_check_fetches_the_feed_and_fails_on_an_unsigned_or_wrong_one(self):
+        signed = self.signed()
+        unsigned = self.folder / "unsigned.xml"
+        unsigned.write_bytes(self.feed)
+        environment = {**os.environ, "SPARKLE_ED_PUBLIC_KEY": self.public}
+
+        def check(served, uploaded):
+            return subprocess.run(
+                ["bash", str(HERE / "verify-public.sh"), served.as_uri(), str(uploaded), "signed-feed"],
+                capture_output=True, text=True, env=environment,
+            )
+
+        self.assertEqual(check(signed, signed).returncode, 0)
+        unsigned_served = check(unsigned, unsigned)
+        self.assertEqual(unsigned_served.returncode, 1)
+        self.assertIn("has no signature", unsigned_served.stderr)
+        self.assertIn("does not serve the file", check(unsigned, signed).stdout)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Sparkle's sign_update is a Mac program")
+    def test_sparkles_own_tool_makes_and_accepts_the_same_signature(self):
+        runner = os.environ.get("RUNNER_TEMP", "")
+        found = [
+            os.environ.get("SPARKLE_SIGN_UPDATE", ""),
+            f"{runner}/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update",
+            f"{runner}/derived/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update",
+        ]
+        sign_update = next((path for path in found if path and Path(path).is_file()), None)
+        if sign_update is None:
+            self.skipTest("no sign_update: set SPARKLE_SIGN_UPDATE to run this")
+        key = self.folder / "key"
+        key.write_text(self.private + "\n")
+        ours = self.signed("ours.xml")
+        theirs = self.folder / "theirs.xml"
+        theirs.write_bytes(self.feed)
+        sparkle = [sign_update, "--ed-key-file", str(key)]
+        subprocess.run([*sparkle, "--disable-signing-warning", str(theirs)], check=True, capture_output=True)
+        self.assertEqual(ours.read_bytes(), theirs.read_bytes())
+        self.assertEqual(self.run_script("verify", theirs).returncode, 0)
+        self.assertEqual(subprocess.run([sign_update, "--verify", "--ed-key-file", str(key), str(ours)], capture_output=True).returncode, 0)
+        ours.write_bytes(ours.read_bytes().replace(b"Something", b"Anything!"))
+        self.assertNotEqual(subprocess.run([sign_update, "--verify", "--ed-key-file", str(key), str(ours)], capture_output=True).returncode, 0)
+
+
 class ReleaseWorkflowTests(unittest.TestCase):
     """What release.yml must keep, read as text: no YAML parser is needed for these."""
 
@@ -750,6 +969,48 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertLess(
             publish.index("- name: Name the address of the disk image"), publish.index("- name: Create the GitHub release")
         )
+
+    def test_the_appcast_is_signed_in_publish_after_it_is_built_and_before_it_is_uploaded(self):
+        publish = self.text[self.text.index("\n  publish:"):self.text.index("\n  dry-run-appcast:")]
+        job_env = publish[publish.index("\n    env:"):publish.index("\n    steps:")]
+        self.assertNotIn("SPARKLE_ED_PRIVATE_KEY", job_env)
+        build = publish.index("- name: Build the appcast")
+        sign = publish.index("- name: Sign the appcast")
+        upload = publish.index("- name: Upload to the downloads bucket")
+        self.assertLess(build, sign)
+        self.assertLess(sign, upload)
+        step = publish[sign:upload]
+        self.assertIn("SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}", step)
+        self.assertIn('feed_signature.py sign "$RUNNER_TEMP/appcast.xml"', step)
+        self.assertIn('feed_signature.py verify "$RUNNER_TEMP/appcast.xml"', step)
+        self.assertEqual(publish.count("SPARKLE_ED_PRIVATE_KEY: ${{"), 2)  # the secrets check and the signing step only
+        self.assertNotIn("SPARKLE_ED_PRIVATE_KEY", publish[upload:])
+
+    def test_the_served_appcast_is_checked_for_its_signature_and_is_the_last_upload(self):
+        upload = self.text[self.text.index("- name: Upload to the downloads bucket"):self.text.index("\n  dry-run-appcast:")]
+        self.assertIn("SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}", upload)
+        self.assertEqual(upload.count("upload-r2.sh"), 3)
+        last = upload.rindex("upload-r2.sh")
+        self.assertIn("appcast.xml application/xml", upload[last:])
+        self.assertIn('verify-public.sh "${DOWNLOADS_URL}appcast.xml" "$RUNNER_TEMP/appcast.xml" signed-feed', upload[last:])
+
+    def test_a_dry_run_signs_its_feed_with_a_throwaway_key_and_checks_it(self):
+        dry = self.text[self.text.index("\n  dry-run-appcast:"):]
+        self.assertNotIn("secrets.", dry)
+        generate = dry.index("feed_signature.py generate")
+        sign = dry.index('feed_signature.py sign "$RUNNER_TEMP/artifacts/appcast.xml"')
+        verify = dry.index('feed_signature.py verify "$RUNNER_TEMP/artifacts/appcast.xml"')
+        self.assertLess(dry.index("appcast.py --feed"), generate)
+        self.assertLess(generate, sign)
+        self.assertLess(sign, verify)
+        self.assertLess(verify, dry.index("upload-artifact"))
+        self.assertIn("::add-mask::", dry)
+
+    def test_the_publish_job_needs_both_sparkle_keys(self):
+        check = (HERE / "check-secrets.sh").read_text()
+        publish = check[check.index("  publish)"):check.index("  *)")]
+        self.assertIn("require SPARKLE_ED_PRIVATE_KEY", publish)
+        self.assertIn("require SPARKLE_ED_PUBLIC_KEY", publish)
 
 
 COMMIT = "cf70b4ea05f6404dd8af9e012181e384f8d40991"

@@ -64,6 +64,7 @@ final class FakeDocument: ItemDocument, Sendable {
         var answerGate: Gate?
         var tellsSaves = true
         var readPause: Duration?
+        var readGate: Gate?
         var reads = 0
         var otherWriterAfterSave: String?
         var updates: [Feed<ItemText>] = []
@@ -140,6 +141,12 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.readPause = newValue } }
     }
 
+    /// A gate a read's answer waits on once it has taken the item, so the test acts while the read is out.
+    var readGate: Gate? {
+        get { state.withLock { $0.readGate } }
+        set { state.withLock { $0.readGate = newValue } }
+    }
+
     /// How many reads have started.
     var reads: Int { state.withLock { $0.reads } }
 
@@ -156,11 +163,12 @@ final class FakeDocument: ItemDocument, Sendable {
     var handledSettlements: Int { state.withLock { $0.settlements.map(\.handled).min() ?? 0 } }
 
     func read() async throws -> ItemText? {
-        let (item, pause) = state.withLock { state in
+        let (item, pause, gate) = state.withLock { state in
             state.reads += 1
-            return (state.deleted ? nil : state.current, state.readPause)
+            return (state.deleted ? nil : state.current, state.readPause, state.readGate)
         }
         if let pause { try? await Task.sleep(for: pause) }
+        await gate?.wait()
         return item
     }
 
@@ -368,7 +376,7 @@ final class Feed<Element: Sendable>: Sendable {
 @MainActor
 final class FakePage: EditorPageDriving {
     var shown: [String] = []
-    var held = PageHandOver.nothing
+    var held = PageHandOver<HandedOverText>.nothing
     private var holding: (handOver: Gate, handedOver: Gate)?
     /// The number of the latest showing, which the page's reports carry.
     private(set) var generation = 0
@@ -382,7 +390,7 @@ final class FakePage: EditorPageDriving {
     /// How many times the session asked for the page's text.
     private(set) var handOvers = 0
 
-    func handOver() async -> PageHandOver {
+    func handOver() async -> PageHandOver<HandedOverText> {
         handOvers += 1
         if let holding {
             await holding.handOver.wait()
@@ -507,10 +515,12 @@ final class TitlePage: EditorPageDriving {
     private(set) var field = ""
     /// Whether the field holds typing the session has not been told of.
     private(set) var hasTypingOnItsWay = false
+    /// Whether the person has typed in the field since the page last showed a title, as the page's own `typed` flag.
+    private(set) var typed = false
     /// Whether an input method is composing in the field.
     var isComposing = false
     /// What the page answers when asked for its title, in place of its own answer.
-    var titleHandOver: PageHandOver?
+    var titleHandOver: PageHandOver<String>?
     /// What happens in the session while the page answers an offer.
     var whileOffered: (@MainActor () async -> Void)?
     /// What happens once the field has taken an offered title, before the session hears that it did.
@@ -523,12 +533,13 @@ final class TitlePage: EditorPageDriving {
     private(set) var titleHandOvers = 0
 
     func show(_ markdown: String) -> Int { 1 }
-    func handOver() async -> PageHandOver { .nothing }
+    func handOver() async -> PageHandOver<HandedOverText> { .nothing }
 
     func setTitle(_ title: String) {
         set.append(title)
         field = title
         hasTypingOnItsWay = false
+        typed = false
     }
 
     /// The person changes the field.
@@ -537,6 +548,7 @@ final class TitlePage: EditorPageDriving {
     func type(_ title: String) {
         field = title
         hasTypingOnItsWay = true
+        typed = true
     }
 
     /// The page's report of the typing reaches the session.
@@ -557,13 +569,17 @@ final class TitlePage: EditorPageDriving {
         }
         if isComposing { return .composing }
         tell()
-        guard field.utf8.elementsEqual(expected.utf8) else { return .typed }
+        // As the page does: the field takes the offer unless the person has typed something else in it.
+        let takes =
+            !typed || field.utf8.elementsEqual(expected.utf8) || field.utf8.elementsEqual(title.utf8)
+        guard takes else { return .typed }
         field = title
+        typed = false
         await whenShown?()
         return .shown
     }
 
-    func handOverTitle() async -> PageHandOver {
+    func handOverTitle() async -> PageHandOver<String> {
         titleHandOvers += 1
         await Task.yield()
         if let titleHandOver { return titleHandOver }
@@ -576,7 +592,7 @@ final class TitlePage: EditorPageDriving {
 extension EditorPageController {
     /// Waits until the page has loaded and holds its text, then gives what it holds that it has not reported, or `nil`
     /// when it did not load within `timeout`.
-    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver? {
+    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver<HandedOverText>? {
         guard await eventually(timeout: timeout, { self.showsText }) else { return nil }
         return await handOver()
     }

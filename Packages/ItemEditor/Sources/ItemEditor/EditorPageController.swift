@@ -70,7 +70,9 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         "composition", "operation-pending", "stale-document", "hidden-text",
     ]
 
-    /// - Parameter folder: The editor page's folder, which holds `index.html`.
+    /// - Parameters:
+    ///   - folder: The editor page's folder, which holds `index.html`.
+    ///   - flushLimit: How long the page has to hand its text over or to answer an offered title.
     init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5)) {
         self.folder = folder
         self.pageURL = folder.appending(path: "index.html")
@@ -296,10 +298,11 @@ public final class EditorPageController: NSObject, EditorPageDriving {
             return .shown
         }
         guard let arguments = prepare(.showTitle, [title, expected]) else { return .unanswered }
-        let answer = try? await webView.callAsyncJavaScript(
-            "return \(EditorPageFunction.showTitle.expression)",
-            arguments: arguments, in: nil, contentWorld: .page)
-        switch answer as? String {
+        // The session waits for the answer and saves nothing meanwhile, so a page that does not answer in time counts
+        // as one that did not take the title.
+        let answer = await run("return \(EditorPageFunction.showTitle.expression)", arguments, within: flushLimit)
+        guard case .value(let box) = answer else { return .unanswered }
+        switch box.value as? String {
         case "shown":
             self.title = title
             return .shown
@@ -398,19 +401,22 @@ public final class EditorPageController: NSObject, EditorPageDriving {
 
     // MARK: Handing over
 
-    public func handOver() async -> PageHandOver {
+    public func handOver() async -> PageHandOver<HandedOverText> {
         // A page that has not taken in the text yet, such as one still loading for the first time, has shown nothing
         // the person could have changed. Waiting for it would only fail when it is slow, as on a busy Mac, and report
         // typing that never was. One that loads again after it ended may have held typing, so it is still asked.
         guard hasText, hasShownText else { return .nothing }
-        return await handOver(.flush, values: { [self.generation] })
+        let handed = await handOver(.flush, values: { [self.generation] }, reading: { HandedOverText(page: $0) })
+        // A page that loads again after its process ended shows this text, as it does after a report.
+        if case .text(let text) = handed, text.generation == generation { latest = text.markdown }
+        return handed
     }
 
-    public func handOverTitle() async -> PageHandOver {
+    public func handOverTitle() async -> PageHandOver<String> {
         // A page that has never shown a title, such as one still loading for the first time, has none the person
         // could have changed. One that loads again after it ended may have held typing, so it is still asked.
         guard title != nil, hasShownATitle else { return .nothing }
-        let handed = await handOver(.flushTitle, values: { [] })
+        let handed = await handOver(.flushTitle, values: { [] }, reading: { $0 as? String })
         if case .text(let text) = handed { title = text }
         return handed
     }
@@ -419,19 +425,26 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private static let failureMemory: Duration = .seconds(1)
 
     /// Asks the page for what `function` hands over, again while the page says it is composing or importing.
-    private func handOver(_ function: EditorPageFunction, values: () -> [Any]) async -> PageHandOver {
+    private func handOver<Text>(
+        _ function: EditorPageFunction, values: () -> [Any], reading read: (Any) -> Text?
+    ) async -> PageHandOver<Text> {
         // A page that just failed to answer for one field is not waited on again for the other.
         if let lastFailure, lastFailure.function != function,
             ContinuousClock.now - lastFailure.at < Self.failureMemory
         {
             return .failed(lastFailure.reason)
         }
-        let handed = await ask(function, values: values)
+        let handed = await ask(function, values: values, reading: read)
         if case .failed(let reason) = handed { lastFailure = (reason, ContinuousClock.now, function) }
         return handed
     }
 
-    private func ask(_ function: EditorPageFunction, values: () -> [Any]) async -> PageHandOver {
+    /// Only an answer of nothing says the page holds nothing to hand over.
+    ///
+    /// An answer the app cannot read may stand for typing, so it fails.
+    private func ask<Text>(
+        _ function: EditorPageFunction, values: () -> [Any], reading read: (Any) -> Text?
+    ) async -> PageHandOver<Text> {
         let clock = ContinuousClock()
         let deadline = clock.now + flushLimit
         while clock.now < deadline {
@@ -445,40 +458,38 @@ public final class EditorPageController: NSObject, EditorPageDriving {
                 try { return \(function.expression) }
                 catch (error) { return { commandError: 'exception', message: String(error) } }
                 """
-            guard let arguments = prepare(function, values()) else {
-                return .failed(
-                    String(
-                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
-                        bundle: .module))
-            }
+            guard let arguments = prepare(function, values()) else { return ranIntoAProblem() }
             switch await run(script, arguments, within: deadline - clock.now) {
             case .value(let box):
-                if let text = box.value as? String { return .text(text) }
-                guard let refusal = box.value as? [String: Any] else { return .nothing }
-                if let code = refusal["commandError"] as? String, Self.passingRefusals.contains(code) {
+                guard let value = box.value, !(value is NSNull) else { return .nothing }
+                if let text = read(value) { return .text(text) }
+                if let refusal = value as? [String: Any], let code = refusal["commandError"] as? String,
+                    Self.passingRefusals.contains(code)
+                {
                     try? await Task.sleep(for: .milliseconds(50))
                     continue
                 }
-                return .failed(
-                    String(
-                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
-                        bundle: .module))
+                return ranIntoAProblem()
             case .failedInPage:
-                return .failed(
-                    String(
-                        localized: "The editor ran into a problem, so your most recent typing might not be saved.",
-                        bundle: .module))
+                return ranIntoAProblem()
             case .notRun:
                 // The call did not reach the page, as when its process ended: asking again finds the page back or gone.
                 try? await Task.sleep(for: .milliseconds(50))
             case .noAnswer:
-                return stoppedResponding
+                return stoppedResponding()
             }
         }
-        return stoppedResponding
+        return stoppedResponding()
     }
 
-    private var stoppedResponding: PageHandOver {
+    private func ranIntoAProblem<Text>() -> PageHandOver<Text> {
+        .failed(
+            String(
+                localized: "The editor ran into a problem, so your most recent typing might not be saved.",
+                bundle: .module))
+    }
+
+    private func stoppedResponding<Text>() -> PageHandOver<Text> {
         .failed(
             String(
                 localized: "The editor stopped responding, so your most recent typing might not be saved.",

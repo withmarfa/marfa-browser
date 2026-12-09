@@ -14,7 +14,7 @@ const list = JSON.parse(
 ) as {
   host: Record<string, Record<string, unknown>>
   items: Record<string, Record<string, unknown>>
-  pageFunctions: Record<string, { arguments: string[]; testOnly?: boolean }>
+  pageFunctions: Record<string, { arguments: string[]; testOnly?: boolean; answer?: unknown }>
 }
 
 type Body<M extends { type: string }, K extends string> = M extends { type: infer T }
@@ -53,6 +53,21 @@ const items: Samples<ItemRequest> = {
   suggest: { query: 'x', item: 'x' },
   resolve: { item: 'x', links: [{ raw: '[[x]]', target: 'x' }] },
 }
+
+/** The answers the app reads, typed by the page's own types. */
+const answers: Record<string, unknown> = {
+  flush: { markdown: 'x', generation: 1 } satisfies Exclude<ReturnType<ItemEditor['flush']>, null>,
+}
+
+test('the page answers with the fields and value types the list names', () => {
+  expect(
+    Object.fromEntries(
+      Object.entries(list.pageFunctions)
+        .filter(([, entry]) => entry.answer !== undefined)
+        .map(([name, entry]) => [name, entry.answer]),
+    ),
+  ).toEqual(answers)
+})
 
 test('the page sends the messages the list names, with the fields and value types it names', () => {
   expect(list.host).toEqual(host)

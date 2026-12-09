@@ -81,13 +81,16 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
 - A save sends only the part that changed, based on the version that part was read at. Every `SaveOutcome` has a visible
   result: text that is held or refused stays in the editor and in a file (`TextRescue`) and the person can copy it or try
   again.
+- Every state change of `EditorSession` runs as one job on its serial queue (`serially`). Typing never waits, and a job
+  never awaits another job, which deadlocks (`serially` asserts so).
 - A change made elsewhere to the open item never replaces unsaved typing, and one item open in two windows saves through
   the Marfa's own merge, never over the other window's text.
 - A link is read by the core where it stands (`AuthoredLink.context`), because `\|` in a table cell is the table's bar.
   Reading where the links stand runs off the main actor, because a long body takes long enough to stall the window.
-- Each report from the page carries the number of the showing it was typed into, and the session remembers the version
-  each recent showing was based on. Text the page reports from a showing it has since replaced is saved on that
-  showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the newer text.
+- Each report from the page, and the text it hands over when asked, carries the number of the showing it was typed
+  into, and the session remembers the version each recent showing was based on. Text from a showing the page has since
+  replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the
+  newer text.
 - `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
@@ -224,14 +227,14 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   title nobody changed. Text an input method is composing is not the title until it is committed. A change can still be
   on its way to the session, so the session never sets the page's title over one: a flush asks the page for the title
   first (`handOverTitle`), and a title changed elsewhere is offered (`offerTitle(_:replacing:)`), which the page takes
-  only while its field holds the title the session has. An offer the page does not answer is made again, and a page
-  that has never shown a title is asked for none. Only the first showing and Show the Item's Text set the title
-  outright. The text and the title show where the keyboard is with their caret and no ring: InkKit's ring round the
-  whole text is turned off with its own token (`--inkkit-surface-focus-width`), and a control in the text keeps its
-  ring. WebKit's substitutions are off for the title as for the text, and InkKit's act only on the text. While the
-  page loads, `ItemHeading` stands in for the heading in the same place, and `EditorHeadingPlaceTests` holds the two to
-  within a point. The page says when the title has scrolled out of view (`titleVisibility`), and the item's bar then
-  shows it. A new item's page gives the item's page the caret its title held at Add (`ItemHeadingLines.titleCaret`).
+  only while its field holds the title the session has or the offered one, or nothing typed since the session last
+  showed a title there. An offer the page does not answer in time is made again, and a page that has never shown a
+  title is asked for none. Only the first showing and Show the Item's Text set the title outright. The text and the
+  title show where the keyboard is with their caret and no ring: InkKit's ring round the whole text is turned off with
+  its own token (`--inkkit-surface-focus-width`), and a control in the text keeps its ring. WebKit's substitutions are
+  off for the title as for the text, and InkKit's act only on the text. While the page loads, `ItemHeading` stands in
+  for the heading in the same place, and `EditorHeadingPlaceTests` holds the two to within a point. The page says when
+  the title has scrolled out of view (`titleVisibility`), and the item's bar then shows it. A new item's page gives the item's page the caret its title held at Add (`ItemHeadingLines.titleCaret`).
 
 The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Packages/ItemEditor/Page/`. Its built file is committed
 in `Sources/ItemEditor/Editor/`, so a build of the app needs no Node. After a change to the page, run `pnpm install
@@ -534,7 +537,8 @@ a reviewer: leave that out here. The environment holds these secrets:
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. The keychain access group and the profile
 that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
 identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
-Developer ID profile). The workflow fetches that profile with the notary key. Never print a secret's value.
+Developer ID profile). The workflow fetches that profile with the notary key. `build` signs the disk image with the
+Sparkle key, and `publish` signs the appcast with it. Never print a secret's value.
 
 ## Code Review Rules
 

@@ -186,44 +186,57 @@ struct EditorSessionTests {
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed elsewhere, then here"), readAt: 2)])
     }
 
-    @Test func aSaveQueuedWhileThePageAnswersForTheTitleKeepsTheBody() async throws {
+    /// A save asked for while the page answers an offered title runs once that update ends, and the body it sends is
+    /// not replaced while the save waits in the Marfa's queue.
+    @Test func aSaveAskedForWhileThePageAnswersForTheTitleRunsAfterItAndKeepsTheBody() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan", body: "Old"))
         document.answer = .queued
         let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        var saving: Task<Void, Never>?
         page.whileOffered = {
             page.whileOffered = nil
             editor.bodyEdited("Mine")
-            await editor.save()
+            // The save is a job, so it waits for the update that offers the title, and is not awaited here.
+            saving = Task { await editor.save() }
         }
 
         document.change(title: "Renamed elsewhere", body: "Theirs")
 
-        #expect(await eventually { page.offered == ["Renamed elsewhere"] && document.saves.count == 1 })
+        #expect(await eventually { page.offered == ["Renamed elsewhere"] && saving != nil })
+        await saving?.value
+        #expect(document.saves.count == 1)
         try await Task.sleep(for: .milliseconds(100))
         #expect(editor.body == "Mine", "Nothing is replaced while a save of this editor waits in the queue.")
     }
 
-    /// The session never puts its title in the field over typing still on its way.
+    /// Typing over an offered title before the session hears the page took it stays, and is saved after the update.
     ///
-    /// The page took the offered title, and before the session heard so the person typed over it, the typing was
-    /// saved, and they typed again. The session then holds a newer title than the offered one.
-    @Test func typingJustAfterThePageTookAnOfferIsNeverReplaced() async throws {
+    /// The page took the offered title, and before its answer reached the session the person typed over it, asked for
+    /// a save and typed again. The save waits for the update, the session keeps the typing it heard of over the
+    /// offered title, and the field keeps the rest, which is saved once it reaches the session.
+    @Test func typingOverAnOfferedTitleBeforeThePageAnswersStaysAndIsSaved() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan"))
         let (editor, page) = await withTitlePage(document, rescue: scratch.rescue)
+        var saving: Task<Void, Never>?
         page.whenShown = {
             page.whenShown = nil
             page.type("Theirs, mine")
             page.tell()
-            await editor.save()
+            // The save is a job, so it waits for the update that offers the title, and is not awaited here.
+            saving = Task { await editor.save() }
             page.type("Theirs, mine, more")
         }
 
         document.change(title: "Theirs")
 
+        #expect(await eventually { saving != nil })
+        await saving?.value
+        // The page's report of the last typing, on its way while the page answered, reaches the session.
+        page.tell()
         #expect(await eventually { editor.title == "Theirs, mine, more" })
         #expect(page.field == "Theirs, mine, more", "The field keeps what the person is typing.")
         #expect(page.set == ["Plan"], "Only the first showing set the field outright.")
@@ -296,7 +309,7 @@ struct EditorSessionTests {
         let page = FakePage()
         await editor.start()
         editor.attach(page)
-        page.held = .text("Typed and not yet reported")
+        page.held = .text(HandedOverText(markdown: "Typed and not yet reported", generation: page.generation))
 
         let report = await unsaved.flushAll()
 
