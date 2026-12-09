@@ -1,0 +1,119 @@
+import BrowserCore
+import Foundation
+import Observation
+
+/// What the open Marfa offers to narrow by and go to: its types, saved views and tags, which every window reads.
+///
+/// A part that cannot be read keeps what was last read of it, so a failed read never empties a window's tabs.
+@MainActor
+@Observable
+final class MarfaCatalog {
+    private(set) var types: [TypeEntry] = []
+    /// The names of ``types``, made once for each read of them.
+    private(set) var typeNames = TypeNames([])
+    private(set) var savedViews: [NamedItem] = []
+    private(set) var tags: [TagUse] = []
+    /// Whether the first read of all three parts has finished, whether or not it worked.
+    private(set) var hasRead = false
+
+    @ObservationIgnored private let backend: any ItemCatalog
+    @ObservationIgnored private let gatherFor: Duration
+    @ObservationIgnored private var pending: CatalogChange = []
+    @ObservationIgnored private var gathering: Task<Void, Never>?
+    @ObservationIgnored private var attempted: CatalogChange = []
+    @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+    /// How many reads have started, and the number of the newest read that asked for each part.
+    @ObservationIgnored private var readsStarted = 0
+    @ObservationIgnored private var newestRead: [CatalogChange: Int] = [:]
+
+    /// - Parameter gather: How long a run of changes is gathered before the parts they name are read.
+    init(backend: any ItemCatalog, gather: Duration = .milliseconds(250)) {
+        self.backend = backend
+        gatherFor = gather
+    }
+
+    /// Reads the parts named, and keeps the last good value of a part whose read fails.
+    ///
+    /// Reads can overlap. A part read after a newer read of that part has started is dropped, so an older answer that
+    /// arrives last never replaces a newer one.
+    func read(_ parts: CatalogChange = .all) async {
+        readsStarted += 1
+        let number = readsStarted
+        for part in Self.eachPart where parts.contains(part) { newestRead[part] = number }
+        async let types = parts.contains(.types) ? try? await backend.types() : nil
+        async let views = parts.contains(.views) ? try? await backend.views() : nil
+        async let tags = parts.contains(.tags) ? try? await backend.tags() : nil
+        let (readTypes, readViews, readTags) = await (types, views, tags)
+        guard !isStopped else { return }
+        var current: CatalogChange = []
+        for part in Self.eachPart where parts.contains(part) && newestRead[part] == number { current.insert(part) }
+        if current.contains(.types), let readTypes, readTypes != self.types {
+            self.types = readTypes
+            typeNames = TypeNames(readTypes)
+        }
+        if current.contains(.views), let readViews, readViews != savedViews { savedViews = readViews }
+        if current.contains(.tags), let readTags, readTags != self.tags { self.tags = readTags }
+        attempted.formUnion(current)
+        if attempted == .all { settle() }
+    }
+
+    private static let eachPart: [CatalogChange] = [.types, .views, .tags]
+
+    /// Waits for the first read of all three parts, for the catalog to stop, or for the waiting task to be cancelled.
+    func firstRead() async {
+        guard !hasRead, !isStopped, !Task.isCancelled else { return }
+        let key = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                waiting[key] = continuation
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.stopWaiting(key) }
+        }
+    }
+
+    private func stopWaiting(_ key: UUID) {
+        waiting.removeValue(forKey: key)?.resume()
+    }
+
+    /// Reads as the copy says the catalog changed, until the task ends: at once for the first change, which is
+    /// everything, and after a short wait for a run of changes after that, so a busy copy is asked once.
+    func follow() async {
+        defer { gathering?.cancel() }
+        for await change in backend.catalogChanges() {
+            if !hasRead, gathering == nil {
+                await read(change)
+            } else {
+                gather(change)
+            }
+        }
+    }
+
+    private func gather(_ change: CatalogChange) {
+        pending.formUnion(change)
+        guard gathering == nil else { return }
+        gathering = Task { [weak self, wait = gatherFor] in
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled, let self else { return }
+            let parts = pending
+            pending = []
+            gathering = nil
+            await read(parts)
+        }
+    }
+
+    /// Ends the catalog's reads, and lets whoever waits for the first read go.
+    func stop() {
+        isStopped = true
+        gathering?.cancel()
+        settle()
+    }
+
+    private func settle() {
+        hasRead = true
+        let waiting = waiting.values
+        self.waiting = [:]
+        for waiter in waiting { waiter.resume() }
+    }
+}

@@ -49,11 +49,12 @@ private struct PanelRig {
         ]
         rig.backend.searchHits["Lis"] = [FoundItem(row: .make("a", title: "Lisbon in May"), excerpt: nil)]
         rig.backend.searchHits["Nothing like it"] = []
+        // The app starts the model before any window or the panel is made.
+        rig.marfa.start()
         let forward = Counter()
         self.forward = forward
         panel = AnywherePanel(
-            services: rig.model.services, backend: rig.backend, setAside: rig.model.setAside, host: host,
-            defaults: rig.defaults, bringForward: { forward.count += 1 })
+            marfa: rig.marfa, host: host, bringForward: { forward.count += 1 })
     }
 
     var shell: ShellModel { panel.shell }
@@ -295,9 +296,25 @@ struct AnywherePanelTests {
         #expect(unsaved.count == 0)
     }
 
+    /// An item opened through a model with no window leaves the fifty most recent in place (#195).
+    @Test func anItemOpenedFromThePanelLeavesTheFiftyAndThePaletteStillListsTwenty() throws {
+        let world = (0..<30).map { ItemRow.make("old\($0)") } + [.make("a")]
+        let rig = PanelRig(world: world)
+        let recent = rig.rig.marfa.recent
+        for index in 0..<30 { recent.record("old\(index)") }
+        rig.shell.open("a")
+        #expect(recent.ids.count == 31)
+        #expect(recent.ids.first == "a")
+        #expect(recent.ids.last == "old0")
+
+        rig.shell.openPalette(.items)
+        #expect(rig.shell.recentRows.count == ShellModel.recentShown)
+        #expect(rig.shell.recentRows.first?.id == "a")
+    }
+
     @Test func aPanelServesOnlyItsOwnMarfa() {
         let rig = PanelRig()
-        #expect(rig.panel.serves(rig.rig.backend))
-        #expect(!rig.panel.serves(FakeBackend()))
+        #expect(rig.panel.serves(rig.rig.marfa))
+        #expect(!rig.panel.serves(Rig().marfa))
     }
 }

@@ -20,7 +20,7 @@ extension RealWindowTests {
             let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
             rig.backend.typeList = NewItemTests.types
             rig.backend.forms = ["app.plant": NewItemTests.plantForm]
-            await rig.model.loadCatalog()
+            await rig.marfa.catalog.read()
             return rig
         }
 

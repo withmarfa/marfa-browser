@@ -27,32 +27,22 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// What one browser window shows and does.
 ///
 /// It turns the place and the open item of ``NavigationHub`` into the listings the views draw, keeps the selection by
-/// item ID, runs the commands, and holds the Marfa's catalog of types, views and tags, the sheets, the deletes and the
-/// notices. It holds no row: the views read them from the listing as they appear.
+/// item ID, runs the commands, and holds the sheets, the deletes and the notices. What every window of the Marfa shares
+/// (the catalog, the counts, the favourites, the recent items and the held changes) is the ``MarfaModel`` it is made
+/// from. It holds no row: the views read them from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
+    /// What the Marfa's windows share.
+    let marfa: MarfaModel
     let services: BrowserServices
     let backend: any ShellBackend
     let cardPictures = CardPictures()
+    /// The counts of the list's own narrowing, for the type tabs where they do not count every item.
     let typeCounts = TypeCountModel()
-    /// The count of each type among all the Marfa's items, for the New menu and the type tabs where they count every
-    /// item.
-    let marfaTypeCounts = TypeCountModel()
-    /// The changes the Marfa has not taken, for the bar's status and its popover.
-    let heldChanges: HeldChangeList
     /// The property the item panel is changing, kept by the window so a value outlives the page it was typed on.
     let propertyEdits: PropertyEditModel
-    /// The Marfa's property changes that could not be saved after their control went, from every window.
-    let setAside: SetAsideChanges
 
-    // What the Marfa offers to narrow by and go to.
-    private(set) var types: [TypeEntry] = []
-    var savedViews: [NamedItem] = []
-    private(set) var tags: [TagUse] = []
-
-    /// Every item in the Marfa, kept to say how many there are and how the copy is connected.
-    let overview: any ItemListing
     /// The listing of the place shown, or `nil` for a place that is not a list.
     private(set) var listing: (any ItemListing)?
     /// Whether ``listing`` reads the Marfa's own Bin rather than the copy, so a move to or from the Bin makes a new one.
@@ -108,7 +98,6 @@ public final class ShellModel {
     var pendingWindow: ItemWindowValue?
 
     // Home.
-    private(set) var favourites: (any ItemListing)?
     /// The newest items of the Library, for Home's cards.
     private(set) var homeLibrary: (any ItemListing)?
     /// The newest items of the Feed, for Home's list.
@@ -121,9 +110,6 @@ public final class ShellModel {
     /// How many days the Bin keeps an item, 0 when nothing expires, or `nil` before the setting is read or when it
     /// cannot be.
     private(set) var binRetentionDays: Int?
-    /// One listing per item a menu asked about, each selecting that item only when it is a favourite.
-    @ObservationIgnored private var favouriteProbes: [String: any ItemListing] = [:]
-    @ObservationIgnored private var probeOrder: [String] = []
 
     /// The steps of item actions, kept apart from the window's undo manager, which typing uses.
     ///
@@ -251,49 +237,30 @@ public final class ShellModel {
         var name = ""
     }
 
-    /// - Parameter setAside: The Marfa's changes set aside, which its other windows share; a new list where none is
-    ///   given.
-    public init(
-        services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges? = nil,
-        defaults: UserDefaults = .standard
-    ) {
-        self.services = services
-        self.backend = backend
-        heldChanges = HeldChangeList(reading: services.changes)
-        let setAside = setAside ?? SetAsideChanges(editing: backend, unsaved: services.unsavedText)
-        self.setAside = setAside
-        propertyEdits = PropertyEditModel(editing: backend, unsaved: services.unsavedText, setAside: setAside)
-        self.defaults = defaults
-        instanceID = backend.instanceID
-        palette = PaletteModel(pageSize: Self.searchLimit) { [backend, preferences = services.preferences] words in
+    /// - Parameter marfa: What the Marfa's windows share, which this window reads its catalog, counts, favourites and
+    ///   recent items from.
+    public init(marfa: MarfaModel) {
+        self.marfa = marfa
+        services = marfa.services
+        backend = marfa.backend
+        propertyEdits = PropertyEditModel(
+            editing: marfa.backend, unsaved: marfa.services.unsavedText, setAside: marfa.setAside)
+        defaults = marfa.defaults
+        instanceID = marfa.instanceID
+        palette = PaletteModel(pageSize: Self.searchLimit) {
+            [backend = marfa.backend, preferences = marfa.services.preferences] words in
             try await backend.search(words, in: preferences.searchScope.tier, limit: Self.searchLimit)
         }
-        overview = services.listings.listing(
-            for: PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) ?? ItemQuery())
         display =
-            defaults.string(forKey: Self.displayKey(backend.instanceID)).flatMap(ListDisplay.init(rawValue:)) ?? .list
-        layout = ListLayout.read(backend.instanceID, from: defaults)
-        favourites = PlaceQuery.query(for: .tag(Self.favouriteTag), narrowing: ListNarrowing()).map {
-            services.listings.listing(for: $0)
-        }
+            marfa.defaults.string(forKey: Self.displayKey(marfa.instanceID)).flatMap(ListDisplay.init(rawValue:))
+            ?? .list
+        layout = ListLayout.read(marfa.instanceID, from: marfa.defaults)
     }
-
-    /// The tag that makes an item a favourite.
-    nonisolated static let favouriteTag = "favorite"
 
     static func displayKey(_ instanceID: String) -> String { "shell.display.\(instanceID)" }
 
     var navigation: NavigationHub { services.navigation }
     var place: Place { services.navigation.place }
-    var typeNames: TypeNames { TypeNames(types) }
-
-    /// How the Marfa is reached now.
-    var link: LinkState { LinkState(overview.connection) }
-
-    /// Whether the Marfa holds no item at all, so the page offers a start instead of an empty list.
-    var isEmptyMarfa: Bool {
-        overview.count == 0 && overview.completeness == .complete && !overview.isLoading && overview.error == nil
-    }
 
     /// Whether the open item fills the page, as opposed to sitting beside the list.
     var itemFillsPage: Bool {
@@ -306,24 +273,6 @@ public final class ShellModel {
     /// Whether an item, or a new item's page, fills the page and leaves no room for the place.
     var placeIsHidden: Bool {
         newItem != nil ? newItemFillsPage : navigation.openItemID != nil && itemFillsPage
-    }
-
-    // MARK: Catalog
-
-    /// Reads what the Marfa offers to narrow by and go to.
-    ///
-    /// Safe to call again. A part that cannot be read keeps what the model last had of it.
-    func loadCatalog() async {
-        async let types = try? backend.types()
-        async let views = try? backend.views()
-        async let tags = try? backend.tags()
-        if let types = await types { self.types = types }
-        if let views = await views { savedViews = views }
-        if let tags = await tags { self.tags = tags }
-    }
-
-    func refreshTags() async {
-        if let tags = try? await backend.tags() { self.tags = tags }
     }
 
     /// Reads how long the Bin keeps an item, for its rule and its Expires column.
@@ -358,7 +307,7 @@ public final class ShellModel {
             if case .collection(let id) = place {
                 placeItem = PlaceQuery.item(withID: id).map { services.listings.listing(for: $0) }
                 // Opening a collection's page opens the collection, so it leads the recent ones.
-                recentlyOpened.record(id)
+                marfa.recent.record(id)
             } else {
                 placeItem = nil
             }
@@ -415,33 +364,8 @@ public final class ShellModel {
         nestedCollections = NestedCollections(source: services.listings, parent: id, sort: sort)
     }
 
-    /// The query of every item with no narrowing, which the New menu and an unnarrowed type row count.
-    private static var unnarrowedCountQuery: ItemQuery? {
-        guard var query = PlaceQuery.query(for: .allItems, narrowing: ListNarrowing()) else { return nil }
-        query.sort = nil
-        return query
-    }
-
-    /// Keeps `marfaTypeCounts` read for the life of the window, after a short wait so a run of changes asks once.
-    ///
-    /// It reads once at the start, not again for each item that arrives while the copy fills, and once more when the
-    /// fill completes and whenever the complete copy changes in size.
-    func keepMarfaTypeCounts() async {
-        guard let query = Self.unnarrowedCountQuery else { return }
-        var last: Int?
-        for await key in Observations({ [overview] in overview.completeness == .complete ? overview.count : -1 }) {
-            guard key != last else { continue }
-            let first = last == nil
-            last = key
-            guard first || key >= 0 else { continue }
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            await marfaTypeCounts.load(query, from: backend)
-        }
-    }
-
     /// The counts the type tabs show: the shared ones where the tabs count every item, else the list's own.
-    var tabCounts: TypeCountModel { typeCountQuery == Self.unnarrowedCountQuery ? marfaTypeCounts : typeCounts }
+    var tabCounts: TypeCountModel { typeCountQuery == MarfaModel.unnarrowedCountQuery ? marfa.typeCounts : typeCounts }
 
     /// The query the type tabs count: the list shown with no type chosen, so each tab counts what it would list.
     ///
@@ -494,26 +418,7 @@ public final class ShellModel {
     }
 
     /// How many favourites Home shows, which is as many as it has up to ``PartSize/homeFavourites``.
-    var homeFavouriteCount: Int { min(favourites?.count ?? 0, PartSize.homeFavourites) }
-
-    /// Whether the item is a favourite, which a menu reads to offer Add to Favourites or Remove from Favourites.
-    ///
-    /// Favourites are the items tagged `favorite`. This asks about the one item, so it reads no part of the list of
-    /// favourites and stays right while that list is still filling.
-    func isFavourite(_ id: String) -> Bool {
-        if let probe = favouriteProbes[id] { return probe.count > 0 }
-        guard let query = PlaceQuery.favourite(id: id, tag: Self.favouriteTag) else { return false }
-        let probe = services.listings.listing(for: query)
-        favouriteProbes[id] = probe
-        probeOrder.append(id)
-        if probeOrder.count > Self.mostProbes {
-            favouriteProbes[probeOrder.removeFirst()] = nil
-        }
-        return probe.count > 0
-    }
-
-    /// The most items a menu has asked about that are kept current at once.
-    private static let mostProbes = 20
+    var homeFavouriteCount: Int { min(marfa.favourites?.count ?? 0, PartSize.homeFavourites) }
 
     // MARK: Layout
 
@@ -636,7 +541,7 @@ public final class ShellModel {
     func open(_ id: String, as opening: ItemOpening? = nil) {
         // A model with no window hands the item to the browser window, which opens it as its own setting says.
         if let elsewhere {
-            recentItems.record(id)
+            marfa.recent.record(id)
             elsewhere.open(id, opening)
             return
         }
@@ -649,7 +554,7 @@ public final class ShellModel {
         if inThisWindow {
             guard leaveNewItem(then: { [weak self] in self?.open(id, as: opening) }) else { return }
         }
-        recentlyOpened.record(id)
+        marfa.recent.record(id)
         switch opening {
         case .ownWindow where !canOpenInWindow(id):
             navigation.show(item: id)
@@ -923,7 +828,7 @@ public final class ShellModel {
 
     /// Asks the server what a delete of `ids` takes to the Bin, every item at every depth.
     func readDelete(of ids: [String]) async -> DeleteReading {
-        guard link.canAskServer else { return .unreachable }
+        guard marfa.link.canAskServer else { return .unreachable }
         do {
             let preview = try await backend.deletePreview(of: ids) { showProgress(.reading, done: $0, of: ids.count) }
             try Task.checkCancellation()

@@ -187,7 +187,7 @@ enum BarPlace: Hashable, CaseIterable {
         switch self {
         case .home: .home
         case .items: .allItems
-        case .views: model.savedViews.first.map { .view($0.id) }
+        case .views: model.marfa.catalog.savedViews.first.map { .view($0.id) }
         case .collections: .type(Self.collectionType)
         }
     }
@@ -225,9 +225,9 @@ struct StatusSlot: View {
 
     var body: some View {
         let status = model.flatMap(SyncStatus.init(model:))
-        let held = model?.heldChanges.changes ?? []
-        let setAside = model?.setAside.items.count ?? 0
-        let shows = model?.heldChanges.showsButton(status: status, setAside: setAside) ?? false
+        let held = model?.marfa.heldChanges.changes ?? []
+        let setAside = model?.marfa.setAside.items.count ?? 0
+        let shows = model?.marfa.heldChanges.showsButton(status: status, setAside: setAside) ?? false
         BarStatusButton(
             shows
                 ? (StatusRows.barShowsWarning(status: status, held: held, setAside: setAside) ? .warning : .working)
@@ -237,7 +237,7 @@ struct StatusSlot: View {
             if let model { StatusPanel(model: model, status: status, held: held) }
         }
         .task(id: isShown) {
-            if isShown, let model { await model.heldChanges.refresh() }
+            if isShown, let model { await model.marfa.heldChanges.refresh() }
         }
     }
 }
@@ -250,13 +250,13 @@ enum SyncStatus: Equatable {
     case signInRefused
 
     @MainActor init?(model: ShellModel) {
-        switch model.link {
+        switch model.marfa.link {
         case .offline: self = .offline
         case .stopped: self = .stopped
         case .signInRefused: self = .signInRefused
         case .connecting: self = .catchingUp
         case .online:
-            guard model.overview.completeness == .partial else { return nil }
+            guard model.marfa.overview.completeness == .partial else { return nil }
             self = .catchingUp
         }
     }
@@ -299,8 +299,8 @@ struct StatusPanel: View {
     let held: [HeldChange]
 
     var body: some View {
-        let names = model.typeNames
-        let refused = StatusRows.setAside(model.setAside, names: names) + StatusRows.refused(held, names: names)
+        let names = model.marfa.catalog.typeNames
+        let refused = StatusRows.setAside(model.marfa.setAside, names: names) + StatusRows.refused(held, names: names)
         let waiting = StatusRows.waiting(held, names: names)
         let changes = model.services.changes
         StatusPopover(
@@ -318,7 +318,7 @@ struct StatusPanel: View {
             })
     }
 
-    private var tally: StatusRows.Tally { StatusRows.Tally(held, setAside: model.setAside.items.count) }
+    private var tally: StatusRows.Tally { StatusRows.Tally(held, setAside: model.marfa.setAside.items.count) }
 
     /// What happens to the words of the changes not taken: the copy keeps a refused change's, and only this Mac's
     /// windows hold a value set aside.
@@ -341,7 +341,7 @@ struct StatusPanel: View {
         guard let status, status != .catchingUp else { return [] }
         return [
             StatusAction(id: "retry", title: Text(DesignWords.tryAgain)) {
-                Task { await model.overview.refresh() }
+                Task { await model.marfa.overview.refresh() }
             }
         ]
     }

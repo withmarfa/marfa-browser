@@ -29,16 +29,16 @@ extension ShellModel {
         case .keepInLibrary, .moveToFeed, .addTag: return hasTargets && place != .bin
         case .archive: return hasTargets && place != .bin
         case .unarchive: return hasTargets && place != .bin
-        case .moveToBin: return hasTargets && (place != .bin || link.canAskServer)
+        case .moveToBin: return hasTargets && (place != .bin || marfa.link.canAskServer)
         case .restore: return hasTargets && place == .bin
-        case .emptyBin: return place == .bin && link.canAskServer && (listing?.count ?? 0) > 0
+        case .emptyBin: return place == .bin && marfa.link.canAskServer && (listing?.count ?? 0) > 0
         case .showAsList, .showAsGallery: return listing != nil
         case .toggleArchived: return listing != nil && place != .bin
         case .toggleInfo: return navigation.openItemID != nil
         case .closeItem: return navigation.openItemID != nil || newItem != nil
         case .newItem, .quickAdd, .addFiles, .newCollection, .addWebAddress: return true
         case .saveAsView: return canSaveAsView
-        case .deleteView: return viewID != nil && link.canAskServer
+        case .deleteView: return viewID != nil && marfa.link.canAskServer
         case .renameCollection: return collectionID != nil
         case .deleteCollection: return collectionID != nil
         case .changeType: return single && place != .bin
@@ -108,12 +108,12 @@ extension ShellModel {
     func act(on rowID: String, choice: String) async {
         guard let id = StatusRows.setAsideID(of: rowID) else { return }
         switch choice {
-        case StatusRows.Choice.tryAgain: await setAside.retry(id)
+        case StatusRows.Choice.tryAgain: await marfa.setAside.retry(id)
         case StatusRows.Choice.copyValue:
-            if let text = setAside.copyText(of: id) { Pasteboard.copy(text) }
-        case StatusRows.Choice.discard: setAside.discard(id)
+            if let text = marfa.setAside.copyText(of: id) { Pasteboard.copy(text) }
+        case StatusRows.Choice.discard: marfa.setAside.discard(id)
         case StatusRows.Choice.open:
-            if let item = setAside.items.first(where: { $0.id == id }) { open(item.draft.itemID) }
+            if let item = marfa.setAside.items.first(where: { $0.id == id }) { open(item.draft.itemID) }
         default: break
         }
     }
@@ -162,22 +162,22 @@ extension ShellModel {
         // A write the person chose can answer after the window has gone, so it holds the backend, not this model.
         let backend = backend
         return TagPickerModel(
-            ids: ids, carriers: carriers, use: tags, unsaved: services.unsavedText,
+            ids: ids, carriers: carriers, use: marfa.catalog.tags, unsaved: services.unsavedText,
             setTag: { [weak self] tag, on in
                 await Self.changeTag(on ? .addTag(tag) : .removeTag(tag), on: ids, through: backend) { result, action in
-                    await self?.tagChanged(result, of: action, on: ids)
+                    self?.report(result, of: action, on: ids)
                 }
             })
     }
 
-    /// Adds a tag to `ids`, or to the targets, then reads the tags again.
+    /// Adds a tag to `ids`, or to the targets.
     ///
     /// A name Marfa would refuse is not sent. When some items do not take the tag, a notice says so as well.
     @discardableResult
     func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
         let ids = ids ?? targets
         return await Self.changeTag(.addTag(name), on: ids, through: backend) { [weak self] result, action in
-            await self?.tagChanged(result, of: action, on: ids)
+            self?.report(result, of: action, on: ids)
         }
     }
 
@@ -186,7 +186,7 @@ extension ShellModel {
     /// A tag name Marfa would refuse is not sent.
     private static func changeTag(
         _ action: ItemAction, on ids: [String], through backend: any ShellBackend,
-        changed: @MainActor (BatchResult, ItemAction) async -> Void
+        changed: @MainActor (BatchResult, ItemAction) -> Void
     ) async -> TagChange {
         var action = action
         if case .addTag(let name) = action {
@@ -205,14 +205,8 @@ extension ShellModel {
             Words.failure($0.reason, count: result.failures.count, of: ids.count)
         }
         guard !kept.isEmpty else { return TagChange(kept: [], problem: problem) }
-        await changed(result, action)
+        changed(result, action)
         return TagChange(kept: kept, problem: problem)
-    }
-
-    /// Says what became of a tag change some items took, then reads the tags again.
-    private func tagChanged(_ result: BatchResult, of action: ItemAction, on ids: [String]) async {
-        report(result, of: action, on: ids)
-        await refreshTags()
     }
 
     /// The model of a small sheet, with what saving it does.

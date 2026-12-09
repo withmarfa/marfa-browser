@@ -49,7 +49,7 @@ struct DeleteTests {
         rig.backend.takenWithDelete = [
             .init(id: "c1", type: "core.note"), .init(id: "c2", type: "core.note"), .init(id: "f1", type: "core.file"),
         ]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         await rig.model.prepareDelete(["a"])
 
         let asked = try #require(rig.model.confirmation)
@@ -59,7 +59,7 @@ struct DeleteTests {
         #expect(asked.preview?.othersCount == 3)
         #expect(rig.backend.deleted.isEmpty)
         #expect(rig.backend.applied.isEmpty)
-        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(message.contains("2 Notes"))
         #expect(message.contains("1 File"))
 
@@ -98,7 +98,7 @@ struct DeleteTests {
         #expect(asked.kind == .moveToBin)
         #expect(asked.preview == nil)
         #expect(rig.backend.applied.isEmpty)
-        #expect(Words.confirmMessage(asked, names: rig.model.typeNames).contains("can’t be shown"))
+        #expect(Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("can’t be shown"))
 
         await rig.model.confirm(asked)
         #expect(rig.backend.applied.first?.0 == .moveToBin)
@@ -142,7 +142,7 @@ struct DeleteTests {
         await rig.model.prepareDelete(["a", "b"])
 
         let asked = try #require(rig.model.confirmation)
-        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(message.contains("1 of the items can’t be moved to the Bin. The item is no longer here."))
     }
 
@@ -166,7 +166,7 @@ struct DeleteTests {
 
         let asked = try #require(rig.model.confirmation)
         #expect(asked.ids == ["a"])
-        let message = Words.confirmMessage(asked, names: rig.model.typeNames)
+        let message = Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
         #expect(
             message
                 == "The item is deleted permanently. 1 of the items can’t be deleted. The item is no longer in the Bin. You can’t undo this."
@@ -229,7 +229,7 @@ struct DeleteTests {
         #expect(rig.model.deleteProgress == nil)
         let asked = try #require(rig.model.confirmation)
         #expect(asked.preview?.othersCount == 0)
-        #expect(Words.confirmMessage(asked, names: rig.model.typeNames).contains("Nothing else goes"))
+        #expect(Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames).contains("Nothing else goes"))
         #expect(rig.backend.deleted.isEmpty)
 
         let (deleteGate, openDelete) = AsyncStream<Void>.makeStream()

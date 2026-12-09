@@ -22,7 +22,7 @@ import Testing
         let rig = Rig(world: [.make("c", title: "Balcony", type: "core.collection")], place: .collection("c"))
         rig.backend.typeList = NewItemTests.types
         rig.backend.forms = ["app.plant": NewItemTests.plantForm]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         rig.model.newItem(type: "app.plant")
         let page = try #require(rig.model.newItem)

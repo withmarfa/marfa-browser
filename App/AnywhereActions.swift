@@ -48,12 +48,11 @@ extension AppRoot {
             closeAnywherePanel()
             return nil
         }
-        if let anywherePanel, anywherePanel.serves(shell.backend) { return anywherePanel }
+        if let anywherePanel, anywherePanel.serves(shell.marfa) { return anywherePanel }
         closeAnywherePanel()
         let (preferences, windows) = (preferences, browserWindows)
         let panel = AnywherePanel(
-            services: shell.services, backend: shell.backend, setAside: shell.setAside,
-            decorate: { AnyView($0.appearance(of: preferences)) },
+            marfa: shell.marfa, decorate: { AnyView($0.appearance(of: preferences)) },
             bringForward: { ShownWindow.bringForward(windows) })
         anywherePanel = panel
         return panel

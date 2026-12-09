@@ -71,7 +71,7 @@ struct ShellGoneTests {
             TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
         ]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         let model = rig.model.changeTypeModel(for: ChangeTypeTarget(itemID: "a"))
         model.appear()

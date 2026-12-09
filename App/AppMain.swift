@@ -50,9 +50,10 @@ struct AppMain: App {
             Group {
                 if let value, let shell = root.shell {
                     ItemWindowView(
-                        value: value, services: shell.services, backend: shell.backend, setAside: shell.setAside,
+                        value: value, marfa: shell.marfa,
                         bringBrowserForward: { [windows = root.browserWindows] in ShownWindow.bringForward(windows) }
                     )
+                    .id(ObjectIdentifier(shell.marfa))
                     .appearance(of: root.preferences)
                 } else {
                     ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")

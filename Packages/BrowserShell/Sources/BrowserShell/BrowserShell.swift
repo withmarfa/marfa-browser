@@ -3,21 +3,21 @@ import SwiftUI
 
 /// The browser's window: its bar, the lists and the item structure.
 ///
-/// The app shows one of these for each window and passes it the services it composed and the backend that changes
-/// items. The shell draws what it is given and depends on no other package of the app.
+/// The app shows one of these for each window and passes it the open Marfa's model, which every window shares. The
+/// shell draws what it is given and depends on no other package of the app.
 public struct BrowserShellView: View {
     @State private var model: ShellModel
     private let homeAttention: @MainActor () -> AnyView
 
     /// - Parameters:
-    ///   - setAside: The open Marfa's property changes set aside, which its item windows share.
+    ///   - marfa: The open Marfa's model, which the app made and every window of the Marfa shares.
     ///   - homeAttention: What Home shows above its lists for what needs the owner's attention, which another package
     ///     makes. It shows nothing by default.
     public init(
-        services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges,
+        marfa: MarfaModel,
         homeAttention: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }
     ) {
-        _model = State(initialValue: ShellModel(services: services, backend: backend, setAside: setAside))
+        _model = State(initialValue: ShellModel(marfa: marfa))
         self.homeAttention = homeAttention
     }
 

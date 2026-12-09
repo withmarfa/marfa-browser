@@ -20,9 +20,10 @@ import enum Marfa.ItemState
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let rig = Rig(world: [.make("a", title: "Lisbon in May", state: .trashed)])
         rig.backend.detail = ItemDetail(properties: ["body": .string("Four nights in Lisbon, 14 to 18 May.")])
+        await rig.marfa.catalog.read()
         let window = ItemWindowView(
-            value: ItemWindowValue(instanceID: rig.backend.instanceID, itemID: "a"), services: rig.model.services,
-            backend: rig.backend, setAside: rig.model.setAside, bringBrowserForward: {}
+            value: ItemWindowValue(instanceID: rig.backend.instanceID, itemID: "a"), marfa: rig.marfa,
+            bringBrowserForward: {}
         )
         .frame(width: 760, height: 520)
         .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)

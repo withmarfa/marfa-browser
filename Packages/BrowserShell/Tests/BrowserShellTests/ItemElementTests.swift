@@ -22,13 +22,13 @@ struct RowSpokenTests {
 
     @Test func aRowNamesItsTypeWhenTheTypeColumnIsHidden() {
         let rig = rig(showing: [.source])
-        let spoken = RowColumns(model: rig.model).spoken(row(), names: rig.model.typeNames)
+        let spoken = RowColumns(model: rig.model).spoken(row(), names: rig.marfa.catalog.typeNames)
         #expect(spoken.hasPrefix("Lisbon in May, File, Readwise"), "\(spoken)")
     }
 
     @Test func aRowNamesItsTypeOnceWhenTheTypeColumnShowsIt() {
         let rig = rig(showing: [.type, .source])
-        let spoken = RowColumns(model: rig.model).spoken(row(), names: rig.model.typeNames)
+        let spoken = RowColumns(model: rig.model).spoken(row(), names: rig.marfa.catalog.typeNames)
         #expect(spoken.hasPrefix("Lisbon in May, File, Readwise"), "\(spoken)")
         #expect(spoken.components(separatedBy: "File").count == 2, "The type is said once: \(spoken)")
     }

@@ -13,11 +13,11 @@ struct ItemPage: View {
                 watcher: watcher,
                 context: ItemPageContext(
                     panes: model.services.panes, files: model.backend, reader: model.backend, forms: model.backend,
-                    types: model.typeNames,
+                    types: model.marfa.catalog.typeNames,
                     actions: model.itemActions(for: watcher.itemID),
                     editing: PanelEditing(
                         backend: model.backend, properties: model.propertyEdits, unsaved: model.services.unsavedText,
-                        tagsChanged: { [model] in await model.refreshTags() }),
+                        tags: { [catalog = model.marfa.catalog] in catalog.tags }),
                     webPictures: model.services.preferences.webPictures,
                     titleCaret: model.titleCaretAfterAdd.flatMap { $0.itemID == watcher.itemID ? $0.range : nil }),
                 besideList: model.isItemBesideList, panelShown: $model.infoPanelShown,
@@ -35,35 +35,34 @@ struct ItemPage: View {
 /// and what is said of an action are the main window's.
 public struct ItemWindowView: View {
     private let value: ItemWindowValue
-    private let services: BrowserServices
-    private let backend: any ShellBackend
     @State private var shell: ShellModel
     @State private var watcher: ItemWatcher
-    @State private var typesRead = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
 
     /// - Parameters:
-    ///   - setAside: The open Marfa's property changes set aside, which the main window lists, so a change this
-    ///     window sets aside is not lost with it.
+    ///   - marfa: The open Marfa's model, which every window of the Marfa shares, so a change this window sets aside
+    ///     is not lost with it.
     ///   - bringBrowserForward: Brings a browser window forward, opening one when there is none, for the commands
     ///     this window hands to it.
     public init(
-        value: ItemWindowValue, services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges,
+        value: ItemWindowValue, marfa: MarfaModel,
         bringBrowserForward: @escaping @MainActor () -> Void
     ) {
         self.value = value
-        self.services = services
-        self.backend = backend
-        let watcher = ItemWatcher(itemID: value.itemID, source: services.listings)
-        let shell = ShellModel(services: services, backend: backend, setAside: setAside)
+        let watcher = ItemWatcher(itemID: value.itemID, source: marfa.services.listings)
+        let shell = ShellModel(marfa: marfa)
         shell.windowItem = WindowItem(id: value.itemID, watcher: watcher, bringBrowserForward: bringBrowserForward)
         _watcher = State(initialValue: watcher)
         _shell = State(initialValue: shell)
     }
 
+    /// The Marfa this window's shell was made for, which the app keys the window on, so a window never holds a shell
+    /// of one Marfa and the model of another.
+    private var marfa: MarfaModel { shell.marfa }
+
     public var body: some View {
-        if value.instanceID == backend.instanceID {
+        if value.instanceID == marfa.instanceID {
             content
         } else {
             EmptyState(Text(verbatim: Words.otherMarfa))
@@ -73,17 +72,18 @@ public struct ItemWindowView: View {
     private var content: some View {
         Group {
             // The page waits for the types, so a file item is never drawn first as a note.
-            if typesRead {
+            if marfa.catalog.hasRead {
                 ItemPageView(
                     watcher: watcher,
                     context: ItemPageContext(
-                        panes: services.panes, files: backend, reader: backend, forms: backend,
-                        types: shell.typeNames,
+                        panes: marfa.services.panes, files: marfa.backend, reader: marfa.backend,
+                        forms: marfa.backend, types: marfa.catalog.typeNames,
                         actions: shell.itemActions(for: value.itemID),
                         editing: PanelEditing(
-                            backend: backend, properties: shell.propertyEdits, unsaved: services.unsavedText,
-                            tagsChanged: { [shell] in await shell.refreshTags() }),
-                        webPictures: services.preferences.webPictures),
+                            backend: marfa.backend, properties: shell.propertyEdits,
+                            unsaved: marfa.services.unsavedText,
+                            tags: { [catalog = marfa.catalog] in catalog.tags }),
+                        webPictures: marfa.services.preferences.webPictures),
                     besideList: false, panelShown: Bindable(shell).infoPanelShown,
                     tagPickerShown: Bindable(shell).panelTagPickerShown
                 )
@@ -93,10 +93,6 @@ public struct ItemWindowView: View {
             } else {
                 LoadingSpinner()
             }
-        }
-        .task {
-            await shell.loadCatalog()
-            typesRead = true
         }
         .onAppear { shell.windowItem?.close = { dismiss() } }
         .onChange(of: shell.pendingWindow) { _, value in

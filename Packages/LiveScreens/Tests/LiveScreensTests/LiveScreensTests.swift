@@ -121,7 +121,7 @@ struct World {
                     navigation: navigation)
             }),
             instanceHost: connection.opened?.instance.address.host(), shortcut: { $0.defaultShortcut })
-        return ShellModel(services: services, backend: backend, defaults: defaults)
+        return ShellModel(marfa: MarfaModel(services: services, backend: backend, defaults: defaults))
     }
 
     /// The first item of each kind of page, or nothing where the Marfa holds none.
@@ -258,7 +258,7 @@ struct Screens {
     /// The first archived item, drawn as an open page, or nothing where the Marfa holds none.
     func drawArchivedItem() async throws {
         let model = world.model(at: .allItems)
-        await model.loadCatalog()
+        await model.marfa.catalog.read()
         var narrowing = model.narrowing
         narrowing.archived = .only
         model.setNarrowing(narrowing)
@@ -282,7 +282,7 @@ struct Screens {
                 // Each picture has its own settings, so the visit is recorded as opening the page records it.
                 try await draw(
                     "K14-Collections-Recent", at: .type(BarPlace.collectionType),
-                    change: { $0.recentlyOpened.record(page.itemID) })
+                    change: { $0.marfa.recent.record(page.itemID) })
                 continue
             }
             let beside = page.frame == "K06-picture"
@@ -300,7 +300,7 @@ struct Screens {
     func drawOffline() async throws {
         let source = OfflineSource(world.data)
         let model = world.model(at: .home, source: source)
-        await model.loadCatalog()
+        await model.marfa.catalog.read()
         model.sync()
         let host = makeHost(PageView(model: model, homeAttention: { AnyView(EmptyView()) }), Self.size)
         try await settle(host, seconds: 3)
@@ -314,7 +314,7 @@ struct Screens {
     ) async throws {
         let started = ContinuousClock.now
         let model = world.model(at: place, opening: opening)
-        await model.loadCatalog()
+        await model.marfa.catalog.read()
         model.sync()
         change(model)
         model.sync()

@@ -62,7 +62,7 @@ extension ShellModel {
         guard id != windowItem.id else { return }
         switch opening ?? services.preferences.itemOpening {
         case .ownWindow:
-            recentlyOpened.record(id)
+            marfa.recent.record(id)
             pendingWindow = ItemWindowValue(instanceID: instanceID, itemID: id)
         case let shown:
             navigation.open(id, as: shown)

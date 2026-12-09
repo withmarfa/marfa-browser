@@ -790,7 +790,7 @@ struct AddFilesModelTests {
 struct ShellMakingTests {
     @Test func quickAddClosesThePaletteAtOnce() async {
         let rig = Rig()
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.openPalette(.items)
         rig.model.palette.type("tiles")
         rig.model.showQuickAdd()
@@ -802,7 +802,7 @@ struct ShellMakingTests {
     /// The palette closes an empty Quick Add as Esc does, and does not open over one that holds words.
     @Test func thePaletteClosesAnEmptyQuickAddAndWaitsForOneWithWords() async throws {
         let rig = Rig()
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         try #require(rig.model.quickAdd).appear()
         rig.model.openPalette(.items)
@@ -822,7 +822,7 @@ struct ShellMakingTests {
 
     @Test func quickAddInTheFeedStartsInTheFeed() async {
         let rig = Rig(place: .feed)
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         #expect(rig.model.quickAdd?.tier == .feed)
     }
@@ -830,7 +830,7 @@ struct ShellMakingTests {
     @Test func anAddedItemIsAnnouncedWithOpenAndOpensFromTheNotice() async throws {
         let rig = Rig()
         rig.backend.typeList = QuickRig.types
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         let quick = try #require(rig.model.quickAdd)
         quick.appear()
@@ -848,7 +848,7 @@ struct ShellMakingTests {
     @Test func aParentThatCouldNotBeLinkedIsSaid() async throws {
         let rig = Rig()
         rig.backend.parentRefusal = "It is in the Bin."
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         let quick = try #require(rig.model.quickAdd)
         quick.appear()
@@ -976,7 +976,7 @@ struct ShellMakingTests {
 
     @Test func quickAddClosesAtOnceAfterAddAndFadesOnEscape() async throws {
         let rig = Rig()
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         let quick = try #require(rig.model.quickAdd)
         #expect(rig.model.quickAddFadesOut)

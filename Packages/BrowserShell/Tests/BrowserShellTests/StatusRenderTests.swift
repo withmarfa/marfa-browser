@@ -46,7 +46,7 @@ import enum Marfa.Tier
         for (page, held, counts, catchUp, status) in cases {
             let changes = RenderChanges(counts: counts, catchUp: catchUp, held: held)
             let rig = RenderRig(world: RenderWorld.rows, place: .home, changes: changes)
-            await rig.model.loadCatalog()
+            await rig.marfa.catalog.read()
             let view = StatusPanel(model: rig.model, status: status, held: held)
                 .background(DesignColor.panel)
             try write(
@@ -77,7 +77,7 @@ import enum Marfa.Tier
         change: (ShellModel) -> Void = { _ in }
     ) async throws {
         let rig = RenderRig(world: RenderWorld.rows, place: place, host: "mira.marfa.so")
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         change(rig.model)
         rig.model.placeItem?.prefetch(0..<1)

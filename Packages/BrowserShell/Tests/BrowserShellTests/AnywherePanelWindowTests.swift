@@ -37,8 +37,7 @@ extension RealWindowTests {
         @Test func thePalettesFieldHasTheKeyboard() async throws {
             let rig = Rig(place: .home)
             let panel = AnywherePanel(
-                services: rig.model.services, backend: rig.backend, setAside: rig.model.setAside,
-                host: SilentHost(), defaults: rig.defaults, bringForward: {})
+                marfa: rig.marfa, host: SilentHost(), bringForward: {})
             panel.showSearch()
             let window = makeWindow(panel.shell)
             try await settle(window) {
@@ -50,9 +49,9 @@ extension RealWindowTests {
         @Test func quickAddsTitleHasTheKeyboard() async throws {
             let rig = Rig(place: .home)
             rig.backend.typeList = [TypeEntry(id: "core.note", label: "Note", plural: "Notes")]
+            rig.marfa.start()
             let panel = AnywherePanel(
-                services: rig.model.services, backend: rig.backend, setAside: rig.model.setAside,
-                host: SilentHost(), defaults: rig.defaults, bringForward: {})
+                marfa: rig.marfa, host: SilentHost(), bringForward: {})
             await panel.showQuickAdd()
             let window = makeWindow(panel.shell)
             try await settle(window) { placeholderWithKeyboard(in: window) == Words.quickAddPlaceholder("Note") }

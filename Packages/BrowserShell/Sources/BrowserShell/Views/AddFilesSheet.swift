@@ -76,7 +76,7 @@ private struct AddFilesHost: ViewModifier {
                 Task { await model.filesChosen(files) }
             }
             .sheet(item: dialog) { dialog in
-                AddFilesSheet(model: dialog, names: model.typeNames, onCancel: model.cancelAddingFiles)
+                AddFilesSheet(model: dialog, names: model.marfa.catalog.typeNames, onCancel: model.cancelAddingFiles)
                     .presentationPreventsAppTermination(false)
             }
     }

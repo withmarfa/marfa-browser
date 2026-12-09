@@ -109,5 +109,5 @@ extension ShellModel {
     var listsCollections: Bool { place == .type(BarPlace.collectionType) }
 
     /// The items opened most recently, as many as are kept, for the collections among them.
-    var recentCollectionIDs: [String] { recentlyOpened.ids }
+    var recentCollectionIDs: [String] { marfa.recent.ids }
 }

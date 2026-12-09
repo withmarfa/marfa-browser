@@ -37,7 +37,6 @@ struct BarSlotTests {
 
     @Test func viewsCannotBeGoneToWithNoViewSaved() {
         let rig = Rig(place: .home)
-        rig.model.savedViews = []
         #expect(!rig.model.isAvailable(.views))
         #expect(rig.model.isAvailable(.items))
         rig.model.choose(.views)

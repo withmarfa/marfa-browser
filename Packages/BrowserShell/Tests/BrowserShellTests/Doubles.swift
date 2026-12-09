@@ -215,26 +215,52 @@ final class FakeBackend: ShellBackend {
     /// What the catalog reads throw while it is set.
     var catalogFailure: (any Error)?
     private var catalogListeners: [AsyncStream<CatalogChange>.Continuation] = []
+    /// How many times each part of the catalog was read.
+    private(set) var typeReads = 0
+    private(set) var viewReads = 0
+    private(set) var tagReads = 0
 
     func types() async throws -> [TypeEntry] {
+        typeReads += 1
         if let catalogFailure { throw catalogFailure }
         return typeList
     }
     func views() async throws -> [NamedItem] {
+        viewReads += 1
         if let catalogFailure { throw catalogFailure }
         return viewList
     }
     func query(forView id: String) async -> SavedViewQuery? { nil }
+    /// Gates the next reads of the tags wait at, one for each read in order.
+    ///
+    /// They let reads finish out of order. A read answers with the tags it found when it started.
+    var tagGates: [AsyncStream<Void>] = []
+
     func tags() async throws -> [TagUse] {
+        tagReads += 1
         if let catalogFailure { throw catalogFailure }
-        return tagList
+        let found = tagList
+        if !tagGates.isEmpty {
+            for await _ in tagGates.removeFirst() { break }
+        }
+        return found
     }
 
+    /// A stream of its own, which begins with everything, as a copy's does.
     func catalogChanges() -> AsyncStream<CatalogChange> {
         let (stream, continuation) = AsyncStream.makeStream(of: CatalogChange.self)
+        continuation.yield(.all)
         catalogListeners.append(continuation)
         return stream
     }
+
+    /// Tells every stream the catalog changed.
+    func changeCatalog(_ change: CatalogChange) {
+        for listener in catalogListeners { listener.yield(change) }
+    }
+
+    /// How many streams of changes are open.
+    var openCatalogStreams: Int { catalogListeners.count }
 
     func webURL(of itemID: String) -> URL? { nil }
 
@@ -520,6 +546,7 @@ struct NoDocuments: ItemDocumentSource {
 @MainActor
 struct Rig {
     let model: ShellModel
+    let marfa: MarfaModel
     let source: FakeSource
     let backend: FakeBackend
     let hub: NavigationHub
@@ -529,7 +556,8 @@ struct Rig {
     init(
         world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil,
         panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
-        shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut }
+        shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
+        catalogGather: Duration = .milliseconds(20)
     ) {
         let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
         self.defaults = defaults
@@ -543,7 +571,20 @@ struct Rig {
             listings: source, documents: NoDocuments(), unsavedText: unsavedText, navigation: hub,
             preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: panes, shortcut: shortcut)
-        model = ShellModel(services: services, backend: backend, defaults: defaults)
+        marfa = MarfaModel(
+            services: services, backend: backend, defaults: defaults, gatherCatalogFor: catalogGather)
+        model = ShellModel(marfa: marfa)
+    }
+
+    /// Another window of the same Marfa: its own shell model on the same `MarfaModel`.
+    init(sharing other: Rig) {
+        source = other.source
+        backend = other.backend
+        hub = other.hub
+        preferences = other.preferences
+        defaults = other.defaults
+        marfa = other.marfa
+        model = ShellModel(marfa: other.marfa)
     }
 }
 

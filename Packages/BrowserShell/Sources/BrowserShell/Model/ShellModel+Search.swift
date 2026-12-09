@@ -24,17 +24,11 @@ extension ShellModel {
     /// How many recently opened items the commands mode lists.
     nonisolated static let recentCommandRows = 3
 
-    /// The items this Marfa opened most recently, as many as the palette lists.
-    var recentItems: RecentItems { RecentItems(instanceID: instanceID, defaults: defaults) }
+    /// How many recently opened items the palette lists, of the ``RecentItems/mostLimit`` the Marfa keeps.
+    nonisolated static let recentShown = 20
 
-    /// The items this Marfa opened most recently, as many as are kept, which an item opened in this window is recorded
-    /// in, so the Collections page finds collections among more than the palette lists.
-    ///
-    /// The palette over another app records into the same list with a smaller limit (withmarfa/marfa-browser#195),
-    /// which cuts it short.
-    var recentlyOpened: RecentItems {
-        RecentItems(instanceID: instanceID, limit: RecentItems.mostLimit, defaults: defaults)
-    }
+    /// The recently opened items the palette lists: the newest ones, as many as it shows.
+    private var shownRecentIDs: [String] { Array(marfa.recent.ids.prefix(Self.recentShown)) }
 
     // MARK: Opening
 
@@ -79,7 +73,7 @@ extension ShellModel {
     /// person chose not to show them.
     private func recentListing() -> (any ItemListing)? {
         guard services.preferences.showsRecentlyOpened else { return nil }
-        let ids = recentItems.ids
+        let ids = shownRecentIDs
         guard !ids.isEmpty, let list = FilterText.list(ids) else { return nil }
         let filters = ListFilters(states: [.active, .archived], filter: "id in \(list)")
         let listing = services.listings.listing(for: ItemQuery(filters: filters))
@@ -96,7 +90,7 @@ extension ShellModel {
         for index in 0..<listing.count {
             if let row = listing.row(at: index) { rows[row.id] = row }
         }
-        return recentItems.ids.compactMap { rows[$0] }
+        return shownRecentIDs.compactMap { rows[$0] }
     }
 
     // MARK: What it lists
@@ -178,7 +172,7 @@ extension ShellModel {
     private func ownCommands(of item: ItemRow) -> [PaletteEntry] {
         let commands = PaletteCommands.itemCommands(tier: item.tier, isArchived: item.state == .archived)
             .compactMap(catalogued).map(PaletteEntry.command)
-        return [.favourite(itemID: item.id, isOn: isFavourite(item.id))] + commands
+        return [.favourite(itemID: item.id, isOn: marfa.isFavourite(item.id))] + commands
     }
 
     /// Every command the palette may list, in the catalog's order.
@@ -209,9 +203,9 @@ extension ShellModel {
     /// The places the commands mode finds by name when words are typed: each page of Your Marfa, type, view and tag.
     private var placeEntries: [PaletteEntry] {
         yourMarfaEntries
-            + types.map { .place(.type($0.id), title: $0.plural) }
-            + savedViews.map { .place(.view($0.id), title: $0.title) }
-            + tags.map { .place(.tag($0.name), title: $0.name) }
+            + marfa.catalog.types.map { .place(.type($0.id), title: $0.plural) }
+            + marfa.catalog.savedViews.map { .place(.view($0.id), title: $0.title) }
+            + marfa.catalog.tags.map { .place(.tag($0.name), title: $0.name) }
     }
 
     /// The words a row shows, which the commands mode matches what is typed against.
@@ -273,7 +267,7 @@ extension ShellModel {
             go(to: place)
         case .favourite(let id, let isOn):
             palette.hide(fading: false)
-            setFavourite(id, isOn: !isOn)
+            Task { await setFavourite(!isOn, of: id) }
         }
     }
 
@@ -319,7 +313,7 @@ extension ShellModel {
         case .open: .open
         case .openInNewWindow: .openInNewWindow
         case .copyLink: .copyLink
-        case .favourite: isFavourite(item.id) ? .removeFromFavourites : .addToFavourites
+        case .favourite: marfa.isFavourite(item.id) ? .removeFromFavourites : .addToFavourites
         case .moveToBin: .moveToBin
         }
     }
@@ -342,14 +336,11 @@ extension ShellModel {
         case .open: open(item.id)
         case .openInNewWindow: open(item.id, as: .ownWindow)
         case .copyLink: copyLink(of: item.id)
-        case .favourite: setFavourite(item.id, isOn: !isFavourite(item.id))
+        case .favourite:
+            let isOn = !marfa.isFavourite(item.id)
+            Task { await setFavourite(isOn, of: item.id) }
         case .moveToBin: requestMoveToBin([item.id])
         }
-    }
-
-    /// Adds the item to the favourites or takes it out.
-    func setFavourite(_ id: String, isOn: Bool) {
-        Task { await apply(isOn ? .addTag(Self.favouriteTag) : .removeTag(Self.favouriteTag), to: [id]) }
     }
 
     /// Makes an item named `title`, offline too, and opens it: the palette's Return with nothing found.
@@ -380,7 +371,7 @@ extension ShellModel {
             switch await unsaved.withinPatience(making) {
             case .success(let made)?:
                 unsaved.unregister(field)
-                recentTypes.made(made.type)
+                marfa.recentTypes.made(made.type)
                 open(made.item.id, as: newItemOpening)
             case .failure?, nil:
                 unsaved.letGo(field, text: { typed })
@@ -398,5 +389,5 @@ extension ShellModel {
     }
 
     /// The type's name the palette's offer uses, such as Note.
-    var newItemTypeName: String { typeNames.label(paletteNewType) }
+    var newItemTypeName: String { marfa.catalog.typeNames.label(paletteNewType) }
 }

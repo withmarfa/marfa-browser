@@ -393,7 +393,7 @@ extension RealWindowTests {
             }
             let rig = Rig(world: collections, place: .type(BarPlace.collectionType))
             rig.preferences.itemOpening = .fullPane
-            rig.model.recentlyOpened.record("c1")
+            rig.marfa.recent.record("c1")
             let window = ListWindow(rig)
             defer { window.close() }
             func recentReads() -> Int {

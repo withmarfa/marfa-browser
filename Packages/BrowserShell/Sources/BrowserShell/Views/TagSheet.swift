@@ -21,8 +21,6 @@ struct TagSheet: View {
         .task {
             let picker = await shell.tagPickerModel(for: target)
             model = picker
-            await shell.refreshTags()
-            picker.update(use: shell.tags)
         }
         .onDisappear { model?.disappear() }
     }

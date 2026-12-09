@@ -15,39 +15,38 @@ struct CatalogReadTests {
         rig.backend.typeList = [note]
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
         rig.backend.tagList = [TagUse(name: "later", count: 2)]
-        await rig.model.loadCatalog()
-        #expect(rig.model.types == [note])
+        await rig.marfa.catalog.read()
+        #expect(rig.marfa.catalog.types == [note])
 
         rig.backend.catalogFailure = Refused()
         rig.backend.typeList = []
         rig.backend.viewList = []
         rig.backend.tagList = []
-        await rig.model.loadCatalog()
-        await rig.model.refreshTags()
-        #expect(rig.model.types == [note])
-        #expect(rig.model.savedViews == [NamedItem(id: "v1", title: "Reading")])
-        #expect(rig.model.tags == [TagUse(name: "later", count: 2)])
+        await rig.marfa.catalog.read()
+        #expect(rig.marfa.catalog.types == [note])
+        #expect(rig.marfa.catalog.savedViews == [NamedItem(id: "v1", title: "Reading")])
+        #expect(rig.marfa.catalog.tags == [TagUse(name: "later", count: 2)])
     }
 
     @Test func aReadThatWorksAgainReplacesWhatWasKept() async {
         let rig = Rig()
         rig.backend.tagList = [TagUse(name: "later", count: 2)]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.backend.catalogFailure = Refused()
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.backend.catalogFailure = nil
         rig.backend.tagList = []
-        await rig.model.loadCatalog()
-        #expect(rig.model.tags.isEmpty)
+        await rig.marfa.catalog.read()
+        #expect(rig.marfa.catalog.tags.isEmpty)
     }
 
     @Test func aCatalogThatCannotBeReadAtFirstStaysEmptyAsBefore() async {
         let rig = Rig()
         rig.backend.catalogFailure = Refused()
-        await rig.model.loadCatalog()
-        #expect(rig.model.types.isEmpty)
-        #expect(rig.model.savedViews.isEmpty)
-        #expect(rig.model.tags.isEmpty)
+        await rig.marfa.catalog.read()
+        #expect(rig.marfa.catalog.types.isEmpty)
+        #expect(rig.marfa.catalog.savedViews.isEmpty)
+        #expect(rig.marfa.catalog.tags.isEmpty)
     }
 }
 

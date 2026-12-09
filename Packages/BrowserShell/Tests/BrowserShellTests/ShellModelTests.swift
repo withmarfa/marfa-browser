@@ -347,7 +347,7 @@ struct HomeAndFavouritesTests {
         let rig = Rig(place: .home)
         rig.source.longList = nil
         rig.model.sync()
-        let favourites = try #require(rig.model.favourites as? FakeListing)
+        let favourites = try #require(rig.marfa.favourites as? FakeListing)
         favourites.fixedCount = 5_000
         #expect(rig.model.homeFavouriteCount == PartSize.homeFavourites)
         favourites.fixedCount = 3
@@ -357,27 +357,27 @@ struct HomeAndFavouritesTests {
     @Test func aMenuAsksWhetherOneItemIsAFavouriteWithoutReadingTheFavourites() throws {
         let world = [ItemRow.make("a"), ItemRow.make("b")]
         let rig = Rig(world: world)
-        rig.source.tagged = [ShellModel.favouriteTag: ["a"]]
+        rig.source.tagged = [ItemDetail.favouriteTag: ["a"]]
         rig.model.sync()
-        let favourites = try #require(rig.model.favourites as? FakeListing)
+        let favourites = try #require(rig.marfa.favourites as? FakeListing)
         favourites.completeness = .partial
         favourites.rows = []
 
-        #expect(rig.model.isFavourite("a"))
-        #expect(!rig.model.isFavourite("b"))
+        #expect(rig.marfa.isFavourite("a"))
+        #expect(!rig.marfa.isFavourite("b"))
         #expect(favourites.rowReads.isEmpty)
         let asked = rig.source.made.filter { $0.query.filters.filter == "id eq \"a\"" }
         #expect(asked.count == 1)
-        #expect(asked.first?.query.filters.tags == [ShellModel.favouriteTag])
+        #expect(asked.first?.query.filters.tags == [ItemDetail.favouriteTag])
     }
 
     @Test func theAnswerFollowsATagChange() throws {
         let rig = Rig(world: [.make("a")])
         rig.model.sync()
-        #expect(!rig.model.isFavourite("a"))
+        #expect(!rig.marfa.isFavourite("a"))
         let probe = try #require(rig.source.made.last { $0.query.filters.filter == "id eq \"a\"" })
         probe.rows = [.make("a")]
-        #expect(rig.model.isFavourite("a"))
+        #expect(rig.marfa.isFavourite("a"))
     }
 
     @Test func theDisplayChoiceIsKeptPerInstance() {
@@ -393,16 +393,16 @@ struct HomeAndFavouritesTests {
 struct StatesTests {
     @Test func anEmptyCompleteMarfaIsEmptyButAFillingOneIsNot() {
         let rig = Rig()
-        #expect(rig.model.isEmptyMarfa)
+        #expect(rig.marfa.isEmptyMarfa)
         rig.source.made.first?.completeness = .partial
-        #expect(!rig.model.isEmptyMarfa)
+        #expect(!rig.marfa.isEmptyMarfa)
     }
 
     @Test func theLinkStateFollowsTheCopy() {
         let rig = Rig(world: [.make("a")])
         rig.source.made.first?.connection = .connecting
-        #expect(rig.model.link == .connecting)
-        #expect(!rig.model.link.canAskServer)
+        #expect(rig.marfa.link == .connecting)
+        #expect(!rig.marfa.link.canAskServer)
         #expect(LinkState(.following).canAskServer)
         #expect(LinkState(.local).canAskServer)
         #expect(LinkState(.stopped(.canceled(message: "test"))) == .stopped)
@@ -443,7 +443,7 @@ struct StatesTests {
     @Test func theWindowTitleFollowsTheTypeTab() async {
         let rig = Rig()
         rig.backend.typeList = [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         #expect(WindowTitle.text(for: rig.model) == "All Items")
         var narrowing = rig.model.narrowing
         narrowing.choose(type: "core.task")
@@ -501,6 +501,7 @@ struct StartPlaceTests {
         let rig = Rig(place: .home)
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.type("core.note"), in: "instance-a")
+        rig.marfa.start()
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .type("core.note"))
     }
@@ -528,6 +529,7 @@ struct StartPlaceTests {
             let rig = Rig(place: .home)
             rig.preferences.startingPlace = .whereYouLeftOff
             rig.preferences.setLastPlace(lost, in: "instance-a")
+            rig.marfa.start()
             await rig.model.openStartPlace()
             #expect(rig.hub.place == .home)
             #expect(rig.preferences.lastPlace(in: "instance-a") == lost)
@@ -556,6 +558,7 @@ struct StartPlaceTests {
         rig.backend.tagList = [TagUse(name: "trips")]
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.tag("trips"), in: "instance-a")
+        rig.marfa.start()
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .tag("trips"))
     }

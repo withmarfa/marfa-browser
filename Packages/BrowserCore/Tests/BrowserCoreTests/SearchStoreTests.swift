@@ -22,18 +22,17 @@ struct RecentItemsTests {
         #expect(recent.ids == ["1", "3", "2"])
     }
 
-    @Test func itKeepsNoMoreThanItsLimit() throws {
+    @Test func itKeepsFiftyAndNeverFewer() throws {
         let (defaults, remove) = try scratch()
         defer { remove() }
-        let recent = RecentItems(instanceID: "a", limit: 3, defaults: defaults)
-        for id in ["1", "2", "3", "4", "5"] { recent.record(id) }
-        #expect(recent.ids == ["5", "4", "3"])
-        #expect(RecentItems(instanceID: "a", limit: 2, defaults: defaults).ids == ["5", "4"])
-    }
-
-    @Test func theLimitStaysWithinWhatOneReadCanFind() {
-        #expect(RecentItems(instanceID: "a", limit: 500).limit == RecentItems.mostLimit)
-        #expect(RecentItems(instanceID: "a", limit: 0).limit == 1)
+        let recent = RecentItems(instanceID: "a", defaults: defaults)
+        for number in 1...60 { recent.record("\(number)") }
+        #expect(recent.ids.count == RecentItems.mostLimit)
+        #expect(recent.ids.first == "60")
+        #expect(recent.ids.last == "11")
+        recent.record("30")
+        #expect(recent.ids.count == RecentItems.mostLimit)
+        #expect(recent.ids.first == "30")
     }
 
     @Test func eachMarfaKeepsItsOwn() throws {
@@ -53,10 +52,10 @@ struct RecentItemsTests {
     @Test func itCountsWhatItKeepsAndClearForgetsThem() throws {
         let (defaults, remove) = try scratch()
         defer { remove() }
-        let recent = RecentItems(instanceID: "a", limit: 3, defaults: defaults)
+        let recent = RecentItems(instanceID: "a", defaults: defaults)
         #expect(recent.count == 0)
         for id in ["1", "2", "2", "3", "4"] { recent.record(id) }
-        #expect(recent.count == 3)
+        #expect(recent.count == 4)
         recent.clear()
         #expect(recent.count == 0)
         #expect(RecentItems(instanceID: "a", defaults: defaults).count == 0)

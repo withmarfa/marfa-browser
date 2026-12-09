@@ -133,13 +133,13 @@ struct ShellCard: View {
         let selected = selectable && model.selection.contains(row.id)
         ItemCard(
             Text(verbatim: RowText.name(row)), excerpt: shownExcerpt.map { Text(verbatim: $0) },
-            fill: model.typeNames.family(row.type).fill, isSelected: selected
+            fill: model.marfa.catalog.typeNames.family(row.type).fill, isSelected: selected
         ) {
             if let shownPicture {
                 Image(nsImage: shownPicture).resizable().scaledToFill()
             }
         } icon: {
-            ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)
+            ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames, size: PartSize.smallIcon)
         } meta: {
             if let source = RowText.source(row) { Text(verbatim: source) }
             if let order = model.listOrder {
@@ -167,7 +167,7 @@ struct ShellCard: View {
 
     /// What VoiceOver reads of the card: its name, its type, and the facts under it.
     private var spoken: String {
-        var parts = [RowText.name(row), model.typeNames.label(row.type)]
+        var parts = [RowText.name(row), model.marfa.catalog.typeNames.label(row.type)]
         if let source = RowText.source(row) { parts.append(source) }
         if let order = model.listOrder { parts.append(ShellDates.when(RowText.date(of: row, sort: order))) }
         return parts.joined(separator: ", ")

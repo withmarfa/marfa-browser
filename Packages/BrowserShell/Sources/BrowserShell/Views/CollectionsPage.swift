@@ -61,10 +61,10 @@ private struct CollectionCard: View {
 
     var body: some View {
         let shown = firstMembers
-        ItemCard(Text(verbatim: RowText.name(row)), fill: model.typeNames.family(row.type).fill) {
+        ItemCard(Text(verbatim: RowText.name(row)), fill: model.marfa.catalog.typeNames.family(row.type).fill) {
             if !shown.isEmpty { CardMosaic(shown.map(tile)).id(picturesRead) }
         } icon: {
-            ItemTypeIcon(type: row.type, names: model.typeNames, size: PartSize.smallIcon)
+            ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames, size: PartSize.smallIcon)
         } meta: {
             if let count = row.childCount { Text(DesignWords.itemCount(count)) }
             if let order = model.listOrder {
@@ -87,7 +87,7 @@ private struct CollectionCard: View {
     private func tile(_ member: ItemRow) -> CardMosaic.Tile {
         if let picture = model.cardPictures.cached(for: member) { return .picture(Image(nsImage: picture)) }
         if member.preview != nil { return .text }
-        return .fill(model.typeNames.family(member.type).fill)
+        return .fill(model.marfa.catalog.typeNames.family(member.type).fill)
     }
 
     /// Reads the pictures of the items shown, only while the card is on screen.
@@ -101,7 +101,7 @@ private struct CollectionCard: View {
 
     /// What VoiceOver reads of the card: its name, its type, how many items it holds and its date.
     private var spoken: String {
-        var parts = [RowText.name(row), model.typeNames.label(row.type)]
+        var parts = [RowText.name(row), model.marfa.catalog.typeNames.label(row.type)]
         if let count = row.childCount { parts.append(Words.itemCount(count)) }
         if let order = model.listOrder {
             parts.append(ShellDates.when(RowText.date(of: row, sort: order), now: model.now()))
@@ -119,9 +119,8 @@ private struct CollectionMenu: View {
         CommandItem(.open) { model.go(to: .collection(row.id)) }
         Divider()
         CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
-            let change: ItemAction =
-                isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag)
-            Task { await model.apply(change, to: [row.id]) }
+            let (isOn, id) = (!isFavourite, row.id)
+            Task { await model.setFavourite(isOn, of: id) }
         }
         Divider()
         CommandItem(.copyLink) {
@@ -131,7 +130,7 @@ private struct CollectionMenu: View {
         CommandItem(.moveToBin) { model.requestMoveToBin([row.id]) }
     }
 
-    private var isFavourite: Bool { row.tags.contains(ShellModel.favouriteTag) }
+    private var isFavourite: Bool { row.tags.contains(ItemDetail.favouriteTag) }
 }
 
 /// What a collection's page shows above its items: the collections nested in it under Collections, then the heading
@@ -207,17 +206,19 @@ private struct NestedCollectionRow: View {
 
     var body: some View {
         ListRow {
-            ItemTypeIcon(type: row.type, names: model.typeNames)
+            ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames)
         } name: {
             RowName(
                 Text(verbatim: RowText.name(row)), count: row.childCount,
-                isFavourite: row.tags.contains(ShellModel.favouriteTag))
+                isFavourite: row.tags.contains(ItemDetail.favouriteTag))
         } columns: {
-            columns.collectionCells(row, names: model.typeNames)
+            columns.collectionCells(row, names: model.marfa.catalog.typeNames)
         }
         .clicks(select: nil) { model.go(to: .collection(row.id)) }
         .modifier(OpensFromKeyboard(isOn: true) { model.go(to: .collection(row.id)) })
         .contextMenu { CollectionMenu(model: model, row: row).menuItemIcons() }
-        .itemElement(label: columns.spoken(row, names: model.typeNames)) { model.go(to: .collection(row.id)) }
+        .itemElement(label: columns.spoken(row, names: model.marfa.catalog.typeNames)) {
+            model.go(to: .collection(row.id))
+        }
     }
 }

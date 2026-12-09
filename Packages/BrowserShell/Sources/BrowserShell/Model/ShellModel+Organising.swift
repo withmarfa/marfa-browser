@@ -36,6 +36,7 @@ extension ShellModel {
     /// needs, and only what the window shows afterwards, such as the place it goes to, waits on this model.
     func nameSheetSave(for kind: NameSheetKind) -> @MainActor (String, String) async -> String? {
         let backend = backend
+        let catalog = marfa.catalog
         switch kind {
         case .saveAsView:
             // A retry under the same key answers the view the first try made, if the first answer was lost.
@@ -44,9 +45,9 @@ extension ShellModel {
                 guard let query else { return Words.nothingToSaveAsView }
                 return await Self.attempt {
                     let view = try await backend.saveView(titled: title, as: query, idempotencyKey: key)
-                    guard let self else { return }
-                    if let views = try? await backend.views() { self.savedViews = views }
-                    self.go(to: .view(view.id))
+                    // The window's tabs and title read the view at once.
+                    await catalog.read(.views)
+                    self?.go(to: .view(view.id))
                 }
             }
         case .newCollection:
@@ -110,7 +111,7 @@ extension ShellModel {
     func changeTypeModel(for target: ChangeTypeTarget) -> ChangeTypeModel {
         let itemID = target.itemID
         return ChangeTypeModel(
-            types: types.filter(\.creatable), every: types, unsaved: services.unsavedText,
+            types: marfa.catalog.types.filter(\.creatable), every: marfa.catalog.types, unsaved: services.unsavedText,
             current: { [backend] in try await backend.basis(of: itemID).type },
             read: { [backend] type in try await backend.fieldsNeeded(by: type, for: itemID) },
             // The sheet can change the type after its window has gone, so the write holds the backend.
@@ -118,7 +119,7 @@ extension ShellModel {
                 await Self.attempt {
                     try await backend.changeType(of: itemID, to: type, supplying: fields)
                     guard let self else { return }
-                    self.showNotice(Words.typeChanged(to: TypeNames(self.types).label(type)))
+                    self.showNotice(Words.typeChanged(to: self.marfa.catalog.typeNames.label(type)))
                 }
             },
             close: { [weak self] in self?.changeTypeTarget = nil })
@@ -129,7 +130,7 @@ extension ShellModel {
     /// Asks before a view is deleted for every app.
     func requestDeleteView() {
         guard let id = viewID else { return }
-        let name = savedViews.first { $0.id == id }?.title ?? ""
+        let name = marfa.catalog.savedViews.first { $0.id == id }?.title ?? ""
         ask(Confirmation(kind: .deleteView, ids: [id], name: name))
     }
 
@@ -167,7 +168,7 @@ extension ShellModel {
     func deleteView(_ id: String) async {
         do {
             try await backend.deleteView(id)
-            if let views = try? await backend.views() { savedViews = views }
+            await marfa.catalog.read(.views)
             if viewID == id { go(to: .home) }
             showNotice(Words.viewDeleted)
         } catch {

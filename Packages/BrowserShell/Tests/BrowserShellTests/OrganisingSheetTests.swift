@@ -38,7 +38,7 @@ struct OrganisingSheetTests {
         #expect(!saved.key.isEmpty)
         #expect(saved.query.filters.tags == ["lisbon"])
         #expect(rig.model.place == .view("view-1"))
-        #expect(rig.model.savedViews.map(\.title) == ["Trip tasks"])
+        #expect(rig.marfa.catalog.savedViews.map(\.title) == ["Trip tasks"])
         #expect(rig.model.nameSheet == nil)
         #expect(rig.model.services.unsavedText.count == 0)
     }
@@ -52,7 +52,7 @@ struct OrganisingSheetTests {
         #expect(sheet.message == "Marfa can’t be reached.")
         #expect(rig.model.services.unsavedText.count == 1)
         #expect(rig.model.place == .allItems)
-        #expect(rig.model.savedViews.isEmpty)
+        #expect(rig.marfa.catalog.savedViews.isEmpty)
     }
 
     @Test func aRetryOfTheSameNameSendsTheSameKeySoALostAnswerMakesNoSecondView() async {
@@ -234,26 +234,27 @@ struct OrganisingSheetTests {
 
     @Test func deletingAViewAsksFirstAndSaysItsItemsStay() async throws {
         let rig = rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.perform(.deleteView)
         let asked = try #require(rig.model.confirmation)
         #expect(asked.kind == .deleteView)
         #expect(Words.confirmTitle(asked) == "Delete the view “Trip tasks”?")
         #expect(
-            Words.confirmMessage(asked, names: rig.model.typeNames) == "It’s deleted for every app. Its items stay.")
+            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
+                == "It’s deleted for every app. Its items stay.")
         #expect(Words.confirmButton(asked.kind) == "Delete View")
         #expect(rig.backend.deletedViews.isEmpty)
 
         await rig.model.confirm(asked)
         #expect(rig.backend.deletedViews == ["v1"])
         #expect(rig.model.place == .home)
-        #expect(rig.model.savedViews.isEmpty)
+        #expect(rig.marfa.catalog.savedViews.isEmpty)
         #expect(rig.model.notice?.text == Words.viewDeleted)
     }
 
     @Test func aViewThatCannotBeDeletedSaysWhyAndStaysOpen() async throws {
         let rig = rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.perform(.deleteView)
         rig.backend.organiseRefusal = "No access."
         await rig.model.confirm(try #require(rig.model.confirmation))
@@ -282,14 +283,14 @@ struct OrganisingSheetTests {
             .init(id: "c3", type: "core.collection"), .init(id: "c2", type: "core.collection"),
             .init(id: "k1", type: "core.comment"),
         ]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         await rig.model.prepareDeleteCollection("c1")
         let asked = try #require(rig.model.confirmation)
         #expect(asked.kind == .deleteCollection)
         #expect(rig.backend.previewed == [["c1"]])
         #expect(Words.confirmButton(asked.kind) == "Delete Collection")
         #expect(
-            Words.confirmMessage(asked, names: rig.model.typeNames)
+            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "2 Collections and 1 Comment also go to the Bin. Everything else in it stays. "
                 + "Restore brings back all of it.")
         #expect(rig.backend.deleted.isEmpty)
@@ -307,7 +308,7 @@ struct OrganisingSheetTests {
         await rig.model.prepareDeleteCollection("c1")
         let asked = try #require(rig.model.confirmation)
         #expect(
-            Words.confirmMessage(asked, names: rig.model.typeNames)
+            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "Nothing else goes to the Bin with it. Its items stay. Restore brings back all of it.")
     }
 
@@ -331,7 +332,7 @@ struct OrganisingSheetTests {
         let asked = try #require(rig.model.confirmation)
         #expect(asked.preview == nil)
         #expect(
-            Words.confirmMessage(asked, names: rig.model.typeNames)
+            Words.confirmMessage(asked, names: rig.marfa.catalog.typeNames)
                 == "Your Marfa can’t be reached, so what goes to the Bin with this collection can’t be shown. "
                 + "Restore brings back all of it.")
         await rig.model.confirm(asked)
@@ -436,7 +437,7 @@ struct OrganisingSheetTests {
         let rig = rig()
         rig.backend.typeList = [plant, note]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig)
         #expect(model.selected == "core.note")
         #expect(!model.canSubmit)
@@ -459,7 +460,7 @@ struct OrganisingSheetTests {
     @Test func aTypeWithNoRequiredFieldCanBeChosenAtOnce() async throws {
         let rig = rig()
         rig.backend.typeList = [plant, note]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig, current: "app.plant")
         model.selected = "core.note"
         try await settled(model)
@@ -474,7 +475,7 @@ struct OrganisingSheetTests {
         let rig = rig()
         let page = TypeEntry(id: "app.page", label: "Page", plural: "Pages", creatable: false)
         rig.backend.typeList = [plant, note, page]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig, current: "app.page")
         #expect(model.selected == "app.page")
         #expect(model.choices.map(\.id) == ["app.page", "app.plant", "core.note"])
@@ -485,7 +486,7 @@ struct OrganisingSheetTests {
         let rig = rig()
         rig.backend.typeList = [plant, note]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig)
         model.selected = "app.plant"
         try await settled(model)
@@ -511,7 +512,7 @@ struct OrganisingSheetTests {
         let rig = rig()
         rig.backend.typeList = [plant]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig)
         model.selected = "app.plant"
         try await settled(model)
@@ -528,7 +529,7 @@ struct OrganisingSheetTests {
         let rig = rig()
         rig.backend.typeList = [plant]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "planted", label: "Planted", isText: false)]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig)
         model.selected = "app.plant"
         try await settled(model)
@@ -542,7 +543,7 @@ struct OrganisingSheetTests {
         rig.backend.fieldsByType["app.plant"] = [
             RequiredField(name: "species", label: "Species"), RequiredField(name: "genus", label: "Genus"),
         ]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         let model = try await changeType(rig)
         model.selected = "app.plant"
         try await settled(model)

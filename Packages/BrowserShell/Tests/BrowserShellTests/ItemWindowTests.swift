@@ -348,7 +348,7 @@ struct ItemWindowTests {
 
     /// A browser window of the same Marfa, which shares the window's navigation hub.
     private func browser(of rig: Rig) -> ShellModel {
-        ShellModel(services: rig.model.services, backend: rig.backend, defaults: rig.defaults)
+        ShellModel(marfa: rig.marfa)
     }
 
     @Test func theBinNoticeOfAClosedWindowShowsInABrowserWindowWithItsUndo() async throws {

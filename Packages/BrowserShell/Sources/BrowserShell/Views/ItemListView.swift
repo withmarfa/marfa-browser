@@ -298,7 +298,7 @@ struct ItemRowView: View {
 
     var body: some View {
         let selected = model.selection.contains(row.id)
-        let names = model.typeNames
+        let names = model.marfa.catalog.typeNames
         ListRow(highlight: highlight(selected: selected)) {
             ItemTypeIcon(type: row.type, names: names)
         } name: {
@@ -347,7 +347,7 @@ private struct CollectionName: View {
     var body: some View {
         HStack(spacing: RowSize.list.spacing) {
             HStack(spacing: Spacing.step8) {
-                RowName(Text(verbatim: RowText.name(row)), isFavourite: row.tags.contains(ShellModel.favouriteTag))
+                RowName(Text(verbatim: RowText.name(row)), isFavourite: row.tags.contains(ItemDetail.favouriteTag))
                 if row.state != .active {
                     TierLabel(Text(verbatim: Words.stateName(row.state)), style: .outline)
                 }
@@ -379,7 +379,7 @@ private struct RowDrag: ViewModifier {
     let row: ItemRow
 
     func body(content: Content) -> some View {
-        if model.typeNames.isFile(row.type) {
+        if model.marfa.catalog.typeNames.isFile(row.type) {
             content.draggable(ItemFileTransfer(itemID: row.id, backend: model.backend))
         } else {
             content
@@ -402,7 +402,7 @@ struct RowMenu: View {
             CommandItem(.open) { act(.openItem) }
             CommandItem(.openBesideTheList) { model.open(row.id, as: .besideList) }
             CommandItem(.openInNewWindow) { act(.openInNewWindow) }
-            if model.typeNames.isFile(row.type) {
+            if model.marfa.catalog.typeNames.isFile(row.type) {
                 Button {
                     act(.quickLook)
                 } label: {
@@ -411,10 +411,8 @@ struct RowMenu: View {
             }
             Divider()
             CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
-                let change: ItemAction =
-                    isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag)
-                let ids = targets
-                Task { await model.apply(change, to: ids) }
+                let (isOn, ids) = (!isFavourite, targets)
+                Task { await model.setFavourite(isOn, of: ids) }
             }
             if row.tier == .feed {
                 CommandItem(.moveToLibrary) { act(.keepInLibrary) }
@@ -438,7 +436,7 @@ struct RowMenu: View {
         }
     }
 
-    private var isFavourite: Bool { model.isFavourite(row.id) }
+    private var isFavourite: Bool { model.marfa.isFavourite(row.id) }
 
     /// The items the menu acts on: the selection when the row is part of it, else the row alone.
     private var targets: [String] {

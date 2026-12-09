@@ -8,21 +8,21 @@ extension ShellModel {
 
     /// The type a new item is made as: the type of the place shown, or a note, or the first the person may make.
     var newItemType: String {
-        if case .type(let id) = place, types.first(where: { $0.id == id })?.creatable != false { return id }
+        if case .type(let id) = place, marfa.catalog.types.first(where: { $0.id == id })?.creatable != false {
+            return id
+        }
         if let type = narrowing.types.first, narrowing.types.count == 1,
-            types.first(where: { $0.id == type })?.creatable == true
+            marfa.catalog.types.first(where: { $0.id == type })?.creatable == true
         {
             return type
         }
+        let types = marfa.catalog.types
         return types.first { $0.id == MarfaTypes.note && $0.creatable }?.id ?? types.first { $0.creatable }?.id
             ?? MarfaTypes.note
     }
 
-    /// The types made most recently in this Marfa.
-    var recentTypes: RecentTypes { RecentTypes(defaults: defaults, instanceID: instanceID) }
-
     /// What the New menu offers now.
-    var newMenu: NewMenu { NewMenu(types: types, shown: newItemType, recent: recentTypes.types) }
+    var newMenu: NewMenu { NewMenu(types: marfa.catalog.types, shown: newItemType, recent: marfa.recentTypes.types) }
 
     /// Shows Quick Add (⇧⌘N) for a new item of `type`, or of the type shown.
     ///
@@ -34,8 +34,9 @@ extension ShellModel {
         quickAddFadesOut = true
         let backend = backend
         quickAdd = QuickAddModel(
-            type: type ?? newItemType, tier: place == .feed ? .feed : .library, types: types, tags: tags,
-            recent: recentTypes, offers: quickAddOffers, maker: backend, search: backend,
+            type: type ?? newItemType, tier: place == .feed ? .feed : .library, types: marfa.catalog.types,
+            tags: marfa.catalog.tags, recent: marfa.recentTypes, offers: quickAddOffers, maker: backend,
+            search: backend,
             unsaved: services.unsavedText,
             onAdded: { [weak self] made, draft, open in self?.added(made, from: draft, open: open) },
             onClose: { [weak self] in self?.closeQuickAdd(fading: true) },
