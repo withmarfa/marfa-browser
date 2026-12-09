@@ -9,6 +9,7 @@ struct GalleryView<Header: View>: View {
     let listing: any ItemListing
     @ViewBuilder let header: Header
     @FocusState private var focused: Bool
+    @State private var keyScroll: Task<Void, Never>?
     @Environment(\.appearsActive) private var appearsActive
 
     private var columns: [GridItem] {
@@ -41,7 +42,14 @@ struct GalleryView<Header: View>: View {
             .simultaneousGesture(TapGesture().onEnded { focused = true })
             .onKeyPress(phases: [.down, .repeat]) { press in
                 guard let moved = ListKeys.handle(press, model: model, grid: .gallery) else { return .ignored }
-                if let moved { proxy.scrollTo(moved / PartSize.galleryColumns) }
+                if let moved {
+                    keyScroll?.cancel()
+                    keyScroll = Task {
+                        await RowScroll.scroll(to: moved / PartSize.galleryColumns, proxy: proxy) {
+                            model.viewport.visible.contains(moved)
+                        }
+                    }
+                }
                 return .handled
             }
             .onCommand(#selector(NSResponder.selectAll(_:))) { model.selectAll() }

@@ -19,8 +19,8 @@ struct ListKeyActionTests {
     @Test func aListMovesByARowAndAGalleryByALineOrATile() {
         #expect(action(.downArrow) == .move(.by(1), extending: false))
         #expect(action(.upArrow, .shift) == .move(.by(-1), extending: true))
-        #expect(action(.downArrow, grid: .gallery) == .move(.by(PartSize.galleryColumns), extending: false))
-        #expect(action(.upArrow, grid: .gallery) == .move(.by(-PartSize.galleryColumns), extending: false))
+        #expect(action(.downArrow, grid: .gallery) == .move(.rows(1), extending: false))
+        #expect(action(.upArrow, grid: .gallery) == .move(.rows(-1), extending: false))
         #expect(action(.rightArrow, grid: .gallery) == .move(.by(1), extending: false))
         #expect(action(.leftArrow, .shift, grid: .gallery) == .move(.by(-1), extending: true))
     }
@@ -102,6 +102,52 @@ struct ListMoveTests {
         #expect(target(.page(1), from: nil) == 0)
         #expect(target(.page(-1), from: nil) == 22)
         #expect(target(.last, from: nil) == 22)
+    }
+}
+
+struct GalleryRowsTests {
+    /// Five cards to a line, over days of 3, 2, 7, 1 and 6 cards: the stretches of one day in each line as the gallery
+    /// draws them.
+    private static let groups = [3, 2, 7, 1, 6]
+    private static let columns = 5
+    private static let count = groups.reduce(0, +)
+
+    private static func runs(_ line: Int) -> [Range<Int>] {
+        let start = line * columns
+        let end = min(start + columns, count)
+        var bounds = [0]
+        for size in groups { bounds.append(bounds.last! + size) }
+        var runs: [Range<Int>] = []
+        var from = start
+        for edge in bounds where edge > start && edge < end {
+            runs.append(from..<edge)
+            from = edge
+        }
+        return start < end ? runs + [from..<end] : []
+    }
+
+    private func down(_ index: Int, by rows: Int = 1) -> Int {
+        GalleryRows.target(from: index, rows: rows, columns: Self.columns, count: Self.count, runs: Self.runs)
+    }
+
+    @Test func downGoesToTheSameColumnOfTheRowBelowAcrossDays() {
+        #expect(down(3) == 5, "From the first card of a day to the first of the next row.")
+        #expect(down(7) == 11, "The third card of a row goes to the nearest card of a shorter row below.")
+        #expect(down(11) == 12, "A one-card row below takes its only card.")
+        #expect(down(12) == 13, "From a single card, the next row's first card: no row is skipped.")
+        #expect(down(1) == 4, "From a day of three cards to the second card of the day under it.")
+    }
+
+    @Test func upIsTheWayBackFromDown() {
+        #expect(down(13, by: -1) == 12)
+        #expect(down(12, by: -1) == 10)
+        #expect(down(5, by: -1) == 3)
+        #expect(down(3, by: -1) == 0)
+    }
+
+    @Test func theEndsStayWhereTheyAre() {
+        #expect(down(0, by: -1) == 0)
+        #expect(down(Self.count - 1) == Self.count - 1)
     }
 }
 

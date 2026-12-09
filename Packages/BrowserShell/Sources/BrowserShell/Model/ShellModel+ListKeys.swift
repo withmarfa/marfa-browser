@@ -21,8 +21,13 @@ extension ShellModel {
         guard let listing, listing.count > 0 else { return nil }
         let count = listing.count
         let current = selection.cursorIndex(count: count, idAt: listing.id(at:))
-        let target = move.target(
+        var target = move.target(
             from: current, count: count, grid: grid, page: viewport.pageItems(columns: grid.columns))
+        if case .rows(let rows) = move, let current {
+            target = GalleryRows.target(from: current, rows: rows, columns: grid.columns, count: count) { line in
+                galleryRuns(line: line, columns: grid.columns, in: listing).map(\.indices)
+            }
+        }
         return selection.move(to: target, extending: extending, count: count, idAt: listing.id(at:))
     }
 

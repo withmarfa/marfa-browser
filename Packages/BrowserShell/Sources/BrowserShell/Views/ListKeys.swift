@@ -17,6 +17,8 @@ enum ListMove: Equatable {
     case by(Int)
     case first
     case last
+    /// By this many rows as the gallery draws them, which a day's heading breaks: down when positive.
+    case rows(Int)
     /// By this many pages.
     case page(Int)
 
@@ -35,6 +37,7 @@ enum ListMove: Equatable {
             case .first: return 0
             case .last: return last
             case .by(let delta): return delta >= 0 ? 0 : last
+            case .rows(let rows): return rows >= 0 ? 0 : last
             case .page(let pages): return pages >= 0 ? 0 : last
             }
         }
@@ -42,6 +45,8 @@ enum ListMove: Equatable {
         case .first: return 0
         case .last: return last
         case .page(let pages): return min(max(current + pages * page, 0), last)
+        // The rows are the ones the gallery draws, which only the model knows.
+        case .rows: return current
         case .by(let delta):
             let reached = current + delta
             if (0...last).contains(reached) { return reached }
@@ -87,8 +92,8 @@ enum ListKeys {
         let columns = grid.columns
         let once: ListKeyAction
         switch key {
-        case .upArrow: return .move(.by(-columns), extending: shift)
-        case .downArrow: return .move(.by(columns), extending: shift)
+        case .upArrow: return .move(columns > 1 ? .rows(-1) : .by(-1), extending: shift)
+        case .downArrow: return .move(columns > 1 ? .rows(1) : .by(1), extending: shift)
         case .leftArrow where columns > 1 && claimed: return .move(.by(-1), extending: shift)
         case .rightArrow where columns > 1 && claimed: return .move(.by(1), extending: shift)
         case .home where claimed: return .move(.first, extending: shift)
