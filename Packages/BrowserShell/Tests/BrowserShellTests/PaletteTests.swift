@@ -524,6 +524,17 @@ struct PaletteSearchTests {
         #expect(told.reports.map(\.text) == ["  kiln booking "])
     }
 
+    @Test func aMakeThatNeverAnswersReportsTheWordsOnceThePatiencePasses() async throws {
+        let rig = Rig(unsavedText: UnsavedText(timeout: .milliseconds(50)))
+        let told = ToldReports(rig.model.services.unsavedText)
+        let gate = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextMake = gate.stream
+        await startMake(rig)
+        try await reach { !told.reports.isEmpty }
+        #expect(told.reports.map(\.text) == ["  kiln booking "])
+        gate.continuation.finish()
+    }
+
     @Test func aQuitWhileTheMakeRunsWaitsForItAndThenHoldsNothing() async throws {
         let rig = Rig()
         let unsaved = rig.model.services.unsavedText

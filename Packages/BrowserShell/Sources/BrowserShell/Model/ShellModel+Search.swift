@@ -364,13 +364,15 @@ extension ShellModel {
             case .failure(let error): .failed(reason: Words.makingProblem(error))
             }
         }
+        // A make that has not answered within the list's patience is reported as any slow save is, and a late answer
+        // takes the report back.
         Task {
-            switch await making.value {
-            case .success(let made):
+            switch await unsaved.withinPatience(making) {
+            case .success(let made)?:
                 unsaved.unregister(field)
                 recentTypes.made(made.type)
                 open(made.item.id, as: newItemOpening)
-            case .failure:
+            case .failure?, nil:
                 unsaved.letGo(field, text: { typed })
             }
         }
