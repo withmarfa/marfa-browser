@@ -26,7 +26,7 @@ struct EditorPane: View {
             }
         }
         .task(id: itemID) {
-            await slot.show {
+            await slot.open {
                 guard let folder = ItemEditor.pageFolder else { return nil }
                 return EditorModel(
                     folder: folder, document: documents.document(for: itemID), unsavedText: unsavedText, links: links,

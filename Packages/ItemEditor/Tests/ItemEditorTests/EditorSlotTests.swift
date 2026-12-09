@@ -2,54 +2,25 @@ import Testing
 
 @testable import ItemEditor
 
-/// Moving from item to item quickly leaves exactly one editor, and every other editor made is stopped.
+/// The slot makes and starts a pane's editor, and a pane that goes closes it.
 @MainActor
 struct EditorSlotTests {
-    /// How the callers of a held stop wait, and so the order they go on in once it ends.
-    enum Waiting: CaseIterable, Sendable {
-        /// On one stopping task, as `EditorModel.stop()` does, in the order the runtime chooses.
-        case onOneTask
-        case firstInFirstOut
-        case lastInFirstOut
-    }
-
     @MainActor
     final class FakeEditor: ItemEditing {
         let name: String
-        let waiting: Waiting
-        private(set) var stops = 0
         private(set) var closes = 0
         private(set) var started = false
         private(set) var stopped = false
         var holdsStop = false
-        private var stopping: Task<Void, Never>?
         private var gate: CheckedContinuation<Void, Never>?
-        private var callers: [CheckedContinuation<Void, Never>] = []
 
-        init(_ name: String, waiting: Waiting = .onOneTask) {
-            self.name = name
-            self.waiting = waiting
-        }
+        init(_ name: String) { self.name = name }
 
-        func start() async {
-            started = true
-        }
+        func start() async { started = true }
 
         func stop() async {
-            stops += 1
-            switch waiting {
-            case .onOneTask:
-                if stopping == nil {
-                    stopping = Task {
-                        if holdsStop { await withCheckedContinuation { gate = $0 } }
-                        stopped = true
-                    }
-                }
-                await stopping?.value
-            case .firstInFirstOut, .lastInFirstOut:
-                if holdsStop { await withCheckedContinuation { callers.append($0) } }
-                stopped = true
-            }
+            if holdsStop { await withCheckedContinuation { gate = $0 } }
+            stopped = true
         }
 
         func close() async {
@@ -61,78 +32,80 @@ struct EditorSlotTests {
             holdsStop = false
             gate?.resume()
             gate = nil
-            let order = waiting == .lastInFirstOut ? callers.reversed() : callers
-            for caller in order { caller.resume() }
-            callers = []
         }
     }
 
-    @Test(arguments: Waiting.allCases)
-    func movingOnTwiceWhileTheFirstEditorSavesLeavesOnlyTheLastEditor(_ waiting: Waiting) async throws {
+    @Test func openingMakesAndStartsTheEditor() async throws {
         let slot = EditorSlot<FakeEditor>()
-        let first = FakeEditor("A", waiting: waiting)
-        await slot.show { first }
-        first.holdsStop = true
-        var made: [FakeEditor] = []
+        let editor = FakeEditor("A")
 
-        let toB = Task {
-            await slot.show {
-                let editor = FakeEditor("B")
-                made.append(editor)
-                return editor
-            }
-        }
-        #expect(await eventually { first.stops == 1 })
-        toB.cancel()
-        let toC = Task {
-            await slot.show {
-                let editor = FakeEditor("C")
-                made.append(editor)
-                return editor
-            }
-        }
-        #expect(await eventually { first.stops == 2 })
-        first.release()
-        await toB.value
-        await toC.value
+        await slot.open { editor }
 
-        #expect(made.map(\.name) == ["C"], "The cancelled move makes no editor.")
-        #expect(slot.editor?.name == "C", "The cancelled move stops nothing the newer move made.")
-        #expect(slot.editor?.started == true)
-        #expect(slot.editor?.stopped == false)
-        #expect(first.stopped)
-        for editor in made where editor !== slot.editor {
-            #expect(editor.stopped, "An editor made and passed over is stopped.")
-        }
+        #expect(slot.editor === editor)
+        #expect(editor.started)
+        #expect(!editor.stopped)
     }
 
-    @Test func anEditorMadeBeforeAMoveWasCancelledIsStoppedByTheNextMove() async throws {
+    @Test func openingMakesNoEditorWhenNoneCanBeMade() async throws {
         let slot = EditorSlot<FakeEditor>()
+
+        await slot.open { nil }
+
+        #expect(slot.editor == nil)
+    }
+
+    @Test func openingMakesNoEditorForATaskCancelledFirst() async throws {
+        let slot = EditorSlot<FakeEditor>()
+        var made = 0
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await slot.open {
+                made += 1
+                return FakeEditor("A")
+            }
+        }
+        await task.value
+
+        #expect(made == 0)
+        #expect(slot.editor == nil)
+    }
+
+    @Test func aPaneThatGoesWhileTheNextOpensStopsOnlyItsOwnEditor() async throws {
         let first = FakeEditor("A")
-        await slot.show { first }
+        let firstSlot = EditorSlot<FakeEditor>()
+        await firstSlot.open { first }
+        first.holdsStop = true
+        let secondSlot = EditorSlot<FakeEditor>()
         let second = FakeEditor("B")
-        let toB = Task { await slot.show { second } }
-        await toB.value
-        toB.cancel()
 
-        let third = FakeEditor("C")
-        await slot.show { third }
+        firstSlot.clear()
+        await secondSlot.open { second }
 
-        #expect(first.stopped)
-        #expect(second.stopped)
-        #expect(slot.editor === third)
-        #expect(first.closes == 1, "Leaving an item closes its editor, which tells the person at once.")
+        #expect(await eventually { first.closes == 1 })
+        #expect(second.started)
+        #expect(!second.stopped)
+        #expect(!first.stopped, "The first editor is still saving while the second one is open.")
+        first.release()
+        #expect(await eventually { first.stopped })
+        #expect(secondSlot.editor === second)
+        #expect(!second.stopped)
     }
 
     @Test func clearingClosesTheEditorShown() async throws {
         let slot = EditorSlot<FakeEditor>()
         let first = FakeEditor("A")
-        await slot.show { first }
+        await slot.open { first }
 
         slot.clear()
 
         #expect(slot.editor == nil)
         #expect(await eventually { first.stopped })
         #expect(first.closes == 1, "A pane that goes closes its editor, which tells the person at once.")
+    }
+
+    @Test func clearingWithNoEditorDoesNothing() async throws {
+        let slot = EditorSlot<FakeEditor>()
+        slot.clear()
+        #expect(slot.editor == nil)
     }
 }

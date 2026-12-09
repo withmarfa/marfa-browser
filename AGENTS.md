@@ -121,17 +121,18 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   flush counts as having told the person, so a session that stops afterwards does not report the same text again, but
   it is not an acknowledgement.
 - Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent, then reports at once
-  what it could not save, as a window close does (`EditorSlot.show` closes the editor). Flushing one field never
-  cancels the other's pending save. A page that cannot hand its text over is asked once, and the body the session
-  already holds is still saved. A page that has not taken in the text yet, such as one still loading for the first
-  time, has shown nothing to type in, so it is not asked, and a close then waits for no page. The page has taken in
+  what it could not save, as a window close does (the pane going calls `EditorSlot.clear()`, which closes the
+  editor). Flushing one field never cancels the other's pending save. A page that cannot hand its text over is asked
+  once, and the body the session already holds is still saved. A page that has not taken in the text yet, such as one
+  still loading for the first time, has shown nothing to type in, so it is not asked, and a close then waits for no
+  page. The page has taken in
   the text once its `load` call answers, or fails in the page; a page that loads again after its process ended is
   still asked. Text that could not be saved goes to a file, and a field whose text the person has neither acknowledged
   nor been told of stays registered with `UnsavedText` after its editor goes, until a flush whose report the person
   sees names it. So does text that leaving puts in a file, such as text held for a copy or a late
   report the Marfa refuses, since the notice that names the file closes with the editor. A stopped session sends
-  nothing: it no longer hears of newer versions, so a save from it could write over text saved since. A move to another
-  item that is cancelled while the editor leaves makes no editor, and closes none that a newer move made.
+  nothing: it no longer hears of newer versions, so a save from it could write over text saved since. A pane that goes
+  before its editor is made makes none.
 - Every window close goes ahead, and never waits for a save: SwiftUI cannot make a close wait for async work. When the
   editor's pane goes, such as when its window closes, the editor saves as it does when leaving an item
   (`EditorModel.close()`), and the save finishes after the window has gone. Text that cannot be saved goes to a file,
