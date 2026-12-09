@@ -88,9 +88,10 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   the Marfa's own merge, never over the other window's text.
 - A link is read by the core where it stands (`AuthoredLink.context`), because `\|` in a table cell is the table's bar.
   Reading where the links stand runs off the main actor, because a long body takes long enough to stall the window.
-- Each report from the page carries the number of the showing it was typed into, and the session remembers the version
-  each recent showing was based on. Text the page reports from a showing it has since replaced is saved on that
-  showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the newer text.
+- Each report from the page, and the text it hands over when asked, carries the number of the showing it was typed
+  into, and the session remembers the version each recent showing was based on. Text from a showing the page has since
+  replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over the
+  newer text.
 - `SaveOutcome.saved(version:)` is the version the write itself made. The editor raises the version it bases its next
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
@@ -542,7 +543,8 @@ a reviewer: leave that out here. The environment holds these secrets:
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. The keychain access group and the profile
 that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
 identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
-Developer ID profile). The workflow fetches that profile with the notary key. Never print a secret's value.
+Developer ID profile). The workflow fetches that profile with the notary key. `build` signs the disk image with the
+Sparkle key, and `publish` signs the appcast with it. Never print a secret's value.
 
 ## Code Review Rules
 

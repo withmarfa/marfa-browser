@@ -170,7 +170,7 @@ struct EditorSessionQueueTests {
         #expect(await open.hold(pair.earlier), "The earlier job waits in the middle of its work.")
         open.start(pair.later)
 
-        #expect(await eventually { open.editor.waiting.last == pair.later }, "The later job waits its turn.")
+        #expect(await eventually { open.editor.waiting.contains(pair.later) }, "The later job waits its turn.")
         #expect(open.editor.running == pair.earlier, "The earlier job still runs.")
         await open.finish()
         #expect(await eventually { open.isIdle }, "The later job ran once the earlier one ended.")

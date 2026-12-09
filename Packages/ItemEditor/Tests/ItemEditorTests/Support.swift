@@ -402,7 +402,7 @@ final class Feed<Element: Sendable>: Sendable {
 @MainActor
 final class FakePage: EditorPageDriving {
     var shown: [String] = []
-    var held = PageHandOver.nothing
+    var held = PageHandOver<HandedOverText>.nothing
     private var holding: (handOver: Gate, handedOver: Gate)?
     /// The number of the latest showing, which the page's reports carry.
     private(set) var generation = 0
@@ -416,7 +416,7 @@ final class FakePage: EditorPageDriving {
     /// How many times the session asked for the page's text.
     private(set) var handOvers = 0
 
-    func handOver() async -> PageHandOver {
+    func handOver() async -> PageHandOver<HandedOverText> {
         handOvers += 1
         if let holding {
             await holding.handOver.wait()
@@ -546,7 +546,7 @@ final class TitlePage: EditorPageDriving {
     /// Whether an input method is composing in the field.
     var isComposing = false
     /// What the page answers when asked for its title, in place of its own answer.
-    var titleHandOver: PageHandOver?
+    var titleHandOver: PageHandOver<String>?
     /// What happens in the session while the page answers an offer.
     var whileOffered: (@MainActor () async -> Void)?
     /// What happens once the field has taken an offered title, before the session hears that it did.
@@ -559,7 +559,7 @@ final class TitlePage: EditorPageDriving {
     private(set) var titleHandOvers = 0
 
     func show(_ markdown: String) -> Int { 1 }
-    func handOver() async -> PageHandOver { .nothing }
+    func handOver() async -> PageHandOver<HandedOverText> { .nothing }
 
     func setTitle(_ title: String) {
         set.append(title)
@@ -605,7 +605,7 @@ final class TitlePage: EditorPageDriving {
         return .shown
     }
 
-    func handOverTitle() async -> PageHandOver {
+    func handOverTitle() async -> PageHandOver<String> {
         titleHandOvers += 1
         await Task.yield()
         if let titleHandOver { return titleHandOver }
@@ -618,7 +618,7 @@ final class TitlePage: EditorPageDriving {
 extension EditorPageController {
     /// Waits until the page has loaded and holds its text, then gives what it holds that it has not reported, or `nil`
     /// when it did not load within `timeout`.
-    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver? {
+    func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver<HandedOverText>? {
         guard await eventually(timeout: timeout, { self.showsText }) else { return nil }
         return await handOver()
     }

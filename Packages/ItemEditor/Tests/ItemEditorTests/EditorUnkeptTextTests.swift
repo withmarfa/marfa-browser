@@ -483,7 +483,7 @@ struct EditorUnkeptTextTests {
 final class SilentPage: EditorPageDriving {
     func show(_ markdown: String) -> Int { 1 }
 
-    func handOver() async -> PageHandOver {
+    func handOver() async -> PageHandOver<HandedOverText> {
         try? await Task.sleep(for: .seconds(3600))
         return .nothing
     }
