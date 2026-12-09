@@ -27,7 +27,6 @@ final class PaletteModel {
     private(set) var chosenID: String?
     /// Whether the last change to ``isShown`` fades: opening and Esc fade, Open and Run close at once.
     private(set) var changeFades = true
-    private var problem: (message: String, words: String)?
 
     private(set) var actionsShown = false
     private(set) var actionsText = ""
@@ -54,12 +53,6 @@ final class PaletteModel {
 
     /// The words typed, without the spaces round them.
     var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    /// The problem with making an item from the words now typed, or `nil` once they are other words.
-    var shownProblem: String? {
-        guard let problem, problem.words == words else { return nil }
-        return problem.message
-    }
 
     /// Whether the search for the words now typed answered, found nothing and did not fail.
     var foundNothing: Bool {
@@ -97,16 +90,6 @@ final class PaletteModel {
         isShown = true
     }
 
-    /// Shows the palette on items with `text` typed and `problem` over the list, so words that made nothing are not lost.
-    ///
-    /// The problem stays while the words typed are those, and goes when they change.
-    func reopen(typing text: String, problem: String) {
-        if isShown { hide(fading: false) }
-        show(.items)
-        type(text)
-        self.problem = (problem, words)
-    }
-
     /// Closes the palette and forgets what was typed.
     ///
     /// - Parameter fading: Whether it fades out, as on Esc, or goes at once, as on Open and Run.
@@ -133,7 +116,6 @@ final class PaletteModel {
         foundWords = nil
         isSearching = false
         searchFailed = false
-        problem = nil
         chosenID = nil
         lastPointer = nil
         actionsShown = false

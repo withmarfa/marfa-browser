@@ -239,7 +239,7 @@ extension ShellModel {
     /// words in the items mode, makes an item named with them.
     func runChosenPaletteEntry() {
         if palette.mode == .items, palette.foundNothing {
-            makeItem(titled: palette.words)
+            makeItem(titled: palette.words, typed: palette.text)
         } else if let entry = chosenPaletteEntry {
             run(entry)
         }
@@ -344,21 +344,34 @@ extension ShellModel {
 
     /// Makes an item named `title`, offline too, and opens it: the palette's Return with nothing found.
     ///
-    /// When it cannot be made, the palette opens again with `title` typed and says why.
+    /// The palette is free from Return on. Until the item exists, `typed` (the words as typed, spaces and all) is a
+    /// field registered with ``UnsavedText``, so a quit or a sign-out waits for the make or lists the words. When the
+    /// make fails the words are reported with the reason, as any text that could not be kept is.
     ///
     /// It goes through the one create path, with an ID made on this Mac. On a type's page it makes that type when a
     /// title is all the type needs, and otherwise a note.
-    func makeItem(titled title: String) {
+    func makeItem(titled title: String, typed: String) {
         palette.hide(fading: false)
-        Task {
+        let making = Task { () -> Result<(item: MadeItem, type: String), any Error> in
             let type = await paletteMakeType()
             let draft = NewItemDraft(type: type, title: title, tier: place == .feed ? .feed : .library)
-            do {
-                let made = try await backend.make(draft)
-                recentTypes.made(type)
-                open(made.id, as: newItemOpening)
-            } catch {
-                palette.reopen(typing: title, problem: Words.itemNotMade(Words.makingProblem(error)))
+            do { return .success((try await backend.make(draft), type)) } catch { return .failure(error) }
+        }
+        let unsaved = services.unsavedText
+        let field = unsaved.register(Words.newItem) {
+            switch await making.value {
+            case .success: .kept
+            case .failure(let error): .failed(reason: Words.makingProblem(error))
+            }
+        }
+        Task {
+            switch await making.value {
+            case .success(let made):
+                unsaved.unregister(field)
+                recentTypes.made(made.type)
+                open(made.item.id, as: newItemOpening)
+            case .failure:
+                unsaved.letGo(field, text: { typed })
             }
         }
     }

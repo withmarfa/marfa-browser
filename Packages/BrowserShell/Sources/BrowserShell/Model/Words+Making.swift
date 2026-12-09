@@ -79,11 +79,6 @@ extension Words {
         return error.localizedDescription
     }
 
-    /// What the palette says when the item named with the words typed could not be made.
-    static func itemNotMade(_ reason: String) -> String {
-        String(localized: "Couldn’t make the item: \(reason)", bundle: .module)
-    }
-
     // MARK: The New menu
     static var newMenuRecent: String { String(localized: "Recent", bundle: .module) }
     static var newMenuAllTypes: String { String(localized: "All Types", bundle: .module) }

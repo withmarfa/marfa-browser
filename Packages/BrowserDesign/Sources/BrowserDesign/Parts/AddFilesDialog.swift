@@ -154,7 +154,8 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
                 }
                 if let problem = face.problem {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.step6) {
-                        SymbolIcon(.warning, size: IconSize.glyph).foregroundStyle(DesignColor.destructive)
+                        Image(symbol: .warning).textStyle(.callout).foregroundStyle(DesignColor.destructive)
+                            .accessibilityHidden(true)
                         problem
                             .textStyle(.callout)
                             .foregroundStyle(DesignColor.textSecondary)
@@ -184,6 +185,7 @@ struct AddFilesDialogGallery: View {
         var name: String
         var size: String
         var held = false
+        var problem: String?
     }
 
     @State private var skip = true
@@ -199,6 +201,14 @@ struct AddFilesDialogGallery: View {
             dialog(
                 (1...9).map { File(name: "IMG_04\($0).heic", size: "\($0).1 MB") },
                 detail: Text(verbatim: "Copies can’t be checked now, so every file will be added."), isTargeted: true)
+            dialog(
+                [
+                    File(
+                        name: "ferry-times.pdf", size: "212 KB", problem: "The Marfa can’t be reached right now."),
+                    File(name: "Ferry timetables", size: "", problem: "Folders can’t be added."),
+                ],
+                detail: Text(verbatim: "Added 1 file. 2 files couldn’t be added. Choose Add to try again."),
+                isTargeted: false)
         }
         .padding(Spacing.step24)
         .background(DesignColor.desk)
@@ -210,7 +220,8 @@ struct AddFilesDialogGallery: View {
             face: { file in
                 .init(
                     name: file.name, size: Text(verbatim: file.size), icon: "lucide:file-image", family: .sky,
-                    isHeld: file.held, isSkipped: file.held && skip)
+                    isHeld: file.held, isSkipped: file.held && skip,
+                    problem: file.problem.map { Text(verbatim: $0) })
             }, heldWords: Text(verbatim: "Already in Marfa"),
             skip: (Text(verbatim: "Skip files already in your Marfa"), $skip), cancel: Text(Words.cancel),
             action: Text(Words.addFiles(count: files.filter { !($0.held && skip) }.count)), canAdd: true,

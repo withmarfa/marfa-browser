@@ -3356,17 +3356,6 @@
         }
       }
     },
-    "Couldn’t make the item: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t make the item: %@"
-          }
-        }
-      }
-    },
     "Folders can’t be added." : {
       "extractionState" : "manual",
       "localizations" : {

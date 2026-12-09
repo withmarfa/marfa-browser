@@ -455,28 +455,6 @@ public struct PaletteQuietLine: View {
     }
 }
 
-/// A problem over the palette's list, such as why an item could not be made from the words typed: a warning mark and
-/// the words, which wrap, so the list never hides them.
-public struct PaletteProblemLine: View {
-    private let text: Text
-
-    public init(_ text: Text) {
-        self.text = text
-    }
-
-    public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.step8) {
-            SymbolIcon(.warning, size: IconSize.glyph).foregroundStyle(DesignColor.destructive)
-            text
-                .textStyle(.body)
-                .foregroundStyle(DesignColor.text)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, Spacing.textEdge)
-        .frame(maxWidth: .infinity, alignment: .leading).scaledFrame(minHeight: RowHeight.list)
-    }
-}
-
 /// What the palette shows when nothing is found for the words typed: "No Results", and the button that makes a new
 /// item from the words, which Return presses.
 public struct PaletteNothingFound: View {
