@@ -793,6 +793,17 @@
         }
       }
     },
+    "No archived collections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No archived collections"
+          }
+        }
+      }
+    },
     "No collections yet" : {
       "extractionState" : "manual",
       "localizations" : {

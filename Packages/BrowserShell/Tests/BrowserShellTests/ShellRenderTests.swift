@@ -140,6 +140,15 @@ import enum Marfa.Tier
             "L02-No-Collections", at: .type(BarPlace.collectionType),
             world: RenderWorld.rows.filter { $0.type != BarPlace.collectionType }, folder: folder, name: name,
             colorScheme: colorScheme)
+        try await draw(
+            "L02-No-Archived-Collections", at: .type(BarPlace.collectionType),
+            world: RenderWorld.rows.filter { $0.type != BarPlace.collectionType }, folder: folder, name: name,
+            colorScheme: colorScheme
+        ) {
+            var narrowing = $0.page.narrowing
+            narrowing.archived = .only
+            $0.page.setNarrowing(narrowing)
+        }
     }
 
     /// A view, a collection, the Bin, and Views and Collections with none, in a narrow window.

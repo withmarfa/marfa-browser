@@ -476,6 +476,7 @@ enum Words {
             localized: "A view keeps a list’s filters and order. Filter any list, then choose Save as View.",
             bundle: .module)
     }
+    static var noArchivedCollections: String { String(localized: "No archived collections", bundle: .module) }
     static var noCollections: String { String(localized: "No collections yet", bundle: .module) }
     static var noCollectionsHint: String {
         String(localized: "A collection gathers the items you choose, of any type.", bundle: .module)

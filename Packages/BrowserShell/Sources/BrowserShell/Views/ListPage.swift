@@ -128,9 +128,13 @@ private struct ListContent: View {
         } else if listing.isLoading || listing.completeness == .partial {
             LoadingSpinner(onShow: { spinnerShown = true })
         } else if model.page.listsCollections, !model.page.narrowing.isNarrowed {
-            EmptyState(
-                Text(Words.noCollections), detail: Text(Words.noCollectionsHint),
-                actionTitle: Text(Words.newCollection), onAction: { model.perform(.newCollection) })
+            if model.page.narrowing.archived == .only {
+                EmptyState(Text(Words.noArchivedCollections))
+            } else {
+                EmptyState(
+                    Text(Words.noCollections), detail: Text(Words.noCollectionsHint),
+                    actionTitle: Text(Words.newCollection), onAction: { model.perform(.newCollection) })
+            }
         } else if model.marfa.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.page.narrowing.isNarrowed {
