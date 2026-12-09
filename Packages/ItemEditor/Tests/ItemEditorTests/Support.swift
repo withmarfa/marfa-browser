@@ -64,6 +64,7 @@ final class FakeDocument: ItemDocument, Sendable {
         var answerGate: Gate?
         var tellsSaves = true
         var readPause: Duration?
+        var readGate: Gate?
         var reads = 0
         var otherWriterAfterSave: String?
         var updates: [Feed<ItemText>] = []
@@ -140,6 +141,12 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.readPause = newValue } }
     }
 
+    /// A gate a read's answer waits on once it has taken the item, so the test acts while the read is out.
+    var readGate: Gate? {
+        get { state.withLock { $0.readGate } }
+        set { state.withLock { $0.readGate = newValue } }
+    }
+
     /// How many reads have started.
     var reads: Int { state.withLock { $0.reads } }
 
@@ -156,11 +163,12 @@ final class FakeDocument: ItemDocument, Sendable {
     var handledSettlements: Int { state.withLock { $0.settlements.map(\.handled).min() ?? 0 } }
 
     func read() async throws -> ItemText? {
-        let (item, pause) = state.withLock { state in
+        let (item, pause, gate) = state.withLock { state in
             state.reads += 1
-            return (state.deleted ? nil : state.current, state.readPause)
+            return (state.deleted ? nil : state.current, state.readPause, state.readGate)
         }
         if let pause { try? await Task.sleep(for: pause) }
+        await gate?.wait()
         return item
     }
 

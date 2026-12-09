@@ -109,6 +109,15 @@ func same(_ first: String?, _ second: String?) -> Bool {
 /// a sign-out, and the report after a close. The person acknowledges a piece only by answering something that named it
 /// and its file: Quit Anyway, or Dismiss on its notice. Close in the dialog names no file, so it acknowledges nothing.
 /// Text that changes after that needs a new answer, and text in no file is never acknowledged.
+///
+/// Every change to what the session knows of its saves runs as one job on one serial queue, in the order it came: a
+/// saving pass, a settlement, an update, a change in where the item stands, a title offered again, a flush, showing
+/// the item's text and stopping. A job that waits on the page or the document holds the queue until it ends, so no
+/// other job runs in the middle of it. Typing is not a job: the page's reports change the text the session holds at
+/// once, between any two steps of a job, and every job reads the text again after each wait. So does a flush's
+/// question to the page, which comes before its job. A job never waits for another job, which would wait for it in
+/// turn: it calls the other's work directly. No job waits for a settlement either: a save the Marfa has not answered
+/// ends as queued, and its settlement is a job of its own.
 @MainActor
 @Observable
 public final class EditorSession {
@@ -122,6 +131,20 @@ public final class EditorSession {
         case gone
         /// The item could not be read, with the reason.
         case unavailable(String)
+    }
+
+    /// A state change that runs on the session's queue.
+    enum Job: Hashable, Sendable {
+        /// A saving pass, from a pause in typing, Save, Try Again or text the page reported late.
+        case pass
+        case settlement
+        case update
+        case presence
+        /// A title changed elsewhere, offered to the page again.
+        case titleRetry
+        case flush
+        case showItemText
+        case stop
     }
 
     /// Something the person is told about, until it is settled or dismissed.
@@ -229,7 +252,11 @@ public final class EditorSession {
     private var lingering: [EditorPart: UnsavedText.Registration] = [:]
     private var watchers: [Task<Void, Never>] = []
     private var debounce: Task<Void, Never>?
-    private var tail: Task<Void, Never>?
+    /// The job that runs now, and the jobs waiting their turn behind it, in order.
+    @ObservationIgnored private(set) var running: Job?
+    @ObservationIgnored private var busy = false
+    @ObservationIgnored private var turns: [(job: Job, turn: CheckedContinuation<Void, Never>)] = []
+    var waiting: [Job] { turns.map(\.job) }
     /// The wait before a title changed elsewhere is offered to the page again, while an input method composes there.
     private var titleRetry: Task<Void, Never>?
     private static let titleRetryDelay: Duration = .milliseconds(500)
@@ -310,14 +337,14 @@ public final class EditorSession {
             Task { [weak self] in
                 for await item in updates {
                     guard let self else { return }
-                    await self.received(item)
+                    await self.serially(.update) { await self.received(item) }
                 }
             })
         watchers.append(
             Task { [weak self] in
                 for await settlement in settlements {
                     guard let self else { return }
-                    await self.settled(settlement)
+                    await self.serially(.settlement) { await self.settled(settlement) }
                 }
             })
         if let presence = (document as? any DocumentPresenceReporting)?.presence() {
@@ -325,7 +352,7 @@ public final class EditorSession {
                 Task { [weak self] in
                     for await state in presence {
                         guard let self else { return }
-                        await self.presenceChanged(state)
+                        await self.serially(.presence) { await self.presenceChanged(state) }
                     }
                 })
         }
@@ -337,8 +364,13 @@ public final class EditorSession {
     /// It saves again while text typed during a save is unsent, so the caller locks the editor first. Text that could
     /// not be saved goes to a file. A part with unkept text the person has neither acknowledged nor been told of stays
     /// registered with `UnsavedText`, holding the session, until a flush whose report the person sees names it, so a
-    /// quit still asks about it. Showing another item, closing the window and signing out call this.
+    /// quit still asks about it. Showing another item, closing the window and signing out call this. It runs after
+    /// every job before it on the queue, and a second call finds the session stopped.
     public func stop() async {
+        await serially(.stop) { await self.stopping() }
+    }
+
+    private func stopping() async {
         guard !stopped else { return }
         for _ in 0..<Self.leavingPasses {
             for part in EditorPart.allCases { _ = await flush(part, shown: false) }
@@ -731,9 +763,16 @@ public final class EditorSession {
     /// nothing.
     public func flush(_ part: EditorPart) async -> FlushOutcome {
         telling[part] = Telling()
-        // Only this flush's report counts for Quit Anyway, not an earlier quit's.
+        // Only this flush's report counts for Quit Anyway, not an earlier quit's, even while this flush waits.
         if !stopped { for piece in pieces(of: part) { reported[piece.source] = nil } }
-        let outcome = stopped ? keepAfterStopping(part) : await flush(part, shown: true)
+        // The page is asked before the job, as its typing reaches the session, so a page that cannot answer holds up
+        // no other job: the other part's flush among them, which a quit waits for too.
+        let pageFailure = await askPage(for: part)
+        return await serially(.flush) { await self.flushForReport(part, pageFailure: pageFailure) }
+    }
+
+    private func flushForReport(_ part: EditorPart, pageFailure: String?) async -> FlushOutcome {
+        let outcome = stopped ? keepAfterStopping(part) : await keep(part, shown: true, pageFailure: pageFailure)
         guard let earlier = untold[part] else { return outcome }
         telling[part, default: Telling()].untold = earlier
         if case .failed(let reason) = outcome { return .failed(reason: earlier + " " + reason) }
@@ -752,24 +791,35 @@ public final class EditorSession {
     /// When the page cannot hand its text over, the text the session holds is still saved, and the flush fails, since
     /// the page may hold more. A flush no one sees (not `shown`) keeps why, for the next flush the person sees.
     private func flush(_ part: EditorPart, shown: Bool) async -> FlushOutcome {
-        guard opened else { return .nothingToSave }
-        var pageFailure: String?
-        if let page {
-            switch part {
-            case .title:
-                switch await page.handOverTitle() {
-                case .nothing: break
-                case .text(let text): titleEdited(text)
-                case .failed(let reason): pageFailure = reason
-                }
-            case .body:
-                switch await page.handOver() {
-                case .nothing: break
-                case .text(let text): if !same(text, body) { bodyEdited(text) }
-                case .failed(let reason): pageFailure = reason
-                }
+        await keep(part, shown: shown, pageFailure: await askPage(for: part))
+    }
+
+    /// Takes what the page holds of `part` that the session has not been told of, and says why when it cannot.
+    private func askPage(for part: EditorPart) async -> String? {
+        guard opened, !stopped, let page else { return nil }
+        switch part {
+        case .title:
+            switch await page.handOverTitle() {
+            case .nothing: return nil
+            case .text(let text):
+                titleEdited(text)
+                return nil
+            case .failed(let reason): return reason
+            }
+        case .body:
+            switch await page.handOver() {
+            case .nothing: return nil
+            case .text(let text):
+                if !same(text, body) { bodyEdited(text) }
+                return nil
+            case .failed(let reason): return reason
             }
         }
+    }
+
+    /// Saves `part` now, after the page was asked for it, and says whether its text is kept.
+    private func keep(_ part: EditorPart, shown: Bool, pageFailure: String?) async -> FlushOutcome {
+        guard opened else { return .nothingToSave }
         let outcome = await keep(part)
         guard let pageFailure else { return outcome }
         if !shown { untold[part] = pageFailure }
@@ -788,7 +838,7 @@ public final class EditorSession {
         else { return .nothingToSave }
         // The save covers every part that changed, so no part still needs the pause's save.
         debounce?.cancel()
-        await save()
+        await pass(retrying: false)
         if part == .body { fileUnfiled() }
         if piece(of: part) != nil { _ = secured(part) }
         let unanswered = pieces(of: part).filter { !isAcknowledged($0) }
@@ -959,22 +1009,32 @@ public final class EditorSession {
     /// Text typed while an earlier save of the same part waits in the queue goes to the queue too, on the version both
     /// were read at: the Marfa's core moves it onto the version the earlier save makes once that is accepted.
     public func save() async {
-        await save(retrying: false)
+        await serially(.pass) { await self.pass(retrying: false) }
     }
 
     /// Sends the text a save did not keep once more.
     public func tryAgain() async {
-        await save(retrying: true)
+        await serially(.pass) { await self.pass(retrying: true) }
     }
 
-    private func save(retrying: Bool) async {
-        let previous = tail
-        let pass = Task { [weak self] in
-            await previous?.value
-            await self?.pass(retrying: retrying)
+    /// Runs `work` as one job, once every job before it has ended, and gives its result.
+    ///
+    /// The job runs in the caller's task, at once when no job runs, and to its end even when the caller is cancelled,
+    /// since a save that stops halfway can lose its answer. A job that ends hands its turn to the next one.
+    @discardableResult
+    private func serially<Value>(_ job: Job, _ work: () async -> Value) async -> Value {
+        await withTaskCancellationShield {
+            if busy {
+                await withCheckedContinuation { turns.append((job, $0)) }
+            } else {
+                busy = true
+            }
+            running = job
+            let value = await work()
+            running = nil
+            if turns.isEmpty { busy = false } else { turns.removeFirst().turn.resume() }
+            return value
         }
-        tail = pass
-        await pass.value
     }
 
     private func pass(retrying: Bool) async {
@@ -1261,6 +1321,10 @@ public final class EditorSession {
     ///
     /// That text stays in its file.
     public func showItemText() async {
+        await serially(.showItemText) { await self.showingItemText() }
+    }
+
+    private func showingItemText() async {
         let held = EditorPart.allCases.filter { states[$0]?.copy != nil }
         guard !held.isEmpty, let current = try? await document.read() else { return }
         // A change to the title still on its way from the page arrives first, so it is replaced with the rest of
@@ -1319,12 +1383,8 @@ public final class EditorSession {
             heldBack = text
             return
         }
+        // No save can be queued while the page answers for the title: saves are jobs too.
         let titleIsSettled = await offerTitle(of: text)
-        // A save can be queued while the page answers for the title.
-        guard !hasQueued else {
-            heldBack = text
-            return
-        }
         for part in EditorPart.allCases where !(part == .title && titleIsSettled) {
             let incoming = Self.value(of: part, in: text)
             var state = states[part, default: State()]
@@ -1415,7 +1475,7 @@ public final class EditorSession {
                 try? await Task.sleep(for: Self.titleRetryDelay)
                 guard !Task.isCancelled, let self else { return }
                 self.titleRetry = nil
-                await self.restoreTitle(over: shown)
+                await self.serially(.titleRetry) { await self.restoreTitle(over: shown) }
             }
         }
     }
@@ -1428,7 +1488,9 @@ public final class EditorSession {
             try? await Task.sleep(for: Self.titleRetryDelay)
             guard !Task.isCancelled, let self else { return }
             self.titleRetry = nil
-            if let latest = self.latest, !self.stopped { await self.received(latest) }
+            await self.serially(.titleRetry) {
+                if let latest = self.latest, !self.stopped { await self.received(latest) }
+            }
         }
     }
 
@@ -1441,7 +1503,7 @@ public final class EditorSession {
                 phase = .ready
                 removeNotices { $0.kind == .deleted }
                 // Text typed while the item was in the Bin goes to it now it is back.
-                await tryAgain()
+                await pass(retrying: true)
             }
         case .notHereYet:
             if !opened { phase = .notHereYet }
