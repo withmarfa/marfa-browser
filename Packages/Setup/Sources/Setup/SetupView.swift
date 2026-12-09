@@ -67,7 +67,9 @@ struct SetupStepView: View {
         case .claim: address(title: Words.claimTitle.string, say: Words.claimSay.string)
         case .allow:
             waiting(
-                title: Words.allowTitle(flow.appName), say: Words.allowSay(flow.visitedHost ?? ""),
+                title: Words.allowTitle(flow.appName),
+                say: flow.foundOwner
+                    ? Words.allowSayOwned(flow.visitedHost ?? "") : Words.allowSay(flow.visitedHost ?? ""),
                 words: Words.waitAnswer)
         case .chooseOwner:
             waiting(
@@ -279,24 +281,16 @@ struct SetupStepView: View {
     private func ready(_ report: InstallReport) -> some View {
         SetupWindow(
             title: Text(verbatim: Words.readyTitle.string),
-            say: Text(verbatim: Words.readySay(SetupFlow.shownAddress(of: report))), step: key, isDone: true
+            say: Text(verbatim: SetupFlow.readySay(of: report)), step: key, isDone: true
         ) {
-            if report.keepSettingsFile || SetupFlow.needsBackups(report) {
+            if report.keepSettingsFile {
                 SurfaceGroup {
-                    if report.keepSettingsFile {
-                        ChoiceRow(
-                            Text(verbatim: Words.readyKeepSettings.string),
-                            detail: Text(verbatim: Words.readyKeepSettingsDetail.string),
-                            minHeight: PartSize.setupChoice
-                        ) {
-                            NSWorkspace.shared.activateFileViewerSelecting([SetupFlow.settingsFile(of: report)])
-                        }
-                    }
-                    if SetupFlow.needsBackups(report) {
-                        ChoiceRow(
-                            Text(verbatim: Words.readyBackups.string),
-                            detail: Text(verbatim: Words.readyBackupsDetail.string), minHeight: PartSize.setupChoice,
-                            action: flow.turnOnBackups)
+                    ChoiceRow(
+                        Text(verbatim: Words.readyKeepSettings.string),
+                        detail: Text(verbatim: Words.readyKeepSettingsDetail.string),
+                        minHeight: PartSize.setupChoice
+                    ) {
+                        NSWorkspace.shared.activateFileViewerSelecting([SetupFlow.settingsFile(of: report)])
                     }
                 }
             }

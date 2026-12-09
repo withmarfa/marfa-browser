@@ -55,7 +55,6 @@ enum Words: String, CaseIterable, Sendable {
 
     // MARK: ready (S15)
     case readyBackups = "ready.backups"
-    case readyBackupsDetail = "ready.backupsDetail"
     case readyKeepSettings = "ready.keepSettings"
     case readyKeepSettingsDetail = "ready.keepSettingsDetail"
     case readyTitle = "ready.title"
@@ -159,6 +158,7 @@ extension Words {
     /// The catalog keys of the words below.
     static let formattedKeys: Set<String> = [
         "allow.say",
+        "allow.sayOwned",
         "allow.title",
         "host.checked",
         "host.checkedToday",
@@ -203,6 +203,15 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "allow.say", defaultValue: "Answer on the page at \(host). This window continues when you do.",
+                bundle: bundle))
+    }
+
+    static func allowSayOwned(_ host: String) -> String {
+        String(
+            localized: LocalizedStringResource(
+                "allow.sayOwned",
+                defaultValue:
+                    "This Marfa already has an owner. Sign in on the page at \(host). This window continues when you do.",
                 bundle: bundle))
     }
 

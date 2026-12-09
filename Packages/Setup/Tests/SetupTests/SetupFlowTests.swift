@@ -422,6 +422,68 @@ import Testing
         await settle { flow.step == .claim }
     }
 
+    @Test func aClaimOfAMarfaThatHasAnOwnerSaysSoOnTheAllowStep() async throws {
+        let address = try url("https://mira.marfa.so")
+        let browser = FakeBrowser()
+        let flow = flow(answer: { _ in .checked(address, .signIn) })
+        flow.setUpOne()
+        flow.chooseAnotherComputer()
+        flow.address = "mira.marfa.so"
+
+        await flow.continueWithAddress(using: browser.open)
+
+        #expect(flow.step == .allow)
+        #expect(flow.foundOwner)
+        #expect(Words.allowSayOwned("mira.marfa.so").contains("already has an owner"))
+        await settle { browser.isWaiting }
+        browser.answer(.canceled)
+        await settle { flow.step == .claim }
+    }
+
+    @Test func openingThePageAgainKeepsSayingTheMarfaHasAnOwner() async throws {
+        let address = try url("https://mira.marfa.so")
+        let browser = FakeBrowser()
+        let flow = flow(answer: { _ in .checked(address, .signIn) })
+        flow.setUpOne()
+        flow.chooseAnotherComputer()
+        flow.address = "mira.marfa.so"
+        await flow.continueWithAddress(using: browser.open)
+        await settle { browser.isWaiting }
+
+        await flow.openPageAgain(using: browser.open)
+
+        #expect(flow.step == .allow)
+        #expect(flow.foundOwner)
+        await settle { browser.isWaiting }
+        browser.answer(.canceled)
+        await settle { flow.step == .claim }
+    }
+
+    @Test func aSignInToAMarfaThatHasAnOwnerSaysNothingAboutAnOwner() async throws {
+        let address = try url("https://mira.marfa.so")
+        let browser = FakeBrowser()
+        let flow = flow(answer: { _ in .checked(address, .signIn) })
+        flow.address = "mira.marfa.so"
+
+        await flow.continueWithAddress(using: browser.open)
+
+        #expect(flow.step == .allow)
+        #expect(!flow.foundOwner)
+    }
+
+    @Test func aClaimOfAMarfaWithoutAnOwnerSaysNothingAboutAnOwner() async throws {
+        let address = try url("https://mira.marfa.so")
+        let flow = flow(answer: { _ in .checked(address, .claim) })
+        flow.setUpOne()
+        flow.chooseAnotherComputer()
+        flow.address = "mira.marfa.so"
+
+        await flow.continueWithAddress(using: FakeBrowser().open)
+
+        #expect(flow.step == .chooseOwner)
+        #expect(!flow.foundOwner)
+    }
+
     @Test func aClaimOfAMarfaThatDoesNotKnowItsAddressIsRefused() async throws {
         let flow = flow(answer: { _ in .checked(URL(filePath: "/"), .claimNeedsAddress) })
         flow.setUpOne()
@@ -749,11 +811,11 @@ import Testing
         #expect(SetupFlow.shownAddress(of: try report()) == "localhost:8613")
     }
 
-    @Test func readyOffersTheSettingsFileAndBackups() throws {
+    @Test func readyOffersTheSettingsFileAndSaysWhereBackupsAreSetUp() throws {
         let made = try report()
         #expect(SetupFlow.settingsFile(of: made).path(percentEncoded: false) == "/Users/me/marfa-server/marfa.env")
-        #expect(SetupFlow.needsBackups(made))
-        #expect(!SetupFlow.needsBackups(try report(backups: "ok")))
+        #expect(SetupFlow.readySay(of: made).hasSuffix(Words.readyBackups.string))
+        #expect(SetupFlow.readySay(of: try report(backups: "ok")) == Words.readySay("localhost:8613"))
     }
 }
 

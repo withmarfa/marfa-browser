@@ -595,17 +595,6 @@
         }
       }
     },
-    "The %@ page is being built." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The %@ page is being built."
-          }
-        }
-      }
-    },
     "The Marfa answered in a way this app could not read." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1256,6 +1245,17 @@
         }
       }
     },
+    "Apps and keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps and keys"
+          }
+        }
+      }
+    },
     "Your Marfa refused this: it needs “%@”, which signing in again doesn’t give." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1296,6 +1296,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "deleting for good"
+          }
+        }
+      }
+    },
+    "Folders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folders"
+          }
+        }
+      }
+    },
+    "Health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health"
           }
         }
       }
@@ -1388,6 +1410,28 @@
         }
       }
     },
+    "Overview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
+          }
+        }
+      }
+    },
+    "Plugins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins"
+          }
+        }
+      }
+    },
     "reading the audit log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1406,6 +1450,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "reading your Marfa’s health"
+          }
+        }
+      }
+    },
+    "Sign-ins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-ins"
+          }
+        }
+      }
+    },
+    "This page isn’t built yet. For now, use your Marfa’s own web pages or the marfa command line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page isn’t built yet. For now, use your Marfa’s own web pages or the marfa command line."
+          }
+        }
+      }
+    },
+    "Types" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Types"
           }
         }
       }

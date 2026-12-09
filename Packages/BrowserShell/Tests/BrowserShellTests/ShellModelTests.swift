@@ -496,6 +496,23 @@ struct StartPlaceTests {
         }
     }
 
+    @Test func aPageOfYourMarfaThatIsNotBuiltOpensOnHome() async {
+        let rig = Rig(place: .home)
+        rig.preferences.startingPlace = .whereYouLeftOff
+        rig.preferences.setLastPlace(.yourMarfa(.overview), in: "instance-a")
+        await rig.model.openStartPlace()
+        #expect(rig.hub.place == .home)
+    }
+
+    @Test func aPageOfYourMarfaThatIsBuiltIsOpened() async {
+        let thisMac = YourMarfaSection(rawValue: "this-mac")
+        let rig = Rig(place: .home, panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        rig.preferences.startingPlace = .whereYouLeftOff
+        rig.preferences.setLastPlace(.yourMarfa(thisMac), in: "instance-a")
+        await rig.model.openStartPlace()
+        #expect(rig.hub.place == .yourMarfa(thisMac))
+    }
+
     @Test func aTagTheMarfaHasIsOpened() async {
         let rig = Rig(place: .home)
         rig.backend.tagList = [TagUse(name: "trips")]

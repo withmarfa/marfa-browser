@@ -451,10 +451,6 @@ enum Words {
     static var wayAddFiles: String {
         String(localized: "Pictures, PDFs, recordings, anything on this Mac.", bundle: .module)
     }
-    static var wayPlugin: String { String(localized: "Readwise, Raindrop.io, RSS, Todoist and more.", bundle: .module) }
-    static var wayAgent: String {
-        String(localized: "Claude, ChatGPT and others, with what you approve.", bundle: .module)
-    }
     static var emptyMarfa: String { String(localized: "Nothing in this Marfa yet", bundle: .module) }
     static var emptyMarfaHint: String {
         String(localized: "Drop files here to add them, or make an item.", bundle: .module)

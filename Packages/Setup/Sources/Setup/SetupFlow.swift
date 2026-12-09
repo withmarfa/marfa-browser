@@ -77,6 +77,8 @@ public final class SetupFlow {
     public private(set) var returnsFromBrowser = 0
     /// Whether Open Page Again is under way, so a second click does nothing.
     public private(set) var isReopening = false
+    /// Whether the visit began as a claim and found a Marfa that already has an owner, so the Allow step says so.
+    public private(set) var foundOwner = false
 
     /// The programs installed on this Mac, which every window shares.
     public let programs: LocalPrograms
@@ -197,7 +199,9 @@ public final class SetupFlow {
             refusal = Refusal(words: reason, needsChange: true)
         case .checked(let url, let check):
             switch check {
-            case .signIn: visit(.signIn(address: url), from: origin, waitingAt: .allow, using: browser)
+            case .signIn:
+                visit(
+                    .signIn(address: url), from: origin, waitingAt: .allow, foundOwner: from == .claim, using: browser)
             case .claim: visit(.signIn(address: url), from: origin, waitingAt: .chooseOwner, using: browser)
             case .claimNeedsAddress: refusal = Refusal(words: Words.refusalNoAddressYet.string, needsChange: true)
             case .otherAddress(let other, _):
@@ -276,7 +280,7 @@ public final class SetupFlow {
         await earlier?.value
         guard isCurrent else { return }
         guard case .setupLink(let address, _) = request else {
-            visit(request, from: origin, waitingAt: waitStep, using: browser)
+            visit(request, from: origin, waitingAt: waitStep, foundOwner: foundOwner, using: browser)
             return
         }
         do throws(InstallFailure) {
@@ -329,21 +333,17 @@ public final class SetupFlow {
         isFinished = true
     }
 
-    /// The Backups page, from S15.
-    public func turnOnBackups() {
-        services.openBackups()
-    }
-
     /// Opens `request` in the browser and waits at `waitStep`: ``Step/allow`` for a Marfa with an owner, and
     /// ``Step/chooseOwner`` for one the visit claims.
     private func visit(
-        _ request: SignInRequest, from origin: Origin, waitingAt waitStep: Step,
+        _ request: SignInRequest, from origin: Origin, waitingAt waitStep: Step, foundOwner: Bool = false,
         using browser: @escaping SignInBrowser
     ) {
         attempt += 1
         let attempt = attempt
         self.request = request
         self.origin = origin
+        self.foundOwner = foundOwner
         visitedHost = Self.shown(request.address)
         refusal = nil
         step = waitStep
@@ -398,8 +398,9 @@ public final class SetupFlow {
     func show(
         _ step: Step, address: String = "", refusal: Refusal? = nil, isChecking: Bool = false,
         visitedHost: String? = nil, knownAddress: String? = nil, request: SignInRequest? = nil,
-        isReopening: Bool = false
+        isReopening: Bool = false, foundOwner: Bool = false
     ) {
+        self.foundOwner = foundOwner
         self.address = address
         self.step = step
         self.refusal = refusal
@@ -446,8 +447,14 @@ public final class SetupFlow {
         return fitted
     }
 
-    /// Whether S15 offers to turn on backups.
+    /// Whether S15 says where backups are set up: a Marfa whose backups are not already on.
     public static func needsBackups(_ report: InstallReport) -> Bool {
         report.backups?.status != "ok"
+    }
+
+    /// What S15 says under its title: where the Marfa runs and, until backups are on, where to set them up.
+    public static func readySay(of report: InstallReport) -> String {
+        let runs = Words.readySay(shownAddress(of: report))
+        return needsBackups(report) ? "\(runs) \(Words.readyBackups.string)" : runs
     }
 }

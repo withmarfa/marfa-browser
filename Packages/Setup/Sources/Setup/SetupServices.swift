@@ -56,8 +56,6 @@ public struct SetupServices: Sendable {
     public var isInApplications: @MainActor () -> Bool
     /// Closes the Marfa open now, saving its text first: `nil` once it closed, or why it did not.
     public var closeMarfa: @MainActor () async -> String?
-    /// Opens the Backups page of Your Marfa.
-    public var openBackups: @MainActor () -> Void
     /// Whether the app's Quit command is quitting, so the window asks nothing as it closes: the quit's own alert asks
     /// about an install under way, and stops it once the quit goes ahead.
     public var isQuitting: @MainActor () -> Bool = { false }
@@ -68,13 +66,11 @@ public struct SetupServices: Sendable {
         check: @escaping @Sendable (String) async -> AddressAnswer,
         signIn: @escaping @MainActor (SignInRequest, WebAuthenticationSession) async -> SignInOutcome,
         isInApplications: @escaping @MainActor () -> Bool,
-        closeMarfa: @escaping @MainActor () async -> String?,
-        openBackups: @escaping @MainActor () -> Void
+        closeMarfa: @escaping @MainActor () async -> String?
     ) {
         self.check = check
         self.signIn = signIn
         self.isInApplications = isInApplications
         self.closeMarfa = closeMarfa
-        self.openBackups = openBackups
     }
 }

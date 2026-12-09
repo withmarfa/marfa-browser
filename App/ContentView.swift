@@ -19,9 +19,8 @@ struct ContentView: View {
             } else if let problem = root.problem {
                 UnopenedWindow(title: AppMain.appName) { UnopenedMessage(.noMarfa(reason: problem)) }
             } else {
-                // The setup window says what to do while it is up, so this window says nothing then.
-                UnopenedWindow(title: AppMain.appName) {
-                    if !root.isSetupShown { UnopenedMessage(.notOpen { openSetup(knownAddress: nil) }) }
+                UnopenedWindow(title: AppMain.appName, setupShown: root.isSetupShown) {
+                    UnopenedMessage(.notOpen { openSetup(knownAddress: nil) })
                 }
                 .onAppear { openSetupOnce(knownAddress: nil) }
                 .onChange(of: root.programs.isRemovingMarfa) { openSetupOnce(knownAddress: nil) }
@@ -163,18 +162,15 @@ private struct ConnectionView: View {
     @ViewBuilder private var content: some View {
         switch connection.state {
         case .idle, .connecting:
-            // While the setup window is up it says what is happening, so this window names no Marfa behind it.
-            UnopenedWindow(title: windowTitle) {
-                if !root.isSetupShown { UnopenedMessage(.opening(address)) }
+            UnopenedWindow(title: windowTitle, setupShown: root.isSetupShown) {
+                UnopenedMessage(.opening(address))
             }
             .task { if case .idle = connection.state { await connection.open() } }
         case .needsSignIn:
             // The sign-in ended, or was never made: the setup window asks for it again, with the address filled, and
-            // this window names no Marfa while it is up.
-            UnopenedWindow(title: windowTitle) {
-                if !root.isSetupShown {
-                    UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
-                }
+            // this window names no Marfa while it is up and in front.
+            UnopenedWindow(title: windowTitle, setupShown: root.isSetupShown) {
+                UnopenedMessage(.notOpen { openSetup(SetupFlow.fieldText(for: connection.address)) })
             }
             .onAppear { if !root.isSetupShown { openSetup(SetupFlow.fieldText(for: connection.address)) } }
         case .open:

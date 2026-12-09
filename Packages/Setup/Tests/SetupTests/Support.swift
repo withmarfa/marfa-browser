@@ -153,7 +153,6 @@ func settle(_ condition: @MainActor () -> Bool, sourceLocation: SourceLocation =
 @MainActor
 final class Calls {
     var closes = 0
-    var backups = 0
     var closeProblem: String?
     var inApplications = true
 }
@@ -169,8 +168,7 @@ func flow(
         closeMarfa: {
             calls.closes += 1
             return calls.closeProblem
-        },
-        openBackups: { calls.backups += 1 })
+        })
     return SetupFlow(programs: LocalPrograms(installer: installer), services: services, appName: "Marfa Browser")
 }
 

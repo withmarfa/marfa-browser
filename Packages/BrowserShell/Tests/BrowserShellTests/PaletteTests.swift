@@ -75,6 +75,40 @@ struct PaletteCommandsTests {
         #expect(rig.model.paletteEntries.first == .place(.yourMarfa(thisMac), title: "This Mac"))
     }
 
+    @Test func theGoGroupListsOnlyThePagesOfYourMarfaThatAreBuilt() {
+        let none = Rig()
+        none.model.openPalette(.commands)
+        let noPlaces = none.model.paletteSections.first { $0.id == "go" }?.entries ?? []
+        #expect(!noPlaces.contains { if case .place(.yourMarfa, _) = $0 { true } else { false } })
+        none.model.palette.type("your marfa")
+        #expect(none.model.paletteEntries.isEmpty)
+
+        let thisMac = YourMarfaSection(rawValue: "this-mac")
+        let built = Rig(panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        built.model.openPalette(.commands)
+        let places = built.model.paletteSections.first { $0.id == "go" }?.entries ?? []
+        #expect(places.contains(.place(.yourMarfa(thisMac), title: "This Mac")))
+        #expect(!places.contains(.place(.yourMarfa(.overview), title: "Your Marfa")))
+    }
+
+    @Test func theMarfaMarkLeadsToTheFirstBuiltPageAndNowhereWhileThereIsNone() {
+        let none = Rig(place: .allItems)
+        #expect(none.model.yourMarfaHome == nil)
+        none.model.goToYourMarfa()
+        #expect(none.model.place == .allItems)
+
+        let thisMac = YourMarfaSection(rawValue: "this-mac")
+        let places = [YourMarfaPlace(thisMac, title: "This Mac")]
+        let built = Rig(place: .allItems, panes: PaneProviders(yourMarfaPlaces: places))
+        built.model.goToYourMarfa()
+        #expect(built.model.place == .yourMarfa(thisMac))
+    }
+
+    @Test func anEmptyMarfaOffersOnlyAddingFiles() {
+        let rig = Rig()
+        #expect(EmptyMarfaView.ways(for: rig.model).map(\.title) == [.addFiles])
+    }
+
     @Test func aCommandThatCannotRunRanksAfterOneThatCan() {
         let found = PaletteResults.narrow(
             [BrowserCommand.archive, .addTag], to: "a", title: \.title,

@@ -13,8 +13,9 @@ extension ShellModel {
             await loadCatalog()
             // An empty or cancelled catalogue read cannot tell a gone place from one not read yet, so the place is
             // kept for the next window and this one stays on Home.
-            guard !Task.isCancelled, offers(start) else { return }
+            guard !Task.isCancelled else { return }
         }
+        guard offers(start) else { return }
         if start != .home, isUnmoved { navigation.begin(at: start) }
         rememberPlace()
     }
@@ -32,12 +33,14 @@ extension ShellModel {
         }
     }
 
-    /// Whether this Marfa still has the type, tag or view a place names.
+    /// Whether this Marfa still has the type, tag or view a place names, and whether the app has a page for a section
+    /// of Your Marfa.
     private func offers(_ place: Place) -> Bool {
         switch place {
         case .type(let id): types.contains { $0.id == id }
         case .tag(let name): tags.contains { $0.name == name }
         case .view(let id): savedViews.contains { $0.id == id }
+        case .yourMarfa(let section): services.panes.yourMarfaPlaces.contains { $0.section == section }
         default: true
         }
     }

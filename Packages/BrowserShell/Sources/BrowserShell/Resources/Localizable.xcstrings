@@ -2058,28 +2058,6 @@
         }
       }
     },
-    "Readwise, Raindrop.io, RSS, Todoist and more." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Readwise, Raindrop.io, RSS, Todoist and more."
-          }
-        }
-      }
-    },
-    "Claude, ChatGPT and others, with what you approve." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude, ChatGPT and others, with what you approve."
-          }
-        }
-      }
-    },
     "Change Type" : {
       "extractionState" : "manual",
       "localizations" : {

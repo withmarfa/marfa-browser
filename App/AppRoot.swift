@@ -222,7 +222,7 @@ final class AppRoot {
                     if section == .thisMac, let self {
                         return AnyView(ThisMacPage(programs: programs, context: thisMacContext(connection, instance)))
                     }
-                    return OwnerPages.pane(for: section, server: connection.server)
+                    return OwnerPages.pane(for: section)
                 },
                 yourMarfaPlaces: [YourMarfaPlace(.thisMac, title: ThisMacPage.title)]),
             changes: data.changes, instanceHost: instance.address.host(),
@@ -374,11 +374,7 @@ final class AppRoot {
                 LocalPrograms.isInApplications(
                     Bundle.main.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser)
             },
-            closeMarfa: { [weak self] in await self?.closeForAnotherMarfa() },
-            openBackups: { [weak self] in
-                self?.navigation.go(to: .yourMarfa(.overview))
-                self?.showBrowserWindow()
-            })
+            closeMarfa: { [weak self] in await self?.closeForAnotherMarfa() })
         let unsavedText = unsavedText
         services.isQuitting = { unsavedText.quitting }
         services.showMarfa = { [weak self] in self?.showBrowserWindow() }
