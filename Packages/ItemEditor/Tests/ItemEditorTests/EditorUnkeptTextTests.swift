@@ -690,6 +690,133 @@ struct EditorUnkeptTextTests {
         #expect(await eventually { document.current?.body == "A" }, "The text is saved once the item is restored.")
         #expect(await eventually { editor.notices.isEmpty })
     }
+
+    @Test func anItemMovedToTheBinWhileItsFirstReadIsOutOpensOnlyOnRestore() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Read before the Bin"))
+        let presence = ReportingDocument(document, presence: .inBin)
+        let gate = Gate()
+        document.readGate = gate
+        let editor = session(presence, rescue: scratch.rescue)
+        let starting = Task { await editor.start() }
+        #expect(await eventually { editor.phase == .inBin })
+
+        gate.open()
+        await starting.value
+
+        #expect(editor.phase == .inBin, "A read that started before the Bin does not open the item.")
+        #expect(!editor.canEdit)
+
+        document.change(body: "Restored", tell: false)
+        presence.report(.here)
+
+        #expect(await eventually { editor.phase == .ready && editor.canEdit })
+        #expect(editor.body == "Restored")
+    }
+
+    @Test func anItemMovedToTheBinWhileItsFirstReadIsOutStaysInTheBinWhenThatReadFails() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(body: "Read before the Bin"))
+        let presence = ReportingDocument(document, presence: .inBin)
+        let gate = Gate()
+        document.readGate = gate
+        document.readFailure = CocoaError(.fileReadUnknown)
+        let editor = session(presence, rescue: scratch.rescue)
+        let starting = Task { await editor.start() }
+        #expect(await eventually { editor.phase == .inBin })
+
+        gate.open()
+        await starting.value
+
+        #expect(editor.phase == .inBin, "A read that started before the Bin and failed says nothing of the Bin.")
+        #expect(!editor.canEdit)
+
+        document.readFailure = nil
+        document.change(body: "Restored", tell: false)
+        presence.report(.here)
+
+        #expect(await eventually { editor.phase == .ready && editor.canEdit })
+        #expect(editor.body == "Restored")
+    }
+
+    @Test func aRefusalOfAnItemDeletedForGoodOffersNoTryAgain() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, rescue: scratch.rescue)
+        await editor.start()
+        document.answer = .refused("Your Marfa won’t take this change.")
+        editor.bodyEdited("A")
+        await editor.save()
+        let refused = try #require(editor.notices.first { $0.kind == .refused })
+        try #require(editor.offersTryAgain(refused))
+
+        document.delete()
+        presence.report(.gone)
+        #expect(await eventually { editor.phase == .gone })
+
+        #expect(!editor.offersTryAgain(refused), "Nothing can be saved to an item deleted for good.")
+    }
+
+    @Test func aDismissedBinNoticeStaysGoneUntilItsTextChanges() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item())
+        let presence = ReportingDocument(document)
+        let editor = session(presence, unsavedText: UnsavedText(), rescue: scratch.rescue)
+        await editor.start()
+        document.delete()
+        presence.report(.inBin)
+        #expect(await eventually { editor.phase == .inBin })
+        editor.title = "Typed title"
+        await editor.save()
+        let title = try #require(editor.notices.first { $0.kind == .inBin && $0.part == .title })
+        editor.dismiss(title)
+
+        editor.bodyEdited("Typed text")
+        await editor.save()
+
+        let bin = editor.notices.filter { $0.kind == .inBin }
+        #expect(bin.map(\.part) == [.body], "The title's notice stays dismissed, and the text has its own.")
+
+        editor.title = "Typed title, more"
+        await editor.save()
+        #expect(
+            editor.notices.contains { $0.kind == .inBin && $0.part == .title },
+            "A title changed since its notice was dismissed needs a new answer.")
+    }
+
+    @Test func aDismissedCopyNoticeStaysGoneUntilItsTextChanges() async throws {
+        let scratch = Scratch()
+        defer { scratch.remove() }
+        let document = FakeDocument(item(title: "Plan", body: "Old"))
+        document.titlePolicy = .keepBothCopies
+        let editor = session(document, unsavedText: UnsavedText(), rescue: scratch.rescue)
+        await editor.start()
+        document.change(title: "Their plan", body: "Theirs", tell: false)
+        document.pause = .milliseconds(300)
+        editor.title = "My plan"
+        editor.bodyEdited("Mine")
+        let saving = Task { await editor.save() }
+        #expect(await eventually { document.saves.count == 1 })
+        editor.title = "My plan, more"
+        editor.bodyEdited("Mine and more")
+        await saving.value
+        await editor.save()
+        let title = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") && $0.part == .title })
+        try #require(editor.notices.contains { $0.kind == .keptAsCopy("copy-1") && $0.part == .body })
+        editor.dismiss(title)
+
+        editor.bodyEdited("Mine and more again")
+        await editor.save()
+
+        let copy = editor.notices.filter { $0.kind == .keptAsCopy("copy-1") }
+        #expect(copy.map(\.part) == [.body], "The title's notice stays dismissed, and the text's follows its new text.")
+        #expect(copy.first?.unsent == DocumentEdit(body: "Mine and more again"))
+    }
 }
 
 /// A page that never answers when asked for its text.

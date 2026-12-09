@@ -66,6 +66,7 @@ final class FakeDocument: ItemDocument, Sendable {
         var tellsSaves = true
         var readPause: Duration?
         var readGate: Gate?
+        var readFailure: (any Error & Sendable)?
         var reads = 0
         var otherWriterAfterSave: String?
         var readsSentAfterCopy = false
@@ -150,6 +151,12 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.readGate = newValue } }
     }
 
+    /// An error the next reads throw once their gate opens, in place of the item.
+    var readFailure: (any Error & Sendable)? {
+        get { state.withLock { $0.readFailure } }
+        set { state.withLock { $0.readFailure = newValue } }
+    }
+
     /// How many reads have started.
     var reads: Int { state.withLock { $0.reads } }
 
@@ -179,6 +186,7 @@ final class FakeDocument: ItemDocument, Sendable {
         }
         if let pause { try? await Task.sleep(for: pause) }
         await gate?.wait()
+        if let failure = state.withLock({ $0.readFailure }) { throw failure }
         return item
     }
 

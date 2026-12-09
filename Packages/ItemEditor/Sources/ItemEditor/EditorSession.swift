@@ -509,12 +509,16 @@ public final class EditorSession {
             let text = try await document.read()
             // A read the presence started while the first was out finds the item open already.
             guard !opened else { return }
+            // The item went to the Bin or was deleted while the read was out, so what it read is not open to edit.
+            guard phase != .inBin, phase != .gone else { return }
             guard let text else {
-                if phase != .ready, phase != .inBin { phase = .gone }
+                phase = .gone
                 return
             }
             open(text)
         } catch {
+            // A read that failed after another opened the item, or after the item left, changes nothing.
+            guard !opened, phase != .inBin, phase != .gone else { return }
             // A read of an item the copy has not filled fails, and the document's presence says why.
             if phase != .notHereYet { phase = .unavailable(Self.words(for: error)) }
         }
@@ -1248,6 +1252,8 @@ public final class EditorSession {
         switch state {
         case .here:
             if !opened {
+                // An item that could not be read keeps saying so while it is read again.
+                if phase == .inBin || phase == .gone || phase == .notHereYet { phase = .opening }
                 await read()
             } else if phase == .gone || phase == .inBin {
                 phase = .ready
@@ -1313,10 +1319,10 @@ public final class EditorSession {
         }
     }
 
-    /// Whether the notice offers Try Again now: nothing is sent to an item in the Bin, and nothing of a part the item
-    /// holds as the editor shows it.
+    /// Whether the notice offers Try Again now: nothing is sent to an item in the Bin or deleted, and nothing of a part
+    /// the item holds as the editor shows it.
     public func offersTryAgain(_ notice: Notice) -> Bool {
-        guard notice.canTryAgain, phase != .inBin else { return false }
+        guard notice.canTryAgain, phase == .ready else { return false }
         return notice.part.map(isUnsaved) ?? true
     }
 
@@ -1329,9 +1335,15 @@ public final class EditorSession {
     /// Shows a notice of `kind` for each of `parts`, in place of every notice of `kind`.
     ///
     /// Each holds its part's text and the file that holds it, so each is acknowledged on its own. With no parts, one
-    /// notice is about none. A notice keeps the identity of the one it replaces.
+    /// notice is about none. A notice keeps the identity of the one it replaces. A part whose text the person has
+    /// acknowledged, as it is now and in the file it is in now, has no notice again.
     private func noticeEach(_ kind: Notice.Kind, about parts: [EditorPart]) {
-        let wanted: [EditorPart?] = parts.isEmpty ? [nil] : parts
+        let unanswered = parts.filter { part in !(piece(of: part).map(telling.isAcknowledged) ?? false) }
+        guard parts.isEmpty || !unanswered.isEmpty else {
+            removeNotices { $0.kind == kind }
+            return
+        }
+        let wanted: [EditorPart?] = unanswered.isEmpty ? [nil] : unanswered
         var spare = notices.filter { $0.kind == kind }.map { (part: $0.part, id: $0.id) }
         var ids: [EditorPart?: UUID] = [:]
         for part in wanted {
