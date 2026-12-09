@@ -70,7 +70,8 @@ final class AppRoot {
         defaults: defaults)
     /// The programs the app installs on this Mac, which an install keeps working on when its window closes.
     let programs: LocalPrograms
-    /// Decides every quit: the Quit command's, a quit Apple Event's and one AppKit asks about, such as an update's.
+    /// Decides every quit: the Quit command's, a quit Apple Event's (an update's relaunch is one) and any other
+    /// `terminate(_:)` AppKit asks about.
     ///
     /// A quit asks about the programs' work first, then stops a sign-out and saves the text fields, then asks whether
     /// to quit anyway.
@@ -261,8 +262,8 @@ final class AppRoot {
         }
     }
 
-    /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script), so the
-    /// text fields save and the person is asked before any window asks.
+    /// Quits, from the app's own Quit command or a quit sent as an Apple Event (the Dock, a logout, a script, an
+    /// update's Install and Relaunch), so the text fields save and the person is asked before any window asks.
     ///
     /// SwiftUI asks a window's dismissal dialog at the start of `terminate(_:)`, and a Close there quits with no flush.
     /// Starting the quit sets `quitting` first, which keeps that dialog away once the editor has drawn again with it.

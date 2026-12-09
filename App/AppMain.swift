@@ -91,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What the app is made of, made before any scene draws.
     let root = AppRoot()
 
-    /// Takes the quit Apple Event from AppKit, which the Dock, a logout, a restart and a script send.
+    /// Takes the quit Apple Event from AppKit, which the Dock, a logout, a restart and a script send, and Sparkle's
+    /// installer too for Install and Relaunch (`NSRunningApplication.terminate()` from its own process).
     ///
     /// AppKit's own handler calls `terminate(_:)` at once, where SwiftUI asks a window's dismissal dialog before the
     /// delegate: a quit then met the setup window's question about closing it, and was dropped when that question went.
@@ -123,9 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         root.quitDecision.ended()
     }
 
-    /// Asks whether to quit, for a quit the app did not start itself, such as an update's relaunch.
+    /// Asks whether to quit, for a `terminate(_:)` the app did not start itself.
     ///
-    /// The Quit command and a quit Apple Event decide first (`AppRoot.quit(answer:)`), so they quit at once.
+    /// The Quit command and a quit Apple Event, an update's relaunch among them, decide first
+    /// (`AppRoot.quit(answer:)`), so they quit at once.
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         let decision = root.quitDecision
         switch decision.unstartedQuit() {

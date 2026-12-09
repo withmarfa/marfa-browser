@@ -32,7 +32,8 @@ public final class QuitDecision {
         }
     }
 
-    /// What to tell AppKit when it asks about a quit the app did not start, such as an update's relaunch.
+    /// What to tell AppKit when it asks about a quit the app did not start, such as a `terminate(_:)` call that did not
+    /// go through the app's own quit.
     public enum UnstartedQuit: Equatable, Sendable {
         /// Quit at once: nothing is pending, or the app has already decided to quit.
         case now
