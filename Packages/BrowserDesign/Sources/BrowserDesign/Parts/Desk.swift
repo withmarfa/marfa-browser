@@ -76,6 +76,8 @@ extension Desk where Bar == EmptyView {
 /// Under the system's toolbar, where the desk goes, the sheet fills its part of the window with no edge of its own.
 public struct PageSheet<Content: View>: View {
     @Environment(\.sheetsFillWindow) private var fillsWindow
+    @Environment(\.interfaceTextSize) private var textSize
+    @Environment(\.deskWidth) private var deskWidth
     private let width: CGFloat?
     private let isHidden: Bool
     private let content: Content
@@ -83,8 +85,9 @@ public struct PageSheet<Content: View>: View {
     /// Creates a sheet.
     ///
     /// - Parameters:
-    ///   - width: A fixed width, for the list folded to a column beside an open item. Leave it `nil` for the page,
-    ///     which takes the room that is left.
+    ///   - width: A fixed width at the base text size, for the list folded to a column beside an open item. It grows
+    ///     with the interface's text size, up to half the desk, and never falls below `width`. Leave it `nil` for the
+    ///     page, which takes the room that is left.
     ///   - isHidden: Whether the sheet is out of the way while another page fills the desk. A hidden sheet keeps its
     ///     place in the view tree and so its state, takes no room and no click, and is not there for the keyboard or
     ///     VoiceOver.
@@ -106,10 +109,21 @@ public struct PageSheet<Content: View>: View {
             .padding(.trailing, isHidden ? -(fillsWindow ? Spacing.hairline : Spacing.sheetInset) : 0)
     }
 
+    /// How much of the desk a column may take at a large text size, so the page beside it keeps room.
+    private static var columnShare: CGFloat { 0.5 }
+
+    /// The column's width at the interface's text size, within the desk's room.
+    private var columnWidth: CGFloat? {
+        guard let width else { return nil }
+        let scaled = TextScale.points(width, textSize: textSize)
+        guard let deskWidth else { return scaled }
+        return min(scaled, max(width, deskWidth * Self.columnShare))
+    }
+
     @ViewBuilder private var sheet: some View {
         let sheet =
             content
-            .frame(minWidth: width, maxWidth: width ?? .infinity, maxHeight: .infinity)
+            .frame(minWidth: columnWidth, maxWidth: columnWidth ?? .infinity, maxHeight: .infinity)
             .background(DesignColor.sheet)
         if fillsWindow {
             sheet

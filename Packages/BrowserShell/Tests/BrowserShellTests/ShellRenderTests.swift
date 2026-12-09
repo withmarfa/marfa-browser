@@ -147,6 +147,20 @@ import enum Marfa.Tier
         try await draw("K15n-Bin", at: .bin, folder: folder, name: name, colorScheme: colorScheme, size: narrow)
     }
 
+    /// A list folded beside an open item, with rows selected so the selection bar floats over its foot.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func drawsAListBesideAnItem(colorScheme: ColorScheme) async throws {
+        let folder = URL(
+            fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = colorScheme == .dark ? "dark" : "light"
+        try await draw("L10-Items-Beside-Item", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
+            $0.services.preferences.itemOpening = .besideList
+            $0.selection.select(only: "a2", at: 2)
+            $0.open("a2")
+        }
+    }
+
     /// A list in a narrow window, where the columns give way to the name.
     @Test(arguments: [ColorScheme.light, .dark])
     func drawsANarrowList(colorScheme: ColorScheme) async throws {
