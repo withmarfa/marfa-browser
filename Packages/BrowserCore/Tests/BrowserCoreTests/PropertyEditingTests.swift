@@ -75,6 +75,12 @@ struct PropertyEditingTests {
 
     // MARK: Value of what was entered
 
+    @Test func anEmptyTimeStartsAtTheMinuteItIsSet() {
+        let now = Date(timeIntervalSince1970: 1_796_896_812.858)
+        let entry = PropertyKind.dateTime.entry(for: nil, now: now, calendar: Calendar(identifier: .gregorian))
+        #expect(entry == .date(Date(timeIntervalSince1970: 1_796_896_800)), "No seconds the control cannot show.")
+    }
+
     @Test func textIsKeptAsTyped() throws {
         #expect(try value(.text, .text("  Monstera  ")) == .string("  Monstera  "))
     }

@@ -307,7 +307,7 @@ private struct NewFieldControl: View {
                 .labelsHidden()
             } else {
                 Button(DesignWords.choose.string) {
-                    page.set(field.name, to: field.kind == .date ? .day(.now) : .date(.now))
+                    page.set(field.name, to: field.kind.entry(for: nil))
                 }
             }
         case .boolean:

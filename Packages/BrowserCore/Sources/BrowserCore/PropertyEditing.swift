@@ -235,8 +235,9 @@ extension PropertyKind {
             return .day(value?.string.flatMap { ItemDate.parse($0, calendar: calendar)?.date } ?? now)
         case .dateTime:
             // A date-and-time field can hold a day, which stays a day until the person adds a time.
+            // The control shows hours and minutes, so a time it starts from has no seconds the person cannot see.
             guard let read = value?.string.flatMap({ ItemDate.parse($0, calendar: calendar) }) else {
-                return .date(now)
+                return .date(calendar.dateInterval(of: .minute, for: now)?.start ?? now)
             }
             return read.hasTime ? .date(read.date) : .day(read.date)
         case .choice: return .text(value?.string ?? "")
