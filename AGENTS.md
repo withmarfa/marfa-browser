@@ -537,7 +537,8 @@ a reviewer: leave that out here. The environment holds these secrets:
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_ENDPOINT` and `R2_BUCKET`. The keychain access group and the profile
 that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
 identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
-Developer ID profile). The workflow fetches that profile with the notary key. Never print a secret's value.
+Developer ID profile). The workflow fetches that profile with the notary key. `build` signs the disk image with the
+Sparkle key, and `publish` signs the appcast with it. Never print a secret's value.
 
 ## Code Review Rules
 

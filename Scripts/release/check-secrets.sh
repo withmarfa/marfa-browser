@@ -3,7 +3,8 @@
 #
 #   check-secrets.sh build|publish
 #
-# `build` is the job that signs and notarizes, `publish` the one that uploads. Each reads its values from the environment.
+# `build` is the job that signs and notarizes, `publish` the one that signs the appcast and uploads. Each reads its values
+# from the environment.
 # When KEYCHAIN_ACCESS_GROUP is set, the build job also needs the provisioning profile's identifier.
 set -euo pipefail
 
@@ -42,6 +43,9 @@ case "$job" in
     require R2_S3_ENDPOINT '^https://[A-Za-z0-9.-]+$' 'an https host'
     require R2_BUCKET '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' 'a bucket name'
     require DOWNLOADS_URL '^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*/$' 'an https folder address ending in a slash'
+    # The appcast is signed here, since this job builds it from the live feed.
+    require SPARKLE_ED_PRIVATE_KEY '^[A-Za-z0-9+/]{43}=$' 'the base64 of a 32-byte Ed25519 seed'
+    require SPARKLE_ED_PUBLIC_KEY '^[A-Za-z0-9+/]{43}=$' 'the base64 of a 32-byte Ed25519 public key'
     ;;
   *)
     echo "usage: check-secrets.sh build|publish" >&2
