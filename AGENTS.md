@@ -312,20 +312,6 @@ These protect a person's text. Every change is held to them.
   a save, as the editor's rules list. A text field that does not register loses its text on quit.
 - **Lists read pages through `ItemListing`.** A list holds the IDs and reads the rows on screen and a margin around them.
   Nothing reads a whole list to count it, filter it or find an item.
-- **A list keeps its place and answers a Mac list's keys from the rows on screen.** `PageView` always draws the place's
-  sheet first, folded beside an item and hidden while an item fills the page, so the list's scroll position and filter
-  row survive an item opening and closing. The model keeps, for each place, the item at the list's top or the row an
-  item opened from, with its index (`ListSpot`), and finds it again only near that index. `ListKeys` takes a
-  `ListGrid` (one column for a list, `PartSize.galleryColumns` for the gallery); Page Up and Page Down take their size
-  from `ListViewport`, and type-to-select looks only at the rows the viewport asked the listing for. Option changes no
-  arrow, since the HIG gives Option-Up and Option-Down no meaning in a table. A click, whose count and modifier keys
-  `clicks(select:open:)` reads from its own event, selects on mouse-down, and `itemElement` gives every row and card
-  the one VoiceOver element with its open (default) and Select actions and "Open" as the open row's value, and the
-  rows' own container carries the place's name. A selected row drawn partly under the selection bar is scrolled clear of it once the list is put back
-  (`RowScroll.clearSelected`, from the places the selected rows report), the list goes back to its first row when the
-  filter row comes or goes while it is scrolled down, and an open item the Marfa no longer holds leaves the selection.
-  The palette and Quick Add note what held the keyboard as they open and give it back as they close
-  (`ShellModel.overlayClosed()`), never taking it from a field or the editor.
 - **Stores and sign-ins are keyed by instance ID, with no singletons.** A connection holds no global state and shares
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
