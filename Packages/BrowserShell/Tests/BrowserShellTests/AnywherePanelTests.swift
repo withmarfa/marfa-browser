@@ -1,4 +1,5 @@
 import BrowserCore
+import BrowserDesign
 import Foundation
 import SwiftUI
 import Testing
@@ -56,18 +57,19 @@ private struct PanelRig {
         panel = AnywherePanel(
             marfa: rig.marfa, host: host, bringForward: { forward.count += 1 })
     }
-
-    var shell: ShellModel { panel.shell }
 }
 
 @MainActor
 struct AnywherePanelTests {
     /// The panel has no page to open, so its Quick Add offers no Add Text.
-    @Test func quickAddInThePanelOffersNoAddText() {
+    @Test func quickAddInThePanelOffersNoAddText() async {
         let rig = PanelRig()
-        #expect(!rig.shell.showsPages)
-        #expect(rig.shell.quickAddText == nil)
-        #expect(rig.rig.model.quickAddText != nil)
+        await rig.panel.showQuickAdd()
+        #expect(rig.panel.quickAddHost.quickAdd?.offersAddText == false)
+        rig.panel.close()
+        #expect(rig.panel.quickAddHost.quickAdd == nil)
+        rig.rig.model.showQuickAdd()
+        #expect(rig.rig.model.quickAddHost.quickAdd?.offersAddText == true)
     }
 
     @Test func searchItemsShowsThePaletteOnItemsInThePanelAndLeavesTheBrowserWhereItIs() {
@@ -75,17 +77,17 @@ struct AnywherePanelTests {
         rig.panel.showSearch()
         #expect(rig.host.isUp)
         #expect(rig.panel.content == .palette)
-        #expect(rig.shell.palette.mode == .items)
+        #expect(rig.panel.paletteHost.palette.mode == .items)
         #expect(rig.forward.count == 0)
         #expect(rig.rig.hub.paletteRequest == nil)
         // The window's own palette is not opened.
-        #expect(!rig.rig.model.palette.isShown)
+        #expect(!rig.rig.model.paletteHost.palette.isShown)
     }
 
     @Test func escapeClosesThePanelAndGivesTheKeyboardBack() async throws {
         let rig = PanelRig()
         rig.panel.showSearch()
-        rig.shell.palette.escape()
+        rig.panel.paletteHost.palette.escape()
         try await reach { !rig.host.isUp }
         #expect(rig.host.closes == [true])
         #expect(!rig.panel.isShown)
@@ -111,10 +113,10 @@ struct AnywherePanelTests {
     @Test func openBringsMarfaBrowserForwardAndOpensTheItemThere() async throws {
         let rig = PanelRig()
         rig.panel.showSearch()
-        rig.shell.palette.type("Lis")
-        try await reach { rig.shell.palette.foundWords == "Lis" }
-        let chosen = try #require(rig.shell.chosenPaletteEntry)
-        rig.shell.run(chosen)
+        rig.panel.paletteHost.palette.type("Lis")
+        try await reach { rig.panel.paletteHost.palette.foundWords == "Lis" }
+        let chosen = try #require(rig.panel.paletteHost.chosenEntry)
+        rig.panel.paletteHost.run(chosen)
         #expect(rig.forward.count == 1)
         #expect(rig.rig.hub.openRequest == NavigationHub.OpenRequest(itemID: "a"))
         #expect(rig.host.closes == [false])
@@ -128,9 +130,9 @@ struct AnywherePanelTests {
     @Test func commandReturnOpensTheItemInAWindowOfItsOwn() async throws {
         let rig = PanelRig()
         rig.panel.showSearch()
-        rig.shell.palette.type("Lis")
-        try await reach { rig.shell.palette.foundWords == "Lis" }
-        rig.shell.openChosenInNewWindow()
+        rig.panel.paletteHost.palette.type("Lis")
+        try await reach { rig.panel.paletteHost.palette.foundWords == "Lis" }
+        rig.panel.paletteHost.openChosenInNewWindow()
         #expect(rig.rig.hub.openRequest == NavigationHub.OpenRequest(itemID: "a", opening: .ownWindow))
         #expect(rig.forward.count == 1)
     }
@@ -138,10 +140,10 @@ struct AnywherePanelTests {
     @Test func theCommandsAreSearchedInTheBrowserWhichTheyActOn() {
         let rig = PanelRig()
         rig.panel.showSearch()
-        rig.shell.switchPaletteMode()
+        rig.panel.paletteHost.switchMode()
         #expect(rig.rig.hub.paletteRequest == .commands)
         #expect(rig.forward.count == 1)
-        #expect(!rig.shell.palette.isShown)
+        #expect(!rig.panel.paletteHost.palette.isShown)
         #expect(rig.host.closes == [false])
     }
 
@@ -149,8 +151,8 @@ struct AnywherePanelTests {
         let rig = PanelRig()
         rig.panel.showSearch()
         let item = ItemRow.make("a", title: "Lisbon in May")
-        #expect(!rig.shell.actions(for: item).joined().contains(.moveToBin))
-        #expect(rig.rig.model.actions(for: item).joined().contains(.moveToBin))
+        #expect(!rig.panel.paletteHost.actions(for: item).joined().contains(.moveToBin))
+        #expect(rig.rig.model.paletteHost.actions(for: item).joined().contains(.moveToBin))
     }
 
     /// The panel has no window of its own, so a failed make is reported as any text that could not be kept is.
@@ -160,9 +162,9 @@ struct AnywherePanelTests {
         let told = ToldReports(unsaved)
         rig.rig.backend.makeError = NewItemProblem.needs(label: "Species")
         rig.panel.showSearch()
-        rig.shell.palette.type("Nothing like it")
-        try await reach { rig.shell.palette.foundNothing }
-        rig.shell.runChosenPaletteEntry()
+        rig.panel.paletteHost.palette.type("Nothing like it")
+        try await reach { rig.panel.paletteHost.palette.foundNothing }
+        rig.panel.paletteHost.runChosen()
         try await reach { !told.reports.isEmpty }
         #expect(told.reports.map(\.text) == ["Nothing like it"])
         #expect(told.reports.first?.failures.map(\.reason) == ["Species is required"])
@@ -174,12 +176,70 @@ struct AnywherePanelTests {
     @Test func returnWithNothingFoundMakesTheItemAndOpensItInTheBrowser() async throws {
         let rig = PanelRig()
         rig.panel.showSearch()
-        rig.shell.palette.type("Nothing like it")
-        try await reach { rig.shell.palette.foundNothing }
-        rig.shell.runChosenPaletteEntry()
+        rig.panel.paletteHost.palette.type("Nothing like it")
+        try await reach { rig.panel.paletteHost.palette.foundNothing }
+        rig.panel.paletteHost.runChosen()
         try await reach { rig.rig.hub.openRequest != nil }
         #expect(rig.rig.backend.made.map(\.title) == ["Nothing like it"])
         #expect(rig.forward.count == 1)
+    }
+
+    /// Until the item exists, the words are registered, so a quit waits for the make; it opens in the browser.
+    @Test func theWordsStayRegisteredWhileThePanelMakesTheItemAndTheItemIsRecorded() async throws {
+        let rig = PanelRig()
+        let unsaved = rig.rig.model.services.unsavedText
+        let gate = AsyncStream<Void>.makeStream()
+        rig.rig.backend.holdNextMake = gate.stream
+        rig.panel.showSearch()
+        rig.panel.paletteHost.palette.type("Nothing like it")
+        try await reach { rig.panel.paletteHost.palette.foundNothing }
+        rig.panel.paletteHost.runChosen()
+        #expect(unsaved.count == 1)
+        let flushing = Task { await unsaved.flushAll(reportShown: true) }
+        await Task.yield()
+        gate.continuation.yield()
+        #expect(await flushing.value.canProceed)
+        try await reach { rig.rig.hub.openRequest != nil }
+        let made = try #require(rig.rig.hub.openRequest?.itemID)
+        #expect(unsaved.count == 0)
+        #expect(rig.panel.paletteHost.palette.text == "")
+        #expect(rig.rig.marfa.recent.ids.first == made)
+    }
+
+    @Test func tabAndShiftTabStayInsideQuickAddInThePanel() async throws {
+        let rig = PanelRig()
+        await rig.panel.showQuickAdd()
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
+        quick.appear()
+        try await reach { quick.form != nil }
+        quick.title = "Tiles"
+        quick.tabMovesFocus = { true }
+        for _ in 0..<quick.stops.count * 2 {
+            #expect(quick.press(.tab))
+            #expect(rig.panel.content == .quickAdd)
+        }
+        for _ in 0..<quick.stops.count * 2 {
+            #expect(quick.press(.shiftTab))
+            #expect(rig.panel.content == .quickAdd)
+        }
+        quick.tabMovesFocus = { false }
+        #expect(quick.press(.tab))
+        #expect(quick.press(.shiftTab))
+        #expect(rig.panel.content == .quickAdd)
+        #expect(rig.host.isUp)
+        #expect(rig.host.closes.isEmpty)
+    }
+
+    @Test func escapeInAnEmptyQuickAddClosesThePanelAndGivesTheKeyboardBack() async throws {
+        let rig = PanelRig()
+        await rig.panel.showQuickAdd()
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
+        quick.appear()
+        rig.host.pressEscape()
+        try await reach { !rig.host.isUp }
+        #expect(rig.host.closes == [true])
+        #expect(rig.panel.quickAddHost.quickAdd == nil)
+        #expect(rig.rig.backend.made.isEmpty)
     }
 
     @Test func quickAddShowsInThePanelWithTheMarfasTypes() async throws {
@@ -187,16 +247,16 @@ struct AnywherePanelTests {
         await rig.panel.showQuickAdd()
         #expect(rig.host.isUp)
         #expect(rig.panel.content == .quickAdd)
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         #expect(quick.typeOffers.map(\.id).contains("core.task"))
         #expect(rig.forward.count == 0)
-        #expect(rig.rig.model.quickAdd == nil)
+        #expect(rig.rig.model.quickAddHost.quickAdd == nil)
     }
 
     @Test func quickAddsTextIsRegisteredAsInAWindowAndAddClosesAndGivesTheKeyboardBack() async throws {
         let rig = PanelRig()
         await rig.panel.showQuickAdd()
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
         try await reach { quick.form != nil }
         quick.title = "Buy stamps"
@@ -213,7 +273,7 @@ struct AnywherePanelTests {
     @Test func addAndOpenBringsMarfaBrowserForwardWithTheNewItem() async throws {
         let rig = PanelRig()
         await rig.panel.showQuickAdd()
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
         try await reach { quick.form != nil }
         quick.title = "Buy stamps"
@@ -226,7 +286,7 @@ struct AnywherePanelTests {
     @Test func aClickAwayLeavesQuickAddHoldingWordsAndClosesAnEmptyOne() async throws {
         let rig = PanelRig()
         await rig.panel.showQuickAdd()
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
         quick.title = "Half a thought"
         rig.host.clickAway()
@@ -241,12 +301,12 @@ struct AnywherePanelTests {
     @Test func searchItemsLeavesQuickAddHoldingWordsInPlace() async throws {
         let rig = PanelRig()
         await rig.panel.showQuickAdd()
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
         quick.title = "Half a thought"
         rig.panel.showSearch()
         #expect(rig.panel.content == .quickAdd)
-        #expect(rig.shell.quickAdd === quick)
+        #expect(rig.panel.quickAddHost.quickAdd === quick)
         #expect(rig.host.isUp)
     }
 
@@ -255,7 +315,7 @@ struct AnywherePanelTests {
         rig.panel.showSearch()
         await rig.panel.showQuickAdd()
         #expect(rig.panel.content == .quickAdd)
-        #expect(!rig.shell.palette.isShown)
+        #expect(!rig.panel.paletteHost.palette.isShown)
         try await Task.sleep(for: .milliseconds(50))
         #expect(rig.host.isUp)
         #expect(rig.host.closes.isEmpty)
@@ -268,12 +328,12 @@ struct AnywherePanelTests {
         let unsaved = rig.rig.model.services.unsavedText
         let told = ToldReports(unsaved)
         await rig.panel.showQuickAdd()
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
         quick.title = "Half a thought"
         rig.panel.close()
         #expect(!rig.host.isUp)
-        #expect(rig.shell.quickAdd == nil)
+        #expect(rig.panel.quickAddHost.quickAdd == nil)
         try await reach { !told.reports.isEmpty }
         #expect(told.reports.map(\.text) == ["Half a thought"])
         #expect(told.reports.first?.failures.map(\.reason) == [Words.quickAddNotAdded])
@@ -286,30 +346,30 @@ struct AnywherePanelTests {
         let unsaved = rig.rig.model.services.unsavedText
         let told = ToldReports(unsaved)
         await rig.panel.showQuickAdd()
-        let quick = try #require(rig.shell.quickAdd)
+        let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
         rig.panel.close()
         #expect(!rig.host.isUp)
-        #expect(rig.shell.quickAdd == nil)
+        #expect(rig.panel.quickAddHost.quickAdd == nil)
         await Task.yield()
         #expect(told.reports.isEmpty)
         #expect(unsaved.count == 0)
     }
 
-    /// An item opened through a model with no window leaves the fifty most recent in place (#195).
+    /// An item opened from the panel, which has no shell model, leaves the fifty most recent in place (#195).
     @Test func anItemOpenedFromThePanelLeavesTheFiftyAndThePaletteStillListsTwenty() throws {
         let world = (0..<30).map { ItemRow.make("old\($0)") } + [.make("a")]
         let rig = PanelRig(world: world)
         let recent = rig.rig.marfa.recent
         for index in 0..<30 { recent.record("old\(index)") }
-        rig.shell.open("a")
+        rig.panel.paletteHost.run(.result(FoundItem(row: .make("a"), excerpt: nil)))
         #expect(recent.ids.count == 31)
         #expect(recent.ids.first == "a")
         #expect(recent.ids.last == "old0")
 
-        rig.shell.openPalette(.items)
-        #expect(rig.shell.recentRows.count == ShellModel.recentShown)
-        #expect(rig.shell.recentRows.first?.id == "a")
+        rig.panel.paletteHost.show(.items)
+        #expect(rig.panel.paletteHost.recentRows.count == PaletteHost.recentShown)
+        #expect(rig.panel.paletteHost.recentRows.first?.id == "a")
     }
 
     @Test func aPanelServesOnlyItsOwnMarfa() {

@@ -12,9 +12,9 @@ struct BarSearchTests {
     @Test func theBarsSearchOpensThePaletteOnItems() {
         let rig = Rig(place: .allItems)
         rig.model.openSearchFromBar()
-        #expect(rig.model.palette.isShown)
-        #expect(rig.model.palette.mode == .items)
-        #expect(rig.model.palette.text.isEmpty)
+        #expect(rig.model.paletteHost.palette.isShown)
+        #expect(rig.model.paletteHost.palette.mode == .items)
+        #expect(rig.model.paletteHost.palette.text.isEmpty)
         #expect(rig.hub.place == .allItems)
     }
 }

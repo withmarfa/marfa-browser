@@ -28,15 +28,8 @@ extension ShellModel {
     ///
     /// - Parameter names: The names of the collections and the parent the draft names, by ID.
     func newItem(from draft: NewItemDraft, names: [String: String]) {
-        closeQuickAdd(fading: false)
+        quickAddHost.close(fading: false)
         sheets.show(draft: draft, start: NewItemDraft(type: draft.type, tier: draft.tier), names: names)
-    }
-
-    /// What Quick Add's Add Text does: opens the page with what was typed, only where this model draws pages, and
-    /// `nil` elsewhere, so Quick Add offers no Add Text where no page can open.
-    var quickAddText: (@MainActor (NewItemDraft, [String: String]) -> Void)? {
-        guard showsPages else { return nil }
-        return { [weak self] draft, names in self?.newItem(from: draft, names: names) }
     }
 
     /// Whether Back does anything: it goes back, or leaves a new item's page for what showed before it.

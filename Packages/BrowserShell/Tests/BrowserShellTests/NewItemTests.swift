@@ -100,7 +100,7 @@ struct NewItemTests {
     @Test func addTextOpensThePageWithEverythingQuickAddHeld() async throws {
         let rig = await rig()
         rig.model.showQuickAdd(type: "app.plant")
-        let quick = try #require(rig.model.quickAdd)
+        let quick = try #require(rig.model.quickAddHost.quickAdd)
         quick.appear()
         try await reach { quick.form != nil }
         #expect(quick.offersAddText)
@@ -115,7 +115,7 @@ struct NewItemTests {
         let page = try #require(rig.model.sheets.newItem)
         // Before anything waits, the page holds what Quick Add let go of.
         #expect(rig.model.services.unsavedText.count == 1)
-        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.quickAddHost.quickAdd == nil)
         #expect(page.type == "app.plant")
         #expect(page.title == "Monstera")
         #expect(page.tags == ["indoor"])
@@ -127,11 +127,10 @@ struct NewItemTests {
         #expect(rig.backend.made.isEmpty)
     }
 
-    @Test func quickAddOffersAddTextOnlyWhereAPageCanOpen() async throws {
+    @Test func quickAddOffersAddTextWhereAPageCanOpen() async throws {
         let rig = await rig()
-        rig.model.showsPages = false
         rig.model.showQuickAdd()
-        #expect(rig.model.quickAdd?.offersAddText == false)
+        #expect(rig.model.quickAddHost.quickAdd?.offersAddText == true)
     }
 
     // MARK: Add and what it waits for
@@ -530,7 +529,7 @@ struct NewItemTests {
         let rig = await rig(world: [.make("a")])
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
-        rig.model.perform(.open, on: .make("a"))
+        rig.model.paletteHost.perform(.open, on: .make("a"))
         #expect(rig.model.sheets.newItemLeave != nil)
         #expect(rig.model.navigation.openItemID == nil)
     }

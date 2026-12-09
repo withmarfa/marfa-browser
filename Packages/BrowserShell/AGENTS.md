@@ -49,8 +49,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   reads what it needs of the window through `DeleteFlow.Window` at the moment it needs it (the Bin's listing, the open
   item, saving before the Bin, the notice). A request holds the window's model (`owner`) until its delete ends, and so
   does a confirmed answer, so what the delete saves, says and closes still reaches the window.
-- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow` sends to the Bin. When
-  the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each item it named.
+- **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow`
+  sends to the Bin. When the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each
+  item it named.
 - **One delete at a time.** `DeleteFlow.isDeleting` is set while a move to the Bin, a collection delete, a delete for
   good, an empty of the Bin, a view or a collection is read or made, and `isAsking` while its question is up. Every
   request checks both, and every case of `confirm(_:)` guards on `isDeleting` and sets it until the server answers, so a
@@ -78,19 +79,19 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## The open Marfa's model
 
 - **One `MarfaModel` for each open copy, shared by every window.** `AppRoot` makes it, keyed by the Marfa's instance ID
-  and with no singleton, and gives it to every browser window, item window and the panel over another app, each of which
+  and with no singleton, and gives it to every browser window, item window and the panel over another app. Each window
   makes its own `ShellModel(marfa:)` on it, keyed on the model (`.id(ObjectIdentifier(marfa))`) so a new model makes the
-  window's models again. It holds the catalog, the overview (every item) and its counts by type, the
-  favourites and their probes, the held changes, the set-aside changes, and the recent items and types. A window never
-  reads these again itself and starts no loop for them.
+  window's models again, and the panel makes a `PaletteHost` and a `QuickAddHost` on it. It holds the catalog, the
+  overview (every item) and its counts by type, the favourites and their probes, the held changes, the set-aside
+  changes, and the recent items and types. A window never reads these again itself and starts no loop for them.
 - **`AppRoot` stops it when the copy closes.** `MarfaModel.stop()` ends every read, which sign-out, Close Marfa and a
   replaced copy reach through `composed`, and a copy the connection closes by itself reaches through `AppRoot`'s watch
   of `Connection.opened`. After it `isFavourite` answers `false` and makes no probe. A window or panel that still holds
   it draws what it last had.
-- **Recent items keep 50 in one store** (`MarfaModel.recent`). The palette shows the first `ShellModel.recentShown` (20),
+- **Recent items keep 50 in one store** (`MarfaModel.recent`). The palette shows the first `PaletteHost.recentShown` (20),
   so no path can cut the list: every open records into it, the panel's too.
-- **Setting a favourite is quiet.** The page, the palette and every row menu use `ShellModel.setFavourite(_:of:)`, which
-  says only a failure. A menu fixes its targets before the task starts.
+- **Setting a favourite is quiet.** The page and every row menu use `ShellModel.setFavourite(_:of:)`, and the palette
+  `PaletteHost.setFavourite`, which it calls; each says only a failure. A menu fixes its targets before the task starts.
 
 ## The catalog
 
@@ -105,10 +106,30 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **Commands ask the count, not the list.** `isEnabled(_:)` reads `targetCount` and `singleTarget`, which copy and sort
   nothing, and `targets` (sorted) is built only when a command runs.
 
+## The palette and Quick Add
+
+- **`PaletteHost` and `QuickAddHost` are the palette's items mode and Quick Add, for a browser window and for the panel
+  over another app alike.** Each window's `ShellModel` has its own pair (`paletteHost`, `quickAddHost`), and the panel
+  (`AnywherePanel`) has a pair of its own, never a `ShellModel`. They read the open Marfa from the `MarfaModel` and the
+  window only through `PaletteHost.Window` and `QuickAddHost.Window`, whose closures the panel gives itself.
+- **What the window adds stays in `ShellModel`.** The commands mode, the places and the favourites (`commandSections`,
+  `run(_:)`) reach the host through `PaletteHost.Window`, so the panel's palette has none: its mode button hands the
+  commands to a browser window (`searchCommands`), its Actions offer no Move to Bin (no `moveToBin`), and Quick Add offers
+  no Add Text (no `addText`).
+- **Only one of them shows.** Quick Add holding words stays and the palette does not open; an empty Quick Add gives way.
+  Quick Add opening closes the palette at once.
+- **The Return that finds nothing keeps the words.** In both, `PaletteHost.makeItem` registers the words as typed with
+  `UnsavedText` until the item exists, and a failed make reports them. Quick Add's text rules, Tab and Shift-Tab
+  inside it and its Esc are the `QuickAddModel`'s, so they hold in the panel too.
+- **Every open records into `MarfaModel.recent`.** A window records as `ShellModel.open(_:as:)` opens the item, and the
+  panel as it hands the item to a browser window.
+- **The panel shows no notice.** A host's `say` does nothing there, and a problem is told in a browser window.
+
 ## The keyboard after an overlay
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as
-  it closes, through `ShellModel.overlayClosed()`. They never take the keyboard from a text field or the editor.
+  it closes, through `ShellModel.overlayClosed()` in a browser window, and in the panel `FloatingPanel` returns it to the
+  app the person was in. They never take the keyboard from a text field or the editor.
 
 ## The panel's properties
 
@@ -173,7 +194,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   `UndoMenu` draws the items again when what they would read changes.
 - **Not undoable here:** tier moves, Change Type, tags and Delete for good. A tier move needs each item's earlier tier,
   which the model does not hold for items it never read, and a type change can drop fields.
-- **A model with no window still has its undo manager**, and the notice's Undo works.
+- **The panel over another app has no undo manager.** It shows no notice, and its palette offers no action that can be
+  undone.
 
 ## Home counts
 

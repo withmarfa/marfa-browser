@@ -177,7 +177,8 @@ public struct ShellCommands: Commands {
             if let shell { shell.perform(known) } else { noWindow?.perform(known) }
         }
         .keyboardShortcut(
-            known, bindings: bindings, listHasFocus: listHasFocus == true, quickAddShows: shell?.quickAdd != nil
+            known, bindings: bindings, listHasFocus: listHasFocus == true,
+            quickAddShows: shell?.quickAddHost.quickAdd != nil
         )
         .disabled(shell.map { !$0.isEnabled(known) } ?? !(noWindow?.isEnabled(known) ?? false))
     }

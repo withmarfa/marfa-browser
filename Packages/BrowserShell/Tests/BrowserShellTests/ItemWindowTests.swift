@@ -342,9 +342,9 @@ struct ItemWindowTests {
         rig.model.perform(command)
         #expect(calls.forwarded == 1)
         #expect(rig.hub.commandRequest == command)
-        #expect(rig.model.quickAdd == nil)
+        #expect(rig.model.quickAddHost.quickAdd == nil)
         #expect(rig.model.sheets.newItem == nil)
-        #expect(!rig.model.palette.isShown)
+        #expect(!rig.model.paletteHost.palette.isShown)
     }
 
     /// A browser window of the same Marfa, which shares the window's navigation hub.
@@ -398,8 +398,8 @@ struct ItemWindowTests {
         rig.model.perform(.searchCommands)
         let browser = browser(of: rig)
         browser.takeHandedRequests()
-        #expect(browser.palette.isShown)
-        #expect(browser.palette.mode == .commands)
+        #expect(browser.paletteHost.palette.isShown)
+        #expect(browser.paletteHost.palette.mode == .commands)
     }
 
     // MARK: A binned item

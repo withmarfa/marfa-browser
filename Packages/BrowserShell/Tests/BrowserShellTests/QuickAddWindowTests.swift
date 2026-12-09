@@ -43,7 +43,7 @@ extension RealWindowTests {
             try await settle(window)
             rig.model.showQuickAdd()
             try await settle(window)
-            let quick = try #require(rig.model.quickAdd)
+            let quick = try #require(rig.model.quickAddHost.quickAdd)
             try await reach { quick.form != nil }
             try await settle(window) { placeholder(of: fieldWithKeyboard(in: window)) == titlePlaceholder }
             return (window, quick)
@@ -149,7 +149,7 @@ extension RealWindowTests {
             type("Tiles", in: window)
 
             #expect(placeholder(of: fieldWithKeyboard(in: window)) == titlePlaceholder)
-            #expect(rig.model.quickAdd?.title == "Tiles")
+            #expect(rig.model.quickAddHost.quickAdd?.title == "Tiles")
         }
 
         /// The title shows one caret, where typing goes: after the words typed.
@@ -317,7 +317,9 @@ extension RealWindowTests {
             #expect(editor.insertionPointColor.alphaComponent == 0)
 
             quick.cancel()
-            try await settle(window) { rig.model.quickAdd == nil && editor.insertionPointColor.alphaComponent > 0 }
+            try await settle(window) {
+                rig.model.quickAddHost.quickAdd == nil && editor.insertionPointColor.alphaComponent > 0
+            }
         }
 
         /// What an input method does in the field that has the keyboard: marks `marked`, then puts `text` in its place.

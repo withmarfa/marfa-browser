@@ -21,9 +21,10 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// What one browser window does: it runs the commands, opens items, and holds the notices.
 ///
 /// What the window shows of its place (the list, its selection, the open item) is its ``PageModel``. Its sheets and
-/// prompts are its ``ShellSheets``, and its deletes run in its ``DeleteFlow``. What every window of the Marfa shares
-/// (the catalog, the counts, the favourites, the recent items and the held changes) is the ``MarfaModel`` it is made
-/// from. It holds no row: the views read them from the listing as they appear.
+/// prompts are its ``ShellSheets``, its palette and Quick Add are its ``PaletteHost`` and ``QuickAddHost``, and its
+/// deletes run in its ``DeleteFlow``. What every window of the Marfa shares (the catalog, the counts, the favourites,
+/// the recent items and the held changes) is the ``MarfaModel`` it is made from. It holds no row: the views read them
+/// from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
@@ -58,27 +59,15 @@ public final class ShellModel {
     /// The step the notice offers, which the notice's button and the undo manager both run, and only one of them once.
     @ObservationIgnored var noticeUndo: UndoTarget?
 
-    /// The palette, which finds items and commands over the page.
-    let palette: PaletteModel
-    /// Where a model with no window of its own, such as the panel over another app, sends what a window would do and
-    /// show; `nil` for a browser window's own model.
-    @ObservationIgnored var elsewhere: ShellElsewhere?
+    /// The palette, which finds items and commands over the page: its items mode is the panel over another app's too.
+    let paletteHost: PaletteHost
+    /// Quick Add, which the panel over another app has as well.
+    let quickAddHost: QuickAddHost
     /// The item the window of this model is for, when the window is an item's own; `nil` for a browser window.
     ///
     /// The item commands then act on it, whatever the browser shows.
     var windowItem: WindowItem?
 
-    /// The type the palette's Return with nothing found makes, as its offer names it.
-    var paletteNewType = MarfaTypes.note
-    /// Quick Add, while it shows.
-    var quickAdd: QuickAddModel?
-    /// Whether Quick Add fades as it goes: on Esc it does, and after Add it goes at once.
-    var quickAddFadesOut = true
-    /// Whether this model draws pages, as a browser window’s does.
-    ///
-    /// A model with no window, such as one that hosts Quick Add in a panel over other apps, sets it to `false`, so
-    /// nothing it shows offers to open a new item’s page.
-    @ObservationIgnored var showsPages = true
     /// The sheets and prompts the window shows over its page, and a new item's page.
     let sheets: ShellSheets
     /// The window's deletes, with their question and progress.
@@ -102,10 +91,9 @@ public final class ShellModel {
         propertyEdits = PropertyEditModel(
             editing: marfa.backend, unsaved: marfa.services.unsavedText, setAside: marfa.setAside)
         instanceID = marfa.instanceID
-        palette = PaletteModel(pageSize: Self.searchLimit) {
-            [backend = marfa.backend, preferences = marfa.services.preferences] words in
-            try await backend.search(words, in: preferences.searchScope.tier, limit: Self.searchLimit)
-        }
+        let quickAdd = QuickAddHost(marfa: marfa, window: Self.quickAddWindow(reference))
+        quickAddHost = quickAdd
+        paletteHost = PaletteHost(marfa: marfa, quickAdd: quickAdd, window: Self.paletteWindow(reference))
         reference.model = self
     }
 
@@ -154,8 +142,7 @@ public final class ShellModel {
                 return model.windowItem?.id ?? model.navigation.openItemID
             },
             hidePalette: {
-                guard let palette = reference.model?.palette, palette.isShown else { return }
-                palette.hide(fading: false)
+                reference.model?.paletteHost.close()
             },
             report: { result, action, ids in reference.model?.report(result, of: action, on: ids) },
             go: { reference.model?.go(to: $0) },
@@ -225,12 +212,6 @@ public final class ShellModel {
     ///
     /// Opening it in this window leaves a new item's page, which asks first when the page holds words.
     func open(_ id: String, as opening: ItemOpening? = nil) {
-        // A model with no window hands the item to the browser window, which opens it as its own setting says.
-        if let elsewhere {
-            marfa.recent.record(id)
-            elsewhere.open(id, opening)
-            return
-        }
         if let windowItem {
             openFromItemWindow(id, as: opening, in: windowItem)
             return
@@ -308,10 +289,6 @@ public final class ShellModel {
     }
 
     func showProblem(_ text: String) {
-        if let elsewhere {
-            elsewhere.tell(text)
-            return
-        }
         post(ShellNotice(text: text, kind: .problem), lasting: false)
     }
 

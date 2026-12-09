@@ -66,11 +66,11 @@ extension RealWindowTests {
 
             rig.hub.tell("Couldn’t add it.")
             rig.hub.askForPalette(.commands)
-            try await settle(windows) { rig.model.notice != nil && rig.model.palette.isShown }
+            try await settle(windows) { rig.model.notice != nil && rig.model.paletteHost.palette.isShown }
 
             #expect(rig.model.notice?.text == "Couldn’t add it.")
             #expect(behind.notice == nil)
-            #expect(!behind.palette.isShown)
+            #expect(!behind.paletteHost.palette.isShown)
             #expect(rig.hub.problemRequest == nil)
             #expect(rig.hub.paletteRequest == nil)
             for window in windows { window.close() }

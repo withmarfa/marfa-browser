@@ -156,26 +156,24 @@ public struct QuickAddView: View {
 }
 
 extension View {
-    /// Shows the window's Quick Add over its page while `model.quickAdd` is set.
+    /// Shows the window's Quick Add over its page while `host.quickAdd` is set.
     ///
-    /// Its top is 12% down the window, and it is as wide as the card or the window less 24 at each side, with no veil.
+    /// Its top is ``PartSize/paletteTop`` down the window, and it is as wide as ``PartSize/quickAdd`` or the window less
+    /// ``PartSize/paletteMargin`` at each side, with no veil.
     /// It fades in, fades out on Esc and goes at once after Add, and a click outside closes it only while nothing is typed.
-    func quickAdd(model: ShellModel) -> some View {
-        modifier(QuickAddOverlay(model: model))
+    func quickAdd(host: QuickAddHost) -> some View {
+        modifier(QuickAddOverlay(host: host))
     }
 }
 
 private struct QuickAddOverlay: ViewModifier {
-    let model: ShellModel
+    let host: QuickAddHost
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.interfaceTextSize) private var textSize
 
-    /// How far down the window Quick Add's top sits, as a share of the window's height.
-    private static let topShare: CGFloat = 0.12
-
     func body(content: Content) -> some View {
         content.overlay {
-            if let quickAdd = model.quickAdd {
+            if let quickAdd = host.quickAdd {
                 // Placed from the window's own top, not below the title bar's safe area, in either bar, as the palette is.
                 GeometryReader { window in
                     ZStack(alignment: .top) {
@@ -186,9 +184,9 @@ private struct QuickAddOverlay: ViewModifier {
                             .frame(
                                 width: min(
                                     TextScale.points(PartSize.quickAdd, textSize: textSize),
-                                    window.size.width - Spacing.step24 * 2)
+                                    window.size.width - PartSize.paletteMargin * 2)
                             )
-                            .padding(.top, window.size.height * Self.topShare)
+                            .padding(.top, window.size.height * PartSize.paletteTop)
                     }
                 }
                 .ignoresSafeArea()
@@ -196,7 +194,7 @@ private struct QuickAddOverlay: ViewModifier {
             }
         }
         .animation(
-            model.quickAdd != nil || model.quickAddFadesOut ? Motion.fade(reduceMotion: reduceMotion) : nil,
-            value: model.quickAdd == nil)
+            host.quickAdd != nil || host.fadesOut ? Motion.fade(reduceMotion: reduceMotion) : nil,
+            value: host.quickAdd == nil)
     }
 }

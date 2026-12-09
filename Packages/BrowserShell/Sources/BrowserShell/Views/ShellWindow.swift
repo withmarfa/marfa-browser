@@ -24,7 +24,7 @@ struct ShellWindow: View {
         .palette(model: model)
         .givesTheKeyboardBack(model: model)
         .takesHandedRequests(model: model)
-        .quickAdd(model: model)
+        .quickAdd(host: model.quickAddHost)
         .addFiles(model.sheets)
         .onChange(of: model.place) { model.rememberPlace() }
         .focusedSceneValue(\.shell, model)

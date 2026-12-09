@@ -245,9 +245,9 @@ import enum Marfa.Tier
             if let openItem { rig.model.open(openItem, as: .fullPane) }
             if let listing = rig.model.page.listing { listing.prefetch(0..<min(listing.count, 60)) }
             rig.model.openPalette(mode)
-            rig.model.palette.type(words)
-            await waitUntil { words.isEmpty || rig.model.palette.foundWords == words }
-            if actions { rig.model.toggleActions() }
+            rig.model.paletteHost.palette.type(words)
+            await waitUntil { words.isEmpty || rig.model.paletteHost.palette.foundWords == words }
+            if actions { rig.model.paletteHost.toggleActions() }
             try write(
                 PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).palette(model: rig.model),
                 to: folder.appending(path: "\(frame)-\(name).png"), in: colorScheme)

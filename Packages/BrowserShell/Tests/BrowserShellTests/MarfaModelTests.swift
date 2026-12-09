@@ -77,8 +77,8 @@ struct MarfaModelTests {
         first.backend.changeCatalog(.tags)
         try await reach { second.marfa.catalog.tags.count == 1 }
         second.model.openPalette(.commands)
-        second.model.palette.type("later")
-        #expect(second.model.paletteEntries.first == .place(.tag("later"), title: "later"))
+        second.model.paletteHost.palette.type("later")
+        #expect(second.model.paletteHost.entries.first == .place(.tag("later"), title: "later"))
     }
 
     @Test func aSavedViewMadeAndDeletedInOneWindowShowsAndGoesInTheOther() async throws {
@@ -90,8 +90,8 @@ struct MarfaModelTests {
         first.backend.changeCatalog(.views)
         try await reach { second.marfa.catalog.savedViews.count == 1 }
         second.model.openPalette(.commands)
-        second.model.palette.type("reading")
-        #expect(second.model.paletteEntries.first == .place(.view("v1"), title: "Reading"))
+        second.model.paletteHost.palette.type("reading")
+        #expect(second.model.paletteHost.entries.first == .place(.view("v1"), title: "Reading"))
 
         first.backend.viewList = []
         first.backend.changeCatalog(.views)
@@ -291,7 +291,7 @@ struct MarfaModelTests {
 
     @Test func thePalettesFavouriteIsQuietLikeThePages() async throws {
         let rig = Rig(world: [.make("a")])
-        rig.model.perform(.favourite, on: .make("a"))
+        rig.model.paletteHost.perform(.favourite, on: .make("a"))
         try await reach { !rig.backend.applied.isEmpty }
         #expect(rig.backend.applied.first?.1 == ["a"])
         #expect(rig.model.notice == nil)
