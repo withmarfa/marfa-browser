@@ -88,54 +88,37 @@ import Testing
 
     // MARK: Quitting
 
-    @Test func aQuitWhileMarfaInstallsAsksFirst() async throws {
+    @Test func aQuitWhileMarfaInstallsHasWorkToFinishAndAsksFirst() async throws {
         let installer = SteppedInstaller()
         let programs = LocalPrograms(installer: installer)
         let run = Task { await programs.installMarfa() }
         await settle { programs.isInstalling }
-        var asked: [InstallQuitQuestion] = []
-        var restAsked = false
 
-        let quits = await programs.decideQuit {
-            asked.append($0)
-            return false
-        } then: {
-            restAsked = true
-            return true
-        }
-
-        #expect(!quits)
-        #expect(asked == [LocalPrograms.quitQuestion])
-        #expect(!restAsked)
+        #expect(programs.hasWorkToFinish)
+        #expect(programs.quitQuestion == LocalPrograms.quitQuestion)
         #expect(!installer.wasCanceled)
-        #expect(programs.isInstalling)
         installer.send(.finish(try report()))
         _ = await run.value
     }
 
-    @Test func quitStopsTheInstallAndWaitsUntilItHasEnded() async throws {
+    @Test func stoppingWorkStopsTheInstallAndWaitsUntilItHasEnded() async throws {
         let installer = SteppedInstaller()
         let programs = LocalPrograms(installer: installer)
         let run = Task { await programs.installMarfa() }
         await settle { programs.isInstalling }
-        var quitDecided = false
+        var stopped = false
 
-        let quit = Task {
-            let quits = await programs.decideQuit { _ in
-                true
-            } then: {
-                true
-            }
-            quitDecided = true
-            return quits
+        let stop = Task {
+            await programs.stopWork()
+            stopped = true
         }
         await settle { installer.wasCanceled }
-        // The install ends only at its next step, so the quit must still be waiting for it.
-        #expect(!quitDecided)
+        // The install ends only at its next step, so the stop must still be waiting for it.
+        #expect(!stopped)
         #expect(!installer.hasEnded)
         installer.send(.progress(.starting))
 
-        #expect(await quit.value)
+        await stop.value
         #expect(installer.hasEnded)
         guard case .failure(let failure) = await run.value else {
             Issue.record("The install finished.")
@@ -144,66 +127,11 @@ import Testing
         #expect(failure.kind == .canceled)
     }
 
-    @Test func theInstallMovesOnWhileTheQuitQuestionIsOpen() async throws {
-        let installer = SteppedInstaller()
-        let programs = LocalPrograms(installer: installer)
-        let run = Task { await programs.installMarfa() }
-        await settle { programs.isInstalling }
-        var seenWhileAsking: [LocalPrograms.MarfaWork] = []
-        let finished = try report()
-
-        let quits = await programs.decideQuit { _ in
-            installer.send(.progress(.installing(release: nil)))
-            await settle { programs.marfa == .installing(.installing) }
-            installer.send(.finish(finished))
-            await settle { !programs.isInstalling }
-            seenWhileAsking.append(programs.marfa)
-            return false
-        } then: {
-            true
-        }
-
-        #expect(!quits)
-        #expect(seenWhileAsking.count == 1)
-        guard case .installed? = seenWhileAsking.first else {
-            Issue.record("The window did not see the install finish while the question was open.")
-            return
-        }
-        _ = await run.value
-    }
-
-    @Test func dontQuitForTextKeepsTheInstallGoing() async throws {
-        let installer = SteppedInstaller()
-        let programs = LocalPrograms(installer: installer)
-        let run = Task { await programs.installMarfa() }
-        await settle { programs.isInstalling }
-
-        let quits = await programs.decideQuit { _ in
-            true
-        } then: {
-            false
-        }
-
-        #expect(!quits)
-        #expect(!installer.wasCanceled)
-        #expect(programs.isInstalling)
-        installer.send(.finish(try report()))
-        _ = await run.value
-    }
-
-    @Test func aQuitWithNoInstallAsksNothingMore() async {
+    @Test func withNoInstallThereIsNothingToFinishAndNothingToAsk() {
         let programs = LocalPrograms(installer: SteppedInstaller())
-        var asked = false
 
-        let quits = await programs.decideQuit { _ in
-            asked = true
-            return false
-        } then: {
-            true
-        }
-
-        #expect(quits)
-        #expect(!asked)
+        #expect(!programs.hasWorkToFinish)
+        #expect(programs.quitQuestion == nil)
     }
 
     @Test func theQuitQuestionIsInTheCatalog() {

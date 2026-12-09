@@ -16,8 +16,7 @@ let package = Package(
         .target(
             name: "BrowserShell",
             dependencies: [
-                .product(name: "Marfa", package: "marfa-swift"), .product(name: "MarfaIcons", package: "marfa-swift"),
-                .product(name: "MarfaBrandIcons", package: "marfa-swift"),
+                .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
             ],
@@ -35,8 +34,6 @@ let package = Package(
             name: "BrowserShellTests",
             dependencies: [
                 "BrowserShell", .product(name: "Marfa", package: "marfa-swift"),
-                .product(name: "MarfaIcons", package: "marfa-swift"),
-                .product(name: "MarfaBrandIcons", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),

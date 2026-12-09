@@ -853,7 +853,7 @@ private func failInstallUnread(_ host: FakeHost) {
 
 /// What a quit asks while This Mac's work is under way.
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ThisMacQuitTests {
-    @Test func aQuitDuringAHostInstallAsksThenStopsItAndWaits() async throws {
+    @Test func aQuitDuringAHostInstallAsksAndStoppingTheWorkWaitsForIt() async throws {
         let host = FakeHost()
         let gate = HeldCalls()
         host.set { $0.gate = gate }
@@ -863,22 +863,9 @@ private func failInstallUnread(_ host: FakeHost) {
         let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
         await settle { gate.waitingCount == 1 }
         #expect(programs.hasWorkToFinish)
-        var asked: [InstallQuitQuestion] = []
-        let stays = await programs.decideQuit {
-            asked.append($0)
-            return false
-        } then: {
-            true
-        }
-        #expect(!stays)
-        #expect(asked.first?.title == "Stop installing the connector host and quit?")
+        #expect(programs.quitQuestion?.title == "Stop installing the connector host and quit?")
         #expect(programs.isWorkingOnHost)
-        let quits = await programs.decideQuit { _ in
-            true
-        } then: {
-            true
-        }
-        #expect(quits)
+        await programs.stopWork()
         #expect(!programs.isWorkingOnHost)
         await install.value
         guard case .failed = programs.connectorHost else {
