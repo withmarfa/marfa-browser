@@ -176,6 +176,16 @@ final class CountingKeeper: CopyKeeping {
         try await driver.write(body)
     }
 
+    @concurrent func writeKeepingAnswer(_ body: @concurrent @Sendable (WorkingCopy) async throws -> QueuedWrite)
+        async throws -> QueuedWrite
+    {
+        try await driver.writeKeepingAnswer(body)
+    }
+
+    @concurrent func stopKeepingAnswers(for ids: some Sequence<String>) async {
+        await driver.stopKeepingAnswers(for: ids)
+    }
+
     @concurrent func sendNow() async -> SyncCounts {
         count.withLock { $0 += 1 }
         return await driver.sendNow()

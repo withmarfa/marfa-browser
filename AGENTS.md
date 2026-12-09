@@ -98,8 +98,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   save read. The editor treats it as `.saved`. The answer's fields are the item type's names, so the editor does not
   read them.
 - A save the data layer has not heard back on within its patience is `.queued`, online too, and its answer comes as a
-  `SaveSettlement`. Queued text counts as kept. An answer that comes after the editor of the item closed reaches no
-  editor: a refusal then is left in the working copy's queue, and the app does not yet show it
+  `SaveSettlement`. Queued text counts as kept, and its answer is kept until the editor has it or closes. An answer
+  that comes after the editor of the item closed reaches no editor: a refusal then is left in the working copy's
+  queue, and the app does not yet show it
   (withmarfa/marfa-browser#14).
 - The editor learns from a document that reports where its item stands (`DocumentPresenceReporting`) when the item has
   not reached this Mac yet, so a read that fails then shows "Not on This Mac Yet", and when it is deleted while open.
@@ -306,8 +307,9 @@ These protect a person's text. Every change is held to them.
   nothing with another, so the app can show more than one Marfa.
 - **The app has no sync driver of its own.** The package owns sync, the queue and the working copy. Show what the package
   reports, and never write a second path to the server. Every write the app queues goes through `CopyKeeping` in
-  `MarfaConnection`, which the package's `CopyDriver` answers; a trash, a purge and a view's create or delete are the
-  copy's own calls to the server, not queued writes, so they fail offline.
+  `MarfaConnection`, which the package's `CopyDriver` answers. The driver clears a write once the Marfa takes it, so
+  code that reads an answer from the queue writes with `writeKeepingAnswer` and ends with `stopKeepingAnswers`. A
+  trash, a purge and a view's create or delete are the copy's own calls to the server, so they fail offline.
 - **The sign-in asks for the owner's access** (`Authorization.Client.owner`), because the app looks after the owner's
   Marfa. It asks for no more than that.
 

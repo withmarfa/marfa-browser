@@ -356,6 +356,7 @@ struct MarfaDocumentTests {
         let fake = Fixtures.fake([Fixtures.item("a", body: "Body")])
         fake.verdict = { _ in nil }
         let ledger = SettlementLedger()
+        ledger.listen()
         let edit = DocumentEdit(body: "typed")
         let write = try await fake.copy.items.updateAsRead(
             "a", Edit(properties: ["body": .string("typed")], baseVersion: 1))
@@ -366,7 +367,8 @@ struct MarfaDocumentTests {
         _ = try await fake.copy.queue.drain()
         #expect(try await fake.copy.queue.withdraw(write.id) == [write.id])
 
-        let settled = await MarfaDocument.answered(copy: fake.copy, item: "a", ledger: ledger)
+        let settled = await MarfaDocument.answered(
+            copy: fake.copy, keeper: WritingKeeper(copy: fake.copy), item: "a", ledger: ledger)
         #expect(settled.count == 1)
         guard case .refused(let unsent)? = settled.first?.outcome else {
             Issue.record("The settlement was \(String(describing: settled.first)).")
@@ -480,6 +482,14 @@ private class WritingKeeper: CopyKeeping, @unchecked Sendable {
     {
         try await body(copy)
     }
+
+    @concurrent func writeKeepingAnswer(_ body: @concurrent @Sendable (WorkingCopy) async throws -> QueuedWrite)
+        async throws -> QueuedWrite
+    {
+        try await body(copy)
+    }
+
+    @concurrent func stopKeepingAnswers(for ids: some Sequence<String>) async {}
 
     @concurrent func sendNow() async -> SyncCounts {
         await send()

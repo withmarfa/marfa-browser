@@ -111,6 +111,9 @@ public protocol ItemDocument: Sendable {
     func updates() -> AsyncStream<ItemText>
 
     /// The server's answers to saves that were queued, as they arrive, so a refusal after the fact reaches the editor.
+    ///
+    /// An editor holds the stream from before its first save: the answer to a save queued while no stream is held can
+    /// reach no editor.
     func settlements() -> AsyncStream<SaveSettlement>
 }
 

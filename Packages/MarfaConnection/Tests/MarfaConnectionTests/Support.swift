@@ -72,6 +72,15 @@ final class RecordingKeeper: CopyKeeping {
         return result
     }
 
+    @concurrent func writeKeepingAnswer(_ body: @concurrent @Sendable (WorkingCopy) async throws -> QueuedWrite)
+        async throws -> QueuedWrite
+    {
+        try await write(body)
+    }
+
+    /// Sends nothing unless a test says so, so no answer reaches the queue to clear.
+    @concurrent func stopKeepingAnswers(for ids: some Sequence<String>) async {}
+
     @concurrent func sendNow() async -> SyncCounts {
         let (action, gate) = state.withLock {
             $0.sends += 1
