@@ -283,7 +283,7 @@ struct WebhooksModelTests {
         webhooks.beginEditing(try #require(webhooks.webhooks.first))
         webhooks.draft.events = []
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(!report.canProceed)
         #expect(scripted.writes.isEmpty)
@@ -301,7 +301,7 @@ struct WebhooksModelTests {
         #expect(unsaved.count == 1)
         webhooks.newDraft.url = "https://example.com/new"
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(!report.canProceed)
         #expect(scripted.writes.isEmpty)

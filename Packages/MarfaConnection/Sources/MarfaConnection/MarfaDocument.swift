@@ -18,6 +18,8 @@ final class SettlementLedger: Sendable {
         var edit: DocumentEdit
         /// The version the editor read, which the edit was based on.
         var readAt: Int64
+        /// The item type's names for the fields the edit wrote.
+        var fields: PartFields
         /// Whether the editor was told the save is queued, so its answer is reported through the settlements.
         var told = false
         /// The answered write, when the settlements saw it before the save was told as queued.
@@ -41,8 +43,8 @@ final class SettlementLedger: Sendable {
 
     private let state = Mutex(State())
 
-    func record(write: String, edit: DocumentEdit, readAt: Int64) {
-        state.withLock { $0.entries[write] = Entry(edit: edit, readAt: readAt) }
+    func record(write: String, edit: DocumentEdit, readAt: Int64, fields: PartFields) {
+        state.withLock { $0.entries[write] = Entry(edit: edit, readAt: readAt, fields: fields) }
     }
 
     /// Marks the save of `write` as told to the editor as queued, unless its answer was already seen or no settlements
@@ -108,6 +110,17 @@ final class SettlementLedger: Sendable {
     }
 }
 
+/// The item type's names for the fields that hold an item's title and body.
+struct PartFields: Hashable, Sendable {
+    var title: String
+    var body: String
+
+    init(title: String? = nil, body: String? = nil) {
+        self.title = title ?? "title"
+        self.body = body ?? "body"
+    }
+}
+
 /// An ``ItemDocument`` over one item of a working copy.
 ///
 /// It reads the item's title and body by its type's `title_field` and `body_field`, byte for byte. A save sends only the
@@ -143,24 +156,25 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     public func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
         guard !edit.isEmpty else { return .saved(version: version) }
         let write: QueuedWrite
+        let fields: PartFields
         do {
             switch try await KeyChange.retrying(for: patience, { try await queue(edit, readAt: version) }) {
             case .answered(let outcome): return outcome
-            case .queued(let queued): write = queued
+            case .queued(let queued, let names): (write, fields) = (queued, names)
             }
         } catch MarfaError.keyChanging {
             return .held(UnsentEdit(edit: edit, reason: SaveWords.keyChanging))
         }
-        ledger.record(write: write.id, edit: edit, readAt: version)
+        ledger.record(write: write.id, edit: edit, readAt: version, fields: fields)
         await send()
-        return await outcome(of: write.id, edit: edit, readAt: version)
+        return await outcome(of: write.id, edit: edit, readAt: version, fields: fields)
     }
 
     /// What one try to queue a save came to.
     private enum Queuing {
         /// The save ended here, with this outcome.
         case answered(SaveOutcome)
-        case queued(QueuedWrite)
+        case queued(QueuedWrite, PartFields)
     }
 
     /// Reads the item and queues the change, in one try.
@@ -185,10 +199,12 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
                     : .refused(UnsentEdit(edit: edit, reason: SaveWords.refused(error))))
         }
         do {
-            let fields = try await copy.catalog.itemType(item.type)
-            let change = Self.change(edit, titleField: fields.titleField, bodyField: fields.bodyField, version: version)
+            let type = try await copy.catalog.itemType(item.type)
+            let fields = PartFields(title: type.titleField, body: type.bodyField)
+            let change = Self.change(edit, fields: fields, version: version)
             return .queued(
-                try await keeper.writeKeepingAnswer { [id] copy in try await copy.items.updateAsRead(id, change) })
+                try await keeper.writeKeepingAnswer { [id] copy in try await copy.items.updateAsRead(id, change) },
+                fields)
         } catch let error as MarfaError {
             if case .keyChanging = error { throw error }
             return .answered(Self.refusedAtQueue(error, edit: edit))
@@ -309,10 +325,10 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     // MARK: Saving
 
     /// The edit that changes only the fields `edit` names.
-    static func change(_ edit: DocumentEdit, titleField: String?, bodyField: String?, version: Int64) -> Edit {
+    static func change(_ edit: DocumentEdit, fields: PartFields, version: Int64) -> Edit {
         var properties = JSONObject()
-        if let title = edit.title { properties[titleField ?? "title"] = .string(title) }
-        if let body = edit.body { properties[bodyField ?? "body"] = .string(body) }
+        if let title = edit.title { properties[fields.title] = .string(title) }
+        if let body = edit.body { properties[fields.body] = .string(body) }
         return Edit(properties: properties, baseVersion: version)
     }
 
@@ -339,20 +355,20 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// A write that is answered is reported at once. A queue that cannot be read leaves the save queued, since the
     /// write is already kept. A write that left the queue without an answer was withdrawn or discarded, and is not
     /// reported as saved.
-    private func outcome(of write: String, edit: DocumentEdit, readAt: Int64) async -> SaveOutcome {
+    private func outcome(of write: String, edit: DocumentEdit, readAt: Int64, fields: PartFields) async -> SaveOutcome {
         let queue: [QueuedWrite]
         do {
             queue = try await copy.queue.all()
         } catch {
-            return await told(write, edit: edit, readAt: readAt)
+            return await told(write, edit: edit, readAt: readAt, fields: fields)
         }
         guard let queued = queue.first(where: { $0.id == write }) else {
             _ = ledger.claim(write)
             await keeper.stopKeepingAnswers(for: [write])
             return .refused(UnsentEdit(edit: edit, reason: SaveWords.noAnswer))
         }
-        guard let outcome = Self.outcome(of: queued, edit: edit, item: id, readAt: readAt) else {
-            return await told(write, edit: edit, readAt: readAt)
+        guard let outcome = Self.outcome(of: queued, edit: edit, fields: fields, item: id, readAt: readAt) else {
+            return await told(write, edit: edit, readAt: readAt, fields: fields)
         }
         _ = ledger.claim(write)
         await keeper.stopKeepingAnswers(for: [write])
@@ -360,7 +376,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     }
 
     /// Tells the editor the save is queued, or reports the answer the settlements saw first.
-    private func told(_ write: String, edit: DocumentEdit, readAt: Int64) async -> SaveOutcome {
+    private func told(_ write: String, edit: DocumentEdit, readAt: Int64, fields: PartFields) async -> SaveOutcome {
         switch ledger.tellQueued(write) {
         case .told:
             return .queued
@@ -369,7 +385,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             return .queued
         case .answered(let answered):
             await keeper.stopKeepingAnswers(for: [write])
-            return Self.outcome(of: answered, edit: edit, item: id, readAt: readAt) ?? .queued
+            return Self.outcome(of: answered, edit: edit, fields: fields, item: id, readAt: readAt) ?? .queued
         }
     }
 
@@ -377,15 +393,20 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     ///
     /// The version is the one the write's own answer gives. An answer without one falls back to `readAt`, the version
     /// the edit was based on, so the editor never claims a version it did not see. An edit the package moved to a
-    /// conflicted copy names that copy as its item, and is reported as kept there.
-    static func outcome(of write: QueuedWrite, edit: DocumentEdit, item: String, readAt: Int64) -> SaveOutcome? {
+    /// conflicted copy names that copy as its item, and is reported as kept there whole.
+    ///
+    /// - Parameter fields: The item type's names for the fields the edit wrote, which the answer names.
+    static func outcome(
+        of write: QueuedWrite, edit: DocumentEdit, fields: PartFields, item: String, readAt: Int64
+    ) -> SaveOutcome? {
         guard let verdict = write.verdict else { return nil }
-        let version = write.answer?.object?["item"]?.object?["version"]?.integer ?? readAt
+        let answered = write.answer?.object?["item"]?.object?["version"]?.integer
+        let version = answered ?? readAt
         if let target = write.itemId, target != item {
             switch verdict {
             case .accepted, .merged:
-                let fields = write.body["properties"]?.object.map { Array($0.keys).sorted() } ?? []
-                return .keptAsCopy(copyID: target, fields: fields)
+                let names = write.body["properties"]?.object.map { Array($0.keys).sorted() } ?? []
+                return .keptAsCopy(copyID: target, fields: names, copied: edit, version: readAt)
             case .conflicted, .refused, .blocked, .dead:
                 break
             }
@@ -395,11 +416,14 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             return .saved(version: version)
         case .merged(let fields):
             return .merged(version: version, fields: fields)
-        case .conflicted(let sibling, let fields, _):
+        case .conflicted(let sibling, let colliding, _):
             guard let sibling else {
                 return .refused(UnsentEdit(edit: edit, reason: SaveWords.keptItsOwn))
             }
-            return .keptAsCopy(copyID: sibling, fields: fields)
+            guard let answered, let copied = copied(edit, fields: fields, answer: write.answer) else {
+                return .keptAsCopy(copyID: sibling, fields: colliding, copied: edit, version: readAt)
+            }
+            return .keptAsCopy(copyID: sibling, fields: colliding, copied: copied, version: answered)
         case .refused(let refusal):
             if let limit = refusal.requestLimit {
                 return .held(UnsentEdit(edit: edit, reason: SaveWords.tooLarge(size: limit.size, limit: limit.limit)))
@@ -417,6 +441,22 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             return .held(UnsentEdit(edit: edit, reason: SaveWords.dead))
         }
     }
+
+    /// The part of `edit` that went to a conflicted copy, by the strategy the answer gives each colliding field
+    /// (`versions/auto-report`), or `nil` when the answer names no field of the edit under `keep_both_copies`.
+    ///
+    /// A field resolved under `keep_both_copies` keeps the item's value, and the edit's goes to the copy
+    /// (`versions/auto-keep-both`). The item takes every other field of the edit.
+    static func copied(_ edit: DocumentEdit, fields: PartFields, answer: JSONValue?) -> DocumentEdit? {
+        guard let strategy = answer?.object?["conflict_resolution"]?.object?["strategy"]?.object else { return nil }
+        func wentToCopy(_ field: String) -> Bool { strategy[field]?.string == keepBothCopies }
+        let copied = DocumentEdit(
+            title: wentToCopy(fields.title) ? edit.title : nil, body: wentToCopy(fields.body) ? edit.body : nil)
+        return copied.isEmpty ? nil : copied
+    }
+
+    /// The strategy under which the item keeps its own value and the edit's goes to a conflicted copy.
+    static let keepBothCopies = "keep_both_copies"
 
     /// What became of a save the copy would not queue.
     ///
@@ -456,7 +496,9 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
                 }
                 continue
             }
-            guard let outcome = outcome(of: write, edit: entry.edit, item: item, readAt: entry.readAt),
+            guard
+                let outcome = outcome(
+                    of: write, edit: entry.edit, fields: entry.fields, item: item, readAt: entry.readAt),
                 let claimed = ledger.noteAnswered(write)
             else { continue }
             settled.append(id)

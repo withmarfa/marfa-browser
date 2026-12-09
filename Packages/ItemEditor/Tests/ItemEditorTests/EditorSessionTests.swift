@@ -19,7 +19,7 @@ struct EditorSessionTests {
 
         editor.title = "New plan"
         editor.bodyEdited("New body")
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(report.canProceed)
         #expect(document.saves == [.init(edit: DocumentEdit(title: "New plan", body: "New body"), readAt: 1)])
@@ -38,7 +38,7 @@ struct EditorSessionTests {
         await editor.start()
         editor.title = "Renamed"
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(report.canProceed)
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed"), readAt: 1)])
@@ -83,7 +83,7 @@ struct EditorSessionTests {
         page.type("Renamed in the page")
         page.tell()
         #expect(editor.title == "Renamed in the page")
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(report.canProceed)
         #expect(document.saves == [.init(edit: DocumentEdit(title: "Renamed in the page"), readAt: 1)])
@@ -101,7 +101,7 @@ struct EditorSessionTests {
         #expect(editor.title == "Plan", "The session has not heard of the typing yet.")
 
         switch leaving {
-        case "a quit or a sign-out": #expect(await unsaved.flushAll().canProceed)
+        case "a quit or a sign-out": #expect(await unsaved.flushAll(reportShown: true).canProceed)
         case "a flush of the title": #expect(await editor.flush(.title) == .kept)
         default: await editor.stop()
         }
@@ -119,7 +119,7 @@ struct EditorSessionTests {
         let (editor, page) = await withTitlePage(document, unsavedText: unsaved, rescue: scratch.rescue)
         #expect(page.field.utf8.elementsEqual("Plan\r\nwith a line  ".utf8))
 
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         await editor.stop()
 
         #expect(page.titleHandOvers > 0, "The page was asked, and had nothing.")
@@ -290,7 +290,7 @@ struct EditorSessionTests {
         #expect(editor.title == "Typed title")
         page.titleHandOver = .failed("The page did not answer.")
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(!report.canProceed)
         #expect(report.failures.count == 1)
@@ -311,7 +311,7 @@ struct EditorSessionTests {
         editor.attach(page)
         page.held = .text(HandedOverText(markdown: "Typed and not yet reported", generation: page.generation))
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(report.canProceed)
         #expect(document.current?.body == "Typed and not yet reported")
@@ -329,7 +329,7 @@ struct EditorSessionTests {
         editor.bodyEdited("Typed text")
         page.held = .failed("The page did not answer.")
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(!report.canProceed)
         #expect(report.failures.first?.reason.contains("The page did not answer.") == true)
@@ -350,7 +350,7 @@ struct EditorSessionTests {
         editor.bodyEdited("Typed text")
         page.held = .failed("The page did not answer.")
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         let reason = try #require(report.failures.first?.reason)
         #expect(reason.contains("The page did not answer."))
@@ -370,7 +370,7 @@ struct EditorSessionTests {
         await editor.start()
         editor.bodyEdited("Text the Marfa refuses")
 
-        let first = await unsaved.flushAll()
+        let first = await unsaved.flushAll(reportShown: true)
         #expect(first.failures.map(\.name) == ["Text in “Plan”"])
         #expect(first.failures.first?.reason.contains("Your Marfa won’t take this change.") == true)
         #expect(editor.body == "Text the Marfa refuses")
@@ -381,10 +381,10 @@ struct EditorSessionTests {
         #expect(scratch.texts == ["Text the Marfa refuses"])
 
         // Don't Quit changes nothing, so a later quit asks again, until the person chooses Quit Anyway.
-        let second = await unsaved.flushAll()
+        let second = await unsaved.flushAll(reportShown: true)
         #expect(!second.canProceed)
         unsaved.wentAhead()
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(document.saves.count == 1, "Refused text is not sent again until it changes or the person asks.")
 
         document.answer = .server
@@ -480,7 +480,7 @@ struct EditorSessionTests {
         await editor.start()
 
         editor.bodyEdited("First")
-        #expect(await unsaved.flushAll().canProceed, "Text queued in the working copy is durable.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "Text queued in the working copy is durable.")
         editor.bodyEdited("Second")
         await editor.save()
 
@@ -716,7 +716,7 @@ struct EditorSessionTests {
 
         // The page reports the text it was given, as it does when it settles.
         editor.bodyEdited(body)
-        _ = await unsaved.flushAll()
+        _ = await unsaved.flushAll(reportShown: true)
         await editor.stop()
 
         #expect(sameBytes(editor.body, body))

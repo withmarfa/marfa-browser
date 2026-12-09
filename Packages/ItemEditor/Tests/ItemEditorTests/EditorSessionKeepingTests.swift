@@ -169,7 +169,7 @@ struct EditorSessionKeepingTests {
         await editor.start()
 
         editor.bodyEdited("A")
-        guard !(await unsaved.flushAll().canProceed) else {
+        guard !(await unsaved.flushAll(reportShown: true).canProceed) else {
             Issue.record("The first flush of refused text says it was not saved.")
             return
         }
@@ -223,7 +223,10 @@ struct EditorSessionKeepingTests {
         #expect(scratch.texts == ["AB"])
 
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "A"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "A"), version: 1)))
 
         #expect(await eventually { editor.notices.contains { $0.kind == .keptAsCopy("copy-9") } })
         #expect(scratch.texts == ["AB"], "Only text that is in the copy lets its file go.")
@@ -455,9 +458,13 @@ struct EditorSessionKeepingTests {
         let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") })
         #expect(editor.unsentText(of: notice) == "Mine and more")
         #expect(notice.file != nil)
-        #expect(!(await unsaved.flushAll().canProceed), "A notice that only shows acknowledges nothing.")
+        #expect(
+            !(await unsaved.flushAll(reportShown: true).canProceed),
+            "A notice that only shows acknowledges nothing.")
         editor.dismiss(try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }))
-        #expect(await unsaved.flushAll().canProceed, "Dismissing the notice acknowledges the text it names.")
+        #expect(
+            await unsaved.flushAll(reportShown: true).canProceed,
+            "Dismissing the notice acknowledges the text it names.")
 
         editor.bodyEdited("Mine and more again")
         await editor.save()
@@ -503,7 +510,9 @@ struct EditorSessionKeepingTests {
         #expect(editor.holdsTextOfACopy)
         #expect(scratch.texts == ["Mine and more"], "The text typed during the read is in a file.")
         #expect(document.current?.body == "Theirs")
-        #expect(!(await unsaved.flushAll().canProceed), "The held text is listed until it is acknowledged.")
+        #expect(
+            !(await unsaved.flushAll(reportShown: true).canProceed),
+            "The held text is listed until it is acknowledged.")
     }
 
     @Test func textTypedBehindAQueuedSaveGoesOnItsOwnSoTheCoreCanSendItToACopy() async throws {
@@ -545,10 +554,16 @@ struct EditorSessionKeepingTests {
         document.change(body: "Theirs", tell: false)
 
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "A"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "A"), version: 2)))
         #expect(await eventually { editor.holdsTextOfACopy })
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "AB"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "AB"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "AB"), version: 2)))
 
         #expect(await eventually { !editor.holdsTextOfACopy }, "Everything typed is in the copy.")
         #expect(editor.body == "Theirs")
@@ -574,7 +589,10 @@ struct EditorSessionKeepingTests {
         await editor.save()
 
         document.settle(
-            SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .keptAsCopy(copyID: "copy-9", fields: ["body"])))
+            SaveSettlement(
+                edit: DocumentEdit(body: "A"),
+                outcome: .keptAsCopy(
+                    copyID: "copy-9", fields: ["body"], copied: DocumentEdit(body: "A"), version: 1)))
         #expect(await eventually { editor.holdsTextOfACopy })
         #expect(scratch.texts == ["AB"])
         document.settle(SaveSettlement(edit: DocumentEdit(body: "AB"), outcome: .saved(version: 3)))

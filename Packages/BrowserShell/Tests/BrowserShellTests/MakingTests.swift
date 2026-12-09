@@ -518,7 +518,7 @@ struct QuickAddUnsavedTextTests {
     @Test func aQuitIsToldItIsNotAddedAndNothingIsMade() async throws {
         let rig = try await QuickRig()
         rig.type("Ask about the tile workshop")
-        let report = await rig.unsaved.flushAll()
+        let report = await rig.unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["Quick Add"])
         #expect(report.failures.map(\.reason) == [Words.quickAddNotAdded])
         #expect(rig.backend.made.isEmpty)
@@ -538,7 +538,7 @@ struct QuickAddUnsavedTextTests {
         #expect(rig.unsaved.count == 1)
         #expect(rig.backend.made.isEmpty)
         #expect(rig.outcome.added.isEmpty)
-        let quit = await rig.unsaved.flushAll()
+        let quit = await rig.unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name) == ["Quick Add"])
         #expect(rig.backend.made.isEmpty)
     }
@@ -575,7 +575,7 @@ struct QuickAddUnsavedTextTests {
         rig.type("Tiles")
         let adding = Task { await rig.model.add(open: false) }
         try await reach { rig.model.isAdding }
-        let quit = Task { await rig.unsaved.flushAll() }
+        let quit = Task { await rig.unsaved.flushAll(reportShown: true) }
         open.yield()
         #expect(await quit.value.canProceed)
         await adding.value

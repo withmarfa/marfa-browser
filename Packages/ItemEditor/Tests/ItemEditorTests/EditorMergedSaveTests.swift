@@ -265,7 +265,8 @@ struct FakeDocumentMergeTests {
 
         let outcome = try await document.save(DocumentEdit(title: "Mine", body: "mine"), readAt: 1)
 
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+        #expect(
+            outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "mine"), version: 3))
         #expect(sameBytes(document.current?.title, "Mine"))
         #expect(sameBytes(document.current?.body, "theirs"))
         #expect(document.current?.version == 3)
@@ -278,7 +279,10 @@ struct FakeDocumentMergeTests {
 
         let outcome = try await document.save(DocumentEdit(title: "Mine", body: "mine"), readAt: 1)
 
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["title", "body"]))
+        #expect(
+            outcome
+                == .keptAsCopy(
+                    copyID: "copy-1", fields: ["title", "body"], copied: DocumentEdit(body: "mine"), version: 3))
         #expect(sameBytes(document.current?.title, "Mine"))
         #expect(sameBytes(document.current?.body, "theirs"))
         #expect(document.copies["copy-1"] == DocumentEdit(title: "Theirs", body: "mine"))
@@ -299,7 +303,8 @@ struct FakeDocumentMergeTests {
 
         let outcome = try await document.save(DocumentEdit(body: "same"), readAt: 1)
 
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+        #expect(
+            outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "same"), version: 2))
     }
 
     @Test func aFieldSentAsItWasReadLeavesTheOtherWritersText() async throws {
@@ -320,7 +325,10 @@ struct FakeDocumentMergeTests {
 
         let outcome = try await document.save(DocumentEdit(body: "cafe\u{301} more"), readAt: 1)
 
-        #expect(outcome == .keptAsCopy(copyID: "copy-1", fields: ["body"]))
+        #expect(
+            outcome
+                == .keptAsCopy(
+                    copyID: "copy-1", fields: ["body"], copied: DocumentEdit(body: "cafe\u{301} more"), version: 2))
         #expect(sameBytes(document.current?.body, "caf\u{e9}"))
     }
 }

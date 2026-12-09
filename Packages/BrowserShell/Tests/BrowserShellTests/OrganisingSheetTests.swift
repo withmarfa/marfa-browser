@@ -88,7 +88,7 @@ struct OrganisingSheetTests {
         let submitting = Task { await sheet.submit() }
         try await until { rig.backend.writesStarted == 1 }
 
-        let quitting = Task { await rig.model.services.unsavedText.flushAll() }
+        let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(50))
         release.yield()
         let report = await quitting.value
@@ -107,7 +107,7 @@ struct OrganisingSheetTests {
         let submitting = Task { await sheet.submit() }
         try await until { rig.backend.writesStarted == 1 }
 
-        let quitting = Task { await rig.model.services.unsavedText.flushAll() }
+        let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(50))
         #expect(rig.backend.savedViews.isEmpty)
         release.yield()
@@ -181,11 +181,11 @@ struct OrganisingSheetTests {
         let rig = rig(.collection("c1"))
         let sheet = sheet(rig, .renameCollection(id: "c1", current: "Lisbon", version: 7), text: " Lisbon ")
         #expect(!sheet.canSubmit)
-        #expect(await rig.model.services.unsavedText.flushAll().canProceed)
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.renamedCollections.isEmpty)
 
         sheet.text = "Porto"
-        #expect(await rig.model.services.unsavedText.flushAll().canProceed)
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.renamedCollections.map(\.title) == ["Porto"])
         #expect(rig.backend.renamedCollections.map(\.version) == [7])
     }
@@ -194,7 +194,7 @@ struct OrganisingSheetTests {
         let rig = rig(.collection("c1"))
         rig.backend.organiseRefusal = "Changed elsewhere."
         let sheet = sheet(rig, .renameCollection(id: "c1", current: "Lisbon", version: 7), text: "Porto")
-        let report = await rig.model.services.unsavedText.flushAll()
+        let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(report.failures.map(\.reason) == ["Changed elsewhere."])
         #expect(sheet.text == "Porto")
         #expect(sheet.message == "Changed elsewhere.")
@@ -444,7 +444,7 @@ struct OrganisingSheetTests {
         let submitting = Task { await model.submit() }
         try await until { rig.backend.writesStarted == started + 1 }
 
-        let quitting = Task { await rig.model.services.unsavedText.flushAll() }
+        let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(50))
         release.yield()
         let report = await quitting.value
@@ -493,16 +493,16 @@ struct OrganisingSheetTests {
         let model = try await changeType(rig)
         model.selected = "app.plant"
         try await settled(model)
-        #expect(await rig.model.services.unsavedText.flushAll().canProceed)
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.changedTypes.isEmpty)
 
         model.values["species"] = "Pteridium"
-        let report = await rig.model.services.unsavedText.flushAll()
+        let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(report.failures.map(\.reason) == [Words.fieldNeeded("Genus")])
         #expect(model.values["species"] == "Pteridium")
 
         model.values["genus"] = "Pteridium"
-        #expect(await rig.model.services.unsavedText.flushAll().canProceed)
+        #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.changedTypes.count == 1)
     }
 

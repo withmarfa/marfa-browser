@@ -505,7 +505,7 @@ struct PaletteSearchTests {
         #expect(!rig.model.palette.isShown)
         #expect(rig.model.palette.text == "")
         #expect(unsaved.count == 1)
-        #expect(await unsaved.flushAll().failures.map(\.name) == [Words.newItem])
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.name) == [Words.newItem])
     }
 
     @Test func theWordsTypedAfterReturnAreNeverReopenedOrCleared() async throws {
@@ -542,7 +542,7 @@ struct PaletteSearchTests {
         rig.backend.holdNextMake = gate.stream
         await startMake(rig)
         #expect(unsaved.count == 1)
-        let flushing = Task { await unsaved.flushAll() }
+        let flushing = Task { await unsaved.flushAll(reportShown: true) }
         await Task.yield()
         gate.continuation.yield()
         #expect(await flushing.value.canProceed)
@@ -557,7 +557,7 @@ struct PaletteSearchTests {
         let gate = AsyncStream<Void>.makeStream()
         rig.backend.holdNextMake = gate.stream
         await startMake(rig)
-        let flushing = Task { await unsaved.flushAll() }
+        let flushing = Task { await unsaved.flushAll(reportShown: true) }
         await Task.yield()
         gate.continuation.yield()
         let report = await flushing.value

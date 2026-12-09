@@ -34,12 +34,12 @@ struct UnkeptFieldReportsTests {
         let field = Self.refusingField(unsaved)
         await unsaved.letGo(field, text: { "Lisbon" }).value
 
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(quit.failures.map(\.name) == ["New Collection"], "Listed once: the report stands for the field.")
 
         reports.dismiss(reports.current?.id ?? UUID())
         #expect(!unsaved.holds(field))
-        #expect(await unsaved.flushAll().canProceed, "Once read, the next quit does not ask.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "Once read, the next quit does not ask.")
     }
 
     @Test func quitAnywayReadsTheFieldsReport() async {
@@ -133,7 +133,7 @@ struct UnkeptFieldReportsTests {
         #expect(reports.isSaved(report.id))
         #expect(reports.title(of: report) == "The Text in “Lisbon” Is Saved")
         #expect(!reports.message(of: report).contains("Porto"), "No text to copy: it is saved.")
-        #expect(await unsaved.flushAll().canProceed, "A quit has nothing to ask about.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "A quit has nothing to ask about.")
         reports.dismiss(report.id)
         #expect(reports.waiting.isEmpty)
     }
