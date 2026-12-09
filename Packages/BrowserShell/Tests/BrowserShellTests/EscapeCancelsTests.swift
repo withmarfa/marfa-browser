@@ -38,7 +38,7 @@ struct EscapeCancelsTests {
         #expect(rig.model.nameSheet == nil)
         #expect(unsaved.count == 0)
         #expect(rig.backend.collectionsMade.isEmpty)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.collectionsMade.isEmpty)
     }
 

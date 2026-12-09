@@ -184,7 +184,7 @@ struct NewItemTests {
         rig.backend.holdNextMake = gate
         let adding = Task { await rig.model.addNewItem() }
         try await reach { page.isAdding }
-        let quit = Task { await rig.model.services.unsavedText.flushAll() }
+        let quit = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         open.yield()
         open.finish()
         #expect(await quit.value.canProceed)
@@ -561,7 +561,7 @@ struct NewItemTests {
         let rig = await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
-        let report = await rig.model.services.unsavedText.flushAll()
+        let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(report.failures == [.init(name: "New Note", reason: Words.newItemNotAdded)])
         #expect(rig.backend.made.isEmpty)
     }

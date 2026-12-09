@@ -99,7 +99,9 @@ struct NameSheetLettingGoTests {
         #expect(report.text == "Reading")
         #expect(report.failures == [.init(name: Words.newCollection, reason: "No.")])
         #expect(unsaved.count == 1)
-        #expect(await unsaved.flushAll().failures.map(\.name) == [Words.newCollection], "A quit still lists it.")
+        #expect(
+            await unsaved.flushAll(reportShown: true).failures.map(\.name) == [Words.newCollection],
+            "A quit still lists it.")
     }
 
     @Test func aSheetWhoseSaveNeverAnswersIsReportedAfterTheTimeLimit() async throws {
@@ -147,7 +149,7 @@ struct NameSheetLettingGoTests {
         sheet.text = "Reading"
         await sheet.disappear()?.value
 
-        #expect(await unsaved.flushAll().canProceed, "The quit's flush saved it.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "The quit's flush saved it.")
         #expect(closes == 0, "The sheet had gone: closing now would close whatever sheet shows.")
         #expect(unsaved.count == 0)
     }
@@ -285,7 +287,7 @@ struct TagPickerLettingGoTests {
         let picker = picker(unsaved, made: made)
         picker.query = typed
         #expect(unsaved.count == 0, "Typing is a search, not data.")
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
 
         await picker.disappear()?.value
 
@@ -321,8 +323,8 @@ struct TagPickerLettingGoTests {
 
         let choosing = Task { await picker.choose(newRow) }
         try await reach { made.sent.count == 1 }
-        let quit = Task { await unsaved.flushAll() }
-        let second = Task { await unsaved.flushAll() }
+        let quit = Task { await unsaved.flushAll(reportShown: true) }
+        let second = Task { await unsaved.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(20))
         gate.open()
 
@@ -373,7 +375,7 @@ struct TagPickerLettingGoTests {
         #expect(report.text == "lisbon-2027")
         #expect(report.failures == [.init(name: Words.addingTag("lisbon-2027"), reason: "No.")])
         #expect(unsaved.count == 1)
-        #expect(await unsaved.flushAll().failures.map(\.reason) == ["No."], "A quit still lists it.")
+        #expect(await unsaved.flushAll(reportShown: true).failures.map(\.reason) == ["No."], "A quit still lists it.")
         #expect(made.sent.count == 1, "The quit did not send it again.")
     }
 

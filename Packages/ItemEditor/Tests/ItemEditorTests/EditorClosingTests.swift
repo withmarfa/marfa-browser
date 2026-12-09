@@ -199,7 +199,9 @@ struct EditorClosingTests {
         #expect(report.failures.first?.reason.contains(file.path) == true, "The report names the file.")
         #expect(report.files == [file], "Show in Finder selects the file.")
         #expect(scratch.texts == ["Typed just before closing"])
-        #expect(await unsaved.flushAll().canProceed, "The next quit does not ask about text the person was told of.")
+        #expect(
+            await unsaved.flushAll(reportShown: true).canProceed,
+            "The next quit does not ask about text the person was told of.")
         #expect(unsaved.count == 0)
         #expect(document.saves.count == 1, "Nothing is sent after the editor closed.")
     }
@@ -219,7 +221,7 @@ struct EditorClosingTests {
 
         #expect(told.reports.first?.failures.map(\.name) == ["Title"])
         #expect(told.reports.first?.files.isEmpty == true)
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(!quit.canProceed, "Text in no file is never counted as kept.")
     }
 
@@ -241,14 +243,16 @@ struct EditorClosingTests {
 
         let report = try #require(reports.current, "The report waits in the window.")
         let file = try #require(scratch.files.first)
-        let quit = await unsaved.flushAll()
+        let quit = await unsaved.flushAll(reportShown: true)
         #expect(!quit.canProceed, "A quit or a sign-out asks while the report is unread.")
         #expect(quit.failures.map(\.name) == ["Title in “Typed just before closing”"], "It names the item.")
         #expect(quit.failures.first?.reason.contains(file.path) == true, "It names the file.")
-        #expect(!(await unsaved.flushAll().canProceed), "It asks until the person has read the report.")
+        #expect(
+            !(await unsaved.flushAll(reportShown: true).canProceed),
+            "It asks until the person has read the report.")
 
         reports.dismiss(report.id)
-        #expect(await unsaved.flushAll().canProceed, "Once read, the next quit goes ahead.")
+        #expect(await unsaved.flushAll(reportShown: true).canProceed, "Once read, the next quit goes ahead.")
         #expect(told.reports.isEmpty)
     }
 
@@ -261,12 +265,12 @@ struct EditorClosingTests {
         let report = UnkeptTextReport(
             item: "Plan", failures: [FlushReport.Failure(name: "Text", reason: "Not saved.")], files: [])
         reports.tell(report)
-        #expect(!(await unsaved.flushAll().canProceed))
+        #expect(!(await unsaved.flushAll(reportShown: true).canProceed))
 
         reports.windowClosed(window)
 
         #expect(told.reports == [report], "An alert of its own is read before it goes.")
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 
     @Test func aReportOutlivesTheWindowThatHeldIt() {

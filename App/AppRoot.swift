@@ -76,7 +76,7 @@ final class AppRoot {
     /// A quit asks about the programs' work first, then stops a sign-out and saves the text fields, then asks whether
     /// to quit anyway.
     @ObservationIgnored private(set) lazy var quitDecision = QuitDecision(
-        text: unsavedText, flush: { [signOuts, unsavedText] in await signOuts.flush(unsavedText) },
+        text: unsavedText, flush: { [signOuts, unsavedText] in await signOuts.flush(unsavedText, reportShown: true) },
         signOutIsRunning: { [signOuts] in signOuts.isRunning },
         work: QuitDecision.Work(
             isUnderWay: { [programs] in programs.hasWorkToFinish },
@@ -307,7 +307,7 @@ final class AppRoot {
 
     /// Asks every text field to save, and says whether all kept their text.
     func flushText() async -> Bool {
-        let report = await signOuts.flush(unsavedText)
+        let report = await signOuts.flush(unsavedText, reportShown: true)
         unsavedProblem = report.canProceed ? nil : Self.words(for: report)
         return report.canProceed
     }

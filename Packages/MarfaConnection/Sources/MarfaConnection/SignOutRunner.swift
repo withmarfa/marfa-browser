@@ -54,13 +54,16 @@ public final class SignOutRunner {
     ///
     /// A sign-out can run a long time, such as sending a long queue or ending the sign-in at the Marfa. It goes on
     /// running when the wait ends.
-    public func flush(_ text: UnsavedText) async -> FlushReport {
+    ///
+    /// - Parameter reportShown: Whether the caller shows the person the report, as ``UnsavedText/flushAll(reportShown:)``
+    ///   takes it.
+    public func flush(_ text: UnsavedText, reportShown: Bool) async -> FlushReport {
         if let running {
             staying = true
             prompt.answer(.stay)
             await Self.wait(for: running, limit: patience)
         }
-        return await text.flushAll()
+        return await text.flushAll(reportShown: reportShown)
     }
 
     /// Returns when `task` has finished or `limit` has passed, whichever is first.

@@ -56,7 +56,7 @@ private struct Quit {
             text: text,
             flush: {
                 steps.add("flush")
-                return await text.flushAll()
+                return await text.flushAll(reportShown: true)
             },
             signOutIsRunning: { signOutRunning },
             work: QuitDecision.Work(
@@ -259,7 +259,7 @@ struct QuitDecisionTests {
             "Note", flush: { @MainActor in .failed(reason: "Refused.") }, wentAhead: { wentAhead += 1 })
         let questions = Steps()
         let decision = QuitDecision(
-            text: text, flush: { await text.flushAll() }, signOutIsRunning: { false },
+            text: text, flush: { await text.flushAll(reportShown: true) }, signOutIsRunning: { false },
             work: QuitDecision.Work(isUnderWay: { false }, askToStop: { true }, stop: {}),
             askQuitAnyway: { _ in
                 let quitsAnyway = !questions.all.isEmpty

@@ -319,7 +319,7 @@ struct ConnectorModelTests {
         await connector.reload()
         connector.draft.values["owner"] = "withmarfa"
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(report.canProceed)
         #expect(scripted.writes.first?.json?["owner"] as? String == "withmarfa")

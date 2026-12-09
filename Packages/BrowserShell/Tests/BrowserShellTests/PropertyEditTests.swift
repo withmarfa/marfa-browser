@@ -68,7 +68,7 @@ struct PropertyEditTests {
         rig.model.set(.text("Porto"))
         rig.model.cancel()
         #expect(rig.model.draft == nil)
-        #expect(await rig.unsaved.flushAll().canProceed)
+        #expect(await rig.unsaved.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.propertiesSet.isEmpty)
         #expect(rig.unsaved.count == 0)
     }
@@ -145,7 +145,7 @@ struct PropertyEditTests {
         await rig.open()
         rig.model.set(.text("Porto"))
         #expect(rig.unsaved.count == 1)
-        let report = await rig.unsaved.flushAll()
+        let report = await rig.unsaved.flushAll(reportShown: true)
         #expect(report.canProceed)
         #expect(rig.backend.propertiesSet.first?.value == .string("Porto"))
         #expect(rig.unsaved.count == 0)
@@ -156,7 +156,7 @@ struct PropertyEditTests {
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await rig.open()
         rig.model.set(.text("Porto"))
-        let report = await rig.unsaved.flushAll()
+        let report = await rig.unsaved.flushAll(reportShown: true)
         #expect(!report.canProceed)
         #expect(report.failures.first?.name == "Place in “Trip”")
         #expect(rig.model.draft?.entry == .text("Porto"))
@@ -196,7 +196,7 @@ struct PropertyEditTests {
                 value: .string("Lisbon"), version: 3, words: { $0?.string }, saved: {})
             model.set(.text("Porto"))
         }
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
         #expect(report.canProceed)
         #expect(backend.propertiesSet.first?.value == .string("Porto"))
         #expect(unsaved.count == 0)
@@ -252,7 +252,7 @@ struct PropertyEditTests {
         #expect(rig.model.setAside.items.first?.draft.entry == .text("Porto"))
         #expect(rig.model.setAside.items.first?.problem.contains("No.") == true)
         #expect(rig.unsaved.count == 2)
-        let report = await rig.unsaved.flushAll()
+        let report = await rig.unsaved.flushAll(reportShown: true)
         #expect(report.failures.count == 1)
         #expect(report.failures.first?.name.contains("Trip") == true)
         rig.backend.propertyAnswer = .saved
@@ -315,7 +315,7 @@ struct PropertyEditTests {
         await rig.open("due", kind: .date, value: nil)
         await rig.model.leave()
         await rig.open("indoors", kind: .boolean, value: nil)
-        #expect(await rig.unsaved.flushAll().canProceed)
+        #expect(await rig.unsaved.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.propertiesSet.isEmpty)
     }
 
@@ -563,7 +563,7 @@ struct TagPickerTests {
         let model = model(use: use, log: log, unsaved: unsaved)
         model.query = "azulejos"
         #expect(unsaved.count == 0)
-        #expect(await unsaved.flushAll().canProceed)
+        #expect(await unsaved.flushAll(reportShown: true).canProceed)
         #expect(log.calls.isEmpty)
         #expect(model.query == "azulejos")
     }

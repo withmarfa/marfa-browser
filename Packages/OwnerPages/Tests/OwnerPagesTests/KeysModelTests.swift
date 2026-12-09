@@ -251,7 +251,7 @@ struct KeysModelTests {
         keys.registerDrafts()
         keys.draft.label = "Half made"
 
-        let report = await unsaved.flushAll()
+        let report = await unsaved.flushAll(reportShown: true)
 
         #expect(!report.canProceed)
         #expect(scripted.writes.isEmpty)

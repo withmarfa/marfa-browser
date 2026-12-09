@@ -600,7 +600,7 @@ public final class EditorSession {
         let parts = EditorPart.allCases.filter { lingering[$0] != nil }
         guard !parts.isEmpty else { return nil }
         let names = Dictionary(uniqueKeysWithValues: parts.map { (fieldName($0), $0.fieldName) })
-        let report = await unsavedText.flush(parts.compactMap { lingering[$0] })
+        let report = await unsavedText.flush(parts.compactMap { lingering[$0] }, reportShown: true)
         guard !report.canProceed else { return nil }
         let failures = report.failures.map {
             FlushReport.Failure(name: names[$0.name] ?? $0.name, reason: $0.reason)

@@ -118,7 +118,7 @@ struct EditorSessionKeepingTests {
         await editor.start()
 
         editor.bodyEdited("A")
-        guard !(await unsaved.flushAll().canProceed) else {
+        guard !(await unsaved.flushAll(reportShown: true).canProceed) else {
             Issue.record("The first flush of refused text says it was not saved.")
             return
         }
@@ -404,9 +404,13 @@ struct EditorSessionKeepingTests {
         let notice = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") })
         #expect(editor.unsentText(of: notice) == "Mine and more")
         #expect(notice.file != nil)
-        #expect(!(await unsaved.flushAll().canProceed), "A notice that only shows acknowledges nothing.")
+        #expect(
+            !(await unsaved.flushAll(reportShown: true).canProceed),
+            "A notice that only shows acknowledges nothing.")
         editor.dismiss(try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }))
-        #expect(await unsaved.flushAll().canProceed, "Dismissing the notice acknowledges the text it names.")
+        #expect(
+            await unsaved.flushAll(reportShown: true).canProceed,
+            "Dismissing the notice acknowledges the text it names.")
 
         editor.bodyEdited("Mine and more again")
         await editor.save()
@@ -452,7 +456,9 @@ struct EditorSessionKeepingTests {
         #expect(editor.holdsTextOfACopy)
         #expect(scratch.texts == ["Mine and more"], "The text typed during the read is in a file.")
         #expect(document.current?.body == "Theirs")
-        #expect(!(await unsaved.flushAll().canProceed), "The held text is listed until it is acknowledged.")
+        #expect(
+            !(await unsaved.flushAll(reportShown: true).canProceed),
+            "The held text is listed until it is acknowledged.")
     }
 
     @Test func textTypedBehindAQueuedSaveGoesOnItsOwnSoTheCoreCanSendItToACopy() async throws {

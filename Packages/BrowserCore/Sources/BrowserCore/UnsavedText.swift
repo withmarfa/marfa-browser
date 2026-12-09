@@ -96,8 +96,9 @@ public final class UnsavedText {
     /// - Parameters:
     ///   - wentAhead: Runs when the person reads a flush's failures and goes ahead anyway (``wentAhead()``).
     ///   - quitStopped: Runs when a quit does not happen (``quitStopped()``).
-    ///   - reported: Runs when the field's failure is in the report a flush gives back, before the flush returns. A
-    ///     failure that answers after the time ran out is not in the report, so this does not run for it.
+    ///   - reported: Runs when the field's failure is in the report a flush gives back and the caller shows that report,
+    ///     before the flush returns. A failure that answers after the time ran out is not in the report, so this does
+    ///     not run for it.
     public func register(
         _ name: String, flush: @escaping Flush, wentAhead: (@MainActor () -> Void)? = nil,
         quitStopped: (@MainActor () -> Void)? = nil, reported: (@MainActor () -> Void)? = nil
@@ -220,7 +221,7 @@ public final class UnsavedText {
         guard entries[registration.id] != nil else { return Task {} }
         entries[registration.id]?.wentAway = true
         return Task {
-            let report = await flush([registration])
+            let report = await flush([registration], reportShown: tellNotKept != nil)
             guard !report.canProceed, holds(registration) else { return }
             tellNotKept?(
                 UnkeptTextReport(
@@ -245,19 +246,23 @@ public final class UnsavedText {
     ///
     /// A field that has not answered when the time runs out counts as failed, so a stuck field never lets the app quit
     /// as if its text were safe.
-    public func flushAll() async -> FlushReport {
-        await flush(entries)
+    ///
+    /// - Parameter reportShown: Whether the caller shows the person the report. Only then is a failing field told that
+    ///   its failure reached the person (`reported` in ``register(_:flush:wentAhead:quitStopped:reported:)``).
+    public func flushAll(reportShown: Bool) async -> FlushReport {
+        await flush(entries, reportShown: reportShown)
     }
 
-    /// Asks the fields of `registrations` that are still registered to save, all at once, as ``flushAll()`` does.
+    /// Asks the fields of `registrations` that are still registered to save, all at once, as
+    /// ``flushAll(reportShown:)`` does.
     ///
     /// An editor that has closed flushes only the fields it left registered, to tell the person at once.
-    public func flush(_ registrations: [Registration]) async -> FlushReport {
+    public func flush(_ registrations: [Registration], reportShown: Bool) async -> FlushReport {
         let asked = Set(registrations.map(\.id))
-        return await flush(entries.filter { asked.contains($0.key) })
+        return await flush(entries.filter { asked.contains($0.key) }, reportShown: reportShown)
     }
 
-    private func flush(_ pending: [UUID: Entry]) async -> FlushReport {
+    private func flush(_ pending: [UUID: Entry], reportShown: Bool) async -> FlushReport {
         guard !pending.isEmpty else { return FlushReport() }
         let race = FlushRace(expected: pending.count)
         for entry in pending {
@@ -281,7 +286,7 @@ public final class UnsavedText {
             case nil: FlushReport.Failure(name: entry.name, reason: "It did not finish saving in time.")
             }
         }
-        for (id, entry) in pending {
+        for (id, entry) in pending where reportShown {
             if case .failed = answers[id] { entry.reported?() }
         }
         return FlushReport(failures: failures)
