@@ -9,12 +9,14 @@ import Testing
 /// A Marfa to run the server-only calls against, named by the environment.
 ///
 /// The package's fake copy cannot preview a delete, trash or purge, or send a write, so these calls are proven only
-/// against a server. Set `MARFA_LIVE_URL` and `MARFA_LIVE_KEY` (a key with every owner permission, for a test instance)
-/// to run the tests that make their own items and delete them for good. To run the deletes of a parent and its
-/// children as well, name items made for the test: `MARFA_LIVE_PARENT`, and its children in `MARFA_LIVE_CHILDREN`,
-/// separated by commas. Naming 19 or more other items in `MARFA_LIVE_FILLERS` runs the delete of all of them at once
-/// instead, so the children fall in a later group than their parent. Those tests delete the named items for good.
-/// The Bin test deletes for good only the items it makes, and reads the Bin only until it has seen them.
+/// against a server. Set `MARFA_API_URL` and `MARFA_API_KEY` (a key with every owner permission, for a test instance)
+/// to run the tests that only read. The tests that make their own items and delete them for good also need
+/// `MARFA_LIVE_DELETES` set to the same address as `MARFA_API_URL`, so a shell signed in to a Marfa that a person
+/// keeps never runs them. To run the deletes of a parent and its children as well, name items made for the test:
+/// `MARFA_LIVE_PARENT`, and its children in `MARFA_LIVE_CHILDREN`, separated by commas. Naming 19 or more other items
+/// in `MARFA_LIVE_FILLERS` runs the delete of all of them at once instead, so the children fall in a later group than
+/// their parent. Those tests delete the named items for good. The Bin test deletes for good only the items it makes,
+/// and reads the Bin only until it has seen them.
 /// `xcodebuild` passes a variable to the tests when its name starts with `TEST_RUNNER_`.
 struct Live {
     let url: URL
@@ -25,8 +27,8 @@ struct Live {
 
     init?() {
         let environment = ProcessInfo.processInfo.environment
-        guard let address = environment["MARFA_LIVE_URL"], let url = URL(string: address),
-            let key = environment["MARFA_LIVE_KEY"], !key.isEmpty
+        guard let address = environment["MARFA_API_URL"], let url = URL(string: address),
+            let key = environment["MARFA_API_KEY"], !key.isEmpty
         else { return nil }
         self.url = url
         self.key = key
@@ -36,6 +38,11 @@ struct Live {
     }
 
     static var isConfigured: Bool { Live() != nil }
+    /// Whether the environment allows the tests that delete items for good: it names a Marfa and repeats its address.
+    static var mayDelete: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return Live() != nil && environment["MARFA_LIVE_DELETES"] == environment["MARFA_API_URL"]
+    }
     static var namesOneParent: Bool { Live().map { $0.parent != nil && $0.fillers.isEmpty } ?? false }
     static var namesManyItems: Bool { Live().map { $0.parent != nil && !$0.fillers.isEmpty } ?? false }
 
@@ -179,7 +186,7 @@ final class CountingKeeper: CopyKeeping {
     @concurrent func catchUpNow() async -> Date? { await driver.catchUpNow() }
 }
 
-@Suite(.enabled(if: Live.isConfigured), .serialized)
+@Suite(.enabled(if: Live.mayDelete), .serialized)
 @MainActor
 struct LiveServerTests {
     /// Each write reaches the server with no editor open, no sign-out and no Sync Now.
@@ -219,7 +226,7 @@ struct LiveServerTests {
 
         let id = try await backend.make(NewItemDraft(type: "core.note", title: tag, tier: .feed)).id
         made.append(id)
-        #expect(try await live.serverHolds(id) { $0.tier == .feed && $0.title == tag })
+        #expect(try await live.serverHolds(id) { $0.tier == .feed && $0.properties["title"] == .string(tag) })
 
         #expect(await backend.apply(.setTier(.library), to: [id]).isComplete)
         #expect(try await live.serverHolds(id) { $0.tier == .library })
@@ -317,7 +324,7 @@ struct LiveServerTests {
 /// The small sheets' writes, against a test Marfa.
 ///
 /// Each makes its own items, views and collections and removes them.
-@Suite(.enabled(if: Live.isConfigured), .serialized)
+@Suite(.enabled(if: Live.mayDelete), .serialized)
 @MainActor
 struct LiveOrganisingTests {
     private static let types = ["core.collection", "core.bookmark", "core.note", "system.view"]
@@ -510,7 +517,7 @@ struct LiveOrganisingTests {
     }
 }
 
-@Suite(.enabled(if: Live.isConfigured), .serialized)
+@Suite(.enabled(if: Live.mayDelete), .serialized)
 @MainActor
 struct LivePropertyTests {
     /// A property changed in the panel reaches the Marfa.
@@ -595,7 +602,7 @@ struct LivePropertyTests {
 }
 
 /// The Bin as the window lists and empties it, against a test Marfa.
-@Suite(.enabled(if: Live.isConfigured), .serialized)
+@Suite(.enabled(if: Live.mayDelete), .serialized)
 @MainActor
 struct LiveBinTests {
     /// Deleting for good the Bin items the list showed, at the versions shown, leaves an item binned later.

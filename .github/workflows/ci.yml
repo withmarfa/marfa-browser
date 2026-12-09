@@ -97,6 +97,8 @@ jobs:
         run: Scripts/check-rules.test.sh
       - name: Test the release scripts
         run: python3 Scripts/release/test_release.py
+      - name: Test the live verdict check
+        run: Scripts/live-verdict.test.sh
 
   # The editor page is built from `Packages/ItemEditor/Page` and the built file is committed into the package, so the
   # app's build needs no Node. This job builds it again and fails when the committed file is not what the source makes.

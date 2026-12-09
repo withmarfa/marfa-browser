@@ -20,7 +20,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 | `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
-| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its `LiveServerTests` run only when their environment names a test Marfa, because the package's fake copy cannot send a write or preview a delete, trash or purge. |
+| `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its live suites (`Live*Tests`) run only against a test Marfa that the environment names (see Live tests), because the package's fake copy cannot send a write or preview a delete, trash or purge. |
 | `Packages/BrowserShell/` | The browser window: its bar, the lists, how an item opens, the window before its Marfa opens, and the app's commands. Also the panel (`Anywhere/`) that shows the palette and Quick Add over another app, on a shell model with no window. |
 | `Packages/ItemEditor/` | The editor for an item's title and text: the session that saves it, the web view host, the formatting bar, and the page (`Page/`) with its built file in `Sources/ItemEditor/Editor/`. |
 | `Packages/ItemLinks/` | `marfa://` links and the setting for where Marfa links open. |
@@ -465,6 +465,20 @@ which counts a composed and a decomposed "é" as equal.
 
 Do not launch the app from an agent session: it opens a window.
 
+### Live tests
+
+The tests that send a write to a real Marfa skip themselves unless their environment names one. **Use a Marfa that can be
+lost**: they need a key with every owner permission, and some delete items for good. `Scripts/live-tests.sh` runs them all
+against a throwaway Marfa, and `live.yml` runs it weekly and on demand.
+
+| Suite | Needs | Writes or deletes |
+| --- | --- | --- |
+| `MarfaConnection`: `LiveAccountTests`, `LiveCollectionReadingTests` | `MARFA_API_URL`, `MARFA_API_KEY` | Nothing on the Marfa |
+| `MarfaConnection`: `LiveServerTests`, `LiveOrganisingTests`, `LivePropertyTests`, `LiveBinTests` | The same, and `MARFA_LIVE_DELETES` equal to `MARFA_API_URL` | Items, views and collections they make, for good; and the items `MARFA_LIVE_PARENT`, `MARFA_LIVE_CHILDREN` and `MARFA_LIVE_FILLERS` name |
+| `LiveScreens` | `MARFA_API_URL`, `MARFA_API_KEY`, `BROWSER_LIVE_RENDER_DIR` | Nothing on the Marfa; pictures in the folder |
+
+`xcodebuild` passes a variable to the tests only with the `TEST_RUNNER_` prefix; `swift test` passes the plain name.
+
 ## CI
 
 `ci.yml` has five jobs and a roll-up. `Classify changes` decides whether a change can affect the build, `Lint Swift`,
@@ -502,7 +516,8 @@ the release reads or signs, as `Scripts/ci-changes.sh` decides. A pull request t
 `Scripts/check-build.sh` holds the Debug build to what a build from a clone carries; the archive is held to
 `verify-app.sh` instead, because it carries a feed address and a key on purpose. Both check that the app claims its two URL
 schemes. `check-build.sh` also checks that a Debug build has a bundle identifier of its own, and `verify-app.sh` that the
-archive is `Marfa Browser.app` with the release's bundle identifier and display name.
+archive is `Marfa Browser.app` with the release's bundle identifier and display name. Before tagging, check that
+`live.yml`'s last run is green, or run it.
 
 The `release` environment has no required reviewer, because agents release. Its one rule is a deployment rule that
 admits only `v*` tags. The `Release tags` ruleset limits who can create, move or delete a `v*` tag: the environment
