@@ -249,12 +249,8 @@ struct ListHeader: View {
                 isFavourite: model.marfa.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
                 onFavourite: {
-                    let isFavourite = model.marfa.isFavourite(id)
-                    Task {
-                        await model.apply(
-                            isFavourite ? .removeTag(ItemDetail.favouriteTag) : .addTag(ItemDetail.favouriteTag),
-                            to: [id])
-                    }
+                    let isOn = !model.marfa.isFavourite(id)
+                    Task { await model.setFavourite(isOn, of: id) }
                 },
                 onFilter: toggleFilters,
                 icon: {

@@ -53,15 +53,18 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 - **One `MarfaModel` for each open copy, shared by every window.** `AppRoot` makes it, keyed by the Marfa's instance ID
   and with no singleton, and gives it to every browser window, item window and the panel over another app, each of which
-  makes its own `ShellModel(marfa:)` on it. It holds the catalog, the overview (every item) and its counts by type, the
+  makes its own `ShellModel(marfa:)` on it, keyed on the model (`.id(ObjectIdentifier(marfa))`) so a new model makes the
+  window's models again. It holds the catalog, the overview (every item) and its counts by type, the
   favourites and their probes, the held changes, the set-aside changes, and the recent items and types. A window never
   reads these again itself and starts no loop for them.
 - **`AppRoot` stops it when the copy closes.** `MarfaModel.stop()` ends every read, which sign-out, Close Marfa and a
-  closed copy all reach through `composed`. A window or panel that still holds it draws what it last had.
+  replaced copy reach through `composed`, and a copy the connection closes by itself reaches through `AppRoot`'s watch
+  of `Connection.opened`. After it `isFavourite` answers `false` and makes no probe. A window or panel that still holds
+  it draws what it last had.
 - **Recent items keep 50 in one store** (`MarfaModel.recent`). The palette shows the first `ShellModel.recentShown` (20),
   so no path can cut the list: every open records into it, the panel's too.
-- **Setting a favourite is quiet.** The page and the palette both use `ShellModel.setFavourite(_:of:)`, which says only a
-  failure.
+- **Setting a favourite is quiet.** The page, the palette and every row menu use `ShellModel.setFavourite(_:of:)`, which
+  says only a failure. A menu fixes its targets before the task starts.
 
 ## The catalog
 
@@ -71,6 +74,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **It follows the copy.** `catalogChanges()` gives `.all` first, then what changed, and `MarfaCatalog` reads the parts
   named after gathering a run of changes for 250 ms. It reads everything again when the link comes back online. A window
   that makes a change reads the part itself only where it needs the answer at once (a saved view it is about to go to).
+  Reads can overlap, and a part read after a newer read of it has started is dropped, so the older answer never wins.
 - **`typeNames` is made when the types change**, not each time a view reads it.
 - **Commands ask the count, not the list.** `isEnabled(_:)` reads `targetCount` and `singleTarget`, which copy and sort
   nothing, and `targets` (sorted) is built only when a command runs.

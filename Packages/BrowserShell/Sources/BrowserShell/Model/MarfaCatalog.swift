@@ -22,7 +22,10 @@ final class MarfaCatalog {
     @ObservationIgnored private var gathering: Task<Void, Never>?
     @ObservationIgnored private var attempted: CatalogChange = []
     @ObservationIgnored private var isStopped = false
-    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+    /// How many reads have started, and the number of the newest read that asked for each part.
+    @ObservationIgnored private var readsStarted = 0
+    @ObservationIgnored private var newestRead: [CatalogChange: Int] = [:]
 
     /// - Parameter gather: How long a run of changes is gathered before the parts they name are read.
     init(backend: any ItemCatalog, gather: Duration = .milliseconds(250)) {
@@ -31,26 +34,47 @@ final class MarfaCatalog {
     }
 
     /// Reads the parts named, and keeps the last good value of a part whose read fails.
+    ///
+    /// Reads can overlap. A part read after a newer read of that part has started is dropped, so an older answer that
+    /// arrives last never replaces a newer one.
     func read(_ parts: CatalogChange = .all) async {
+        readsStarted += 1
+        let number = readsStarted
+        for part in Self.eachPart where parts.contains(part) { newestRead[part] = number }
         async let types = parts.contains(.types) ? try? await backend.types() : nil
         async let views = parts.contains(.views) ? try? await backend.views() : nil
         async let tags = parts.contains(.tags) ? try? await backend.tags() : nil
         let (readTypes, readViews, readTags) = await (types, views, tags)
         guard !isStopped else { return }
-        if let readTypes, readTypes != self.types {
+        var current: CatalogChange = []
+        for part in Self.eachPart where parts.contains(part) && newestRead[part] == number { current.insert(part) }
+        if current.contains(.types), let readTypes, readTypes != self.types {
             self.types = readTypes
             typeNames = TypeNames(readTypes)
         }
-        if let readViews, readViews != savedViews { savedViews = readViews }
-        if let readTags, readTags != self.tags { self.tags = readTags }
-        attempted.formUnion(parts)
+        if current.contains(.views), let readViews, readViews != savedViews { savedViews = readViews }
+        if current.contains(.tags), let readTags, readTags != self.tags { self.tags = readTags }
+        attempted.formUnion(current)
         if attempted == .all { settle() }
     }
 
-    /// Waits for the first read of all three parts, or for the catalog to stop.
+    private static let eachPart: [CatalogChange] = [.types, .views, .tags]
+
+    /// Waits for the first read of all three parts, for the catalog to stop, or for the waiting task to be cancelled.
     func firstRead() async {
-        guard !hasRead, !isStopped else { return }
-        await withCheckedContinuation { waiting.append($0) }
+        guard !hasRead, !isStopped, !Task.isCancelled else { return }
+        let key = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                waiting[key] = continuation
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.stopWaiting(key) }
+        }
+    }
+
+    private func stopWaiting(_ key: UUID) {
+        waiting.removeValue(forKey: key)?.resume()
     }
 
     /// Reads as the copy says the catalog changed, until the task ends: at once for the first change, which is
@@ -88,8 +112,8 @@ final class MarfaCatalog {
 
     private func settle() {
         hasRead = true
-        let waiting = waiting
-        self.waiting = []
+        let waiting = waiting.values
+        self.waiting = [:]
         for waiter in waiting { waiter.resume() }
     }
 }

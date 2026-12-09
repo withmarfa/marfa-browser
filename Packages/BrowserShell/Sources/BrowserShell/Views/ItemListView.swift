@@ -411,10 +411,8 @@ struct RowMenu: View {
             }
             Divider()
             CommandItem(isFavourite ? .removeFromFavourites : .addToFavourites) {
-                let change: ItemAction =
-                    isFavourite ? .removeTag(ItemDetail.favouriteTag) : .addTag(ItemDetail.favouriteTag)
-                let ids = targets
-                Task { await model.apply(change, to: ids) }
+                let (isOn, ids) = (!isFavourite, targets)
+                Task { await model.setFavourite(isOn, of: ids) }
             }
             if row.tier == .feed {
                 CommandItem(.moveToLibrary) { act(.keepInLibrary) }

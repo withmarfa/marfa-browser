@@ -231,10 +231,19 @@ final class FakeBackend: ShellBackend {
         return viewList
     }
     func query(forView id: String) async -> SavedViewQuery? { nil }
+    /// Gates the next reads of the tags wait at, one for each read in order.
+    ///
+    /// They let reads finish out of order. A read answers with the tags it found when it started.
+    var tagGates: [AsyncStream<Void>] = []
+
     func tags() async throws -> [TagUse] {
         tagReads += 1
         if let catalogFailure { throw catalogFailure }
-        return tagList
+        let found = tagList
+        if !tagGates.isEmpty {
+            for await _ in tagGates.removeFirst() { break }
+        }
+        return found
     }
 
     /// A stream of its own, which begins with everything, as a copy's does.

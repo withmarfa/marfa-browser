@@ -153,6 +153,40 @@ struct MarfaModelTests {
         #expect(rig.backend.viewReads == 2 && rig.backend.tagReads == 2)
     }
 
+    @Test func aReadThatFinishesAfterANewerOneKeepsNothing() async throws {
+        let rig = Rig()
+        let older = AsyncStream<Void>.makeStream()
+        let newer = AsyncStream<Void>.makeStream()
+        rig.backend.tagGates = [older.stream, newer.stream]
+        rig.backend.tagList = [TagUse(name: "old", count: 1)]
+        let first = Task { await rig.marfa.catalog.read(.tags) }
+        try await reach { rig.backend.tagReads == 1 }
+        rig.backend.tagList = [TagUse(name: "new", count: 1)]
+        let second = Task { await rig.marfa.catalog.read(.tags) }
+        try await reach { rig.backend.tagReads == 2 }
+        newer.continuation.yield()
+        await second.value
+        #expect(rig.marfa.catalog.tags == [TagUse(name: "new", count: 1)])
+        older.continuation.yield()
+        await first.value
+        #expect(
+            rig.marfa.catalog.tags == [TagUse(name: "new", count: 1)], "The older read finished last and kept nothing.")
+    }
+
+    @Test func aNewerReadOfOnePartDoesNotDropWhatAnOlderReadOfAnotherPartFound() async throws {
+        let rig = Rig()
+        let older = AsyncStream<Void>.makeStream()
+        rig.backend.tagGates = [older.stream]
+        rig.backend.typeList = [note]
+        let first = Task { await rig.marfa.catalog.read(.all) }
+        try await reach { rig.backend.tagReads == 1 }
+        await rig.marfa.catalog.read(.views)
+        older.continuation.yield()
+        await first.value
+        #expect(rig.marfa.catalog.types == [note])
+        #expect(rig.marfa.catalog.hasRead)
+    }
+
     @Test func typeNamesIsMadeOnlyWhenTheTypesChange() async {
         let rig = Rig()
         rig.backend.typeList = [note]
@@ -198,11 +232,30 @@ struct MarfaModelTests {
     @Test func stoppingLetsAWaitForTheFirstReadGoAndDropsTheProbes() async {
         let rig = Rig()
         _ = rig.marfa.isFavourite("a")
-        let made = rig.source.made.count
         rig.marfa.stop()
         await rig.marfa.catalog.firstRead()
-        _ = rig.marfa.isFavourite("a")
-        #expect(rig.source.made.count == made + 1, "A probe is made again: the old ones were dropped.")
+        let made = rig.source.made.count
+        #expect(!rig.marfa.isFavourite("a"))
+        #expect(rig.source.made.count == made, "After stop no probe is made, so none is kept or left running.")
+    }
+
+    @Test func aCancelledWaitForTheFirstReadReturnsAtOnce() async throws {
+        let rig = Rig()
+        let waiter = Task { await rig.marfa.catalog.firstRead() }
+        try await Task.sleep(for: .milliseconds(50))
+        waiter.cancel()
+        await waiter.value
+        #expect(!rig.marfa.catalog.hasRead, "Nothing was read, and the waiter still went.")
+    }
+
+    @Test func aWaitStartedAlreadyCancelledReturnsAtOnce() async {
+        let rig = Rig()
+        let waiter = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await rig.marfa.catalog.firstRead()
+        }
+        await waiter.value
+        #expect(!rig.marfa.catalog.hasRead)
     }
 
     @Test func aModelStartedTwiceFollowsTheCatalogOnce() async throws {
@@ -223,6 +276,16 @@ struct MarfaModelTests {
         await rig.marfa.catalog.read()
         let other = Rig(sharing: rig)
         #expect(other.model.newMenu.all.map(\.id).contains("core.note"))
+    }
+
+    @Test func aRowMenuFavouritesEveryTargetQuietlyAndSaysOnlyAFailure() async {
+        let rig = Rig(world: [.make("a"), .make("b")])
+        #expect(await rig.model.setFavourite(true, of: ["a", "b"]))
+        #expect(rig.backend.applied.first?.1 == ["a", "b"])
+        #expect(rig.model.notice == nil)
+        rig.backend.failing = ["b"]
+        #expect(await rig.model.setFavourite(false, of: ["a", "b"]) == false)
+        #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 2))
     }
 
     @Test func thePalettesFavouriteIsQuietLikeThePages() async throws {

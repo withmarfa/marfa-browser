@@ -39,6 +39,7 @@ public final class MarfaModel {
     @ObservationIgnored private var probeOrder: [String] = []
     @ObservationIgnored private var running: [Task<Void, Never>] = []
     @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var hasStopped = false
 
     /// - Parameters:
     ///   - services: What the packages share, which the model reads its listings from.
@@ -101,6 +102,7 @@ public final class MarfaModel {
     ///
     /// It is safe to call twice.
     public func stop() {
+        hasStopped = true
         for task in running { task.cancel() }
         running = []
         catalog.stop()
@@ -151,8 +153,10 @@ public final class MarfaModel {
     /// Whether the item is a favourite, which a menu reads to offer Add to Favourites or Remove from Favourites.
     ///
     /// Favourites are the items tagged `favorite`. This asks about the one item, so it reads no part of the list of
-    /// favourites and stays right while that list is still filling. Every window asks the same few listings.
+    /// favourites and stays right while that list is still filling. Every window asks the same few listings. After
+    /// ``stop()`` it makes and keeps no listing, and answers `false`.
     func isFavourite(_ id: String) -> Bool {
+        guard !hasStopped else { return false }
         if let probe = favouriteProbes[id] { return probe.count > 0 }
         guard let query = PlaceQuery.favourite(id: id, tag: ItemDetail.favouriteTag) else { return false }
         let probe = services.listings.listing(for: query)

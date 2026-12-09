@@ -176,6 +176,7 @@ private struct ConnectionView: View {
         case .open:
             if let shell = root.shell {
                 BrowserShellView(marfa: shell.marfa)
+                    .id(ObjectIdentifier(shell.marfa))
             }
         case .failed(let message):
             UnopenedWindow(title: address) {

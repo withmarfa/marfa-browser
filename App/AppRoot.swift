@@ -98,8 +98,14 @@ final class AppRoot {
     ///
     /// Whatever replaces or clears them stops the Marfa's model, so nothing reads a copy that has closed.
     @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)? {
-        didSet { oldValue?.shell.marfa.stop() }
+        didSet {
+            oldValue?.shell.marfa.stop()
+            closeWatch?.cancel()
+            closeWatch = nil
+        }
     }
+    /// Stops the model of the copy in ``composed`` when the connection closes that copy by itself.
+    @ObservationIgnored private var closeWatch: Task<Void, Never>?
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     @ObservationIgnored private var exportSchedule: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -236,6 +242,12 @@ final class AppRoot {
         marfa.start()
         let shell = Shell(marfa: marfa, sync: data.sync)
         composed = (copy, shell)
+        closeWatch = Task { [weak connection] in
+            for await isOpen in Observations({ @MainActor in connection?.opened?.copy === copy }) where !isOpen {
+                marfa.stop()
+                return
+            }
+        }
         return shell
     }
 

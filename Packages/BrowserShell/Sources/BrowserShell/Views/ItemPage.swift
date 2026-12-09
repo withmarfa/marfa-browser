@@ -35,7 +35,6 @@ struct ItemPage: View {
 /// and what is said of an action are the main window's.
 public struct ItemWindowView: View {
     private let value: ItemWindowValue
-    private let marfa: MarfaModel
     @State private var shell: ShellModel
     @State private var watcher: ItemWatcher
     @Environment(\.dismiss) private var dismiss
@@ -51,13 +50,16 @@ public struct ItemWindowView: View {
         bringBrowserForward: @escaping @MainActor () -> Void
     ) {
         self.value = value
-        self.marfa = marfa
         let watcher = ItemWatcher(itemID: value.itemID, source: marfa.services.listings)
         let shell = ShellModel(marfa: marfa)
         shell.windowItem = WindowItem(id: value.itemID, watcher: watcher, bringBrowserForward: bringBrowserForward)
         _watcher = State(initialValue: watcher)
         _shell = State(initialValue: shell)
     }
+
+    /// The Marfa this window's shell was made for, which the app keys the window on, so a window never holds a shell
+    /// of one Marfa and the model of another.
+    private var marfa: MarfaModel { shell.marfa }
 
     public var body: some View {
         if value.instanceID == marfa.instanceID {

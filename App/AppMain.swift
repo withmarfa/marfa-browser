@@ -53,6 +53,7 @@ struct AppMain: App {
                         value: value, marfa: shell.marfa,
                         bringBrowserForward: { [windows = root.browserWindows] in ShownWindow.bringForward(windows) }
                     )
+                    .id(ObjectIdentifier(shell.marfa))
                     .appearance(of: root.preferences)
                 } else {
                     ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")

@@ -936,50 +936,6 @@
         }
       }
     },
-    "Added to Favourites." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Added to Favourites."
-          }
-        }
-      }
-    },
-    "%lld items added to Favourites." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items added to Favourites."
-          }
-        }
-      }
-    },
-    "Removed from Favourites." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Removed from Favourites."
-          }
-        }
-      }
-    },
-    "%lld items removed from Favourites." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld items removed from Favourites."
-          }
-        }
-      }
-    },
     "Removed the tag %@ from %lld items." : {
       "extractionState" : "manual",
       "localizations" : {

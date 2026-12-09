@@ -42,10 +42,18 @@ extension ShellModel {
     ///
     /// Only a failure is said: the star showing the change is the answer.
     func setFavourite(_ on: Bool, of id: String) async -> Bool {
+        await setFavourite(on, of: [id])
+    }
+
+    /// Adds the favourite tag to the items or takes it off, and says only a failure.
+    ///
+    /// The caller fixes `ids` before the task that calls this starts, so the person's selection changing meanwhile
+    /// changes nothing.
+    func setFavourite(_ on: Bool, of ids: [String]) async -> Bool {
         let tag = ItemDetail.favouriteTag
-        let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [id])
+        let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: ids)
         guard let first = result.failures.first else { return true }
-        showProblem(Words.failure(first.reason, count: 1, of: 1))
+        showProblem(Words.failure(first.reason, count: result.failures.count, of: ids.count))
         return false
     }
 

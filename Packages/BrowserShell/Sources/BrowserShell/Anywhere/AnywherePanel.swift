@@ -26,10 +26,11 @@ public protocol FloatingPanelHosting: AnyObject {
 /// with no browser window brought forward.
 ///
 /// It holds a shell model of its own with no window, made from the open Marfa's model that every window shares, so the
-/// palette and Quick Add work as they do in a window, through their own entry points: ``ShellModel/openPalette(_:)`` and ``ShellModel/showQuickAdd(type:)``. What a window would do
-/// is handed to a browser window: opening an item and the palette's commands bring Marfa Browser forward, and a
-/// problem is told there. Quick Add's text is registered with ``UnsavedText`` as in a window. The panel closes when
-/// its part does, after Add or Esc, and gives the keyboard back to the app the person was in.
+/// palette and Quick Add work as they do in a window, through their own entry points: ``ShellModel/openPalette(_:)``
+/// and ``ShellModel/showQuickAdd(type:)``. What a window would do is handed to a browser window: opening an item
+/// and the palette's commands bring Marfa Browser forward, and a problem is told there. Quick Add's text is registered
+/// with ``UnsavedText`` as in a window. The panel closes when its part does, after Add or Esc, and gives the keyboard
+/// back to the app the person was in.
 @MainActor
 public final class AnywherePanel {
     /// What the panel holds now.

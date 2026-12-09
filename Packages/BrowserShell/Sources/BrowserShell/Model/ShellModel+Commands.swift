@@ -165,7 +165,7 @@ extension ShellModel {
             ids: ids, carriers: carriers, use: marfa.catalog.tags, unsaved: services.unsavedText,
             setTag: { [weak self] tag, on in
                 await Self.changeTag(on ? .addTag(tag) : .removeTag(tag), on: ids, through: backend) { result, action in
-                    self?.tagChanged(result, of: action, on: ids)
+                    self?.report(result, of: action, on: ids)
                 }
             })
     }
@@ -177,7 +177,7 @@ extension ShellModel {
     func addTag(_ name: String, to ids: [String]? = nil) async -> TagChange {
         let ids = ids ?? targets
         return await Self.changeTag(.addTag(name), on: ids, through: backend) { [weak self] result, action in
-            self?.tagChanged(result, of: action, on: ids)
+            self?.report(result, of: action, on: ids)
         }
     }
 
@@ -207,13 +207,6 @@ extension ShellModel {
         guard !kept.isEmpty else { return TagChange(kept: [], problem: problem) }
         changed(result, action)
         return TagChange(kept: kept, problem: problem)
-    }
-
-    /// Says what became of a tag change some items took.
-    ///
-    /// The catalog hears of the change itself.
-    private func tagChanged(_ result: BatchResult, of action: ItemAction, on ids: [String]) {
-        report(result, of: action, on: ids)
     }
 
     /// The model of a small sheet, with what saving it does.
