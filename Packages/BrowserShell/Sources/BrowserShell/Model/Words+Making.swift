@@ -124,6 +124,16 @@ extension Words {
             : String(localized: "\(count) files were added but couldn’t join \(collection).", bundle: .module)
     }
 
+    static var fileIsFolder: String { String(localized: "Folders can’t be added.", bundle: .module) }
+    static var fileUnreadable: String { String(localized: "This file can’t be read.", bundle: .module) }
+
+    /// What the dialog says of the files it could not add, which stay in its list for Add to try again.
+    static func filesFailed(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "1 file couldn’t be added. Choose Add to try again.", bundle: .module)
+            : String(localized: "\(count) files couldn’t be added. Choose Add to try again.", bundle: .module)
+    }
+
     static func filesSkipped(_ count: Int) -> String {
         count == 1
             ? String(localized: "Skipped 1 file already in your Marfa.", bundle: .module)

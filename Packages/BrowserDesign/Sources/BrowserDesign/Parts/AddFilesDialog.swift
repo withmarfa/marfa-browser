@@ -5,7 +5,8 @@ import SwiftUI
 ///
 /// Put it inside the system's `sheet`. It is 520 wide, its words and buttons 20 in from the edge. Every row is the
 /// same: the icon, the name, then the size; a file the Marfa holds already carries Already in Marfa after its name, and
-/// a file that will be skipped is drawn in the secondary colour. More than six files scroll inside the group. While
+/// a file that will be skipped is drawn in the secondary colour, and a file that could not be added carries why under
+/// its name. More than six files scroll inside the group. While
 /// files are dragged over it, an accent edge shows inside its own.
 public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Element: Identifiable {
     /// What a row shows.
@@ -18,9 +19,12 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         public var isHeld: Bool
         /// Whether the file will not be added.
         public var isSkipped: Bool
+        /// Why the file could not be added, shown under its name, or `nil` where it could.
+        public var problem: Text?
 
         public init(
-            name: String, size: Text?, icon: String?, family: TypeFamily, isHeld: Bool, isSkipped: Bool
+            name: String, size: Text?, icon: String?, family: TypeFamily, isHeld: Bool, isSkipped: Bool,
+            problem: Text? = nil
         ) {
             self.name = name
             self.size = size
@@ -28,6 +32,7 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
             self.family = family
             self.isHeld = isHeld
             self.isSkipped = isSkipped
+            self.problem = problem
         }
     }
 
@@ -138,12 +143,24 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         HStack(spacing: Spacing.related) {
             TypeIcon(face.icon, family: face.family)
                 .opacity(face.isSkipped ? ControlFade.iconButton : 1)
-            HStack(spacing: Spacing.step6) {
-                Text(verbatim: face.name)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if face.isHeld {
-                    TagLabel(heldWords).fixedSize()
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                HStack(spacing: Spacing.step6) {
+                    Text(verbatim: face.name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if face.isHeld {
+                        TagLabel(heldWords).fixedSize()
+                    }
+                }
+                if let problem = face.problem {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.step6) {
+                        Image(symbol: .warning).textStyle(.callout).foregroundStyle(DesignColor.destructive)
+                            .accessibilityHidden(true)
+                        problem
+                            .textStyle(.callout)
+                            .foregroundStyle(DesignColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,7 +173,8 @@ public struct AddFilesDialog<Rows: RandomAccessCollection>: View where Rows.Elem
         }
         .foregroundStyle(face.isSkipped ? DesignColor.textSecondary : DesignColor.text)
         .padding(.horizontal, Spacing.textEdge)
-        .scaledFrame(height: RowHeight.list)
+        .padding(.vertical, face.problem == nil ? 0 : Spacing.step6)
+        .scaledFrame(minHeight: RowHeight.list)
     }
 }
 
@@ -167,6 +185,7 @@ struct AddFilesDialogGallery: View {
         var name: String
         var size: String
         var held = false
+        var problem: String?
     }
 
     @State private var skip = true
@@ -182,6 +201,14 @@ struct AddFilesDialogGallery: View {
             dialog(
                 (1...9).map { File(name: "IMG_04\($0).heic", size: "\($0).1 MB") },
                 detail: Text(verbatim: "Copies can’t be checked now, so every file will be added."), isTargeted: true)
+            dialog(
+                [
+                    File(
+                        name: "ferry-times.pdf", size: "212 KB", problem: "The Marfa can’t be reached right now."),
+                    File(name: "Ferry timetables", size: "", problem: "Folders can’t be added."),
+                ],
+                detail: Text(verbatim: "Added 1 file. 2 files couldn’t be added. Choose Add to try again."),
+                isTargeted: false)
         }
         .padding(Spacing.step24)
         .background(DesignColor.desk)
@@ -193,7 +220,8 @@ struct AddFilesDialogGallery: View {
             face: { file in
                 .init(
                     name: file.name, size: Text(verbatim: file.size), icon: "lucide:file-image", family: .sky,
-                    isHeld: file.held, isSkipped: file.held && skip)
+                    isHeld: file.held, isSkipped: file.held && skip,
+                    problem: file.problem.map { Text(verbatim: $0) })
             }, heldWords: Text(verbatim: "Already in Marfa"),
             skip: (Text(verbatim: "Skip files already in your Marfa"), $skip), cancel: Text(Words.cancel),
             action: Text(Words.addFiles(count: files.filter { !($0.held && skip) }.count)), canAdd: true,

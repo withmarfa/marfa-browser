@@ -163,6 +163,8 @@ final class FakeBackend: ShellBackend {
     private(set) var addedTo: [String?] = []
     /// Files, by name, that fail to add.
     var failingFiles: Set<String> = []
+    /// What a file in ``failingFiles`` fails with.
+    var failingFileError: any Error = FakeFailure()
     var joinRefusal: String?
     /// Whether the Marfa holds each file's bytes, by name; a file not named is not held.
     var fileCopies: [String: FileCopies] = [:]
@@ -380,7 +382,7 @@ final class FakeBackend: ShellBackend {
             holdNextAddFile = nil
             for await _ in gate { break }
         }
-        if failingFiles.contains(file.lastPathComponent) { throw FakeFailure() }
+        if failingFiles.contains(file.lastPathComponent) { throw failingFileError }
         added.append(file)
         addedTo.append(collection)
         return AddedFile(id: "file-\(added.count)", collectionRefusal: joinRefusal)
@@ -488,7 +490,7 @@ struct Rig {
 
     init(
         world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil,
-        panes: PaneProviders = PaneProviders(),
+        panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut }
     ) {
         let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
@@ -500,7 +502,7 @@ struct Rig {
         hub = NavigationHub(place: place)
         preferences = AppPreferences(defaults: defaults)
         let services = BrowserServices(
-            listings: source, documents: NoDocuments(), unsavedText: UnsavedText(), navigation: hub,
+            listings: source, documents: NoDocuments(), unsavedText: unsavedText, navigation: hub,
             preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: panes, shortcut: shortcut)
         model = ShellModel(services: services, backend: backend, defaults: defaults)

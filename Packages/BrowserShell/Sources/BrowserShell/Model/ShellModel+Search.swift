@@ -123,12 +123,7 @@ extension ShellModel {
             let commands = PaletteResults.narrow(
                 listedCommands.map(PaletteEntry.command) + placeEntries, to: words, title: title(of:),
                 isEnabled: { entry in if case .command(let command) = entry { isEnabled(command) } else { true } })
-            let titled =
-                palette.foundWords == nil
-                ? []
-                : palette.found.filter {
-                    PaletteResults.titleHolds($0.row.title, PaletteResults.words(palette.foundWords ?? ""))
-                }
+            let titled = PaletteResults.group(palette.found, by: PaletteResults.words(palette.foundWords ?? "")).titles
             return [
                 PaletteSection(id: "commands", heading: DesignWords.commands.string, entries: commands),
                 PaletteSection(
@@ -244,7 +239,7 @@ extension ShellModel {
     /// words in the items mode, makes an item named with them.
     func runChosenPaletteEntry() {
         if palette.mode == .items, palette.foundNothing {
-            makeItem(titled: palette.words)
+            makeItem(titled: palette.words, typed: palette.text)
         } else if let entry = chosenPaletteEntry {
             run(entry)
         }
@@ -349,19 +344,36 @@ extension ShellModel {
 
     /// Makes an item named `title`, offline too, and opens it: the palette's Return with nothing found.
     ///
+    /// The palette is free from Return on. Until the item exists, `typed` (the words as typed, spaces and all) is a
+    /// field registered with ``UnsavedText``, so a quit or a sign-out waits for the make or lists the words. When the
+    /// make fails the words are reported with the reason, as any text that could not be kept is.
+    ///
     /// It goes through the one create path, with an ID made on this Mac. On a type's page it makes that type when a
     /// title is all the type needs, and otherwise a note.
-    func makeItem(titled title: String) {
+    func makeItem(titled title: String, typed: String) {
         palette.hide(fading: false)
-        Task {
+        let making = Task { () -> Result<(item: MadeItem, type: String), any Error> in
             let type = await paletteMakeType()
             let draft = NewItemDraft(type: type, title: title, tier: place == .feed ? .feed : .library)
-            do {
-                let made = try await backend.make(draft)
-                recentTypes.made(type)
-                open(made.id, as: newItemOpening)
-            } catch {
-                showProblem(Words.makingProblem(error))
+            do { return .success((try await backend.make(draft), type)) } catch { return .failure(error) }
+        }
+        let unsaved = services.unsavedText
+        let field = unsaved.register(Words.newItem) {
+            switch await making.value {
+            case .success: .kept
+            case .failure(let error): .failed(reason: Words.makingProblem(error))
+            }
+        }
+        // A make that has not answered within the list's patience is reported as any slow save is, and a late answer
+        // takes the report back.
+        Task {
+            switch await unsaved.withinPatience(making) {
+            case .success(let made)?:
+                unsaved.unregister(field)
+                recentTypes.made(made.type)
+                open(made.item.id, as: newItemOpening)
+            case .failure?, nil:
+                unsaved.letGo(field, text: { typed })
             }
         }
     }

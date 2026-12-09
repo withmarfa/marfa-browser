@@ -152,15 +152,22 @@ struct AnywherePanelTests {
         #expect(rig.rig.model.actions(for: item).joined().contains(.moveToBin))
     }
 
-    @Test func aProblemIsToldInTheBrowser() async throws {
+    /// The panel has no window of its own, so a failed make is reported as any text that could not be kept is.
+    @Test func aFailedMakeInThePanelReportsTheWordsWithNoBrowserWindow() async throws {
         let rig = PanelRig()
+        let unsaved = rig.rig.model.services.unsavedText
+        let told = ToldReports(unsaved)
         rig.rig.backend.makeError = NewItemProblem.needs(label: "Species")
         rig.panel.showSearch()
         rig.shell.palette.type("Nothing like it")
         try await reach { rig.shell.palette.foundNothing }
         rig.shell.runChosenPaletteEntry()
-        try await reach { rig.rig.hub.problemRequest != nil }
-        #expect(rig.forward.count == 1)
+        try await reach { !told.reports.isEmpty }
+        #expect(told.reports.map(\.text) == ["Nothing like it"])
+        #expect(told.reports.first?.failures.map(\.reason) == ["Species is required"])
+        #expect(unsaved.count == 1)
+        #expect(rig.forward.count == 0)
+        #expect(rig.rig.hub.problemRequest == nil)
     }
 
     @Test func returnWithNothingFoundMakesTheItemAndOpensItInTheBrowser() async throws {

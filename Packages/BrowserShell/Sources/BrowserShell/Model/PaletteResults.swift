@@ -55,14 +55,31 @@ enum PaletteResults {
         return words.allSatisfy { title.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 
-    /// Splits one page of hits into those whose title holds the words and the rest, keeping Marfa's order in each.
+    /// Splits one page of hits into those whose title holds the words and the rest.
+    ///
+    /// Among the titles, one equal to the words comes first, then those that start with them, then the rest, each in
+    /// Marfa's order.
     static func group(_ hits: [FoundItem], by words: [String]) -> (titles: [FoundItem], text: [FoundItem]) {
-        var titles: [FoundItem] = []
+        let typed = fold(words.joined(separator: " "))
+        var exact: [FoundItem] = []
+        var starting: [FoundItem] = []
+        var other: [FoundItem] = []
         var text: [FoundItem] = []
         for hit in hits {
-            if titleHolds(hit.row.title, words) { titles.append(hit) } else { text.append(hit) }
+            guard let title = hit.row.title, titleHolds(title, words) else {
+                text.append(hit)
+                continue
+            }
+            let folded = fold(Self.words(title).joined(separator: " "))
+            if folded == typed {
+                exact.append(hit)
+            } else if folded.hasPrefix(typed) {
+                starting.append(hit)
+            } else {
+                other.append(hit)
+            }
         }
-        return (titles, text)
+        return (exact + starting + other, text)
     }
 
     /// `text` in runs, each place one of `words` stands marked, ignoring case and accents.

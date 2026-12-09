@@ -20,7 +20,7 @@ struct AddFilesSheet: View {
                     name: row.name,
                     size: row.size.map { Text($0, format: .byteCount(style: .file)) },
                     icon: names.entry(row.type)?.icon, family: names.family(row.type), isHeld: row.isHeld,
-                    isSkipped: model.isSkipped(row))
+                    isSkipped: model.isSkipped(row), problem: row.failure.map { Text(verbatim: $0) })
             }, heldWords: Text(verbatim: Words.alreadyInMarfa),
             skip: model.check == .unavailable ? nil : (Text(verbatim: Words.skipFilesInMarfa), $model.skipHeld),
             cancel: Text(DesignWords.cancel), action: Text(DesignWords.addFiles(count: model.toAdd.count)),
@@ -39,10 +39,17 @@ struct AddFilesSheet: View {
     }
 
     private var detail: Text? {
+        if !model.result.failures.isEmpty {
+            let added = model.result.added.count
+            return Text(
+                verbatim: (added > 0 ? Words.filesAdded(added) + " " : "")
+                    + Words.filesFailed(model.result.failures.count))
+        }
         switch model.check {
-        case .unavailable: Text(verbatim: Words.copiesUnchecked)
+        case .unavailable: return Text(verbatim: Words.copiesUnchecked)
         case .checking, .done:
-            model.heldCount > 0 ? Text(verbatim: Words.filesHeld(model.heldCount, of: model.rows.count)) : nil
+            return model.heldCount > 0
+                ? Text(verbatim: Words.filesHeld(model.heldCount, of: model.rows.count)) : nil
         }
     }
 }

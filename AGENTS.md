@@ -158,6 +158,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   sheet's save holds the backend and the values it writes, never the window's model, because it can run after the
   window has gone. A property whose page goes is set aside in `SetAsideChanges` instead of reported, and a save still
   under way after the time limit settles it when it answers.
+- The palette's Return on words that match nothing registers the words as typed with `UnsavedText` until the item
+  exists; a failed make reports them through `letGo`. The palette never reopens.
 - Only what holds nothing to keep lets go without a save: Cancel (or Escape) on a sheet, Escape on a property's control,
   Discard on a set-aside change, Discard on a new item's page (after its question), an owner page with no draft, and
   the tag picker. Text typed into the tag picker is a search, not data, so the picker going, or Done on the Add Tag

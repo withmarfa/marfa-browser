@@ -27,6 +27,22 @@ struct PaletteGroupingTests {
         #expect(grouped.text.map(\.id) == ["a", "c"])
     }
 
+    @Test func anExactTitleComesFirstThenTitlesThatStartWithTheWords() {
+        let hits = [
+            hit("a", title: "Notes from the Book club trip"),
+            hit("b", title: "Book club reading list"),
+            hit("c", title: "Minutes", excerpt: "the book club met"),
+            hit("d", title: "BOOK  club"),
+            hit("e", title: "Book club: May"),
+            hit("f", title: "Café"),
+        ]
+        let grouped = PaletteResults.group(hits, by: ["book", "club"])
+        #expect(grouped.titles.map(\.id) == ["d", "b", "e", "a"])
+        #expect(grouped.text.map(\.id) == ["c", "f"])
+        let accented = PaletteResults.group([hit("x", title: "Café Nata"), hit("y", title: "CAFE")], by: ["café"])
+        #expect(accented.titles.map(\.id) == ["y", "x"])
+    }
+
     @Test func aTitleHoldsTheWordsWhateverTheirCaseAndAccentsAndOrder() {
         #expect(PaletteResults.titleHolds("Café São Bento", ["sao", "CAFE"]))
         #expect(!PaletteResults.titleHolds("Café São Bento", ["cafe", "porto"]))
@@ -468,17 +484,95 @@ struct PaletteSearchTests {
         #expect(rig.model.newItemTypeName == "Note")
     }
 
-    @Test func aMakeThatFailsFromThePaletteSaysWhy() async {
-        let rig = Rig()
-        rig.backend.makeError = NewItemProblem.needsTitle
-        rig.backend.searchHits["kiln"] = []
+    /// Return with nothing found starts a make for the words, typed with the spaces round them.
+    private func startMake(_ rig: Rig, typing words: String = "  kiln booking ") async {
+        rig.backend.searchHits["kiln booking"] = []
         rig.model.openPalette(.items)
-        rig.model.palette.type("kiln")
+        rig.model.palette.type(words)
         await waitUntil { rig.model.palette.foundNothing }
         rig.model.runChosenPaletteEntry()
-        await waitUntil { rig.model.notice != nil }
-        #expect(rig.model.notice?.text == "Title is required")
-        #expect(rig.hub.openItemID == nil)
+    }
+
+    @Test func aMakeThatFailsReportsTheWordsAsTypedWithTheReasonAndLeavesThePaletteAlone() async throws {
+        let rig = Rig()
+        let unsaved = rig.model.services.unsavedText
+        let told = ToldReports(unsaved)
+        rig.backend.makeError = NewItemProblem.needsTitle
+        await startMake(rig)
+        try await reach { !told.reports.isEmpty }
+        #expect(told.reports.map(\.text) == ["  kiln booking "])
+        #expect(told.reports.first?.failures.map(\.reason) == ["Title is required"])
+        #expect(!rig.model.palette.isShown)
+        #expect(rig.model.palette.text == "")
+        #expect(unsaved.count == 1)
+        #expect(await unsaved.flushAll().failures.map(\.name) == [Words.newItem])
+    }
+
+    @Test func theWordsTypedAfterReturnAreNeverReopenedOrCleared() async throws {
+        let rig = Rig()
+        let told = ToldReports(rig.model.services.unsavedText)
+        rig.backend.makeError = NewItemProblem.needsTitle
+        let gate = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextMake = gate.stream
+        await startMake(rig)
+        rig.model.openPalette(.items)
+        rig.model.palette.type("something else")
+        gate.continuation.yield()
+        try await reach { !told.reports.isEmpty }
+        #expect(rig.model.palette.isShown)
+        #expect(rig.model.palette.text == "something else")
+        #expect(told.reports.map(\.text) == ["  kiln booking "])
+    }
+
+    @Test func aMakeThatNeverAnswersReportsTheWordsOnceThePatiencePasses() async throws {
+        let rig = Rig(unsavedText: UnsavedText(timeout: .milliseconds(50)))
+        let told = ToldReports(rig.model.services.unsavedText)
+        let gate = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextMake = gate.stream
+        await startMake(rig)
+        try await reach { !told.reports.isEmpty }
+        #expect(told.reports.map(\.text) == ["  kiln booking "])
+        gate.continuation.finish()
+    }
+
+    @Test func aQuitWhileTheMakeRunsWaitsForItAndThenHoldsNothing() async throws {
+        let rig = Rig()
+        let unsaved = rig.model.services.unsavedText
+        let gate = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextMake = gate.stream
+        await startMake(rig)
+        #expect(unsaved.count == 1)
+        let flushing = Task { await unsaved.flushAll() }
+        await Task.yield()
+        gate.continuation.yield()
+        #expect(await flushing.value.canProceed)
+        try await reach { rig.hub.openItemID != nil }
+        #expect(unsaved.count == 0)
+    }
+
+    @Test func aQuitWhileTheMakeRunsListsTheWordsWhenItFails() async throws {
+        let rig = Rig()
+        let unsaved = rig.model.services.unsavedText
+        rig.backend.makeError = NewItemProblem.needsTitle
+        let gate = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextMake = gate.stream
+        await startMake(rig)
+        let flushing = Task { await unsaved.flushAll() }
+        await Task.yield()
+        gate.continuation.yield()
+        let report = await flushing.value
+        #expect(report.failures == [.init(name: Words.newItem, reason: "Title is required")])
+    }
+
+    @Test func aMakeThatSucceedsLeavesNothingRegisteredAndNothingReported() async throws {
+        let rig = Rig()
+        let unsaved = rig.model.services.unsavedText
+        let told = ToldReports(unsaved)
+        await startMake(rig)
+        try await reach { rig.hub.openItemID != nil }
+        #expect(rig.backend.made == [NewItemDraft(type: "core.note", title: "kiln booking")])
+        #expect(unsaved.count == 0)
+        #expect(told.reports.isEmpty)
     }
 
     @Test func returnOpensTheChosenResultAndCloses() async {
