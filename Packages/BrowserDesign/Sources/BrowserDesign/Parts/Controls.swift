@@ -176,7 +176,7 @@ private struct IconMenuLabel: LabelStyle {
         } else {
             HStack(spacing: 0) {
                 configuration.icon
-                configuration.title.frame(width: 0).clipped()
+                configuration.title.lineLimit(1).fixedSize().frame(width: 0).clipped()
             }
         }
     }
@@ -240,7 +240,6 @@ private struct BarCommandLabel: LabelStyle {
 
     private struct Face: View {
         let configuration: Configuration
-        @Environment(\.isEnabled) private var isEnabled
         @Environment(\.interfaceTextSize) private var textSize
 
         var body: some View {
@@ -254,7 +253,6 @@ private struct BarCommandLabel: LabelStyle {
             .scaledFrame(height: PartSize.control)
             .background(DesignColor.controlFill, in: Capsule())
             .modifier(HoverFill(shape: Capsule()))
-            .opacity(isEnabled ? 1 : ControlFade.iconButton)
         }
     }
 }
