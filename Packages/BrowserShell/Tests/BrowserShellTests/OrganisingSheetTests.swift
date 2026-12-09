@@ -269,7 +269,7 @@ struct OrganisingSheetTests {
         TypeEntry(id: "core.comment", label: "Comment", plural: "Comments"),
     ]
 
-    /// Waits for work running in its own task to reach a state, for at most two seconds.
+    /// Waits for work running in its own task to reach a state, for at most 200 tries.
     private func until(_ reached: () -> Bool) async throws {
         for _ in 0..<200 where !reached() { try await Task.sleep(for: .milliseconds(10)) }
         try #require(reached())
@@ -355,6 +355,40 @@ struct OrganisingSheetTests {
         rig.model.perform(.deleteCollection)
         try await until { rig.model.confirmation != nil }
         #expect(rig.backend.previewed == [["c1"]])
+    }
+
+    @Test func aProblemPostedDuringACollectionDeleteStillClosesItsPage() async throws {
+        let rig = rig(.collection("c1"))
+        await rig.model.prepareDeleteCollection("c1")
+        let asked = try #require(rig.model.confirmation)
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.groupGate = gate
+        let deleting = Task { await rig.model.confirm(asked) }
+        try await until { !rig.backend.deleted.isEmpty }
+
+        rig.model.showProblem("Something else went wrong.")
+        open.finish()
+        await deleting.value
+
+        #expect(rig.model.place == .home)
+    }
+
+    @Test func aCollectionDeleteThatPartlyFailsKeepsItsPageAndSaysWhy() async {
+        let rig = rig(.collection("c1"))
+        rig.backend.failing = ["c2"]
+        let preview = DeletePreview(
+            named: ["c1", "c2"], taken: [],
+            plans: [
+                DeletePlan(entries: [.init(id: "c1", type: "core.collection"), .init(id: "c2", type: "core.note")])
+            ],
+            refused: [])
+
+        await rig.model.deleteCollection("c1", as: preview)
+
+        #expect(rig.backend.deleted == [preview])
+        #expect(rig.model.place == .collection("c1"))
+        #expect(rig.model.notice?.kind == .problem)
+        #expect(rig.model.notice?.text.contains("No.") == true)
     }
 
     // MARK: Change Type

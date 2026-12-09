@@ -38,6 +38,15 @@ behave, so a change to them keeps these rules.
 - **An open item that is gone leaves the selection.** If the Marfa no longer holds the open item, it is dropped from
   the selection.
 
+## Deleting
+
+- **One delete at a time.** `isDeleting` is set while a move to the Bin, a delete for good or an empty of the Bin is
+  read or made, and `isAsking` while its question is up. Every request checks both, and every case of `confirm(_:)`
+  that moves items to the Bin or deletes them for good sets `isDeleting` until the server answers, so a second Delete does nothing.
+- **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
+  when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
+- **Cancel stops the running delete** through `stopDelete`, which `deleteStoppably(_:)` sets.
+
 ## The keyboard after an overlay
 
 - **The palette and Quick Add give the keyboard back.** Each notes what held the keyboard as it opens and returns it as

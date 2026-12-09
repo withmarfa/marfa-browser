@@ -70,6 +70,27 @@ struct BinTests {
         #expect(rig.model.confirmation?.id == asked.id)
     }
 
+    @Test func deleteTwiceWhileADeleteForGoodRunsAsksOnceAndSendsOnePurge() async throws {
+        let (rig, _) = try onBin([far("x"), far("y")])
+        rig.model.click(0, command: false, shift: false)
+        rig.model.perform(.moveToBin)
+        try await reach { rig.model.confirmation != nil }
+        let asked = try #require(rig.model.confirmation)
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.purgeGate = gate
+        let purging = Task { await rig.model.confirm(asked) }
+        try await reach { !rig.backend.purged.isEmpty }
+
+        rig.model.perform(.moveToBin)
+        open.finish()
+        await purging.value
+        for _ in 0..<10 { await Task.yield() }
+
+        #expect(rig.backend.purgePlanned.count == 1)
+        #expect(rig.backend.purged.count == 1)
+        #expect(rig.model.confirmation == nil)
+    }
+
     @Test func aBinTheListHasNotReadToTheEndSaysTheRestStays() async throws {
         let (rig, bin) = try onBin([far("x"), far("y"), far("z")])
         bin.hasMore = true

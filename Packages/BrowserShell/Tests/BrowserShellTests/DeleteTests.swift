@@ -69,6 +69,26 @@ struct DeleteTests {
         #expect(rig.model.notice?.undo?.action == .restore)
     }
 
+    @Test func deleteWhileAnAskedMoveToTheBinRunsDoesNothing() async throws {
+        let rig = selected()
+        rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
+        await rig.model.prepareDelete(["a"])
+        let asked = try #require(rig.model.confirmation)
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        rig.backend.applyGate = gate
+        let moving = Task { await rig.model.confirm(asked) }
+        try await reach { !rig.backend.applied.isEmpty }
+
+        rig.model.perform(.moveToBin)
+        open.finish()
+        await moving.value
+        for _ in 0..<10 { await Task.yield() }
+
+        #expect(rig.backend.previewed == [["a"]])
+        #expect(rig.backend.applied.count == 1)
+        #expect(rig.model.confirmation == nil)
+    }
+
     @Test func aDeleteTheServerCannotPreviewSaysSoAndAsksFirst() async throws {
         let rig = selected()
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
