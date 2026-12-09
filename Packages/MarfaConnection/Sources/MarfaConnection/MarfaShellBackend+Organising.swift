@@ -127,9 +127,14 @@ extension MarfaShellBackend {
     }
 
     /// Queues `draft` unless the copy already holds the item `id`, which an earlier send of the same draft made.
+    ///
+    /// A copy still filling cannot say whether it holds an item it has not reached, but an item this Mac queued is in
+    /// it already, so the create goes ahead.
     private func createOnce(_ id: String, _ draft: Draft) async throws {
         try await keeper.write { copy in
-            if try await copy.items.get(id) != nil { return }
+            do {
+                if try await copy.items.get(id) != nil { return }
+            } catch MarfaError.hydrationIncomplete {}
             _ = try await copy.items.create(draft)
         }
     }
