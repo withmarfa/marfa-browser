@@ -76,27 +76,26 @@ struct PartLedger: Hashable, Sendable {
 
     /// The Marfa holds `text` at `version`, the version this write made.
     ///
-    /// An answer for text older than the version the part is based on, such as the late settlement of a save the
-    /// Marfa answered after a newer one, only takes that text out of the queue. Otherwise the part is based on `text`,
-    /// and its version rises to `version` and never past it.
+    /// An answer is for older text when it is a settlement and the queue holds other text of the part: that text was
+    /// sent after it, or a save sent after it was answered directly and took it out of the queue. Such an answer only
+    /// raises the part's version. Otherwise the part is based on `text`. The version is not what tells the two apart:
+    /// an answer with no version of its own gives the version the save was based on, which can be older than the
+    /// part's. The part's version rises to `version` and never falls.
     ///
     /// - Parameters:
     ///   - draft: The text in the editor now. A failure ends unless the editor still holds exactly the text that failed.
     ///   - directly: Whether the save itself answered, rather than a settlement. Text queued before a save that the
     ///     Marfa answers directly is older than it, so it no longer waits. Text queued when a settlement comes is the
     ///     newest the part sent, so it waits on.
-    /// - Returns: What the save ended, or `nil` for an answer older than the part's version.
+    /// - Returns: What the save ended, or `nil` for an answer for older text.
     mutating func accepted(_ text: String, version: Int64, draft: String, directly: Bool) -> Acceptance? {
-        if version < self.version {
-            if same(queued, text) { queued = nil }
-            return nil
-        }
-        if directly || same(queued, text) { queued = nil }
+        defer { self.version = max(self.version, version) }
+        if !directly, !same(queued, text) { return nil }
+        queued = nil
         let acceptance = Acceptance(
             copy: copy, endedFailure: failed.flatMap { same($0, draft) ? nil : $0 })
         copy = nil
         held = text
-        self.version = version
         if same(failed, text) || acceptance.endedFailure != nil {
             failed = nil
             reason = nil

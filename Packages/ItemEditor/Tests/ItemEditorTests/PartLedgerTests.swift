@@ -29,16 +29,40 @@ struct PartLedgerTests {
         #expect(ledger.isUnsaved("Old"))
     }
 
-    @Test func anAnswerOlderThanThePartsVersionOnlyTakesItsTextOutOfTheQueue() {
+    /// A waits in the queue, and C, saved behind it, is answered first.
+    @Test func aSettlementAfterANewerSavesDirectAnswerLeavesTheNewerText() {
         var ledger = PartLedger(held: "Old", version: 1)
         ledger.enqueued("A")
         _ = ledger.accepted("C", version: 3, draft: "C", directly: true)
-        ledger.enqueued("A")
         let older = ledger.accepted("A", version: 2, draft: "C", directly: false)
         #expect(older == nil)
         #expect(sameBytes(ledger.held, "C"))
         #expect(ledger.version == 3)
         #expect(ledger.queued == nil)
+    }
+
+    /// An answer with no version gives the version the save was based on, which can be older than the part's.
+    @Test func aSettlementOfTheQueuedTextIsTakenWhateverItsVersion() throws {
+        var ledger = PartLedger(held: "Old", version: 1)
+        ledger.enqueued("A")
+        ledger.enqueued("C")
+        #expect(ledger.accepted("A", version: 2, draft: "C", directly: false) == nil)
+        let answer = ledger.accepted("C", version: 1, draft: "C", directly: false)
+        #expect(answer != nil)
+        #expect(sameBytes(ledger.held, "C"))
+        #expect(ledger.version == 2, "The version never goes back.")
+        #expect(ledger.queued == nil)
+        #expect(!ledger.isUnsaved("C"))
+    }
+
+    /// A save of two parts is based on the older part's version, which an answer with no version gives back.
+    @Test func aDirectAnswerIsTakenWhateverItsVersion() throws {
+        var ledger = PartLedger(held: "Theirs", version: 2)
+        let answer = ledger.accepted("Mine", version: 1, draft: "Mine", directly: true)
+        #expect(answer != nil)
+        #expect(sameBytes(ledger.held, "Mine"))
+        #expect(ledger.version == 2)
+        #expect(!ledger.isUnsaved("Mine"))
     }
 
     @Test func anOlderAnswerLeavesQueuedTextThatIsNotItsOwn() {
@@ -62,7 +86,7 @@ struct PartLedgerTests {
         var ledger = PartLedger(held: "Old", version: 1)
         ledger.enqueued("B")
         let answer = ledger.accepted("A", version: 2, draft: "B", directly: false)
-        #expect(answer != nil)
+        #expect(answer == nil, "B was sent after A, so A ends nothing.")
         #expect(ledger.queued == "B")
         #expect(sameBytes(ledger.kept, "B"))
         #expect(ledger.version == 2)
@@ -125,6 +149,8 @@ struct PartLedgerTests {
 
     @Test func aSaveOnTheItemEndsTheCopyItsTextWasHeldFor() throws {
         var ledger = PartLedger(held: "Old", version: 1)
+        ledger.enqueued("Mine")
+        ledger.enqueued("Queued")
         ledger.keptAsCopy("Mine")
         ledger.holdForCopy("copy-1")
         let answer = ledger.accepted("Queued", version: 3, draft: "Typed", directly: false)
