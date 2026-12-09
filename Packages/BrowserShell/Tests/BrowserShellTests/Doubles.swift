@@ -149,6 +149,9 @@ final class FakeBackend: ShellBackend {
     var fileURL: URL?
     /// Copies served for particular items, in place of `fileURL`.
     var fileURLs: [String: URL] = [:]
+    /// A gate the next file copy waits at before it answers, for a file still coming to this Mac.
+    var holdNextFileCopy: AsyncStream<Void>?
+    private(set) var fileCopiesAsked: [String] = []
     var added: [URL] = []
     var searched: [String] = []
     /// The tier each search looked in.
@@ -498,7 +501,14 @@ final class FakeBackend: ShellBackend {
         return propertyAnswers.isEmpty ? propertyAnswer : propertyAnswers.removeFirst()
     }
 
-    func fileCopy(of itemID: String) async throws -> URL? { fileURLs[itemID] ?? fileURL }
+    func fileCopy(of itemID: String) async throws -> URL? {
+        fileCopiesAsked.append(itemID)
+        if let gate = holdNextFileCopy {
+            holdNextFileCopy = nil
+            for await _ in gate { break }
+        }
+        return fileURLs[itemID] ?? fileURL
+    }
 
     var thumbnailList: [String: ItemThumbnail] = [:]
     private(set) var thumbnailsAsked: [String] = []

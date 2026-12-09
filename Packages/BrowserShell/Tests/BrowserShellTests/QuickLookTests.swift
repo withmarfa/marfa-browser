@@ -55,20 +55,53 @@ struct QuickLookTests {
 
     @Test func aListOfOneAndARowGoneWhilePreviewedKeepThePreview() async throws {
         let rig = Rig(world: [ItemRow.make("a")])
-        rig.backend.fileURLs = ["a": file("a")]
+        rig.backend.fileURLs = ["a": file("a"), "b": file("b")]
         rig.model.sync()
         rig.model.page.select(only: 0)
         let quickLook = rig.model.quickLook
         await rig.model.quickLook("a")
+        let listing = try #require(rig.source.made.last)
 
         #expect(quickLook.press(.move(.by(1), extending: false)))
         #expect(quickLook.press(.move(.by(-1), extending: false)))
+        await letQuickLookFollow()
         #expect(quickLook.preview?.itemID == "a", "The one row stays the one shown.")
 
-        let listing = try #require(rig.source.made.last)
-        listing.rows.removeAll { $0.id == "a" }
+        listing.rows.append(ItemRow.make("b"))
         #expect(quickLook.press(.move(.by(1), extending: false)))
-        #expect(quickLook.preview?.itemID == "a", "A row moved to the Bin elsewhere leaves the preview as it is.")
+        await letQuickLookFollow()
+        #expect(quickLook.preview?.itemID == "b", "The same wait lets a real change through.")
+
+        listing.rows.removeAll()
+        #expect(quickLook.press(.move(.by(1), extending: false)))
+        await letQuickLookFollow()
+        #expect(quickLook.preview?.itemID == "b", "A row moved to the Bin elsewhere leaves the preview as it is.")
         #expect(quickLook.isShown)
+    }
+
+    @Test(arguments: [false, true])
+    func aFileStillComingNeverOpensQuickLookAfterItClosesOrThePlaceMoves(placeMoves: Bool) async throws {
+        let rig = Rig(world: [ItemRow.make("a")])
+        rig.backend.fileURLs = ["a": file("a")]
+        let (gate, answer) = AsyncStream<Void>.makeStream()
+        rig.backend.holdNextFileCopy = gate
+        rig.model.sync()
+        rig.model.page.select(only: 0)
+        // What Space runs, held here so the test can wait for it.
+        let opening = Task { await rig.model.quickLook("a") }
+        try await reach { rig.backend.fileCopiesAsked == ["a"] }
+
+        if placeMoves { rig.model.go(to: .bin) } else { rig.model.quickLook.close() }
+        answer.yield()
+        answer.finish()
+        await opening.value
+
+        #expect(!rig.model.quickLook.isShown)
+        #expect(rig.model.quickLook.preview == nil)
+    }
+
+    /// Gives Quick Look's follow loop turns enough to take the selection's last change.
+    private func letQuickLookFollow() async {
+        for _ in 0..<100 { await Task.yield() }
     }
 }

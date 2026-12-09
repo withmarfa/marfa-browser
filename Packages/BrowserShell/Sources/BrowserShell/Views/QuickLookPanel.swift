@@ -27,7 +27,7 @@ private struct QuickLookPanel: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ view: QuickLookHostView, coordinator: QuickLookController) {
-        coordinator.leave()
+        coordinator.windowWent()
     }
 
     func makeCoordinator() -> QuickLookController { QuickLookController() }
@@ -72,12 +72,22 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
     }
 
     /// Leaves the window's responder chain, closing the panel while it shows this window's preview.
+    ///
+    /// Another responder can have joined after the window since, so the one before this controller takes its place.
     func leave() {
         if isControlling, let panel = QLPreviewPanel.shared(), panel.isVisible { panel.orderOut(nil) }
         guard let window else { return }
-        if window.nextResponder === self { window.nextResponder = nextResponder }
+        var before: NSResponder? = window
+        while let responder = before, responder.nextResponder !== self { before = responder.nextResponder }
+        before?.nextResponder = nextResponder
         nextResponder = nil
         self.window = nil
+    }
+
+    /// Ends the window's Quick Look as the window goes, so a file still coming never opens it.
+    func windowWent() {
+        leave()
+        quickLook?.close()
     }
 
     func update(quickLook: QuickLook, isShown: Bool, preview: QuickLook.Preview?) {
@@ -89,7 +99,11 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
             if !panel.isVisible {
                 window?.makeKey()
                 panel.makeKeyAndOrderFront(nil)
-            } else if changed, isControlling {
+            } else if !isControlling {
+                // The panel shows for another window, so it looks again for what controls it, from this one.
+                window?.makeKey()
+                panel.updateController()
+            } else if changed {
                 panel.reloadData()
             }
         } else if isControlling, panel.isVisible {
@@ -118,8 +132,16 @@ final class QuickLookController: NSResponder, @preconcurrency QLPreviewPanelData
             isControlling = false
             panel.dataSource = nil
             panel.delegate = nil
-            // The panel closed by itself, from its own button.
-            if quickLook?.isShown == true { quickLook?.close() }
+            // The panel closed by itself, from its own button, or another window took it.
+            guard quickLook?.isShown == true else { return }
+            quickLook?.close()
+            // A window with no Quick Look of its own takes the panel and leaves it showing nothing.
+            Task { @MainActor in
+                guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(), panel.isVisible,
+                    panel.currentController == nil
+                else { return }
+                panel.orderOut(nil)
+            }
         }
     }
 

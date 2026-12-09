@@ -39,6 +39,8 @@ final class QuickLook {
     @ObservationIgnored private let window: Window
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var reading: Task<Void, Never>?
+    /// How many times Quick Look has closed, so a read begun before a close never shows its file after it.
+    @ObservationIgnored private var closings = 0
 
     init(window: Window = Window()) {
         self.window = window
@@ -53,6 +55,7 @@ final class QuickLook {
 
     /// Closes Quick Look, and leaves the selection where it is.
     func close() {
+        closings += 1
         following?.cancel()
         following = nil
         reading?.cancel()
@@ -104,14 +107,15 @@ final class QuickLook {
     /// Reads the file of `id` into the preview, and returns whether the item holds one.
     @discardableResult
     private func read(_ id: String, title: String) async -> Bool {
+        let closings = closings
         do {
             let url = try await window.fileCopy(id)
-            guard !Task.isCancelled else { return false }
+            guard !Task.isCancelled, closings == self.closings else { return false }
             if url == nil { window.tell(Words.noFile) }
             if url != nil || isShown { preview = Preview(itemID: id, title: title, url: url) }
             return url != nil
         } catch {
-            guard !Task.isCancelled else { return false }
+            guard !Task.isCancelled, closings == self.closings else { return false }
             window.tellProblem(Words.couldNotShowFile)
             if isShown { preview = Preview(itemID: id, title: title, url: nil) }
             return false
