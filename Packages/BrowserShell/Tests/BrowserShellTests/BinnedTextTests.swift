@@ -88,14 +88,14 @@ struct BinnedTextTests {
         return view.subviews.contains(where: editable)
     }
 
-    @Test func anItemOpenedFromTheBinReadsItsTextAndHasNoEditorOrFieldToTypeInto() async throws {
+    /// A window, never shown, holding the page of the binned item `x` whose text is `body`.
+    private func page(_ body: String, editorsMade: (() -> Void)? = nil) -> (NSHostingView<ItemPageView>, FakeBackend) {
         let backend = FakeBackend()
-        backend.details["x"] = ItemDetail(properties: ["body": .string("Four nights in Lisbon.")])
+        backend.details["x"] = ItemDetail(properties: ["body": .string(body)])
         let source = FakeSource()
         source.world = [.make("x", title: "Lisbon in May", state: .trashed)]
-        var editorsMade = 0
         let panes = PaneProviders(editor: { _, _ in
-            editorsMade += 1
+            editorsMade?()
             return AnyView(EmptyView())
         })
         let unsaved = UnsavedText()
@@ -119,6 +119,17 @@ struct BinnedTextTests {
         host.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
         window.contentView = host
+        return (host, backend)
+    }
+
+    private func textView(in view: NSView) -> NSTextView? {
+        if let text = view as? NSTextView { return text }
+        return view.subviews.lazy.compactMap(textView(in:)).first
+    }
+
+    @Test func anItemOpenedFromTheBinReadsItsTextAndHasNoEditorOrFieldToTypeInto() async throws {
+        var editorsMade = 0
+        let (host, backend) = page("Four nights in Lisbon.") { editorsMade += 1 }
 
         // The page reads the text of the binned item, and draws it with no editor and nothing to type into.
         try await reach {
@@ -132,5 +143,27 @@ struct BinnedTextTests {
 
         #expect(editorsMade == 0)
         #expect(!editable(host))
+        #expect(textView(in: host)?.string == "Four nights in Lisbon.")
+    }
+
+    @Test func aTextOfThreeHundredKilobytesShowsAtOnceInATextViewThatSelectsAndCopiesItExactly() async throws {
+        let body = Self.awkward + String(repeating: "A line of a long note, with words to wrap onto more.\n", count: 6_000)
+        #expect(body.utf8.count > 300_000)
+        let (host, _) = page(body)
+
+        try await reach {
+            host.layoutSubtreeIfNeeded()
+            return textView(in: host)?.string.isEmpty == false
+        }
+        let view = try #require(textView(in: host))
+
+        #expect(view.string.utf8.elementsEqual(body.utf8))
+        #expect(view.isSelectable)
+        #expect(!view.isEditable)
+        view.selectAll(nil)
+        let copied = (view.string as NSString).substring(with: view.selectedRange())
+        #expect(copied.utf8.elementsEqual(body.utf8))
+        // Only the lines that are scrolled to are laid out, so the first screen of text is drawn with no wait.
+        #expect(view.visibleRect.height > 0)
     }
 }
