@@ -175,7 +175,7 @@ private struct ConnectionView: View {
             .onAppear { if !root.isSetupShown { openSetup(SetupFlow.fieldText(for: connection.address)) } }
         case .open:
             if let shell = root.shell {
-                BrowserShellView(services: shell.services, backend: shell.backend, setAside: shell.setAside)
+                BrowserShellView(marfa: shell.marfa)
             }
         case .failed(let message):
             UnopenedWindow(title: address) {

@@ -25,8 +25,8 @@ public protocol FloatingPanelHosting: AnyObject {
 /// Search Items and Quick Add from another app: the palette or Quick Add in a small panel of its own over that app,
 /// with no browser window brought forward.
 ///
-/// It holds a shell model of its own with no window, so the palette and Quick Add work as they do in a window, through
-/// their own entry points: ``ShellModel/openPalette(_:)`` and ``ShellModel/showQuickAdd(type:)``. What a window would do
+/// It holds a shell model of its own with no window, made from the open Marfa's model that every window shares, so the
+/// palette and Quick Add work as they do in a window, through their own entry points: ``ShellModel/openPalette(_:)`` and ``ShellModel/showQuickAdd(type:)``. What a window would do
 /// is handed to a browser window: opening an item and the palette's commands bring Marfa Browser forward, and a
 /// problem is told there. Quick Add's text is registered with ``UnsavedText`` as in a window. The panel closes when
 /// its part does, after Add or Esc, and gives the keyboard back to the app the person was in.
@@ -43,9 +43,8 @@ public final class AnywherePanel {
     public private(set) var isShown = false
 
     private let host: any FloatingPanelHosting
-    private let backend: any ShellBackend
+    private let marfa: MarfaModel
     private let decorate: @MainActor (AnyView) -> AnyView
-    private var catalogRead = false
     private var watch: Task<Void, Never>?
 
     /// - Parameters:
@@ -53,16 +52,15 @@ public final class AnywherePanel {
     ///   - decorate: Gives the panel's content the app's appearance, as each window's content has it.
     ///   - bringForward: Brings a browser window of Marfa Browser forward, opening one when there is none.
     public init(
-        services: BrowserServices, backend: any ShellBackend, setAside: SetAsideChanges,
-        host: (any FloatingPanelHosting)? = nil, decorate: @escaping @MainActor (AnyView) -> AnyView = { $0 },
-        defaults: UserDefaults = .standard, bringForward: @escaping @MainActor () -> Void
+        marfa: MarfaModel, host: (any FloatingPanelHosting)? = nil,
+        decorate: @escaping @MainActor (AnyView) -> AnyView = { $0 }, bringForward: @escaping @MainActor () -> Void
     ) {
-        shell = ShellModel(services: services, backend: backend, setAside: setAside, defaults: defaults)
+        shell = ShellModel(marfa: marfa)
         shell.showsPages = false
         self.host = host ?? FloatingPanel()
-        self.backend = backend
+        self.marfa = marfa
         self.decorate = decorate
-        let navigation = services.navigation
+        let navigation = marfa.services.navigation
         shell.elsewhere = ShellElsewhere(
             open: { [weak self] id, opening in
                 self?.handOver(bringForward) { navigation.open(id, as: opening) }
@@ -85,9 +83,9 @@ public final class AnywherePanel {
         watch?.cancel()
     }
 
-    /// Whether this panel works on the Marfa that `backend` reaches; the app makes a new panel for another Marfa.
-    public func serves(_ backend: any ShellBackend) -> Bool {
-        (backend as AnyObject) === (self.backend as AnyObject)
+    /// Whether this panel works on `marfa`; the app makes a new panel for another Marfa.
+    public func serves(_ marfa: MarfaModel) -> Bool {
+        marfa === self.marfa
     }
 
     /// What the panel shows, or `nil` when nothing does.
@@ -103,14 +101,13 @@ public final class AnywherePanel {
     public func showSearch() {
         shell.openPalette(.items)
         present()
-        Task { await readCatalog(again: true) }
     }
 
     /// Quick Add, for a new item of the type it would make in a window.
     ///
-    /// It reads the Marfa's types first the first time, since Quick Add offers them from the start.
+    /// It waits for the Marfa's first read of its types, since Quick Add offers them from the start.
     public func showQuickAdd() async {
-        await readCatalog(again: false)
+        await marfa.catalog.firstRead()
         shell.showQuickAdd()
         present()
     }
@@ -130,12 +127,6 @@ public final class AnywherePanel {
         }
         shell.palette.hide(fading: false)
         contentEnded()
-    }
-
-    private func readCatalog(again: Bool) async {
-        guard again || !catalogRead else { return }
-        catalogRead = true
-        await shell.loadCatalog()
     }
 
     private func present() {

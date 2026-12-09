@@ -10,7 +10,7 @@ struct HomeCountsTests {
     private func rig() throws -> (Rig, FakeListing) {
         let rig = Rig(world: [.make("a"), .make("b")], place: .home)
         rig.model.sync()
-        return (rig, try #require(rig.model.overview as? FakeListing))
+        return (rig, try #require(rig.marfa.overview as? FakeListing))
     }
 
     @Test func noCountShowsWhileTheFirstCatchUpFillsAndTheFooterSaysSo() throws {

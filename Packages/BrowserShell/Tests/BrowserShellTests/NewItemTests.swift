@@ -39,7 +39,7 @@ struct NewItemTests {
         let rig = Rig(world: world, place: place)
         rig.backend.typeList = Self.types
         rig.backend.forms = ["app.plant": Self.plantForm, "core.event": Self.eventForm]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         return rig
     }

@@ -50,7 +50,7 @@ struct NewMenuContent: View {
             Label {
                 Text(verbatim: words)
             } icon: {
-                let names = model.typeNames
+                let names = model.marfa.catalog.typeNames
                 MenuTypeIcon.image(names.entry(entry.id)?.icon, family: names.family(entry.id), style: iconStyle)
             }
         }

@@ -13,18 +13,17 @@ struct PanelEditing {
     /// It answers `nil` when that worked, or why it did not.
     let setTag: @MainActor (_ itemID: String, _ tag: String, _ on: Bool) async -> String?
 
-    /// Edits tags through `backend` and properties through `properties`; `tagsChanged` runs after a tag was added or
-    /// taken off.
+    /// Edits tags through `backend` and properties through `properties`; `tags` gives the tags in use, which are the
+    /// Marfa's catalog's.
     init(
         backend: any ShellBackend, properties: PropertyEditModel, unsaved: UnsavedText,
-        tagsChanged: (@MainActor () async -> Void)? = nil
+        tags: @escaping @MainActor () -> [TagUse] = { [] }
     ) {
         self.properties = properties
         self.unsaved = unsaved
-        loadTags = { (try? await backend.tags()) ?? [] }
+        loadTags = tags
         setTag = { itemID, tag, on in
             let result = await backend.apply(on ? .addTag(tag) : .removeTag(tag), to: [itemID])
-            if result.failures.isEmpty { await tagsChanged?() }
             return result.failures.first?.reason
         }
     }

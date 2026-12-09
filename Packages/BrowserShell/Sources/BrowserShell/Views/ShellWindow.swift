@@ -42,10 +42,7 @@ struct ShellWindow: View {
             return true
         }
         .task { await model.openStartPlace() }
-        .task { await model.loadCatalog() }
         .task { model.sync() }
-        .task { await model.keepMarfaTypeCounts() }
-        .task { await model.heldChanges.run() }
         .onChange(of: model.navigation.place) { model.sync() }
         .onChange(of: model.navigation.openItemID) { model.sync() }
         .onChange(of: model.navigation.openRequest) { model.sync() }
@@ -54,9 +51,6 @@ struct ShellWindow: View {
             guard let value else { return }
             model.pendingWindow = nil
             openWindow(value: value)
-        }
-        .onChange(of: model.link) { _, link in
-            if link == .online { Task { await model.loadCatalog() } }
         }
         .scaledFrame(minWidth: ShellWindow.minimumSize.width)
         .frame(minHeight: ShellWindow.minimumSize.height)
@@ -83,7 +77,7 @@ private struct DeleteDialogs: ViewModifier {
                     Task { await model.confirm(confirmation) }
                 }
             } message: { confirmation in
-                Text(Words.confirmMessage(confirmation, names: model.typeNames))
+                Text(Words.confirmMessage(confirmation, names: model.marfa.catalog.typeNames))
             }
             // A quit ends the question as Cancel does, rather than being refused without a word.
             .dialogPreventsAppTermination(false)
@@ -134,13 +128,14 @@ enum WindowTitle {
         switch model.place {
         case .home: Words.home
         case .allItems:
-            model.narrowing.types.count == 1 ? model.typeNames.plural(model.narrowing.types[0]) : Words.allItems
+            model.narrowing.types.count == 1
+                ? model.marfa.catalog.typeNames.plural(model.narrowing.types[0]) : Words.allItems
         case .library: Words.library
         case .feed: Words.feed
         case .bin: Words.bin
-        case .type(let id): model.typeNames.plural(id)
+        case .type(let id): model.marfa.catalog.typeNames.plural(id)
         case .tag(let name): name
-        case .view(let id): model.savedViews.first { $0.id == id }?.title ?? Words.items
+        case .view(let id): model.marfa.catalog.savedViews.first { $0.id == id }?.title ?? Words.items
         case .collection: Words.items
         case .yourMarfa: Words.yourMarfa
         }

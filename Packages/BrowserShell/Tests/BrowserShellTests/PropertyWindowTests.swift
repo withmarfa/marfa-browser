@@ -127,7 +127,7 @@ extension RealWindowTests {
                         NewItemField(name: "species", label: "Species", kind: .text, required: true)
                     ]),
             ]
-            await rig.model.loadCatalog()
+            await rig.marfa.catalog.read()
             return rig
         }
 

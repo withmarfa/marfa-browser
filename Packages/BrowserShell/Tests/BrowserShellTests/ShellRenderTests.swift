@@ -34,7 +34,7 @@ import enum Marfa.Tier
 
         try await draw("K01-Home", at: .home, folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K01-Home-Filling", at: .home, folder: folder, name: name, colorScheme: colorScheme) {
-            ($0.overview as? FakeListing)?.completeness = .partial
+            ($0.marfa.overview as? FakeListing)?.completeness = .partial
         }
         try await draw("K02-Items", at: .allItems, folder: folder, name: name, colorScheme: colorScheme)
         try await draw("K02c-Items-Columns", at: .allItems, folder: folder, name: name, colorScheme: colorScheme) {
@@ -73,7 +73,7 @@ import enum Marfa.Tier
             "K14-Collections", at: .type(BarPlace.collectionType), folder: folder, name: name,
             colorScheme: colorScheme
         ) {
-            for id in ["c3", "c1", "c2"] { $0.recentlyOpened.record(id) }
+            for id in ["c3", "c1", "c2"] { $0.marfa.recent.record(id) }
         }
         try await draw(
             "K14-Collections-No-Recent", at: .type(BarPlace.collectionType), folder: folder, name: name,
@@ -239,9 +239,9 @@ import enum Marfa.Tier
         ]
         for (frame, mode, words, actions, openItem) in frames {
             let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
-            await rig.model.loadCatalog()
+            await rig.marfa.catalog.read()
             rig.model.sync()
-            for id in ["a6", "a5", "a3", "a2", "a0"] { rig.model.recentItems.record(id) }
+            for id in ["a6", "a5", "a3", "a2", "a0"] { rig.marfa.recent.record(id) }
             if let openItem { rig.model.open(openItem, as: .fullPane) }
             if let listing = rig.model.listing { listing.prefetch(0..<min(listing.count, 60)) }
             rig.model.openPalette(mode)
@@ -267,7 +267,7 @@ import enum Marfa.Tier
             ("increase-contrast", false, .increased),
         ] {
             let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
-            await rig.model.loadCatalog()
+            await rig.marfa.catalog.read()
             rig.model.sync()
             rig.model.selection.select(only: "a2", at: 2)
             rig.model.showNotice("Moved 3 items to the bin")
@@ -313,7 +313,7 @@ import enum Marfa.Tier
         readsView: Bool = true, change: (ShellModel) -> Void = { _ in }
     ) async throws {
         let rig = RenderRig(world: world, place: place, readsViews: readsView)
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         // A view's query is read after the place opens, so the picture waits for it as the window does.
         if readsView, case .view = place {
@@ -449,8 +449,8 @@ enum RenderWorld {
             if let types = filters.types, !types.contains(row.type) { return false }
             let tags = filters.tags
             if !tags.isEmpty {
-                return tags.allSatisfy { $0 == ShellModel.favouriteTag || $0 == "lisbon" }
-                    && (tags.contains(ShellModel.favouriteTag) ? ["a0", "c1", "a6", "a7"].contains(row.id) : true)
+                return tags.allSatisfy { $0 == ItemDetail.favouriteTag || $0 == "lisbon" }
+                    && (tags.contains(ItemDetail.favouriteTag) ? ["a0", "c1", "a6", "a7"].contains(row.id) : true)
                     && (tags.contains("lisbon") ? row.title?.contains("Lisbon") == true : true)
             }
             if let filter = filters.filter, filter.hasPrefix("id ") { return filter.contains("\"\(row.id)\"") }
@@ -574,6 +574,7 @@ final class RenderBackend: ShellBackend {
 @MainActor
 struct RenderRig {
     let model: ShellModel
+    let marfa: MarfaModel
 
     init(
         world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil,
@@ -585,7 +586,7 @@ struct RenderRig {
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
             changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })
-        model = ShellModel(
-            services: services, backend: RenderBackend(readsViews: readsViews), defaults: defaults)
+        marfa = MarfaModel(services: services, backend: RenderBackend(readsViews: readsViews), defaults: defaults)
+        model = ShellModel(marfa: marfa)
     }
 }

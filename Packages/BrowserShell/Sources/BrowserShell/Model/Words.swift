@@ -139,11 +139,11 @@ enum Words {
             return one
                 ? String(localized: "Restored.", bundle: .module)
                 : String(localized: "\(count) items restored.", bundle: .module)
-        case .addTag(let name) where name == ShellModel.favouriteTag:
+        case .addTag(let name) where name == ItemDetail.favouriteTag:
             return one
                 ? String(localized: "Added to Favourites.", bundle: .module)
                 : String(localized: "\(count) items added to Favourites.", bundle: .module)
-        case .removeTag(let name) where name == ShellModel.favouriteTag:
+        case .removeTag(let name) where name == ItemDetail.favouriteTag:
             return one
                 ? String(localized: "Removed from Favourites.", bundle: .module)
                 : String(localized: "\(count) items removed from Favourites.", bundle: .module)

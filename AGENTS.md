@@ -17,7 +17,7 @@ changes the same file. **A package never depends on the app**, and it reaches an
 
 | Path | What it holds |
 | --- | --- |
-| `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
+| `App/` | The app target: `AppMain`, `AppRoot` (makes the connection, builds `BrowserServices` and the open Marfa's `MarfaModel`, and gives each package what it needs), `ContentView`, `Info.plist`, the entitlements and the asset catalog. Keep it thin. |
 | `Packages/BrowserCore/` | The types and protocols every package shares: `Place`, `ItemOpening`, `ItemListing`, `ItemDocument`, `ShellBackend`, `UnsavedText`, `UnkeptTextReport`, `ChangeReading`, `AccountControl`, `BrowserCommand`, `AppPreferences`, `FontCatalogue` and `BrowserServices`. It does no networking. |
 | `Packages/BrowserDesign/` | The design system: the tokens (colors, text styles, spacing, sizes, radii and shadows), the words of the shared parts and of more than one screen as a String Catalog, the icons, and the custom parts that screens share. It depends on nothing. |
 | `Packages/MarfaConnection/` | The data layer: opens a Marfa, signs in and out, and implements `ItemListing`, `ItemDocument`, `ShellBackend` and `AccountControl` over the package's `LiveList` and `WorkingCopy`. Its live suites (`Live*Tests`) run only against a test Marfa that the environment names (see Live tests), because the package's fake copy cannot send a write or preview a delete, trash or purge. |

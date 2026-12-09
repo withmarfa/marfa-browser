@@ -21,7 +21,7 @@ extension RealWindowTests {
             ]
             rig.backend.tagList = [TagUse(name: "home", count: 3)]
             rig.backend.searchHits["Lis"] = [FoundItem(row: .make("a", title: "Lisbon in May"), excerpt: nil)]
-            await rig.model.loadCatalog()
+            await rig.marfa.catalog.read()
             return rig
         }
 

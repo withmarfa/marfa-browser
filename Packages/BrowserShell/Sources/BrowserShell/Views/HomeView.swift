@@ -9,7 +9,7 @@ struct HomeView: View {
     let attention: @MainActor () -> AnyView
 
     var body: some View {
-        if model.isEmptyMarfa {
+        if model.marfa.isEmptyMarfa {
             PageContainer(spacing: Spacing.pageSection) {
                 PageTitle(Text(DesignWords.home))
             } message: {
@@ -28,7 +28,7 @@ struct HomeView: View {
                     HStack(alignment: .top, spacing: Spacing.pageSection) {
                         HomeList(model: model, listing: model.homeFeed, title: Text(DesignWords.feed), place: .feed)
                         HomeList(
-                            model: model, listing: model.overview, title: Text(Words.allItems), place: .allItems)
+                            model: model, listing: model.marfa.overview, title: Text(Words.allItems), place: .allItems)
                     }
                 }
                 .padding(.top, Spacing.step12)
@@ -44,14 +44,14 @@ private struct HomeFavourites: View {
     let model: ShellModel
 
     var body: some View {
-        if let favourites = model.favourites, favourites.count > 0 {
+        if let favourites = model.marfa.favourites, favourites.count > 0 {
             VStack(alignment: .leading, spacing: Spacing.step12) {
                 SectionHeading(Text(DesignWords.favourites))
                 FavouriteTiles {
                     ForEach(0..<model.homeFavouriteCount, id: \.self) { index in
                         if let row = favourites.row(at: index) {
                             FavouriteTile(Text(verbatim: RowText.name(row)), open: { model.open(row.id) }) {
-                                ItemTypeIcon(type: row.type, names: model.typeNames)
+                                ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames)
                             }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }
                         }
@@ -107,7 +107,7 @@ private struct HomeList: View {
                     ForEach(0..<min(listing.count, PartSize.homeRows), id: \.self) { index in
                         if let row = listing.row(at: index) {
                             ListRow {
-                                ItemTypeIcon(type: row.type, names: model.typeNames)
+                                ItemTypeIcon(type: row.type, names: model.marfa.catalog.typeNames)
                             } name: {
                                 RowName(Text(verbatim: RowText.name(row)))
                             } columns: {
@@ -119,7 +119,8 @@ private struct HomeList: View {
                             .modifier(OpensFromKeyboard(isOn: true) { model.open(row.id) })
                             .itemElement(
                                 label: [
-                                    RowText.name(row), model.typeNames.label(row.type), ShellDates.when(row.created),
+                                    RowText.name(row), model.marfa.catalog.typeNames.label(row.type),
+                                    ShellDates.when(row.created),
                                 ].joined(separator: ", ")
                             ) { model.open(row.id) }
                             .contextMenu { RowMenu(model: model, row: row, index: index).menuItemIcons() }

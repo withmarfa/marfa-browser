@@ -94,7 +94,12 @@ final class AppRoot {
     @ObservationIgnored private let links: ItemLinkRouter
     /// The panel Search Items and Quick Add show over another app, for the Marfa open now.
     @ObservationIgnored var anywherePanel: AnywherePanel?
-    @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)?
+    /// The parts made for the open copy.
+    ///
+    /// Whatever replaces or clears them stops the Marfa's model, so nothing reads a copy that has closed.
+    @ObservationIgnored private var composed: (copy: WorkingCopy, shell: Shell)? {
+        didSet { oldValue?.shell.marfa.stop() }
+    }
     @ObservationIgnored private var fileCacheWatch: Task<Void, Never>?
     @ObservationIgnored private var exportSchedule: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -181,10 +186,8 @@ final class AppRoot {
 
     /// What a browser window or an item window draws an open Marfa from.
     struct Shell {
-        let services: BrowserServices
-        let backend: MarfaShellBackend
-        /// The property changes that could not be saved, which every window of the Marfa lists.
-        let setAside: SetAsideChanges
+        /// What every browser window, item window and the panel over another app share for the open Marfa.
+        let marfa: MarfaModel
         /// How the copy's sync stands, which the status popover and the Account pane show.
         let sync: SyncStatus
     }
@@ -229,9 +232,9 @@ final class AppRoot {
             changes: data.changes, instanceHost: instance.address.host(),
             shortcut: { shortcuts.shortcut(for: $0) })
         let backend = MarfaShellBackend(instanceID: instance.id, address: instance.address, data: data)
-        let shell = Shell(
-            services: services, backend: backend, setAside: SetAsideChanges(editing: backend, unsaved: unsavedText),
-            sync: data.sync)
+        let marfa = MarfaModel(services: services, backend: backend, defaults: defaults)
+        marfa.start()
+        let shell = Shell(marfa: marfa, sync: data.sync)
         composed = (copy, shell)
         return shell
     }

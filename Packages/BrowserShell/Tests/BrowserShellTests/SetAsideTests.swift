@@ -13,7 +13,7 @@ struct SetAsideTests {
     /// An item window's own model, sharing the Marfa's set-aside changes, that sets one aside and then goes.
     private func setAsideInAWindowThatCloses(_ rig: Rig) async {
         let window = PropertyEditModel(
-            editing: rig.backend, unsaved: rig.model.services.unsavedText, setAside: rig.model.setAside)
+            editing: rig.backend, unsaved: rig.model.services.unsavedText, setAside: rig.marfa.setAside)
         await window.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
             field: PropertyField(name: "place", kind: .text), value: .string("Lisbon"), version: 3,
@@ -27,9 +27,9 @@ struct SetAsideTests {
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
 
-        #expect(rig.model.setAside.items.count == 1)
+        #expect(rig.marfa.setAside.items.count == 1)
         #expect(rig.model.services.unsavedText.count == 1)
-        let row = try #require(StatusRows.setAside(rig.model.setAside, names: rig.model.typeNames).first)
+        let row = try #require(StatusRows.setAside(rig.marfa.setAside, names: rig.marfa.catalog.typeNames).first)
         #expect(row.name == Words.propertyOfItem("Place", "Trip"))
         #expect(row.reason.contains("No."))
         #expect(
@@ -47,10 +47,10 @@ struct SetAsideTests {
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         rig.backend.propertyAnswer = .saved
-        let id = try #require(StatusRows.setAside(rig.model.setAside, names: rig.model.typeNames).first?.id)
+        let id = try #require(StatusRows.setAside(rig.marfa.setAside, names: rig.marfa.catalog.typeNames).first?.id)
         await rig.model.act(on: id, choice: StatusRows.Choice.tryAgain)
         #expect(rig.backend.propertiesSet.last?.value == .string("Porto"))
-        #expect(rig.model.setAside.items.isEmpty)
+        #expect(rig.marfa.setAside.items.isEmpty)
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
@@ -58,9 +58,9 @@ struct SetAsideTests {
         let rig = Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
-        let id = try #require(StatusRows.setAside(rig.model.setAside, names: rig.model.typeNames).first?.id)
+        let id = try #require(StatusRows.setAside(rig.marfa.setAside, names: rig.marfa.catalog.typeNames).first?.id)
         await rig.model.act(on: id, choice: StatusRows.Choice.discard)
-        #expect(rig.model.setAside.items.isEmpty)
+        #expect(rig.marfa.setAside.items.isEmpty)
         #expect(rig.model.services.unsavedText.count == 0)
         #expect(rig.backend.propertiesSet.count == 1)
     }
@@ -73,7 +73,7 @@ struct SetAsideTests {
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
         #expect(!report.canProceed)
         #expect(report.failures.first?.name == Words.propertyOfItem("Place", "Trip"))
-        #expect(rig.model.setAside.items.count == 1)
+        #expect(rig.marfa.setAside.items.count == 1)
     }
 
     /// The main window's own panel sets aside into the same list.
@@ -86,7 +86,7 @@ struct SetAsideTests {
             words: { $0?.string }, saved: {})
         rig.model.propertyEdits.set(.text("Porto"))
         await rig.model.propertyEdits.leave()
-        #expect(rig.model.setAside.items.count == 1)
-        #expect(rig.model.propertyEdits.setAside === rig.model.setAside)
+        #expect(rig.marfa.setAside.items.count == 1)
+        #expect(rig.model.propertyEdits.setAside === rig.marfa.setAside)
     }
 }

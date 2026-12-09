@@ -96,7 +96,7 @@ struct NewItemPage: View {
     // MARK: Bar
 
     private var bar: some View {
-        let look = ItemTypeLook(type: page.type, in: shell.typeNames)
+        let look = ItemTypeLook(type: page.type, in: shell.marfa.catalog.typeNames)
         return ItemBar(
             new: Text(verbatim: Words.newType(page.typeName)), panelIsShown: panelShown,
             onPanel: { panelShown.toggle() }, cancel: Text(DesignWords.cancel), add: Text(DesignWords.add),
@@ -187,7 +187,7 @@ struct NewItemPage: View {
     @ViewBuilder private var tagPickerView: some View {
         if let tagPicker {
             TagPickerHostView(model: tagPicker)
-                .task { tagPicker.update(use: shell.tags, have: page.tags) }
+                .task { tagPicker.update(use: shell.marfa.catalog.tags, have: page.tags) }
         } else {
             Color.clear
                 .scaledFrame(width: PartSize.tagPicker, height: PartSize.tagPickerRows)
@@ -199,7 +199,8 @@ struct NewItemPage: View {
     private func makeTagPicker() -> TagPickerModel {
         let page = page
         return TagPickerModel(
-            itemID: page.id.uuidString, have: page.tags, use: shell.tags, unsaved: shell.services.unsavedText,
+            itemID: page.id.uuidString, have: page.tags, use: shell.marfa.catalog.tags,
+            unsaved: shell.services.unsavedText,
             setTag: { name, on in
                 page.setTag(name, on: on)
                 return nil

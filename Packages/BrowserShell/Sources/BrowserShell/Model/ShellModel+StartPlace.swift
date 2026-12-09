@@ -10,7 +10,7 @@ extension ShellModel {
         guard isUnmoved else { return rememberPlace() }
         let start = services.preferences.startPlace(in: instanceID)
         if needsCatalog(start) {
-            await loadCatalog()
+            await marfa.catalog.firstRead()
             // An empty or cancelled catalogue read cannot tell a gone place from one not read yet, so the place is
             // kept for the next window and this one stays on Home.
             guard !Task.isCancelled else { return }
@@ -37,9 +37,9 @@ extension ShellModel {
     /// of Your Marfa.
     private func offers(_ place: Place) -> Bool {
         switch place {
-        case .type(let id): types.contains { $0.id == id }
-        case .tag(let name): tags.contains { $0.name == name }
-        case .view(let id): savedViews.contains { $0.id == id }
+        case .type(let id): marfa.catalog.types.contains { $0.id == id }
+        case .tag(let name): marfa.catalog.tags.contains { $0.name == name }
+        case .view(let id): marfa.catalog.savedViews.contains { $0.id == id }
         case .yourMarfa(let section): services.panes.yourMarfaPlaces.contains { $0.section == section }
         default: true
         }

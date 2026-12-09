@@ -156,14 +156,17 @@ struct PaletteView: View {
         case .result(let found):
             let words = PaletteResults.words(palette.foundWords ?? "")
             PaletteItemRow(
-                icon: model.typeNames.entry(found.row.type)?.icon, family: model.typeNames.family(found.row.type),
+                icon: model.marfa.catalog.typeNames.entry(found.row.type)?.icon,
+                family: model.marfa.catalog.typeNames.family(found.row.type),
                 title: PaletteResults.marked(RowText.name(found.row), words), line: line(of: found, words: words),
                 feed: found.row.tier == .feed ? Text(DesignWords.feed) : nil,
                 when: Text(verbatim: ShellDates.when(found.row.updated)), isChosen: isChosen,
                 action: { model.run(entry) })
         case .namedItem(let row):
             PaletteCommandRow(
-                icon: .type(icon: model.typeNames.entry(row.type)?.icon, family: model.typeNames.family(row.type)),
+                icon: .type(
+                    icon: model.marfa.catalog.typeNames.entry(row.type)?.icon,
+                    family: model.marfa.catalog.typeNames.family(row.type)),
                 title: Text(verbatim: RowText.name(row)), isChosen: isChosen, action: { model.run(entry) })
         case .command(let command):
             PaletteCommandRow(
@@ -193,7 +196,8 @@ struct PaletteView: View {
 
     private func icon(of place: Place) -> PaletteRowIcon {
         switch place {
-        case .type(let id): .type(icon: model.typeNames.entry(id)?.icon, family: model.typeNames.family(id))
+        case .type(let id):
+            .type(icon: model.marfa.catalog.typeNames.entry(id)?.icon, family: model.marfa.catalog.typeNames.family(id))
         case .view: .symbol(.view)
         case .tag: .symbol(.tag)
         case .collection: .symbol(.collection)
@@ -228,7 +232,8 @@ struct PaletteView: View {
             let chosen = palette.chosenAction(in: ids)
             ActionsPanel(
                 item: .init(
-                    icon: model.typeNames.entry(item.type)?.icon, family: model.typeNames.family(item.type),
+                    icon: model.marfa.catalog.typeNames.entry(item.type)?.icon,
+                    family: model.marfa.catalog.typeNames.family(item.type),
                     title: Text(verbatim: RowText.name(item)))
             ) {
                 if groups.isEmpty {

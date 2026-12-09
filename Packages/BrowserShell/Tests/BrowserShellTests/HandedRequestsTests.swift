@@ -60,7 +60,7 @@ extension RealWindowTests {
 
         @Test func aProblemAndThePaletteGoToTheWindowWithTheKeyboard() async throws {
             let rig = Rig(place: .home)
-            let behind = ShellModel(services: rig.model.services, backend: rig.backend, defaults: rig.defaults)
+            let behind = ShellModel(marfa: rig.marfa)
             let windows = [makeWindow(behind, Keyboard(false)), makeWindow(rig.model, Keyboard(true))]
             try await settle(windows)
 

@@ -244,7 +244,7 @@ struct CollectionsTests {
     @Test func openingACollectionsPageCountsAsOpeningIt() {
         let rig = Rig(world: [collection("c1")], place: .home)
         rig.model.go(to: .collection("c1"))
-        #expect(rig.model.recentItems.ids.first == "c1")
+        #expect(rig.marfa.recent.ids.first == "c1")
         #expect(rig.model.recentCollectionIDs == ["c1"])
     }
 
@@ -254,7 +254,7 @@ struct CollectionsTests {
         for index in 0..<40 { rig.model.open("n\(index)", as: .fullPane) }
         #expect(rig.model.recentCollectionIDs.count == 41)
         #expect(rig.model.recentCollectionIDs.last == "c1", "A collection opened 41 items ago is still found.")
-        #expect(rig.model.recentItems.ids.count == RecentItems.defaultLimit, "The palette lists as many as before.")
+        #expect(rig.marfa.recent.ids.count == 41, "The store keeps them all, up to the most.")
 
         for index in 40..<80 { rig.model.open("n\(index)", as: .fullPane) }
         #expect(rig.model.recentCollectionIDs.count == RecentItems.mostLimit)

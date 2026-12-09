@@ -49,7 +49,8 @@ extension ShellModel {
 
     private func show(draft: NewItemDraft, start: NewItemDraft, names: [String: String]) {
         let page = NewItemModel(
-            draft: draft, start: start, names: names, typeName: typeNames.label(draft.type), maker: backend,
+            draft: draft, start: start, names: names, typeName: marfa.catalog.typeNames.label(draft.type),
+            maker: backend,
             unsaved: services.unsavedText)
         let shown = leaveNewItem(
             then: { [weak self] in self?.show(page) },
@@ -147,7 +148,7 @@ extension ShellModel {
             leave?.stay()
             return
         }
-        recentTypes.made(page.type)
+        marfa.recentTypes.made(page.type)
         let name = RowText.name(title: page.title)
         if let reason = made.parentRefusal { showProblem(Words.addedWithoutParent(name, reason: reason)) }
         guard newItem === page else {
@@ -160,7 +161,7 @@ extension ShellModel {
             leave.goAhead()
             return
         }
-        recentlyOpened.record(made.id)
+        marfa.recent.record(made.id)
         titleCaretAfterAdd = page.titleCaret.map { (made.id, $0) }
         navigation.show(item: made.id)
         sync()

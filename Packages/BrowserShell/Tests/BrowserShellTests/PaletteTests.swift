@@ -75,7 +75,7 @@ struct PaletteCommandsTests {
     @Test func aPlaceCanBeReachedByName() async {
         let rig = Rig()
         rig.backend.tagList = [TagUse(name: "later", count: 3)]
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.openPalette(.commands)
         rig.model.palette.type("later")
         #expect(rig.model.paletteEntries.first == .place(.tag("later"), title: "later"))
@@ -159,7 +159,7 @@ struct PaletteCommandsTests {
 
     @Test func withNoItemOpenTheCommandsStartWithWhatWasOpenedRecently() {
         let rig = Rig(world: [.make("a"), .make("b"), .make("c"), .make("d")])
-        for id in ["a", "b", "c", "d"] { rig.model.recentItems.record(id) }
+        for id in ["a", "b", "c", "d"] { rig.marfa.recent.record(id) }
         rig.model.openPalette(.commands)
         let sections = rig.model.paletteSections
         #expect(sections.map(\.id).prefix(3) == ["recent", "go", "add"])
@@ -233,7 +233,7 @@ struct PaletteSearchTests {
         rig.model.openPalette(.commands)
         #expect(!rig.model.paletteSections.contains { $0.id == "recent" })
         // They are still kept, for when the person turns them on again.
-        #expect(rig.model.recentItems.ids == ["a"])
+        #expect(rig.marfa.recent.ids == ["a"])
     }
 
     @Test func eachMarfaKeepsItsOwnRecentItems() {
@@ -242,8 +242,8 @@ struct PaletteSearchTests {
         let second = Rig(world: [.make("a"), .make("b")], instance: "two", defaults: defaults)
         first.model.open("a", as: .fullPane)
         second.model.open("b", as: .fullPane)
-        #expect(first.model.recentItems.ids == ["a"])
-        #expect(second.model.recentItems.ids == ["b"])
+        #expect(first.marfa.recent.ids == ["a"])
+        #expect(second.marfa.recent.ids == ["b"])
     }
 
     @Test func hitsAreSplitIntoTitlesAndInTheText() async {
@@ -454,7 +454,7 @@ struct PaletteSearchTests {
         let rig = Rig(place: .type("app.trip"))
         rig.backend.typeList.append(TypeEntry(id: "app.trip", label: "Trip", plural: "Trips"))
         rig.backend.forms["app.trip"] = NewItemForm(type: "app.trip")
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         rig.backend.searchHits["porto weekend"] = []
         rig.model.openPalette(.items)
@@ -472,7 +472,7 @@ struct PaletteSearchTests {
         rig.backend.typeList.append(TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"))
         rig.backend.forms["app.plant"] = NewItemForm(
             type: "app.plant", fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
-        await rig.model.loadCatalog()
+        await rig.marfa.catalog.read()
         rig.model.sync()
         rig.backend.searchHits["fern"] = []
         rig.model.openPalette(.items)
@@ -584,7 +584,7 @@ struct PaletteSearchTests {
         #expect(!rig.model.palette.isShown)
         #expect(!rig.model.palette.changeFades)
         #expect(rig.hub.openItemID == "hit")
-        #expect(rig.model.recentItems.ids == ["hit"])
+        #expect(rig.marfa.recent.ids == ["hit"])
     }
 
     @Test func commandReturnOpensTheChosenResultInAWindowOfItsOwn() async {
@@ -685,7 +685,7 @@ struct PaletteChoiceTests {
         rig.model.perform(.favourite, on: item)
         #expect(!rig.model.palette.isShown)
         await waitUntil { !rig.backend.applied.isEmpty }
-        #expect(rig.backend.applied.first?.0 == .addTag(ShellModel.favouriteTag))
+        #expect(rig.backend.applied.first?.0 == .addTag(ItemDetail.favouriteTag))
         #expect(rig.backend.applied.first?.1 == ["hit"])
     }
 }

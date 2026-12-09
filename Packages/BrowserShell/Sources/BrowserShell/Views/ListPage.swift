@@ -68,7 +68,7 @@ struct ListPage: View {
     /// What tops a place whose list is not made yet, which is a view whose query is still being read: the views' tabs,
     /// where they will be.
     @ViewBuilder private var unreadHeader: some View {
-        if case .view(let id) = model.place, model.savedViews.contains(where: { $0.id == id }) {
+        if case .view(let id) = model.place, model.marfa.catalog.savedViews.contains(where: { $0.id == id }) {
             ViewRow(model: model, listing: nil)
         } else {
             PageTitle(Text(verbatim: WindowTitle.text(for: model)))
@@ -127,7 +127,7 @@ private struct ListContent: View {
                 onAction: { Task { await listing.refresh() } })
         } else if listing.isLoading || listing.completeness == .partial {
             LoadingSpinner(onShow: { spinnerShown = true })
-        } else if model.isEmptyMarfa {
+        } else if model.marfa.isEmptyMarfa {
             EmptyMarfaView(model: model)
         } else if model.narrowing.isNarrowed {
             EmptyState(
@@ -197,7 +197,8 @@ struct ListHeader: View {
     @ViewBuilder private var foldedTop: some View {
         let title = Text(verbatim: foldedName)
         FoldedHeading(
-            title: title, count: count, type: foldedType, names: model.typeNames, filterIsOn: showsFilters,
+            title: title, count: count, type: foldedType, names: model.marfa.catalog.typeNames,
+            filterIsOn: showsFilters,
             canFilter: canFilter, onUp: goUp, onFilter: toggleFilters)
     }
 
@@ -245,19 +246,20 @@ struct ListHeader: View {
                 Text(verbatim: model.placeItem?.row(at: 0).map(RowText.name) ?? ""),
                 count: Text(verbatim: Words.itemCount(listing.count)),
                 description: model.placeItem?.row(at: 0)?.preview.map { Text(verbatim: $0) },
-                isFavourite: model.isFavourite(id), filterIsOn: showsFilters,
+                isFavourite: model.marfa.isFavourite(id), filterIsOn: showsFilters,
                 onOpenParent: { model.go(to: .type(BarPlace.collectionType)) },
                 onFavourite: {
-                    let isFavourite = model.isFavourite(id)
+                    let isFavourite = model.marfa.isFavourite(id)
                     Task {
                         await model.apply(
-                            isFavourite ? .removeTag(ShellModel.favouriteTag) : .addTag(ShellModel.favouriteTag),
+                            isFavourite ? .removeTag(ItemDetail.favouriteTag) : .addTag(ItemDetail.favouriteTag),
                             to: [id])
                     }
                 },
                 onFilter: toggleFilters,
                 icon: {
-                    ItemTypeIcon(type: BarPlace.collectionType, names: model.typeNames, size: PartSize.titleIcon)
+                    ItemTypeIcon(
+                        type: BarPlace.collectionType, names: model.marfa.catalog.typeNames, size: PartSize.titleIcon)
                 },
                 menu: {
                     CommandItem(.copyLink) {
@@ -326,8 +328,8 @@ private struct TypeRow: View {
     let onFilter: @MainActor () -> Void
 
     var body: some View {
-        let types = model.types.filter { $0.id != BarPlace.collectionType }
-        let counts = model.tabCounts.byType(in: model.types)
+        let types = model.marfa.catalog.types.filter { $0.id != BarPlace.collectionType }
+        let counts = model.tabCounts.byType(in: model.marfa.catalog.types)
         let chosen = model.narrowing.types.first
         let tabTypes = ListHeaderRules.typeTabs(
             types, itemCount: listing.count, isNarrowed: model.narrowing.isNarrowed, counts: counts, chosen: chosen)
@@ -341,7 +343,7 @@ private struct TypeRow: View {
                     count: counts.map { $0[type.id] ?? 0 } ?? (chosen == type.id ? listing.count : nil))
             }
         TypeTabs(tabs, selection: selection, filterIsOn: filterIsOn, onFilter: onFilter)
-            .task(id: CountKey(query: model.typeCountQuery, items: model.overview.count)) { await readCounts() }
+            .task(id: CountKey(query: model.typeCountQuery, items: model.marfa.overview.count)) { await readCounts() }
     }
 
     private struct CountKey: Equatable {
@@ -351,7 +353,7 @@ private struct TypeRow: View {
 
     /// Reads the counts after a short wait, so a run of changes asks once.
     private func readCounts() async {
-        guard let query = model.typeCountQuery, model.tabCounts !== model.marfaTypeCounts else { return }
+        guard let query = model.typeCountQuery, model.tabCounts !== model.marfa.typeCounts else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         await model.typeCounts.load(query, from: model.backend)
@@ -374,7 +376,7 @@ private struct ViewRow: View {
     let listing: (any ItemListing)?
 
     var body: some View {
-        let views = model.savedViews
+        let views = model.marfa.catalog.savedViews
         let tabs = views.map {
             TypeTab(id: $0.id, name: $0.title, count: selection.wrappedValue == $0.id ? listing?.count : nil)
         }
@@ -440,8 +442,8 @@ enum FilterValues {
     static func choices(_ field: FilterCondition.Field, model: ShellModel) -> [(value: String, name: String)] {
         switch field {
         case .tier: TierChoice.allCases.map { ($0.rawValue, RowText.tier($0.tier) ?? $0.rawValue) }
-        case .tag: model.tags.map { ($0.name, $0.name) }
-        case .type: model.types.map { ($0.id, $0.plural) }
+        case .tag: model.marfa.catalog.tags.map { ($0.name, $0.name) }
+        case .type: model.marfa.catalog.types.map { ($0.id, $0.plural) }
         }
     }
 

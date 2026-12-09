@@ -237,7 +237,7 @@ struct FilterTypingTests {
         let before = FilterDraft(ListNarrowing(tags: ["a"]))
         var typed = before
         typed.conditions[0].value = "ab"
-        #expect(model.tags.isEmpty)
+        #expect(model.marfa.catalog.tags.isEmpty)
         #expect(typed.typesFreely(since: before, model: model))
         var picked = before
         picked.conditions[0] = FilterCondition(id: before.conditions[0].id, field: .tier, value: "library")
