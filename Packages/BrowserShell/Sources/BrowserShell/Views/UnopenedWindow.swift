@@ -1,16 +1,18 @@
+import AppKit
 import BrowserDesign
 import SwiftUI
 
 /// A main window whose Marfa is not open: the bar with every control dimmed, and one page on the desk.
 ///
 /// The window's title is the Marfa's address, so the Window menu and Mission Control name what it is opening. While
-/// the setup window is up, the page says nothing until this window comes to the front, so it never covers the setup
-/// window with an empty page.
+/// the setup window is up and in front, the page says nothing, so this window never competes with it; once this window
+/// comes to the front, or the person moves to another app, the page says what to do.
 public struct UnopenedWindow<Content: View>: View {
     private let title: String
     private let setupShown: Bool
     private let content: Content
     @Environment(\.appearsActive) private var appearsActive
+    @State private var appIsActive = NSApp?.isActive ?? true
 
     /// Creates the window.
     ///
@@ -24,9 +26,10 @@ public struct UnopenedWindow<Content: View>: View {
         self.content = content()
     }
 
-    /// Whether the page speaks: always, except while the setup window is open and this window is not in front of it.
-    static func showsMessage(setupShown: Bool, isActive: Bool) -> Bool {
-        !setupShown || isActive
+    /// Whether the page speaks: always, except while the setup window is open and another window of the active app, the
+    /// setup window, is in front.
+    static func showsMessage(setupShown: Bool, isActive: Bool, appIsActive: Bool) -> Bool {
+        !setupShown || isActive || !appIsActive
     }
 
     public var body: some View {
@@ -34,8 +37,16 @@ public struct UnopenedWindow<Content: View>: View {
             StandardBar(model: nil)
         } content: {
             PageSheet {
-                if Self.showsMessage(setupShown: setupShown, isActive: appearsActive) { content }
+                if Self.showsMessage(setupShown: setupShown, isActive: appearsActive, appIsActive: appIsActive) {
+                    content
+                }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            appIsActive = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            appIsActive = false
         }
         .windowChrome(model: nil, title: title)
         .frame(minWidth: ShellWindow.minimumSize.width, minHeight: ShellWindow.minimumSize.height)

@@ -4,16 +4,23 @@ import Testing
 @testable import BrowserShell
 
 struct UnopenedWindowTests {
+    private typealias Window = UnopenedWindow<EmptyView>
+
     @Test func theMessageShowsWhenNoSetupWindowIsOpen() {
-        #expect(UnopenedWindow<EmptyView>.showsMessage(setupShown: false, isActive: false))
-        #expect(UnopenedWindow<EmptyView>.showsMessage(setupShown: false, isActive: true))
+        for isActive in [false, true] {
+            #expect(Window.showsMessage(setupShown: false, isActive: isActive, appIsActive: true))
+        }
     }
 
     @Test func theMessageShowsWhenTheWindowComesInFrontOfTheSetupWindow() {
-        #expect(UnopenedWindow<EmptyView>.showsMessage(setupShown: true, isActive: true))
+        #expect(Window.showsMessage(setupShown: true, isActive: true, appIsActive: true))
+    }
+
+    @Test func theMessageShowsWhileThePersonIsInAnotherApp() {
+        #expect(Window.showsMessage(setupShown: true, isActive: false, appIsActive: false))
     }
 
     @Test func theMessageStaysQuietWhileTheSetupWindowIsInFront() {
-        #expect(!UnopenedWindow<EmptyView>.showsMessage(setupShown: true, isActive: false))
+        #expect(!Window.showsMessage(setupShown: true, isActive: false, appIsActive: true))
     }
 }

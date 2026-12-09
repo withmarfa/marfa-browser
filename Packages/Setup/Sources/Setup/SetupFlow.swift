@@ -280,7 +280,7 @@ public final class SetupFlow {
         await earlier?.value
         guard isCurrent else { return }
         guard case .setupLink(let address, _) = request else {
-            visit(request, from: origin, waitingAt: waitStep, using: browser)
+            visit(request, from: origin, waitingAt: waitStep, foundOwner: foundOwner, using: browser)
             return
         }
         do throws(InstallFailure) {

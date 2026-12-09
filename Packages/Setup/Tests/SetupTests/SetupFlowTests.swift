@@ -440,6 +440,25 @@ import Testing
         await settle { flow.step == .claim }
     }
 
+    @Test func openingThePageAgainKeepsSayingTheMarfaHasAnOwner() async throws {
+        let address = try url("https://mira.marfa.so")
+        let browser = FakeBrowser()
+        let flow = flow(answer: { _ in .checked(address, .signIn) })
+        flow.setUpOne()
+        flow.chooseAnotherComputer()
+        flow.address = "mira.marfa.so"
+        await flow.continueWithAddress(using: browser.open)
+        await settle { browser.isWaiting }
+
+        await flow.openPageAgain(using: browser.open)
+
+        #expect(flow.step == .allow)
+        #expect(flow.foundOwner)
+        await settle { browser.isWaiting }
+        browser.answer(.canceled)
+        await settle { flow.step == .claim }
+    }
+
     @Test func aSignInToAMarfaThatHasAnOwnerSaysNothingAboutAnOwner() async throws {
         let address = try url("https://mira.marfa.so")
         let browser = FakeBrowser()
