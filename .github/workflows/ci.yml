@@ -10,9 +10,11 @@ on:
     branches: [main]
 
 # A draft and a ready pull request have groups of their own, since in one group the later run cancels the
-# other and can leave `Full CI` unreported. A push to `main` has its own, so a later push never cancels it.
+# other and can leave `Full CI` unreported. Pushes to `main` share one group that never cancels a running run:
+# a newer push replaces only a queued older one, whose commit the newer run covers. The release gate refuses a
+# tag on a commit whose run was replaced; AGENTS.md's Releasing section says what to do then.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'draft' || 'ready') || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

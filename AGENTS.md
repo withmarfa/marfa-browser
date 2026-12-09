@@ -508,6 +508,9 @@ or not started yet, the gate waits, asking every minute for up to 100 minutes, s
 for its CI. Once it ends, the gate passes only if its latest attempt's `Full CI` job succeeded. `gate` holds no environment and reads no secret, and every other job waits for it through
 `needs`, so nothing that can read a secret runs first. When the gate refuses a tag whose `Full CI` later passes, such as
 on a rerun of the commit's CI, rerun the release's failed jobs: that runs the gate again and the jobs after it.
+Pushes to `main` share one CI queue, so a newer push replaces an older one's queued run, which ends cancelled and
+fails the gate. Tag the newest commit on `main`, or one whose `Full CI` passed; to release a replaced commit, rerun its
+run first (`gh run rerun <run id>`).
 `vX.Y.Z` is a release and `vX.Y.Z-rcN` a candidate, which goes
 to the appcast's `beta` channel and not to the stable download. `Scripts/release/release_notes.py` writes the notes from
 the `feat`, `fix` and `perf` commits since the tag before; with no tag before, the notes are
