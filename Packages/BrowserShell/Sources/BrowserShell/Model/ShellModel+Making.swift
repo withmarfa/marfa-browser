@@ -60,6 +60,12 @@ extension ShellModel {
         quickAdd = nil
     }
 
+    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
+    func dropQuickAdd() {
+        quickAddFadesOut = false
+        quickAdd = nil
+    }
+
     /// Quick Add made an item: it opens when the person asked, and otherwise a notice says so with Open.
     private func added(_ made: MadeItem, from draft: NewItemDraft, open shouldOpen: Bool) {
         closeQuickAdd(fading: false)

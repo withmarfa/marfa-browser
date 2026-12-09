@@ -8,7 +8,8 @@ enum RowClick: Equatable {
     case open
 
     init(clickCount: Int, modifiers: NSEvent.ModifierFlags) {
-        self = clickCount >= 2 ? .open : .select(command: modifiers.contains(.command), shift: modifiers.contains(.shift))
+        self =
+            clickCount >= 2 ? .open : .select(command: modifiers.contains(.command), shift: modifiers.contains(.shift))
     }
 }
 

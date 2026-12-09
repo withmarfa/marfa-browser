@@ -1,5 +1,5 @@
-import BrowserCore
 import AppKit
+import BrowserCore
 import Foundation
 import Testing
 

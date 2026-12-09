@@ -59,7 +59,8 @@ struct LongListTests {
         #expect(spot?.atTop == false)
         #expect(listing.idReads - reads <= 2, "The item is found where it was, with no search.")
         #expect(listing.rowReads.isEmpty, "No row is read to find the place.")
-        #expect(listing.prefetched.allSatisfy { $0.lowerBound >= window.lowerBound && $0.upperBound <= window.upperBound })
+        #expect(
+            listing.prefetched.allSatisfy { $0.lowerBound >= window.lowerBound && $0.upperBound <= window.upperBound })
     }
 
     @Test func aPlaceLeftAndEnteredAgainIsPutBackToItsTopRow() {

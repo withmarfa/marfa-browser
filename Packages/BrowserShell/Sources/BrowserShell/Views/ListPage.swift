@@ -432,7 +432,6 @@ enum FilterValues {
     }
 }
 
-/// The filter editor behind a list's +: all or any of up to ten conditions, applied as they change.
 extension FilterDraft {
     /// Whether a changed value is typed into a field, not picked from a menu, so it waits for a pause before it applies.
     @MainActor
@@ -444,6 +443,7 @@ extension FilterDraft {
     }
 }
 
+/// The filter editor behind a list's +: all or any of up to ten conditions, applied as they change.
 private struct ListFilterEditor: View {
     let model: ShellModel
     @State private var draft: FilterDraft

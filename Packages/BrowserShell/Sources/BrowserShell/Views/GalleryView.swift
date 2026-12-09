@@ -133,7 +133,9 @@ struct ShellCard: View {
             }
         }
         .task(id: PictureKey(id: row.id, updated: row.updated)) { await readFace() }
-        .clicks(select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil, open: open)
+        .clicks(
+            select: selectable ? index.map { index in { model.click(index, command: $0, shift: $1) } } : nil, open: open
+        )
         .contextMenu { RowMenu(model: model, row: row, index: index ?? 0).menuItemIcons() }
         .modifier(OpensFromKeyboard(isOn: !selectable, open: open))
         .itemElement(

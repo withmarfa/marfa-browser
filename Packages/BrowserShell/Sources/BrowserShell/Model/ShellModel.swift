@@ -27,15 +27,14 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// What one browser window shows and does.
 ///
 /// It turns the place and the open item of ``NavigationHub`` into the listings the views draw, keeps the selection by
-/// item ID, and runs the commands. It holds no row: the views read them from the listing as they appear.
+/// item ID, runs the commands, and holds the Marfa's catalog of types, views and tags, the sheets, the deletes and the
+/// notices. It holds no row: the views read them from the listing as they appear.
 @MainActor
 @Observable
 public final class ShellModel {
     let services: BrowserServices
     let backend: any ShellBackend
-    /// The pictures on the cards on screen.
     let cardPictures = CardPictures()
-    /// The counts on the type tabs.
     let typeCounts = TypeCountModel()
     /// The count of each type among all the Marfa's items, for the New menu and the type tabs where they count every
     /// item.
@@ -144,11 +143,6 @@ public final class ShellModel {
     /// Leaving a new item's page while its Add runs, which waits for the Add to finish.
     @ObservationIgnored var newItemLeaveAfterAdd: NewItemLeave?
 
-    /// Takes Quick Add away at once without cancelling it, after it let go of what was typed.
-    func dropQuickAdd() {
-        quickAddFadesOut = false
-        quickAdd = nil
-    }
     /// The files chosen or dropped, while the dialog that adds them shows.
     var addingFiles: AddFilesModel?
     /// Whether the file chooser for Add Files shows.

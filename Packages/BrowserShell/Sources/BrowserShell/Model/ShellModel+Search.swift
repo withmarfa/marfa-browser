@@ -27,8 +27,11 @@ extension ShellModel {
     /// The items this Marfa opened most recently, as many as the palette lists.
     var recentItems: RecentItems { RecentItems(instanceID: instanceID, defaults: defaults) }
 
-    /// The items this Marfa opened most recently, as many as are kept, which an item opened is recorded in, so the
-    /// Collections page finds collections among more than the palette lists.
+    /// The items this Marfa opened most recently, as many as are kept, which an item opened in this window is recorded
+    /// in, so the Collections page finds collections among more than the palette lists.
+    ///
+    /// The palette over another app records into the same list with a smaller limit (withmarfa/marfa-browser#195),
+    /// which cuts it short.
     var recentlyOpened: RecentItems {
         RecentItems(instanceID: instanceID, limit: RecentItems.mostLimit, defaults: defaults)
     }
