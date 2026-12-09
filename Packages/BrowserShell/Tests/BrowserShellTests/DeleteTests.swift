@@ -377,6 +377,24 @@ struct ListKeyTests {
         #expect(ListKeys.action(for: .deleteForward, isRepeat: true) == .nothing)
     }
 
+    @Test func theMacsDeleteKeyIsAKeyOfItsOwnThatTheListMatches() {
+        // KeyPress.key for the Mac's Delete (key code 51, which types U+007F) equals neither of SwiftUI's two names.
+        #expect(KeyEquivalent.macDelete.character == "\u{7F}")
+        #expect(KeyEquivalent.macDelete != .delete)
+        #expect(KeyEquivalent.macDelete != .deleteForward)
+        #expect(ListKeys.action(for: .macDelete, isRepeat: false) == .delete)
+        #expect(ListKeys.action(for: .macDelete, modifiers: .command, isRepeat: false) == .delete)
+        #expect(ListKeys.action(for: .macDelete, isRepeat: true) == .nothing)
+        #expect(ListKeys.action(for: .macDelete, modifiers: .command, isRepeat: true) == .nothing)
+    }
+
+    @Test func optionCommandDeletePutsBackAndNeverDeletes() {
+        for key in [KeyEquivalent.macDelete, .delete, .deleteForward] {
+            #expect(ListKeys.action(for: key, modifiers: [.command, .option], isRepeat: false) == .restore)
+            #expect(ListKeys.action(for: key, modifiers: [.command, .option], isRepeat: true) == .nothing)
+        }
+    }
+
     @Test func aHeldArrowKeepsMovingAndOtherKeysActOnce() {
         #expect(ListKeys.action(for: .downArrow, isRepeat: true) == .move(.by(1), extending: false))
         #expect(ListKeys.action(for: .upArrow, modifiers: .shift, isRepeat: false) == .move(.by(-1), extending: true))

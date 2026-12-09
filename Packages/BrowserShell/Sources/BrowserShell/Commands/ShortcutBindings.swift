@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The shortcut each command has now: the person's own choice where there is one, else the command's default.
 ///
-/// The Shortcuts settings pane will fill `overrides`. A command whose entry is `nil` has no shortcut.
+/// The Shortcuts settings pane fills `overrides`. A command whose entry is `nil` has no shortcut.
 public struct ShortcutBindings: Sendable {
     public var overrides: [String: CommandShortcut?]
 
@@ -45,7 +45,11 @@ public struct ShortcutBindings: Sendable {
 }
 
 extension CommandShortcut {
-    var keyEquivalent: KeyEquivalent { KeyEquivalent(key) }
+    /// The key a menu item gives this shortcut.
+    ///
+    /// A shortcut holds the Delete key as the Mac types it (U+007F), but SwiftUI's name for that key in a menu is
+    /// `KeyEquivalent.delete` (U+0008).
+    var keyEquivalent: KeyEquivalent { KeyEquivalent.macDelete.character == key ? .delete : KeyEquivalent(key) }
 
     var eventModifiers: EventModifiers {
         var result: EventModifiers = []

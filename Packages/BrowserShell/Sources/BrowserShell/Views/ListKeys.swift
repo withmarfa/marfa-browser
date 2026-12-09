@@ -64,10 +64,20 @@ enum ListKeyAction: Equatable {
     case quickLook
     case clearSelection
     case delete
+    /// Option-Command-Delete, which puts back what is in the Bin.
+    case restore
     /// Letters typed to select the row that starts with them.
     case type(String)
     /// The key is the list's, and held down: it acts once for each press, so the repeat does nothing.
     case nothing
+}
+
+extension KeyEquivalent {
+    /// The Delete key as the Mac sends it: U+007F, from key code 51.
+    ///
+    /// Neither `delete` (U+0008) nor `deleteForward` (U+F728) is that character, so a key press from the Mac's own
+    /// Delete matches only this one. A menu takes `delete` for the same key.
+    static let macDelete = KeyEquivalent("\u{7F}")
 }
 
 /// The keys a list answers.
@@ -76,9 +86,10 @@ enum ListKeys {
     /// What `key` does in a list laid out as `grid`, or `nil` when the list does not use it.
     ///
     /// Only the arrows and the page keys repeat while held. Every other key acts once for each press, so a held Delete
-    /// deletes once. Option changes nothing: the HIG gives Option-Up and Option-Down no meaning in a table, and gives
-    /// Option "less-common commands", so they move as the plain arrows do. Command and Control belong to the menus and
-    /// the system, and VoiceOver's own keys are Control and Option together.
+    /// deletes once. Delete moves to the Bin, with or without Command, and Option-Command-Delete puts back. Otherwise
+    /// Option changes nothing: the HIG gives Option-Up and Option-Down no meaning in a table, and gives Option
+    /// "less-common commands", so they move as the plain arrows do. Command and Control belong to the menus and the
+    /// system, and VoiceOver's own keys are Control and Option together.
     ///
     /// - Parameters:
     ///   - characters: What the key types, for the letters a person types to jump to a row.
@@ -103,7 +114,8 @@ enum ListKeys {
         case .return: once = .open
         case .space: once = isTyping && claimed ? .type(" ") : .quickLook
         case .escape: once = .clearSelection
-        case .delete, .deleteForward: once = .delete
+        case .delete, .deleteForward, .macDelete:
+            once = modifiers.isSuperset(of: [.command, .option]) ? .restore : .delete
         default:
             guard claimed, Self.isTypable(characters) else { return nil }
             once = .type(characters)
@@ -135,6 +147,7 @@ enum ListKeys {
         case .quickLook: model.perform(.quickLook)
         case .clearSelection: model.selection.clear()
         case .delete: model.perform(.moveToBin)
+        case .restore: model.perform(.restore)
         case .nothing: break
         case nil: return nil
         }
