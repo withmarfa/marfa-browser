@@ -5,7 +5,8 @@ import SwiftUI
 /// A lazy list guesses the height of the rows it has not drawn, so one jump to a row far away can land a few rows short.
 /// The rows drawn on the way correct the guess, and a row only just in the scroll view's frame can lie under what covers
 /// its foot, so the jump is made again, to the middle when it had no place to go to, until the scroll view reports the
-/// row.
+/// row. A list that sits at the row's offset but has stopped reporting its rows ignores a jump to where it already is, so
+/// every fourth miss jumps away first, and the next jump back makes it draw the rows again.
 @MainActor
 enum RowScroll {
     /// How many times the scroll view is asked, and how many asks in a row find the row reported, which show the rows
@@ -21,6 +22,7 @@ enum RowScroll {
     ) async {
         proxy.scrollTo(line, anchor: anchor)
         var found = 0
+        var missed = 0
         for _ in 0..<asks {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
@@ -29,7 +31,12 @@ enum RowScroll {
                 if found == steady { return }
             } else {
                 found = 0
-                proxy.scrollTo(line, anchor: anchor ?? .center)
+                missed += 1
+                if missed.isMultiple(of: 4) {
+                    proxy.scrollTo(max(line - 40, 0), anchor: .top)
+                } else {
+                    proxy.scrollTo(line, anchor: anchor ?? .center)
+                }
             }
         }
     }
