@@ -82,7 +82,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   result: text that is held or refused stays in the editor and in a file (`TextRescue`) and the person can copy it or try
   again.
 - Every state change of `EditorSession` runs as one job on its serial queue (`serially`). Typing never waits, and a job
-  never awaits another job, which deadlocks (`serially` asserts so).
+  never awaits another job, which deadlocks (`serially` asserts so). The jobs keep each part's saves in a `PartLedger`
+  and what the person was told and answered in a `TellingLedger`, values with one method for each outcome.
 - A change made elsewhere to the open item never replaces unsaved typing, and one item open in two windows saves through
   the Marfa's own merge, never over the other window's text.
 - A link is read by the core where it stands (`AuthoredLink.context`), because `\|` in a table cell is the table's bar.
@@ -94,7 +95,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   save on only to that one, and takes up a later change it heard of meanwhile from `ItemDocument.updates()`. When the
   answer carries no version, the data layer gives the version the save was based on; the editor then reads the item, and
   takes the version the copy holds when the copy holds exactly the saved text, so its next save is not taken for a
-  conflict.
+  conflict. An answer older than the version a part is based on, such as a settlement after a newer save's answer, only
+  takes its text out of the queue.
 - `SaveOutcome.merged(version:fields:)` means the Marfa settled a collision on a field the save sent by the type's merge
   policy, under which the item keeps the text the save sent, at a version that can be more than one past the version the
   save read. The editor treats it as `.saved`. The answer's fields are the item type's names, so the editor does not
@@ -124,9 +126,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   on the notice that names it. A notice that only shows acknowledges nothing. Text that changes, or goes to a new file,
   after it was acknowledged needs a new answer, and text in no file is never acknowledged. `hasTextNotKept` is true
   while some piece is not acknowledged. While the editor shows, a flush the person sees fails for every piece not
-  acknowledged, naming the item, the field, the reason and the file, so after Don't Quit the next quit asks again. That
-  flush counts as having told the person, so a session that stops afterwards does not report the same text again, but
-  it is not an acknowledgement.
+  acknowledged, naming the item, the field, the reason and the file, so after Don't Quit the next quit asks again. A
+  flush whose caller says it shows the report (`reportShown`, which Allow More sets false) counts as having told the
+  person, so a session that stops afterwards does not report the same text again, but it is not an acknowledgement.
 - Leaving an item locks the editor first, then saves again until nothing typed meanwhile is unsent, then reports at once
   what it could not save, as a window close does (the pane going calls `EditorSlot.clear()`, which closes the
   editor). Flushing one field never cancels the other's pending save. A page that cannot hand its text over is asked
@@ -212,8 +214,9 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
   the core moves it onto the version the earlier save makes. It never waits only in memory. Each field goes in an edit
   of its own then, because the core moves an edit onto a copy the earlier save becomes only when the edit changes
   nothing but the fields the copy keeps.
-- After a save is kept as a copy, text typed since goes to a file, never to the item on the version the copy was made
-  from, until the person opens the copy or shows the item's text. A save queued before the copy follows it to the copy;
+- After a save is kept as a copy, text typed since in each part that collided goes to a file, never to the item on the
+  version the copy was made from, until the person opens the copy or shows the item's text. A part of that save the
+  item holds exactly landed, so it saves to the item as before. A save queued before the copy follows it to the copy;
   when it lands on the item instead, the item holds that text, so saving goes on to the item and the notice says so.
 
 - **The title is typed in the page.** The page draws the item's heading (the title's field, the line under it and a
