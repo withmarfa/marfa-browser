@@ -42,8 +42,8 @@ between two feature packages (`lint.sh` checks): put the type or protocol in `Br
 
 ### The shared types
 
-- `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, Views while there is
-  no view, the bin or a section of Your Marfa. Search is not a place: the palette finds items and commands over the page. A package adds a section of
+- `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin or a section of
+  Your Marfa. Search is not a place: the palette finds items and commands over the page. A package adds a section of
   Your Marfa with a static `YourMarfaSection` of its own, and `AppRoot` lists it in `PaneProviders.yourMarfaPlaces`
   (`YourMarfaPlace`), so the palette finds it by name. The Marfa mark and the palette lead only to those listed pages.
 - `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
