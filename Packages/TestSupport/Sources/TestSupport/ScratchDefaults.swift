@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 /// A settings store of its own for one test, removed with its file when the last reference to it goes.
@@ -10,10 +11,22 @@ import Testing
 /// The store's file is in a folder of its own in the temporary folder, not in the user's preferences folder: the
 /// settings daemon writes a removed store's empty file back there after the test has deleted it, so a store named
 /// there is never gone for good.
+///
+/// A test whose models keep the store alive past the test, in a reference cycle, leaves it for the end of the run: the
+/// run removes every folder still left as it exits.
 open class ScratchDefaults: UserDefaults {
     /// The store's domain: the path of its file, without the `.plist` the system adds.
     public let suite: String
     private let folder: URL
+
+    private static let living = Mutex<Set<String>>([])
+    private static let removesLeftoversAtExit: Void = {
+        atexit {
+            for path in ScratchDefaults.living.withLock({ $0 }) {
+                try? FileManager.default.removeItem(atPath: path)
+            }
+        }
+    }()
 
     /// A store named for `prefix`.
     ///
@@ -25,6 +38,8 @@ open class ScratchDefaults: UserDefaults {
         } catch {
             return nil
         }
+        _ = Self.removesLeftoversAtExit
+        Self.living.withLock { _ = $0.insert(folder.path(percentEncoded: false)) }
         self.folder = folder
         suite = folder.appending(path: prefix).path(percentEncoded: false)
         super.init(suiteName: suite)
@@ -40,5 +55,6 @@ open class ScratchDefaults: UserDefaults {
     deinit {
         removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: folder)
+        Self.living.withLock { _ = $0.remove(folder.path(percentEncoded: false)) }
     }
 }
