@@ -69,10 +69,10 @@ public enum AppIconChoice: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Whether the Dock draws the app in its light or its dark appearance.
-public enum IconAppearance: Sendable {
+enum IconAppearance: Sendable {
     case light, dark
 
-    public init(_ appearance: NSAppearance) {
+    init(_ appearance: NSAppearance) {
         self = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
     }
 }

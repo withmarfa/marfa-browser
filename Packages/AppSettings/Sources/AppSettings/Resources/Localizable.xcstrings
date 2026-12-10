@@ -993,17 +993,6 @@
         }
       }
     },
-    "OK" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        }
-      }
-    },
     "Offers test versions before they are released. They may have more faults." : {
       "extractionState" : "manual",
       "localizations" : {

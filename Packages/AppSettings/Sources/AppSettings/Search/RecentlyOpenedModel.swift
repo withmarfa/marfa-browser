@@ -7,7 +7,7 @@ import Observation
 @Observable
 public final class RecentlyOpenedModel {
     /// How many items the open Marfa keeps, or `nil` while no Marfa is open.
-    public private(set) var count: Int?
+    private(set) var count: Int?
 
     @ObservationIgnored private let instanceID: @MainActor () -> String?
     @ObservationIgnored private let defaults: UserDefaults
@@ -19,16 +19,16 @@ public final class RecentlyOpenedModel {
     }
 
     /// Whether Clear has anything to forget.
-    public var canClear: Bool { (count ?? 0) > 0 }
+    var canClear: Bool { (count ?? 0) > 0 }
 
     /// Reads the count again.
-    public func refresh() {
+    func refresh() {
         let count = store?.count
         if count != self.count { self.count = count }
     }
 
     /// Forgets every item the open Marfa kept, on this Mac only.
-    public func clear() {
+    func clear() {
         store?.clear()
         refresh()
     }

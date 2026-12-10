@@ -75,7 +75,6 @@ enum Words {
     static var noResults: String { String(localized: "No Results", bundle: .module) }
     static var replace: String { String(localized: "Replace", bundle: .module) }
     static var cancel: String { String(localized: "Cancel", bundle: .module) }
-    static var ok: String { String(localized: "OK", bundle: .module) }
     static var restoreDefaults: String { String(localized: "Restore Defaults", bundle: .module) }
     static var restoreTitle: String { String(localized: "Restore the default shortcuts?", bundle: .module) }
     static var restoreMessage: String {

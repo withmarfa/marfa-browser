@@ -4,7 +4,7 @@ import Observation
 
 /// Where the app's icon is shown, so the choice can be applied without the screen.
 @MainActor
-public protocol DockIconSurface: AnyObject {
+protocol DockIconSurface: AnyObject {
     /// The appearance the Dock draws the app in now.
     var appearance: IconAppearance { get }
 
@@ -17,18 +17,18 @@ public protocol DockIconSurface: AnyObject {
 
 /// The Dock, through the application.
 @MainActor
-public final class SystemDockIcon: DockIconSurface {
+final class SystemDockIcon: DockIconSurface {
     private var observation: NSKeyValueObservation?
 
-    public init() {}
+    init() {}
 
-    public var appearance: IconAppearance { IconAppearance(NSApplication.shared.effectiveAppearance) }
+    var appearance: IconAppearance { IconAppearance(NSApplication.shared.effectiveAppearance) }
 
-    public func show(_ image: NSImage?) {
+    func show(_ image: NSImage?) {
         NSApplication.shared.applicationIconImage = image
     }
 
-    public func observeAppearance(_ handler: @escaping @MainActor () -> Void) {
+    func observeAppearance(_ handler: @escaping @MainActor () -> Void) {
         observation = NSApplication.shared.observe(\.effectiveAppearance) { _, _ in
             MainActor.assumeIsolated { handler() }
         }
@@ -45,7 +45,7 @@ public final class SystemDockIcon: DockIconSurface {
 @Observable
 public final class AppIconStore {
     /// The key the choice is stored under.
-    public static let storageKey = "preferences.appIcon"
+    static let storageKey = "preferences.appIcon"
 
     public var choice: AppIconChoice {
         didSet {
@@ -58,7 +58,11 @@ public final class AppIconStore {
     @ObservationIgnored private let surface: any DockIconSurface
     @ObservationIgnored private var isObserving = false
 
-    public init(defaults: UserDefaults, surface: any DockIconSurface = SystemDockIcon()) {
+    public convenience init(defaults: UserDefaults) {
+        self.init(defaults: defaults, surface: SystemDockIcon())
+    }
+
+    init(defaults: UserDefaults, surface: any DockIconSurface) {
         self.defaults = defaults
         self.surface = surface
         choice = defaults.string(forKey: Self.storageKey).flatMap(AppIconChoice.init(rawValue:)) ?? .standard

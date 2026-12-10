@@ -39,7 +39,7 @@ public enum HotKeyRefusal: Error, Equatable, Sendable {
 public struct HotKeyToken: Hashable, Sendable {
     let value: UInt32
 
-    public init(_ value: UInt32) {
+    init(_ value: UInt32) {
         self.value = value
     }
 }
@@ -81,7 +81,7 @@ public protocol HotKeyRegistering: AnyObject {
 @Observable
 public final class AnywhereShortcuts {
     /// The key the choices are stored under.
-    public static let storageKey = "shortcuts.anywhere"
+    static let storageKey = "shortcuts.anywhere"
 
     /// What each action does, set by the app that composes everything.
     @ObservationIgnored public var perform: @MainActor (AnywhereShortcut) -> Void = { _ in }
@@ -89,7 +89,7 @@ public final class AnywhereShortcuts {
     /// The shortcuts the Mac has accepted.
     private var active: [AnywhereShortcut: (shortcut: CommandShortcut, token: HotKeyToken)] = [:]
     /// Why the Mac refused an action's shortcut, until the person sets another.
-    public private(set) var refusals: [AnywhereShortcut: HotKeyRefusal] = [:]
+    private(set) var refusals: [AnywhereShortcut: HotKeyRefusal] = [:]
     /// What the person chose, whether or not the Mac accepted it yet.
     private var chosen: [AnywhereShortcut: CommandShortcut]
     private var isSuspended = false
@@ -99,7 +99,7 @@ public final class AnywhereShortcuts {
     @ObservationIgnored private let registrar: any HotKeyRegistering
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(registrar: any HotKeyRegistering, defaults: UserDefaults) {
+    init(registrar: any HotKeyRegistering, defaults: UserDefaults) {
         self.registrar = registrar
         self.defaults = defaults
         chosen = Self.load(from: defaults)
@@ -112,7 +112,7 @@ public final class AnywhereShortcuts {
     }
 
     /// Whether any action has a shortcut or a choice the Mac refused.
-    public var hasChanges: Bool { !chosen.isEmpty || !active.isEmpty }
+    var hasChanges: Bool { !chosen.isEmpty || !active.isEmpty }
 
     /// The action that holds `shortcut` now, or whose choice the Mac refused when the app started: the choice is still
     /// the person's, so no other action or command may take it.
@@ -133,7 +133,7 @@ public final class AnywhereShortcuts {
     /// a command held it, and clears a refusal that no longer stands.
     ///
     /// It waits for ``resume()`` while a field records, and for ``activate(heldByCommand:)`` before the app starts.
-    public func retryChoices(excluding skipped: Set<AnywhereShortcut> = []) {
+    func retryChoices(excluding skipped: Set<AnywhereShortcut> = []) {
         guard let heldByCommand, !isSuspended else { return }
         for action in AnywhereShortcut.allCases {
             guard active[action] == nil, !skipped.contains(action), let shortcut = chosen[action] else { continue }
@@ -148,7 +148,7 @@ public final class AnywhereShortcuts {
     /// Takes every shortcut back from the Mac for now, so a field that records can see the keys.
     ///
     /// The Mac would otherwise act on a press of one of these shortcuts before any field read it.
-    public func suspend() {
+    func suspend() {
         guard !isSuspended else { return }
         isSuspended = true
         registrar.suspend()
@@ -221,7 +221,7 @@ public final class AnywhereShortcuts {
     }
 
     /// Takes every shortcut back from the Mac and forgets each choice.
-    public func restoreDefaults() {
+    func restoreDefaults() {
         for action in AnywhereShortcut.allCases { release(action) }
         chosen = [:]
         refusals = [:]

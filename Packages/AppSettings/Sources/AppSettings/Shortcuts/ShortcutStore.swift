@@ -11,7 +11,7 @@ import Observation
 @Observable
 public final class ShortcutStore {
     /// What a shortcut would do if it were given to a command.
-    public enum Verdict: Equatable {
+    enum Verdict: Equatable {
         /// Nothing else holds it.
         case free
         /// The Mac keeps it for itself, so no command may take it.
@@ -41,7 +41,7 @@ public final class ShortcutStore {
     }
 
     /// The key the choices are stored under.
-    public static let storageKey = "shortcuts.overrides"
+    static let storageKey = "shortcuts.overrides"
 
     /// Every command of the app.
     public let catalog: CommandCatalog
@@ -69,7 +69,7 @@ public final class ShortcutStore {
     }
 
     /// The offered commands under the menu each belongs in, in the order the menu bar has them.
-    public var sections: [MenuSection] {
+    var sections: [MenuSection] {
         Self.menuOrder.compactMap { menu in
             let inMenu = commands.filter { $0.menu == menu }
             return inMenu.isEmpty ? nil : MenuSection(menu: menu, commands: inMenu)
@@ -79,7 +79,7 @@ public final class ShortcutStore {
     /// The menus' sections with only the commands whose name or keys hold `query`, as the search field filters.
     ///
     /// An empty query keeps every command.
-    public func sections(matching query: String) -> [MenuSection] {
+    func sections(matching query: String) -> [MenuSection] {
         sections.compactMap { section in
             let kept = section.commands.filter { matches(query, title: $0.title, shortcut: shortcut(for: $0)) }
             return kept.isEmpty ? nil : MenuSection(menu: section.menu, commands: kept)
@@ -87,7 +87,7 @@ public final class ShortcutStore {
     }
 
     /// The actions that work in any app whose name or keys hold `query`.
-    public func actions(matching query: String) -> [AnywhereShortcut] {
+    func actions(matching query: String) -> [AnywhereShortcut] {
         AnywhereShortcut.allCases.filter {
             matches(query, title: $0.title, shortcut: anywhere.shortcut(for: $0))
         }
@@ -104,7 +104,7 @@ public final class ShortcutStore {
     }
 
     /// The commands of one menu.
-    public struct MenuSection: Equatable, Identifiable {
+    struct MenuSection: Equatable, Identifiable {
         public let menu: MenuName
         public let commands: [BrowserCommand]
         public var id: String { menu.rawValue }
@@ -121,12 +121,12 @@ public final class ShortcutStore {
     }
 
     /// Whether the person has changed this command's shortcut from its default.
-    public func isChanged(_ command: BrowserCommand) -> Bool {
+    func isChanged(_ command: BrowserCommand) -> Bool {
         overrides[command.id] != nil
     }
 
     /// Whether any command's shortcut differs from its default.
-    public var hasChanges: Bool { !overrides.isEmpty || anywhere.hasChanges }
+    var hasChanges: Bool { !overrides.isEmpty || anywhere.hasChanges }
 
     /// The shortcut a slot has now.
     public func shortcut(for slot: Slot) -> CommandShortcut? {
@@ -137,7 +137,7 @@ public final class ShortcutStore {
     }
 
     /// What giving `shortcut` to `command` would do.
-    public func verdict(of shortcut: CommandShortcut, for command: BrowserCommand) -> Verdict {
+    func verdict(of shortcut: CommandShortcut, for command: BrowserCommand) -> Verdict {
         verdict(of: shortcut, for: .command(command))
     }
 
@@ -145,7 +145,7 @@ public final class ShortcutStore {
     ///
     /// An action that works in any app takes the key from the menus even in this app, so it counts against commands
     /// as a command counts against it.
-    public func verdict(of shortcut: CommandShortcut, for slot: Slot) -> Verdict {
+    func verdict(of shortcut: CommandShortcut, for slot: Slot) -> Verdict {
         if let reserved = ReservedShortcut.holding(shortcut) { return .reserved(purpose: reserved.purpose) }
         if let holder = catalog.commands.first(where: {
             Slot.command($0) != slot && self.shortcut(for: $0) == shortcut
@@ -173,7 +173,7 @@ public final class ShortcutStore {
     }
 
     /// Gives `shortcut` to `command` and takes it from the command that holds it, which is left with none.
-    public func replace(_ shortcut: CommandShortcut, on command: BrowserCommand, takingFrom holder: BrowserCommand) {
+    func replace(_ shortcut: CommandShortcut, on command: BrowserCommand, takingFrom holder: BrowserCommand) {
         set(nil, for: holder)
         set(shortcut, for: command)
     }
@@ -229,7 +229,7 @@ public final class ShortcutStore {
     }
 
     /// Gives every command its default shortcut back, and every action that works in any app none.
-    public func restoreDefaults() {
+    func restoreDefaults() {
         overrides = [:]
         save()
         anywhere.restoreDefaults()
