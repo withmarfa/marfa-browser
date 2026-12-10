@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # One list, so a package joins the check by being added here.
-clean_packages=()
+clean_packages=(Updates)
 
 # Periphery's release archive and its checksum, so the tool is as pinned as every other dependency.
 periphery_version=3.8.0

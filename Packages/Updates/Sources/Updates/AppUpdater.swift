@@ -9,7 +9,7 @@ import Sparkle
 @MainActor @Observable
 public final class AppUpdater {
     /// What the last check found, for words in the app's own settings.
-    public enum Result: Equatable, Sendable {
+    enum Result: Equatable, Sendable {
         case unknown
         case upToDate
         case available(version: String)
@@ -23,7 +23,7 @@ public final class AppUpdater {
     /// Whether a check may start now, which is not so while one runs.
     public private(set) var canCheckForUpdates = false
     /// What the last check in this run found.
-    public private(set) var result = Result.unknown
+    private(set) var result = Result.unknown
     /// The version the last check found, if it found one.
     public var availableVersion: String? { result.availableVersion }
     /// Whether the person is offered beta versions as well as releases.
@@ -32,8 +32,6 @@ public final class AppUpdater {
     public var betaVersions: Bool {
         didSet { defaults.set(betaVersions, forKey: UpdateSettings.betaKey) }
     }
-    /// When the updater last asked the feed, if it has.
-    public var lastCheckDate: Date? { controller.updater.lastUpdateCheckDate }
     /// Whether the updater looks for new versions by itself and downloads them to install when the app quits.
     ///
     /// It reads and writes Sparkle's own properties, which Sparkle keeps and tells of when its own alert changes them.
@@ -64,9 +62,11 @@ public final class AppUpdater {
     private let properties: any UpdaterProperties
     private var propertyObservation: Any?
     private let defaults: UserDefaults
+    // periphery:ignore - Sparkle holds its delegate weakly, so this keeps it alive.
     private let channels: Channels
     private var observation: NSKeyValueObservation?
 
+    // periphery:ignore - the app calls it only in a Release build, which the index does not hold.
     /// The updater for this build, or nil where the build carries no feed or key.
     public static func standard(
         info: [String: Any]? = Bundle.main.infoDictionary, defaults: UserDefaults
@@ -75,7 +75,7 @@ public final class AppUpdater {
     }
 
     /// Starts the updater unless a test asks it not to.
-    public convenience init(defaults: UserDefaults, startingUpdater: Bool = true) {
+    convenience init(defaults: UserDefaults, startingUpdater: Bool = true) {
         self.init(defaults: defaults, startingUpdater: startingUpdater, properties: nil)
     }
 
