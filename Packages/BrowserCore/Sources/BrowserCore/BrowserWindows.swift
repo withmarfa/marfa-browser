@@ -6,8 +6,8 @@ import AppKit
 /// one of them. The browser window's view adds its window while it is open, and the window leaves the list when it
 /// closes.
 ///
-/// This list keeps no order of its own, unlike ``WindowOrder``: the shortcuts that work from any app must follow the real
-/// window order, including windows this app does not track, so callers pass `window(ordered:)` AppKit's own
+/// Unlike ``WindowOrder``, this list keeps no order. The shortcuts that work from any app follow the order of every
+/// window on screen, including ones this list does not hold, so callers give `window(ordered:)` AppKit's order
 /// (`NSApp.orderedWindows`).
 ///
 /// A browser window never joins a window tab group: the Standard bar is drawn in the window's content, where AppKit's
