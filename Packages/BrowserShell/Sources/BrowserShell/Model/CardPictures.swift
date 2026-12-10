@@ -14,7 +14,7 @@ final class CardPictures {
     nonisolated static let memoryLimit = 64 * 1024 * 1024
     private let cache = NSCache<NSString, NSImage>()
     private let settle: Duration
-    private let gate: LoadGate
+    let gate: LoadGate
     private var failed: Set<String> = []
 
     /// - Parameters:
@@ -85,6 +85,9 @@ final class LoadGate {
     private var next: UInt = 0
 
     init(limit: Int) { self.limit = limit }
+
+    /// How many are waiting for a place.
+    var queued: Int { waiting.count }
 
     /// Waits for a place, and returns `false` without taking one when the task is cancelled first.
     func enter() async -> Bool {

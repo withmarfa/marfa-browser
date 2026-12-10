@@ -90,8 +90,9 @@ struct OrganisingSheetTests {
         let submitting = Task { await sheet.submit() }
         try await reach { rig.backend.writesStarted == 1 }
 
+        let probe = FlushProbe(rig.model.services.unsavedText)
         let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { probe.asked == 1 }
         release.yield()
         let report = await quitting.value
         await submitting.value
@@ -109,8 +110,9 @@ struct OrganisingSheetTests {
         let submitting = Task { await sheet.submit() }
         try await reach { rig.backend.writesStarted == 1 }
 
+        let probe = FlushProbe(rig.model.services.unsavedText)
         let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { probe.asked == 1 }
         #expect(rig.backend.savedViews.isEmpty)
         release.yield()
         #expect(await quitting.value.canProceed)
@@ -531,8 +533,9 @@ struct OrganisingSheetTests {
         let submitting = Task { await model.submit() }
         try await reach { rig.backend.writesStarted == started + 1 }
 
+        let probe = FlushProbe(rig.model.services.unsavedText)
         let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { probe.asked == 1 }
         release.yield()
         let report = await quitting.value
         await submitting.value

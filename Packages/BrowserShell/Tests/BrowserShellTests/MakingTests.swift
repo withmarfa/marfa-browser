@@ -627,11 +627,14 @@ struct QuickAddUnsavedTextTests {
         rig.type("Tiles")
         let adding = Task { await rig.model.add(open: false) }
         try await reach { rig.model.isAdding }
+        let probe = FlushProbe(rig.unsaved)
         let quit = Task { await rig.unsaved.flushAll(reportShown: true) }
+        try await reach { probe.asked == 1 }
         open.yield()
         #expect(await quit.value.canProceed)
         await adding.value
         #expect(rig.backend.made.count == 1)
+        probe.remove()
         #expect(rig.unsaved.count == 0)
     }
 }
