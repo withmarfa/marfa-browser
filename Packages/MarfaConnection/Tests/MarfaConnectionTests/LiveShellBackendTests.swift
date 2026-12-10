@@ -141,7 +141,7 @@ struct Live {
     }
 
     /// What `read` gives once it gives something, or `nil` where it gives nothing before `timeout`.
-    func eventually<T>(
+    func readEventually<T>(
         timeout: Duration = .seconds(20), _ read: () async throws -> T?
     ) async throws -> T? {
         let end = ContinuousClock.now + timeout
@@ -595,7 +595,7 @@ struct LivePropertyTests {
             try await live.serverUpdate(id, ["place": .string("Lisbon")], version: moved.version)
             _ = await counting.sendNow()
             let changes = MarfaChanges(copy: copy, keeper: counting, sync: SyncStatus(copy: copy, keeper: counting))
-            let refused = try await live.eventually {
+            let refused = try await live.readEventually {
                 try await changes.heldChanges().first { $0.itemID == id && $0.standing == .refused }
             }
             let change = try #require(refused)
@@ -646,7 +646,7 @@ struct LiveBinTests {
 
             let listing = data.listing(for: .bin)
             // The Bin lists the newest first, so the test's own items are on the first pages; it reads no further.
-            let read = try await live.eventually(timeout: .seconds(60)) { () -> [PurgePlan.Item]? in
+            let read = try await live.readEventually(timeout: .seconds(60)) { () -> [PurgePlan.Item]? in
                 if listing.isLoading { return nil }
                 let loaded = (0..<listing.count).compactMap { index -> PurgePlan.Item? in
                     guard let id = listing.id(at: index), let version = listing.version(at: index) else { return nil }

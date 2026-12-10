@@ -16,7 +16,8 @@ public final class Gate {
     /// How many callers have reached `wait()`, whether or not they still wait.
     public private(set) var arrivals = 0
 
-    public init() {}
+    /// A gate can be made anywhere, such as in a fake that is not on the main actor.
+    public nonisolated init() {}
 
     public func wait() async {
         arrivals += 1

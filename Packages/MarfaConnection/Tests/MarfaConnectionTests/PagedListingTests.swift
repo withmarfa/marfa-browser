@@ -3,6 +3,7 @@ import Foundation
 import Marfa
 import MarfaTesting
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import MarfaConnection
@@ -48,7 +49,7 @@ private final class HeldReads: Sendable {
     var secondPageReads: Int { state.withLock { $0.secondPageGates.count } }
     var secondPageReturned: Int { state.withLock { $0.secondPageReturned } }
 
-    func release(read index: Int) {
+    @MainActor func release(read index: Int) {
         let gate = state.withLock { $0.secondPageGates.indices.contains(index) ? $0.secondPageGates[index] : nil }
         gate?.open()
     }

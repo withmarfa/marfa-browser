@@ -3,6 +3,7 @@ import Foundation
 import Marfa
 import MarfaTesting
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import MarfaConnection
@@ -85,20 +86,12 @@ struct CatalogChangeTests {
         return (updates, letGo)
     }
 
-    private func waitUntil(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<200 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return condition()
-    }
-
     @Test func droppingAStreamStopsTheTaskThatFollowsTheCopy() async {
         let (updates, letGo) = updatesThatSayWhenLetGo()
         var changes: AsyncStream<CatalogChange>? = MarfaShellBackend.catalogChanges(following: updates)
         #expect(changes != nil)
         changes = nil
-        #expect(await waitUntil { letGo.isRaised })
+        #expect(await eventually { letGo.isRaised })
     }
 
     @Test func cancellingTheReaderOfAStreamStopsTheTaskThatFollowsTheCopy() async {
@@ -107,6 +100,6 @@ struct CatalogChangeTests {
         let reader = Task { for await _ in stream {} }
         reader.cancel()
         await reader.value
-        #expect(await waitUntil { letGo.isRaised })
+        #expect(await eventually { letGo.isRaised })
     }
 }

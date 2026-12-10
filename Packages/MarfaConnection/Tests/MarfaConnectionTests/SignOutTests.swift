@@ -4,6 +4,7 @@ import Marfa
 import MarfaTesting
 import Observation
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import MarfaConnection

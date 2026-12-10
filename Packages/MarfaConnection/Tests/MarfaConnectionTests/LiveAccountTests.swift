@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import MarfaConnection

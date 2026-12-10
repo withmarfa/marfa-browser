@@ -4,6 +4,7 @@ import Marfa
 import MarfaTesting
 import Observation
 import Synchronization
+import TestSupport
 
 @testable import MarfaConnection
 
@@ -119,35 +120,6 @@ func driver(_ fake: FakeCopy) -> CopyDriver {
     CopyDriver(copy: fake.copy, hydrating: .everything)
 }
 
-/// A gate that holds whoever waits on it until a test opens it.
-final class Gate: Sendable {
-    private struct State {
-        var isOpen = false
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state = Mutex(State())
-
-    func wait() async {
-        await withCheckedContinuation { continuation in
-            let isOpen = state.withLock { state in
-                if !state.isOpen { state.waiting.append(continuation) }
-                return state.isOpen
-            }
-            if isOpen { continuation.resume() }
-        }
-    }
-
-    func open() {
-        let waiting = state.withLock { state in
-            state.isOpen = true
-            defer { state.waiting = [] }
-            return state.waiting
-        }
-        for continuation in waiting { continuation.resume() }
-    }
-}
-
 enum Fixtures {
     static let note = ItemType(
         id: "core.note", label: "Note",
@@ -177,23 +149,6 @@ enum Fixtures {
     }
 }
 
-/// Waits until `condition` holds, polling, and says whether it did before `timeout`.
-///
-/// The limit counts only the time the wait had its turns on the main actor, so a test that holds the main actor up
-/// does not end the wait with the work it waits for a few turns from done.
-@MainActor
-func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async -> Bool {
-    let poll = Duration.milliseconds(10)
-    var left = timeout
-    while left > .zero {
-        if condition() { return true }
-        let asleep = ContinuousClock.now
-        try? await Task.sleep(for: poll)
-        left -= min(ContinuousClock.now - asleep, poll * 5)
-    }
-    return condition()
-}
-
 /// The first value of `stream` that satisfies `matching`, or `nil` when none arrives before `timeout`.
 func first<Element: Sendable>(
     of stream: AsyncStream<Element>, timeout: Duration = .seconds(10), matching: @escaping @Sendable (Element) -> Bool
@@ -210,21 +165,5 @@ func first<Element: Sendable>(
         let found = await group.next() ?? nil
         group.cancelAll()
         return found
-    }
-}
-
-/// Waits until `condition` holds, looking again each time an observable value it reads changes.
-///
-/// It has no limit of its own: a condition that never holds ends when the test's time limit cancels it, so every test
-/// that waits here has one.
-///
-/// `condition` must read an observable value before it reads anything else, because a condition that stops at its first
-/// false part tracks only what it read, and a value that changes with no observable change goes unseen.
-@MainActor
-func until(_ condition: @MainActor () -> Bool) async {
-    while !condition(), !Task.isCancelled {
-        let (changes, change) = AsyncStream.makeStream(of: Void.self)
-        withObservationTracking({ _ = condition() }, onChange: { change.finish() })
-        for await _ in changes {}
     }
 }
