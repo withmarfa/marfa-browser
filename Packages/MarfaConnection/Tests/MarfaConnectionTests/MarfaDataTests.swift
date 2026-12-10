@@ -203,8 +203,8 @@ struct MarfaDataTests {
             await eventually {
                 (0..<20).allSatisfy { listing.row(at: $0)?.title == "Name: Item \($0)" }
             })
-        // Every row on screen is named, and a name is asked for before it is shown, so these are all the reads.
-        let readBefore = named.count
+        // The list may still be reading rows past the screen, so the test counts only the two edited items' reads.
+        let readsOfThree = named.all.count { $0 == "item-003" }
 
         _ = try await fake.copy.items.update(
             "item-290", Edit(properties: ["title": .string("Far away")], baseVersion: 1))
@@ -215,8 +215,8 @@ struct MarfaDataTests {
         #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
         for index in 0..<20 { _ = listing.row(at: index) }
         // A row read again for the edit outside the window would start at once, so it would show in this window.
-        #expect(!(await eventually(timeout: .milliseconds(200)) { named.count > readBefore + 1 }))
-        #expect(named.count == readBefore + 1, "Only the row that changed was read again.")
+        #expect(!(await eventually(timeout: .milliseconds(200)) { named.all.contains("item-290") }))
+        #expect(named.all.count { $0 == "item-003" } == readsOfThree + 1, "Only the row that changed was read again.")
     }
 
     @Test func aSourceShowsItsNameOnceTheConnectionComesBackAfterAFailedRead() async throws {
