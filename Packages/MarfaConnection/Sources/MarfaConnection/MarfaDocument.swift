@@ -362,7 +362,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     private func send() async {
         let keeper = keeper
         let patience = patience
-        _ = await TaskWait.value(of: Task { _ = await keeper.sendNow() }, within: patience)
+        _ = await TaskWait.value(of: Task { _ = await keeper.sendNow() }, within: patience, endsWhenCancelled: true)
     }
 
     /// What became of the save of `write`, from the queue as it is now.

@@ -8,11 +8,15 @@ import Synchronization
 ///
 /// None of these cancel the task they wait for: a task that outlasts the limit goes on running, as a save does that
 /// settles after the person was told. A caller that cancels the waiting task does not end the wait early either, since
-/// the wait guards text that must not be given up on because a task above it ended.
+/// the wait guards text that must not be given up on because a task above it ended, unless it asks to
+/// (`endsWhenCancelled`): a save whose outcome is read from the queue afterwards then reads it at once.
 public enum TaskWait {
-    /// The value of `task`, or `nil` once `limit` has passed without it.
-    public static func value<Value: Sendable>(of task: Task<Value, Never>, within limit: Duration) async -> Value? {
-        await value(of: task, within: limit, sleeping: sleep)
+    /// The value of `task`, or `nil` once `limit` has passed without it, or, with `endsWhenCancelled`, once the calling
+    /// task is cancelled.
+    public static func value<Value: Sendable>(
+        of task: Task<Value, Never>, within limit: Duration, endsWhenCancelled: Bool = false
+    ) async -> Value? {
+        await value(of: task, within: limit, endsWhenCancelled: endsWhenCancelled, sleeping: sleep)
     }
 
     /// The value of `task`, or `nil` once the calling task has been cancelled and `limit` has then passed without it.
@@ -41,7 +45,8 @@ public enum TaskWait {
     }
 
     static func value<Value: Sendable>(
-        of task: Task<Value, Never>, within limit: Duration, sleeping: @escaping Sleep
+        of task: Task<Value, Never>, within limit: Duration, endsWhenCancelled: Bool = false,
+        sleeping: @escaping Sleep
     ) async -> Value? {
         let (answers, give) = AsyncStream<Answer<Value>>.makeStream(bufferingPolicy: .bufferingOldest(1))
         Task { give.yield(.value(await task.value)) }
@@ -49,7 +54,11 @@ public enum TaskWait {
             do { try await sleeping(limit) } catch { return }
             give.yield(.limit)
         }
-        let first = await firstAnswer(of: answers)
+        let first = await withTaskCancellationHandler {
+            await firstAnswer(of: answers)
+        } onCancel: {
+            if endsWhenCancelled { give.yield(.limit) }
+        }
         timer.cancel()
         give.finish()
         return first

@@ -107,6 +107,29 @@ struct TaskWaitTests {
         #expect(!gate.task.isCancelled)
     }
 
+    @Test("A caller that asks to end when cancelled gets no value at once, and the task goes on")
+    func callerCancelledEndsTheWait() async {
+        let sleeper = Sleeper()
+        let gate = Gated()
+        let waiting = Task {
+            await TaskWait.value(
+                of: gate.task, within: .seconds(3600), endsWhenCancelled: true, sleeping: sleeper.sleep)
+        }
+        await sleeper.hasStarted()
+        waiting.cancel()
+        // A wait that ignored the cancellation would answer with the task's value once this opens, not hang the run.
+        let watchdog = Task {
+            try? await Task.sleep(for: .seconds(5))
+            gate.release()
+        }
+        #expect(await waiting.value == nil)
+        watchdog.cancel()
+        await sleeper.waitForCancellation()
+        #expect(sleeper.cancellations == 1)
+        #expect(!gate.task.isCancelled)
+        gate.release()
+    }
+
     @Test("The timer is cancelled once the task has won")
     func timerCancelled() async {
         let sleeper = Sleeper()
