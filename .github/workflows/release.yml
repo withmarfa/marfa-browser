@@ -364,7 +364,6 @@ jobs:
           fi
           echo "ADDRESS=$address" >> "$GITHUB_ENV"
 
-      # A rebuilt tag finds its release and replaces the disk image, the title and the notes on it.
       - name: Build the appcast
         env:
           DOWNLOADS: ${{ secrets.DOWNLOADS_URL }}
@@ -388,6 +387,7 @@ jobs:
           python3 Scripts/release/feed_signature.py sign "$RUNNER_TEMP/appcast.xml"
           python3 Scripts/release/feed_signature.py verify "$RUNNER_TEMP/appcast.xml"
 
+      # A rebuilt tag finds its release and replaces the disk image, the title and the notes on it.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

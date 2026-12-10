@@ -548,8 +548,8 @@ a reviewer: leave that out here. The environment holds these secrets:
 that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
 identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
 Developer ID profile). The workflow fetches that profile with the notary key. `build` signs the disk image with the
-Sparkle key, and `publish` and `withdraw` sign the appcast with it, and stop before publishing anything if it does not
-verify: the app requires a signed feed (`SURequireSignedFeed`). Never print a secret's value.
+Sparkle key. `publish` and `withdraw` sign the appcast with it and stop before they publish anything if the signature
+does not verify, because the app requires a signed feed (`SURequireSignedFeed`). Never print a secret's value.
 
 ## Code Review Rules
 

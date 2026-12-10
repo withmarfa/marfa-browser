@@ -1817,10 +1817,10 @@ class SignedFeedWorkflowTests(unittest.TestCase):
                 ]
                 self.assertTrue(publishing)
                 self.assertLess(verify, min(publishing))
-                # A step's own `if:` or `continue-on-error` would let it run after the failed check.
-                after = text[verify:]
-                self.assertNotRegex(after, r"(?m)^        (if|continue-on-error):")
-                self.assertNotIn("|| true", text[text.rindex("- name:", 0, verify):text.index("\n\n", verify)])
+                # An `if:` or `continue-on-error` on the checking step or a later one would let the job go on past it.
+                step = text.rindex("- name:", 0, verify)
+                self.assertNotRegex(text[step:], r"(?m)^        (if|continue-on-error):")
+                self.assertNotIn("|| true", text[step:text.index("\n\n", verify)])
 
     def test_every_job_that_signs_the_appcast_checks_it_needs_both_keys(self):
         check = (HERE / "check-secrets.sh").read_text()
