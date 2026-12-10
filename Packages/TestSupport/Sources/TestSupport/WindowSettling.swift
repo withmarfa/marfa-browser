@@ -10,7 +10,7 @@ public func pass(_ window: NSWindow) {
 
 /// `pass(_:)` for several windows.
 @MainActor
-public func pass(_ windows: [NSWindow]) {
+func pass(_ windows: [NSWindow]) {
     for window in windows { pass(window) }
 }
 
