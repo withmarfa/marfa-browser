@@ -3,7 +3,7 @@ import MarfaInstall
 import Observation
 
 /// What installs and looks after Marfa on this Mac: `LocalMarfa`, or a stand-in in a test.
-public protocol MarfaInstalling: Sendable {
+protocol MarfaInstalling: Sendable {
     var configuration: InstallConfiguration { get }
     func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
         -> InstallReport
@@ -16,7 +16,7 @@ public protocol MarfaInstalling: Sendable {
 }
 
 extension LocalMarfa: MarfaInstalling {
-    public func removeKeepingData() async throws(InstallFailure) {
+    func removeKeepingData() async throws(InstallFailure) {
         try await remove()
     }
 }
@@ -29,12 +29,12 @@ extension LocalMarfa: MarfaInstalling {
 @Observable
 public final class LocalPrograms {
     /// A step of installing Marfa, in order.
-    public enum Stage: Int, Sendable, Hashable, Comparable {
+    enum Stage: Int, Sendable, Hashable, Comparable {
         case downloading
         case installing
         case starting
 
-        public static func < (lhs: Stage, rhs: Stage) -> Bool { lhs.rawValue < rhs.rawValue }
+        static func < (lhs: Stage, rhs: Stage) -> Bool { lhs.rawValue < rhs.rawValue }
 
         /// The stage a progress report begins, or `nil` for a report that is not a stage, such as a warning.
         init?(_ progress: LocalMarfa.Progress) {
@@ -47,7 +47,7 @@ public final class LocalPrograms {
         }
 
         /// The stage a failure stopped at.
-        public init(_ stage: InstallFailure.Stage) {
+        init(_ stage: InstallFailure.Stage) {
             switch stage {
             case .downloading: self = .downloading
             case .installing: self = .installing
@@ -57,7 +57,7 @@ public final class LocalPrograms {
     }
 
     /// Where installing Marfa stands.
-    public enum MarfaWork: Sendable, Hashable {
+    enum MarfaWork: Sendable, Hashable {
         /// Nothing has been asked since the app started.
         case idle
         /// Installing, at this stage.
@@ -69,20 +69,20 @@ public final class LocalPrograms {
     }
 
     /// Where installing Marfa stands.
-    public private(set) var marfa = MarfaWork.idle
+    private(set) var marfa = MarfaWork.idle
     /// What the install script warned of in the last install, such as that it could not check who made the release.
-    public private(set) var warnings: [String] = []
+    private(set) var warnings: [String] = []
     /// Where Marfa is installed, or `nil` when this build may not install it.
     public var configuration: InstallConfiguration? { installer?.configuration }
 
     /// Marfa on this Mac as This Mac last read it, and the work under way on it.
-    public internal(set) var thisMacMarfa = MarfaState.unknown
+    var thisMacMarfa = MarfaState.unknown
     /// Why the last thing asked of Marfa on this Mac did not happen, or how its last update ended badly.
     public internal(set) var marfaProblem: MarfaProblem?
     /// The open Marfa's own update status, while the open Marfa is this Mac's.
     public internal(set) var serverUpdate: ServerUpdate?
     /// The connector host on this Mac as This Mac last read it, and the work under way on it.
-    public internal(set) var connectorHost = HostState.unknown
+    var connectorHost = HostState.unknown
     /// The connector host's newest release, as the last check found it.
     public internal(set) var hostCheck: HostUpdateCheck?
     /// Why the last thing asked of the connector host did not happen.
@@ -119,7 +119,7 @@ public final class LocalPrograms {
     ///   - pollInterval: How long to wait between reads of an update under way.
     ///   - updateLimit: How long an update may take before This Mac stops waiting for its outcome.
     ///   - forgetLimitAtQuit: How long a quit that stops a host install waits for the Marfa to forget the host it made.
-    public init(
+    init(
         installer: (any MarfaInstalling)?, host: (any ConnectorHostInstalling)? = nil, hostArguments: [String] = [],
         records: UserDefaults? = nil, personsHostIsLoaded: @escaping @Sendable () async -> Bool = { false },
         pollInterval: Duration = .seconds(2), updateLimit: Duration = .seconds(900),
@@ -139,7 +139,7 @@ public final class LocalPrograms {
     /// Installs Marfa and starts it, or waits for the install already under way.
     ///
     /// An install of a build that may not install returns a refusal and changes nothing.
-    public func installMarfa() async -> Result<InstallReport, InstallFailure> {
+    func installMarfa() async -> Result<InstallReport, InstallFailure> {
         if let run { return await run.task.value }
         if let job = jobs[.marfa], job.work == .removingMarfa { await job.task.value }
         if let run { return await run.task.value }
@@ -173,12 +173,12 @@ public final class LocalPrograms {
     }
 
     /// Stops the install under way, and every program it started, without waiting for it to end.
-    public func cancelInstall() {
+    func cancelInstall() {
         run?.task.cancel()
     }
 
     /// Whether an install is under way.
-    public var isInstalling: Bool { run != nil }
+    var isInstalling: Bool { run != nil }
 
     /// What a quit asks while Marfa installs, in the setup window's words.
     public static var quitQuestion: InstallQuitQuestion {
@@ -218,7 +218,7 @@ public final class LocalPrograms {
     }
 
     /// A new one-time link that claims the Marfa installed here, or `nil` once it has an owner.
-    public func freshSetupLink() async throws(InstallFailure) -> URL? {
+    func freshSetupLink() async throws(InstallFailure) -> URL? {
         guard let installer else { return nil }
         return try await installer.setupLink()?.url
     }
@@ -252,6 +252,7 @@ public struct InstallQuitQuestion: Sendable, Hashable {
 }
 
 extension LocalPrograms {
+    // periphery:ignore - the app calls it only in a Release build, which the index does not hold.
     /// The programs of this Mac's own Marfa: `marfa` in `~/.local/bin` and the server in `~/marfa-server`, started at
     /// login, and the connector host as its own installer puts it.
     public static func onThisMac(records: UserDefaults) -> LocalPrograms {
@@ -275,7 +276,7 @@ extension LocalPrograms {
     ///
     /// It is `nil` without `MARFA_INSTALL_TEST_HOME`. The host goes in the folder it names, as if that were the
     /// person's home.
-    public static func testHostConfiguration(environment: [String: String]) -> InstallConfiguration? {
+    static func testHostConfiguration(environment: [String: String]) -> InstallConfiguration? {
         guard let home = environment["MARFA_INSTALL_TEST_HOME"], !home.isEmpty else { return nil }
         return InstallConfiguration(home: URL(filePath: home, directoryHint: .isDirectory))
     }
@@ -285,7 +286,7 @@ extension LocalPrograms {
     /// The settings are `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT`.
     ///
     /// The programs go in `<root>/bin` and the server in `<root>/marfa-server`, and Marfa does not start at login.
-    public static func testConfiguration(environment: [String: String]) -> InstallConfiguration? {
+    static func testConfiguration(environment: [String: String]) -> InstallConfiguration? {
         guard let root = environment["MARFA_INSTALL_TEST_ROOT"], !root.isEmpty,
             let name = environment["MARFA_INSTALL_TEST_NAME"], !name.isEmpty,
             let port = environment["MARFA_INSTALL_TEST_PORT"].flatMap(UInt16.init)
