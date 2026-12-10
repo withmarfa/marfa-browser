@@ -49,15 +49,18 @@ public final class MarfaModel {
         self.init(services: services, backend: backend, defaults: defaults, gatherCatalogFor: .milliseconds(250))
     }
 
-    /// - Parameter gatherCatalogFor: How long a run of catalog changes is gathered before it is read.
+    /// - Parameters:
+    ///   - gatherCatalogFor: How long a run of catalog changes is gathered before it is read.
+    ///   - catalogPause: Waits for that long.
     init(
-        services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults, gatherCatalogFor: Duration
+        services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults, gatherCatalogFor: Duration,
+        catalogPause: @escaping MarfaCatalog.Pause = { try? await Task.sleep(for: $0) }
     ) {
         self.services = services
         self.backend = backend
         self.defaults = defaults
         instanceID = backend.instanceID
-        catalog = MarfaCatalog(backend: backend, gather: gatherCatalogFor)
+        catalog = MarfaCatalog(backend: backend, gather: gatherCatalogFor, pause: catalogPause)
         heldChanges = HeldChangeList(reading: services.changes)
         setAside = SetAsideChanges(editing: backend, unsaved: services.unsavedText)
         recent = RecentItems(instanceID: backend.instanceID, defaults: defaults)

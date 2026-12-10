@@ -25,14 +25,6 @@ struct ItemGoneBarTests {
         return Data(bytes: data, count: rows * bitmap.bytesPerRow)
     }
 
-    /// A pause, not a wait: lets the view's layout run for fifteen passes.
-    private func settle(_ host: NSView) async throws {
-        for _ in 0..<15 {
-            try await Task.sleep(for: .milliseconds(20))
-            host.layoutSubtreeIfNeeded()
-        }
-    }
-
     @Test(arguments: [NSSize(width: 1040, height: 700), NSSize(width: 640, height: 420)])
     func theBarStaysWhenTheOpenItemIsPurgedElsewhere(size: NSSize) async throws {
         let rig = try Rig(
@@ -52,13 +44,13 @@ struct ItemGoneBarTests {
         window.titleVisibility = .hidden
         window.contentView = host
         window.setContentSize(size)
-        try await settle(host)
+        try await settle(window)
         let before = try strip(of: host, height: host.bounds.height)
 
         rig.source.world.removeAll { $0.id == "a" }
         rig.source.itemListing("a")?.rows = []
         rig.source.placed.last?.listing.rows = rig.source.world
-        try await settle(host)
+        try await settle(window) { rig.model.page.watcher?.status == .missing }
 
         #expect(rig.model.page.watcher?.status == .missing)
         #expect(

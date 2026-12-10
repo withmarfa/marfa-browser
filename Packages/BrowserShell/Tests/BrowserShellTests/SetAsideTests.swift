@@ -10,6 +10,12 @@ import Testing
 /// it until it is kept or discarded.
 @MainActor
 struct SetAsideTests {
+    /// A Marfa whose list of unsaved text waits as long as a slow run can need, so a save that is refused is refused for
+    /// the reason the test gives, never for the time limit.
+    private func makeRig() throws -> Rig {
+        try Rig(world: [.make("a")], unsavedText: UnsavedText(timeout: .seconds(120)))
+    }
+
     /// An item window's own model, sharing the Marfa's set-aside changes, that sets one aside and then goes.
     private func setAsideInAWindowThatCloses(_ rig: Rig) async {
         let window = PropertyEditModel(
@@ -23,7 +29,7 @@ struct SetAsideTests {
     }
 
     @Test func aValueSetAsideInAClosedWindowIsListedInTheMainWindow() async throws {
-        let rig = try Rig(world: [.make("a")])
+        let rig = try makeRig()
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
 
@@ -43,7 +49,7 @@ struct SetAsideTests {
     }
 
     @Test func tryAgainFromTheMainWindowKeepsIt() async throws {
-        let rig = try Rig(world: [.make("a")])
+        let rig = try makeRig()
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         rig.backend.propertyAnswer = .saved
@@ -55,7 +61,7 @@ struct SetAsideTests {
     }
 
     @Test func discardFromTheMainWindowLetsItGo() async throws {
-        let rig = try Rig(world: [.make("a")])
+        let rig = try makeRig()
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         let id = try #require(StatusRows.setAside(rig.marfa.setAside, names: rig.marfa.catalog.typeNames).first?.id)
@@ -67,7 +73,7 @@ struct SetAsideTests {
 
     /// Until it is kept or discarded, a quit or sign-out still tries it, and stops while it cannot be kept.
     @Test func aValueSetAsideHoldsAQuitBack() async throws {
-        let rig = try Rig(world: [.make("a")])
+        let rig = try makeRig()
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
@@ -78,7 +84,7 @@ struct SetAsideTests {
 
     /// The main window's own panel sets aside into the same list.
     @Test func theMainWindowsPanelSharesTheList() async throws {
-        let rig = try Rig(world: [.make("a")])
+        let rig = try makeRig()
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await rig.model.propertyEdits.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",

@@ -497,7 +497,11 @@ struct ItemWindowTests {
 
         rig.model.deletes.requestPurge(["a"])
         let second = Task { await rig.model.deletes.confirm(question) }
-        for _ in 0..<20 { await Task.yield() }
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                rig.backend.purgePlanned.count > 1 || rig.backend.purged.count > 1
+                    || rig.model.deletes.confirmation != nil
+            }))
         #expect(rig.backend.purgePlanned.count == 1)
         #expect(rig.backend.purged.count == 1)
         #expect(rig.model.deletes.confirmation == nil)

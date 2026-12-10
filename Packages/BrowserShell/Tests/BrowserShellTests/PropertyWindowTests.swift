@@ -196,7 +196,7 @@ extension RealWindowTests {
                     .frame(width: width, alignment: .leading), size: CGSize(width: width, height: 200),
                     textSize: textSize)
                 defer { tree.close() }
-                try await tree.settle()
+                try await tree.settle { tree.controls(named: "Remove Time").first != nil }
                 return try #require(tree.controls(named: "Remove Time").first).frame.height
             }
             let alone = try await height(of: 600)

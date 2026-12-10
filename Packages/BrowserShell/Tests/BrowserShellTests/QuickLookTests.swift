@@ -65,17 +65,16 @@ struct QuickLookTests {
 
         #expect(quickLook.press(.move(.by(1), extending: false)))
         #expect(quickLook.press(.move(.by(-1), extending: false)))
-        await letQuickLookFollow()
+        #expect(!(await eventually(timeout: .milliseconds(100)) { quickLook.preview?.itemID != "a" }))
         #expect(quickLook.preview?.itemID == "a", "The one row stays the one shown.")
 
         listing.rows.append(ItemRow.make("b"))
         #expect(quickLook.press(.move(.by(1), extending: false)))
-        await letQuickLookFollow()
-        #expect(quickLook.preview?.itemID == "b", "The same wait lets a real change through.")
+        try await reach { quickLook.preview?.itemID == "b" }
 
         listing.rows.removeAll()
         #expect(quickLook.press(.move(.by(1), extending: false)))
-        await letQuickLookFollow()
+        #expect(!(await eventually(timeout: .milliseconds(100)) { quickLook.preview?.itemID != "b" }))
         #expect(quickLook.preview?.itemID == "b", "A row moved to the Bin elsewhere leaves the preview as it is.")
         #expect(quickLook.isShown)
     }
@@ -99,10 +98,5 @@ struct QuickLookTests {
 
         #expect(!rig.model.quickLook.isShown)
         #expect(rig.model.quickLook.preview == nil)
-    }
-
-    /// Gives Quick Look's follow loop turns enough to take the selection's last change.
-    private func letQuickLookFollow() async {
-        for _ in 0..<100 { await Task.yield() }
     }
 }
