@@ -670,6 +670,7 @@ struct WholeItemsRow: Layout {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct QuickAddGallery: View {
     @State private var title = "Ask about the tile workshop"
     @State private var empty = ""

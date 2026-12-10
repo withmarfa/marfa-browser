@@ -18,7 +18,7 @@ struct NewItemTests {
     ]
 
     static let eventForm = NewItemForm(
-        type: "core.event", bodyField: "description",
+        bodyField: "description",
         fields: [
             NewItemField(name: "starts_at", label: "Starts", kind: .dateTime),
             NewItemField(name: "ends_at", label: "Ends", kind: .dateTime),
@@ -27,7 +27,7 @@ struct NewItemTests {
         ])
 
     static let plantForm = NewItemForm(
-        type: "app.plant", bodyField: "body",
+        bodyField: "body",
         fields: [
             NewItemField(name: "species", label: "Species", kind: .text, required: true),
             NewItemField(name: "height", label: "Height", kind: .number(isWhole: false)),

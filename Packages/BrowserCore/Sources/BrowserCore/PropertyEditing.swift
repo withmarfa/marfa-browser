@@ -74,13 +74,11 @@ public enum PropertyKind: Hashable, Sendable {
 
 /// A property of an item's type that the panel can change.
 public struct PropertyField: Hashable, Sendable {
-    public var name: String
     public var kind: PropertyKind
     /// Whether every item of the type must hold a value, so the value cannot be cleared.
     public var required: Bool
 
-    public init(name: String, kind: PropertyKind, required: Bool = false) {
-        self.name = name
+    public init(kind: PropertyKind, required: Bool = false) {
         self.kind = kind
         self.required = required
     }
@@ -88,7 +86,7 @@ public struct PropertyField: Hashable, Sendable {
     /// The property the panel can change for a field of the type catalogue, or `nil` where it cannot.
     public init?(_ field: TypeField) {
         guard let kind = PropertyKind(field) else { return nil }
-        self.init(name: field.name, kind: kind, required: field.required)
+        self.init(kind: kind, required: field.required)
     }
 }
 

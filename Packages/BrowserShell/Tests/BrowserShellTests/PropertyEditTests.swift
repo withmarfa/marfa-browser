@@ -33,7 +33,7 @@ struct PropertyEditTests {
             await model.begin(
                 itemID: item, itemType: "core.note", itemName: item == "a" ? "Trip" : "Notes", name: name,
                 label: name.capitalized,
-                field: PropertyField(name: name, kind: kind, required: required), value: value, version: version,
+                field: PropertyField(kind: kind, required: required), value: value, version: version,
                 words: { $0?.string }, saved: { saved.count += 1 })
         }
     }
@@ -218,7 +218,7 @@ struct PropertyEditTests {
             gone = model
             await model.begin(
                 itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
-                field: PropertyField(name: "place", kind: .text),
+                field: PropertyField(kind: .text),
                 value: .string("Lisbon"), version: 3, words: { $0?.string }, saved: {})
             model.set(.text("Porto"))
         }
@@ -431,7 +431,7 @@ struct PropertyRowsTests {
         -> TypeProperty
     {
         TypeProperty(
-            name: name, label: name.capitalized, change: kind.map { PropertyField(name: name, kind: $0) },
+            name: name, label: name.capitalized, change: kind.map { PropertyField(kind: $0) },
             entryLinks: links)
     }
 

@@ -435,7 +435,7 @@ struct OrganisingSheetTests {
         let preview = DeletePreview(
             named: ["c1", "c2"], taken: [],
             plans: [
-                DeletePlan(entries: [.init(id: "c1", type: "core.collection"), .init(id: "c2", type: "core.note")])
+                DeletePlan(entries: [.init(id: "c1"), .init(id: "c2")])
             ],
             refused: [])
 

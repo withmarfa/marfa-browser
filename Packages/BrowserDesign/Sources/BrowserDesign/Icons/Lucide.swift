@@ -4,18 +4,18 @@ import AppKit
 ///
 /// Marfa checks a type's icon against one pinned release of the Lucide set. `Scripts/lucide-icons.py` writes that
 /// release's drawings to the package's resources, and Lucide's license is beside them.
-public enum Lucide {
+enum Lucide {
     /// The prefix of a Lucide icon in an icon ID, such as `lucide:calendar-days`.
-    public static let prefix = "lucide"
+    static let prefix = "lucide"
 
     /// The release of `@iconify-json/lucide` the drawings are from.
-    public static var version: String { iconSet.version }
+    static var version: String { iconSet.version }
 
     /// How many icons the set holds, not counting other names for the same icon.
-    public static var count: Int { iconSet.icons.count }
+    static var count: Int { iconSet.icons.count }
 
     /// Lucide's license notice, for a list of acknowledgments.
-    public static var license: String {
+    static var license: String {
         guard let url = DesignResources.bundle.url(forResource: "Lucide-LICENSE", withExtension: "txt"),
             let text = try? String(contentsOf: url, encoding: .utf8)
         else { return "" }
@@ -26,7 +26,7 @@ public enum Lucide {
     ///
     /// The result is `nil` for an ID from another set, such as `simple-icons:github`, and for a name the pinned
     /// release does not hold. Another name for an icon gives the icon's own name.
-    public static func name(for icon: String) -> String? {
+    static func name(for icon: String) -> String? {
         var name = Substring(icon)
         if let colon = icon.firstIndex(of: ":") {
             guard icon[..<colon] == prefix else { return nil }
@@ -38,7 +38,7 @@ public enum Lucide {
     }
 
     /// The icon as a template image on a 24 by 24 grid, or `nil` when the set does not hold it.
-    public static func image(for icon: String) -> NSImage? {
+    static func image(for icon: String) -> NSImage? {
         guard let name = name(for: icon), let body = iconSet.icons[name] else { return nil }
         if let image = images.object(forKey: name as NSString) { return image }
         guard let image = NSImage(data: Data(document(body).utf8)) else { return nil }

@@ -23,9 +23,9 @@ extension Spacing {
 }
 
 /// How faint a control on the bar is when it has nothing to do.
-public enum BarFade {
+enum BarFade {
     /// A place, the search field and the mark.
-    public static let unavailable = 0.4
+    static let unavailable = 0.4
 }
 
 extension View {

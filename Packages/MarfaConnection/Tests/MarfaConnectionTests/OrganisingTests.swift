@@ -211,7 +211,7 @@ struct CollectionWriteTests {
         let rig = try OrganisingRig(items: [ShellFixtures.item("a")])
         let id = ItemID.make()
         try await rig.backend.createCollection(titled: "Trip", id: id)
-        #expect(await rig.backend.apply(.moveToBin, to: [id]).isComplete)
+        #expect(await rig.backend.apply(.moveToBin, to: [id]).failures.isEmpty)
         let bin = try await rig.fake.copy.items.list(ListFilters(states: [.trashed]))
         #expect(bin.rows.map(\.id) == [id])
         #expect(try await rig.fake.copy.items.get("a")?.state == .active)

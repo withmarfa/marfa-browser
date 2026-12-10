@@ -396,7 +396,7 @@ struct PropertyLeavingTests {
         backend.holdNextProperty = gate
         await model.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
-            field: PropertyField(name: "place", kind: .text), value: .string("Lisbon"), version: 3,
+            field: PropertyField(kind: .text), value: .string("Lisbon"), version: 3,
             words: { $0?.string }, saved: { saved += 1 })
         model.set(.text("Porto"))
 
@@ -425,7 +425,7 @@ struct PropertyLeavingTests {
         backend.holdNextProperty = gate
         await model.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
-            field: PropertyField(name: "place", kind: .text), value: .string("Lisbon"), version: 3,
+            field: PropertyField(kind: .text), value: .string("Lisbon"), version: 3,
             words: { $0?.string }, saved: {})
         model.set(.text("Porto"))
         await model.leave()

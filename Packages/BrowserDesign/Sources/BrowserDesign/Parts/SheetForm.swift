@@ -68,6 +68,7 @@ extension SheetForm where Content == EmptyView {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct SheetFormGallery: View {
     @State private var name = ""
 

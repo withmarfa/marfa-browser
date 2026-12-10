@@ -220,7 +220,7 @@ final class AppRoot {
         let (preferences, navigation, editorReports) = (preferences, navigation, editorReports)
         let editorLinks = WorkingCopyLinks(copy: copy)
         let services = BrowserServices(
-            listings: data, documents: documents, unsavedText: unsavedText, navigation: navigation,
+            listings: data, unsavedText: unsavedText, navigation: navigation,
             preferences: preferences, commands: commands,
             panes: PaneProviders(
                 editor: {

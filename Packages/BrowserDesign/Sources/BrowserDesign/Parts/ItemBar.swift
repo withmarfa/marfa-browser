@@ -275,10 +275,10 @@ struct ItemBarGallery: View {
 /// The title of the item on a page, while the page has scrolled its heading out of view.
 ///
 /// The page says it, and the item's bar above the page shows it.
-public struct ScrolledItemTitleKey: PreferenceKey {
-    public static let defaultValue: String? = nil
+struct ScrolledItemTitleKey: PreferenceKey {
+    static let defaultValue: String? = nil
 
-    public static func reduce(value: inout String?, nextValue: () -> String?) {
+    static func reduce(value: inout String?, nextValue: () -> String?) {
         value = value ?? nextValue()
     }
 }

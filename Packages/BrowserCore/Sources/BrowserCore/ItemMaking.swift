@@ -23,8 +23,6 @@ public struct NewItemField: Hashable, Sendable, Identifiable {
 
 /// What a type asks of a new item, read from the catalog.
 public struct NewItemForm: Hashable, Sendable {
-    /// The type's identifier, such as `core.note`.
-    public var type: String
     /// The field the item's title goes in, or `nil` for a type with none.
     public var titleField: String?
     /// Whether the type requires a title.
@@ -41,10 +39,9 @@ public struct NewItemForm: Hashable, Sendable {
     public var unsettable: [String]
 
     public init(
-        type: String, titleField: String? = "title", titleRequired: Bool = false, bodyField: String? = nil,
+        titleField: String? = "title", titleRequired: Bool = false, bodyField: String? = nil,
         bodyRequired: Bool = false, fields: [NewItemField] = [], unsettable: [String] = []
     ) {
-        self.type = type
         self.titleField = titleField
         self.titleRequired = titleRequired
         self.bodyField = bodyField

@@ -481,14 +481,14 @@ public struct Outline: View {
 }
 
 /// A tag, as a small label: 20 high on the gray control fill.
-public struct TagLabel: View {
+struct TagLabel: View {
     private let name: Text
 
-    public init(_ name: Text) {
+    init(_ name: Text) {
         self.name = name
     }
 
-    public var body: some View {
+    var body: some View {
         name
             .textStyle(.callout)
             .foregroundStyle(DesignColor.text)
@@ -581,6 +581,7 @@ public struct FlowLayout: Layout {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct PanelGallery: View {
     @State private var showsFixed = true
 

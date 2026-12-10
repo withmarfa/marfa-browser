@@ -111,9 +111,4 @@ public struct CommandCatalog: Sendable {
     public func command(id: String) -> BrowserCommand? {
         commands.first { $0.id == id }
     }
-
-    /// The commands that belong in `menu`.
-    public func commands(in menu: MenuName) -> [BrowserCommand] {
-        commands.filter { $0.menu == menu }
-    }
 }

@@ -39,7 +39,7 @@ import enum Marfa.ItemState
     }
 
     private static func field(_ name: String, _ label: String, _ kind: PropertyKind? = .text) -> TypeProperty {
-        TypeProperty(name: name, label: label, change: kind.map { PropertyField(name: name, kind: $0) })
+        TypeProperty(name: name, label: label, change: kind.map { PropertyField(kind: $0) })
     }
 
     private static func choice(_ words: String...) -> PropertyKind { .choice(words.map(PropertyChoice.init)) }

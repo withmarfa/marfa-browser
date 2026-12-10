@@ -90,18 +90,18 @@ extension PageTitle where Icon == EmptyView, Controls == EmptyView {
 ///
 /// It is the same on every page that has one. It sits 24 under the page's top and 12 in, in the quiet gray, with the
 /// page's own name in primary words. With `onOpenParent`, the first part is a button.
-public struct PageCrumb: View {
+struct PageCrumb: View {
     private let parent: Text
     private let name: Text
     private let onOpenParent: (@MainActor () -> Void)?
 
-    public init(parent: Text, name: Text, onOpenParent: (@MainActor () -> Void)? = nil) {
+    init(parent: Text, name: Text, onOpenParent: (@MainActor () -> Void)? = nil) {
         self.parent = parent
         self.name = name
         self.onOpenParent = onOpenParent
     }
 
-    public var body: some View {
+    var body: some View {
         HStack(spacing: Spacing.step6) {
             if let onOpenParent {
                 Button(action: onOpenParent) { parent }

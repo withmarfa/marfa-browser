@@ -472,7 +472,7 @@ struct PaletteSearchTests {
     @Test func returnWithNothingFoundOnATypesPageMakesThatTypeWhenATitleIsAllItNeeds() async throws {
         let rig = try Rig(place: .type("app.trip"))
         rig.backend.typeList.append(TypeEntry(id: "app.trip", label: "Trip", plural: "Trips"))
-        rig.backend.forms["app.trip"] = NewItemForm(type: "app.trip")
+        rig.backend.forms["app.trip"] = NewItemForm()
         await rig.marfa.catalog.read()
         rig.model.sync()
         rig.backend.searchHits["porto weekend"] = []
@@ -490,7 +490,7 @@ struct PaletteSearchTests {
         let rig = try Rig(place: .type("app.plant"))
         rig.backend.typeList.append(TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"))
         rig.backend.forms["app.plant"] = NewItemForm(
-            type: "app.plant", fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
+            fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
         await rig.marfa.catalog.read()
         rig.model.sync()
         rig.backend.searchHits["fern"] = []
