@@ -1,11 +1,12 @@
 import AppKit
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
 
 @MainActor
 struct StandaloneAlertTests {
-    @Test func theHandleEndsAnAlertWithTheAnswerItGivesWhileThePresenterStillWaits() async {
+    @Test func theHandleEndsAnAlertWithTheAnswerItGivesWhileThePresenterStillWaits() async throws {
         let handle = StandaloneAlert.Handle()
         var presented = false
         let answer = Task {
@@ -17,7 +18,7 @@ struct StandaloneAlertTests {
                     return .alertFirstButtonReturn
                 }, handle: handle)
         }
-        while !presented { await Task.yield() }
+        try await reach { presented }
         handle.end(with: .stop)
         #expect(await answer.value == .stop)
         #expect(handle.ended)
