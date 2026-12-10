@@ -18,8 +18,7 @@ import Testing
 struct ItemGoneBarTests {
     private func strip(of host: NSView, height: CGFloat) throws -> Data {
         host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let bitmap = try OffscreenRender.bitmap(of: host)
         let rows = Int((PartSize.bar * CGFloat(bitmap.pixelsHigh) / height).rounded(.down))
         let data = try #require(bitmap.bitmapData)
         return Data(bytes: data, count: rows * bitmap.bytesPerRow)

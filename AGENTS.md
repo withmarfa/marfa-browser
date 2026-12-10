@@ -112,7 +112,7 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/Setup/` | The setup window, This Mac and `LocalPrograms`. |
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |
-| `Packages/TestSupport/` | Test-only: the waits, gates and scratch settings every test target shares. No product target uses it. |
+| `Packages/TestSupport/` | Test-only: the waits, gates, scratch settings and off-screen drawing (`OffscreenRender`) every test target shares. No product target uses it. |
 | `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), and the checks, CI scripts and `release/`. |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme `MarfaBrowser Tests` builds the app and runs every package's tests; run and archive the project's `MarfaBrowser` scheme. |
 
@@ -185,8 +185,8 @@ Apple's Human Interface Guidelines. The details are in `Packages/BrowserDesign/A
 - **A text field that writes Marfa data:** register it with `UnsavedText`.
 - **A word:** add it to the package's `Localizable.xcstrings` and `Words` together; the package's `WordsTests`, where
   it has one, fails when they differ.
-- **A render test:** set the package's `*_RENDER_DIR`, loop over the text sizes as its other render tests do, and add it
-  to the table in `Packages/BrowserDesign/AGENTS.md`.
+- **A render test:** set the package's `*_RENDER_DIR`, draw with `TestSupport`'s `OffscreenRender` at each of its text sizes,
+  and add it to the table in `Packages/BrowserDesign/AGENTS.md`.
 - **A package or test target:** add it to the workspace and the `MarfaBrowser Tests` scheme.
 
 ## CI, pull requests and releasing

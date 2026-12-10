@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
@@ -21,7 +22,7 @@ import Testing
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"] != nil))
 @MainActor struct GalleryRenderTests {
     /// The interface's text sizes to draw at, in points: the least, the base and the most.
-    nonisolated static let textSizes: [CGFloat] = [11, TextStyle.baseSize, 24]
+    nonisolated static let textSizes = OffscreenRender.textSizes
 
     /// One picture's setting: the text size and the contrast.
     ///
@@ -36,7 +37,7 @@ import Testing
 
         var suffix: String {
             (contrast == .increased ? "-increased-contrast" : "")
-                + (textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt")
+                + (textSize == OffscreenRender.baseTextSize ? "" : "-\(Int(textSize))pt")
         }
     }
 
@@ -66,7 +67,7 @@ import Testing
 
     nonisolated static let drawings =
         textSizes.map { Drawing(textSize: $0, contrast: .standard) } + [
-            Drawing(textSize: TextStyle.baseSize, contrast: .increased)
+            Drawing(textSize: OffscreenRender.baseTextSize, contrast: .increased)
         ]
 
     @Test(arguments: [ColorScheme.light, .dark], drawings)
@@ -88,7 +89,7 @@ import Testing
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for textSize in Self.textSizes {
-            let size = textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt"
+            let size = textSize == OffscreenRender.baseTextSize ? "" : "-\(Int(textSize))pt"
             let name = "SelectionControls-\(style.rawValue)-\(colorScheme == .dark ? "dark" : "light")\(size).png"
             try write(
                 SelectionBarGallery().environment(\.interfaceStyle, style), to: folder.appending(path: name),
@@ -105,7 +106,7 @@ import Testing
         for textSize in Self.textSizes {
             let name =
                 (colorScheme == .dark ? "dark" : "light")
-                + (textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt")
+                + (textSize == OffscreenRender.baseTextSize ? "" : "-\(Int(textSize))pt")
             for (label, reduce, contrast) in [
                 ("standard", false, ColorSchemeContrast.standard), ("reduce-transparency", true, .standard),
                 ("increase-contrast", false, .increased),
@@ -121,24 +122,10 @@ import Testing
 
     private func write(
         _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false,
-        textSize: CGFloat = TextStyle.baseSize
+        textSize: CGFloat = OffscreenRender.baseTextSize
     ) throws {
-        let host = NSHostingView(
-            rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key).environment(
-                \.locale, Locale(identifier: "en_GB")
-            ).interfaceTextSize(textSize))
-        host.appearance = NSAppearance(
-            named: increasedContrast
-                ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
-                : (colorScheme == .dark ? .darkAqua : .aqua))
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        // A window that is never ordered onto the screen, so that the system's own controls draw.
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+        try OffscreenRender.write(
+            view.interfaceTextSize(textSize), to: url, in: colorScheme, increasedContrast: increasedContrast)
     }
 }
 

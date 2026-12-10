@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
@@ -15,15 +16,7 @@ import Testing
             // Inside a view of its own and under a modifier, as a page's bar is.
             .bottomBar { Player(isFolded: folded).disabled(false) }
             .environment(\.floatingPanelRoom, panelRoom)
-            .environment(\.colorScheme, .light)
-        let host = NSHostingView(rootView: view)
-        host.appearance = NSAppearance(named: .aqua)
-        host.frame = NSRect(origin: .zero, size: page)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let bitmap = try OffscreenHost(view, in: .light, size: page).bitmap()
         let scale = CGFloat(bitmap.pixelsWide) / page.width
         var left = Int.max
         var right = -1

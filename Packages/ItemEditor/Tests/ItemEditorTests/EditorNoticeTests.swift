@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import ItemEditor
@@ -134,19 +135,9 @@ import Testing
     func drawsEachKindOfNotice(colorScheme: ColorScheme) throws {
         let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["ITEM_EDITOR_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let view = Gallery()
-            .environment(\.colorScheme, colorScheme)
-            .environment(\.locale, Locale(identifier: "en_GB"))
-        let host = NSHostingView(rootView: view)
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.representation(using: .png, properties: [:]))
-            .write(to: folder.appending(path: "Notices-\(colorScheme == .dark ? "dark" : "light").png"))
+        try OffscreenRender.write(
+            Gallery(), to: folder.appending(path: "Notices-\(colorScheme == .dark ? "dark" : "light").png"),
+            in: colorScheme)
     }
 
     private struct Gallery: View {

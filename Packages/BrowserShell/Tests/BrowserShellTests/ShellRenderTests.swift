@@ -364,25 +364,9 @@ import enum Marfa.Tier
         _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false,
         size: NSSize = ShellRenderTests.size
     ) throws {
-        for textSize in RenderTextSize.all {
-            let host = NSHostingView(
-                rootView: view.frame(width: size.width, height: size.height)
-                    .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                    .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
-            host.appearance = NSAppearance(
-                named: increasedContrast
-                    ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
-                    : (colorScheme == .dark ? .darkAqua : .aqua))
-            host.frame = NSRect(origin: .zero, size: size)
-            // A window that is never ordered onto the screen, so that the system's own controls draw.
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:])).write(
-                to: RenderTextSize.url(url, at: textSize))
-        }
+        try OffscreenRender.writeAtEachTextSize(
+            to: url, in: colorScheme, increasedContrast: increasedContrast, size: size
+        ) { view.interfaceTextSize($0) }
     }
 
 }
