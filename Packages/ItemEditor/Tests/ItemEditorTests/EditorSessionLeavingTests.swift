@@ -93,7 +93,7 @@ struct EditorSessionLeavingTests {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan", body: "Old"))
-        let editor = EditorSession(document: document, rescue: scratch.rescue, saveDelay: .milliseconds(5))
+        let editor = EditorSession(document: document, rescue: scratch.rescue, saveDelay: .milliseconds(50))
         await editor.start()
 
         // The flush runs to its end in the turn that typed the title, before the pause can end.

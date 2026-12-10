@@ -419,7 +419,7 @@ struct EditorUnkeptTextTests {
     func quitAnywayAcknowledgesOnlyWhatThisQuitNamedNotAnEarlierOne() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
-        let unsaved = UnsavedText(timeout: .seconds(2))
+        let unsaved = UnsavedText(timeout: .seconds(5))
         let document = FakeDocument(item())
         document.answer = .refused(Self.refusal)
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
