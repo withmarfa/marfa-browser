@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
@@ -28,20 +29,6 @@ import Testing
         window.title = "Home"
         window.contentView = NSHostingView(rootView: Bar())
         return window
-    }
-
-    /// Lets the placement's own tasks and AppKit's layout run, then waits up to ten seconds for `reached`.
-    private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
-        for _ in 0..<5 {
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        window.layoutIfNeeded()
-        let end = ContinuousClock.now + .seconds(10)
-        while ContinuousClock.now < end, !reached() {
-            try await Task.sleep(for: .milliseconds(10))
-            window.layoutIfNeeded()
-        }
     }
 
     private func isCentred(_ window: NSWindow) -> Bool {

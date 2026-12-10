@@ -72,7 +72,8 @@ import SwiftUI
         window.contentView = host
     }
 
-    /// Lets SwiftUI's own tasks and layout run, until the tree has the same elements in three passes running.
+    /// A pause, not a wait: lets SwiftUI's own tasks and layout run for at most eight passes, and goes on at once when
+    /// the tree has the same elements in three passes running.
     func settle() async throws {
         var counts: [Int] = []
         for _ in 0..<8 {
