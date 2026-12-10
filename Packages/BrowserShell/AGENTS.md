@@ -21,36 +21,23 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **Each place has a spot (`ListSpot`).** It is the item at the list's top, or the row an item opened from, with that
   item's index. `PageModel` restores it by looking for the item only near that index, never by reading the whole list.
   Returning to the place puts the list back at its spot.
-- **A click selects on mouse-down.** `clicks(select:open:)` reads the click count and the modifier keys from its own
-  event, so a double-click opens and Shift and Command extend the selection.
 - **`ListKeys` answers the keys.** It takes a `ListGrid`: one column for a list, `PartSize.galleryColumns` for the
   gallery. Page Up and Page Down take their size from `ListViewport`. `ListKeys.act` is the one path for a key, from
   the list or from Quick Look, and has the list bring the row moved to into view (`PageModel.reveal`).
 - **Escape keeps the keys' place.** It clears the selection and nothing else (`clear(keepingPlace:)`), so the next
   arrow moves on from the row the selection was at, not from an end of the list.
-- **Type-to-select reads only the rows read.** It looks at the rows the viewport asked the listing for, never the whole
-  list.
-- **Option arrows are unchanged.** The HIG gives Option-Up and Option-Down no meaning in a table, so Option changes no
-  arrow.
 
 ## VoiceOver
 
-- **`itemElement` makes each row and card one element.** Its default action opens the item, and it also has a Select
-  action. The open row's value is "Open".
-- **The list's name sits on its page, not on the rows' container.** A container round the rows is as tall as the
-  whole list, and VoiceOver landing on it scrolls the list to the container's middle.
+- **`itemElement` makes each row and card one element,** which opens the item by default and has a Select action.
+- **The list's name sits on its page, not on the rows' container,** which is as tall as the list: VoiceOver landing on it
+  scrolls the list to its middle.
 
 ## Selection and the bar
 
 - **A selected row stays clear of the selection bar.** After the list is put back, `RowScroll.clearSelected` scrolls a
   selected row drawn partly under the bar clear of it, from the places the selected rows report. Clearing the selection
   from the bar goes through the same room.
-- **The bar's room stays at a list's end.** When the bar goes while the list is scrolled to its end, the list keeps the
-  room until it is scrolled up by as much, so the rows do not move.
-- **The filter row's scroll.** When the filter row comes or goes while the list is scrolled down, the list goes back to
-  its first row.
-- **An open item that is gone leaves the selection.** If the Marfa no longer holds the open item, it is dropped from
-  the selection.
 
 ## Deleting
 
@@ -61,10 +48,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **A delete never goes to the Bin unsaved.** `unsavedBeforeBinning` is the one step before every request `DeleteFlow`
   sends to the Bin. When the window's model has gone, it gives a reason instead of `nil`, so the delete fails for each
   item it named.
-- **One delete at a time.** `DeleteFlow.isDeleting` is set while a move to the Bin, a collection delete, a delete for
-  good, an empty of the Bin, a view or a collection is read or made, and `isAsking` while its question is up. Every
-  request checks both, and every case of `confirm(_:)` guards on `isDeleting` and sets it until the server answers, so a
-  second Delete does nothing.
+- **One delete at a time.** Every request checks `DeleteFlow.isDeleting` and `isAsking`, and every case of `confirm(_:)`
+  sets `isDeleting` until the server answers, so a second Delete does nothing.
 - **A delete is judged by its own result.** `delete(_:)` gives its `BatchResult`, and a collection's page closes only
   when that has no failures. Never read `notice` to decide what a delete did: anything can post one meanwhile.
 - **Cancel stops the running delete** through `stopDelete`, which each delete that Cancel can stop sets as it starts:
@@ -81,9 +66,6 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   window through `ShellSheets.Window` only for what the window shows afterwards, so a save that answers after the
   window has gone still writes. A sheet with text is presented through `ShellSheets.dismissing(_:)`, so Escape cancels
   it and keeps nothing.
-- **`ShellModel` routes and does not present.** A command opens a sheet by setting its state on `sheets`, and
-  `newItem(type:)`, `newItem(from:names:)` and `addNewItem()` stay on the model because they read the place and
-  navigate.
 
 ## Quick Look
 
@@ -91,9 +73,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   the item the selection ends at and reads it again each time that item changes, by a key or a click. The system's
   shared panel finds the window's `QuickLookController` after the window in the responder chain; SwiftUI's
   `quickLookPreview(_:)` shows one file and keeps the arrows for itself.
-- **The panel's keys are the list's.** An arrow or a page key in the panel goes through `ListKeys.act`, so nothing
-  reads more of the list than the list's own keys do. Space and Escape close Quick Look and leave the selection. An
-  item with no file says so and the panel shows nothing; a row gone from the list leaves the preview as it is.
+- **The panel's keys are the list's.** An arrow or a page key in the panel goes through `ListKeys.act`. Space and Escape
+  close Quick Look and leave the selection.
 
 ## The open Marfa's model
 
@@ -103,10 +84,8 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   window's models again, and the panel makes a `PaletteHost` and a `QuickAddHost` on it. It holds the catalog, the
   overview (every item) and its counts by type, the favourites and their probes, the held changes, the set-aside
   changes, and the recent items and types. A window never reads these again itself and starts no loop for them.
-- **`AppRoot` stops it when the copy closes.** `MarfaModel.stop()` ends every read, which sign-out, Close Marfa and a
-  replaced copy reach through `composed`, and a copy the connection closes by itself reaches through `AppRoot`'s watch
-  of `Connection.opened`. After it `isFavourite` answers `false` and makes no probe. A window or panel that still holds
-  it draws what it last had.
+- **`AppRoot` stops it when the copy closes** (`MarfaModel.stop()`). After it `isFavourite` answers `false` and makes no
+  probe, and a window or panel that still holds it draws what it last had.
 - **Recent items keep 50 in one store** (`MarfaModel.recent`). The palette shows the first `PaletteHost.recentShown` (20),
   so no path can cut the list: every open records into it, the panel's too.
 - **Setting a favourite is quiet.** The page and every row menu use `ShellModel.setFavourite(_:of:)`, and the palette
@@ -121,9 +100,6 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   named after gathering a run of changes for 250 ms. It reads everything again when the link comes back online. A window
   that makes a change reads the part itself only where it needs the answer at once (a saved view it is about to go to).
   Reads can overlap, and a part read after a newer read of it has started is dropped, so the older answer never wins.
-- **`typeNames` is made when the types change**, not each time a view reads it.
-- **Commands ask the count, not the list.** `isEnabled(_:)` reads `targetCount` and `singleTarget`, which copy and sort
-  nothing, and `targets` (sorted) is built only when a command runs.
 
 ## The palette and Quick Add
 
@@ -140,9 +116,6 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 - **The Return that finds nothing keeps the words.** In both, `PaletteHost.makeItem` registers the words as typed with
   `UnsavedText` until the item exists, and a failed make reports them. Quick Add's text rules, Tab and Shift-Tab
   inside it and its Esc are the `QuickAddModel`'s, so they hold in the panel too.
-- **Every open records into `MarfaModel.recent`.** A window records as `ShellModel.open(_:as:)` opens the item, and the
-  panel as it hands the item to a browser window.
-- **The panel shows no notice.** A host's `say` does nothing there, and a problem is told in a browser window.
 
 ## The keyboard after an overlay
 
@@ -154,10 +127,7 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 
 - **The catalog decides the rows.** The panel lists every field the item's type declares (`TypeEntry.properties`), in the
   catalog's order and under the catalog's labels, with those the type inherits. Empty ones show after Show Empty
-  Properties; a new item's page starts with them shown (`NewItemModel.showsEmptyFields`). A thumbnail, the title and the
-  text are not listed, nor a file's location and the facts the file already shows.
-- **A type the catalog does not list** is read whole (`ItemDetail.everyProperty`) and shows what the item holds, each
-  value under its field name and read only (`ItemProperties.stored`).
+  Properties; a new item's page starts with them shown (`NewItemModel.showsEmptyFields`).
 - **A change goes through `PropertyEditModel`.** A control left as it started writes nothing, so a value is only ever
   written as typed. Free text edits in a multi-line field that keeps its line breaks. A value that holds a CR or a CRLF
   is only shown (`Row.isReadOnly`), because a text field gives a CR back as an LF and would rewrite the bytes. A list
@@ -198,29 +168,17 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
 ## Undo
 
 - **The model keeps its own undo manager for item steps** (`ShellModel.undoManager`), never the window's, which typing
-  uses. Archive, Unarchive, Move to Bin and Restore register a step (`ShellModel.remember`) on it, named for the command
-  so the Edit menu reads "Undo Move to Bin". The notice's Undo and Command-Z run the same step once: whichever runs first
-  spends it (`UndoTarget.isSpent`) and the other finds nothing. Redo is the step that takes it back, registered as the
-  undo runs. A step that fails for some items is told, and only the items that failed are offered again.
-- **The manager keeps no target.** `registerUndo(withTarget:handler:)` holds the target weakly, so the handler captures
-  the `UndoTarget` itself; a handler that does not crashes on the next Undo or Redo. The manager does not group by event:
-  each step is its own group, opened and closed in `register`.
-- **Edit > Undo and Redo are ours** (`CommandGroup(replacing: .undoRedo)` in `ShellCommands`, with Command-Z and
-  Command-Shift-Z), decided by `UndoRouting`. While text holds the keyboard they forward `undo:` and `redo:` down the
-  responder chain and take their title and state from the first responder's `undoManager` ("Undo Typing"). Otherwise
-  they act on the model's manager, with its titles. Text is an editable `NSTextView` (which is every field editor) or a
-  view in a `TypingSurface` (`BrowserCore`), which the item editor's web view is; a viewer's web view is not.
-  `UndoMenu` draws the items again when what they would read changes.
+  uses. Archive, Unarchive, Move to Bin and Restore register a step (`ShellModel.remember`) on it. The notice's Undo
+  and Command-Z run the same step once: whichever runs first spends it (`UndoTarget.isSpent`). A step that fails for
+  some items is told, and only the items that failed are offered again.
+- **Edit > Undo and Redo are ours** (`CommandGroup(replacing: .undoRedo)` in `ShellCommands`), decided by `UndoRouting`.
+  While text holds the keyboard they forward `undo:` and `redo:` down the responder chain; otherwise they act on the
+  model's manager. Text is an editable `NSTextView` or a view in a `TypingSurface` (`BrowserCore`), which the item
+  editor's web view is; a viewer's web view is not.
 - **Not undoable here:** tier moves, Change Type, tags and Delete for good. A tier move needs each item's earlier tier,
   which the model does not hold for items it never read, and a type change can drop fields.
 - **The panel over another app has no undo manager.** It shows no notice, and its palette offers no action that can be
   undone.
-
-## Home counts
-
-- **No count shows while a Home list is partial.** A partial listing's count falls as well as rises while the first
-  catch-up reads, so Home hides every count and the footer says it is still catching up (`PageModel.homeCount(of:)`,
-  `homeSummary`). Once every list is whole, the counts show as before.
 
 ## The menu bar
 

@@ -1,0 +1,55 @@
+# Setup
+
+The setup window and This Mac. The root `AGENTS.md` still governs, including what a Debug build may reach. Read this
+file before you change signing in, setting up or claiming a Marfa, or `LocalPrograms`.
+
+- `SetupFlow` and `SetupView`: signing in, setting up a Marfa on this Mac and claiming one elsewhere.
+- `ThisMacPage`: the page of Your Marfa that looks after Marfa and the connector host on this Mac. It adds
+  `YourMarfaSection.thisMac`.
+- `LocalPrograms`: the app-wide holder of those programs and of every install, update, stop and removal under way on
+  them, over marfa-swift's `MarfaInstall`.
+- `AppRoot` gives the package the sign-in, the address check, the open Marfa and closing a Marfa (`SetupServices`,
+  `ThisMacContext`).
+
+## Sign-in
+
+- **The setup window is a `Window` scene of its own.** It opens when no Marfa is open or a sign-in has ended, and from
+  the desk's "Use a Different Marfa…".
+- **It reads the typed address first** (`Server.checkAddress()`), so the person never chooses between signing in and
+  claiming. The password and setup code are only ever typed on Marfa's own page.
+- **A Marfa it installs is claimed through its one-time setup link** (`Connection.signIn(throughSetupLink:using:)`).
+- **The sign-in asks for the owner's access** (`AppRoot.client(redirect:)`, with `.owner(name:redirect:)`) and no more.
+  The browser returns to the app's bundle identifier as a URL scheme, which `App/Info.plist` claims.
+- **`App/Info.plist` also claims the `marfa` scheme** with the Editor role, in Debug and Release, so the system opens
+  `marfa://` links in the app and a build under test can try them. A Debug build does not take the links from an app the
+  person chose: macOS keeps the default app for a scheme by bundle identifier, and the app never takes the default
+  without asking (`DefaultLinkOffer`).
+- **`AppRoot.open(url:)` is the one call every incoming URL goes through,** and `ItemLinks` decides what a link does.
+
+## This Mac
+
+- **This Mac shows Marfa on this Mac when one is installed, and the connector host always.** It is reached from the
+  Marfa mark and the palette until Your Marfa has its sidebar.
+- **Every install, update, stop and removal runs in `LocalPrograms`, never in the view,** so leaving the page or closing
+  the window does not stop it. A quit during work that must finish (installing, updating or removing a program) asks
+  first, then stops it and waits for it to end.
+- **Marfa updates through the server's own update,** offered only when the Marfa open in the window is this Mac's.
+- **Removing the Marfa open in the window closes it first,** as "Use a Different Marfa…" does, and the setup window
+  shows once it is removed.
+- **The connector host's Marfa lists the host until it is asked to forget it.** A host taken off this Mac, or made for
+  an install that did not finish, that its Marfa still lists is kept in the app's settings, one for each Marfa, and
+  shown with Try Again until its Marfa forgets it.
+- **After an install that did not finish, the Marfa is asked to forget its host only when a read of the host on this
+  Mac says it is not linked here.** When the read fails, nothing is forgotten and Try Again reads again. A quit waits at
+  most `forgetLimitAtQuit` (5 seconds) for that step, and the host stays on record.
+- **A Debug build installs and removes only in the test root** (`MARFA_INSTALL_TEST_ROOT`, with
+  `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT`) and, for the host, the test home
+  (`MARFA_INSTALL_TEST_HOME`), where it always installs with `--no-service`. The host's `uninstall` and `status` in
+  plugins v0.0.29 and earlier act on the launchd job `so.marfa.connector-host` (`LaunchJob`) whatever home they run
+  with, so a Debug build refuses to remove a host while that job is loaded.
+
+## Render tests
+
+Set `SETUP_RENDER_DIR` and run `SetupRenderTests` to draw every setup step without a window. Set `THIS_MAC_RENDER_DIR`
+and run `ThisMacRenderTests` to draw every state of This Mac. Run each with
+`swift test --disable-keychain --package-path Packages/Setup --filter <suite>`.

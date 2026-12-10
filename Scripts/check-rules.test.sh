@@ -204,29 +204,66 @@ check "only LiveScreens may use BrowserShell" "$(verdict "${tree}")" "MarfaConne
 # --- The size of the guidance files --------------------------------------------------------------------------
 
 case_tree guidance-nested-at-limit
-bytes "${tree}/Packages/ItemLinks/AGENTS.md" 32768
-check "a nested file at 32768 bytes" "$(verdict "${tree}")" pass
+root_size="$(wc -c <"${tree}/AGENTS.md" | tr -d '[:space:]')"
+bytes "${tree}/Packages/ItemLinks/AGENTS.md" $((32768 - root_size))
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
+check "a nested file that with the root file makes 32768 bytes" "$(verdict "${tree}")" pass
 
 case_tree guidance-nested-over
-bytes "${tree}/Packages/ItemLinks/AGENTS.md" 32769
-check "a nested file over 32768 bytes" "$(verdict "${tree}")" "Packages/ItemLinks/AGENTS.md: 32769 bytes"
+root_size="$(wc -c <"${tree}/AGENTS.md" | tr -d '[:space:]')"
+bytes "${tree}/Packages/ItemLinks/AGENTS.md" $((32769 - root_size))
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
+verdict_text="$(verdict "${tree}")"
+check "a nested file that with the root file is over 32768 bytes" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 32769 bytes with the AGENTS.md files above it"
+check "  the failure names every file in the chain" "${verdict_text}" "Packages/ItemLinks/AGENTS.md ($((32769 - root_size))) + AGENTS.md (${root_size})"
+
+case_tree guidance-chain-three-deep
+root_size="$(wc -c <"${tree}/AGENTS.md" | tr -d '[:space:]')"
+mkdir -p "${tree}/Packages/ItemLinks/Sources/Deep"
+bytes "${tree}/Packages/ItemLinks/AGENTS.md" 20000
+bytes "${tree}/Packages/ItemLinks/Sources/Deep/AGENTS.md" 12800
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/Sources/Deep/CLAUDE.md"
+verdict_text="$(verdict "${tree}")"
+check "a folder two levels down adds every AGENTS.md above it" "${verdict_text}" "Packages/ItemLinks/Sources/Deep/AGENTS.md: $((12800 + 20000 + root_size)) bytes"
+check "  the file above it, within its own chain, is not reported" "$(grep -c 'check-rules.sh: Packages/ItemLinks/AGENTS.md' <<<"${verdict_text}" || true)" 0
 
 case_tree guidance-claude-over
 bytes "${tree}/Packages/ItemLinks/CLAUDE.md" 32769
 check "a CLAUDE.md over 32768 bytes" "$(verdict "${tree}")" "Packages/ItemLinks/CLAUDE.md: 32769 bytes"
 
+case_tree guidance-no-symlink
+echo '# Links' >"${tree}/Packages/ItemLinks/AGENTS.md"
+check "a nested AGENTS.md with no CLAUDE.md" "$(verdict "${tree}")" "Packages/ItemLinks/AGENTS.md: has no Packages/ItemLinks/CLAUDE.md symlink"
+
+case_tree guidance-copy-not-symlink
+echo '# Links' >"${tree}/Packages/ItemLinks/AGENTS.md"
+echo '# Links' >"${tree}/Packages/ItemLinks/CLAUDE.md"
+check "a CLAUDE.md that is a copy, not a symlink" "$(verdict "${tree}")" "Packages/ItemLinks/AGENTS.md: has no"
+
+case_tree guidance-symlink-elsewhere
+echo '# Links' >"${tree}/Packages/ItemLinks/AGENTS.md"
+echo '# Other' >"${tree}/Packages/ItemLinks/OTHER.md"
+ln -s OTHER.md "${tree}/Packages/ItemLinks/CLAUDE.md"
+check "a CLAUDE.md that points elsewhere" "$(verdict "${tree}")" "Packages/ItemLinks/AGENTS.md: has no"
+
+case_tree guidance-symlinked
+echo '# Links' >"${tree}/Packages/ItemLinks/AGENTS.md"
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
+check "a nested AGENTS.md with its CLAUDE.md symlink" "$(verdict "${tree}")" pass
+
 case_tree guidance-root-at-limit
 rm "${tree}/CLAUDE.md" "${tree}/AGENTS.md"
-bytes "${tree}/AGENTS.md" 57344
+bytes "${tree}/AGENTS.md" 16384
 ln -s AGENTS.md "${tree}/CLAUDE.md"
-check "the root AGENTS.md at its held size, 57344 bytes" "$(verdict "${tree}")" pass
+check "the root AGENTS.md at its held size, 16384 bytes" "$(verdict "${tree}")" pass
 
 case_tree guidance-root-over
 rm "${tree}/CLAUDE.md" "${tree}/AGENTS.md"
-bytes "${tree}/AGENTS.md" 57345
+bytes "${tree}/AGENTS.md" 16385
 ln -s AGENTS.md "${tree}/CLAUDE.md"
 verdict_text="$(verdict "${tree}")"
-check "the root AGENTS.md one byte over its held size" "${verdict_text}" "AGENTS.md: 57345 bytes"
+check "the root AGENTS.md one byte over its held size" "${verdict_text}" "AGENTS.md: 16385 bytes"
 check "  the symlink beside it is not counted twice" "$(grep -c 'CLAUDE.md' <<<"${verdict_text}" || true)" 0
 
 case_tree guidance-worktree
@@ -236,10 +273,11 @@ check "a worktree's guidance file is not counted" "$(verdict "${tree}")" pass
 
 case_tree guidance-everything
 bytes "${tree}/Packages/ItemLinks/AGENTS.md" 40000
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
 printf 'static let shared = 1\n' >"${tree}/App/S.swift"
 verdict_text="$(verdict "${tree}")"
 check "every failure is listed, not only the first (rules)" "${verdict_text}" "App/S.swift:1:"
-check "every failure is listed, not only the first (size)" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 40000 bytes"
+check "every failure is listed, not only the first (size)" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 40008 bytes"
 
 # --- review follow-ups: forms a first version missed --------------------------------------------------------------
 
