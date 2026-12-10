@@ -34,13 +34,18 @@ public final class SignOutPrompt {
         public var ask: @MainActor (SignOutQuestion) async -> UnsentChoice
         /// Shows a notice in an alert of its own.
         public var tell: @MainActor (Notice) -> Void
+        /// Ends the alert ``ask`` shows without the person's answer, so it returns Stay Signed In. Does nothing when no
+        /// such alert is on screen.
+        public var end: @MainActor () -> Void
 
         public init(
             ask: @escaping @MainActor (SignOutQuestion) async -> UnsentChoice,
-            tell: @escaping @MainActor (Notice) -> Void
+            tell: @escaping @MainActor (Notice) -> Void,
+            end: @escaping @MainActor () -> Void = {}
         ) {
             self.ask = ask
             self.tell = tell
+            self.end = end
         }
     }
 
@@ -57,6 +62,8 @@ public final class SignOutPrompt {
 
     @ObservationIgnored private let standalone: Standalone
     @ObservationIgnored private var answering: CheckedContinuation<UnsentChoice, Never>?
+    /// Whether ``answering`` waits on an alert of its own rather than a window.
+    @ObservationIgnored private var inStandalone = false
     /// The open windows, the one active last at the end.
     private var windows: [UUID] = []
     /// The window holding the open question or notice.
@@ -76,7 +83,19 @@ public final class SignOutPrompt {
         notice = nil
         guard let window = windows.last else {
             pinned = nil
-            return await standalone.ask(question)
+            round += 1
+            let mine = round
+            return await withCheckedContinuation { continuation in
+                answering = continuation
+                inStandalone = true
+                let standalone = standalone
+                // The person's answer comes back through ``answer(_:)``, as a window's does, so a quit can end it too.
+                Task { @MainActor [weak self] in
+                    let choice = await standalone.ask(question)
+                    guard let self, round == mine, answering != nil else { return }
+                    answer(choice)
+                }
+            }
         }
         round += 1
         return await withCheckedContinuation { continuation in
@@ -91,6 +110,10 @@ public final class SignOutPrompt {
         guard let waiting = answering else { return }
         question = nil
         answering = nil
+        if inStandalone {
+            inStandalone = false
+            standalone.end()
+        }
         if notice == nil { pinned = nil }
         waiting.resume(returning: choice)
     }

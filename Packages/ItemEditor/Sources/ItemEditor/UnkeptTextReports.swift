@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import BrowserDesign
 import Foundation
 import Observation
 import SwiftUI
@@ -47,13 +48,16 @@ public final class UnkeptTextReports {
     /// `nil` when no window is open.
     public var holder: UUID? { pinned ?? windows.last }
 
-    @ObservationIgnored private let standalone: @MainActor (UnkeptTextReport) -> Void
+    @ObservationIgnored private let standalone: @MainActor (UnkeptTextReport) async -> Void
     @ObservationIgnored private let unsavedText: UnsavedText?
     /// The open windows, the one active last at the end.
     private var windows: [UUID] = []
     private var pinned: UUID?
     /// What each waiting report registered with `UnsavedText`.
     @ObservationIgnored private var registrations: [UUID: [UnsavedText.Registration]] = [:]
+    /// The alerts of their own still waiting for the person, by the order they were told in.
+    @ObservationIgnored private var answering: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var alertsTold = 0
     /// The reports on screen whose text a late save kept.
     private var saved: Set<UUID> = []
 
@@ -61,10 +65,10 @@ public final class UnkeptTextReports {
     ///   - unsavedText: Where a report waits to be read, so a quit or a sign-out asks about it. A text field that goes
     ///     without keeping its text (`UnsavedText.letGo`) is reported here too.
     ///   - standalone: Shows a report in an alert of its own, when no window is open. It returns once the person has
-    ///     read it.
+    ///     read it, and the app's other work goes on until then.
     public init(
         unsavedText: UnsavedText? = nil,
-        standalone: @escaping @MainActor (UnkeptTextReport) -> Void = UnkeptTextReports.alert
+        standalone: @escaping @MainActor (UnkeptTextReport) async -> Void = { await UnkeptTextReports.alert($0) }
     ) {
         self.unsavedText = unsavedText
         self.standalone = standalone
@@ -79,14 +83,28 @@ public final class UnkeptTextReports {
             return
         }
         guard let window = holder else {
-            standalone(report)
-            release(report.id)
-            for field in report.fields { unsavedText?.unregister(field) }
+            // The report counts as read only once the person answers: until then its places stay registered.
+            // Each alert waits for the one told before it, so they show one after another in the order they came.
+            let number = alertsTold
+            alertsTold += 1
+            let before = answering[number - 1]
+            answering[number] = Task {
+                await before?.value
+                await standalone(report)
+                release(report.id)
+                for field in report.fields { unsavedText?.unregister(field) }
+                answering[number] = nil
+            }
             return
         }
         pinned = window
         waiting.append(report)
         hold(report)
+    }
+
+    /// Returns once the person has answered every alert of its own, and each report in them is released.
+    func answered() async {
+        while let task = answering.values.first { await task.value }
     }
 
     /// Keeps `report` registered with `UnsavedText` until the person reads it: through the fields it stands for, which
@@ -214,7 +232,9 @@ public final class UnkeptTextReports {
 
     /// Shows `report` in an alert of its own, with Show in Finder when files hold the text, or Copy Text when the report
     /// holds it.
-    public static func alert(_ report: UnkeptTextReport) {
+    public static func alert(
+        _ report: UnkeptTextReport, presenter: StandaloneAlert.Presenter? = nil
+    ) async {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = report.title
@@ -225,7 +245,7 @@ public final class UnkeptTextReports {
         } else if report.text != nil {
             alert.addButton(withTitle: String(localized: "Copy Text", bundle: .module))
         }
-        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        guard await StandaloneAlert.show(alert, presenter: presenter) == .alertSecondButtonReturn else { return }
         reachText(of: report)
     }
 

@@ -23,6 +23,33 @@ private final class StandaloneRecord {
     }
 }
 
+/// An alert of its own that stays up until the test or the prompt ends it.
+@MainActor
+final class OpenAlert {
+    var shown = false
+    var ended = 0
+    private var waiting: CheckedContinuation<UnsentChoice, Never>?
+
+    var standalone: SignOutPrompt.Standalone {
+        SignOutPrompt.Standalone(
+            ask: { _ in
+                self.shown = true
+                return await withCheckedContinuation { self.waiting = $0 }
+            },
+            tell: { _ in },
+            end: {
+                self.ended += 1
+                self.waiting?.resume(returning: .stay)
+                self.waiting = nil
+            })
+    }
+
+    func answer(_ choice: UnsentChoice) {
+        waiting?.resume(returning: choice)
+        waiting = nil
+    }
+}
+
 @MainActor
 struct SignOutPromptTests {
     private let question = SignOutQuestion(writes: [
@@ -289,5 +316,26 @@ struct SignOutPromptTests {
         // A stand-in copy has no store on disk, where the driver counts what is kept.
         #expect(await second.value == .signedOut(kept: 0, discarded: 0))
         #expect(connection.opened == nil)
+    }
+
+    @Test func answeringStayEndsTheAlertOfItsOwn() async {
+        let alert = OpenAlert()
+        let prompt = SignOutPrompt(standalone: alert.standalone)
+        let question = question
+        let asked = Task { await prompt.ask(question) }
+        #expect(await eventually { alert.shown })
+        prompt.answer(.stay)
+        #expect(await asked.value == .stay)
+        #expect(alert.ended == 1)
+    }
+
+    @Test func thePersonsAnswerInTheAlertOfItsOwnReachesTheSignOut() async {
+        let alert = OpenAlert()
+        let prompt = SignOutPrompt(standalone: alert.standalone)
+        let question = question
+        let asked = Task { await prompt.ask(question) }
+        #expect(await eventually { alert.shown })
+        alert.answer(.keepCopy)
+        #expect(await asked.value == .keepCopy)
     }
 }

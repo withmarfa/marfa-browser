@@ -1,6 +1,7 @@
 import AppKit
 import AppSettings
 import BrowserCore
+import BrowserDesign
 import BrowserShell
 import ItemEditor
 import ItemLinks
@@ -160,7 +161,7 @@ enum QuitAlerts {
         alert.informativeText = AppRoot.words(for: report)
         alert.addButton(withTitle: "Don’t Quit")
         alert.addButton(withTitle: "Quit Anyway")
-        return await ask(alert) == .alertSecondButtonReturn
+        return await StandaloneAlert.show(alert) == .alertSecondButtonReturn
     }
 
     /// Asks whether to stop the work under way on this Mac's programs and quit.
@@ -170,23 +171,6 @@ enum QuitAlerts {
         alert.informativeText = question.message
         alert.addButton(withTitle: question.dontQuit)
         alert.addButton(withTitle: question.quit).hasDestructiveAction = true
-        return await ask(alert) == .alertSecondButtonReturn
-    }
-
-    /// Shows `alert` in front, and waits for the person's answer while the app's other main-actor work goes on.
-    ///
-    /// `runModal()` called inside a main-actor job holds the main queue, so no other job runs until the alert goes:
-    /// windows behind it stop following what they show, such as an install that ends. Run from a timer instead, the
-    /// alert's modal loop serves the main queue.
-    private static func ask(_ alert: NSAlert) async -> NSApplication.ModalResponse {
-        await withCheckedContinuation { answered in
-            let show = Timer(timeInterval: 0, repeats: false) { _ in
-                MainActor.assumeIsolated {
-                    NSApplication.shared.activate()
-                    answered.resume(returning: alert.runModal())
-                }
-            }
-            RunLoop.main.add(show, forMode: .common)
-        }
+        return await StandaloneAlert.show(alert) == .alertSecondButtonReturn
     }
 }
