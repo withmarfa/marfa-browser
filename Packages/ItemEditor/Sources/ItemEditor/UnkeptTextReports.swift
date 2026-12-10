@@ -55,8 +55,9 @@ public final class UnkeptTextReports {
     private var pinned: UUID?
     /// What each waiting report registered with `UnsavedText`.
     @ObservationIgnored private var registrations: [UUID: [UnsavedText.Registration]] = [:]
-    /// The alerts of their own still waiting for the person.
-    @ObservationIgnored private var answering: [UUID: Task<Void, Never>] = [:]
+    /// The alerts of their own still waiting for the person, by the order they were told in.
+    @ObservationIgnored private var answering: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var alertsTold = 0
     /// The reports on screen whose text a late save kept.
     private var saved: Set<UUID> = []
 
@@ -83,11 +84,16 @@ public final class UnkeptTextReports {
         }
         guard let window = holder else {
             // The report counts as read only once the person answers: until then its places stay registered.
-            answering[report.id] = Task {
+            // Each alert waits for the one told before it, so they show one after another in the order they came.
+            let number = alertsTold
+            alertsTold += 1
+            let before = answering[number - 1]
+            answering[number] = Task {
+                await before?.value
                 await standalone(report)
                 release(report.id)
                 for field in report.fields { unsavedText?.unregister(field) }
-                answering[report.id] = nil
+                answering[number] = nil
             }
             return
         }
@@ -227,7 +233,7 @@ public final class UnkeptTextReports {
     /// Shows `report` in an alert of its own, with Show in Finder when files hold the text, or Copy Text when the report
     /// holds it.
     public static func alert(
-        _ report: UnkeptTextReport, presenter: StandaloneAlert.Presenter = StandaloneAlert.fromTimer
+        _ report: UnkeptTextReport, presenter: StandaloneAlert.Presenter? = nil
     ) async {
         let alert = NSAlert()
         alert.alertStyle = .warning
