@@ -214,6 +214,16 @@ case_tree dependency-not-live-screens
 manifest "${tree}/Packages/MarfaConnection/Package.swift" MarfaConnection none BrowserCore BrowserShell
 check "only LiveScreens may use BrowserShell" "$(verdict "${tree}")" "MarfaConnection depends on BrowserShell"
 
+case_tree dependency-test-support
+manifest "${tree}/Packages/ItemLinks/Package.swift" ItemLinks none BrowserCore TestSupport
+check "any package may list TestSupport" "$(verdict "${tree}")" pass
+
+case_tree dependency-test-support-product
+manifest "${tree}/Packages/ItemLinks/Package.swift" ItemLinks none BrowserCore TestSupport
+sed -i.bak 's/name: "ItemLinks",/name: "ItemLinks", dependencies: ["TestSupport"],/' "${tree}/Packages/ItemLinks/Package.swift"
+rm "${tree}/Packages/ItemLinks/Package.swift.bak"
+check "a product target using TestSupport" "$(verdict "${tree}")" "target \"ItemLinks\" depends on TestSupport"
+
 # --- The size of the guidance files --------------------------------------------------------------------------
 
 case_tree guidance-nested-at-limit
