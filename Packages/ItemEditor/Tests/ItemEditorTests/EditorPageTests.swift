@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 import WebKit
 

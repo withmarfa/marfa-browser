@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import SwiftUI
+import TestSupport
 import Testing
 import WebKit
 

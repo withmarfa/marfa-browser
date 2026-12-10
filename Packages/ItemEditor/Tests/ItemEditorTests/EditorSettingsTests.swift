@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import Foundation
+import TestSupport
 import Testing
 import WebKit
 
@@ -17,9 +18,8 @@ struct EditorSettingsTests {
     private let fonts = FontCatalogue(families: ["Charter", "Menlo"], monospaced: ["Menlo"])
 
     @Test func aFamilyThatIsInstalledIsUsedAndOneThatIsGoneFallsBackToTheMacsOwn() throws {
-        let defaults = try Defaults()
-        defer { defaults.remove() }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
+        let preferences = AppPreferences(defaults: defaults)
         #expect(EditorTextSettings(preferences, fonts: fonts).font == nil, "The default is the Mac's own font.")
         #expect(EditorTextSettings(preferences, fonts: fonts).codeFont == nil)
 
@@ -37,9 +37,8 @@ struct EditorSettingsTests {
     }
 
     @Test func theSizeWidthAndTypingFollowTheSettings() throws {
-        let defaults = try Defaults()
-        defer { defaults.remove() }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
+        let preferences = AppPreferences(defaults: defaults)
         let standard = EditorTextSettings(preferences, fonts: fonts)
         #expect(standard.textSize == AppPreferences.defaultEditorTextSize)
         #expect(standard.pageWidth == Double(PageWidth.reading.rawValue))
@@ -60,12 +59,11 @@ struct EditorSettingsTests {
 
     @Test func theEditorSendsTheSettingsWhenItsPageLoadsAndAgainWhenOneChanges() async throws {
         let scratch = Scratch()
-        let defaults = try Defaults()
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
         defer {
             scratch.remove()
-            defaults.remove()
         }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let preferences = AppPreferences(defaults: defaults)
         preferences.editorFont = "Helvetica Neue"
         preferences.editorTextSize = 18
         preferences.editorPageWidth = .wide
@@ -104,9 +102,8 @@ struct EditorSettingsTests {
     }
 
     @Test func theHighlightIsTheDesignsYellowUntilAnotherColourOrTheAccentIsChosen() throws {
-        let defaults = try Defaults()
-        defer { defaults.remove() }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
+        let preferences = AppPreferences(defaults: defaults)
         let standard = try #require(EditorTextSettings(preferences, fonts: fonts).highlight)
         #expect(standard.light == "#ffcc0061", "The Mac's yellow at the strength of the design's highlight.")
         #expect(standard.dark != standard.light, "The Mac's yellow has a dark value of its own.")
@@ -123,12 +120,11 @@ struct EditorSettingsTests {
 
     @Test func theOpenItemDrawsItsHighlightsInTheChosenColourAndKeepsItsText() async throws {
         let scratch = Scratch()
-        let defaults = try Defaults()
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
         defer {
             scratch.remove()
-            defaults.remove()
         }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let preferences = AppPreferences(defaults: defaults)
         let body = "A ==marked== word.\n"
         let document = FakeDocument(item(body: body))
         let model = EditorModel(
@@ -158,12 +154,11 @@ struct EditorSettingsTests {
     @Test(arguments: [false, true])
     func typedQuotesAndDashesFollowOnlyTheSmartQuotesSetting(smartQuotes: Bool) async throws {
         let scratch = Scratch()
-        let defaults = try Defaults()
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
         defer {
             scratch.remove()
-            defaults.remove()
         }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let preferences = AppPreferences(defaults: defaults)
         preferences.usesSmartQuotes = smartQuotes
         let body = "Held \"as\" -- it was\n"
         let document = FakeDocument(item(body: body))
@@ -199,12 +194,11 @@ struct EditorSettingsTests {
     /// turned on.
     @Test func checkSpellingTurnsWebKitsSpellingOnAndOff() async throws {
         let scratch = Scratch()
-        let defaults = try Defaults()
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
         defer {
             scratch.remove()
-            defaults.remove()
         }
-        let preferences = AppPreferences(defaults: defaults.store)
+        let preferences = AppPreferences(defaults: defaults)
         let model = EditorModel(
             folder: try #require(ItemEditor.pageFolder), document: FakeDocument(item(body: "Text\n")),
             unsavedText: UnsavedText(), links: NoLinks(), navigation: NavigationHub(), rescue: scratch.rescue,
@@ -227,10 +221,9 @@ struct EditorSettingsTests {
     /// so the editor keeps them off whatever the Mac's settings say.
     @Test func webKitNeverCorrectsOrReplacesTypedWords() async throws {
         let scratch = Scratch()
-        let defaults = try Defaults()
+        let defaults = try ScratchDefaults.make("ItemEditorTests")
         defer {
             scratch.remove()
-            defaults.remove()
         }
         // Both on for the app first, as the Mac's defaults leave them, through a web view whose page never loads.
         let other = WKWebView()
@@ -244,7 +237,7 @@ struct EditorSettingsTests {
         #expect(Self.state(of: correction, in: other) == true)
         #expect(other.value(forKey: "automaticTextReplacementEnabled") as? Bool == true)
 
-        let preferences = AppPreferences(defaults: defaults.store)
+        let preferences = AppPreferences(defaults: defaults)
         let body = "Text\n"
         let document = FakeDocument(item(body: body))
         let model = EditorModel(
@@ -347,16 +340,4 @@ struct EditorSettingsTests {
             "return document.querySelector('[contenteditable=\"true\"]')?.getAttribute('spellcheck') ?? null",
             arguments: [:], in: nil, contentWorld: .page) as? String
     }
-}
-
-/// A `UserDefaults` of its own for one test.
-private struct Defaults {
-    let name = "ItemEditorTests.\(UUID().uuidString)"
-    let store: UserDefaults
-
-    init() throws {
-        store = try #require(UserDefaults(suiteName: name))
-    }
-
-    func remove() { UserDefaults.standard.removePersistentDomain(forName: name) }
 }

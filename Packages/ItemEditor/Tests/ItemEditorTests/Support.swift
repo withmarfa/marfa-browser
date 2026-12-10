@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Observation
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import ItemEditor
@@ -447,33 +448,6 @@ final class FakePage: EditorPageDriving {
     }
 }
 
-/// A wait that ends only when the test opens it, so an answer comes before or after a time limit by the test's choice
-/// rather than by which of two sleeps wakes first.
-@MainActor
-final class Gate {
-    private var isOpen = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { waiting.append($0) }
-    }
-
-    func open() {
-        isOpen = true
-        for continuation in waiting { continuation.resume() }
-        waiting = []
-    }
-}
-
-/// A speed guard's limit: `local` on a developer's Mac, or `ci` on the CI runner, which is several times slower.
-///
-/// The CI workflow sets `CI` for the tests (`TEST_RUNNER_CI`, since `xcodebuild` passes on only variables with that
-/// prefix).
-func speedLimit(_ local: Duration, ci: Duration) -> Duration {
-    ProcessInfo.processInfo.environment["CI"] == nil ? local : ci
-}
-
 /// A folder for rescued text that the test removes afterwards.
 struct Scratch {
     let directory = FileManager.default.temporaryDirectory.appending(path: "ItemEditorTests \(UUID().uuidString)")
@@ -511,44 +485,11 @@ func item(
     ItemText(id: id, title: title, body: body, version: version, readOnly: readOnly)
 }
 
-/// Waits until `condition` holds, polling, and says whether it did before `timeout`.
-///
-/// The limit counts only the time the wait had its turns on the main actor. The tests run side by side there, and one
-/// that holds the main actor up holds up the work `condition` waits for as much as the wait itself: counting the stall
-/// would end the wait with that work a few turns from done.
-@MainActor
-func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async -> Bool {
-    let poll = Duration.milliseconds(10)
-    var left = timeout
-    while left > .zero {
-        if condition() { return true }
-        let asleep = ContinuousClock.now
-        try? await Task.sleep(for: poll)
-        left -= min(ContinuousClock.now - asleep, poll * 5)
-    }
-    return condition()
-}
-
-/// Waits until `condition` holds, looking again each time an observable value it reads changes.
-///
-/// It has no limit of its own: a condition that never holds ends when the test's time limit cancels it, so every test
-/// that waits here has one.
-///
-/// `condition` must read an observable value before it reads anything else, because a condition that stops at its first
-/// false part tracks only what it read, and a value that changes with no observable change goes unseen.
-@MainActor
-func until(_ condition: @MainActor () -> Bool) async {
-    while !condition(), !Task.isCancelled {
-        let (changes, change) = AsyncStream.makeStream(of: Void.self)
-        withObservationTracking({ _ = condition() }, onChange: { change.finish() })
-        for await _ in changes {}
-    }
-}
-
-/// The Editor settings at their defaults, in a store of their own that the test never writes.
+/// The Editor settings at their defaults, in a store of their own that the test never writes and that goes with the
+/// settings.
 @MainActor
 func untouchedPreferences() throws -> AppPreferences {
-    AppPreferences(defaults: try #require(UserDefaults(suiteName: "ItemEditorTests.untouched")))
+    AppPreferences(defaults: try ScratchDefaults.make("ItemEditorTests"))
 }
 
 /// A session with typing saved only when the test says so.
