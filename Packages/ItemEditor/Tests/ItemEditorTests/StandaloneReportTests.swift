@@ -77,9 +77,9 @@ struct StandaloneReportTests {
             item: "Plan", failures: [FlushReport.Failure(name: "Title", reason: "Refused.")], files: [],
             fields: [field])
         let window = UUID()
-        reports.windowAppeared(window)
+        reports.windows.appeared(window, active: true)
         reports.tell(report)
-        reports.windowClosed(window)
+        reports.closeWindow(window)
         await gate.waitUntilShown()
 
         #expect(await unsaved.flushAll(reportShown: true).canProceed == false, "The alert is up, so the report counts.")

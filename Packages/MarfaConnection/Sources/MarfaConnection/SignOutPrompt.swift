@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import Observation
 
@@ -64,8 +65,8 @@ public final class SignOutPrompt {
     @ObservationIgnored private var answering: CheckedContinuation<UnsentChoice, Never>?
     /// Whether ``answering`` waits on an alert of its own rather than a window.
     @ObservationIgnored private var inStandalone = false
-    /// The open windows, the one active last at the end.
-    private var windows: [UUID] = []
+    /// The open windows that can show the question, in the order the person used them.
+    public let windows = WindowOrder()
     /// The window holding the open question or notice.
     private var pinned: UUID?
 
@@ -146,23 +147,11 @@ public final class SignOutPrompt {
         if question == nil { pinned = nil }
     }
 
-    /// A window that can show the question appeared, which makes it the window active last.
-    public func windowAppeared(_ id: UUID) {
-        windowActivated(id)
-    }
-
-    /// A window that can show the question became active.
-    public func windowActivated(_ id: UUID) {
-        windows.removeAll { $0 == id }
-        windows.append(id)
-    }
-
-    /// A window that can show the question closed.
+    /// A window that can show the question closed, and ``windows`` has dropped it.
     ///
     /// When it held the open question, that answers Stay Signed In, as Cancel does, and the person is told. When it held
     /// a notice, the notice moves to the window active last, or to an alert of its own.
     public func windowClosed(_ id: UUID) {
-        windows.removeAll { $0 == id }
         guard id == pinned else { return }
         pinned = nil
         if question != nil {

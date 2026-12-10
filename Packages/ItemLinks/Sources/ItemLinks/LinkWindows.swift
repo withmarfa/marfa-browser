@@ -1,3 +1,4 @@
+import BrowserCore
 import Observation
 import SwiftUI
 
@@ -14,8 +15,8 @@ public final class LinkWindows {
         public let allowing: Set<String>
     }
 
-    /// The open browser windows, the one used last at the end.
-    private var order: [UUID] = []
+    /// The open browser windows, in the order the person used them.
+    public let order = WindowOrder()
 
     public init() {}
 
@@ -25,23 +26,6 @@ public final class LinkWindows {
     /// used last prefers links, which makes SwiftUI choose it over the others.
     public func events(for window: UUID) -> Events {
         Events(preferring: order.last == window ? ["*"] : [], allowing: ["*"])
-    }
-
-    /// Notes that a browser window is open, behind any window the person has used already.
-    public func appeared(_ window: UUID) {
-        guard !order.contains(window) else { return }
-        order.insert(window, at: 0)
-    }
-
-    /// Notes that the person is using a browser window.
-    public func activated(_ window: UUID) {
-        order.removeAll { $0 == window }
-        order.append(window)
-    }
-
-    /// Forgets a browser window that has closed.
-    public func closed(_ window: UUID) {
-        order.removeAll { $0 == window }
     }
 }
 
@@ -58,19 +42,11 @@ extension View {
 private struct TakesItemLinks: ViewModifier {
     let windows: LinkWindows
     @State private var window = UUID()
-    @Environment(\.appearsActive) private var appearsActive
 
     func body(content: Content) -> some View {
         let events = windows.events(for: window)
         content
             .handlesExternalEvents(preferring: events.preferring, allowing: events.allowing)
-            .onAppear {
-                windows.appeared(window)
-                if appearsActive { windows.activated(window) }
-            }
-            .onChange(of: appearsActive) { _, active in
-                if active { windows.activated(window) }
-            }
-            .onDisappear { windows.closed(window) }
+            .tracksWindow(in: windows.order, as: window)
     }
 }

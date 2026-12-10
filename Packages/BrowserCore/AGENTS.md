@@ -31,6 +31,8 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
 - `FontCatalogue`: the font families an item's text can be set in, and the family a stored choice draws in when it is no
   longer installed.
+- `WindowOrder`: the order a set of windows was used in, and `tracksWindow(in:as:)`, the one modifier that reports a
+  window's appearance, activation and close to it; the sign-out question, the reports and links each keep one.
 - `QuitDecision`: decides every quit, in an order that keeps the person's text (see Quit).
 
 ## Text fields
