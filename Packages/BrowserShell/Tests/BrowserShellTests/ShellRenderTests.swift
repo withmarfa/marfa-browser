@@ -339,8 +339,7 @@ import enum Marfa.Tier
         rig.model.sync()
         // A view's query is read after the place opens, so the picture waits for it as the window does.
         if readsView, case .view = place {
-            for _ in 0..<1_000 where rig.model.page.listing == nil { await Task.yield() }
-            try #require(rig.model.page.listing != nil)
+            try await reach { rig.model.page.listing != nil }
         }
         change(rig.model)
         // The Bin reads its setting as its title appears, which a picture drawn off the screen does not wait for.

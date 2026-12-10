@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -76,9 +77,9 @@ struct ShellGoneTests {
         rig.model.sync()
         let model = rig.model.sheets.changeTypeModel(for: ChangeTypeTarget(itemID: "a"))
         model.appear()
-        for _ in 0..<200 where model.isReading || model.current == nil { try await Task.sleep(for: .milliseconds(10)) }
+        try await reach { !model.isReading && model.current != nil }
         model.selected = "app.plant"
-        for _ in 0..<200 where model.isReading || model.fields.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        try await reach { !model.isReading && !model.fields.isEmpty }
         model.values["species"] = "Pteridium"
         rig.backend.organiseRefusal = refusal
         return (model, left(rig))
