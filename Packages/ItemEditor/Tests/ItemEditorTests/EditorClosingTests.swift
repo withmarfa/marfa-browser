@@ -268,12 +268,13 @@ struct EditorClosingTests {
         #expect(!(await unsaved.flushAll(reportShown: true).canProceed))
 
         reports.windowClosed(window)
+        await reports.answered()
 
         #expect(told.reports == [report], "An alert of its own is read before it goes.")
         #expect(await unsaved.flushAll(reportShown: true).canProceed)
     }
 
-    @Test func aReportOutlivesTheWindowThatHeldIt() {
+    @Test func aReportOutlivesTheWindowThatHeldIt() async {
         let told = Told()
         let reports = told.reporting
         let (first, second) = (UUID(), UUID())
@@ -295,15 +296,17 @@ struct EditorClosingTests {
         #expect(told.reports.isEmpty)
 
         reports.windowClosed(first)
+        await reports.answered()
         #expect(reports.current == nil)
         #expect(told.reports == [report], "With no window open, it is shown in an alert of its own.")
     }
 
-    @Test func aReportWithNoWindowOpenIsShownInAnAlertOfItsOwn() {
+    @Test func aReportWithNoWindowOpenIsShownInAnAlertOfItsOwn() async {
         let told = Told()
         let report = UnkeptTextReport(item: "Plan", failures: [], files: [])
 
         told.reporting.tell(report)
+        await told.reporting.answered()
 
         #expect(told.reports == [report])
         #expect(told.reporting.current == nil)

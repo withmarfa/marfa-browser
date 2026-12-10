@@ -1,4 +1,5 @@
 import AppKit
+import BrowserDesign
 import MarfaConnection
 
 /// The alerts a sign-out shows when no window is open to show its question or notice in.
@@ -15,16 +16,17 @@ enum SignOutAlerts {
             if choice == .stay { button.keyEquivalent = "\u{1b}" }
             if choice == .discard { button.hasDestructiveAction = true }
         }
-        let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        let answer = await StandaloneAlert.show(alert)
+        let index = answer.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         return question.choices.indices.contains(index) ? question.choices[index] : .stay
     }
 
-    /// Shows `notice` in an alert of its own.
+    /// Shows `notice` in an alert of its own, and goes on: nothing waits for it to be read.
     static func tell(_ notice: SignOutPrompt.Notice) {
         let alert = NSAlert()
         alert.messageText = notice.title
         alert.informativeText = notice.message
         alert.addButton(withTitle: "OK")
-        _ = alert.runModal()
+        Task { _ = await StandaloneAlert.show(alert) }
     }
 }
