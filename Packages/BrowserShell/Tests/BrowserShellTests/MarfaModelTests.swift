@@ -124,7 +124,7 @@ struct MarfaModelTests {
         defer { rig.marfa.stop() }
         #expect(rig.backend.tagReads == 1)
         for _ in 0..<5 { rig.backend.changeCatalog(.tags) }
-        try await reach { gate.arrivals == 1 }
+        try await reach { gate.arrivals >= 1 }
         gate.open()
         try await reach { rig.backend.tagReads >= 2 }
         #expect(gate.arrivals == 1, "The five changes are one run.")

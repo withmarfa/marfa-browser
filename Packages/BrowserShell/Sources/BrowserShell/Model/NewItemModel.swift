@@ -346,14 +346,15 @@ final class NewItemModel: Identifiable {
     /// When no view of it shows a moment later, such as when its window closed, what was typed is reported, never
     /// added. A view drawn again in another place shows it at once, and reports nothing.
     ///
-    /// - Returns: The task that decides, for a caller that waits for it.
+    /// - Returns: The task that decides and, when it reports, ends once the report is told, for a caller that waits
+    ///   for it.
     @discardableResult
     func disappear() -> Task<Void, Never> {
         viewsShown -= 1
         return Task { [weak self] in
             await Task.yield()
             guard let self, self.viewsShown <= 0 else { return }
-            self.letGo()
+            await self.letGo()?.value
         }
     }
 
