@@ -2,7 +2,7 @@ import Foundation
 import Marfa
 
 /// Where the app's connection to the Marfa stands, as a page of Your Marfa needs to know it.
-public enum OwnerConnection: Hashable, Sendable {
+enum OwnerConnection: Hashable, Sendable {
     /// The Marfa is being opened.
     case opening
     /// No Marfa is open.
@@ -16,14 +16,14 @@ public enum OwnerConnection: Hashable, Sendable {
 }
 
 /// A page of Your Marfa that is gated by what the credential may do.
-public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
+enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     case account, passkeys, browsers, apps, keys, sources, types, links, plugins, connectors, webhooks
     case backups, housekeeping, limits, fileStorage, network, monitoring, activity, folders, trash
 
     /// The permissions of which any one opens the page.
     ///
     /// Empty when the page opens for every sign-in.
-    public var permissions: [InstancePermission] {
+    var permissions: [InstancePermission] {
         switch self {
         case .housekeeping: [.instanceRead]
         case .limits: [.instanceRead, .configManage]
@@ -42,7 +42,7 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     }
 
     /// What the app may not do on the page without the permission, to follow "The app isn’t allowed to".
-    public var lockedLine: String {
+    var lockedLine: String {
         switch self {
         case .passkeys: String(localized: "The app isn’t allowed to manage your passkeys.", bundle: .module)
         case .browsers: String(localized: "The app isn’t allowed to manage your browser sign-ins.", bundle: .module)
@@ -72,7 +72,7 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     }
 
     /// The permission the owner can allow to open the page, or `nil` when the credential holds one of them or does not say.
-    public func missingPermission(in grants: any OwnerGrants) -> InstancePermission? {
+    func missingPermission(in grants: any OwnerGrants) -> InstancePermission? {
         guard let first = permissions.first else { return nil }
         let answers = permissions.map { grants.grants($0) }
         return answers.contains(where: { $0 != false }) ? nil : first
@@ -80,7 +80,7 @@ public enum OwnerPage: String, CaseIterable, Hashable, Sendable {
 }
 
 /// What a page of Your Marfa shows in place of itself, or that it may show itself.
-public enum OwnerPageAccess: Hashable, Sendable {
+enum OwnerPageAccess: Hashable, Sendable {
     case opening
     /// No Marfa is open: the owner connects one first.
     case noMarfa
@@ -96,7 +96,7 @@ public enum OwnerPageAccess: Hashable, Sendable {
     /// Decides what `page` shows.
     ///
     /// A page never falls back to something of its own when it cannot open.
-    public static func of(
+    static func of(
         _ page: OwnerPage, connection: OwnerConnection, grants: any OwnerGrants
     ) -> OwnerPageAccess {
         switch connection {
@@ -109,8 +109,7 @@ public enum OwnerPageAccess: Hashable, Sendable {
     }
 
     /// The words under the title of the state, in the owner's terms.
-    public func line(for page: OwnerPage, serverName: String, now: Date = .now, calendar: Calendar = .current) -> String
-    {
+    func line(for page: OwnerPage, serverName: String, now: Date = .now, calendar: Calendar = .current) -> String {
         switch self {
         case .opening: String(localized: "Opening your Marfa.", bundle: .module)
         case .noMarfa: String(localized: "Connect to a Marfa to see this page.", bundle: .module)

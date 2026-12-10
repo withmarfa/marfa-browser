@@ -5,24 +5,24 @@ import Observation
 
 /// Where the Marfa keeps its files, and the files nothing uses.
 @MainActor @Observable
-public final class FileStoresModel {
-    public private(set) var load: OwnerLoad = .notLoaded
-    public private(set) var stores: BlobStores?
-    public private(set) var orphans: [BlobOrphan] = []
-    public private(set) var usage: StorageUsage?
-    public private(set) var problem: OwnerFailure?
+final class FileStoresModel {
+    private(set) var load: OwnerLoad = .notLoaded
+    private(set) var stores: BlobStores?
+    private(set) var orphans: [BlobOrphan] = []
+    private(set) var usage: StorageUsage?
+    private(set) var problem: OwnerFailure?
 
     private let context: OwnerContext
 
-    public init(context: OwnerContext) {
+    init(context: OwnerContext) {
         self.context = context
     }
 
     /// Reading where files are kept, the files nothing uses and the usage needs `instance.read`.
-    public var allowance: OwnerAllowance { context.allowance(of: .instanceRead) }
-    public var canManage: Bool { allowance.isAllowed }
+    var allowance: OwnerAllowance { context.allowance(of: .instanceRead) }
+    var canManage: Bool { allowance.isAllowed }
 
-    public func reload() async {
+    func reload() async {
         problem = nil
         guard canManage else { return }
         if stores == nil { load = .loading }

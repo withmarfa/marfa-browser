@@ -2,17 +2,17 @@ import Foundation
 
 /// What the app lends the owner pages beyond the Marfa itself: where the types, the plugin list and the synced folders
 /// come from, and where dismissals are kept.
-public struct OwnerSources: Sendable {
-    public let types: any OwnerTypeSource
+struct OwnerSources: Sendable {
+    let types: any OwnerTypeSource
     /// Reads a type's whole definition. `nil` while the package has no call for it, and changes to a definition are then not
     /// offered.
-    public let definitions: (any TypeDefinitionSource)?
-    public let plugins: any PluginCatalog
-    public let folders: any OwnerFolders
+    let definitions: (any TypeDefinitionSource)?
+    let plugins: any PluginCatalog
+    let folders: any OwnerFolders
     /// The `app.<vendor>` namespace this app keeps for itself, which the type list leaves off.
-    public let ownVendor: String?
+    let ownVendor: String?
 
-    public init(
+    init(
         types: any OwnerTypeSource, definitions: (any TypeDefinitionSource)? = nil, plugins: any PluginCatalog,
         folders: any OwnerFolders, ownVendor: String? = nil
     ) {
@@ -26,30 +26,28 @@ public struct OwnerSources: Sendable {
 
 /// Every model of Your Marfa for one open Marfa, made once so a page keeps its drafts while the owner moves between pages.
 @MainActor
-public final class OwnerModels {
-    public let context: OwnerContext
-    public let overview: OverviewModel
-    public let account: AccountModel
-    public let apps: AppsModel
-    public let keys: KeysModel
-    public let sources: SourcesModel
-    public let webhooks: WebhooksModel
-    public let types: TypesModel
-    public let plugins: PluginsModel
-    public let connectors: ConnectorsModel
-    public let settings: SettingsModel
-    public let health: HealthModel
-    public let backups: BackupsModel
-    public let auditLog: AuditLogModel
-    public let fileStores: FileStoresModel
-    public let addresses: AddressesModel
-    public let cloudLink: CloudLinkModel
-    public let folders: FoldersModel
+final class OwnerModels {
+    let overview: OverviewModel
+    let account: AccountModel
+    let apps: AppsModel
+    let keys: KeysModel
+    let sources: SourcesModel
+    let webhooks: WebhooksModel
+    let types: TypesModel
+    let plugins: PluginsModel
+    let connectors: ConnectorsModel
+    let settings: SettingsModel
+    let health: HealthModel
+    let backups: BackupsModel
+    let auditLog: AuditLogModel
+    let fileStores: FileStoresModel
+    let addresses: AddressesModel
+    let cloudLink: CloudLinkModel
+    let folders: FoldersModel
 
-    public init(
+    init(
         context: OwnerContext, sources lent: OwnerSources, dismissals: any AttentionDismissals = MemoryDismissals()
     ) {
-        self.context = context
         overview = OverviewModel(context: context, dismissals: dismissals)
         account = AccountModel(context: context)
         apps = AppsModel(context: context)
@@ -74,7 +72,7 @@ public final class OwnerModels {
     ///
     /// A connector's page registers itself when ``ConnectorsModel/model(forPlugin:)`` makes it, and every page still open
     /// registers again here after ``unregisterDrafts()``. Registering again while registered does nothing.
-    public func registerDrafts() {
+    func registerDrafts() {
         for holder in draftHolders { holder.register() }
         for page in connectors.openPages { page.registerDrafts() }
     }
@@ -85,7 +83,7 @@ public final class OwnerModels {
     /// sign-out still asks about it, until the pages return and list it again. The task ends when every save has
     /// answered or the list's time limit has passed.
     @discardableResult
-    public func unregisterDrafts() -> Task<Void, Never> {
+    func unregisterDrafts() -> Task<Void, Never> {
         let saves =
             draftHolders.compactMap { $0.unregister() } + connectors.openPages.compactMap { $0.unregisterDrafts() }
         return Task { for save in saves { await save.value } }

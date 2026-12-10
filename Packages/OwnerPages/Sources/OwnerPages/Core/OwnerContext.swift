@@ -7,30 +7,30 @@ import Marfa
 ///
 /// A model reaches nothing else, so a test scripts all of it.
 @MainActor
-public struct OwnerContext {
-    public let server: Server
-    public let grants: any OwnerGrants
+struct OwnerContext {
+    let server: Server
+    let grants: any OwnerGrants
     /// The Marfa the page was shown for.
     ///
     /// A write sent with it is refused when another Marfa answers at the address.
-    public let instanceID: String?
+    let instanceID: String?
     /// The OAuth client ID of the app's own sign-in, or `nil` when the Marfa is reached with a key.
     ///
     /// It tells the webhooks this app made from the ones other apps and keys made.
-    public let clientID: String?
+    let clientID: String?
     /// Asks the owner to sign in again and allow `permissions`.
     ///
     /// It answers when the owner has decided.
-    public let allowMore: @MainActor (Set<InstancePermission>) async -> Void
+    let allowMore: @MainActor (Set<InstancePermission>) async -> Void
     /// The app's list of text fields to save before it quits, closes a window or signs out.
-    public let unsaved: UnsavedText?
+    let unsaved: UnsavedText?
     /// How the owner confirms it is them, where the app lent its own way; otherwise the server's.
     private let confirm: (@MainActor (UInt64) async throws(MarfaError) -> Void)?
 
     /// - Parameter confirm: how the owner confirms it is them, for a test or an app with its own sheet. With none, it is the
     ///   server's own `confirmSignIn(maxAgeSeconds:)`, which works once the app builds the server with
     ///   `Server.confirming(...)`; a key has no sign-in to confirm and is refused.
-    public init(
+    init(
         server: Server, grants: any OwnerGrants, instanceID: String? = nil, clientID: String? = nil,
         allowMore: @escaping @MainActor (Set<InstancePermission>) async -> Void = { _ in },
         unsaved: UnsavedText? = nil,
@@ -49,7 +49,7 @@ public struct OwnerContext {
     ///
     /// The Marfa asks again once a sign-in is more than 900 seconds old, so a sign-in confirmed within this grace still
     /// has ten minutes or more to run, and the owner is not asked again within a few minutes.
-    public static let recentSignInGrace: UInt64 = 300
+    static let recentSignInGrace: UInt64 = 300
 
     /// Has the owner confirm it is them, for the acts the Marfa allows only after a recent sign-in: restoring a backup or
     /// an archive, moving the sign-in address, allowing private addresses, changing where files and backups go, and
@@ -62,7 +62,7 @@ public struct OwnerContext {
     /// The app builds its server with `Server.confirming(...)`; the Marfa then asks for the sign-in by itself on these
     /// acts, and this is needed only where it could not. A server made from a key answers
     /// ``OwnerFailure/appSignInRequired``, since a key has no sign-in to confirm.
-    public func confirmItsYou(maxAgeSeconds: UInt64 = recentSignInGrace) async -> OwnerFailure? {
+    func confirmItsYou(maxAgeSeconds: UInt64 = recentSignInGrace) async -> OwnerFailure? {
         do {
             if let confirm {
                 try await confirm(maxAgeSeconds)
@@ -76,17 +76,8 @@ public struct OwnerContext {
     }
 
     /// Whether the owner approved `permission`.
-    public func allowance(of permission: InstancePermission) -> OwnerAllowance {
+    func allowance(of permission: InstancePermission) -> OwnerAllowance {
         grants.grants(permission) == false ? .notApproved(permission) : .allowed
-    }
-
-    /// Whether every one of `permissions` is approved.
-    public func allowance(ofAll permissions: [InstancePermission]) -> OwnerAllowance {
-        for permission in permissions {
-            let allowance = allowance(of: permission)
-            if !allowance.isAllowed { return allowance }
-        }
-        return .allowed
     }
 
     /// Runs one call and says how it ended in the owner's words.

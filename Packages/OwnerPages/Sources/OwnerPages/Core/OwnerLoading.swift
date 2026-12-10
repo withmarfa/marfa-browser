@@ -2,7 +2,7 @@ import BrowserCore
 import Observation
 
 /// Where a page's read of its Marfa stands.
-public enum OwnerLoad: Hashable, Sendable {
+enum OwnerLoad: Hashable, Sendable {
     /// Nothing has been asked yet.
     case notLoaded
     /// The first read is under way.
@@ -12,8 +12,8 @@ public enum OwnerLoad: Hashable, Sendable {
     /// The first read did not work. The page says why in the owner's words and offers to try again or to sign in again.
     case failed(OwnerFailure)
 
-    public var isLoading: Bool { self == .loading }
-    public var failure: OwnerFailure? {
+    var isLoading: Bool { self == .loading }
+    var failure: OwnerFailure? {
         if case .failed(let failure) = self { failure } else { nil }
     }
 }
@@ -22,7 +22,7 @@ public enum OwnerLoad: Hashable, Sendable {
 ///
 /// The text stays where the owner typed it and ``problem`` says why, so a refused save never loses it.
 @MainActor
-public protocol OwnerDraftHolding: AnyObject {
+protocol OwnerDraftHolding: AnyObject {
     /// Whether the page holds text that has not been saved.
     var hasUnsavedDraft: Bool { get }
     /// Tries to save what the owner typed. It answers why it could not, or `nil` when it is saved.

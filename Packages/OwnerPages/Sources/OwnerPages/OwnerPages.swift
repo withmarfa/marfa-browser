@@ -10,7 +10,7 @@ public enum OwnerPages {
     public static let commands: [BrowserCommand] = []
 
     /// The sections the owner pages cover.
-    public static let sections: [YourMarfaSection] = [
+    static let sections: [YourMarfaSection] = [
         .overview, .types, .signIns, .appsAndKeys, .plugins, .health, .folders,
     ]
 
