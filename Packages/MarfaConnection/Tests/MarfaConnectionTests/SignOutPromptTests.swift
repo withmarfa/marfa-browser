@@ -6,6 +6,14 @@ import Testing
 
 @testable import MarfaConnection
 
+extension SignOutPrompt {
+    /// Closes `window` as the window's view does: ``windows`` drops it, then the prompt moves what it held.
+    func closeWindow(_ window: UUID) {
+        windows.closed(window)
+        windowClosed(window)
+    }
+}
+
 /// What a prompt showed on its own, with no window to show it in.
 @MainActor
 private final class StandaloneRecord {
@@ -67,7 +75,7 @@ struct SignOutPromptTests {
     @Test func thePersonsChoiceReachesTheSignOut() async {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let window = UUID()
-        prompt.windowAppeared(window)
+        prompt.windows.appeared(window, active: true)
         let asked = await asking(prompt)
         #expect(prompt.holder == window)
         prompt.answer(.keepCopy)
@@ -76,25 +84,13 @@ struct SignOutPromptTests {
         #expect(prompt.notice == nil)
     }
 
-    @Test func theQuestionGoesToTheWindowActiveLast() async {
-        let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
-        let (first, second) = (UUID(), UUID())
-        prompt.windowAppeared(first)
-        prompt.windowAppeared(second)
-        prompt.windowActivated(first)
-        let asked = await asking(prompt)
-        #expect(prompt.holder == first)
-        prompt.answer(.stay)
-        _ = await asked.value
-    }
-
     @Test func closingTheWindowThatHoldsTheQuestionAnswersStaySignedInAndSaysSo() async {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let (holder, other) = (UUID(), UUID())
-        prompt.windowAppeared(other)
-        prompt.windowAppeared(holder)
+        prompt.windows.appeared(other, active: true)
+        prompt.windows.appeared(holder, active: true)
         let asked = await asking(prompt)
-        prompt.windowClosed(holder)
+        prompt.closeWindow(holder)
         #expect(await asked.value == .stay)
         #expect(prompt.question == nil)
         #expect(prompt.notice?.message.contains("still signed in") == true)
@@ -106,10 +102,10 @@ struct SignOutPromptTests {
     @Test func closingAnotherWindowLeavesTheQuestionOpen() async {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let (holder, other) = (UUID(), UUID())
-        prompt.windowAppeared(other)
-        prompt.windowAppeared(holder)
+        prompt.windows.appeared(other, active: true)
+        prompt.windows.appeared(holder, active: true)
         let asked = await asking(prompt)
-        prompt.windowClosed(other)
+        prompt.closeWindow(other)
         #expect(prompt.question != nil)
         #expect(prompt.holder == holder)
         prompt.answer(.keepCopy)
@@ -120,9 +116,9 @@ struct SignOutPromptTests {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
         let window = UUID()
-        prompt.windowAppeared(window)
+        prompt.windows.appeared(window, active: true)
         let asked = await asking(prompt)
-        prompt.windowClosed(window)
+        prompt.closeWindow(window)
         #expect(await asked.value == .stay)
         #expect(record.told.count == 1)
         #expect(record.told.first?.message.contains("still signed in") == true)
@@ -140,8 +136,8 @@ struct SignOutPromptTests {
     @Test func aDismissalFromAWindowThatDoesNotHoldTheQuestionIsIgnored() async {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let (holder, other) = (UUID(), UUID())
-        prompt.windowAppeared(other)
-        prompt.windowAppeared(holder)
+        prompt.windows.appeared(other, active: true)
+        prompt.windows.appeared(holder, active: true)
         let asked = await asking(prompt)
         prompt.dismiss(round: prompt.round, window: other)
         #expect(prompt.question != nil)
@@ -153,7 +149,7 @@ struct SignOutPromptTests {
     @Test func aDismissalMeantForAnEarlierQuestionDoesNotAnswerALaterOne() async {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let window = UUID()
-        prompt.windowAppeared(window)
+        prompt.windows.appeared(window, active: true)
         let first = await asking(prompt)
         let firstRound = prompt.round
         prompt.answer(.sendFirst)
@@ -170,12 +166,12 @@ struct SignOutPromptTests {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
         let (first, second) = (UUID(), UUID())
-        prompt.windowAppeared(first)
-        prompt.windowAppeared(second)
+        prompt.windows.appeared(first, active: true)
+        prompt.windows.appeared(second, active: true)
         prompt.finished(.stayedSignedIn(.failed("The Marfa could not be reached.")))
         #expect(prompt.notice?.message == "You are still signed in. The Marfa could not be reached.")
         #expect(prompt.holder == second)
-        prompt.windowActivated(first)
+        prompt.windows.activated(first)
         #expect(prompt.holder == second)
         prompt.dismissNotice()
         #expect(prompt.notice == nil)
@@ -193,7 +189,7 @@ struct SignOutPromptTests {
 
     @Test func textThatCouldNotBeSavedIsNamedInTheNotice() {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         let report = FlushReport(failures: [FlushReport.Failure(name: "Note", reason: "The disk is full.")])
         prompt.finished(.stayedSignedIn(.textNotKept(report)))
         #expect(
@@ -206,7 +202,7 @@ struct SignOutPromptTests {
         let prompt = SignOutPrompt(standalone: record.standalone)
         prompt.finished(.stayedSignedIn(.chose))
         prompt.finished(.signedOut(kept: 1, discarded: 0))
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         prompt.finished(.stayedSignedIn(.chose))
         #expect(record.told.isEmpty)
         #expect(prompt.notice == nil)
@@ -235,16 +231,16 @@ struct SignOutPromptTests {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
         let window = UUID()
-        prompt.windowAppeared(window)
+        prompt.windows.appeared(window, active: true)
         let asked = await asking(prompt)
-        prompt.windowClosed(window)
+        prompt.closeWindow(window)
         #expect(await asked.value == .stay)
         #expect(record.told.first?.title == "Not Signed Out")
     }
 
     @Test func aReachedNoticeInAWindowIsTitledSignedOut() {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
         #expect(prompt.notice?.title == "Signed Out")
     }
@@ -263,20 +259,20 @@ struct SignOutPromptTests {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
         let (first, second) = (UUID(), UUID())
-        prompt.windowAppeared(first)
-        prompt.windowAppeared(second)
+        prompt.windows.appeared(first, active: true)
+        prompt.windows.appeared(second, active: true)
         prompt.finished(.stayedSignedIn(.failed("No network.")))
-        prompt.windowClosed(second)
+        prompt.closeWindow(second)
         #expect(prompt.notice?.message == "You are still signed in. No network.")
         #expect(prompt.holder == first)
-        prompt.windowClosed(first)
+        prompt.closeWindow(first)
         #expect(prompt.notice == nil)
         #expect(record.told.map(\.message) == ["You are still signed in. No network."])
     }
 
     @Test func aNewQuestionClearsANoticeStillShowing() async {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         prompt.finished(.stayedSignedIn(.failed("No network.")))
         let asked = await asking(prompt)
         #expect(prompt.notice == nil)
@@ -302,14 +298,14 @@ struct SignOutPromptTests {
         await connection.open()
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         let window = UUID()
-        prompt.windowAppeared(window)
+        prompt.windows.appeared(window, active: true)
 
         let first = Task { await connection.signOut(flushing: UnsavedText(), deciding: prompt.ask) }
         #expect(await eventually { prompt.question != nil })
-        prompt.windowClosed(window)
+        prompt.closeWindow(window)
         #expect(await first.value == .stayedSignedIn(.chose))
 
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         let second = Task { await connection.signOut(flushing: UnsavedText(), deciding: prompt.ask) }
         #expect(await eventually { prompt.question != nil })
         prompt.answer(.keepCopy)

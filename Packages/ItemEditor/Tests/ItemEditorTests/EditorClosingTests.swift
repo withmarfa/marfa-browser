@@ -234,7 +234,7 @@ struct EditorClosingTests {
         let told = Told()
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { told.reports.append($0) })
         // A window that is minimised, on another Space or hidden still holds the report.
-        reports.windowAppeared(UUID())
+        reports.windows.appeared(UUID(), active: true)
         let model = try Self.model(document, unsaved, scratch.rescue, reports)
         await model.start()
         model.session.title = "Typed just before closing"
@@ -261,13 +261,13 @@ struct EditorClosingTests {
         let told = Told()
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { told.reports.append($0) })
         let window = UUID()
-        reports.windowAppeared(window)
+        reports.windows.appeared(window, active: true)
         let report = UnkeptTextReport(
             item: "Plan", failures: [FlushReport.Failure(name: "Text", reason: "Not saved.")], files: [])
         reports.tell(report)
         #expect(!(await unsaved.flushAll(reportShown: true).canProceed))
 
-        reports.windowClosed(window)
+        reports.closeWindow(window)
         await reports.answered()
 
         #expect(told.reports == [report], "An alert of its own is read before it goes.")
@@ -278,8 +278,8 @@ struct EditorClosingTests {
         let told = Told()
         let reports = told.reporting
         let (first, second) = (UUID(), UUID())
-        reports.windowAppeared(first)
-        reports.windowAppeared(second)
+        reports.windows.appeared(first, active: true)
+        reports.windows.appeared(second, active: true)
         let report = UnkeptTextReport(
             item: "Plan", failures: [FlushReport.Failure(name: "Text", reason: "Not saved.")], files: [])
 
@@ -287,15 +287,15 @@ struct EditorClosingTests {
         #expect(reports.holder == second, "The window active last shows the report.")
         #expect(reports.current == report)
 
-        reports.windowActivated(first)
+        reports.windows.activated(first)
         #expect(reports.holder == second, "The report stays where it appeared while that window is open.")
 
-        reports.windowClosed(second)
+        reports.closeWindow(second)
         #expect(reports.holder == first, "It moves to the next window when its window closes.")
         #expect(reports.current == report)
         #expect(told.reports.isEmpty)
 
-        reports.windowClosed(first)
+        reports.closeWindow(first)
         await reports.answered()
         #expect(reports.current == nil)
         #expect(told.reports == [report], "With no window open, it is shown in an alert of its own.")
@@ -315,7 +315,7 @@ struct EditorClosingTests {
     @Test func reportsWaitTheirTurnAndADismissalClearsOnlyItsOwn() {
         let reports = Told().reporting
         let window = UUID()
-        reports.windowAppeared(window)
+        reports.windows.appeared(window, active: true)
         let first = UnkeptTextReport(item: "One", failures: [], files: [])
         let second = UnkeptTextReport(item: "Two", failures: [], files: [])
         reports.tell(first)

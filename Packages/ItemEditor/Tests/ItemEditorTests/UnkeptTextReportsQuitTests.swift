@@ -16,7 +16,7 @@ struct UnkeptTextReportsQuitTests {
     private static func reports(_ unsaved: UnsavedText) -> (UnkeptTextReports, UUID) {
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { _ in Issue.record("No window was open.") })
         let window = UUID()
-        reports.windowAppeared(window)
+        reports.windows.appeared(window, active: true)
         return (reports, window)
     }
 
@@ -83,13 +83,13 @@ struct UnkeptTextReportsQuitTests {
         let unsaved = UnsavedText()
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { _ in Issue.record("A window was open.") })
         let (first, second) = (UUID(), UUID())
-        reports.windowAppeared(first)
-        reports.windowAppeared(second)
+        reports.windows.appeared(first, active: true)
+        reports.windows.appeared(second, active: true)
         let report = Self.report()
         reports.tell(report)
         reports.hideForQuit(report.id, in: second)
 
-        reports.windowClosed(second)
+        reports.closeWindow(second)
 
         #expect(reports.holder == first)
         #expect(reports.shown == report)
@@ -99,11 +99,11 @@ struct UnkeptTextReportsQuitTests {
         let unsaved = UnsavedText()
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { _ in Issue.record("A window was open.") })
         let (first, second) = (UUID(), UUID())
-        reports.windowAppeared(first)
-        reports.windowAppeared(second)
+        reports.windows.appeared(first, active: true)
+        reports.windows.appeared(second, active: true)
         let report = Self.report()
         reports.tell(report)
-        reports.windowClosed(second)
+        reports.closeWindow(second)
         #expect(reports.holder == first, "The report moved to the other window.")
 
         // As the closed window's alert goes, SwiftUI sets its binding false.

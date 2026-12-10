@@ -50,8 +50,8 @@ public final class UnkeptTextReports {
 
     @ObservationIgnored private let standalone: @MainActor (UnkeptTextReport) async -> Void
     @ObservationIgnored private let unsavedText: UnsavedText?
-    /// The open windows, the one active last at the end.
-    private var windows: [UUID] = []
+    /// The open windows that can show a report, in the order the person used them.
+    public let windows = WindowOrder()
     private var pinned: UUID?
     /// What each waiting report registered with `UnsavedText`.
     @ObservationIgnored private var registrations: [UUID: [UnsavedText.Registration]] = [:]
@@ -207,21 +207,10 @@ public final class UnkeptTextReports {
         hiddenByQuit = nil
     }
 
-    /// A window appeared, which makes it the window active last.
-    public func windowAppeared(_ id: UUID) {
-        windowActivated(id)
-    }
-
-    public func windowActivated(_ id: UUID) {
-        windows.removeAll { $0 == id }
-        windows.append(id)
-    }
-
-    /// A window closed.
+    /// A window closed, and ``windows`` has dropped it.
     ///
     /// The reports it showed move to the window active last, or to alerts of their own, and show there.
     public func windowClosed(_ id: UUID) {
-        windows.removeAll { $0 == id }
         guard id == pinned else { return }
         pinned = nil
         hiddenByQuit = nil
@@ -273,7 +262,6 @@ extension View {
 private struct UnkeptTextAlert: ViewModifier {
     let reports: UnkeptTextReports
     @State private var window = UUID()
-    @Environment(\.appearsActive) private var appearsActive
 
     func body(content: Content) -> some View {
         let shown = reports.holder == window ? reports.shown : nil
@@ -306,10 +294,6 @@ private struct UnkeptTextAlert: ViewModifier {
             }
             // With two buttons the alert would refuse a quit without a word. It lets the quit's alert ask instead.
             .dialogPreventsAppTermination(false)
-            .onAppear { reports.windowAppeared(window) }
-            .onChange(of: appearsActive) { _, active in
-                if active { reports.windowActivated(window) }
-            }
-            .onDisappear { reports.windowClosed(window) }
+            .tracksWindow(in: reports.windows, as: window) { reports.windowClosed(window) }
     }
 }

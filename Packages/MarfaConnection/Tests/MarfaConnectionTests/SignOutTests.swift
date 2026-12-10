@@ -890,7 +890,7 @@ struct SignOutTests {
         let driver = try #require(connection.opened?.driver)
         let documents = MarfaDocuments(copy: fake.copy, keeper: driver, patience: .milliseconds(200))
         let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         let runner = SignOutRunner(prompt: prompt)
         let text = UnsavedText()
         var outcomes: [SaveOutcome?] = []
@@ -924,7 +924,7 @@ struct SignOutTests {
     @Test func aQuitWhileASignOutAsksStaysSignedInThenListsTextNotKeptInTheQuitsAlert() async throws {
         let connection = await open(try await unsentFake())
         let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         let runner = SignOutRunner(prompt: prompt)
         let text = UnsavedText()
         var steps: [String] = []
@@ -959,7 +959,7 @@ struct SignOutTests {
         let fake = try await unsentFake()
         let connection = await open(fake)
         let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         let runner = SignOutRunner(prompt: prompt)
         let signingOut = Task { await runner.signOut(connection, flushing: UnsavedText()) }
         #expect(await eventually { prompt.question != nil })
@@ -1005,7 +1005,7 @@ struct SignOutTests {
     @Test func aSecondSignOutWhileOneRunsDoesNothing() async throws {
         let connection = await open(try await unsentFake())
         let prompt = SignOutPrompt(standalone: .init(ask: { _ in .keepCopy }, tell: { _ in }))
-        prompt.windowAppeared(UUID())
+        prompt.windows.appeared(UUID(), active: true)
         let runner = SignOutRunner(prompt: prompt)
         let first = Task { await runner.signOut(connection, flushing: UnsavedText()) }
         #expect(await eventually { prompt.question != nil })
