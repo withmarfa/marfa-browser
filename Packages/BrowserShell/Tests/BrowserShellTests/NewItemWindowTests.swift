@@ -189,6 +189,10 @@ extension RealWindowTests {
             let made = try #require(rig.backend.made.first)
             #expect(made.title == "Fern")
             #expect(made.body == "Water")
+
+            // Leaving the item ends the row wait, so it does not outlive the test.
+            rig.model.navigation.show(item: nil)
+            try await reach { rig.model.sheets.newItem == nil }
         }
 
         @Test func afterAFailedAddTheTextTakesKeysAgain() async throws {
