@@ -204,14 +204,29 @@ check "only LiveScreens may use BrowserShell" "$(verdict "${tree}")" "MarfaConne
 # --- The size of the guidance files --------------------------------------------------------------------------
 
 case_tree guidance-nested-at-limit
-bytes "${tree}/Packages/ItemLinks/AGENTS.md" 32768
+root_size="$(wc -c <"${tree}/AGENTS.md" | tr -d '[:space:]')"
+bytes "${tree}/Packages/ItemLinks/AGENTS.md" $((32768 - root_size))
 ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
-check "a nested file at 32768 bytes" "$(verdict "${tree}")" pass
+check "a nested file that with the root file makes 32768 bytes" "$(verdict "${tree}")" pass
 
 case_tree guidance-nested-over
-bytes "${tree}/Packages/ItemLinks/AGENTS.md" 32769
+root_size="$(wc -c <"${tree}/AGENTS.md" | tr -d '[:space:]')"
+bytes "${tree}/Packages/ItemLinks/AGENTS.md" $((32769 - root_size))
 ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
-check "a nested file over 32768 bytes" "$(verdict "${tree}")" "Packages/ItemLinks/AGENTS.md: 32769 bytes"
+verdict_text="$(verdict "${tree}")"
+check "a nested file that with the root file is over 32768 bytes" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 32769 bytes with the AGENTS.md files above it"
+check "  the failure names every file in the chain" "${verdict_text}" "Packages/ItemLinks/AGENTS.md ($((32769 - root_size))) + AGENTS.md (${root_size})"
+
+case_tree guidance-chain-three-deep
+root_size="$(wc -c <"${tree}/AGENTS.md" | tr -d '[:space:]')"
+mkdir -p "${tree}/Packages/ItemLinks/Sources/Deep"
+bytes "${tree}/Packages/ItemLinks/AGENTS.md" 20000
+bytes "${tree}/Packages/ItemLinks/Sources/Deep/AGENTS.md" 12800
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
+ln -s AGENTS.md "${tree}/Packages/ItemLinks/Sources/Deep/CLAUDE.md"
+verdict_text="$(verdict "${tree}")"
+check "a folder two levels down adds every AGENTS.md above it" "${verdict_text}" "Packages/ItemLinks/Sources/Deep/AGENTS.md: $((12800 + 20000 + root_size)) bytes"
+check "  the file above it, within its own chain, is not reported" "$(grep -c 'check-rules.sh: Packages/ItemLinks/AGENTS.md' <<<"${verdict_text}" || true)" 0
 
 case_tree guidance-claude-over
 bytes "${tree}/Packages/ItemLinks/CLAUDE.md" 32769
@@ -262,7 +277,7 @@ ln -s AGENTS.md "${tree}/Packages/ItemLinks/CLAUDE.md"
 printf 'static let shared = 1\n' >"${tree}/App/S.swift"
 verdict_text="$(verdict "${tree}")"
 check "every failure is listed, not only the first (rules)" "${verdict_text}" "App/S.swift:1:"
-check "every failure is listed, not only the first (size)" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 40000 bytes"
+check "every failure is listed, not only the first (size)" "${verdict_text}" "Packages/ItemLinks/AGENTS.md: 40008 bytes"
 
 # --- review follow-ups: forms a first version missed --------------------------------------------------------------
 
