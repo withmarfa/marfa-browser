@@ -28,7 +28,7 @@ if (($# != 1)); then
   exit 2
 fi
 index="$1/Index.noindex/DataStore"
-if [[ ! -d "${index}" ]]; then
+if [[ ! -d "${index}" || -z "$(find "${index}" -type f -print -quit)" ]]; then
   echo "check-dead-code.sh: no index at ${index}; run the xcodebuild test command in AGENTS.md first, with this derived data path" >&2
   exit 2
 fi
