@@ -10,11 +10,16 @@ import Synchronization
 /// settles after the person was told. A caller that cancels the waiting task does not end the wait early either, since
 /// the wait guards text that must not be given up on because a task above it ended, unless it asks to
 /// (`endsWhenCancelled`): a save whose outcome is read from the queue afterwards then reads it at once.
+///
+/// The timer and the task that hands on the value run on the caller's actor. A wait on the main actor then counts only
+/// the time it had its turns there: when the main actor is busy, the limit waits its turn as the task's answer does, so
+/// a busy Mac does not make a close, a quit or a title read give up sooner.
 public enum TaskWait {
     /// The value of `task`, or `nil` once `limit` has passed without it, or, with `endsWhenCancelled`, once the calling
     /// task is cancelled.
     public static func value<Value: Sendable>(
-        of task: Task<Value, Never>, within limit: Duration, endsWhenCancelled: Bool = false
+        of task: Task<Value, Never>, within limit: Duration, endsWhenCancelled: Bool = false,
+        isolation: isolated (any Actor)? = #isolation
     ) async -> Value? {
         await value(of: task, within: limit, endsWhenCancelled: endsWhenCancelled, sleeping: sleep)
     }
@@ -46,11 +51,16 @@ public enum TaskWait {
 
     static func value<Value: Sendable>(
         of task: Task<Value, Never>, within limit: Duration, endsWhenCancelled: Bool = false,
-        sleeping: @escaping Sleep
+        sleeping: @escaping Sleep, isolation: isolated (any Actor)? = #isolation
     ) async -> Value? {
         let (answers, give) = AsyncStream<Answer<Value>>.makeStream(bufferingPolicy: .bufferingOldest(1))
-        Task { give.yield(.value(await task.value)) }
+        // Capturing `isolation` runs each task on the caller's actor.
+        Task {
+            _ = isolation
+            give.yield(.value(await task.value))
+        }
         let timer = Task {
+            _ = isolation
             do { try await sleeping(limit) } catch { return }
             give.yield(.limit)
         }

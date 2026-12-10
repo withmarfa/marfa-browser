@@ -130,6 +130,18 @@ struct TaskWaitTests {
         gate.release()
     }
 
+    @Test("On the main actor, the limit is reached on the main actor, so it waits its turn there")
+    @MainActor func theLimitRunsOnTheCallersActor() async {
+        let onMain = Mutex<Bool?>(nil)
+        let gate = Gated()
+        let answer = await TaskWait.value(
+            of: gate.task, within: .zero,
+            sleeping: { _ in onMain.withLock { $0 = pthread_main_np() != 0 } })
+        #expect(answer == nil)
+        #expect(onMain.withLock { $0 } == true)
+        gate.release()
+    }
+
     @Test("The timer is cancelled once the task has won")
     func timerCancelled() async {
         let sleeper = Sleeper()
