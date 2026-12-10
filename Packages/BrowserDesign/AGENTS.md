@@ -1,12 +1,59 @@
 # BrowserDesign
 
-The design's parts, tokens and environment values. The root `AGENTS.md` holds the rules for all packages; this file holds
-what the interface text size asks of a part.
+The design system: tokens, words, icons, the custom parts that screens share, and the environment values Settings sets.
+The root `AGENTS.md` governs; read this file before you change a screen or add a part. It depends on no other package.
 
-## Interface text size
+## What a screen takes from here
+
+- **Tokens:** `DesignColor` (color sets with light and dark values, and `PageWordColor` for the words of a part drawn
+  in a web page), `TextStyle` (eleven styles; `caption`, 10 points, is only for a card's excerpt), `Spacing`,
+  `RowHeight`, `ControlWidth`, `PartSize`, `IconSize`, `PageWidth`, `Radius`, `ShadowToken`, `ControlFade` and `Motion`
+  (the one duration, curve and distance for a part that comes and goes, and the shorter fade of a part used all day).
+  Write no color and no number on a screen that a token covers. The accent is the system's tint, and `appAccent(_:)`
+  sets the app's own.
+- **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
+  more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
+  does. Type no words into a view. Add a word to a catalog and to its `Words` together. A test (`WordsTests`) fails
+  when they differ, here and in each package that keeps its own.
+- **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
+  Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
+  release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
+- **Parts with no system equivalent** are built once here, with previews in light and dark, and never styled on a
+  screen: the page on its desk (`Desk`, `PageSheet`, `PageColumn`, `PageContainer`), the window's bar (`BarRow` and its
+  controls), `BottomBar` (the formatting bar, the players and the selection bar are built on it), `SelectionBar`,
+  `ListRow`, `Panel`, the notices (`Notice`, `FloatingNotice`, `Advice`), `SurfaceGroup`, `SurfaceSection`, `SurfaceRow`
+  and `ChoiceRow` (the settings rows), `ItemBar` and `ItemHeading`, the palette parts, `QuickAdd`, `PlainTextArea` (a
+  new item's text, held byte for byte before the item exists), and the setup window's parts (`SetupWindow`,
+  `LabelField`, `WaitLine`, `Steps`). The `GalleryRenderTests` gallery lists every part.
+- **Use the system's control wherever the system has one.** `StatusPopover` and `FilterEditor` are only the content of
+  the system `popover`, and `fixedPanel(isPresented:onCustomise:content:)` uses the system `inspector`. An item page
+  shows the floating `Panel` below `PartSize.wideDesk` and the fixed one on a desk at least that wide.
+- **An item page's heading scrolls away with the text,** and `ItemBar` then shows the item's title: a page says so with
+  `scrolledItemTitle(_:)` or `itemHeading(scrollsAwayAs:)`, and the bar's owner reads it with
+  `readsScrolledItemTitle(into:)`.
+
+## What Settings sets
+
+The `windowTint`, `interfaceStyle`, `windowBar`, `typeIconStyle`, `menuIcons`, `interfaceTextSize` and `appAccent`
+environment values. The app's own menus take their items through `menuItemIcons()`, which shows each command's symbol
+or draws the items as the Mac does (no symbol for a `Label` on macOS 27).
+
+### The window's bar
+
+- **The bar is one of two** (`WindowBar`, Settings > Appearance > Toolbar). The Standard bar is the design's own, drawn
+  on the `Desk` as `BarRow`: the window keeps no toolbar, its content takes the window's top, and
+  `windowButtons(centredIn:room:)` moves the window's buttons into the bar with AppKit. The Native bar is the system's
+  toolbar with no background, its items the same controls, over a page that fills the window.
+- **Every slot on either bar is always there,** and a control with nothing to do is dimmed (`barFade()`; an
+  `IconButton` fades itself), so nothing on the bar moves on its own.
+- **The main window has no sidebar and never joins a window tab group,** where AppKit's tab bar would cover the Standard
+  bar (`BrowserWindows.add(_:)`).
+
+### Interface text size
 
 Settings > Appearance sets `interfaceTextSize` (11 to 24 points, 13 by default). Everything that holds text follows it,
-except an item's own text and title.
+except an item's own text and title. `TextStyle` follows it in proportion to its 13-point base (`textStyle(_:)` reads
+it).
 
 - `scaledFrame` gives a height or width that holds text (`height:`, `minHeight:`, `maxHeight:`, `width:`, `minWidth:`),
   so it grows with the text. Use it in place of `frame` for such a token. A frame that must stay fixed at every size
@@ -18,6 +65,22 @@ except an item's own text and title.
 - Icons beside words and the Standard bar grow with the text too.
 
 ## Render tests
+
+Render tests draw screens without a window, in light and dark. Set the folder variable and run the suite with
+`swift test --disable-keychain --package-path <package> --filter <suite>`.
+
+| Variable | Suite | Draws |
+| --- | --- | --- |
+| `BROWSER_DESIGN_RENDER_DIR` | `GalleryRenderTests` (`BrowserDesign`) | Every part |
+| `ITEM_EDITOR_RENDER_DIR` | `FormattingBarRenderTests`, `EditorHeadingRenderTests` (`ItemEditor`) | The formatting bar and the heading |
+| `APP_SETTINGS_RENDER_DIR` | `SettingsRenderTests` (`AppSettings`) | The settings panes; the sidebar list is not drawn |
+| `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
+| `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests` (`BrowserShell`) | An item's page |
+| `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
+| `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |
+
+The window's own buttons and the Native bar are the system's and not drawn; `WindowButtonsTests` and
+`NativeToolbarOrderTests` check where they sit in a window never shown.
 
 Every render test of `BrowserDesign`, `BrowserShell`, `AppSettings` and `Setup` draws each picture at 11, 13 and 24
 points, so a frame that holds text and does not follow the size shows. A name ends in its size (`Bar-light-24pt.png`),

@@ -1,0 +1,96 @@
+# BrowserCore
+
+The types and protocols every package shares, and the rules that keep a person's text when a field's view, a window, a
+sheet or the app ends. The root `AGENTS.md` still governs. Read this file before you add a text field that writes Marfa
+data, change how a window closes or the app quits, or add a type here. `BrowserCore` does no networking.
+
+Add a field or a type here only in a pull request that says why more than one package needs it.
+
+## The shared types
+
+- `Place`: where the browser is, such as home, all items, a type, a tag, a collection, a view, the bin or a section of
+  Your Marfa. Search is not a place: the palette finds items and commands over the page.
+- `YourMarfaSection` and `PaneProviders`: a package adds a section of Your Marfa with a static `YourMarfaSection`, and
+  `AppRoot` fills `PaneProviders` with its view (`yourMarfa`) and lists it in `yourMarfaPlaces` (`YourMarfaPlace`), so
+  the palette finds it by name. The Marfa mark and the palette lead only to those listed pages.
+- `ItemOpening`: how an item opens: in the full pane, beside the list or in its own window.
+- `ItemListing`: the protocol the shell draws a list from. The data layer implements it over `LiveList`, and over pages
+  read one at a time for a saved view and the Bin.
+- `ItemDocument`: the protocol the editor reads and writes one item's title and text through.
+- `ShellBackend`: what the browser window asks of the data layer beyond listings and documents: types, views and tags,
+  item actions, deletes, making items (`ItemMaking`), adding files, search, files, card thumbnails, counts by type and
+  the reads an item's page and panel make. `MarfaShellBackend` implements it.
+- `UnsavedText`: the app-wide list of text fields that write Marfa data, and whether the app's Quit command is quitting.
+- `UnkeptTextReport`: what a field could not keep as it went, with the text or the files that hold it. `ItemEditor`'s
+  `UnkeptTextReports` shows every package's reports, so a feature package reports through `UnsavedText` and depends on
+  no other.
+- `ChangeReading`: what the status popover reads of the copy's sync, including the changes the Marfa has not taken.
+- `AccountControl`: what the Account settings read and do. `MarfaAccount` implements it.
+- `BrowserCommand` and `CommandCatalog`: the identifier, words, default shortcut and menu of a command. A package lists
+  its own commands in a `commands` array, and `AppRoot` gathers every array into one catalog.
+- `AppPreferences`: the keys and value types of the app's own settings, stored in `UserDefaults`.
+- `FontCatalogue`: the font families an item's text can be set in, and the family a stored choice draws in when it is no
+  longer installed.
+- `QuitDecision`: decides every quit, in an order that keeps the person's text (see Quit).
+
+## Text fields
+
+- **Every text field that writes Marfa data registers with `UnsavedText` when it appears.** The app flushes the list
+  before it quits and before it signs out, and stops if a field cannot keep its text. A text field that does not
+  register loses its text on quit.
+- **A field whose view goes calls `UnsavedText.letGo`** (a window closes, the app takes a sheet away, a popover goes, a
+  page changes). It saves what the field holds within the list's time limit, and never simply unregisters.
+- **A field that cannot keep its text stays registered** and is reported at once through `UnkeptTextReports`, with the
+  text it held and Copy Text. A quit, a sign-out or Close Marfa lists it until the person reads the report. A save that
+  lands after the time limit takes the field off the list and takes its report back: a report on screen then says the
+  text is saved, and one not on screen goes.
+- **A field that may hold a secret, such as an owner page's draft, is reported without its text.**
+- **A sheet's save holds the backend and the values it writes, never the window's model,** because it can run after the
+  window has gone.
+- **A property whose page goes is set aside in `SetAsideChanges`** instead of reported, and a save still under way
+  after the time limit settles it when it answers.
+- **The palette's Return on words that match nothing registers the words as typed with `UnsavedText` until the item
+  exists;** a failed make reports them through `letGo`. The palette never reopens.
+- **Only what holds nothing to keep lets go without a save:** Cancel (or Escape) on a sheet, Escape on a property's
+  control, Discard on a set-aside change, Discard on a new item's page (after its question), an owner page with no
+  draft, and the tag picker.
+- **The tag picker's text is a search, not data,** so the picker going, or Done on the Add Tag sheet, keeps none of it.
+  The picker registers only while a tag write the person chose (Add as New Tag or a row) is under way, so a quit, a
+  sign-out or the picker going waits for that write or reports it, and never sends it again.
+- **A new item's page never adds by itself:** when it goes any other way, what was typed is reported. From the start of
+  Add until the page goes, nothing on it can be changed (`NewItemModel.isLocked`). Cancel is dimmed and nothing offers
+  Discard, which cannot stop the create: a leave waits for the Add and goes ahead once the item exists, a window closes
+  without asking, and a failed Add unlocks the page with why.
+
+## Window close and sheets
+
+- **Every window close goes ahead and never waits for a save,** because SwiftUI cannot make a close wait for async work.
+  Each field saves as its view goes (above), and the editor's rules for what it tells the person are in
+  `Packages/ItemEditor/AGENTS.md`.
+- **Escape on a sheet is the person's choice, so it keeps nothing.** SwiftUI dismisses the sheet through its binding
+  without running Cancel, so a sheet with text is presented through `ShellSheets.dismissing(_:)`, which cancels the
+  shown sheet (`ShownSheet`) before its view goes. The app takes a sheet away without that binding, so its view going
+  saves. On macOS 27 a window with a sheet cannot close, so a sheet goes with no button only by Escape, Close Marfa, a
+  sign-out or a quit, and the last three save every field first.
+
+## Quit
+
+- **A quit is never refused without a word.** A SwiftUI alert, confirmation dialog or sheet with more than one button
+  refuses a quit silently, so every dialog a quit can meet in the browser and item windows carries
+  `.dialogPreventsAppTermination(false)`. A quit ends such a dialog without running a button, as a dismissal does.
+- **A report's alert is only hidden** (`UnkeptTextReports.hideForQuit`), stays registered so the quit's alert lists it,
+  and shows again when the quit stops (`UnsavedText.quitStopped()`).
+- **The name, tag and change-type sheets never refuse a quit** (`quitEndsSheet()`): the quit saves what they hold first,
+  and ending one is not the person's dismissal, so its view shares that save. A name sheet's saves share one key, a new
+  item's ID. The delete progress sheet still refuses a quit and leaves its delete under way.
+- **The app owns the Quit command and the quit Apple Event** that the Dock, a logout, a script and Sparkle's Install and
+  Relaunch send, because SwiftUI shows a window's `dismissalConfirmationDialog` before the delegate, and its Close
+  quits with no flush. `QuitDecision` decides every quit in its order, `AppRoot.quit(answer:)` starts it and sets
+  `UnsavedText.quitting`, which keeps every window's own dialog away, and `AppDelegate` owns `AppRoot` so a quit has
+  the text fields from launch. How the quit is timed is in the comments on `AppRoot.quit(answer:)`.
+- **The quit's answer reaches AppKit once** (`UnsavedText.quitStarted(answer:)`): Don't Quit, or a quit that
+  `terminate(_:)` returns from because a sheet refused it, answers cancelled, which also stops a logout.
+- **Quit Anyway calls `UnsavedText.wentAhead()`,** so no window asks again on the way out; Don't Quit calls
+  `quitStopped()`.
+- **While Marfa installs, a quit first asks whether to stop the install** (`QuitDecision.Work`, over `LocalPrograms`).
+  Once the quit goes ahead it stops the install and replies only after the install's programs have ended.

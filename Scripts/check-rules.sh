@@ -169,20 +169,33 @@ for manifest in Packages/*/Package.swift; do
   done < <(grep -nE '\.package\(' "${manifest}" | grep -vE '\.package\([[:space:]]*(url|path):' || true)
 done
 
-# --- The size of each guidance file -----------------------------------------------------------------------------
+# --- The guidance files: their size, and a CLAUDE.md beside each AGENTS.md ---------------------------------------
 
-# Codex reads 32 KiB of guidance. The root AGENTS.md is held at 52 KiB until a later change lowers it to 32768.
+# Codex stops reading guidance at 32 KiB in all, from the root down, so the root file that every session reads is held
+# at 16 KiB and each other file at 32 KiB. Claude Code reads a nested AGENTS.md only through a CLAUDE.md beside it.
 limit=32768
-root_limit=57344
+root_limit=16384
+
+guidance="$(find . \( -name .git -o -name .build -o -name node_modules -o -path ./.claude/worktrees \) -prune -o \
+  \( -name AGENTS.md -o -name CLAUDE.md \) -type f -print)"
 
 while IFS= read -r file; do
+  [[ -n "${file}" ]] || continue
   size="$(wc -c <"${file}" | tr -d '[:space:]')"
   max="${limit}"
   [[ "${file}" == ./AGENTS.md ]] && max="${root_limit}"
   if ((size > max)); then
     report "${file#./}: ${size} bytes is over its ${max}-byte limit; agents read only the start of a guidance file, so move detail to a file beside the code it governs"
   fi
+done <<<"${guidance}"
+
+while IFS= read -r agents; do
+  [[ -n "${agents}" ]] || continue
+  claude="$(dirname "${agents}")/CLAUDE.md"
+  if [[ ! -L "${claude}" || "$(readlink "${claude}")" != AGENTS.md ]]; then
+    report "${agents#./}: has no ${claude#./} symlink to it; Claude Code reads a nested AGENTS.md only through one (run: ln -s AGENTS.md CLAUDE.md in its folder)"
+  fi
 done < <(find . \( -name .git -o -name .build -o -name node_modules -o -path ./.claude/worktrees \) -prune -o \
-  \( -name AGENTS.md -o -name CLAUDE.md \) -type f -print)
+  -name AGENTS.md -type f -print)
 
 exit "${failed}"
