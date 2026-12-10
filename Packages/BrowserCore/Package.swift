@@ -8,7 +8,8 @@ let package = Package(
         .library(name: "BrowserCore", targets: ["BrowserCore"])
     ],
     dependencies: [
-        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.136")
+        .package(url: "https://github.com/withmarfa/marfa-swift", exact: "0.0.136"),
+        .package(path: "../TestSupport"),
     ],
     targets: [
         .target(
@@ -24,6 +25,7 @@ let package = Package(
         .testTarget(
             name: "BrowserCoreTests",
             dependencies: [
+                .product(name: "TestSupport", package: "TestSupport"),
                 "BrowserCore", .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "MarfaTesting", package: "marfa-swift"),
             ],

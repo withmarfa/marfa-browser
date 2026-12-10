@@ -1,6 +1,7 @@
 import AppKit
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import ItemEditor

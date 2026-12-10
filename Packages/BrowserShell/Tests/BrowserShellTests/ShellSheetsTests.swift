@@ -22,8 +22,8 @@ struct ShellSheetsTests {
         weak var shell: ShellModel?
     }
 
-    private func marfa() -> Marfa {
-        let rig = Rig(world: [.make("a")])
+    private func marfa() throws -> Marfa {
+        let rig = try Rig(world: [.make("a")])
         return Marfa(model: rig.marfa, backend: rig.backend, unsaved: rig.marfa.services.unsavedText, shell: rig.model)
     }
 
@@ -43,7 +43,7 @@ struct ShellSheetsTests {
     }
 
     @Test func escapeThroughDismissingCancelsTheShownSheetAndKeepsNothing() async throws {
-        let marfa = marfa()
+        let marfa = try marfa()
         try #require(marfa.shell == nil, "No window model is alive.")
         let sheets = makeSheets(marfa)
         let sheet = collectionSheet(sheets, text: "Project X")
@@ -59,8 +59,8 @@ struct ShellSheetsTests {
         #expect(marfa.backend.collectionsMade.isEmpty)
     }
 
-    @Test func theAppTakingASheetAwaySavesWhatItHolds() async {
-        let marfa = marfa()
+    @Test func theAppTakingASheetAwaySavesWhatItHolds() async throws {
+        let marfa = try marfa()
         let sheets = makeSheets(marfa)
         let sheet = collectionSheet(sheets, text: "Project X")
 
@@ -72,8 +72,8 @@ struct ShellSheetsTests {
         #expect(marfa.unsaved.count == 0)
     }
 
-    @Test func aSavePutsTheWindowWhereTheSheetMadeItWhileTheSheetsLive() async {
-        let marfa = marfa()
+    @Test func aSavePutsTheWindowWhereTheSheetMadeItWhileTheSheetsLive() async throws {
+        let marfa = try marfa()
         let went = Went()
         let sheets = makeSheets(marfa, went: went)
 
@@ -85,7 +85,7 @@ struct ShellSheetsTests {
     }
 
     @Test func aSaveThatAnswersAfterItsWindowWentHoldsTheBackendOnly() async throws {
-        let marfa = marfa()
+        let marfa = try marfa()
         let went = Went()
         var sheets: ShellSheets? = makeSheets(marfa, went: went)
         weak let gone = sheets
@@ -100,8 +100,8 @@ struct ShellSheetsTests {
         #expect(went.places.isEmpty, "Nothing is left to go to a place.")
     }
 
-    @Test func aRefusedSaveGivesItsReasonAndKeepsTheSheetsText() async {
-        let marfa = marfa()
+    @Test func aRefusedSaveGivesItsReasonAndKeepsTheSheetsText() async throws {
+        let marfa = try marfa()
         marfa.backend.organiseRefusal = "No."
         let sheets = makeSheets(marfa)
         let sheet = collectionSheet(sheets, text: "Project X")

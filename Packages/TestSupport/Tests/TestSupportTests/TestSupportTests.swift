@@ -1,7 +1,8 @@
 import Foundation
 import Testing
 
-/// The wait every suite here leans on.
+@testable import TestSupport
+
 @MainActor
 struct EventuallyTests {
     /// A wait goes on past a stall for the turns the work it waits for still needs.
@@ -22,14 +23,21 @@ struct EventuallyTests {
 
         #expect(await eventually(timeout: .milliseconds(200)) { turns == 3 })
     }
-
-    @Test func aConditionThatNeverHoldsEndsTheWait() async {
-        #expect(await !eventually(timeout: .milliseconds(100)) { false })
-    }
 }
 
 /// Keeps the main actor without giving it up, as a test doing heavy work on it does.
 @MainActor
 private func holdUpTheMainActor(seconds: TimeInterval) {
     Thread.sleep(forTimeInterval: seconds)
+}
+
+struct ScratchDefaultsTests {
+    @Test func theStoreAndItsFolderGoWhenTheStoreDoes() throws {
+        var scratch: ScratchDefaults? = try ScratchDefaults.make("test-support")
+        let folder = try #require(scratch).suite.split(separator: "/").dropLast().joined(separator: "/")
+        scratch?.set("kept", forKey: "word")
+        #expect(FileManager.default.fileExists(atPath: "/" + folder))
+        scratch = nil
+        #expect(!FileManager.default.fileExists(atPath: "/" + folder))
+    }
 }

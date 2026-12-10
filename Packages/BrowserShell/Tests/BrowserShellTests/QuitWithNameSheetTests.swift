@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -14,8 +15,8 @@ struct QuitWithNameSheetTests {
         var quits = false
     }
 
-    private func rig() -> Rig {
-        let rig = Rig(world: [.make("a")])
+    private func rig() throws -> Rig {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         return rig
     }
@@ -47,7 +48,7 @@ struct QuitWithNameSheetTests {
     }
 
     @Test func aQuitWhileANewCollectionSaveIsUnderWaySendsOneCreate() async throws {
-        let rig = rig()
+        let rig = try rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.writeGate = gate
         let sheet = collectionSheet(rig, text: "352 Lisbon")
@@ -71,7 +72,7 @@ struct QuitWithNameSheetTests {
     }
 
     @Test func theQuitsSaveAndTheViewGoingTogetherSendOneCreateUnderOneKey() async throws {
-        let rig = rig()
+        let rig = try rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.writeGate = gate
         let sheet = collectionSheet(rig, text: "352 Porto")
@@ -91,8 +92,8 @@ struct QuitWithNameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aSheetTheQuitEndsBeforeItsSaveSavesItAndKeepsNothingBack() async {
-        let rig = rig()
+    @Test func aSheetTheQuitEndsBeforeItsSaveSavesItAndKeepsNothingBack() async throws {
+        let rig = try rig()
         let sheet = collectionSheet(rig, text: "352 Faro")
         let quit = quit(rig)
         quit.start()
@@ -114,7 +115,7 @@ struct QuitWithNameSheetTests {
     }
 
     @Test func aQuitWhileAPageTitleIsBeingReadMakesOneBookmark() async throws {
-        let rig = rig()
+        let rig = try rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         defer { open.finish() }
         rig.backend.titleGate = gate
@@ -137,8 +138,8 @@ struct QuitWithNameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aQuitSavesAnAddressWithoutWaitingForItsPage() async {
-        let rig = rig()
+    @Test func aQuitSavesAnAddressWithoutWaitingForItsPage() async throws {
+        let rig = try rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         defer { open.finish() }
         rig.backend.titleGate = gate
@@ -152,8 +153,8 @@ struct QuitWithNameSheetTests {
         #expect(rig.backend.addressTitles == ["352.example"])
     }
 
-    @Test func aQuitMakesNoSecondBookmarkForAnAddressAlreadyHeld() async {
-        let rig = rig()
+    @Test func aQuitMakesNoSecondBookmarkForAnAddressAlreadyHeld() async throws {
+        let rig = try rig()
         rig.backend.bookmarksByAddress["https://352.example/"] = NamedItem(id: "b1", title: "Held")
         let sheet = addressSheet(rig, text: "352.example")
         await sheet.submit()
@@ -167,8 +168,8 @@ struct QuitWithNameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aFailedSaveStopsTheQuitWithItsReasonAndTheNextQuitSendsTheSameCreate() async {
-        let rig = rig()
+    @Test func aFailedSaveStopsTheQuitWithItsReasonAndTheNextQuitSendsTheSameCreate() async throws {
+        let rig = try rig()
         rig.backend.organiseRefusal = "Marfa can’t be reached."
         let sheet = collectionSheet(rig, text: "352 Évora")
         let asked = Asked()

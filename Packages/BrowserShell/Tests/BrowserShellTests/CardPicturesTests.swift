@@ -1,6 +1,7 @@
 import AppKit
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -59,10 +60,6 @@ struct CardPicturesTests {
         return ItemThumbnail(mimeType: "image/png", bytes: png)
     }
 
-    private func settle(until done: () -> Bool) async {
-        for _ in 0..<500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-    }
-
     @Test func aCardThatLeavesBeforeItSettlesReadsNothing() async {
         let files = CountingThumbnails(thumbnail: nil, holds: false)
         let pictures = CardPictures(settle: .milliseconds(150))
@@ -76,7 +73,7 @@ struct CardPicturesTests {
         let files = CountingThumbnails(thumbnail: nil, holds: true)
         let pictures = CardPictures(settle: .zero, limit: 4)
         let tasks = (0..<8).map { n in Task { await pictures.picture(for: row("p\(n)"), from: files) } }
-        await settle { files.heldCount == 4 }
+        try await reach { files.heldCount == 4 }
         try? await Task.sleep(for: .milliseconds(50))
         #expect(files.calls == 4)
         for _ in 0..<8 {
@@ -89,11 +86,11 @@ struct CardPicturesTests {
         #expect(files.mostInFlight == 4)
     }
 
-    @Test func aCardCancelledWhileWaitingForAPlaceNeverReads() async {
+    @Test func aCardCancelledWhileWaitingForAPlaceNeverReads() async throws {
         let files = CountingThumbnails(thumbnail: nil, holds: true)
         let pictures = CardPictures(settle: .zero, limit: 1)
         let first = Task { await pictures.picture(for: row("a"), from: files) }
-        await settle { files.heldCount == 1 }
+        try await reach { files.heldCount == 1 }
         let second = Task { await pictures.picture(for: row("b"), from: files) }
         try? await Task.sleep(for: .milliseconds(50))
         second.cancel()

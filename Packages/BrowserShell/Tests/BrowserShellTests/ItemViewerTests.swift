@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Network
+import TestSupport
 import Testing
 import WebKit
 
@@ -41,7 +42,7 @@ struct ItemViewerTests {
         let files = SlowFiles(copy: url)
         let load = ItemFileLoad()
         let task = Task { await load.load("a", from: files) }
-        while !files.isWaiting { await Task.yield() }
+        try await reach { files.isWaiting }
         task.cancel()
         files.release()
         await task.value
@@ -59,7 +60,7 @@ struct ItemViewerTests {
         let files = SlowFiles(copy: url)
         let load = ItemFileLoad()
         let task = Task { await load.load("a", from: files) }
-        while !files.isWaiting { await Task.yield() }
+        try await reach { files.isWaiting }
         files.release()
         await task.value
         #expect(load.state == .ready(url))

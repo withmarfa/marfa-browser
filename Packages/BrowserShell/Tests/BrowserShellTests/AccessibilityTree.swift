@@ -1,6 +1,7 @@
 import AppKit
 import BrowserDesign
 import SwiftUI
+import TestSupport
 
 /// What VoiceOver is given for a view: the accessibility tree of a view in a window that is never shown.
 @MainActor struct AccessibilityTree {
@@ -85,7 +86,7 @@ import SwiftUI
         app.setValue(true, forKey: "accessibilityEnabled")
     }
 
-    /// Lets SwiftUI's own tasks and layout run.
+    /// A pause, not a wait: lets SwiftUI's own tasks and layout run for eight passes.
     func settle() async throws {
         for _ in 0..<8 {
             try await Task.sleep(for: .milliseconds(30))

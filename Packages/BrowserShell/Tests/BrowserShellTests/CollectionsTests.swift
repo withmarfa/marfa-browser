@@ -55,7 +55,7 @@ struct CollectionsTests {
 
     @Test func theCollectionsListShowsEachOnesCountAndDateAndSelectsAsAnyList() throws {
         let world = ["c1", "c2", "c3"].map { collection($0) }
-        let rig = Rig(world: world, place: .type(Self.type))
+        let rig = try Rig(world: world, place: .type(Self.type))
         rig.model.sync()
         let listing = try #require(rig.model.page.listing)
         #expect(listing.count == 3, "The title counts every collection.")
@@ -69,9 +69,9 @@ struct CollectionsTests {
         #expect(rig.model.page.selection.count == 3)
     }
 
-    @Test func openingACollectionFromTheListGoesToItsPage() {
+    @Test func openingACollectionFromTheListGoesToItsPage() throws {
         let world = ["c1", "c2"].map { collection($0) }
-        let rig = Rig(world: world, place: .type(Self.type))
+        let rig = try Rig(world: world, place: .type(Self.type))
         rig.model.sync()
         rig.model.page.click(1, command: false, shift: false)
         rig.model.perform(.openItem)
@@ -83,16 +83,16 @@ struct CollectionsTests {
         #expect(rig.model.place == .collection("c1"), "A double-click opens the page.")
     }
 
-    @Test func openingAnItemFromAnotherListOpensTheItem() {
-        let rig = Rig(world: [.make("n1")], place: .allItems)
+    @Test func openingAnItemFromAnotherListOpensTheItem() throws {
+        let rig = try Rig(world: [.make("n1")], place: .allItems)
         rig.model.sync()
         rig.model.openRow(at: 0)
         #expect(rig.model.place == .allItems)
         #expect(rig.model.navigation.openItemID == "n1")
     }
 
-    @Test func openingTheOpenItemOfTheCollectionsListKeepsItAnItem() {
-        let rig = Rig(world: [collection("c1"), .make("n1")], place: .type(Self.type))
+    @Test func openingTheOpenItemOfTheCollectionsListKeepsItAnItem() throws {
+        let rig = try Rig(world: [collection("c1"), .make("n1")], place: .type(Self.type))
         rig.model.sync()
         rig.model.open("n1")
         #expect(rig.model.page.selection.isEmpty)
@@ -108,7 +108,7 @@ struct CollectionsTests {
     }
 
     @Test func aCollectionsPageMakesItsNestedListingOnceWhateverItsItemsDo() throws {
-        let rig = Rig(world: [], place: .collection("c1"))
+        let rig = try Rig(world: [], place: .collection("c1"))
         rig.model.sync()
         let nested = try #require(rig.model.page.nestedCollections)
         #expect(nestedReads(rig.source).count == 1)
@@ -125,7 +125,7 @@ struct CollectionsTests {
     }
 
     @Test func movingToAnotherCollectionMakesItsOwnNestedListing() throws {
-        let rig = Rig(world: [], place: .collection("c1"))
+        let rig = try Rig(world: [], place: .collection("c1"))
         rig.model.sync()
         let first = try #require(rig.model.page.nestedCollections)
         rig.model.go(to: .collection("c2"))
@@ -137,7 +137,7 @@ struct CollectionsTests {
     }
 
     @Test func aChosenSortMakesTheNestedListingAgainInThatSort() throws {
-        let rig = Rig(world: [], place: .collection("c1"))
+        let rig = try Rig(world: [], place: .collection("c1"))
         rig.model.sync()
         let before = try #require(rig.model.page.nestedCollections)
         rig.model.page.setNarrowing(ListNarrowing(ascending: true))
@@ -147,8 +147,8 @@ struct CollectionsTests {
         #expect(nestedReads(rig.source).count == 2)
     }
 
-    @Test func otherPlacesMakeNoNestedListingAndLeavingACollectionDropsIt() {
-        let rig = Rig(world: [], place: .allItems)
+    @Test func otherPlacesMakeNoNestedListingAndLeavingACollectionDropsIt() throws {
+        let rig = try Rig(world: [], place: .allItems)
         rig.model.sync()
         #expect(rig.model.page.nestedCollections == nil)
         rig.model.go(to: .type(Self.type))
@@ -242,15 +242,15 @@ struct CollectionsTests {
         #expect(source.made.isEmpty)
     }
 
-    @Test func openingACollectionsPageCountsAsOpeningIt() {
-        let rig = Rig(world: [collection("c1")], place: .home)
+    @Test func openingACollectionsPageCountsAsOpeningIt() throws {
+        let rig = try Rig(world: [collection("c1")], place: .home)
         rig.model.go(to: .collection("c1"))
         #expect(rig.marfa.recent.ids.first == "c1")
         #expect(rig.model.page.recentCollectionIDs == ["c1"])
     }
 
-    @Test func theStripFindsCollectionsAmongMoreRecentItemsThanThePaletteLists() {
-        let rig = Rig(world: [collection("c1")], place: .home)
+    @Test func theStripFindsCollectionsAmongMoreRecentItemsThanThePaletteLists() throws {
+        let rig = try Rig(world: [collection("c1")], place: .home)
         rig.model.go(to: .collection("c1"))
         for index in 0..<40 { rig.model.open("n\(index)", as: .fullPane) }
         #expect(rig.model.page.recentCollectionIDs.count == 41)
@@ -261,8 +261,8 @@ struct CollectionsTests {
         #expect(rig.model.page.recentCollectionIDs.count == RecentItems.mostLimit)
     }
 
-    @Test func theStripIsReadOnceWhenThePageAppearsAndNotForEachDrawing() {
-        let rig = Rig(world: [collection("c1")], place: .home)
+    @Test func theStripIsReadOnceWhenThePageAppearsAndNotForEachDrawing() throws {
+        let rig = try Rig(world: [collection("c1")], place: .home)
         rig.model.go(to: .collection("c1"))
         rig.model.go(to: .type(Self.type))
         let before = rig.source.made.count
@@ -274,7 +274,7 @@ struct CollectionsTests {
     // MARK: One collection
 
     @Test func aCollectionsItemsAreNotGroupedByDay() throws {
-        let rig = Rig(
+        let rig = try Rig(
             world: [.make("n1", updated: Date()), .make("n2", updated: .distantPast)], place: .collection("c1"))
         rig.source.answer = { _ in [.make("n1", updated: Date()), .make("n2", updated: .distantPast)] }
         rig.model.go(to: .collection("c2"))
@@ -290,8 +290,8 @@ struct CollectionsTests {
         #expect(rig.model.page.groupsByDay)
     }
 
-    @Test func aCollectionsItemsFollowTheChosenColumns() {
-        let rig = Rig(world: [.make("n1")], place: .collection("c1"))
+    @Test func aCollectionsItemsFollowTheChosenColumns() throws {
+        let rig = try Rig(world: [.make("n1")], place: .collection("c1"))
         rig.model.sync()
         #expect(RowColumns(model: rig.model).shown != [.count, .time])
         #expect(RowColumns(model: rig.model).shown.contains(.time))
@@ -333,8 +333,8 @@ struct BinRetentionTests {
         #expect(!BinExpiry.shows(nil), "A setting that cannot be read is never guessed.")
     }
 
-    @Test func theBinReadsTheSettingAndAddsTheExpiresColumn() async {
-        let rig = Rig(world: [.make("t", state: .trashed)], place: .bin)
+    @Test func theBinReadsTheSettingAndAddsTheExpiresColumn() async throws {
+        let rig = try Rig(world: [.make("t", state: .trashed)], place: .bin)
         rig.backend.retention = 30
         rig.model.sync()
         await rig.model.page.readBinRetention()
@@ -342,8 +342,8 @@ struct BinRetentionTests {
         #expect(RowColumns(model: rig.model).shown == [.type, .deleted, .expires])
     }
 
-    @Test func aSettingThatCannotBeReadShowsNoColumn() async {
-        let rig = Rig(world: [.make("t", state: .trashed)], place: .bin)
+    @Test func aSettingThatCannotBeReadShowsNoColumn() async throws {
+        let rig = try Rig(world: [.make("t", state: .trashed)], place: .bin)
         rig.backend.retention = nil
         rig.model.sync()
         await rig.model.page.readBinRetention()

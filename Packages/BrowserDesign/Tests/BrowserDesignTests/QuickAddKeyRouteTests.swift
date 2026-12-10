@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
@@ -45,13 +46,6 @@ import Testing
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: Host(log: log))
         return window
-    }
-
-    private func settle(_ window: NSWindow) async throws {
-        for _ in 0..<10 {
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(30))
-        }
     }
 
     /// The character AppKit gives Shift-Tab.

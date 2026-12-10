@@ -2,14 +2,15 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
 
 @MainActor
 struct OrganisingSheetTests {
-    private func rig(_ place: Place = .allItems, views: [NamedItem] = []) -> Rig {
-        let rig = Rig(world: [.make("a"), .make("b")], place: place)
+    private func rig(_ place: Place = .allItems, views: [NamedItem] = []) throws -> Rig {
+        let rig = try Rig(world: [.make("a"), .make("b")], place: place)
         rig.backend.viewList = views
         rig.model.sync()
         return rig
@@ -25,7 +26,7 @@ struct OrganisingSheetTests {
     // MARK: Save as View
 
     @Test func saveAsViewSavesTheListsFiltersAndSortAndOpensTheView() async throws {
-        let rig = rig()
+        let rig = try rig()
         var narrowing = rig.model.page.narrowing
         narrowing.tags = ["lisbon"]
         rig.model.page.setNarrowing(narrowing)
@@ -44,8 +45,8 @@ struct OrganisingSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aViewThatCannotBeSavedKeepsTheTextAndSaysWhy() async {
-        let rig = rig()
+    @Test func aViewThatCannotBeSavedKeepsTheTextAndSaysWhy() async throws {
+        let rig = try rig()
         rig.backend.organiseRefusal = "Marfa can’t be reached."
         let sheet = sheet(rig, .saveAsView, text: "Trip tasks")
         await sheet.submit()
@@ -56,8 +57,8 @@ struct OrganisingSheetTests {
         #expect(rig.marfa.catalog.savedViews.isEmpty)
     }
 
-    @Test func aRetryOfTheSameNameSendsTheSameKeySoALostAnswerMakesNoSecondView() async {
-        let rig = rig()
+    @Test func aRetryOfTheSameNameSendsTheSameKeySoALostAnswerMakesNoSecondView() async throws {
+        let rig = try rig()
         rig.backend.organiseRefusal = "The request did not reach the server."
         let sheet = sheet(rig, .saveAsView, text: "Trip tasks")
         await sheet.submit()
@@ -69,8 +70,8 @@ struct OrganisingSheetTests {
 
     }
 
-    @Test func aChangedNameSendsANewKey() async {
-        let rig = rig()
+    @Test func aChangedNameSendsANewKey() async throws {
+        let rig = try rig()
         let sheet = sheet(rig, .saveAsView, text: "Trip")
         rig.backend.organiseRefusal = "No."
         await sheet.submit()
@@ -81,13 +82,13 @@ struct OrganisingSheetTests {
     }
 
     @Test func aQuitWaitsForASaveUnderWayAndStopsWhenItFails() async throws {
-        let rig = rig()
+        let rig = try rig()
         let (gate, release) = AsyncStream.makeStream(of: Void.self)
         rig.backend.writeGate = gate
         rig.backend.organiseRefusal = "The request did not reach the server."
         let sheet = sheet(rig, .saveAsView, text: "Trip tasks")
         let submitting = Task { await sheet.submit() }
-        try await until { rig.backend.writesStarted == 1 }
+        try await reach { rig.backend.writesStarted == 1 }
 
         let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(50))
@@ -101,12 +102,12 @@ struct OrganisingSheetTests {
     }
 
     @Test func aQuitWaitsForASaveUnderWayAndGoesOnOnceItIsSaved() async throws {
-        let rig = rig()
+        let rig = try rig()
         let (gate, release) = AsyncStream.makeStream(of: Void.self)
         rig.backend.writeGate = gate
         let sheet = sheet(rig, .saveAsView, text: "Trip tasks")
         let submitting = Task { await sheet.submit() }
-        try await until { rig.backend.writesStarted == 1 }
+        try await reach { rig.backend.writesStarted == 1 }
 
         let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(50))
@@ -118,16 +119,16 @@ struct OrganisingSheetTests {
         #expect(rig.model.sheets.nameSheet == nil)
     }
 
-    @Test func theBinCannotBeSavedAsAView() {
-        let rig = rig(.bin)
+    @Test func theBinCannotBeSavedAsAView() throws {
+        let rig = try rig(.bin)
         #expect(!rig.model.isEnabled(.saveAsView))
-        #expect(self.rig(.allItems).model.isEnabled(.saveAsView))
+        #expect(try self.rig(.allItems).model.isEnabled(.saveAsView))
     }
 
     // MARK: Collections
 
     @Test func aNewCollectionIsMadeWithItsNameAndOpened() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.model.perform(.newCollection)
         #expect(rig.model.sheets.nameSheet == .newCollection)
         await sheet(rig, .newCollection, text: " Lisbon, May 2027 ").submit()
@@ -135,8 +136,8 @@ struct OrganisingSheetTests {
         #expect(rig.model.place == .collection(try #require(rig.backend.collectionIDs.first)))
     }
 
-    @Test func aCollectionThatCannotBeMadeKeepsTheName() async {
-        let rig = rig()
+    @Test func aCollectionThatCannotBeMadeKeepsTheName() async throws {
+        let rig = try rig()
         rig.backend.organiseRefusal = "No."
         let sheet = sheet(rig, .newCollection, text: "Lisbon")
         await sheet.submit()
@@ -145,10 +146,11 @@ struct OrganisingSheetTests {
         #expect(rig.model.place == .allItems)
     }
 
-    @Test func renameAndDeleteApplyOnlyOnACollectionsPage() {
-        #expect(!rig().model.isEnabled(.renameCollection))
-        #expect(!rig().model.isEnabled(.deleteCollection))
-        let onCollection = rig(.collection("c1"))
+    @Test func renameAndDeleteApplyOnlyOnACollectionsPage() throws {
+        let elsewhere = try rig()
+        #expect(!elsewhere.model.isEnabled(.renameCollection))
+        #expect(!elsewhere.model.isEnabled(.deleteCollection))
+        let onCollection = try rig(.collection("c1"))
         #expect(onCollection.model.isEnabled(.renameCollection))
         #expect(onCollection.model.isEnabled(.deleteCollection))
     }
@@ -156,7 +158,7 @@ struct OrganisingSheetTests {
     private let lisbon = ItemBasis(type: "core.collection", title: "Lisbon", version: 7)
 
     @Test func renameOpensWithTheNameAndVersionReadAndRenamesAtThatVersion() async throws {
-        let rig = rig(.collection("c1"))
+        let rig = try rig(.collection("c1"))
         rig.backend.bases["c1"] = lisbon
         await rig.model.sheets.openRenameCollection()
         let kind = try #require(rig.model.sheets.nameSheet)
@@ -170,16 +172,16 @@ struct OrganisingSheetTests {
         #expect(rig.model.sheets.nameSheet == nil)
     }
 
-    @Test func aRenameThatCannotReadTheCollectionSaysWhyAndOpensNothing() async {
-        let rig = rig(.collection("c1"))
+    @Test func aRenameThatCannotReadTheCollectionSaysWhyAndOpensNothing() async throws {
+        let rig = try rig(.collection("c1"))
         rig.backend.basisError = FakeRefusal(reason: "Gone.")
         await rig.model.sheets.openRenameCollection()
         #expect(rig.model.sheets.nameSheet == nil)
         #expect(rig.model.notice?.kind == .problem)
     }
 
-    @Test func aQuitWithTheNameUnchangedRenamesNothing() async {
-        let rig = rig(.collection("c1"))
+    @Test func aQuitWithTheNameUnchangedRenamesNothing() async throws {
+        let rig = try rig(.collection("c1"))
         let sheet = sheet(rig, .renameCollection(id: "c1", current: "Lisbon", version: 7), text: " Lisbon ")
         #expect(!sheet.canSubmit)
         #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
@@ -191,8 +193,8 @@ struct OrganisingSheetTests {
         #expect(rig.backend.renamedCollections.map(\.version) == [7])
     }
 
-    @Test func aRenameRefusedBecauseTheCollectionChangedKeepsTheNewNameAndStopsAQuit() async {
-        let rig = rig(.collection("c1"))
+    @Test func aRenameRefusedBecauseTheCollectionChangedKeepsTheNewNameAndStopsAQuit() async throws {
+        let rig = try rig(.collection("c1"))
         rig.backend.organiseRefusal = "Changed elsewhere."
         let sheet = sheet(rig, .renameCollection(id: "c1", current: "Lisbon", version: 7), text: "Porto")
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
@@ -201,8 +203,8 @@ struct OrganisingSheetTests {
         #expect(sheet.message == "Changed elsewhere.")
     }
 
-    @Test func aRenameThatFailsKeepsTheNewName() async {
-        let rig = rig(.collection("c1"))
+    @Test func aRenameThatFailsKeepsTheNewName() async throws {
+        let rig = try rig(.collection("c1"))
         rig.backend.organiseRefusal = "Changed elsewhere."
         let sheet = sheet(rig, .renameCollection(id: "c1", current: "Lisbon", version: 7), text: "Porto")
         await sheet.submit()
@@ -212,8 +214,8 @@ struct OrganisingSheetTests {
 
     // MARK: Web addresses
 
-    @Test func aWebAddressIsSavedAsABookmarkNamedByItsPageAndOpened() async {
-        let rig = rig()
+    @Test func aWebAddressIsSavedAsABookmarkNamedByItsPageAndOpened() async throws {
+        let rig = try rig()
         rig.backend.pageTitles["https://www.timeout.com/lisbon"] = "Lisbon | Time Out"
         rig.model.perform(.addWebAddress)
         #expect(rig.model.sheets.nameSheet == .addWebAddress)
@@ -224,8 +226,8 @@ struct OrganisingSheetTests {
         #expect(rig.model.navigation.openItemID == rig.backend.addressIDs.first)
     }
 
-    @Test func aBareDomainIsSavedAsHTTPSAndNamedByItsHostWhenItsPageHasNoTitle() async {
-        let rig = rig()
+    @Test func aBareDomainIsSavedAsHTTPSAndNamedByItsHostWhenItsPageHasNoTitle() async throws {
+        let rig = try rig()
         let sheet = sheet(rig, .addWebAddress, text: "www.Example.com ")
         #expect(sheet.note == Words.savesAs("https://www.example.com"))
         await sheet.submit()
@@ -233,8 +235,8 @@ struct OrganisingSheetTests {
         #expect(rig.backend.addressTitles == ["example.com"])
     }
 
-    @Test func aPageThatNeverAnswersIsWaitedForAShortTimeThenNamedByItsHost() async {
-        let rig = rig()
+    @Test func aPageThatNeverAnswersIsWaitedForAShortTimeThenNamedByItsHost() async throws {
+        let rig = try rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         defer { open.finish() }
         rig.backend.titleGate = gate
@@ -245,8 +247,8 @@ struct OrganisingSheetTests {
         #expect(rig.backend.addressIDs.count == 1)
     }
 
-    @Test func anAddressAlreadyHeldWarnsFirstAndAddsAnotherOnlyWhenAskedAgain() async {
-        let rig = rig()
+    @Test func anAddressAlreadyHeldWarnsFirstAndAddsAnotherOnlyWhenAskedAgain() async throws {
+        let rig = try rig()
         rig.backend.bookmarksByAddress["http://example.com/a/"] = NamedItem(id: "b1", title: "Example")
         let sheet = sheet(rig, .addWebAddress, text: "https://example.com/a")
         await sheet.submit()
@@ -264,8 +266,8 @@ struct OrganisingSheetTests {
         #expect(rig.model.sheets.nameSheet == nil)
     }
 
-    @Test func openingTheBookmarkAlreadyHeldAddsNothing() async {
-        let rig = rig()
+    @Test func openingTheBookmarkAlreadyHeldAddsNothing() async throws {
+        let rig = try rig()
         rig.model.perform(.addWebAddress)
         rig.backend.bookmarksByAddress["https://example.com"] = NamedItem(id: "b1", title: "Example")
         let sheet = sheet(rig, .addWebAddress, text: "example.com")
@@ -277,8 +279,8 @@ struct OrganisingSheetTests {
         #expect(rig.backend.addressIDs.isEmpty)
     }
 
-    @Test func anAddressMarfaRefusesKeepsTheText() async {
-        let rig = rig()
+    @Test func anAddressMarfaRefusesKeepsTheText() async throws {
+        let rig = try rig()
         rig.backend.organiseRefusal = "That is not a web address."
         let sheet = sheet(rig, .addWebAddress, text: "https://x.example")
         await sheet.submit()
@@ -290,7 +292,7 @@ struct OrganisingSheetTests {
     // MARK: Delete View
 
     @Test func deletingAViewAsksFirstAndSaysItsItemsStay() async throws {
-        let rig = rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
+        let rig = try rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
         await rig.marfa.catalog.read()
         rig.model.perform(.deleteView)
         let asked = try #require(rig.model.deletes.confirmation)
@@ -310,7 +312,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aViewThatCannotBeDeletedSaysWhyAndStaysOpen() async throws {
-        let rig = rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
+        let rig = try rig(.view("v1"), views: [NamedItem(id: "v1", title: "Trip tasks")])
         await rig.marfa.catalog.read()
         rig.model.perform(.deleteView)
         rig.backend.organiseRefusal = "No access."
@@ -327,14 +329,8 @@ struct OrganisingSheetTests {
         TypeEntry(id: "core.comment", label: "Comment", plural: "Comments"),
     ]
 
-    /// Waits for work running in its own task to reach a state, for at most 200 tries.
-    private func until(_ reached: () -> Bool) async throws {
-        for _ in 0..<200 where !reached() { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(reached())
-    }
-
     @Test func deletingACollectionNamesEverythingThePreviewSaysGoesAndCarriesOutThatPreview() async throws {
-        let rig = rig(.collection("c1"))
+        let rig = try rig(.collection("c1"))
         rig.backend.typeList = collectionTypes
         rig.backend.takenWithDelete = [
             .init(id: "c3", type: "core.collection"), .init(id: "c2", type: "core.collection"),
@@ -361,7 +357,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aCollectionThatTakesNothingElseSaysItsItemsStay() async throws {
-        let rig = rig(.collection("c1"))
+        let rig = try rig(.collection("c1"))
         await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         #expect(
@@ -369,8 +365,8 @@ struct OrganisingSheetTests {
                 == "Nothing else goes to the Bin with it. Its items stay. Restore brings back all of it.")
     }
 
-    @Test func aPreviewTheServerRefusesSaysWhyAndDeletesNothing() async {
-        let rig = rig(.collection("c1"))
+    @Test func aPreviewTheServerRefusesSaysWhyAndDeletesNothing() async throws {
+        let rig = try rig(.collection("c1"))
         rig.backend.previewError = MarfaError.forbidden(
             code: "type_not_permitted", message: "The key may not delete collections.", server: nil)
         await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
@@ -383,7 +379,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func anUnreachableMarfaSaysWhatGoesCannotBeShownAndAsks() async throws {
-        let rig = rig(.collection("c1"))
+        let rig = try rig(.collection("c1"))
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
         await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
@@ -398,8 +394,8 @@ struct OrganisingSheetTests {
         #expect(rig.backend.deleted.isEmpty)
     }
 
-    @Test func aCollectionDeletedElsewhereSaysWhyWithoutAsking() async {
-        let rig = rig(.collection("c1"))
+    @Test func aCollectionDeletedElsewhereSaysWhyWithoutAsking() async throws {
+        let rig = try rig(.collection("c1"))
         rig.backend.refusedOnPreview = ["c1": "It is already in the Bin."]
         await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         #expect(rig.model.deletes.confirmation == nil)
@@ -408,21 +404,21 @@ struct OrganisingSheetTests {
     }
 
     @Test func theCommandAsksOnceWhileTheFirstRequestIsRead() async throws {
-        let rig = rig(.collection("c1"))
+        let rig = try rig(.collection("c1"))
         rig.model.perform(.deleteCollection)
         rig.model.perform(.deleteCollection)
-        try await until { rig.model.deletes.confirmation != nil }
+        try await reach { rig.model.deletes.confirmation != nil }
         #expect(rig.backend.previewed == [["c1"]])
     }
 
     @Test func aProblemPostedDuringACollectionDeleteStillClosesItsPage() async throws {
-        let rig = rig(.collection("c1"))
+        let rig = try rig(.collection("c1"))
         await rig.model.deletes.prepareDeleteCollection("c1", named: rig.model.page.collectionName)
         let asked = try #require(rig.model.deletes.confirmation)
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
         let deleting = Task { await rig.model.deletes.confirm(asked) }
-        try await until { !rig.backend.deleted.isEmpty }
+        try await reach { !rig.backend.deleted.isEmpty }
 
         rig.model.showProblem("Something else went wrong.")
         open.finish()
@@ -431,8 +427,8 @@ struct OrganisingSheetTests {
         #expect(rig.model.place == .home)
     }
 
-    @Test func aCollectionDeleteThatPartlyFailsKeepsItsPageAndSaysWhy() async {
-        let rig = rig(.collection("c1"))
+    @Test func aCollectionDeleteThatPartlyFailsKeepsItsPageAndSaysWhy() async throws {
+        let rig = try rig(.collection("c1"))
         rig.backend.failing = ["c2"]
         let preview = DeletePreview(
             named: ["c1", "c2"], taken: [],
@@ -467,12 +463,11 @@ struct OrganisingSheetTests {
     }
 
     private func settled(_ model: ChangeTypeModel) async throws {
-        for _ in 0..<200 where model.isReading { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(!model.isReading)
+        try await reach { !model.isReading }
     }
 
     @Test func changeTypeOpensForTheOneSelectedItemAndAsksForTheFieldsTheTypeRequires() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.backend.typeList = [plant, note]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
         await rig.marfa.catalog.read()
@@ -496,7 +491,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aTypeWithNoRequiredFieldCanBeChosenAtOnce() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.backend.typeList = [plant, note]
         await rig.marfa.catalog.read()
         let model = try await changeType(rig, current: "app.plant")
@@ -510,7 +505,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func theSheetOpensOnTheItemsOwnTypeEvenOneItCannotBeChangedBackTo() async throws {
-        let rig = rig()
+        let rig = try rig()
         let page = TypeEntry(id: "app.page", label: "Page", plural: "Pages", creatable: false)
         rig.backend.typeList = [plant, note, page]
         await rig.marfa.catalog.read()
@@ -521,7 +516,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aQuitWaitsForAChangeUnderWayAndStopsWhenItFails() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.backend.typeList = [plant, note]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
         await rig.marfa.catalog.read()
@@ -534,7 +529,7 @@ struct OrganisingSheetTests {
         rig.backend.organiseRefusal = "The request did not reach the server."
         let started = rig.backend.writesStarted
         let submitting = Task { await model.submit() }
-        try await until { rig.backend.writesStarted == started + 1 }
+        try await reach { rig.backend.writesStarted == started + 1 }
 
         let quitting = Task { await rig.model.services.unsavedText.flushAll(reportShown: true) }
         try await Task.sleep(for: .milliseconds(50))
@@ -547,7 +542,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aChangeMarfaRefusesKeepsTheTextAndSaysWhy() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.backend.typeList = [plant]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "species", label: "Species")]
         await rig.marfa.catalog.read()
@@ -564,7 +559,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aRequiredFieldThatIsNotTextDoesNotHoldBackTheButtonSoMarfaGivesItsReason() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.backend.typeList = [plant]
         rig.backend.fieldsByType["app.plant"] = [RequiredField(name: "planted", label: "Planted", isText: false)]
         await rig.marfa.catalog.read()
@@ -576,7 +571,7 @@ struct OrganisingSheetTests {
     }
 
     @Test func aQuitSavesTheChangeOrStopsWhenAFieldIsEmpty() async throws {
-        let rig = rig()
+        let rig = try rig()
         rig.backend.typeList = [plant]
         rig.backend.fieldsByType["app.plant"] = [
             RequiredField(name: "species", label: "Species"), RequiredField(name: "genus", label: "Genus"),
@@ -598,8 +593,8 @@ struct OrganisingSheetTests {
         #expect(rig.backend.changedTypes.count == 1)
     }
 
-    @Test func changeTypeNeedsExactlyOneItemAndNotTheBin() {
-        let none = rig()
+    @Test func changeTypeNeedsExactlyOneItemAndNotTheBin() throws {
+        let none = try rig()
         #expect(!none.model.isEnabled(.changeType))
         none.model.page.selectAll()
         #expect(!none.model.isEnabled(.changeType))

@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -361,7 +362,7 @@ struct PropertyEditTests {
     }
 
     /// Escape during a save, then another property: the old save's answer never reaches the new control.
-    @Test func aSaveLeftByEscapeDoesNotTouchTheNextProperty() async {
+    @Test func aSaveLeftByEscapeDoesNotTouchTheNextProperty() async throws {
         let rig = Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextProperty = gate
@@ -370,12 +371,12 @@ struct PropertyEditTests {
         await rig.open()
         rig.model.set(.text("Porto"))
         let first = Task { await rig.model.commit() }
-        await waitUntil { rig.backend.propertiesSet.count == 1 }
+        try await reach { rig.backend.propertiesSet.count == 1 }
         rig.model.cancel()
         await rig.open("author", value: .string("Ana"), version: 9)
         rig.model.set(.text("Ben"))
         let second = Task { await rig.model.commit() }
-        await waitUntil { rig.backend.propertiesSet.count == 2 }
+        try await reach { rig.backend.propertiesSet.count == 2 }
         open.yield()
         open.finish()
         _ = await first.value
@@ -386,7 +387,7 @@ struct PropertyEditTests {
         #expect(rig.model.problem == nil)
     }
 
-    @Test func aStaleSaveDoesNotGiveTheNewDraftItsVersionOrProblem() async {
+    @Test func aStaleSaveDoesNotGiveTheNewDraftItsVersionOrProblem() async throws {
         let rig = Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextProperty = gate
@@ -394,7 +395,7 @@ struct PropertyEditTests {
         await rig.open()
         rig.model.set(.text("Porto"))
         let first = Task { await rig.model.commit() }
-        await waitUntil { rig.backend.propertiesSet.count == 1 }
+        try await reach { rig.backend.propertiesSet.count == 1 }
         rig.model.cancel()
         await rig.open("author", value: .string("Ana"), version: 9)
         rig.model.set(.text("Ben"))
@@ -415,12 +416,6 @@ struct PropertyEditTests {
         #expect(await rig.model.commit() == .kept)
         #expect(rig.backend.propertiesSet.first?.value == .string("high"))
     }
-}
-
-/// Lets the main actor run until `condition` holds, or gives up after many turns.
-@MainActor
-func waitUntil(_ condition: () -> Bool) async {
-    for _ in 0..<1000 where !condition() { await Task.yield() }
 }
 
 @MainActor

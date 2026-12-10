@@ -1,42 +1,10 @@
 import Foundation
 import MarfaInstall
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import Setup
-
-/// Holds calls until the test opens it; a held call that is canceled lets go at once and says so.
-final class HeldCalls: Sendable {
-    private let state = Mutex<(isOpen: Bool, waiting: [UUID: CheckedContinuation<Bool, Never>])>((false, [:]))
-
-    /// Waits until the gate opens, and answers `false` when the task was canceled first.
-    func pass() async -> Bool {
-        let id = UUID()
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                let resumeNow = state.withLock { state -> Bool in
-                    if state.isOpen { return true }
-                    state.waiting[id] = continuation
-                    return false
-                }
-                if resumeNow { continuation.resume(returning: true) }
-            }
-        } onCancel: {
-            state.withLock { $0.waiting.removeValue(forKey: id) }?.resume(returning: false)
-        }
-    }
-
-    var waitingCount: Int { state.withLock { $0.waiting.count } }
-
-    func open() {
-        let waiting = state.withLock { state in
-            state.isOpen = true
-            defer { state.waiting = [:] }
-            return Array(state.waiting.values)
-        }
-        for continuation in waiting { continuation.resume(returning: true) }
-    }
-}
 
 private let canceled = InstallFailure(stage: .removing, kind: .canceled, reason: "canceled")
 
@@ -58,7 +26,7 @@ final class FakeLocalMarfa: MarfaInstalling {
         var stopFailure: InstallFailure?
         var removeFailure: InstallFailure?
         var calls: [String] = []
-        var gate: HeldCalls?
+        var gate: Gate?
     }
 
     let state = Mutex(State())
@@ -75,11 +43,11 @@ final class FakeLocalMarfa: MarfaInstalling {
     var calls: [String] { state.withLock { $0.calls } }
 
     private func call(_ name: String) async throws(InstallFailure) {
-        let gate = state.withLock { state -> HeldCalls? in
+        let gate = state.withLock { state -> Gate? in
             state.calls.append(name)
             return state.gate
         }
-        if let gate, !(await gate.pass()) { throw canceled }
+        if let gate, !(await gate.wait()) { throw canceled }
     }
 
     func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
@@ -139,7 +107,7 @@ final class FakeHost: ConnectorHostInstalling {
         var calls: [String] = []
         var links: [URL] = []
         var arguments: [[String]] = []
-        var gate: HeldCalls?
+        var gate: Gate?
     }
 
     let state = Mutex(State())
@@ -149,11 +117,11 @@ final class FakeHost: ConnectorHostInstalling {
     var calls: [String] { state.withLock { $0.calls } }
 
     private func call(_ name: String) async throws(InstallFailure) {
-        let gate = state.withLock { state -> HeldCalls? in
+        let gate = state.withLock { state -> Gate? in
             state.calls.append(name)
             return state.gate
         }
-        if let gate, !(await gate.pass()) { throw canceled }
+        if let gate, !(await gate.wait()) { throw canceled }
     }
 
     func install(
@@ -220,9 +188,9 @@ final class FakeControl: MarfaControl {
         var started: Result<ServerUpdate, ControlFailure>?
         var startCount = 0
         /// While set, each read of the update status waits on it.
-        var held: HeldCalls?
+        var held: Gate?
         /// While set, each delete waits on it, as a Marfa that does not answer.
-        var deleteGate: HeldCalls?
+        var deleteGate: Gate?
     }
 
     let state = Mutex(State())
@@ -244,8 +212,8 @@ final class FakeControl: MarfaControl {
 
     /// A canceled task's call fails, as a real request does.
     func deleteConnectorHost(id: String) async throws(ControlFailure) {
-        if let gate = state.withLock({ $0.deleteGate }), !(await gate.pass()) {
-            throw ControlFailure(reason: "canceled")
+        if let gate = state.withLock({ $0.deleteGate }) {
+            if !(await gate.wait()) { throw ControlFailure(reason: "canceled") }
         }
         let failure = state.withLock { state -> ControlFailure? in
             state.deleted.append(id)
@@ -257,7 +225,7 @@ final class FakeControl: MarfaControl {
     }
 
     func updateStatus() async throws(ControlFailure) -> ServerUpdate {
-        if let held = state.withLock({ $0.held }), !(await held.pass()) {
+        if let held = state.withLock({ $0.held }), !(await held.wait()) {
             throw ControlFailure(reason: "canceled")
         }
         let read = state.withLock { state -> Result<ServerUpdate, ControlFailure> in
@@ -342,14 +310,8 @@ func thisMac(
 }
 
 /// Settings that count how often each key is written.
-final class CountingRecords: UserDefaults, @unchecked Sendable {
+final class CountingRecords: ScratchDefaults, @unchecked Sendable {
     private let writes = Mutex<[String: Int]>([:])
-
-    convenience init() {
-        let name = "LocalProgramsTests.\(UUID().uuidString)"
-        self.init(suiteName: name)!
-        removePersistentDomain(forName: name)
-    }
 
     func writes(of key: String) -> Int { writes.withLock { $0[key, default: 0] } }
 
@@ -362,14 +324,6 @@ final class CountingRecords: UserDefaults, @unchecked Sendable {
         writes.withLock { $0[key, default: 0] += 1 }
         super.removeObject(forKey: key)
     }
-}
-
-/// Settings of their own for one test, as the app keeps them between runs.
-func records() -> UserDefaults {
-    let name = "LocalProgramsTests.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: name) ?? .standard
-    defaults.removePersistentDomain(forName: name)
-    return defaults
 }
 
 @MainActor

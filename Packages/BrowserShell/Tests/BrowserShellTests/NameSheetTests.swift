@@ -7,8 +7,8 @@ import Testing
 @MainActor
 struct NameSheetTests {
     /// A model with a New Collection sheet open, whose saves fail where `failing` says.
-    private func collectionSheet(failing: Bool = false) -> (Rig, NameSheetModel) {
-        let rig = Rig(world: [.make("a")])
+    private func collectionSheet(failing: Bool = false) throws -> (Rig, NameSheetModel) {
+        let rig = try Rig(world: [.make("a")])
         rig.backend.organiseRefusal = failing ? "No." : nil
         rig.model.sync()
         rig.model.perform(.newCollection)
@@ -51,8 +51,8 @@ struct NameSheetTests {
         #expect(NameSheetKind.newCollection.note(for: "example.com") == nil)
     }
 
-    @Test func cancellingKeepsNothingAndSavesNothing() async {
-        let (rig, sheet) = collectionSheet()
+    @Test func cancellingKeepsNothingAndSavesNothing() async throws {
+        let (rig, sheet) = try collectionSheet()
         sheet.text = "Reading"
         sheet.cancel()
         #expect(sheet.text.isEmpty)
@@ -64,8 +64,8 @@ struct NameSheetTests {
         #expect(rig.backend.collectionsMade.isEmpty)
     }
 
-    @Test func aFailedSaveKeepsTheTextAndSaysWhy() async {
-        let (rig, sheet) = collectionSheet(failing: true)
+    @Test func aFailedSaveKeepsTheTextAndSaysWhy() async throws {
+        let (rig, sheet) = try collectionSheet(failing: true)
         sheet.text = "Reading"
         await sheet.submit()
         #expect(sheet.text == "Reading")
@@ -79,8 +79,8 @@ struct NameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func theSheetIsOnTheListOfUnsavedTextWhileItIsOpen() async {
-        let (rig, sheet) = collectionSheet()
+    @Test func theSheetIsOnTheListOfUnsavedTextWhileItIsOpen() async throws {
+        let (rig, sheet) = try collectionSheet()
         #expect(rig.model.services.unsavedText.count == 1)
         sheet.appear()
         #expect(rig.model.services.unsavedText.count == 1)
@@ -88,8 +88,8 @@ struct NameSheetTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aQuitSavesWhatTheSheetHoldsOrStopsWhenItCannot() async {
-        let (rig, sheet) = collectionSheet()
+    @Test func aQuitSavesWhatTheSheetHoldsOrStopsWhenItCannot() async throws {
+        let (rig, sheet) = try collectionSheet()
         #expect(await rig.model.services.unsavedText.flushAll(reportShown: true).canProceed)
         #expect(rig.backend.collectionsMade.isEmpty)
 
@@ -98,7 +98,7 @@ struct NameSheetTests {
         #expect(rig.backend.collectionsMade == ["Reading"])
         #expect(rig.model.sheets.nameSheet == nil)
 
-        let (failing, other) = collectionSheet(failing: true)
+        let (failing, other) = try collectionSheet(failing: true)
         other.text = "Reading"
         let report = await failing.model.services.unsavedText.flushAll(reportShown: true)
         #expect(!report.canProceed)

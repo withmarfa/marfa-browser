@@ -1,5 +1,6 @@
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserCore
@@ -108,7 +109,7 @@ struct NewItemDraftTests {
 @MainActor
 struct RecentTypesTests {
     private func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "recent-types-\(UUID().uuidString)"))
+        try ScratchDefaults.make("recent-types")
     }
 
     @Test func theNewestTypeComesFirstOnceAndTheListIsKeptShort() throws {

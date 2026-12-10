@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Marfa
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -38,9 +39,9 @@ extension RealWindowTests {
     @MainActor @Suite(.serialized) struct ListPlaceWindowTests {
         private let rowCount = 2_001
 
-        private func makeRig(opening: ItemOpening, count: EditorCount = EditorCount()) -> Rig {
+        private func makeRig(opening: ItemOpening, count: EditorCount = EditorCount()) throws -> Rig {
             let rows = (0..<rowCount).map { ItemRow.make("r\($0)", title: "Row \($0)") }
-            let rig = Rig(world: rows, place: .allItems, panes: count.panes)
+            let rig = try Rig(world: rows, place: .allItems, panes: count.panes)
             rig.preferences.itemOpening = opening
             return rig
         }
@@ -66,7 +67,7 @@ extension RealWindowTests {
         private func isInView(_ index: Int, _ rig: Rig) -> Bool { rig.model.page.viewport.visible.contains(index) }
 
         @Test func goingBackFromAFullPaneItemReturnsTheListToWhereItWas() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)
             defer { window.close() }
             let before = try #require(window.scrollOffset)
@@ -84,7 +85,7 @@ extension RealWindowTests {
         }
 
         @Test func openingAnItemBesideTheListLeavesTheListWhereItWas() async throws {
-            let rig = makeRig(opening: .besideList)
+            let rig = try makeRig(opening: .besideList)
             let window = try await openAtTheEnd(rig)
             defer { window.close() }
             let before = try #require(window.scrollOffset)
@@ -112,7 +113,7 @@ extension RealWindowTests {
         func openingTheFirstRowBesideTheListKeepsItInViewUnderTheHeader(width: CGFloat, textSize: CGFloat)
             async throws
         {
-            let rig = makeRig(opening: .besideList)
+            let rig = try makeRig(opening: .besideList)
             let window = ListWindow(rig, size: NSSize(width: width, height: 900), textSize: textSize)
             defer { window.close() }
             try await window.settle()
@@ -132,7 +133,7 @@ extension RealWindowTests {
 
         @Test(arguments: [ListDisplay.list, .gallery])
         func aRowOpenedBesideTheListStaysWhereItWasOnScreen(display: ListDisplay) async throws {
-            let rig = makeRig(opening: .besideList)
+            let rig = try makeRig(opening: .besideList)
             rig.model.page.display = display
             let window = ListWindow(rig)
             defer { window.close() }
@@ -158,7 +159,7 @@ extension RealWindowTests {
         }
 
         @Test func escapeAtTheEndOfTheListClearsTheSelectionAndLeavesTheListStill() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)
             defer { window.close() }
             try await window.settle()
@@ -177,7 +178,7 @@ extension RealWindowTests {
         }
 
         @Test func eachPlaceKeepsItsOwnPlaceInTheList() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)
             defer { window.close() }
 
@@ -205,7 +206,7 @@ extension RealWindowTests {
         }
 
         @Test func roundTripsBetweenPlacesLeaveEachAtTheSameFirstRow() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let libraryRows = (0..<1_300).map { ItemRow.make("l\($0)", title: "Library \($0)") }
             rig.source.answer = { $0.filters.tier == .library ? libraryRows : nil }
             rig.source.rereadsOnChange = true
@@ -244,7 +245,7 @@ extension RealWindowTests {
 
         @Test(arguments: [ListDisplay.gallery, .list])
         func showingTheListAsAnotherKeepsItsPlace(display: ListDisplay) async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             rig.model.page.display = display == .list ? .gallery : .list
             let window = ListWindow(rig)
             defer { window.close() }
@@ -269,7 +270,7 @@ extension RealWindowTests {
         /// The filter button is out of sight while the list is far down, so an accessibility press on it also makes the
         /// scroll view jump to it, which the test does as the press does: in the same update that shows the filter row.
         @Test func theFilterRowShowingWhileScrolledFarDownKeepsTheListWhereItIsWithRowsDrawn() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -299,7 +300,7 @@ extension RealWindowTests {
         }
 
         @Test func changingOpenItemsToBesideTheListKeepsTheListsPlace() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -321,7 +322,7 @@ extension RealWindowTests {
         }
 
         @Test func theSelectionBarLeavesTheListRoomToScrollClearOfIt() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -343,7 +344,7 @@ extension RealWindowTests {
         func aSelectedRowUnderTheSelectionBarIsScrolledClearOfItWhenTheListComesBack(
             display: ListDisplay
         ) async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             rig.model.page.display = display
             let window = ListWindow(rig)
             defer { window.close() }
@@ -383,7 +384,7 @@ extension RealWindowTests {
         func showingTheListAsAnotherBringsTheSelectedRowIntoViewClearOfTheSelectionBar(
             display: ListDisplay
         ) async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             rig.model.page.display = display == .list ? .gallery : .list
             let window = ListWindow(rig)
             defer { window.close() }
@@ -406,7 +407,7 @@ extension RealWindowTests {
         }
 
         @Test func theOpenItemLeavesTheSelectionOnceTheMarfaNoLongerHoldsIt() async throws {
-            let rig = makeRig(opening: .besideList)
+            let rig = try makeRig(opening: .besideList)
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -425,7 +426,7 @@ extension RealWindowTests {
 
         @Test func changingWhereItemsOpenKeepsTheOpenItemsPage() async throws {
             let count = EditorCount()
-            let rig = makeRig(opening: .fullPane, count: count)
+            let rig = try makeRig(opening: .fullPane, count: count)
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -447,7 +448,7 @@ extension RealWindowTests {
         @Test func homeIsNotMadeWhileAnItemFillsThePage() async throws {
             let home = EditorCount()
             let rows = (0..<20).map { ItemRow.make("r\($0)", title: "Row \($0)") }
-            let rig = Rig(world: rows, place: .home)
+            let rig = try Rig(world: rows, place: .home)
             rig.preferences.itemOpening = .fullPane
             let window = ListWindow(rig, homeAttention: home.homeAttention)
             defer { window.close() }
@@ -469,7 +470,7 @@ extension RealWindowTests {
             let collections = (0..<5).map {
                 ItemRow.make("c\($0)", title: "Collection \($0)", type: BarPlace.collectionType)
             }
-            let rig = Rig(world: collections, place: .type(BarPlace.collectionType))
+            let rig = try Rig(world: collections, place: .type(BarPlace.collectionType))
             rig.preferences.itemOpening = .fullPane
             rig.marfa.recent.record("c1")
             let window = ListWindow(rig)
@@ -496,7 +497,7 @@ extension RealWindowTests {
 
         @Test(.timeLimit(.minutes(3)))
         func theOpenedRowStaysThePlaceAndIsInViewWhenTheListComesBack() async throws {
-            let rig = Rig(place: .allItems)
+            let rig = try Rig(place: .allItems)
             rig.source.longList = 50_000
             rig.preferences.itemOpening = .fullPane
             let window = ListWindow(rig)
@@ -521,7 +522,7 @@ extension RealWindowTests {
         }
 
         @Test func aHiddenListCannotTakeTheKeyboardAndCostsNoRowRead() async throws {
-            let rig = makeRig(opening: .fullPane)
+            let rig = try makeRig(opening: .fullPane)
             let window = try await openAtTheEnd(rig)
             defer { window.close() }
             let listing = try #require(rig.model.page.listing as? FakeListing)

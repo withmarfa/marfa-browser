@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -20,8 +21,8 @@ struct OverlayHostTests {
         let palette: PaletteHost
         let quickAdd: QuickAddHost
 
-        init(movesToBin: Bool = false, addText: Bool = false) {
-            let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: .home)
+        init(movesToBin: Bool = false, addText: Bool = false) throws {
+            let rig = try Rig(world: [.make("a", title: "Lisbon in May")], place: .home)
             rig.backend.typeList = [TypeEntry(id: "core.note", label: "Note", plural: "Notes")]
             rig.marfa.start()
             self.rig = rig
@@ -38,30 +39,30 @@ struct OverlayHostTests {
         }
     }
 
-    @Test func theActionsOfAHostWithNoWindowToAskInOfferNoMoveToBin() {
+    @Test func theActionsOfAHostWithNoWindowToAskInOfferNoMoveToBin() throws {
         let item = ItemRow.make("a", title: "Lisbon in May")
-        #expect(!Hosts().palette.actions(for: item).joined().contains(.moveToBin))
-        #expect(Hosts(movesToBin: true).palette.actions(for: item).joined().contains(.moveToBin))
+        #expect(try !Hosts().palette.actions(for: item).joined().contains(.moveToBin))
+        #expect(try Hosts(movesToBin: true).palette.actions(for: item).joined().contains(.moveToBin))
     }
 
-    @Test func aHostThatListsTheCommandsItselfSwitchesToThem() {
-        let hosts = Hosts()
+    @Test func aHostThatListsTheCommandsItselfSwitchesToThem() throws {
+        let hosts = try Hosts()
         hosts.palette.show(.items)
         hosts.palette.switchMode()
         #expect(hosts.palette.palette.mode == .commands)
     }
 
-    @Test func quickAddOffersAddTextOnlyWhereTheHostCanOpenAPage() {
-        let without = Hosts()
+    @Test func quickAddOffersAddTextOnlyWhereTheHostCanOpenAPage() throws {
+        let without = try Hosts()
         without.quickAdd.show()
         #expect(without.quickAdd.quickAdd?.offersAddText == false)
-        let with = Hosts(addText: true)
+        let with = try Hosts(addText: true)
         with.quickAdd.show()
         #expect(with.quickAdd.quickAdd?.offersAddText == true)
     }
 
-    @Test func quickAddHoldingWordsKeepsThePaletteFromOpeningAndAnEmptyOneGivesWay() {
-        let hosts = Hosts()
+    @Test func quickAddHoldingWordsKeepsThePaletteFromOpeningAndAnEmptyOneGivesWay() throws {
+        let hosts = try Hosts()
         hosts.quickAdd.show()
         let held = hosts.quickAdd.quickAdd
         held?.appear()
@@ -76,16 +77,16 @@ struct OverlayHostTests {
         #expect(hosts.quickAdd.quickAdd == nil)
     }
 
-    @Test func quickAddReplacesTheOpenPalette() {
-        let hosts = Hosts()
+    @Test func quickAddReplacesTheOpenPalette() throws {
+        let hosts = try Hosts()
         hosts.palette.show(.items)
         hosts.quickAdd.show()
         #expect(!hosts.palette.palette.isShown)
         #expect(hosts.quickAdd.quickAdd != nil)
     }
 
-    @Test func eachOpeningNotesWhatHoldsTheKeyboardSoItCanBeGivenBack() {
-        let hosts = Hosts()
+    @Test func eachOpeningNotesWhatHoldsTheKeyboardSoItCanBeGivenBack() throws {
+        let hosts = try Hosts()
         hosts.palette.show(.items)
         #expect(hosts.told.keyboardNotes == 1)
         hosts.quickAdd.show()
@@ -93,7 +94,7 @@ struct OverlayHostTests {
     }
 
     @Test func anItemOpenedFromTheItemsModeIsTheWindowsToOpen() async throws {
-        let hosts = Hosts()
+        let hosts = try Hosts()
         hosts.rig.backend.searchHits["Lis"] = [FoundItem(row: .make("a", title: "Lisbon in May"), excerpt: nil)]
         hosts.palette.show(.items)
         hosts.palette.palette.type("Lis")

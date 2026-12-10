@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -14,12 +15,6 @@ struct PlaybackTests {
         return (url, folder)
     }
 
-    /// Lets the main actor run until `condition` holds, for up to ten seconds.
-    private func until(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-    }
-
     @Test func playingFollowsThePlayersOwnState() async throws {
         let (url, folder) = try sound()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -27,19 +22,19 @@ struct PlaybackTests {
         #expect(!playback.isPlaying)
 
         playback.toggle()
-        try await until { playback.isPlaying }
+        try await reach { playback.isPlaying }
         #expect(playback.isPlaying)
 
         playback.player.pause()
-        try await until { !playback.isPlaying }
+        try await reach { !playback.isPlaying }
         #expect(!playback.isPlaying)
 
         playback.player.play()
-        try await until { playback.isPlaying }
+        try await reach { playback.isPlaying }
         #expect(playback.isPlaying)
 
         playback.toggle()
-        try await until { !playback.isPlaying }
+        try await reach { !playback.isPlaying }
         #expect(!playback.isPlaying)
     }
 
@@ -47,14 +42,14 @@ struct PlaybackTests {
         let (url, folder) = try sound(seconds: 1)
         defer { try? FileManager.default.removeItem(at: folder) }
         let playback = Playback(url: url)
-        try await until { playback.duration > 0 }
+        try await reach { playback.duration > 0 }
         playback.seek(to: playback.duration - 0.2)
         try await Task.sleep(for: .milliseconds(200))
         playback.toggle()
-        try await until { playback.isPlaying }
-        try await until { !playback.isPlaying }
+        try await reach { playback.isPlaying }
+        try await reach { !playback.isPlaying }
         #expect(!playback.isPlaying)
-        try await until { playback.player.currentTime().seconds < 0.1 }
+        try await reach { playback.player.currentTime().seconds < 0.1 }
         #expect(playback.player.currentTime().seconds < 0.1)
     }
 
@@ -64,7 +59,7 @@ struct PlaybackTests {
         let playback = Playback(url: url)
         playback.setSpeed(1.5)
         playback.toggle()
-        try await until { playback.isPlaying }
+        try await reach { playback.isPlaying }
         #expect(playback.player.rate == 1.5)
         playback.setSpeed(2)
         #expect(playback.player.rate == 2)

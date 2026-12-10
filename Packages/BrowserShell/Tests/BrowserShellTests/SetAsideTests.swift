@@ -23,7 +23,7 @@ struct SetAsideTests {
     }
 
     @Test func aValueSetAsideInAClosedWindowIsListedInTheMainWindow() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
 
@@ -43,7 +43,7 @@ struct SetAsideTests {
     }
 
     @Test func tryAgainFromTheMainWindowKeepsIt() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         rig.backend.propertyAnswer = .saved
@@ -55,7 +55,7 @@ struct SetAsideTests {
     }
 
     @Test func discardFromTheMainWindowLetsItGo() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         let id = try #require(StatusRows.setAside(rig.marfa.setAside, names: rig.marfa.catalog.typeNames).first?.id)
@@ -66,8 +66,8 @@ struct SetAsideTests {
     }
 
     /// Until it is kept or discarded, a quit or sign-out still tries it, and stops while it cannot be kept.
-    @Test func aValueSetAsideHoldsAQuitBack() async {
-        let rig = Rig(world: [.make("a")])
+    @Test func aValueSetAsideHoldsAQuitBack() async throws {
+        let rig = try Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await setAsideInAWindowThatCloses(rig)
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
@@ -77,8 +77,8 @@ struct SetAsideTests {
     }
 
     /// The main window's own panel sets aside into the same list.
-    @Test func theMainWindowsPanelSharesTheList() async {
-        let rig = Rig(world: [.make("a")])
+    @Test func theMainWindowsPanelSharesTheList() async throws {
+        let rig = try Rig(world: [.make("a")])
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await rig.model.propertyEdits.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",

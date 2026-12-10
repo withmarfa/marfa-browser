@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -21,14 +22,6 @@ extension RealWindowTests {
             return window
         }
 
-        private func settle(_ window: NSWindow, until reached: () -> Bool) async throws {
-            try await reach {
-                window.layoutIfNeeded()
-                window.displayIfNeeded()
-                return reached()
-            }
-        }
-
         private func placeholderWithKeyboard(in window: NSWindow) -> String? {
             let responder = window.firstResponder
             let field = (responder as? NSTextField) ?? ((responder as? NSTextView)?.delegate as? NSTextField)
@@ -36,7 +29,7 @@ extension RealWindowTests {
         }
 
         @Test func thePalettesFieldHasTheKeyboard() async throws {
-            let rig = Rig(place: .home)
+            let rig = try Rig(place: .home)
             let panel = AnywherePanel(
                 marfa: rig.marfa, host: SilentHost(), bringForward: {})
             panel.showSearch()
@@ -48,7 +41,7 @@ extension RealWindowTests {
         }
 
         @Test func quickAddsTitleHasTheKeyboard() async throws {
-            let rig = Rig(place: .home)
+            let rig = try Rig(place: .home)
             rig.backend.typeList = [TypeEntry(id: "core.note", label: "Note", plural: "Notes")]
             rig.marfa.start()
             let panel = AnywherePanel(

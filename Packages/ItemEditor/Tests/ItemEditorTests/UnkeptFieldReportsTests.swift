@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import ItemEditor
@@ -120,10 +121,6 @@ struct UnkeptFieldReportsTests {
         return (field, open)
     }
 
-    private static func settle(_ unsaved: UnsavedText, _ field: UnsavedText.Registration) async throws {
-        for _ in 0..<200 where unsaved.holds(field) { try await Task.sleep(for: .milliseconds(10)) }
-    }
-
     @Test func aLateSaveChangesTheReportShowingToSayTheTextWasSaved() async throws {
         let unsaved = UnsavedText(timeout: .milliseconds(30))
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { _ in Issue.record("A window was open.") })
@@ -134,7 +131,7 @@ struct UnkeptFieldReportsTests {
         #expect(report.title == "Some Text in “Lisbon” Isn’t Saved")
 
         open.yield()
-        try await Self.settle(unsaved, field)
+        try await reach { !unsaved.holds(field) }
 
         #expect(!unsaved.holds(field))
         #expect(reports.shown?.id == report.id, "The alert on screen stays, so it does not vanish under the pointer.")
@@ -157,7 +154,7 @@ struct UnkeptFieldReportsTests {
         #expect(reports.waiting.count == 2)
 
         open.yield()
-        try await Self.settle(unsaved, field)
+        try await reach { !unsaved.holds(field) }
 
         #expect(reports.waiting.map(\.id) == [first.id], "The report of the saved text is gone, unseen.")
         #expect(!reports.isSaved(first.id))
@@ -175,7 +172,7 @@ struct UnkeptFieldReportsTests {
         reports.hideForQuit(report.id, in: window)
 
         open.yield()
-        try await Self.settle(unsaved, field)
+        try await reach { !unsaved.holds(field) }
         unsaved.quitStopped()
 
         #expect(reports.waiting.isEmpty)

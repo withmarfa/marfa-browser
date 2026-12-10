@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -13,8 +14,8 @@ extension RealWindowTests {
     /// Keys are sent to the window as AppKit sends them, each after one display pass, which is what AppKit runs before it
     /// takes the next event. So a key that a test sends straight after a change is a key pressed straight after it.
     @MainActor @Suite(.serialized) struct QuickAddWindowTests {
-        private func makeRig(place: Place = .home) async -> Rig {
-            let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: place)
+        private func makeRig(place: Place = .home) async throws -> Rig {
+            let rig = try Rig(world: [.make("a", title: "Lisbon in May")], place: place)
             rig.backend.typeList = [
                 TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
                 TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
@@ -47,25 +48,6 @@ extension RealWindowTests {
             try await reach { quick.form != nil }
             try await settle(window) { placeholder(of: fieldWithKeyboard(in: window)) == titlePlaceholder }
             return (window, quick)
-        }
-
-        /// Lets the window run for a moment, then waits until `reached` holds.
-        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
-            for _ in 0..<5 {
-                pass(window)
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            pass(window)
-            try await reach {
-                if reached() { return true }
-                pass(window)
-                return false
-            }
-        }
-
-        private func pass(_ window: NSWindow) {
-            window.layoutIfNeeded()
-            window.displayIfNeeded()
         }
 
         /// The text field that has the keyboard, or `nil` when no text field has it.
@@ -118,7 +100,7 @@ extension RealWindowTests {
         /// Quick Add's top is 12% down the window from the window's own top, in either bar, as the palette's is.
         @Test(arguments: [WindowBar.standard, .native])
         func quickAddSitsTwelvePercentDownFromTheWindowsTop(bar: WindowBar) async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig, bar: bar)
             defer { window.close() }
             try await settle(window)
@@ -138,7 +120,7 @@ extension RealWindowTests {
 
         @Test(arguments: [Place.home, .allItems])
         func typingStraightAfterOpeningReachesTheTitle(place: Place) async throws {
-            let rig = await makeRig(place: place)
+            let rig = try await makeRig(place: place)
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -154,7 +136,7 @@ extension RealWindowTests {
 
         /// The title shows one caret, where typing goes: after the words typed.
         @Test func theCaretFollowsWhatIsTyped() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -171,7 +153,7 @@ extension RealWindowTests {
 
         /// On a British layout ⌥3 types #.
         @Test func optionThreeTypingAHashStartsATag() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -191,7 +173,7 @@ extension RealWindowTests {
 
         /// On a German layout ⌥L types @.
         @Test func optionLTypingAnAtStartsTheParent() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -204,7 +186,7 @@ extension RealWindowTests {
 
         /// ⌥- types an en dash, which the title holds byte for byte.
         @Test func anEnDashTypedWithOptionStaysAnEnDash() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -218,7 +200,7 @@ extension RealWindowTests {
 
         /// The title wraps, but a Return Quick Add does not answer, such as ⌥↩, never puts a line break in it.
         @Test func optionReturnPutsNoLineBreakInTheTitle() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -236,7 +218,7 @@ extension RealWindowTests {
         /// A window that is never shown gets no composing from the Mac, even in a plain text field, so the test sends the
         /// dead key as the keyboard does and then plays the input method: the accent as marked text, then é in its place.
         @Test func aDeadKeyComposesInTheTitle() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -254,7 +236,7 @@ extension RealWindowTests {
 
         /// A character composed after the chips goes into the title whole, as typing there does.
         @Test func aComposedCharacterAfterTheChipsReachesTheTitleWhole() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -273,7 +255,7 @@ extension RealWindowTests {
 
         /// A chosen chip shows no caret, and the keys act on it: Delete removes it, and a letter goes to the title.
         @Test func aChosenChipShowsNoCaretAndTakesTheKeys() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 
@@ -302,7 +284,7 @@ extension RealWindowTests {
 
         /// The window's text fields share one editor, so closing Quick Add on a chosen chip gives the caret back.
         @Test func closingOnAChosenChipGivesTheCaretBack() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let (window, quick) = try await openQuickAdd(rig)
             defer { window.close() }
 

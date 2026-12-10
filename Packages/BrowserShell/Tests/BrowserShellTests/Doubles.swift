@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Observation
+import TestSupport
 
 import enum Marfa.Completeness
 import enum Marfa.CopyConnection
@@ -607,8 +608,8 @@ struct Rig {
         panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
         catalogGather: Duration = .milliseconds(20)
-    ) {
-        let defaults = defaults ?? UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
+    ) throws {
+        let defaults = try defaults ?? ScratchDefaults.make("shell-tests")
         self.defaults = defaults
         source = FakeSource()
         source.world = world

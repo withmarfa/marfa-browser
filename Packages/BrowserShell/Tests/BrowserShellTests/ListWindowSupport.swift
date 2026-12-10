@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -39,22 +40,12 @@ struct ListWindow {
 
     /// What AppKit does between two events: the update, layout and drawing of what changed.
     func pass() {
-        window.layoutIfNeeded()
-        window.displayIfNeeded()
+        TestSupport.pass(window)
     }
 
     /// Lets the window's tasks and AppKit's layout run, then waits until `reached` holds.
-    func settle(until reached: () -> Bool = { true }) async throws {
-        for _ in 0..<5 {
-            pass()
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        pass()
-        try await reach {
-            if reached() { return true }
-            pass()
-            return false
-        }
+    func settle(until reached: () -> Bool = { true }, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await TestSupport.settle(window, until: reached, sourceLocation: sourceLocation)
     }
 
     /// Draws the window until `reached` holds, with no limit of its own.

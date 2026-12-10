@@ -138,10 +138,15 @@ done
 
 # Every package may use BrowserCore, except BrowserCore and BrowserDesign, which depend on no package. A package that
 # draws may use BrowserDesign. AppSettings may also use ItemLinks. LiveScreens, which holds tests only and draws the
-# real screens from live data, may use the two feature packages it draws and the connection that feeds them.
+# real screens from live data, may use the two feature packages it draws and the connection that feeds them. Every
+# package may list TestSupport, the shared waits, gates and scratch settings, which depends on nothing; the check
+# below allows it in a test target only.
 allowed_dependency() {
   local package="$1" dependency="$2"
   case "${dependency}" in
+    TestSupport)
+      [[ "${package}" != TestSupport ]]
+      ;;
     BrowserCore)
       case "${package}" in BrowserCore | BrowserDesign) return 1 ;; *) return 0 ;; esac
       ;;
@@ -174,6 +179,52 @@ for manifest in Packages/*/Package.swift; do
     [[ -n "${hit}" ]] || continue
     report "${manifest}:${hit%%:*}: write this .package call on one line, starting with url: or path:, so the dependency check can read it"
   done < <(grep -nE '\.package\(' "${manifest}" | grep -vE '\.package\([[:space:]]*(url|path):' || true)
+done
+
+# --- Only a test target may use TestSupport ---------------------------------------------------------------------
+
+# Prints `line<TAB>target` for each `.target(`, `.executableTarget(` or `.macro(` call that names TestSupport.
+product_targets_using_test_support() {
+  awk '
+    function strip(text) {
+      gsub(/"[^"]*"/, "\"\"", text)
+      sub(/\/\/.*/, "", text)
+      return text
+    }
+    function count(text, char,    n, i) {
+      n = 0
+      for (i = 1; i <= length(text); i++) if (substr(text, i, 1) == char) n++
+      return n
+    }
+    {
+      line = $0
+      if (!open && line ~ /^[[:space:]]*\.(target|executableTarget|macro)\(/) {
+        open = 1; depth = 0; target = "?"; start = NR
+      }
+      if (open) {
+        if (target == "?" && match(line, /name:[[:space:]]*"[^"]*"/)) {
+          target = substr(line, RSTART, RLENGTH)
+          sub(/^name:[[:space:]]*"/, "", target)
+          sub(/"$/, "", target)
+        }
+        code = line
+        sub(/\/\/.*/, "", code)
+        if (code ~ /TestSupport/) found[start] = target
+        text = strip(line)
+        depth += count(text, "(") - count(text, ")")
+        if (depth <= 0) open = 0
+      }
+    }
+    END { for (start in found) print start "\t" found[start] }
+  ' "$1"
+}
+
+for manifest in Packages/*/Package.swift; do
+  [[ -f "${manifest}" ]] || continue
+  [[ "$(basename "$(dirname "${manifest}")")" == TestSupport ]] && continue
+  while IFS="$(printf '\t')" read -r line target; do
+    report "${manifest}:${line}: target \"${target}\" depends on TestSupport, which only a test target may use; it holds the waits and fakes the tests share"
+  done < <(product_targets_using_test_support "${manifest}")
 done
 
 # --- The guidance files: their size, and a CLAUDE.md beside each AGENTS.md ---------------------------------------

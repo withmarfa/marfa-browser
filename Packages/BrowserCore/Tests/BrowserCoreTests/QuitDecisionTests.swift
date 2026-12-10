@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserCore
@@ -225,7 +226,7 @@ struct QuitDecisionTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func aSecondQuitWhileOneIsDecidingIsRefusedAndHearsTheFirstQuitsAnswer() async {
+    func aSecondQuitWhileOneIsDecidingIsRefusedAndHearsTheFirstQuitsAnswer() async throws {
         let hold = Hold()
         var quit = Quit()
         quit.workUnderWay = true
@@ -235,7 +236,7 @@ struct QuitDecisionTests {
 
         #expect(decision.start { answers.append("first \($0)") })
         let first = Task { await decision.decide() }
-        while hold.waiters == 0 { await Task.yield() }
+        try await reach { hold.waiters > 0 }
         #expect(decision.isDeciding)
 
         #expect(decision.start { answers.append("second \($0)") } == false)

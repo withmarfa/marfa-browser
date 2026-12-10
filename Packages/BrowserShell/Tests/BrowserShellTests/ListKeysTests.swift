@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -155,8 +156,8 @@ struct GalleryRowsTests {
 
 @MainActor
 struct ListKeyModelTests {
-    private func rig(_ titles: [String]) -> Rig {
-        let rig = Rig(world: titles.enumerated().map { .make("r\($0.offset)", title: $0.element) })
+    private func rig(_ titles: [String]) throws -> Rig {
+        let rig = try Rig(world: titles.enumerated().map { .make("r\($0.offset)", title: $0.element) })
         rig.model.sync()
         return rig
     }
@@ -173,8 +174,8 @@ struct ListKeyModelTests {
         #expect(ListViewport().pageItems(columns: 1) == 1)
     }
 
-    @Test func pageDownAndPageUpMoveByTheRowsOnScreen() {
-        let rig = rig((0..<100).map { "Item \($0)" })
+    @Test func pageDownAndPageUpMoveByTheRowsOnScreen() throws {
+        let rig = try rig((0..<100).map { "Item \($0)" })
         show(20, in: rig)
         rig.model.page.click(0, command: false, shift: false)
         #expect(rig.model.page.moveSelection(.page(1), extending: false) == 19)
@@ -183,8 +184,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.moveSelection(.first, extending: false) == 0)
     }
 
-    @Test func shiftWithAnEdgeKeyExtendsTheSelectionFromTheRowClicked() {
-        let rig = rig((0..<50).map { "Item \($0)" })
+    @Test func shiftWithAnEdgeKeyExtendsTheSelectionFromTheRowClicked() throws {
+        let rig = try rig((0..<50).map { "Item \($0)" })
         rig.model.page.click(10, command: false, shift: false)
         rig.model.page.moveSelection(.last, extending: true)
         #expect(rig.model.page.selection.count == 40)
@@ -192,8 +193,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.selection.count == 11)
     }
 
-    @Test func theGalleryMovesByATileAcrossAndByALineDown() {
-        let rig = rig((0..<40).map { "Item \($0)" })
+    @Test func theGalleryMovesByATileAcrossAndByALineDown() throws {
+        let rig = try rig((0..<40).map { "Item \($0)" })
         let grid = ListGrid.gallery
         rig.model.page.click(7, command: false, shift: false)
         #expect(rig.model.page.moveSelection(.by(1), extending: false, grid: grid) == 8)
@@ -202,8 +203,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.moveSelection(.by(-grid.columns), extending: false, grid: grid) == 7)
     }
 
-    @Test func typingSelectsTheFirstRowThatStartsWithTheLettersAmongTheRowsRead() {
-        let rig = rig(["Apple", "Banana", "Blueberry", "Cherry", "Bread"])
+    @Test func typingSelectsTheFirstRowThatStartsWithTheLettersAmongTheRowsRead() throws {
+        let rig = try rig(["Apple", "Banana", "Blueberry", "Cherry", "Bread"])
         show(5, in: rig)
         #expect(rig.model.page.typeToSelect("b") == 1)
         #expect(rig.model.page.selection.ids == ["r1"])
@@ -212,8 +213,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.selection.ids == ["r2"], "No match leaves the selection.")
     }
 
-    @Test func theLettersAreForgottenAfterAboutASecond() {
-        let rig = rig(["Apple", "Banana", "Blueberry", "Cherry"])
+    @Test func theLettersAreForgottenAfterAboutASecond() throws {
+        let rig = try rig(["Apple", "Banana", "Blueberry", "Cherry"])
         show(4, in: rig)
         var clock = Date(timeIntervalSince1970: 1_000)
         rig.model.page.now = { clock }
@@ -227,8 +228,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.typeToSelect("c") == 3, "A new word starts afresh: c, not blc.")
     }
 
-    @Test func aPressOnOneOfSeveralSelectedRowsKeepsThemUntilTheMouseComesUpWithoutADrag() {
-        let rig = rig((0..<10).map { "Row \($0)" })
+    @Test func aPressOnOneOfSeveralSelectedRowsKeepsThemUntilTheMouseComesUpWithoutADrag() throws {
+        let rig = try rig((0..<10).map { "Row \($0)" })
         show(10, in: rig)
         rig.model.page.click(1, command: false, shift: false)
         rig.model.page.click(6, command: false, shift: true)
@@ -240,8 +241,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.selection.ids == ["r3"], "No drag: the row alone is selected, as in Finder.")
     }
 
-    @Test func aDragOfSeveralSelectedRowsLeavesThemSelected() {
-        let rig = rig((0..<10).map { "Row \($0)" })
+    @Test func aDragOfSeveralSelectedRowsLeavesThemSelected() throws {
+        let rig = try rig((0..<10).map { "Row \($0)" })
         show(10, in: rig)
         rig.model.page.click(1, command: false, shift: false)
         rig.model.page.click(6, command: false, shift: true)
@@ -252,8 +253,8 @@ struct ListKeyModelTests {
         #expect(rig.model.page.selection.ids == ["r8"], "A release belongs to its own press.")
     }
 
-    @Test func aPressWithAModifierOrOnAnUnselectedRowActsAtOnce() {
-        let rig = rig((0..<10).map { "Row \($0)" })
+    @Test func aPressWithAModifierOrOnAnUnselectedRowActsAtOnce() throws {
+        let rig = try rig((0..<10).map { "Row \($0)" })
         show(10, in: rig)
         rig.model.page.click(1, command: false, shift: false)
         rig.model.page.click(4, command: false, shift: true)
@@ -267,14 +268,14 @@ struct ListKeyModelTests {
         #expect(rig.model.page.selection.ids == ["r3"], "An action that opens a row selects it alone at once.")
     }
 
-    @Test func typingMatchesIgnoringCaseAndAccents() {
-        let rig = rig(["Éclair", "Zebra"])
+    @Test func typingMatchesIgnoringCaseAndAccents() throws {
+        let rig = try rig(["Éclair", "Zebra"])
         show(2, in: rig)
         #expect(rig.model.page.typeToSelect("e") == 0)
     }
 
     @Test func typingReadsOnlyTheRowsTheListAskedFor() throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
@@ -293,7 +294,7 @@ extension RealWindowTests {
 
         private func open(_ display: ListDisplay) async throws -> (Rig, ListWindow) {
             let rows = (0..<rowCount).map { ItemRow.make("r\($0)", title: "Row \($0)") }
-            let rig = Rig(world: rows, place: .allItems)
+            let rig = try Rig(world: rows, place: .allItems)
             rig.model.page.display = display
             let window = ListWindow(rig)
             try await window.settle()
@@ -405,8 +406,8 @@ extension RealWindowTests {
 
 @MainActor
 struct ListEscapeTests {
-    @Test func afterEscapeTheFirstArrowMovesOnFromTheRowThatWasSelected() {
-        let rig = Rig(world: (0..<10).map { ItemRow.make("r\($0)") })
+    @Test func afterEscapeTheFirstArrowMovesOnFromTheRowThatWasSelected() throws {
+        let rig = try Rig(world: (0..<10).map { ItemRow.make("r\($0)") })
         rig.model.sync()
         rig.model.page.select(only: 5)
 

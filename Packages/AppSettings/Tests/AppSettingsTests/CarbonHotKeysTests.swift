@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AppSettings
@@ -49,11 +50,10 @@ private final class FakeHotKeySystem: HotKeySystem {
 struct CarbonHotKeysLayoutTests {
     private let hotKey = CommandShortcut("m", [.command, .option])
 
-    @Test func aLoneShortcutLostOnOneLayoutComesBackOnTheNext() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func aLoneShortcutLostOnOneLayoutComesBackOnTheNext() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let system = FakeHotKeySystem()
-        let anywhere = AnywhereShortcuts(registrar: CarbonHotKeys(system: system), defaults: scratch.defaults)
+        let anywhere = AnywhereShortcuts(registrar: CarbonHotKeys(system: system), defaults: scratch)
         anywhere.activate()
         #expect(anywhere.set(hotKey, for: .quickAdd) == nil)
         #expect(system.held.count == 1)
@@ -69,13 +69,12 @@ struct CarbonHotKeysLayoutTests {
         #expect(system.held.count == 1)
     }
 
-    @Test func aShortcutRefusedAtLaunchComesBackOnALayoutChange() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        AnywhereShortcuts(registrar: FakeRegistrar(), defaults: scratch.defaults).set(hotKey, for: .searchItems)
+    @Test func aShortcutRefusedAtLaunchComesBackOnALayoutChange() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        AnywhereShortcuts(registrar: FakeRegistrar(), defaults: scratch).set(hotKey, for: .searchItems)
         let system = FakeHotKeySystem()
         system.untypable = ["m"]
-        let launched = AnywhereShortcuts(registrar: CarbonHotKeys(system: system), defaults: scratch.defaults)
+        let launched = AnywhereShortcuts(registrar: CarbonHotKeys(system: system), defaults: scratch)
         launched.activate()
         #expect(launched.refusals[.searchItems] == .unavailable)
         #expect(system.watchesLayout)
@@ -86,11 +85,10 @@ struct CarbonHotKeysLayoutTests {
         #expect(system.held.count == 1)
     }
 
-    @Test func aLayoutChangeWhileSuspendedAsksForNothingUntilTheResume() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func aLayoutChangeWhileSuspendedAsksForNothingUntilTheResume() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let system = FakeHotKeySystem()
-        let anywhere = AnywhereShortcuts(registrar: CarbonHotKeys(system: system), defaults: scratch.defaults)
+        let anywhere = AnywhereShortcuts(registrar: CarbonHotKeys(system: system), defaults: scratch)
         anywhere.activate()
         anywhere.set(hotKey, for: .showApp)
         anywhere.suspend()

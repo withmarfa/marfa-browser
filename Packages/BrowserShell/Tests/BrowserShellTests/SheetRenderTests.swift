@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -59,9 +60,9 @@ import Testing
             current: { "core.note" }, read: { _ in [RequiredField(name: "species", label: "Species")] },
             save: { _, _ in nil }, close: {})
         model.appear()
-        for _ in 0..<200 where model.isReading || model.current == nil { try await Task.sleep(for: .milliseconds(10)) }
+        try await reach { !model.isReading && model.current != nil }
         model.selected = plant.id
-        for _ in 0..<200 where model.isReading { try await Task.sleep(for: .milliseconds(10)) }
+        try await reach { !model.isReading }
         try await render(
             ChangeTypeForm(model: model).clipShape(.rect(cornerRadius: Radius.float))
                 .shadow(color: .black.opacity(0.18), radius: 24, y: 8),

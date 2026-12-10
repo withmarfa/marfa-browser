@@ -1,19 +1,17 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserCore
 
 @MainActor
 struct RecentItemsTests {
-    private func scratch() throws -> (UserDefaults, () -> Void) {
-        let suite = "RecentItemsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        return (defaults, { defaults.removePersistentDomain(forName: suite) })
+    private func scratch() throws -> ScratchDefaults {
+        try ScratchDefaults.make("RecentItemsTests")
     }
 
     @Test func theNewestComesFirstAndAnItemOpenedAgainMovesToTheFront() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let recent = RecentItems(instanceID: "a", defaults: defaults)
         recent.record("1")
         recent.record("2")
@@ -23,8 +21,7 @@ struct RecentItemsTests {
     }
 
     @Test func itKeepsFiftyAndNeverFewer() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let recent = RecentItems(instanceID: "a", defaults: defaults)
         for number in 1...60 { recent.record("\(number)") }
         #expect(recent.ids.count == RecentItems.mostLimit)
@@ -36,8 +33,7 @@ struct RecentItemsTests {
     }
 
     @Test func eachMarfaKeepsItsOwn() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let first = RecentItems(instanceID: "a", defaults: defaults)
         let second = RecentItems(instanceID: "b", defaults: defaults)
         first.record("1")
@@ -50,8 +46,7 @@ struct RecentItemsTests {
     }
 
     @Test func itCountsWhatItKeepsAndClearForgetsThem() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let recent = RecentItems(instanceID: "a", defaults: defaults)
         #expect(recent.count == 0)
         for id in ["1", "2", "2", "3", "4"] { recent.record(id) }
@@ -62,8 +57,7 @@ struct RecentItemsTests {
     }
 
     @Test func everyWindowOfAMarfaReadsTheSame() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         RecentItems(instanceID: "a", defaults: defaults).record("1")
         #expect(RecentItems(instanceID: "a", defaults: defaults).ids == ["1"])
     }
@@ -72,9 +66,7 @@ struct RecentItemsTests {
 @MainActor
 struct SearchPreferencesTests {
     @Test func theSearchChoicesStartAtTheirDefaultsAndPersist() throws {
-        let suite = "SearchPreferencesTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try ScratchDefaults.make("SearchPreferencesTests")
         let first = AppPreferences(defaults: defaults)
         #expect(first.searchOrder == .bestMatch)
         #expect(first.searchScope == .libraryAndFeed)
@@ -93,9 +85,7 @@ struct SearchPreferencesTests {
     }
 
     @Test func recentlyOpenedShowsUntilTurnedOff() throws {
-        let suite = "SearchPreferencesTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try ScratchDefaults.make("SearchPreferencesTests")
         let first = AppPreferences(defaults: defaults)
         #expect(first.showsRecentlyOpened)
         first.showsRecentlyOpened = false

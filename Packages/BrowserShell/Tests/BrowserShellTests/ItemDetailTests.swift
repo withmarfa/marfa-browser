@@ -3,6 +3,7 @@ import BrowserDesign
 import Foundation
 import Marfa
 import Observation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -202,7 +203,7 @@ struct ItemDetailTests {
         #expect(backend.detailAsked.count == 2)
     }
 
-    @Test func theStarShowsTheChangeAtOnceForItsOwnItemOnly() async {
+    @Test func theStarShowsTheChangeAtOnceForItsOwnItemOnly() async throws {
         let toggle = FavouriteToggle()
         let (gate, release) = AsyncStream<Void>.makeStream()
         let flipped = Task {
@@ -213,7 +214,7 @@ struct ItemDetailTests {
                     return true
                 }, reload: {})
         }
-        while toggle.isOn("a", read: false) != true { await Task.yield() }
+        try await reach { toggle.isOn("a", read: false) == true }
         #expect(toggle.isOn("a", read: false) == true)
         #expect(toggle.isOn("b", read: false) == false)
         #expect(toggle.isOn("b", read: nil) == nil)
@@ -222,7 +223,7 @@ struct ItemDetailTests {
         #expect(toggle.isOn("a", read: false) == false)
     }
 
-    @Test func aClickOnAnotherItemIsNotIgnoredWhileTheFirstIsBeingChanged() async {
+    @Test func aClickOnAnotherItemIsNotIgnoredWhileTheFirstIsBeingChanged() async throws {
         let toggle = FavouriteToggle()
         let (gate, release) = AsyncStream<Void>.makeStream()
         let first = Task {
@@ -233,7 +234,7 @@ struct ItemDetailTests {
                     return true
                 }, reload: {})
         }
-        while toggle.isOn("a", read: false) != true { await Task.yield() }
+        try await reach { toggle.isOn("a", read: false) == true }
         var asked: [Bool] = []
         await toggle.toggle(
             "b", read: true,
@@ -321,7 +322,7 @@ struct ItemDetailTests {
         #expect(model.messages.count == 1)
     }
 
-    @Test func aPageReadForMoreIsDroppedWhenTheConversationWasReadAgainMeanwhile() async {
+    @Test func aPageReadForMoreIsDroppedWhenTheConversationWasReadAgainMeanwhile() async throws {
         let backend = FakeBackend()
         let first = ConversationMessage(id: "1", author: "Ana", text: "Hi", sentAt: nil)
         let second = ConversationMessage(id: "2", author: "Bo", text: "Late", sentAt: nil)
@@ -331,7 +332,7 @@ struct ItemDetailTests {
         let model = ConversationModel()
         await model.load("conv", from: backend)
         let more = Task { await model.more(from: backend) }
-        while !backend.messagesAsked.contains("c1") { await Task.yield() }
+        try await reach { backend.messagesAsked.contains("c1") }
         await model.load("conv", from: backend)
         release.yield()
         await more.value
@@ -374,8 +375,8 @@ struct ItemDetailTests {
         #expect(model.cues.isEmpty)
     }
 
-    @Test func theStarAddsAndTakesOffTheFavouriteTagThroughTheExistingActions() async {
-        let rig = Rig()
+    @Test func theStarAddsAndTakesOffTheFavouriteTagThroughTheExistingActions() async throws {
+        let rig = try Rig()
         let actions = rig.model.itemActions(for: "a")
         #expect(await actions.setFavourite(true))
         #expect(await actions.setFavourite(false))
@@ -385,13 +386,13 @@ struct ItemDetailTests {
         #expect(rig.backend.applied[0].1 == ["a"])
     }
 
-    @Test func aFailedStarSaysSoAndASuccessfulOneSaysNothing() async {
-        let rig = Rig()
+    @Test func aFailedStarSaysSoAndASuccessfulOneSaysNothing() async throws {
+        let rig = try Rig()
         rig.backend.failing = ["a"]
         let actions = rig.model.itemActions(for: "a")
         #expect(await actions.setFavourite(true) == false)
         #expect(rig.model.notice?.kind == .problem)
-        let quiet = Rig()
+        let quiet = try Rig()
         #expect(await quiet.model.itemActions(for: "b").setFavourite(true))
         #expect(quiet.model.notice == nil)
     }

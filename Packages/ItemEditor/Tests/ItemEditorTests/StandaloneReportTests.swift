@@ -12,7 +12,7 @@ import Testing
 struct StandaloneReportTests {
     /// A presenter that waits until the test answers each alert it shows, in the order they came.
     @MainActor
-    final class Gate {
+    final class AlertDesk {
         private(set) var titles: [String] = []
         private var open: [CheckedContinuation<Void, Never>] = []
         private var arrived: CheckedContinuation<Void, Never>?
@@ -39,7 +39,7 @@ struct StandaloneReportTests {
 
     @Test func otherMainActorWorkRunsWhileTheAlertWaitsAndTheReportIsReleasedOnlyAfterTheAnswer() async throws {
         let unsaved = UnsavedText()
-        let gate = Gate()
+        let gate = AlertDesk()
         let reports = UnkeptTextReports(
             unsavedText: unsaved, standalone: { await UnkeptTextReports.alert($0, presenter: gate.presenter) })
         let field = unsaved.register("Title") { .failed(reason: "Refused.") }
@@ -69,7 +69,7 @@ struct StandaloneReportTests {
     /// person answers it.
     @Test func aReportMovedFromAClosedWindowIsReleasedOnlyAfterTheAnswer() async throws {
         let unsaved = UnsavedText()
-        let gate = Gate()
+        let gate = AlertDesk()
         let reports = UnkeptTextReports(
             unsavedText: unsaved, standalone: { await UnkeptTextReports.alert($0, presenter: gate.presenter) })
         let field = unsaved.register("Title") { .failed(reason: "Refused.") }
@@ -93,7 +93,7 @@ struct StandaloneReportTests {
 
     @Test func severalReportsWithNoWindowShowOneAtATimeInTheOrderTold() async throws {
         let unsaved = UnsavedText()
-        let gate = Gate()
+        let gate = AlertDesk()
         let reports = UnkeptTextReports(
             unsavedText: unsaved, standalone: { await UnkeptTextReports.alert($0, presenter: gate.presenter) })
         for name in ["First", "Second", "Third"] {

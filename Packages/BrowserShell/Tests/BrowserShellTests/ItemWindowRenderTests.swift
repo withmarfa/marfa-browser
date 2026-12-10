@@ -18,7 +18,7 @@ import enum Marfa.ItemState
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_ITEM_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let rig = Rig(world: [.make("a", title: "Lisbon in May", state: .trashed)])
+        let rig = try Rig(world: [.make("a", title: "Lisbon in May", state: .trashed)])
         rig.backend.detail = ItemDetail(properties: ["body": .string("Four nights in Lisbon, 14 to 18 May.")])
         await rig.marfa.catalog.read()
         let window = ItemWindowView(

@@ -10,8 +10,8 @@ private struct Refused: Error {}
 struct CatalogReadTests {
     private let note = TypeEntry(id: "core.note", label: "Note", plural: "Notes")
 
-    @Test func aFailedReadLeavesTheLastTypesViewsAndTagsInPlace() async {
-        let rig = Rig()
+    @Test func aFailedReadLeavesTheLastTypesViewsAndTagsInPlace() async throws {
+        let rig = try Rig()
         rig.backend.typeList = [note]
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
         rig.backend.tagList = [TagUse(name: "later", count: 2)]
@@ -28,8 +28,8 @@ struct CatalogReadTests {
         #expect(rig.marfa.catalog.tags == [TagUse(name: "later", count: 2)])
     }
 
-    @Test func aReadThatWorksAgainReplacesWhatWasKept() async {
-        let rig = Rig()
+    @Test func aReadThatWorksAgainReplacesWhatWasKept() async throws {
+        let rig = try Rig()
         rig.backend.tagList = [TagUse(name: "later", count: 2)]
         await rig.marfa.catalog.read()
         rig.backend.catalogFailure = Refused()
@@ -40,8 +40,8 @@ struct CatalogReadTests {
         #expect(rig.marfa.catalog.tags.isEmpty)
     }
 
-    @Test func theViewsAreKnownToBeNoneOnlyAfterAReadOfAWholeCopy() async {
-        let rig = Rig()
+    @Test func theViewsAreKnownToBeNoneOnlyAfterAReadOfAWholeCopy() async throws {
+        let rig = try Rig()
         rig.backend.catalogFailure = Refused()
         await rig.marfa.catalog.read()
         #expect(rig.marfa.catalog.hasRead)
@@ -59,8 +59,8 @@ struct CatalogReadTests {
         #expect(rig.marfa.catalog.viewsAreWhole)
     }
 
-    @Test func aCatalogThatCannotBeReadAtFirstStaysEmptyAsBefore() async {
-        let rig = Rig()
+    @Test func aCatalogThatCannotBeReadAtFirstStaysEmptyAsBefore() async throws {
+        let rig = try Rig()
         rig.backend.catalogFailure = Refused()
         await rig.marfa.catalog.read()
         #expect(rig.marfa.catalog.types.isEmpty)
@@ -71,14 +71,14 @@ struct CatalogReadTests {
 
 @MainActor
 struct TargetCountTests {
-    private func rig(_ count: Int) -> Rig {
-        let rig = Rig(world: (0..<count).map { .make("r\($0)") })
+    private func rig(_ count: Int) throws -> Rig {
+        let rig = try Rig(world: (0..<count).map { .make("r\($0)") })
         rig.model.sync()
         return rig
     }
 
-    @Test func withNothingChosenNoCommandThatNeedsAnItemCanRun() {
-        let rig = rig(3)
+    @Test func withNothingChosenNoCommandThatNeedsAnItemCanRun() throws {
+        let rig = try rig(3)
         #expect(rig.model.targetCount == 0)
         #expect(rig.model.singleTarget == nil)
         for command in [BrowserCommand.archive, .moveToBin, .openItem, .quickLook, .copyLink, .addTag, .changeType] {
@@ -86,8 +86,8 @@ struct TargetCountTests {
         }
     }
 
-    @Test func oneChosenItemEnablesTheCommandsForOneAndNamesTheItem() {
-        let rig = rig(3)
+    @Test func oneChosenItemEnablesTheCommandsForOneAndNamesTheItem() throws {
+        let rig = try rig(3)
         rig.model.page.click(1, command: false, shift: false)
         #expect(rig.model.targetCount == 1)
         #expect(rig.model.singleTarget == "r1")
@@ -96,8 +96,8 @@ struct TargetCountTests {
         }
     }
 
-    @Test func manyChosenItemsEnableOnlyTheCommandsForMany() {
-        let rig = rig(5)
+    @Test func manyChosenItemsEnableOnlyTheCommandsForMany() throws {
+        let rig = try rig(5)
         rig.model.page.selectAll()
         #expect(rig.model.targetCount == 5)
         #expect(rig.model.singleTarget == nil)
@@ -109,8 +109,8 @@ struct TargetCountTests {
         }
     }
 
-    @Test func anOpenItemWithNothingSelectedIsTheOneTarget() {
-        let rig = rig(3)
+    @Test func anOpenItemWithNothingSelectedIsTheOneTarget() throws {
+        let rig = try rig(3)
         rig.model.open("r2", as: .fullPane)
         #expect(rig.model.page.selection.isEmpty)
         #expect(rig.model.targetCount == 1)
@@ -119,8 +119,8 @@ struct TargetCountTests {
         #expect(rig.model.isEnabled(.archive))
     }
 
-    @Test func theCountAndTheTargetsAgreeWhateverIsChosen() {
-        let rig = rig(4)
+    @Test func theCountAndTheTargetsAgreeWhateverIsChosen() throws {
+        let rig = try rig(4)
         #expect(rig.model.targetCount == rig.model.targets.count)
         rig.model.page.click(0, command: false, shift: false)
         #expect(rig.model.targetCount == rig.model.targets.count)

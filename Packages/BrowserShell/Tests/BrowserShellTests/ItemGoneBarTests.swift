@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Marfa
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -24,6 +25,7 @@ struct ItemGoneBarTests {
         return Data(bytes: data, count: rows * bitmap.bytesPerRow)
     }
 
+    /// A pause, not a wait: lets the view's layout run for fifteen passes.
     private func settle(_ host: NSView) async throws {
         for _ in 0..<15 {
             try await Task.sleep(for: .milliseconds(20))
@@ -33,7 +35,7 @@ struct ItemGoneBarTests {
 
     @Test(arguments: [NSSize(width: 1040, height: 700), NSSize(width: 640, height: 420)])
     func theBarStaysWhenTheOpenItemIsPurgedElsewhere(size: NSSize) async throws {
-        let rig = Rig(
+        let rig = try Rig(
             world: [.make("a", state: .trashed), .make("b", state: .trashed)], place: .bin,
             panes: PaneProviders(editor: { _, _ in AnyView(Color.clear) }))
         rig.preferences.itemOpening = .besideList

@@ -1,19 +1,17 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserCore
 
 @MainActor
 @Suite struct HighlightMenuTextAndPicturePreferencesTests {
-    private func scratch() throws -> (UserDefaults, () -> Void) {
-        let suite = "HighlightMenuTextAndPicturePreferencesTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        return (defaults, { defaults.removePersistentDomain(forName: suite) })
+    private func scratch() throws -> ScratchDefaults {
+        try ScratchDefaults.make("HighlightMenuTextAndPicturePreferencesTests")
     }
 
     @Test func theNewChoicesStartAtTheirDefaults() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let preferences = AppPreferences(defaults: defaults)
         #expect(preferences.highlight == .yellow)
         #expect(preferences.menuStyle == .withIcons)
@@ -22,8 +20,7 @@ import Testing
     }
 
     @Test func eachChoiceIsStoredUnderItsKeyAndReadBack() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let first = AppPreferences(defaults: defaults)
         first.highlight = .accent
         first.menuStyle = .mac
@@ -42,8 +39,7 @@ import Testing
     }
 
     @Test func aStoredValueTheAppDoesNotOfferFallsBackToTheDefault() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         defaults.set("magenta", forKey: AppPreferences.Key.highlight)
         defaults.set("plain", forKey: AppPreferences.Key.menuStyle)
         defaults.set(40, forKey: AppPreferences.Key.interfaceTextSize)

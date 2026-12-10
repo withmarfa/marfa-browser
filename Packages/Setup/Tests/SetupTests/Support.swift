@@ -139,17 +139,6 @@ final class FakeBrowser {
     }
 }
 
-/// Runs the main actor until `condition` holds, or fails after a while.
-@MainActor
-func settle(_ condition: @MainActor () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
-    for _ in 0..<2000 {
-        if condition() { return }
-        await Task.yield()
-        try? await Task.sleep(for: .milliseconds(1))
-    }
-    Issue.record("The condition never held.", sourceLocation: sourceLocation)
-}
-
 @MainActor
 final class Calls {
     var closes = 0

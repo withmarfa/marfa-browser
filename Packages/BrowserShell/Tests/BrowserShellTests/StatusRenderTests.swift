@@ -45,7 +45,7 @@ import enum Marfa.Tier
         ]
         for (page, held, counts, catchUp, status) in cases {
             let changes = RenderChanges(counts: counts, catchUp: catchUp, held: held)
-            let rig = RenderRig(world: RenderWorld.rows, place: .home, changes: changes)
+            let rig = try RenderRig(world: RenderWorld.rows, place: .home, changes: changes)
             await rig.marfa.catalog.read()
             let view = StatusPanel(model: rig.model, status: status, held: held)
                 .background(DesignColor.panel)
@@ -76,7 +76,7 @@ import enum Marfa.Tier
         _ page: String, at place: Place, folder: URL, name: String, colorScheme: ColorScheme,
         change: (ShellModel) -> Void = { _ in }
     ) async throws {
-        let rig = RenderRig(world: RenderWorld.rows, place: place, host: "mira.marfa.so")
+        let rig = try RenderRig(world: RenderWorld.rows, place: place, host: "mira.marfa.so")
         await rig.marfa.catalog.read()
         rig.model.sync()
         change(rig.model)

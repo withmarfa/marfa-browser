@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import BrowserCore
@@ -56,9 +57,10 @@ private final class Sleeper: Sendable {
     func ring() { waking.finish() }
 
     /// Waits up to five seconds for a sleep to be cancelled, so a timer left running fails a test, not hangs it.
-    func waitForCancellation() async {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while cancellations == 0, ContinuousClock.now < deadline { await Task.yield() }
+    func waitForCancellation(sourceLocation: SourceLocation = #_sourceLocation) async {
+        #expect(
+            await eventually(timeout: .seconds(5)) { cancellations > 0 }, "No sleep was cancelled.",
+            sourceLocation: sourceLocation)
     }
     func hasStarted() async { for await _ in begun { return } }
 }

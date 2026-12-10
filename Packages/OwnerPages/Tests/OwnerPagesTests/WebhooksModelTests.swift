@@ -3,6 +3,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -148,7 +149,7 @@ struct WebhooksModelTests {
     }
 
     @Test func whatTheOwnerTypesWhileAWebhookIsMadeStays() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in
             guard request.method == "POST" else { return .ok("{\"data\":[]}") }
             gate.hold()
@@ -159,7 +160,7 @@ struct WebhooksModelTests {
         webhooks.newDraft.url = "https://example.com/hook"
         webhooks.newDraft.events = [.itemCreated]
         let making = Task { await webhooks.make() }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         webhooks.newDraft.url = "https://example.com/next"
         gate.open()
 
@@ -428,7 +429,7 @@ struct WebhooksModelTests {
     }
 
     @Test func twoOverlappingLoadsOfDeliveriesAppendOnePage() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let held = Mutex(false)
         let scripted = try await ScriptedMarfa.start { request in
             guard request.path == "/webhooks/wh-1/deliveries" else { return .ok("{\"data\":[\(webhookJSON())]}") }
@@ -449,7 +450,7 @@ struct WebhooksModelTests {
         await webhooks.showDeliveries(of: webhook)
 
         let first = Task { await webhooks.loadMoreDeliveries(of: webhook) }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         await webhooks.loadMoreDeliveries(of: webhook)
         gate.open()
         await first.value
@@ -459,7 +460,7 @@ struct WebhooksModelTests {
     }
 
     @Test func aPageOfDeliveriesThatArrivesAfterAnotherWebhookWasChosenIsDropped() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in
             switch request.path {
             case "/webhooks/wh-1/deliveries":
@@ -479,7 +480,7 @@ struct WebhooksModelTests {
         await webhooks.showDeliveries(of: one)
 
         let late = Task { await webhooks.loadMoreDeliveries(of: one) }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         await webhooks.showDeliveries(of: two)
         gate.open()
         await late.value

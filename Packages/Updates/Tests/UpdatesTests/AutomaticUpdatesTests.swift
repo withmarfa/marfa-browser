@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TestSupport
 import Testing
 
 @testable import Updates
@@ -35,7 +36,11 @@ private final class FakeUpdater: UpdaterProperties {
 
 @MainActor
 struct AutomaticUpdatesTests {
-    private let defaults = UserDefaults(suiteName: "updates-tests-\(UUID().uuidString)")!
+    private let defaults: ScratchDefaults
+
+    init() throws {
+        defaults = try ScratchDefaults.make("updates-tests")
+    }
 
     private func updater(_ fake: FakeUpdater) -> AppUpdater {
         AppUpdater(defaults: defaults, startingUpdater: false, properties: fake)

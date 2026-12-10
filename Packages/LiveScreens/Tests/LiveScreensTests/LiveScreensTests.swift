@@ -5,6 +5,7 @@ import ItemEditor
 import Marfa
 import MarfaConnection
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -103,9 +104,9 @@ struct World {
 
     /// A model over the open Marfa at `place`, built as `AppRoot` builds it.
     func model(at place: Place, source: (any ItemListingSource)? = nil, opening: ItemOpening = .fullPane)
-        -> ShellModel
+        throws -> ShellModel
     {
-        let defaults = UserDefaults(suiteName: "live-screens-\(UUID().uuidString)") ?? .standard
+        let defaults = try ScratchDefaults.make("live-screens")
         let preferences = AppPreferences(defaults: defaults)
         preferences.itemOpening = opening
         let documents = data.documents
@@ -257,7 +258,7 @@ struct Screens {
 
     /// The first archived item, drawn as an open page, or nothing where the Marfa holds none.
     func drawArchivedItem() async throws {
-        let model = world.model(at: .allItems)
+        let model = try world.model(at: .allItems)
         await model.marfa.catalog.read()
         var narrowing = model.page.narrowing
         narrowing.archived = .only
@@ -299,7 +300,7 @@ struct Screens {
 
     func drawOffline() async throws {
         let source = OfflineSource(world.data)
-        let model = world.model(at: .home, source: source)
+        let model = try world.model(at: .home, source: source)
         await model.marfa.catalog.read()
         model.sync()
         let host = makeHost(PageView(model: model, homeAttention: { AnyView(EmptyView()) }), Self.size)
@@ -313,7 +314,7 @@ struct Screens {
         after: (ShellModel) -> Void = { _ in }
     ) async throws {
         let started = ContinuousClock.now
-        let model = world.model(at: place, opening: opening)
+        let model = try world.model(at: place, opening: opening)
         await model.marfa.catalog.read()
         model.sync()
         change(model)
@@ -334,7 +335,8 @@ struct Screens {
         if timed { note("\(frame) \(name): drawn in \(drawn.duration(to: .now))") }
     }
 
-    /// Lets the window run, so that the lists read the rows on screen and files and pictures load.
+    /// A pause, not a wait: lets the window run for `seconds`, so that the lists read the rows on screen and files and
+    /// pictures load.
     private func settle(_ host: NSHostingView<some View>, seconds: Int) async throws {
         for _ in 0..<(seconds * 5) {
             try await Task.sleep(for: .milliseconds(200))

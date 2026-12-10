@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import ItemLinks
@@ -138,22 +139,22 @@ struct OpenLinksModelTests {
 
 @MainActor
 struct DefaultLinkOfferTests {
-    private func makeOffer(default current: URL?) -> (DefaultLinkOffer, FakeWorkspace, UserDefaults) {
+    private func makeOffer(default current: URL?) throws -> (DefaultLinkOffer, FakeWorkspace, UserDefaults) {
         let workspace = FakeWorkspace()
         workspace.current = current
-        let defaults = UserDefaults(suiteName: UUID().uuidString) ?? .standard
+        let defaults = try ScratchDefaults.make()
         return (DefaultLinkOffer(workspace: workspace, defaults: defaults), workspace, defaults)
     }
 
-    @Test func anotherAppHoldingLinksMakesOneOfferOnTheFirstLaunch() {
-        let (offer, workspace, _) = makeOffer(default: editor)
+    @Test func anotherAppHoldingLinksMakesOneOfferOnTheFirstLaunch() throws {
+        let (offer, workspace, _) = try makeOffer(default: editor)
         offer.offerOnFirstLaunch()
         #expect(offer.pending == DefaultLinkOffer.Pending(otherApp: "Other Editor"))
         #expect(workspace.setCalls.isEmpty)
     }
 
-    @Test func theOfferIsNeverMadeASecondTime() {
-        let (offer, workspace, defaults) = makeOffer(default: editor)
+    @Test func theOfferIsNeverMadeASecondTime() throws {
+        let (offer, workspace, defaults) = try makeOffer(default: editor)
         offer.offerOnFirstLaunch()
         offer.decline()
         let later = DefaultLinkOffer(workspace: workspace, defaults: defaults)
@@ -161,8 +162,8 @@ struct DefaultLinkOfferTests {
         #expect(later.pending == nil)
     }
 
-    @Test func theOfferIsRememberedEvenWhenNoneWasNeeded() {
-        let (offer, workspace, defaults) = makeOffer(default: browser)
+    @Test func theOfferIsRememberedEvenWhenNoneWasNeeded() throws {
+        let (offer, workspace, defaults) = try makeOffer(default: browser)
         offer.offerOnFirstLaunch()
         #expect(offer.pending == nil)
         workspace.current = editor
@@ -170,20 +171,20 @@ struct DefaultLinkOfferTests {
         #expect(offer.pending == nil)
     }
 
-    @Test func noDefaultAtAllMakesNoOffer() {
-        let (offer, _, _) = makeOffer(default: nil)
+    @Test func noDefaultAtAllMakesNoOffer() throws {
+        let (offer, _, _) = try makeOffer(default: nil)
         offer.offerOnFirstLaunch()
         #expect(offer.pending == nil)
     }
 
-    @Test func acceptingAsksMacOSAndDecliningNeverSetsAnything() async {
-        let (offer, workspace, _) = makeOffer(default: editor)
+    @Test func acceptingAsksMacOSAndDecliningNeverSetsAnything() async throws {
+        let (offer, workspace, _) = try makeOffer(default: editor)
         offer.offerOnFirstLaunch()
         offer.decline()
         #expect(workspace.setCalls.isEmpty)
         #expect(workspace.current == editor)
 
-        let (second, other, _) = makeOffer(default: editor)
+        let (second, other, _) = try makeOffer(default: editor)
         second.offerOnFirstLaunch()
         await second.accept()
         #expect(other.setCalls == [other.ownApp])

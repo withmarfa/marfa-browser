@@ -3,6 +3,7 @@ import Foundation
 import Marfa
 import MarfaTesting
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import MarfaConnection

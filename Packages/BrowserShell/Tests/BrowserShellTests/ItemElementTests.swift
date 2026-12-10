@@ -7,8 +7,8 @@ import Testing
 
 @MainActor
 struct RowSpokenTests {
-    private func rig(showing columns: [ListColumn]) -> Rig {
-        let rig = Rig(world: [.make("a", title: "Lisbon in May", type: "core.file")])
+    private func rig(showing columns: [ListColumn]) throws -> Rig {
+        let rig = try Rig(world: [.make("a", title: "Lisbon in May", type: "core.file")])
         rig.model.page.setLayout(ListLayout(columns: columns, showsColumnLabels: false, groupsByDay: true))
         rig.model.sync()
         return rig
@@ -20,14 +20,14 @@ struct RowSpokenTests {
         return row
     }
 
-    @Test func aRowNamesItsTypeWhenTheTypeColumnIsHidden() {
-        let rig = rig(showing: [.source])
+    @Test func aRowNamesItsTypeWhenTheTypeColumnIsHidden() throws {
+        let rig = try rig(showing: [.source])
         let spoken = RowColumns(model: rig.model).spoken(row(), names: rig.marfa.catalog.typeNames)
         #expect(spoken.hasPrefix("Lisbon in May, File, Readwise"), "\(spoken)")
     }
 
-    @Test func aRowNamesItsTypeOnceWhenTheTypeColumnShowsIt() {
-        let rig = rig(showing: [.type, .source])
+    @Test func aRowNamesItsTypeOnceWhenTheTypeColumnShowsIt() throws {
+        let rig = try rig(showing: [.type, .source])
         let spoken = RowColumns(model: rig.model).spoken(row(), names: rig.marfa.catalog.typeNames)
         #expect(spoken.hasPrefix("Lisbon in May, File, Readwise"), "\(spoken)")
         #expect(spoken.components(separatedBy: "File").count == 2, "The type is said once: \(spoken)")

@@ -8,6 +8,9 @@ let package = Package(
     products: [
         .library(name: "BrowserDesign", targets: ["BrowserDesign"])
     ],
+    dependencies: [
+        .package(path: "../TestSupport")
+    ],
     targets: [
         .target(
             name: "BrowserDesign",
@@ -21,7 +24,9 @@ let package = Package(
         ),
         .testTarget(
             name: "BrowserDesignTests",
-            dependencies: ["BrowserDesign"],
+            dependencies: [
+                "BrowserDesign", .product(name: "TestSupport", package: "TestSupport"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),

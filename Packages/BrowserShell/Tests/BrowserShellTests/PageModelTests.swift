@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -13,8 +14,8 @@ struct PageModelTests {
     private let page: PageModel
     private let told: PageTold
 
-    init(place: Place = .allItems, world: [ItemRow] = [.make("a"), .make("b"), .make("c")]) {
-        let defaults = UserDefaults(suiteName: "page-tests-\(UUID().uuidString)") ?? .standard
+    init(place: Place = .allItems, world: [ItemRow] = [.make("a"), .make("b"), .make("c")]) throws {
+        let defaults = try ScratchDefaults.make("page-tests")
         source.world = world
         hub = NavigationHub(place: place)
         let backend = FakeBackend()
@@ -114,8 +115,8 @@ struct PageModelTests {
 
     // MARK: A view's order
 
-    @Test func aViewListsInItsOwnOrderUntilAnOrderIsChosen() {
-        let viewPage = PageModelTests(place: .home)
+    @Test func aViewListsInItsOwnOrderUntilAnOrderIsChosen() throws {
+        let viewPage = try PageModelTests(place: .home)
         viewPage.page.viewQueries["v1"] = SavedViewQuery(
             query: ItemQuery(sort: Sort(field: .createdAt, direction: .descending)))
         viewPage.hub.go(to: .view("v1"))
@@ -132,8 +133,8 @@ struct PageModelTests {
         #expect(viewPage.page.sortSelection == nil)
     }
 
-    @Test func aViewWhoseOrderCannotBeAppliedIsToldWhenItOpens() {
-        let viewPage = PageModelTests(place: .home)
+    @Test func aViewWhoseOrderCannotBeAppliedIsToldWhenItOpens() throws {
+        let viewPage = try PageModelTests(place: .home)
         viewPage.page.viewQueries["v1"] = SavedViewQuery(query: ItemQuery(), orderApplied: false)
         viewPage.hub.go(to: .view("v1"))
         _ = viewPage.page.sync()

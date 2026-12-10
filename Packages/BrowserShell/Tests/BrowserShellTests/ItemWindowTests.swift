@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 import enum Marfa.ItemState
@@ -19,8 +20,8 @@ struct ItemWindowTests {
     }
 
     /// The model of the window of item `a`, in a Marfa that holds `world`.
-    private func window(_ world: [ItemRow] = [.make("a")]) -> (rig: Rig, calls: Calls) {
-        let rig = Rig(world: world, place: .allItems)
+    private func window(_ world: [ItemRow] = [.make("a")]) throws -> (rig: Rig, calls: Calls) {
+        let rig = try Rig(world: world, place: .allItems)
         let calls = Calls()
         let watcher = ItemWatcher(itemID: "a", source: rig.source)
         rig.model.windowItem = WindowItem(
@@ -34,8 +35,8 @@ struct ItemWindowTests {
 
     // MARK: Which commands run
 
-    @Test func theAppWideAndItemCommandsRunInTheWindowOfAnActiveLibraryItem() {
-        let (rig, _) = window()
+    @Test func theAppWideAndItemCommandsRunInTheWindowOfAnActiveLibraryItem() throws {
+        let (rig, _) = try window()
         let runs: [BrowserCommand] = [
             .newItem, .quickAdd, .addFiles, .searchItems, .searchCommands, .goHome, .goAllItems, .goLibrary,
             .goFeed, .goBin, .copyLink, .moveToFeed, .addTag, .changeType, .archive, .moveToBin, .toggleInfo,
@@ -44,8 +45,8 @@ struct ItemWindowTests {
         #expect(enabled(runs, in: rig) == runs.map(\.id))
     }
 
-    @Test func theCommandsThatMakeNoSenseInTheWindowStayDimmed() {
-        let (rig, _) = window()
+    @Test func theCommandsThatMakeNoSenseInTheWindowStayDimmed() throws {
+        let (rig, _) = try window()
         let dimmed: [BrowserCommand] = [
             .back, .forward, .openItem, .openInNewWindow, .quickLook, .keepInLibrary, .unarchive, .restore,
             .emptyBin, .showAsList, .showAsGallery, .toggleArchived, .saveAsView, .deleteView,
@@ -54,35 +55,35 @@ struct ItemWindowTests {
         #expect(enabled(dimmed, in: rig).isEmpty)
     }
 
-    @Test func theItemCommandsFollowWhereTheItemStands() {
+    @Test func theItemCommandsFollowWhereTheItemStands() throws {
         let feed = ItemRow.make("a", tier: .feed)
-        let (inFeed, _) = window([feed])
+        let (inFeed, _) = try window([feed])
         #expect(enabled([.keepInLibrary, .moveToFeed], in: inFeed) == [BrowserCommand.keepInLibrary.id])
 
-        let (archived, _) = window([.make("a", state: .archived)])
+        let (archived, _) = try window([.make("a", state: .archived)])
         #expect(enabled([.archive, .unarchive], in: archived) == [BrowserCommand.unarchive.id])
 
-        let (binned, _) = window([.make("a", state: .trashed)])
+        let (binned, _) = try window([.make("a", state: .trashed)])
         #expect(
             enabled([.restore, .moveToBin, .archive, .addTag, .changeType], in: binned) == [BrowserCommand.restore.id])
         #expect(enabled([.copyLink, .newItem, .goBin], in: binned).count == 3)
     }
 
-    @Test func aWindowWhoseItemIsGoneCanOnlyBeClosedAndHandOverTheAppWideCommands() {
-        let (rig, _) = window([])
+    @Test func aWindowWhoseItemIsGoneCanOnlyBeClosedAndHandOverTheAppWideCommands() throws {
+        let (rig, _) = try window([])
         #expect(enabled([.copyLink, .archive, .moveToBin, .addTag], in: rig).isEmpty)
         #expect(enabled([.closeItem, .newItem, .searchItems], in: rig).count == 3)
     }
 
-    @Test func theMenuOfTheBrowserIsNotChangedByTheWindowItem() {
-        let rig = Rig(world: [.make("a")], place: .allItems)
+    @Test func theMenuOfTheBrowserIsNotChangedByTheWindowItem() throws {
+        let rig = try Rig(world: [.make("a")], place: .allItems)
         rig.model.sync()
         #expect(!rig.model.isEnabled(.archive), "Nothing is chosen.")
         #expect(rig.model.isEnabled(.newItem))
     }
 
-    @Test func moveToBinSaysMoveToBinInTheWindowWhateverTheBrowserShows() {
-        let (rig, _) = window()
+    @Test func moveToBinSaysMoveToBinInTheWindowWhateverTheBrowserShows() throws {
+        let (rig, _) = try window()
         rig.hub.go(to: .bin)
         #expect(rig.model.title(of: .moveToBin) == BrowserCommand.moveToBin.title)
     }
@@ -93,7 +94,7 @@ struct ItemWindowTests {
         (BrowserCommand.moveToFeed, ItemAction.setTier(.feed)), (.archive, .archive),
     ])
     func anItemCommandActsOnTheWindowsItemAlone(command: BrowserCommand, action: ItemAction) async throws {
-        let (rig, _) = window([.make("a"), .make("b")])
+        let (rig, _) = try window([.make("a"), .make("b")])
         rig.hub.show(item: "b")
         rig.model.perform(command)
         try await reach { !rig.backend.applied.isEmpty }
@@ -102,37 +103,37 @@ struct ItemWindowTests {
     }
 
     @Test func restoreActsOnABinnedItem() async throws {
-        let (rig, _) = window([.make("a", state: .trashed)])
+        let (rig, _) = try window([.make("a", state: .trashed)])
         rig.model.perform(.restore)
         try await reach { !rig.backend.applied.isEmpty }
         #expect(rig.backend.applied.first?.0 == .restore)
         #expect(rig.backend.applied.first?.1 == ["a"])
     }
 
-    @Test func addTagOpensThePanelsTagPickerForTheItem() {
-        let (rig, _) = window()
+    @Test func addTagOpensThePanelsTagPickerForTheItem() throws {
+        let (rig, _) = try window()
         rig.model.perform(.addTag)
         #expect(rig.model.sheets.infoPanelShown)
         #expect(rig.model.sheets.panelTagPickerShown)
         #expect(rig.model.sheets.tagSheet == nil)
     }
 
-    @Test func changeTypeOpensItsSheetForTheItem() {
-        let (rig, _) = window()
+    @Test func changeTypeOpensItsSheetForTheItem() throws {
+        let (rig, _) = try window()
         rig.model.perform(.changeType)
         #expect(rig.model.sheets.changeTypeTarget?.itemID == "a")
     }
 
-    @Test func showPropertiesTogglesTheWindowsPanel() {
-        let (rig, _) = window()
+    @Test func showPropertiesTogglesTheWindowsPanel() throws {
+        let (rig, _) = try window()
         rig.model.perform(.toggleInfo)
         #expect(rig.model.sheets.infoPanelShown)
         rig.model.perform(.toggleInfo)
         #expect(!rig.model.sheets.infoPanelShown)
     }
 
-    @Test func closeClosesTheWindow() {
-        let (rig, calls) = window()
+    @Test func closeClosesTheWindow() throws {
+        let (rig, calls) = try window()
         rig.model.perform(.closeItem)
         #expect(calls.closed == 1)
         #expect(rig.hub.openItemID == nil)
@@ -141,7 +142,7 @@ struct ItemWindowTests {
     // MARK: Move to Bin
 
     @Test func moveToBinMovesTheItemAndClosesTheWindowOnceItIsInTheBin() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         rig.model.perform(.moveToBin)
         try await reach { calls.closed == 1 }
         #expect(rig.backend.deleted.map(\.named) == [["a"]])
@@ -149,7 +150,7 @@ struct ItemWindowTests {
     }
 
     @Test func aRefusedMoveToBinLeavesTheWindowOpenAndSaysWhy() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         rig.backend.failing = ["a"]
         rig.model.perform(.moveToBin)
         try await reach { rig.model.notice != nil }
@@ -159,7 +160,7 @@ struct ItemWindowTests {
     }
 
     @Test func theMoveToBinTheWindowsPageOffersAsksTheSameWay() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         let moveToBin = try #require(rig.model.itemActions(for: "a").moveToBin)
         moveToBin()
         try await reach { calls.closed == 1 }
@@ -184,7 +185,7 @@ struct ItemWindowTests {
     }
 
     @Test func theWindowSavesItsTextBeforeTheItemGoesToTheBin() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         let log = FieldLog()
         registerField(in: rig, log: log)
         rig.model.perform(.moveToBin)
@@ -194,7 +195,7 @@ struct ItemWindowTests {
     }
 
     @Test func theWindowSavesItsTextBeforeTheBinWhenTheQuestionIsAnswered() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         rig.backend.takenWithDelete = [.init(id: "b", type: "core.note")]
         let log = FieldLog()
         registerField(in: rig, log: log)
@@ -208,7 +209,7 @@ struct ItemWindowTests {
     }
 
     @Test func textThatCannotBeKeptStopsTheBinAndKeepsTheWindowOpen() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         let log = FieldLog()
         registerField(in: rig, log: log, outcome: .failed(reason: "The disk is full."))
         rig.model.perform(.moveToBin)
@@ -222,7 +223,7 @@ struct ItemWindowTests {
     }
 
     @Test func aDeleteStoppedByTextThatCannotBeKeptFailsEachItemAndSaysSoOnce() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         let log = FieldLog()
         registerField(in: rig, log: log, outcome: .failed(reason: "The disk is full."))
         let result = await rig.model.deletes.delete(
@@ -238,7 +239,7 @@ struct ItemWindowTests {
 
     @Test(arguments: [ItemAction.restore, .setTier(.feed), .setTier(.library), .archive, .unarchive])
     func aRefusedActionIsSaidInTheMainWindowsWords(action: ItemAction) async throws {
-        let (rig, _) = window()
+        let (rig, _) = try window()
         rig.backend.failing = ["a"]
         let actions = rig.model.itemActions(for: "a")
         switch action {
@@ -253,7 +254,7 @@ struct ItemWindowTests {
     }
 
     @Test func anActionThatWorkedIsSaid() async throws {
-        let (rig, _) = window()
+        let (rig, _) = try window()
         rig.model.itemActions(for: "a").setTier(.feed)
         try await reach { rig.model.notice != nil }
         #expect(rig.model.notice?.kind == .info)
@@ -261,16 +262,16 @@ struct ItemWindowTests {
         #expect(Words.done(.setTier(.feed), count: 1) == "Moved to the Feed.")
     }
 
-    @Test func aFavouriteThatWasRefusedIsSaidAsWell() async {
-        let (rig, _) = window()
+    @Test func aFavouriteThatWasRefusedIsSaidAsWell() async throws {
+        let (rig, _) = try window()
         rig.backend.failing = ["a"]
         let changed = await rig.model.itemActions(for: "a").setFavourite(true)
         #expect(!changed)
         #expect(rig.model.notice?.text == Words.failure("No.", count: 1, of: 1))
     }
 
-    @Test func theWindowsPageCannotOpenItsOwnItemInAWindowButCanOpenAnother() {
-        let (rig, _) = window()
+    @Test func theWindowsPageCannotOpenItsOwnItemInAWindowButCanOpenAnother() throws {
+        let (rig, _) = try window()
         let actions = rig.model.itemActions(for: "a")
         #expect(actions.openInWindow == nil)
         #expect(actions.openItem != nil)
@@ -279,7 +280,7 @@ struct ItemWindowTests {
     // MARK: Opening a related item
 
     @Test func aRelatedItemOpensInAWindowOfItsOwnWhereTheSettingSaysSo() throws {
-        let (rig, calls) = window([.make("a"), .make("b")])
+        let (rig, calls) = try window([.make("a"), .make("b")])
         rig.preferences.itemOpening = .ownWindow
         let open = try #require(rig.model.itemActions(for: "a").openItem)
         open("b")
@@ -290,7 +291,7 @@ struct ItemWindowTests {
 
     @Test(arguments: [ItemOpening.besideList, .fullPane])
     func aRelatedItemOpensInABrowserWindowWhereTheSettingSaysSo(setting: ItemOpening) throws {
-        let (rig, calls) = window([.make("a"), .make("b")])
+        let (rig, calls) = try window([.make("a"), .make("b")])
         rig.preferences.itemOpening = setting
         let open = try #require(rig.model.itemActions(for: "a").openItem)
         open("b")
@@ -306,7 +307,7 @@ struct ItemWindowTests {
     }
 
     @Test func theWindowsOwnItemOpensNowhere() throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         let open = try #require(rig.model.itemActions(for: "a").openItem)
         for setting in [ItemOpening.ownWindow, .besideList, .fullPane] {
             rig.preferences.itemOpening = setting
@@ -320,8 +321,8 @@ struct ItemWindowTests {
     @Test(arguments: [
         (ItemOpening.besideList, ItemOpening.besideList), (.fullPane, .fullPane), (.ownWindow, .fullPane),
     ])
-    func theOpenControlOfANoticeOpensTheItemAsANewItemOpens(setting: ItemOpening, shown: ItemOpening) {
-        let (rig, calls) = window([.make("a"), .make("b")])
+    func theOpenControlOfANoticeOpensTheItemAsANewItemOpens(setting: ItemOpening, shown: ItemOpening) throws {
+        let (rig, calls) = try window([.make("a"), .make("b")])
         rig.preferences.itemOpening = setting
         rig.model.showNotice("Added.", opens: "b")
         rig.model.openFromNotice("b")
@@ -337,8 +338,8 @@ struct ItemWindowTests {
         BrowserCommand.newItem, .quickAdd, .addFiles, .searchItems, .searchCommands, .goHome, .goAllItems,
         .goLibrary, .goFeed, .goBin,
     ])
-    func anAppWideCommandBringsABrowserWindowForwardAndWaitsThereForIt(command: BrowserCommand) {
-        let (rig, calls) = window()
+    func anAppWideCommandBringsABrowserWindowForwardAndWaitsThereForIt(command: BrowserCommand) throws {
+        let (rig, calls) = try window()
         rig.model.perform(command)
         #expect(calls.forwarded == 1)
         #expect(rig.hub.commandRequest == command)
@@ -353,7 +354,7 @@ struct ItemWindowTests {
     }
 
     @Test func theBinNoticeOfAClosedWindowShowsInABrowserWindowWithItsUndo() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         rig.model.perform(.moveToBin)
         try await reach { calls.closed == 1 }
         #expect(rig.model.notice == nil, "The window that closed shows nothing.")
@@ -367,7 +368,7 @@ struct ItemWindowTests {
     }
 
     @Test func aBinNoticeNoBrowserWindowTookIsNotShownLater() async throws {
-        let (rig, calls) = window()
+        let (rig, calls) = try window()
         rig.model.perform(.moveToBin)
         try await reach { calls.closed == 1 }
         let browser = browser(of: rig)
@@ -377,8 +378,8 @@ struct ItemWindowTests {
         #expect(browser.notice == nil)
     }
 
-    @Test func aBrowserWindowRunsWhatTheWindowHandedToIt() {
-        let (rig, _) = window()
+    @Test func aBrowserWindowRunsWhatTheWindowHandedToIt() throws {
+        let (rig, _) = try window()
         rig.model.perform(.newItem)
         let browser = browser(of: rig)
         browser.takeHandedRequests()
@@ -386,15 +387,15 @@ struct ItemWindowTests {
         #expect(rig.hub.commandRequest == nil)
     }
 
-    @Test func aBrowserWindowRunsAHandedGoPlace() {
-        let (rig, _) = window()
+    @Test func aBrowserWindowRunsAHandedGoPlace() throws {
+        let (rig, _) = try window()
         rig.model.perform(.goBin)
         browser(of: rig).takeHandedRequests()
         #expect(rig.hub.place == .bin)
     }
 
-    @Test func aHandedSearchOpensThePaletteInTheBrowserWindow() {
-        let (rig, _) = window()
+    @Test func aHandedSearchOpensThePaletteInTheBrowserWindow() throws {
+        let (rig, _) = try window()
         rig.model.perform(.searchCommands)
         let browser = browser(of: rig)
         browser.takeHandedRequests()
@@ -404,8 +405,8 @@ struct ItemWindowTests {
 
     // MARK: A binned item
 
-    @Test func theMoreMenuOfAnItemInTheBinOffersRestoreAndDeleteAndNothingThatChangesIt() {
-        let (rig, _) = window([.make("a", state: .trashed)])
+    @Test func theMoreMenuOfAnItemInTheBinOffersRestoreAndDeleteAndNothingThatChangesIt() throws {
+        let (rig, _) = try window([.make("a", state: .trashed)])
         let binned = ItemRow.make("a", state: .trashed)
         let entries = ItemPageView.menuEntries(for: binned, actions: rig.model.itemActions(for: "a"))
         #expect(entries.contains(.restore))
@@ -421,7 +422,7 @@ struct ItemWindowTests {
     }
 
     @Test func aBinnedItemTheCopyHoldsCanOpenInAWindowOfItsOwn() throws {
-        let rig = Rig(world: [.make("a", state: .trashed)], place: .bin)
+        let rig = try Rig(world: [.make("a", state: .trashed)], place: .bin)
         rig.model.open("a")
         #expect(try #require(rig.model.page.watcher).heldVersion != nil)
         #expect(rig.model.isEnabled(.openInNewWindow))
@@ -429,7 +430,7 @@ struct ItemWindowTests {
     }
 
     @Test func deletingTheWindowsBinnedItemForGoodAsksNamingItAndClosesTheWindow() async throws {
-        let (rig, calls) = window([.make("a", state: .trashed)])
+        let (rig, calls) = try window([.make("a", state: .trashed)])
         await rig.model.deletes.preparePurge(["a"])
         let question = try #require(rig.model.deletes.confirmation)
         #expect(Words.confirmTitle(question) == "Delete “Item a” permanently?")
@@ -441,7 +442,7 @@ struct ItemWindowTests {
     }
 
     @Test func deletingTheWindowsBinnedItemForGoodSendsTheVersionTheCopyHolds() async throws {
-        let (rig, _) = window([.make("a", state: .trashed)])
+        let (rig, _) = try window([.make("a", state: .trashed)])
         try #require(rig.source.itemListing("a")).versions["a"] = 7
         await rig.model.deletes.preparePurge(["a"])
         #expect(rig.backend.purgePlanned == [[.init(id: "a", version: 7)]])
@@ -450,15 +451,15 @@ struct ItemWindowTests {
         #expect(rig.backend.purged.map(\.items) == [[.init(id: "a", version: 7)]])
     }
 
-    @Test func theWindowDeletesForGoodNothingButItsOwnItemInTheBin() async {
-        let (active, activeCalls) = window([.make("a")])
+    @Test func theWindowDeletesForGoodNothingButItsOwnItemInTheBin() async throws {
+        let (active, activeCalls) = try window([.make("a")])
         active.model.deletes.requestPurge(["a"])
         await active.model.deletes.preparePurge(["a"])
         #expect(active.backend.purgePlanned.isEmpty)
         #expect(active.model.deletes.confirmation == nil)
         #expect(activeCalls.closed == 0)
 
-        let (other, otherCalls) = window([.make("a", state: .trashed), .make("b", state: .trashed)])
+        let (other, otherCalls) = try window([.make("a", state: .trashed), .make("b", state: .trashed)])
         await other.model.deletes.preparePurge(["b"])
         await other.model.deletes.preparePurge(["a", "b"])
         #expect(other.backend.purgePlanned == [[.init(id: "a", version: 1)]])
@@ -468,7 +469,7 @@ struct ItemWindowTests {
     }
 
     @Test func aDeleteForGoodTheMarfaRefusesKeepsTheWindowOpenWithWhy() async throws {
-        let (checked, checkedCalls) = window([.make("a", state: .trashed)])
+        let (checked, checkedCalls) = try window([.make("a", state: .trashed)])
         checked.backend.refusedOnPurgePlan = ["a": "The item changed."]
         await checked.model.deletes.preparePurge(["a"])
         #expect(checked.model.deletes.confirmation == nil)
@@ -476,7 +477,7 @@ struct ItemWindowTests {
         #expect(checked.model.notice?.text == "The item changed.")
         #expect(checkedCalls.closed == 0)
 
-        let (refused, refusedCalls) = window([.make("a", state: .trashed)])
+        let (refused, refusedCalls) = try window([.make("a", state: .trashed)])
         refused.backend.failing = ["a"]
         await refused.model.deletes.preparePurge(["a"])
         await refused.model.deletes.confirm(try #require(refused.model.deletes.confirmation))
@@ -486,13 +487,13 @@ struct ItemWindowTests {
     }
 
     @Test func aSecondDeleteForGoodWhileOneIsOutDoesNothing() async throws {
-        let (rig, calls) = window([.make("a", state: .trashed)])
+        let (rig, calls) = try window([.make("a", state: .trashed)])
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.purgeGate = gate
         await rig.model.deletes.preparePurge(["a"])
         let question = try #require(rig.model.deletes.confirmation)
         let first = Task { await rig.model.deletes.confirm(question) }
-        while rig.backend.purged.isEmpty { await Task.yield() }
+        try await reach { !rig.backend.purged.isEmpty }
 
         rig.model.deletes.requestPurge(["a"])
         let second = Task { await rig.model.deletes.confirm(question) }

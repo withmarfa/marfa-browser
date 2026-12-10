@@ -3,14 +3,15 @@ import BrowserCore
 import BrowserDesign
 import CoreGraphics
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
 
 @MainActor
 struct BarSearchTests {
-    @Test func theBarsSearchOpensThePaletteOnItems() {
-        let rig = Rig(place: .allItems)
+    @Test func theBarsSearchOpensThePaletteOnItems() throws {
+        let rig = try Rig(place: .allItems)
         rig.model.openSearchFromBar()
         #expect(rig.model.paletteHost.palette.isShown)
         #expect(rig.model.paletteHost.palette.mode == .items)
@@ -21,8 +22,8 @@ struct BarSearchTests {
 
 @MainActor
 struct BarSlotTests {
-    @Test func displayIsAvailableForAListAndHomeButNotAnItemThatFillsThePage() {
-        let rig = Rig(world: [.make("a")], place: .allItems)
+    @Test func displayIsAvailableForAListAndHomeButNotAnItemThatFillsThePage() throws {
+        let rig = try Rig(world: [.make("a")], place: .allItems)
         rig.model.sync()
         #expect(DisplayItems.isAvailable(in: rig.model))
         rig.model.go(to: .home)
@@ -35,23 +36,23 @@ struct BarSlotTests {
         #expect(!DisplayItems.isAvailable(in: nil))
     }
 
-    @Test func viewsShowsWhatAViewIsWhileNoneIsSaved() async {
-        let rig = Rig(place: .home)
+    @Test func viewsShowsWhatAViewIsWhileNoneIsSaved() async throws {
+        let rig = try Rig(place: .home)
         await rig.marfa.catalog.read()
         rig.model.choose(.views)
         #expect(rig.hub.place == .views)
     }
 
-    @Test func viewsGoesToTheFirstSavedView() async {
-        let rig = Rig(place: .home)
+    @Test func viewsGoesToTheFirstSavedView() async throws {
+        let rig = try Rig(place: .home)
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
         await rig.marfa.catalog.read()
         rig.model.choose(.views)
         #expect(rig.hub.place == .view("v1"))
     }
 
-    @Test func aViewSavedWhileViewsShowsNoneTakesItsPlaceWithNoStepOfHistory() async {
-        let rig = Rig(place: .home)
+    @Test func aViewSavedWhileViewsShowsNoneTakesItsPlaceWithNoStepOfHistory() async throws {
+        let rig = try Rig(place: .home)
         rig.model.choose(.views)
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
         await rig.marfa.catalog.read()
@@ -61,8 +62,8 @@ struct BarSlotTests {
         #expect(rig.hub.place == .home)
     }
 
-    @Test func aViewDeletedElsewhereWhileShownGivesWayToViews() async {
-        let rig = Rig(place: .view("v2"))
+    @Test func aViewDeletedElsewhereWhileShownGivesWayToViews() async throws {
+        let rig = try Rig(place: .view("v2"))
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
         await rig.marfa.catalog.read()
         rig.model.settleViews()
@@ -77,8 +78,8 @@ struct BarSlotTests {
         #expect(rig.hub.place == .views)
     }
 
-    @Test func backNeverShowsAViewDeletedInTheApp() async {
-        let rig = Rig(place: .home)
+    @Test func backNeverShowsAViewDeletedInTheApp() async throws {
+        let rig = try Rig(place: .home)
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
         await rig.marfa.catalog.read()
         rig.model.go(to: .view("v2"))
@@ -90,8 +91,8 @@ struct BarSlotTests {
         #expect(rig.hub.place == .home)
     }
 
-    @Test func aWindowOpenedAfterTheViewItShowsWentElsewhereShowsAnother() async {
-        let rig = Rig(place: .view("v2"))
+    @Test func aWindowOpenedAfterTheViewItShowsWentElsewhereShowsAnother() async throws {
+        let rig = try Rig(place: .view("v2"))
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
         await rig.marfa.catalog.read()
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
@@ -100,8 +101,8 @@ struct BarSlotTests {
         #expect(rig.hub.place == .view("v1"))
     }
 
-    @Test func theFirstBackFromAViewThatWentElsewhereGoesAStep() async {
-        let rig = Rig(place: .home)
+    @Test func theFirstBackFromAViewThatWentElsewhereGoesAStep() async throws {
+        let rig = try Rig(place: .home)
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading"), NamedItem(id: "v2", title: "Trips")]
         await rig.marfa.catalog.read()
         rig.model.go(to: .view("v1"))
@@ -114,16 +115,16 @@ struct BarSlotTests {
         #expect(rig.hub.place == .home)
     }
 
-    @Test func aLinkToAViewNotReadYetStillOpensIt() async {
-        let rig = Rig(place: .home)
+    @Test func aLinkToAViewNotReadYetStillOpensIt() async throws {
+        let rig = try Rig(place: .home)
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
         await rig.marfa.catalog.read()
         rig.model.go(to: .view("v9"))
         #expect(rig.hub.place == .view("v9"))
     }
 
-    @Test func aCatalogThatCannotBeReadOfflineLeavesTheViewShown() async {
-        let rig = Rig(place: .view("v1"))
+    @Test func aCatalogThatCannotBeReadOfflineLeavesTheViewShown() async throws {
+        let rig = try Rig(place: .view("v1"))
         rig.backend.viewList = [NamedItem(id: "v1", title: "Reading")]
         await rig.marfa.catalog.read()
         rig.backend.catalogFailure = FakeRefusal(reason: "Offline.")
@@ -132,8 +133,8 @@ struct BarSlotTests {
         #expect(rig.hub.place == .view("v1"))
     }
 
-    @Test func theFoldedPlacesNameWhereTheBrowserIs() {
-        let rig = Rig(place: .tag("lisbon"))
+    @Test func theFoldedPlacesNameWhereTheBrowserIs() throws {
+        let rig = try Rig(place: .tag("lisbon"))
         #expect(BarPlace.currentName(of: rig.model) == .items)
         rig.model.go(to: .yourMarfa(.overview))
         #expect(BarPlace.currentName(of: rig.model) == .yourMarfa)

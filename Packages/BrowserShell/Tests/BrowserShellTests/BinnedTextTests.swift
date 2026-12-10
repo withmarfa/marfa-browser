@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Marfa
 import SwiftUI
+import TestSupport
 import Testing
 
 import enum Marfa.ItemState

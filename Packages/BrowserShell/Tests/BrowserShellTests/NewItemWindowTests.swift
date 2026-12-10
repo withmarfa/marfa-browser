@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -16,8 +17,8 @@ extension RealWindowTests {
         private let titleField = "Title"
         private let required = String(localized: DesignWords.required.text)
 
-        private func makeRig() async -> Rig {
-            let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
+        private func makeRig() async throws -> Rig {
+            let rig = try Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
             rig.backend.typeList = NewItemTests.types
             rig.backend.forms = ["app.plant": NewItemTests.plantForm]
             await rig.marfa.catalog.read()
@@ -33,25 +34,6 @@ extension RealWindowTests {
                 rootView: ShellWindow(model: rig.model, homeAttention: { AnyView(EmptyView()) }))
             NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
             return window
-        }
-
-        /// Lets the window run for a moment, then waits until `reached` holds.
-        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
-            for _ in 0..<5 {
-                pass(window)
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            pass(window)
-            try await reach {
-                if reached() { return true }
-                pass(window)
-                return false
-            }
-        }
-
-        private func pass(_ window: NSWindow) {
-            window.layoutIfNeeded()
-            window.displayIfNeeded()
         }
 
         /// The placeholder of the text field that has the keyboard, or `nil` when no text field has it.
@@ -91,7 +73,7 @@ extension RealWindowTests {
         }
 
         @Test func typingStraightAfterNewItemReachesTheTitle() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -104,7 +86,7 @@ extension RealWindowTests {
         }
 
         @Test func commandReturnWithAFieldMissingMovesTheKeyboardToIt() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -128,7 +110,7 @@ extension RealWindowTests {
         }
 
         @Test func escapeWithNothingTypedClosesAndWithWordsAsks() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -147,7 +129,7 @@ extension RealWindowTests {
         }
 
         @Test func returnInTheTitleGoesToTheTextWhichHoldsItsBytes() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -169,7 +151,7 @@ extension RealWindowTests {
         }
 
         @Test func keysPressedDuringAnAddOrTheRowWaitAreNotTakenByTheText() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -208,7 +190,7 @@ extension RealWindowTests {
         }
 
         @Test func afterAFailedAddTheTextTakesKeysAgain() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -232,7 +214,7 @@ extension RealWindowTests {
         }
 
         @Test func keysPressedInTheTitleDuringAnAddOrTheRowWaitAreNotTaken() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -263,7 +245,7 @@ extension RealWindowTests {
         }
 
         @Test func aSmartPasteIntoTheTextAddsNoSpaces() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)

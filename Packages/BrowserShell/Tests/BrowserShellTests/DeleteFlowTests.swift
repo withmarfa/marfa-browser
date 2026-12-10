@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -248,8 +249,8 @@ struct DeleteFlowTests {
         #expect(recorded.reports.isEmpty)
     }
 
-    @Test func aWindowThatHasGoneSendsNothingToTheBin() async {
-        let rig = Rig(world: [.make("a")])
+    @Test func aWindowThatHasGoneSendsNothingToTheBin() async throws {
+        let rig = try Rig(world: [.make("a")])
         var model: ShellModel? = ShellModel(marfa: rig.marfa)
         let deletes = model?.deletes
         weak let window = model
@@ -320,8 +321,8 @@ struct DeleteFlowTests {
 
     // MARK: The window
 
-    @Test func aWindowsModelGoesWithItsWindowWhenNoDeleteRuns() {
-        let rig = Rig(world: [.make("a")])
+    @Test func aWindowsModelGoesWithItsWindowWhenNoDeleteRuns() throws {
+        let rig = try Rig(world: [.make("a")])
         var model: ShellModel? = ShellModel(marfa: rig.marfa)
         weak let window = model
         model?.deletes.requestEmptyBin()

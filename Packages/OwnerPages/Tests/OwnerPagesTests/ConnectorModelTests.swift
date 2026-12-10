@@ -3,6 +3,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -110,7 +111,7 @@ struct ConnectorModelTests {
     }
 
     @Test func whatTheOwnerTypesWhileSettingsSaveStays() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in
             switch (request.method, request.path) {
             case ("GET", "/plugins/github/connector"): return .ok(control)
@@ -127,7 +128,7 @@ struct ConnectorModelTests {
         connector.draft.values["owner"] = "withmarfa"
         connector.draft.values["repo"] = "marfa"
         let saving = Task { await connector.saveSettings() }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         connector.draft.values["owner"] = "withmarfa-next"
         connector.draft.secrets["token"] = "ghp_typed_during"
         gate.open()

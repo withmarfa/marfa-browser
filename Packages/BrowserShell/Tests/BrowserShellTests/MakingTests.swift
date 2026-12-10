@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -32,7 +33,7 @@ private struct QuickRig {
         backend.forms = forms
         unsaved = UnsavedText()
         told = ToldReports(unsaved)
-        defaults = try #require(UserDefaults(suiteName: "quick-add-\(UUID().uuidString)"))
+        defaults = try ScratchDefaults.make("quick-add")
         let recentTypes = RecentTypes(defaults: defaults, instanceID: "instance-a")
         for type in recent.reversed() { recentTypes.made(type) }
         let outcome = outcome
@@ -797,8 +798,8 @@ struct AddFilesModelTests {
 
 @MainActor
 struct ShellMakingTests {
-    @Test func quickAddClosesThePaletteAtOnce() async {
-        let rig = Rig()
+    @Test func quickAddClosesThePaletteAtOnce() async throws {
+        let rig = try Rig()
         await rig.marfa.catalog.read()
         rig.model.openPalette(.items)
         rig.model.paletteHost.palette.type("tiles")
@@ -810,7 +811,7 @@ struct ShellMakingTests {
 
     /// The palette closes an empty Quick Add as Esc does, and does not open over one that holds words.
     @Test func thePaletteClosesAnEmptyQuickAddAndWaitsForOneWithWords() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         try #require(rig.model.quickAddHost.quickAdd).appear()
@@ -829,15 +830,15 @@ struct ShellMakingTests {
         #expect(!rig.model.paletteHost.palette.isShown)
     }
 
-    @Test func quickAddInTheFeedStartsInTheFeed() async {
-        let rig = Rig(place: .feed)
+    @Test func quickAddInTheFeedStartsInTheFeed() async throws {
+        let rig = try Rig(place: .feed)
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         #expect(rig.model.quickAddHost.quickAdd?.tier == .feed)
     }
 
     @Test func anAddedItemIsAnnouncedWithOpenAndOpensFromTheNotice() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.backend.typeList = QuickRig.types
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
@@ -855,7 +856,7 @@ struct ShellMakingTests {
     }
 
     @Test func aParentThatCouldNotBeLinkedIsSaid() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.backend.parentRefusal = "It is in the Bin."
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
@@ -869,7 +870,7 @@ struct ShellMakingTests {
     }
 
     @Test func droppedFilesOpenTheDialogAndAddInTheCollectionShown() async throws {
-        let rig = Rig(place: .collection("c"))
+        let rig = try Rig(place: .collection("c"))
         await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
         let dialog = try #require(rig.model.sheets.addingFiles)
         #expect(dialog.destination?.id == "c")
@@ -883,7 +884,7 @@ struct ShellMakingTests {
     }
 
     @Test func cancellingTheDialogAddsNothing() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
         rig.model.sheets.cancelAddingFiles()
         #expect(rig.model.sheets.addingFiles == nil)
@@ -891,7 +892,7 @@ struct ShellMakingTests {
     }
 
     @Test func cancelWhileFilesAreBeingAddedLeavesTheDialogUntilTheyAre() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextAddFile = gate
         await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
@@ -908,7 +909,7 @@ struct ShellMakingTests {
     }
 
     @Test func filesDroppedWhileAddingAreRefused() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextAddFile = gate
         await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
@@ -925,7 +926,7 @@ struct ShellMakingTests {
     }
 
     @Test func theNoticeAfterAddingSaysHowManyWereSkipped() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.backend.fileCopies = ["a.txt": .held(count: 1)]
         await rig.model.sheets.addFiles([
             URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt"), URL(filePath: "/tmp/c.txt"),
@@ -939,7 +940,7 @@ struct ShellMakingTests {
     }
 
     @Test func aFailureKeepsTheDialogOpenAndNamesTheFileUntilItIsCancelled() async throws {
-        let rig = Rig(place: .collection("c"))
+        let rig = try Rig(place: .collection("c"))
         rig.backend.fileCopies = ["a.txt": .held(count: 1), "b.txt": .held(count: 1)]
         rig.backend.failingFiles = ["c.txt"]
         await rig.model.sheets.addFiles([
@@ -961,7 +962,7 @@ struct ShellMakingTests {
     }
 
     @Test func aRetryThatSucceedsClosesTheDialogWithOneNotice() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.backend.failingFiles = ["a.txt"]
         await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b.txt")])
         let dialog = try #require(rig.model.sheets.addingFiles)
@@ -973,7 +974,7 @@ struct ShellMakingTests {
     }
 
     @Test func cancellingAfterEveryFileFailedSaysNothingMore() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.backend.failingFiles = ["a.txt"]
         await rig.model.sheets.addFiles([URL(filePath: "/tmp/a.txt")])
         let dialog = try #require(rig.model.sheets.addingFiles)
@@ -984,7 +985,7 @@ struct ShellMakingTests {
     }
 
     @Test func quickAddClosesAtOnceAfterAddAndFadesOnEscape() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         await rig.marfa.catalog.read()
         rig.model.showQuickAdd()
         let quick = try #require(rig.model.quickAddHost.quickAdd)

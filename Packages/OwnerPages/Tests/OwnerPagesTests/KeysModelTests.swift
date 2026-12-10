@@ -3,6 +3,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -73,7 +74,7 @@ struct KeysModelTests {
     }
 
     @Test func whatTheOwnerChangesWhileAKeyIsMadeStays() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in
             guard request.method == "POST" else { return .ok("{\"data\":[]}") }
             gate.hold()
@@ -85,7 +86,7 @@ struct KeysModelTests {
         keys.draft.source = "reader"
         keys.draft.permissions = [.instanceRead]
         let making = Task { await keys.make() }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         keys.draft.label = "Writer"
         gate.open()
 
