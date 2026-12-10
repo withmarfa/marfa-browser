@@ -2,6 +2,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -59,7 +60,7 @@ struct AccountModelTests {
     }
 
     @Test func textTypedWhileTheProfileSavesStays() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let scripted = try await ScriptedMarfa.start { request in
             if request.method == "PATCH" {
                 gate.hold()
@@ -72,7 +73,7 @@ struct AccountModelTests {
         await account.reload()
         account.nameDraft = "Ada L"
         let saving = Task { await account.saveProfile() }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         account.usernameDraft = "ada-typed"
         gate.open()
 

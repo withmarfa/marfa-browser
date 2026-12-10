@@ -2,6 +2,7 @@ import Foundation
 import Marfa
 import MarfaAPI
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import OwnerPages
@@ -27,7 +28,7 @@ private func appDataPage(_ ids: [String], next: String?) -> String {
 @MainActor
 struct PagingTests {
     @Test func twoOverlappingLoadsOfTheAuditLogAppendOnePage() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let held = Mutex(false)
         let scripted = try await ScriptedMarfa.start { request in
             guard request.query.contains("cursor") else { return .ok(auditPage(["a1"], next: "c1")) }
@@ -45,7 +46,7 @@ struct PagingTests {
         await log.reload()
 
         let first = Task { await log.loadMore() }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         await log.loadMore()
         gate.open()
         await first.value
@@ -55,7 +56,7 @@ struct PagingTests {
     }
 
     @Test func twoOverlappingLoadsOfAnAppsDataAppendOnePage() async throws {
-        let gate = RequestGate()
+        let gate = BlockingGate()
         let held = Mutex(false)
         let scripted = try await ScriptedMarfa.start { request in
             guard request.query.contains("cursor") else { return .ok(appDataPage(["i1"], next: "c1")) }
@@ -73,7 +74,7 @@ struct PagingTests {
         await apps.showData(of: "notes")
 
         let first = Task { await apps.loadMoreData(of: "notes") }
-        try await gate.waitForArrival()
+        try await reach { gate.arrivals > 0 }
         await apps.loadMoreData(of: "notes")
         gate.open()
         await first.value
