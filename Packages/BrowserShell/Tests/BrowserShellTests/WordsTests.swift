@@ -34,9 +34,9 @@ import Testing
         }
 
         #expect(Set(asked.keys) == Set(held.keys))
-        for table in held.keys {
-            #expect(asked[table, default: []].subtracting(held[table]!).sorted() == [], "in the code, not in \(table)")
-            #expect(held[table]!.subtracting(asked[table, default: []]).sorted() == [], "in \(table), not in the code")
+        for (table, words) in held {
+            #expect(asked[table, default: []].subtracting(words).sorted() == [], "in the code, not in \(table)")
+            #expect(words.subtracting(asked[table, default: []]).sorted() == [], "in \(table), not in the code")
         }
     }
 
