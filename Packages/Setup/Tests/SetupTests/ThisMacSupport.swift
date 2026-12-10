@@ -47,10 +47,7 @@ final class FakeLocalMarfa: MarfaInstalling {
             state.calls.append(name)
             return state.gate
         }
-        if let gate {
-            await gate.wait()
-            if Task.isCancelled { throw canceled }
-        }
+        if let gate, !(await gate.wait()) { throw canceled }
     }
 
     func install(progress: @escaping @Sendable (LocalMarfa.Progress) -> Void) async throws(InstallFailure)
@@ -124,10 +121,7 @@ final class FakeHost: ConnectorHostInstalling {
             state.calls.append(name)
             return state.gate
         }
-        if let gate {
-            await gate.wait()
-            if Task.isCancelled { throw canceled }
-        }
+        if let gate, !(await gate.wait()) { throw canceled }
     }
 
     func install(
@@ -219,8 +213,7 @@ final class FakeControl: MarfaControl {
     /// A canceled task's call fails, as a real request does.
     func deleteConnectorHost(id: String) async throws(ControlFailure) {
         if let gate = state.withLock({ $0.deleteGate }) {
-            await gate.wait()
-            if Task.isCancelled { throw ControlFailure(reason: "canceled") }
+            if !(await gate.wait()) { throw ControlFailure(reason: "canceled") }
         }
         let failure = state.withLock { state -> ControlFailure? in
             state.deleted.append(id)
@@ -232,9 +225,8 @@ final class FakeControl: MarfaControl {
     }
 
     func updateStatus() async throws(ControlFailure) -> ServerUpdate {
-        if let held = state.withLock({ $0.held }) {
-            await held.wait()
-            if Task.isCancelled { throw ControlFailure(reason: "canceled") }
+        if let held = state.withLock({ $0.held }), !(await held.wait()) {
+            throw ControlFailure(reason: "canceled")
         }
         let read = state.withLock { state -> Result<ServerUpdate, ControlFailure> in
             if state.reads.count > 1 { return state.reads.removeFirst() }

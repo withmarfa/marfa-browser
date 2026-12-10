@@ -13,7 +13,7 @@ import Testing
 public func eventually(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async -> Bool {
     let poll = Duration.milliseconds(10)
     var left = timeout
-    while left > .zero {
+    while left > .zero, !Task.isCancelled {
         if condition() { return true }
         let asleep = ContinuousClock.now
         try? await Task.sleep(for: poll)

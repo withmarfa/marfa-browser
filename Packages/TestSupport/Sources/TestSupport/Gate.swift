@@ -5,10 +5,10 @@ import Synchronization
 /// A wait that ends only when the test opens it, so an answer comes before or after a time limit by the test's choice
 /// rather than by which of two sleeps wakes first.
 ///
-/// A task canceled while it waits goes on at once, as a real call does, and finds `Task.isCancelled` set.
+/// A task canceled while it waits goes on at once, as a real call does, and `wait()` answers `false`.
 @MainActor
 public final class Gate {
-    private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+    private var waiting: [UUID: CheckedContinuation<Bool, Never>] = [:]
 
     /// Whether the test has opened the gate.
     public private(set) var opened = false
@@ -19,15 +19,17 @@ public final class Gate {
     /// A gate can be made anywhere, such as in a fake that is not on the main actor.
     public nonisolated init() {}
 
-    public func wait() async {
+    /// Waits until the gate opens, and answers whether it did: `false` when the task was canceled first.
+    @discardableResult
+    public func wait() async -> Bool {
         arrivals += 1
-        guard !opened else { return }
+        guard !opened else { return true }
         let id = UUID()
-        await withTaskCancellationHandler {
-            guard !Task.isCancelled else { return }
-            await withCheckedContinuation { waiting[id] = $0 }
+        return await withTaskCancellationHandler {
+            guard !Task.isCancelled else { return false }
+            return await withCheckedContinuation { waiting[id] = $0 }
         } onCancel: {
-            Task { @MainActor in self.waiting.removeValue(forKey: id)?.resume() }
+            Task { @MainActor in self.waiting.removeValue(forKey: id)?.resume(returning: false) }
         }
     }
 
@@ -35,7 +37,7 @@ public final class Gate {
         opened = true
         let held = waiting
         waiting = [:]
-        for continuation in held.values { continuation.resume() }
+        for continuation in held.values { continuation.resume(returning: true) }
     }
 }
 
