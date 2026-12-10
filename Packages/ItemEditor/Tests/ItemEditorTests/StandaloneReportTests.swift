@@ -15,22 +15,26 @@ struct StandaloneReportTests {
     final class AlertDesk {
         private(set) var titles: [String] = []
         private var open: [CheckedContinuation<Void, Never>] = []
-        private var arrived: CheckedContinuation<Void, Never>?
-        var shown: Bool { !titles.isEmpty }
+        private var arrived: [CheckedContinuation<Void, Never>] = []
+        /// The most alerts that waited for an answer at the same moment.
+        private(set) var mostAtOnce = 0
 
         var presenter: StandaloneAlert.Presenter {
             { alert in
                 self.titles.append(alert.messageText)
-                self.arrived?.resume()
-                self.arrived = nil
-                await withCheckedContinuation { self.open.append($0) }
+                for waiting in self.arrived { waiting.resume() }
+                self.arrived = []
+                await withCheckedContinuation {
+                    self.open.append($0)
+                    self.mostAtOnce = max(self.mostAtOnce, self.open.count)
+                }
                 return .alertFirstButtonReturn
             }
         }
 
         /// Returns once `count` alerts have been shown.
         func waitUntilShown(_ count: Int = 1) async {
-            while titles.count < count { await withCheckedContinuation { arrived = $0 } }
+            while titles.count < count { await withCheckedContinuation { arrived.append($0) } }
         }
 
         /// Answers the oldest alert still waiting.
@@ -48,12 +52,11 @@ struct StandaloneReportTests {
             fields: [field])
         var ran = false
         let work = Task {
-            while !gate.shown { await Task.yield() }
+            await gate.waitUntilShown()
             ran = true
         }
 
         reports.tell(report)
-        await gate.waitUntilShown()
         await work.value
 
         #expect(ran, "A main-actor task started before the alert runs while the alert waits.")
@@ -103,8 +106,6 @@ struct StandaloneReportTests {
                     fields: []))
         }
         await gate.waitUntilShown()
-        await Task.yield()
-        #expect(gate.titles.count == 1, "The second alert waits for the first.")
         gate.answer()
         await gate.waitUntilShown(2)
         gate.answer()
@@ -113,5 +114,6 @@ struct StandaloneReportTests {
         await reports.answered()
 
         #expect(gate.titles.map { $0.contains("First") ? 1 : $0.contains("Second") ? 2 : 3 } == [1, 2, 3])
+        #expect(gate.mostAtOnce == 1, "Each alert waits for the one before it to be answered.")
     }
 }

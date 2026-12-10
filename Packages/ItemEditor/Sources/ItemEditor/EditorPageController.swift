@@ -38,6 +38,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private let pageURL: URL
     private let folder: URL
     private let flushLimit: Duration
+    /// How long a failed hand-over stands for the page's other field.
+    private let failureMemory: Duration
     private var router: Router?
     private var itemID = ""
     private var isReady = false
@@ -77,11 +79,13 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     /// - Parameters:
     ///   - folder: The editor page's folder, which holds `index.html`.
     ///   - flushLimit: How long the page has to hand its text over or to answer an offered title.
-    init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5)) {
+    ///   - failureMemory: How long a failed hand-over stands for the page's other field.
+    init(folder: URL, itemID: String, flushLimit: Duration = .seconds(5), failureMemory: Duration = .seconds(1)) {
         self.folder = folder
         self.pageURL = folder.appending(path: "index.html")
         self.itemID = itemID
         self.flushLimit = flushLimit
+        self.failureMemory = failureMemory
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         webView = EditorWebKitView(frame: .zero, configuration: configuration)
@@ -425,16 +429,13 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         return handed
     }
 
-    /// How long a failed hand-over stands for the page's other field.
-    private static let failureMemory: Duration = .seconds(1)
-
     /// Asks the page for what `function` hands over, again while the page says it is composing or importing.
     private func handOver<Text>(
         _ function: EditorPageFunction, values: () -> [Any], reading read: (Any) -> Text?
     ) async -> PageHandOver<Text> {
         // A page that just failed to answer for one field is not waited on again for the other.
         if let lastFailure, lastFailure.function != function,
-            ContinuousClock.now - lastFailure.at < Self.failureMemory
+            ContinuousClock.now - lastFailure.at < failureMemory
         {
             return .failed(lastFailure.reason)
         }

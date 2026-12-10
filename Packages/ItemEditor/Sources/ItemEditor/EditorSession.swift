@@ -209,7 +209,6 @@ public final class EditorSession {
     /// The wait before a title changed elsewhere is offered to the page again, after the page gave no answer or while
     /// an input method composes there.
     private var titleRetry: Task<Void, Never>?
-    private static let titleRetryDelay: Duration = .milliseconds(500)
     private var heldBack: ItemText?
     /// The newest version of the item the session has heard of.
     private var latest: ItemText?
@@ -225,17 +224,21 @@ public final class EditorSession {
     private let unsavedText: UnsavedText?
     private let rescue: TextRescue
     private let saveDelay: Duration
+    private let titleRetryDelay: Duration
 
-    /// - Parameter saveDelay: How long typing pauses before the text is saved.
+    /// - Parameters:
+    ///   - saveDelay: How long typing pauses before the text is saved.
+    ///   - titleRetryDelay: How long a title the page could not take waits before it is offered again.
     public init(
         document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue = .standard(),
-        saveDelay: Duration = .seconds(1)
+        saveDelay: Duration = .seconds(1), titleRetryDelay: Duration = .milliseconds(500)
     ) {
         self.document = document
         self.itemID = document.id
         self.unsavedText = unsavedText
         self.rescue = rescue
         self.saveDelay = saveDelay
+        self.titleRetryDelay = titleRetryDelay
     }
 
     // MARK: Lifecycle
@@ -1266,8 +1269,8 @@ public final class EditorSession {
     /// title, or the page answers again.
     private func offerTitleAgain() {
         guard titleRetry == nil else { return }
-        titleRetry = Task { [weak self] in
-            try? await Task.sleep(for: Self.titleRetryDelay)
+        titleRetry = Task { [weak self, titleRetryDelay] in
+            try? await Task.sleep(for: titleRetryDelay)
             guard !Task.isCancelled, let self else { return }
             self.titleRetry = nil
             await self.serially(.titleRetry) {

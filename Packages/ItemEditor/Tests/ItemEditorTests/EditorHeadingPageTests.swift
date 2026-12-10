@@ -202,10 +202,9 @@ struct EditorHeadingPageTests {
             return window.loadedBefore || !window.editor || !field || field.disabled ? null : field.value
             """
         var title: String?
-        let end = ContinuousClock.now + .seconds(30)
-        while title == nil, ContinuousClock.now < end {
+        _ = await eventuallyAsking(timeout: .seconds(30)) {
             title = try? await page.run(shown) as? String
-            if title == nil { try await Task.sleep(for: .milliseconds(20)) }
+            return title != nil
         }
         #expect(title == "Old")
         #expect(await page.controller.offerTitle("From elsewhere", replacing: "Old") == .shown)
@@ -508,16 +507,14 @@ struct EditorHeadingPageTests {
         let place = page.controller.headingPlace
         /// Waits for `reached`, drawing the page meanwhile: a page in a window not on screen says what it sees only
         /// as it is drawn.
-        func drawing(until reached: () -> Bool) async -> Bool {
-            let end = ContinuousClock.now + .seconds(10)
-            while !reached(), ContinuousClock.now < end {
+        func drawing(until reached: @MainActor () -> Bool) async -> Bool {
+            await eventuallyAsking {
                 _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
-                try? await Task.sleep(for: .milliseconds(20))
+                return reached()
             }
-            return reached()
         }
         _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
-        try await Task.sleep(for: .milliseconds(100))
+        try await EditorPageTests.letThePageRunItsTurns(page.controller)
         #expect(place.titleIsVisible, "A heading the page has only just drawn is not a title scrolled away.")
 
         try await page.run("window.scrollTo(0, 2000)")

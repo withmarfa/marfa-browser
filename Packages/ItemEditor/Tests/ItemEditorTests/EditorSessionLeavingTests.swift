@@ -17,12 +17,14 @@ struct EditorSessionLeavingTests {
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
         editor.bodyEdited("Typed body")
-        document.pause = .milliseconds(400)
+        let held = Gate()
+        document.answerGate = held
 
         let leaving = Task { await editor.stop() }
         #expect(await eventually { document.saves.count == 1 })
         // The old editor is still on screen while its last save is out.
         editor.title = "Typed title"
+        held.open()
         await leaving.value
 
         #expect(document.current?.body == "Typed body")
@@ -157,11 +159,13 @@ struct EditorSessionLeavingTests {
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
         document.change(body: "Written elsewhere", tell: false)
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.bodyEdited("Mine")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         await editor.save()
         let shownFile = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") }?.file)

@@ -403,12 +403,14 @@ struct EditorClosingTests {
         #expect(scratch.texts == ["A"])
 
         document.answer = .server
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.bodyEdited("AB")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 2 })
-        // Typed while “AB” saves, and closed within a second, before its pause.
+        // Typed while “AB” saves.
         editor.bodyEdited("ABC")
+        held.open()
         await saving.value
 
         #expect(document.current?.body == "AB")
@@ -427,10 +429,12 @@ struct EditorClosingTests {
         document.change(body: "Theirs", tell: false)
         editor.bodyEdited("Mine")
         let readsBefore = document.reads
-        document.readPause = .milliseconds(300)
+        let held = Gate()
+        document.readGate = held
         let saving = Task { await editor.save() }
         #expect(await eventually { document.reads > readsBefore })
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         try #require(editor.holdsTextOfACopy)
         #expect(editor.hasTextNotKept)

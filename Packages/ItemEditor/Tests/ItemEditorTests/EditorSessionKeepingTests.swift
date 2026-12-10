@@ -82,7 +82,7 @@ struct EditorSessionKeepingTests {
         #expect(scratch.texts == ["Typed long ago"])
         #expect(editor.notices.map(\.kind) == [.keptInFile])
         #expect(editor.body == "Theirs 11")
-        try await Task.sleep(for: .milliseconds(100))
+        await editor.save()
         #expect(document.saves.isEmpty, "Text whose version is not known is never sent.")
     }
 
@@ -479,11 +479,13 @@ struct EditorSessionKeepingTests {
         await editor.start()
         editor.attach(page)
         document.change(body: "Written elsewhere", tell: false)
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.bodyEdited("Mine")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         #expect(document.copies["copy-1"]?.body == "Mine")
 
@@ -535,11 +537,13 @@ struct EditorSessionKeepingTests {
         document.change(body: "Theirs", tell: false)
         editor.bodyEdited("Mine")
         let readsBefore = document.reads
-        document.readPause = .milliseconds(300)
+        let held = Gate()
+        document.readGate = held
         let saving = Task { await editor.save() }
         #expect(
             await eventually { document.reads > readsBefore }, "The save became a copy, and the item is read again.")
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
 
         #expect(document.copies["copy-1"]?.body == "Mine")
@@ -654,7 +658,6 @@ struct EditorSessionKeepingTests {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(body: "Old"))
-        document.pause = .milliseconds(200)
         document.otherWriterAfterSave = "Theirs"
         let editor = session(document, rescue: scratch.rescue)
         let page = FakePage()
@@ -666,7 +669,6 @@ struct EditorSessionKeepingTests {
 
         #expect(await eventually { editor.body == "Theirs" }, "The change made after the save is taken up.")
         #expect(page.shown.last == "Theirs")
-        document.pause = nil
         editor.bodyEdited("Theirs and more")
         await editor.save()
         #expect(document.saves.last == .init(edit: DocumentEdit(body: "Theirs and more"), readAt: 3))
@@ -677,7 +679,8 @@ struct EditorSessionKeepingTests {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(body: "Old"))
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         document.otherWriterAfterSave = "Theirs"
         let editor = session(document, rescue: scratch.rescue)
         let page = FakePage()
@@ -688,8 +691,8 @@ struct EditorSessionKeepingTests {
         let saving = Task { await editor.save() }
         #expect(await eventually { document.current?.body == "Theirs" })
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
-        document.pause = nil
         await editor.save()
 
         #expect(

@@ -30,6 +30,17 @@ struct EditorPageTests {
         return String(text.prefix(count))
     }
 
+    /// Returns once the page has run what it had queued: its timers due now and its next two frames. A report the page
+    /// was going to make after loading has reached the app by then, since the page's messages arrive in order.
+    static func letThePageRunItsTurns(_ controller: EditorPageController) async throws {
+        _ = try await controller.webView.callAsyncJavaScript(
+            """
+            await new Promise((done) => setTimeout(done, 0))
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+            return true
+            """, arguments: [:], in: nil, contentWorld: .page)
+    }
+
     /// Waits until the page holds the text it was given and answers that it has nothing to report.
     private func settle(_ controller: EditorPageController) async -> PageHandOver<HandedOverText>? {
         await controller.loaded(timeout: .seconds(120))
@@ -56,14 +67,8 @@ struct EditorPageTests {
         let started = clock.now
         controller.show(body)
         // The page answers the load once it holds the new text.
-        var opened: Duration?
-        while started.duration(to: clock.now) < .seconds(120) {
-            if controller.showsText {
-                opened = started.duration(to: clock.now)
-                break
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        let shown = await eventually(timeout: .seconds(120)) { controller.showsText }
+        let opened = shown ? started.duration(to: clock.now) : nil
         let held = await settle(controller)
         let elapsed = started.duration(to: clock.now)
         print(
@@ -72,7 +77,7 @@ struct EditorPageTests {
         #expect(opened != nil)
 
         #expect(held == .nothing, "The page holds exactly the text it was given: there is nothing to save.")
-        try await Task.sleep(for: .seconds(1))
+        try await Self.letThePageRunItsTurns(controller)
         #expect(reported.isEmpty, "The page never reported a change to text nobody touched.")
         #expect(trouble.isEmpty)
         #expect(await settle(controller) == .nothing)
@@ -95,7 +100,8 @@ struct EditorPageTests {
         #expect(text == nil || text is NSNull, "The page says the text is as it was given.")
     }
 
-    @Test func textHandedOverBeforeThePageTookNewerTextCarriesTheShowingItWasTypedInto() async throws {
+    @Test(.timeLimit(.minutes(3)))
+    func textHandedOverBeforeThePageTookNewerTextCarriesTheShowingItWasTypedInto() async throws {
         let folder = try #require(ItemEditor.pageFolder)
         let controller = EditorPageController(folder: folder, itemID: "item-1", flushLimit: .seconds(60))
         defer { controller.teardown() }
@@ -110,20 +116,16 @@ struct EditorPageTests {
         try await run(
             """
             const flush = window.editor.flush
+            window.flushed = new Promise((flushed) => { window.markFlushed = flushed })
             window.editor.flush = (expected) => {
               window.editor.format('taskList', null, expected)
               const answer = flush(expected)
-              window.flushed = true
+              window.markFlushed(true)
               return new Promise((answered) => { window.answerFlush = () => answered(answer) })
             }
             """)
         let handing = Task { await controller.handOver() }
-        var flushed = false
-        for _ in 0..<1000 where !flushed {
-            flushed = try await run("return window.flushed === true") as? Bool ?? false
-            if !flushed { try await Task.sleep(for: .milliseconds(10)) }
-        }
-        #expect(flushed)
+        #expect(try await run("return await window.flushed") as? Bool == true)
         controller.show("Outside\n")
         #expect(await eventually { controller.showsText })
 
