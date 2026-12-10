@@ -15,6 +15,8 @@ public enum StandaloneAlert {
     public typealias Presenter = @MainActor (NSAlert) async -> NSApplication.ModalResponse
 
     /// Ends one alert from code, such as when a quit answers the question it shows.
+    ///
+    /// One handle ends one alert.
     @MainActor
     public final class Handle {
         fileprivate var finish: (@MainActor (NSApplication.ModalResponse) -> Void)?
@@ -28,7 +30,8 @@ public enum StandaloneAlert {
         ///
         /// Does nothing once the alert has ended.
         ///
-        /// An alert on screen is stopped and closed. One not yet on screen never shows.
+        /// An alert on screen is stopped and closed. One not yet on screen never shows. One under another app modal stays
+        /// on screen for the person, since only the top modal session can be stopped; its answer is ignored.
         public func end(with response: NSApplication.ModalResponse) {
             guard !ended else { return }
             ended = true
