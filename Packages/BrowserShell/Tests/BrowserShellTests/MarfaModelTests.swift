@@ -116,15 +116,14 @@ struct MarfaModelTests {
     }
 
     @Test func aRunOfChangesIsOneReadOfWhatTheyName() async throws {
-        // The run ends when the test says. The catalog takes the five changes in one turn, so the run it starts at the
-        // first holds all of them, and a second run would wait at the gate too.
+        // The run ends when the test says, once the catalog holds all five changes.
         let gate = Gate()
         let rig = try Rig(catalogPause: { _ in await gate.wait() })
         await started(rig)
         defer { rig.marfa.stop() }
         #expect(rig.backend.tagReads == 1)
         for _ in 0..<5 { rig.backend.changeCatalog(.tags) }
-        try await reach { gate.arrivals >= 1 }
+        try await reach { rig.marfa.catalog.changesGathered == 5 && gate.arrivals >= 1 }
         gate.open()
         try await reach { rig.backend.tagReads >= 2 }
         #expect(gate.arrivals == 1, "The five changes are one run.")

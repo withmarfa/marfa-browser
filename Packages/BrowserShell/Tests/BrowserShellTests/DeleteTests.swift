@@ -86,7 +86,8 @@ struct DeleteTests {
         // The refused Move to Bin would show within this wait, which ends at once if it does.
         #expect(
             !(await eventually(timeout: .milliseconds(100)) {
-                rig.backend.previewed.count > 1 || rig.backend.applied.count > 1 || rig.model.deletes.confirmation != nil
+                rig.backend.previewed.count > 1 || rig.backend.applied.count > 1
+                    || rig.model.deletes.confirmation != nil
             }))
 
         #expect(rig.backend.previewed == [["a"]])

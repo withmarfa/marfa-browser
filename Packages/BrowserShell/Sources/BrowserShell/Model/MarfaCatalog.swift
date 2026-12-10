@@ -26,6 +26,8 @@ final class MarfaCatalog {
     @ObservationIgnored private let gatherFor: Duration
     @ObservationIgnored private let pause: Pause
     @ObservationIgnored private var pending: CatalogChange = []
+    /// How many changes have been gathered into a run, for a test to see that a run has all it was given.
+    @ObservationIgnored private(set) var changesGathered = 0
     @ObservationIgnored private var gathering: Task<Void, Never>?
     @ObservationIgnored private var attempted: CatalogChange = []
     @ObservationIgnored private var isStopped = false
@@ -136,6 +138,7 @@ final class MarfaCatalog {
     }
 
     private func gather(_ change: CatalogChange) {
+        changesGathered += 1
         pending.formUnion(change)
         guard gathering == nil else { return }
         gathering = Task { [weak self, wait = gatherFor, pause] in

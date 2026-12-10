@@ -168,7 +168,9 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         let write: QueuedWrite
         let fields: PartFields
         do {
-            switch try await KeyChange.retrying(for: patience, pause: keyChangePause, { try await queue(edit, readAt: version) }) {
+            switch try await KeyChange.retrying(
+                for: patience, pause: keyChangePause, { try await queue(edit, readAt: version) })
+            {
             case .answered(let outcome): return outcome
             case .queued(let queued, let names): (write, fields) = (queued, names)
             }
