@@ -8,7 +8,7 @@ struct TellingLedgerTests {
     private let file = URL(filePath: "/Unsaved Text/Body.md")
 
     private func piece(_ text: String, in file: URL?, from source: UnkeptText.Source = .part(.body)) -> UnkeptText {
-        UnkeptText(source: source, field: "Text", text: text, reason: "Refused.", file: file)
+        UnkeptText(source: source, text: text, reason: "Refused.", file: file)
     }
 
     @Test func anAcknowledgedPieceStaysSoOnlyWhileItIsUnchanged() {

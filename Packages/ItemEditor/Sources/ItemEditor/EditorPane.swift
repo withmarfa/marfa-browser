@@ -227,6 +227,8 @@ private struct EditorContent: View {
 
 /// Which notices show, so a notice comes and goes on the window's motion.
 private struct NoticesShown: Equatable {
+    // periphery:ignore - Equality compares each field, which tells the window a notice came or went.
     let linkNote: String?
+    // periphery:ignore - Equality compares it, as it does the note.
     let notices: [UUID]
 }

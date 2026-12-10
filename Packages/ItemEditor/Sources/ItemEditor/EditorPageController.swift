@@ -40,6 +40,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private let flushLimit: Duration
     /// How long a failed hand-over stands for the page's other field.
     private let failureMemory: Duration
+    // periphery:ignore - Owns the router, which the web view's delegates hold only weakly.
     private var router: Router?
     private var itemID = ""
     private var isReady = false

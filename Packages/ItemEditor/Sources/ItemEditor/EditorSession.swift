@@ -17,21 +17,19 @@ public enum EditorPart: String, Hashable, Sendable, CaseIterable {
 }
 
 /// A piece of text the Marfa does not hold.
-public struct UnkeptText: Hashable, Sendable {
+struct UnkeptText: Hashable, Sendable {
     /// Where the text came from: a part of the item, or text that never went to the item, kept in a file.
-    public enum Source: Hashable, Sendable {
+    enum Source: Hashable, Sendable {
         case part(EditorPart)
         case filed(UUID)
     }
 
-    public let source: Source
-    /// The field the text belongs to, in words the person reads.
-    public let field: String
-    public let text: String
+    let source: Source
+    let text: String
     /// Why the Marfa does not hold the text, without saying where the text is.
-    public let reason: String
+    let reason: String
     /// The file that holds the text byte for byte as it is now, when one does.
-    public let file: URL?
+    let file: URL?
 }
 
 /// What the page holds of one field that the app has not yet been told.
@@ -66,7 +64,7 @@ public enum TitleShown: Hashable, Sendable {
 /// The session holds the title and saves it. A page that draws no title, such as a test's, takes the defaults: every
 /// title is shown, and there is none to hand over.
 @MainActor
-public protocol EditorPageDriving: AnyObject {
+protocol EditorPageDriving: AnyObject {
     /// Shows `markdown` in place of what the page holds, and gives the number of this showing.
     ///
     /// Each report of the page's text carries the number of the showing it was typed into.
@@ -85,9 +83,9 @@ public protocol EditorPageDriving: AnyObject {
 }
 
 extension EditorPageDriving {
-    public func setTitle(_ title: String) {}
-    public func offerTitle(_ title: String, replacing expected: String) async -> TitleShown { .shown }
-    public func handOverTitle() async -> PageHandOver<String> { .nothing }
+    func setTitle(_ title: String) {}
+    func offerTitle(_ title: String, replacing expected: String) async -> TitleShown { .shown }
+    func handOverTitle() async -> PageHandOver<String> { .nothing }
 }
 
 /// Whether two texts are the same bytes.
@@ -131,9 +129,9 @@ func same(_ first: String?, _ second: String?) -> Bool {
 /// ends as queued, and its settlement is a job of its own.
 @MainActor
 @Observable
-public final class EditorSession {
+final class EditorSession {
     /// Where the session is in opening the item.
-    public enum Phase: Hashable, Sendable {
+    enum Phase: Hashable, Sendable {
         case opening
         case ready
         /// The copy does not hold the item yet.
@@ -160,19 +158,18 @@ public final class EditorSession {
         case stop
     }
 
-    public let itemID: String
-    public private(set) var phase = Phase.opening
-    public private(set) var notices: [Notice] = []
+    private(set) var phase = Phase.opening
+    private(set) var notices: [Notice] = []
     /// Whether the item was read, so its text can be edited.
-    public var canEdit: Bool { opened }
+    var canEdit: Bool { opened }
     /// Whether a connector keeps the item read only.
     ///
     /// This is advice: editing is allowed.
-    public private(set) var readOnly = false
+    private(set) var readOnly = false
     /// Whether text typed since a save became a copy is kept in a file instead of going to the item.
-    public var holdsTextOfACopy: Bool { states.values.contains { $0.copy != nil } }
+    var holdsTextOfACopy: Bool { states.values.contains { $0.copy != nil } }
     /// The title, as the person has it in the field.
-    public var title = "" {
+    var title = "" {
         didSet {
             guard !same(title, oldValue) else { return }
             renameFields()
@@ -180,7 +177,7 @@ public final class EditorSession {
         }
     }
     /// The body, as the page last reported it.
-    public private(set) var body = ""
+    private(set) var body = ""
 
     /// What the page showed in one showing: the body and the version it was based on.
     private struct Showing {
@@ -229,12 +226,11 @@ public final class EditorSession {
     /// - Parameters:
     ///   - saveDelay: How long typing pauses before the text is saved.
     ///   - titleRetryDelay: How long a title the page could not take waits before it is offered again.
-    public init(
+    init(
         document: any ItemDocument, unsavedText: UnsavedText? = nil, rescue: TextRescue = .standard(),
         saveDelay: Duration = .seconds(1), titleRetryDelay: Duration = .milliseconds(500)
     ) {
         self.document = document
-        self.itemID = document.id
         self.unsavedText = unsavedText
         self.rescue = rescue
         self.saveDelay = saveDelay
@@ -247,7 +243,7 @@ public final class EditorSession {
     ///
     /// A document that reports where its item stands (`DocumentPresenceReporting`) tells the session when the item has
     /// not reached this Mac yet, and when it is moved to the Bin or deleted.
-    public func start() async {
+    func start() async {
         guard watchers.isEmpty else { return }
         register()
         let updates = document.updates()
@@ -285,7 +281,7 @@ public final class EditorSession {
     /// registered with `UnsavedText`, holding the session, until a flush whose report the person sees names it, so a
     /// quit still asks about it. Showing another item, closing the window and signing out call this. It runs after
     /// every job before it on the queue, and a second call finds the session stopped.
-    public func stop() async {
+    func stop() async {
         await serially(.stop) { await self.stopping() }
     }
 
@@ -385,7 +381,7 @@ public final class EditorSession {
     /// became a copy, text typed into an item in the Bin or deleted, and text that never went to the item, kept in a file.
     /// Text waiting for its pause is not, since closing saves it. Once the session has stopped, it is all text that is
     /// not saved, since a stopped session sends nothing.
-    public var unkeptText: [UnkeptText] {
+    var unkeptText: [UnkeptText] {
         guard opened else { return [] }
         return EditorPart.allCases.flatMap { pieces(of: $0, checkingFiles: true) }
     }
@@ -404,7 +400,7 @@ public final class EditorSession {
             let file = text.file.flatMap { !checkingFiles || rescue.holds($0, exactly: text.text) ? $0 : nil }
             pieces.append(
                 UnkeptText(
-                    source: .filed(text.id), field: EditorPart.body.fieldName, text: text.text, reason: text.reason,
+                    source: .filed(text.id), text: text.text, reason: text.reason,
                     file: file))
         }
         return pieces
@@ -433,7 +429,7 @@ public final class EditorSession {
             return nil
         }
         return UnkeptText(
-            source: .part(part), field: part.fieldName, text: text, reason: reason,
+            source: .part(part), text: text, reason: reason,
             file: fileHoldingDraft(part, checking: checkingFiles))
     }
 
@@ -461,7 +457,7 @@ public final class EditorSession {
     /// Drawing the editor asks this on every keystroke, so it compares no text and reads no file unless a part has a
     /// failure or a copy, the item is in the Bin or gone, or some text is filed. A file the session wrote counts as
     /// holding its text here; a flush checks the file before it tells the person anything.
-    public var hasTextNotKept: Bool {
+    var hasTextNotKept: Bool {
         guard opened, !stopped else { return false }
         guard !telling.filed.isEmpty || states.values.contains(where: mayHoldUnkeptText) else { return false }
         return EditorPart.allCases.contains { part in
@@ -483,7 +479,7 @@ public final class EditorSession {
     /// The person chose Quit Anyway after a quit's flush listed this session's text.
     ///
     /// It acknowledges each piece the flush named in a file, while that piece is unchanged.
-    public func quitConfirmed() {
+    func quitConfirmed() {
         telling.wentAhead(over: unkeptText)
     }
 
@@ -501,7 +497,7 @@ public final class EditorSession {
     /// The flush counts as one whose report the person sees, so the caller hands the report to ``UnkeptTextReports``,
     /// which makes a quit ask about it until the person has read it, and the session tells of the text no more. Text
     /// that could not go to a file is told of again on every flush.
-    public func reportAfterClosing() async -> UnkeptTextReport? {
+    func reportAfterClosing() async -> UnkeptTextReport? {
         guard stopped, let unsavedText else { return nil }
         let parts = EditorPart.allCases.filter { lingering[$0] != nil }
         guard !parts.isEmpty else { return nil }
@@ -518,14 +514,14 @@ public final class EditorSession {
     }
 
     /// Connects the page that shows the title and the body, and shows it both now.
-    public func attach(_ page: any EditorPageDriving) {
+    func attach(_ page: any EditorPageDriving) {
         self.page = page
         guard opened else { return }
         page.setTitle(title)
         showBody(body)
     }
 
-    public func detach(_ page: any EditorPageDriving) {
+    func detach(_ page: any EditorPageDriving) {
         if self.page === page { self.page = nil }
     }
 
@@ -570,7 +566,7 @@ public final class EditorSession {
     }
 
     /// The person changed the title in the page's field.
-    public func titleEdited(_ text: String) {
+    func titleEdited(_ text: String) {
         guard opened else { return }
         title = text
     }
@@ -614,7 +610,7 @@ public final class EditorSession {
     ///   into a showing the page has since replaced is saved on the version that showing was based on, so the Marfa
     ///   merges it or keeps it as a copy, and never writes it over the newer text. Text from a showing the session no
     ///   longer remembers goes to a file.
-    public func bodyEdited(_ markdown: String, generation: Int? = nil) {
+    func bodyEdited(_ markdown: String, generation: Int? = nil) {
         guard opened else { return }
         // Text from the page arrives as a bridged string, which every comparison would read again in full: read it
         // into the session's own bytes once.
@@ -667,7 +663,7 @@ public final class EditorSession {
     /// editor closes (``reportAfterClosing()``), and each shows its report. What the failure names counts as told only
     /// once `UnsavedText` says the answer reached that report (``told(_:)``), so an answer after its time limit tells
     /// nothing.
-    public func flush(_ part: EditorPart) async -> FlushOutcome {
+    func flush(_ part: EditorPart) async -> FlushOutcome {
         // Only this flush's report counts for Quit Anyway, not an earlier quit's, even while this flush waits.
         telling.flushStarted(part, with: pieces(of: part), editorShows: !stopped)
         // The page is asked before the job, as its typing reaches the session, so a page that cannot answer holds up
@@ -861,12 +857,12 @@ public final class EditorSession {
     ///
     /// Text typed while an earlier save of the same part waits in the queue goes to the queue too, on the version both
     /// were read at: the Marfa's core moves it onto the version the earlier save makes once that is accepted.
-    public func save() async {
+    func save() async {
         await serially(.pass) { await self.pass(retrying: false) }
     }
 
     /// Sends the text a save did not keep once more.
-    public func tryAgain() async {
+    func tryAgain() async {
         await serially(.pass) { await self.pass(retrying: true) }
     }
 
@@ -1147,7 +1143,7 @@ public final class EditorSession {
     /// Shows what the item holds in place of text typed since a save became a copy.
     ///
     /// That text stays in its file.
-    public func showItemText() async {
+    func showItemText() async {
         await serially(.showItemText) { await self.showingItemText() }
     }
 
@@ -1324,18 +1320,18 @@ public final class EditorSession {
     // MARK: Notices
 
     /// Tells the person something went wrong with the page itself.
-    public func pageTrouble(_ message: String) {
+    func pageTrouble(_ message: String) {
         replaceNotices(of: nil, with: Notice(kind: .pageTrouble, reason: .stated(message)), onlyKind: .pageTrouble)
     }
 
     /// Keeps text the page refused in a new file, and tells the person in a notice of its own.
-    public func keepRefusedText(_ text: String) {
+    func keepRefusedText(_ text: String) {
         guard !text.isEmpty else { return }
         keepInFile(text, reason: nil, kind: .foldedText)
     }
 
     /// Removes `notice`, which acknowledges the unkept text it names in the file it names, as that text is now.
-    public func dismiss(_ notice: Notice) {
+    func dismiss(_ notice: Notice) {
         removeNotices { $0.id == notice.id }
         for piece in unkeptText where names(notice, piece) { telling.acknowledge(piece) }
     }
@@ -1352,13 +1348,13 @@ public final class EditorSession {
 
     /// Whether the notice offers Try Again now: nothing is sent to an item in the Bin or deleted, and nothing of a part
     /// the item holds as the editor shows it.
-    public func offersTryAgain(_ notice: Notice) -> Bool {
+    func offersTryAgain(_ notice: Notice) -> Bool {
         guard notice.canTryAgain, phase == .ready else { return false }
         return notice.part.map(isUnsaved) ?? true
     }
 
     /// The text of a notice for the person to copy, with the title first.
-    public func unsentText(of notice: Notice) -> String? {
+    func unsentText(of notice: Notice) -> String? {
         guard let unsent = notice.unsent else { return nil }
         return [unsent.title, unsent.body].compactMap { $0 }.joined(separator: "\n\n")
     }
