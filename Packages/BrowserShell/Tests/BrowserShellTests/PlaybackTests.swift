@@ -43,8 +43,9 @@ struct PlaybackTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let playback = Playback(url: url)
         try await reach { playback.duration > 0 }
-        playback.seek(to: playback.duration - 0.2)
-        try await Task.sleep(for: .milliseconds(200))
+        let nearEnd = playback.duration - 0.2
+        playback.seek(to: nearEnd)
+        try await reach { playback.player.currentTime().seconds >= nearEnd - 0.05 }
         playback.toggle()
         try await reach { playback.isPlaying }
         try await reach { !playback.isPlaying }

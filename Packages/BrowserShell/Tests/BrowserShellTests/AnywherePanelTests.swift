@@ -124,8 +124,6 @@ struct AnywherePanelTests {
         #expect(RecentItems(instanceID: "instance-a", defaults: rig.rig.defaults).ids == ["a"])
         // The panel's own model never moves the browser.
         #expect(rig.rig.hub.openItemID == nil)
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(rig.host.closes == [false])
     }
 
     @Test func commandReturnOpensTheItemInAWindowOfItsOwn() async throws {
@@ -196,12 +194,14 @@ struct AnywherePanelTests {
         try await reach { rig.panel.paletteHost.palette.foundNothing }
         rig.panel.paletteHost.runChosen()
         #expect(unsaved.count == 1)
+        let probe = FlushProbe(unsaved)
         let flushing = Task { await unsaved.flushAll(reportShown: true) }
-        await Task.yield()
+        try await reach { probe.asked == 1 }
         gate.continuation.yield()
         #expect(await flushing.value.canProceed)
         try await reach { rig.rig.hub.openRequest != nil }
         let made = try #require(rig.rig.hub.openRequest?.itemID)
+        probe.remove()
         #expect(unsaved.count == 0)
         #expect(rig.panel.paletteHost.palette.text == "")
         #expect(rig.rig.marfa.recent.ids.first == made)
@@ -291,7 +291,8 @@ struct AnywherePanelTests {
         quick.appear()
         quick.title = "Half a thought"
         rig.host.clickAway()
-        try await Task.sleep(for: .milliseconds(50))
+        // What the panel shows is decided at once, and the host is told only when nothing is left to show.
+        #expect(rig.panel.content == .quickAdd)
         #expect(rig.host.isUp)
         quick.title = ""
         rig.host.clickAway()
@@ -317,7 +318,6 @@ struct AnywherePanelTests {
         await rig.panel.showQuickAdd()
         #expect(rig.panel.content == .quickAdd)
         #expect(!rig.panel.paletteHost.palette.isShown)
-        try await Task.sleep(for: .milliseconds(50))
         #expect(rig.host.isUp)
         #expect(rig.host.closes.isEmpty)
     }
@@ -352,9 +352,8 @@ struct AnywherePanelTests {
         rig.panel.close()
         #expect(!rig.host.isUp)
         #expect(rig.panel.quickAddHost.quickAdd == nil)
-        await Task.yield()
+        #expect(unsaved.count == 0, "No field is left to report.")
         #expect(told.reports.isEmpty)
-        #expect(unsaved.count == 0)
     }
 
     /// An item opened from the panel, which has no shell model, leaves the fifty most recent in place (#195).

@@ -12,7 +12,8 @@ struct MarfaDocumentTests {
     private func documents(
         _ fake: FakeCopy, keeper: (any CopyKeeping)? = nil, patience: Duration = .seconds(5)
     ) -> MarfaDocuments {
-        MarfaDocuments(copy: fake.copy, keeper: keeper ?? driver(fake), patience: patience)
+        MarfaDocuments(
+            copy: fake.copy, keeper: keeper ?? driver(fake), patience: patience, keyChangePause: .milliseconds(5))
     }
 
     @Test func readsTheTitleAndBodyByteForByte() async throws {

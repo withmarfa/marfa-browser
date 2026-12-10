@@ -561,11 +561,13 @@ struct PaletteSearchTests {
         rig.backend.holdNextMake = gate.stream
         try await startMake(rig)
         #expect(unsaved.count == 1)
+        let probe = FlushProbe(unsaved)
         let flushing = Task { await unsaved.flushAll(reportShown: true) }
-        await Task.yield()
+        try await reach { probe.asked == 1 }
         gate.continuation.yield()
         #expect(await flushing.value.canProceed)
         try await reach { rig.hub.openItemID != nil }
+        probe.remove()
         #expect(unsaved.count == 0)
     }
 
@@ -576,8 +578,9 @@ struct PaletteSearchTests {
         let gate = AsyncStream<Void>.makeStream()
         rig.backend.holdNextMake = gate.stream
         try await startMake(rig)
+        let probe = FlushProbe(unsaved)
         let flushing = Task { await unsaved.flushAll(reportShown: true) }
-        await Task.yield()
+        try await reach { probe.asked == 1 }
         gate.continuation.yield()
         let report = await flushing.value
         #expect(report.failures == [.init(name: Words.newItem, reason: "Title is required")])

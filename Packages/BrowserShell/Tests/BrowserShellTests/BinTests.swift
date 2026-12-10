@@ -85,7 +85,12 @@ struct BinTests {
         rig.model.perform(.moveToBin)
         open.finish()
         await purging.value
-        for _ in 0..<10 { await Task.yield() }
+        // A second Delete that went on would show within this wait, which ends at once if it does.
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                rig.backend.purgePlanned.count > 1 || rig.backend.purged.count > 1
+                    || rig.model.deletes.confirmation != nil
+            }))
 
         #expect(rig.backend.purgePlanned.count == 1)
         #expect(rig.backend.purged.count == 1)

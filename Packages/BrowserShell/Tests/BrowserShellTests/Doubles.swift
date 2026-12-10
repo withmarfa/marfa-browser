@@ -607,7 +607,9 @@ struct Rig {
         world: [ItemRow] = [], place: Place = .allItems, instance: String = "instance-a", defaults: UserDefaults? = nil,
         panes: PaneProviders = PaneProviders(), unsavedText: UnsavedText = UnsavedText(),
         shortcut: @escaping @MainActor (BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut },
-        catalogGather: Duration = .milliseconds(20)
+        catalogGather: Duration = .milliseconds(20),
+        catalogPause: @escaping MarfaCatalog.Pause = { try? await Task.sleep(for: $0) },
+        rowPatience: Duration = .seconds(1)
     ) throws {
         let defaults = try defaults ?? ScratchDefaults.make("shell-tests")
         self.defaults = defaults
@@ -622,8 +624,9 @@ struct Rig {
             preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: panes, shortcut: shortcut)
         marfa = MarfaModel(
-            services: services, backend: backend, defaults: defaults, gatherCatalogFor: catalogGather)
-        model = ShellModel(marfa: marfa)
+            services: services, backend: backend, defaults: defaults, gatherCatalogFor: catalogGather,
+            catalogPause: catalogPause)
+        model = ShellModel(marfa: marfa, rowPatience: rowPatience)
     }
 
     /// Another window of the same Marfa: its own shell model on the same `MarfaModel`.

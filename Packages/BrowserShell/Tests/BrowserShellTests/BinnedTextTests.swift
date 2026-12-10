@@ -139,9 +139,9 @@ struct BinnedTextTests {
             host.layoutSubtreeIfNeeded()
             return backend.detailAsked.contains { $0.id == "x" && $0.properties == ["body"] }
         }
-        for _ in 0..<10 {
-            try await Task.sleep(for: .milliseconds(20))
+        try await reach {
             host.layoutSubtreeIfNeeded()
+            return textView(in: host)?.string == "Four nights in Lisbon."
         }
 
         #expect(editorsMade == 0)

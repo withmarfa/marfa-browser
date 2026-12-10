@@ -497,8 +497,7 @@ struct NewItemTests {
         rig.model.sheets.discardNewItem()
         #expect(rig.model.sheets.newItem == nil)
         #expect(rig.model.services.unsavedText.count == 0)
-        page.disappear()
-        try await Task.sleep(for: .milliseconds(50))
+        await page.disappear().value
         #expect(told.reports.isEmpty)
         #expect(rig.backend.made.isEmpty)
     }
@@ -608,9 +607,9 @@ struct NewItemTests {
         let told = ToldReports(rig.model.services.unsavedText)
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
-        page.disappear()
+        let going = page.disappear()
         page.appear()
-        try await Task.sleep(for: .milliseconds(50))
+        await going.value
         #expect(told.reports.isEmpty)
         #expect(rig.model.services.unsavedText.count == 1)
     }

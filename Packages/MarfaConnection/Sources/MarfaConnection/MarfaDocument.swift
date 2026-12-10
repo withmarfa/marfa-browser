@@ -137,13 +137,18 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     private let keeper: any CopyKeeping
     private let ledger: SettlementLedger
     private let patience: Duration
+    private let keyChangePause: Duration
 
-    init(id: String, copy: WorkingCopy, keeper: any CopyKeeping, patience: Duration) {
+    init(
+        id: String, copy: WorkingCopy, keeper: any CopyKeeping, patience: Duration,
+        keyChangePause: Duration = KeyChange.pause
+    ) {
         self.id = id
         self.copy = copy
         self.keeper = keeper
         ledger = SettlementLedger()
         self.patience = patience
+        self.keyChangePause = keyChangePause
     }
 
     /// The item as it is now, or `nil` when the copy does not hold it, as after it was deleted.
@@ -163,7 +168,9 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         let write: QueuedWrite
         let fields: PartFields
         do {
-            switch try await KeyChange.retrying(for: patience, { try await queue(edit, readAt: version) }) {
+            switch try await KeyChange.retrying(
+                for: patience, pause: keyChangePause, { try await queue(edit, readAt: version) })
+            {
             case .answered(let outcome): return outcome
             case .queued(let queued, let names): (write, fields) = (queued, names)
             }
@@ -554,18 +561,25 @@ public struct MarfaDocuments: ItemDocumentSource {
     let copy: WorkingCopy
     let keeper: any CopyKeeping
     let patience: Duration
+    let keyChangePause: Duration
 
     /// - Parameters:
     ///   - keeper: What keeps `copy` in step, and queues and sends every save.
     ///   - patience: How long a save waits for the Marfa to answer before it reports the save as queued.
     public init(copy: WorkingCopy, keeper: any CopyKeeping, patience: Duration = .seconds(5)) {
+        self.init(copy: copy, keeper: keeper, patience: patience, keyChangePause: KeyChange.pause)
+    }
+
+    /// - Parameter keyChangePause: How long a save waits before it asks again while the copy takes a new sign-in.
+    init(copy: WorkingCopy, keeper: any CopyKeeping, patience: Duration, keyChangePause: Duration) {
         self.copy = copy
         self.keeper = keeper
         self.patience = patience
+        self.keyChangePause = keyChangePause
     }
 
     public func document(for id: String) -> any ItemDocument {
-        MarfaDocument(id: id, copy: copy, keeper: keeper, patience: patience)
+        MarfaDocument(id: id, copy: copy, keeper: keeper, patience: patience, keyChangePause: keyChangePause)
     }
 }
 

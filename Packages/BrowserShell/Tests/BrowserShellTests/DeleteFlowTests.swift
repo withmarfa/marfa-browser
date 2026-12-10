@@ -90,7 +90,11 @@ struct DeleteFlowTests {
         deletes.requestPurge(["a"])
         deletes.requestDeleteCollection("c", named: "Trip")
         deletes.requestEmptyBin()
-        try await Task.sleep(for: .milliseconds(30))
+        // A request that went on would show within this wait, which ends at once if it does.
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                !backend.previewed.isEmpty || !backend.purgePlanned.isEmpty || deletes.confirmation?.id != asked.id
+            }))
 
         #expect(deletes.confirmation?.id == asked.id)
         #expect(backend.previewed.isEmpty)

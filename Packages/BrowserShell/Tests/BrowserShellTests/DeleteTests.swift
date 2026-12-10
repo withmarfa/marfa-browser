@@ -83,7 +83,12 @@ struct DeleteTests {
         rig.model.perform(.moveToBin)
         open.finish()
         await moving.value
-        for _ in 0..<10 { await Task.yield() }
+        // The refused Move to Bin would show within this wait, which ends at once if it does.
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                rig.backend.previewed.count > 1 || rig.backend.applied.count > 1
+                    || rig.model.deletes.confirmation != nil
+            }))
 
         #expect(rig.backend.previewed == [["a"]])
         #expect(rig.backend.applied.count == 1)
@@ -255,7 +260,7 @@ struct DeleteTests {
         rig.model.deletes.progressSheetAppeared()
         open.yield()
         try await reach { rig.model.deletes.deleteProgress == nil }
-        try await Task.sleep(for: .milliseconds(30))
+        #expect(!(await eventually(timeout: .milliseconds(100)) { rig.model.deletes.confirmation != nil }))
 
         #expect(rig.model.deletes.confirmation == nil)
         rig.model.deletes.progressSheetDismissed()
@@ -277,7 +282,10 @@ struct DeleteTests {
         let stale = try #require(rig.model.deletes.confirmation)
 
         rig.model.requestDelete(["a"])
-        try await Task.sleep(for: .milliseconds(30))
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                rig.backend.previewed.count > 1 || rig.model.deletes.confirmation?.id != stale.id
+            }))
         #expect(rig.model.deletes.confirmation?.id == stale.id)
         #expect(rig.backend.previewed.count == 1)
 

@@ -30,7 +30,6 @@ struct ClearedAnswersTests {
     private static func closedEditor(_ document: any ItemDocument) async {
         let settlements = document.settlements()
         let watcher = Task { for await _ in settlements {} }
-        try? await Task.sleep(for: .milliseconds(50))
         watcher.cancel()
         await watcher.value
     }
@@ -147,7 +146,8 @@ struct ClearedAnswersTests {
         fake.verdict = { _ in .refused(refusal) }
         await driver.sendNow()
         #expect(try await Self.until(fake) { $0.first?.verdict == .refused(refusal) })
-        try await Task.sleep(for: .milliseconds(300))
+        // The driver has the refusal, and clears what it clears as it does. The wait ends at once if it clears this.
+        #expect(!(try await Self.until(fake, timeout: .milliseconds(300)) { $0.isEmpty }))
         #expect(try await Self.queued(fake).map(\.verdict) == [.refused(refusal)])
         await driver.close()
     }

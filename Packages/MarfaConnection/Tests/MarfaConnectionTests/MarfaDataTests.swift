@@ -106,7 +106,8 @@ struct MarfaDataTests {
         let notes = data.listing(for: .type("core.note"))
         #expect(await eventually { notes.count == 1 })
         let other = data.listing(for: .type("core.task"))
-        try? await Task.sleep(for: .milliseconds(100))
+        // The list has read its answer, which is no item: the copy knows no such type.
+        #expect(await eventually { !other.isLoading })
         #expect(other.count == 0)
     }
 
@@ -184,7 +185,8 @@ struct MarfaDataTests {
         listing.prefetch(0..<30)
         #expect(await eventually { listing.row(at: 0)?.title?.hasPrefix("Name:") == true })
         #expect(listing.id(at: 49_999) != nil)
-        try? await Task.sleep(for: .milliseconds(300))
+        // The first batch has been read. A read of more would follow at once, so it would show in this window.
+        #expect(!(await eventually(timeout: .milliseconds(300)) { named.count > RowDetails.batch }))
 
         #expect(named.count > 0)
         #expect(named.count <= RowDetails.batch)
@@ -201,19 +203,20 @@ struct MarfaDataTests {
             await eventually {
                 (0..<20).allSatisfy { listing.row(at: $0)?.title == "Name: Item \($0)" }
             })
-        try? await Task.sleep(for: .milliseconds(200))
+        // Every row on screen is named, and a name is asked for before it is shown, so these are all the reads.
         let readBefore = named.count
 
         _ = try await fake.copy.items.update(
             "item-290", Edit(properties: ["title": .string("Far away")], baseVersion: 1))
-        try? await Task.sleep(for: .milliseconds(300))
-        for index in 0..<20 { _ = listing.row(at: index) }
-        try? await Task.sleep(for: .milliseconds(200))
-        #expect(named.count == readBefore)
-
         _ = try await fake.copy.items.update(
             "item-003", Edit(properties: ["title": .string("Changed here")], baseVersion: 1))
+
+        // The listing hears the edits in the order they were made, so it has heard the first when it shows the second.
         #expect(await eventually { listing.row(at: 3)?.title == "Name: Changed here" })
+        for index in 0..<20 { _ = listing.row(at: index) }
+        // A row read again for the edit outside the window would start at once, so it would show in this window.
+        #expect(!(await eventually(timeout: .milliseconds(200)) { named.count > readBefore + 1 }))
+        #expect(named.count == readBefore + 1, "Only the row that changed was read again.")
     }
 
     @Test func aSourceShowsItsNameOnceTheConnectionComesBackAfterAFailedRead() async throws {
@@ -303,7 +306,7 @@ struct MarfaDataTests {
 
         // Rows far from the end of the page read nothing.
         listing.prefetch(0..<10)
-        for _ in 0..<20 { await Task.yield() }
+        #expect(!(await eventually(timeout: .milliseconds(100)) { pages.cursors.count > 2 }))
         #expect(pages.cursors == [nil, nil])
 
         listing.prefetch(60..<90)
@@ -328,7 +331,7 @@ struct MarfaDataTests {
         let reads = Mutex(0)
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .bin
+            following: .bin, settle: .milliseconds(40)
         ) { _, _ in
             reads.withLock { $0 += 1 }
             return ItemPage(items: [Fixtures.item("x", title: "X", state: .trashed)])
@@ -343,8 +346,7 @@ struct MarfaDataTests {
             fake.sendUpdate(
                 CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: ["a"]), queue: true)), connection: .following))
         }
-        try await Task.sleep(for: PagedListing.settle * 3)
-        #expect(reads.withLock { $0 } == first)
+        #expect(!(await eventually(timeout: .milliseconds(200)) { reads.withLock { $0 } > first }))
 
         // A run of changes to a row the Bin shows, as an empty of the Bin makes.
         for _ in 0..<5 {
@@ -352,8 +354,7 @@ struct MarfaDataTests {
                 CopyUpdate(reread: .parts(.init(rows: ChangedRows(removedItems: ["x"]))), connection: .following))
         }
         #expect(await eventually { reads.withLock { $0 } == first + 1 })
-        try await Task.sleep(for: PagedListing.settle * 3)
-        #expect(reads.withLock { $0 } == first + 1)
+        #expect(!(await eventually(timeout: .milliseconds(200)) { reads.withLock { $0 } > first + 1 }))
 
         // A restore by id of an item the copy does not hold changes only the queue.
         _ = try await fake.copy.items.restore("far")

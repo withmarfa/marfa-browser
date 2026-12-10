@@ -24,7 +24,10 @@ final class MarfaCatalog {
 
     @ObservationIgnored private let backend: any ItemCatalog
     @ObservationIgnored private let gatherFor: Duration
+    @ObservationIgnored private let pause: Pause
     @ObservationIgnored private var pending: CatalogChange = []
+    /// How many changes have been gathered into a run, for a test to see that a run has all it was given.
+    @ObservationIgnored private(set) var changesGathered = 0
     @ObservationIgnored private var gathering: Task<Void, Never>?
     @ObservationIgnored private var attempted: CatalogChange = []
     @ObservationIgnored private var isStopped = false
@@ -33,10 +36,19 @@ final class MarfaCatalog {
     @ObservationIgnored private var readsStarted = 0
     @ObservationIgnored private var newestRead: [CatalogChange: Int] = [:]
 
-    /// - Parameter gather: How long a run of changes is gathered before the parts they name are read.
-    init(backend: any ItemCatalog, gather: Duration = .milliseconds(250)) {
+    /// How a run of changes waits for its end: for the duration it is given, on the main actor.
+    typealias Pause = @MainActor @Sendable (Duration) async -> Void
+
+    /// - Parameters:
+    ///   - gather: How long a run of changes is gathered before the parts they name are read.
+    ///   - pause: Waits that long. A test gives one that ends the run when it chooses.
+    init(
+        backend: any ItemCatalog, gather: Duration = .milliseconds(250),
+        pause: @escaping Pause = { try? await Task.sleep(for: $0) }
+    ) {
         self.backend = backend
         gatherFor = gather
+        self.pause = pause
     }
 
     /// Reads the parts named, and keeps the last good value of a part whose read fails.
@@ -105,6 +117,9 @@ final class MarfaCatalog {
         }
     }
 
+    /// How many tasks wait for the first read.
+    var waiters: Int { waiting.count }
+
     private func stopWaiting(_ key: UUID) {
         waiting.removeValue(forKey: key)?.resume()
     }
@@ -123,10 +138,11 @@ final class MarfaCatalog {
     }
 
     private func gather(_ change: CatalogChange) {
+        changesGathered += 1
         pending.formUnion(change)
         guard gathering == nil else { return }
-        gathering = Task { [weak self, wait = gatherFor] in
-            try? await Task.sleep(for: wait)
+        gathering = Task { [weak self, wait = gatherFor, pause] in
+            await pause(wait)
             guard !Task.isCancelled, let self else { return }
             let parts = pending
             pending = []

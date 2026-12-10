@@ -80,12 +80,9 @@ extension ShellModel {
 
     /// Waits until the item's row is read, or for as long as ``rowPatience``, whichever is sooner.
     private func rowArrives(_ id: String) async {
-        let deadline = ContinuousClock.now + Self.rowPatience
+        let deadline = ContinuousClock.now + rowPatience
         while page.watcher?.itemID == id, page.watcher?.row == nil, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
     }
-
-    /// How long the page waits for its item's row after Add before it gives way to the item's page anyway.
-    static let rowPatience: Duration = .seconds(1)
 }

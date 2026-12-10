@@ -2,6 +2,7 @@ import AppKit
 import BrowserDesign
 import SwiftUI
 import TestSupport
+import Testing
 
 /// What VoiceOver is given for a view: the accessibility tree of a view in a window that is never shown.
 @MainActor struct AccessibilityTree {
@@ -86,12 +87,17 @@ import TestSupport
         app.setValue(true, forKey: "accessibilityEnabled")
     }
 
-    /// A pause, not a wait: lets SwiftUI's own tasks and layout run for eight passes.
-    func settle() async throws {
-        for _ in 0..<8 {
-            try await Task.sleep(for: .milliseconds(30))
-            host.layoutSubtreeIfNeeded()
-        }
+    /// Lets SwiftUI's own tasks and layout run, then waits until `reached` holds.
+    func settle(
+        until reached: () -> Bool = { true }, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let host = host
+        try await TestSupport.settle(
+            window.map { [$0] } ?? [],
+            until: {
+                host.layoutSubtreeIfNeeded()
+                return reached()
+            }, sourceLocation: sourceLocation)
     }
 
     func close() { window?.close() }

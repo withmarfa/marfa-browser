@@ -70,8 +70,6 @@ struct UndoTests {
         let (rig, manager) = try rig()
         await rig.model.apply(.moveToBin, to: ["a"])
         let step = try #require(rig.model.notice?.undo)
-        // The notice's button is pressed in a later event, when the group of the step's own event is closed.
-        try await Task.sleep(for: .milliseconds(50))
 
         await rig.model.undo(step)
 

@@ -17,8 +17,9 @@ extension RealWindowTests {
         private let titleField = "Title"
         private let required = String(localized: DesignWords.required.text)
 
-        private func makeRig() async throws -> Rig {
-            let rig = try Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
+        private func makeRig(rowPatience: Duration = .seconds(1)) async throws -> Rig {
+            let rig = try Rig(
+                world: [.make("a", title: "Lisbon in May")], place: .allItems, rowPatience: rowPatience)
             rig.backend.typeList = NewItemTests.types
             rig.backend.forms = ["app.plant": NewItemTests.plantForm]
             await rig.marfa.catalog.read()
@@ -151,7 +152,8 @@ extension RealWindowTests {
         }
 
         @Test func keysPressedDuringAnAddOrTheRowWaitAreNotTakenByTheText() async throws {
-            let rig = try await makeRig()
+            // The row never comes, and the wait outlasts the test, however slow the run.
+            let rig = try await makeRig(rowPatience: .seconds(600))
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -187,6 +189,10 @@ extension RealWindowTests {
             let made = try #require(rig.backend.made.first)
             #expect(made.title == "Fern")
             #expect(made.body == "Water")
+
+            // Leaving the item ends the row wait, so it does not outlive the test.
+            rig.model.navigation.show(item: nil)
+            try await reach { rig.model.sheets.newItem == nil }
         }
 
         @Test func afterAFailedAddTheTextTakesKeysAgain() async throws {

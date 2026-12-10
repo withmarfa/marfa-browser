@@ -183,8 +183,8 @@ struct ItemDetailTests {
         #expect(backend.detailAsked.count == 2)
 
         let waiting = Task { await model.refresh(tagged, properties: [], from: backend, settle: .seconds(60)) }
-        for _ in 0..<20 { await Task.yield() }
-        #expect(backend.detailAsked.count == 2)
+        // The wait is 60 seconds, and a read that ignored it would show within this one.
+        #expect(!(await eventually(timeout: .milliseconds(100)) { backend.detailAsked.count > 2 }))
         waiting.cancel()
         await waiting.value
         #expect(backend.detailAsked.count == 2)

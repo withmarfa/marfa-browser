@@ -78,10 +78,18 @@ public final class ShellModel {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
     let instanceID: String
+    let rowPatience: Duration
 
     /// - Parameter marfa: What the Marfa's windows share, which this window reads its catalog, counts, favourites and
     ///   recent items from.
-    public init(marfa: MarfaModel) {
+    public convenience init(marfa: MarfaModel) {
+        self.init(marfa: marfa, rowPatience: .seconds(1))
+    }
+
+    /// - Parameter rowPatience: How long a new item's page waits for its item's row after Add before it gives way to
+    ///   the item's page anyway.
+    init(marfa: MarfaModel, rowPatience: Duration) {
+        self.rowPatience = rowPatience
         let reference = ModelReference()
         let page = PageModel(marfa: marfa, window: Self.pageWindow(reference))
         self.page = page

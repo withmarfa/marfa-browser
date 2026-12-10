@@ -49,7 +49,9 @@ struct MarfaModelTests {
         first.marfa.start()
         defer { first.marfa.stop() }
         try await reach { !first.backend.typeCountsAsked.isEmpty }
-        try await Task.sleep(for: .milliseconds(400))
+        // A second read would come with the catalog's first, which is read once for every window.
+        await first.marfa.catalog.firstRead()
+        #expect(!(await eventually(timeout: .milliseconds(200)) { first.backend.typeCountsAsked.count > 1 }))
         #expect(first.backend.typeCountsAsked.count == 1)
         #expect(windows.allSatisfy { $0.marfa.typeCounts === first.marfa.typeCounts })
     }
@@ -114,14 +116,17 @@ struct MarfaModelTests {
     }
 
     @Test func aRunOfChangesIsOneReadOfWhatTheyName() async throws {
-        // The window is wide, so a slow runner still delivers the five changes inside it.
-        let rig = try Rig(catalogGather: .seconds(2))
+        // The run ends when the test says, once the catalog holds all five changes.
+        let gate = Gate()
+        let rig = try Rig(catalogPause: { _ in await gate.wait() })
         await started(rig)
         defer { rig.marfa.stop() }
         #expect(rig.backend.tagReads == 1)
         for _ in 0..<5 { rig.backend.changeCatalog(.tags) }
+        try await reach { rig.marfa.catalog.changesGathered == 5 && gate.arrivals >= 1 }
+        gate.open()
         try await reach { rig.backend.tagReads >= 2 }
-        try await Task.sleep(for: .seconds(2.5))
+        #expect(gate.arrivals == 1, "The five changes are one run.")
         #expect(rig.backend.tagReads == 2)
         #expect(rig.backend.typeReads == 1, "Only the part named is read again.")
     }
@@ -137,7 +142,11 @@ struct MarfaModelTests {
         rig.backend.tagList = []
         rig.backend.changeCatalog(.all)
         try await reach { rig.backend.tagReads >= 2 }
-        try await Task.sleep(for: .milliseconds(100))
+        // The refused read would empty the catalog as it ends, which shows within this wait.
+        #expect(
+            !(await eventually(timeout: .milliseconds(100)) {
+                rig.marfa.catalog.types != [note] || rig.marfa.catalog.tags != [TagUse(name: "later", count: 2)]
+            }))
         #expect(rig.marfa.catalog.types == [note])
         #expect(rig.marfa.catalog.tags == [TagUse(name: "later", count: 2)])
     }
@@ -148,7 +157,7 @@ struct MarfaModelTests {
         defer { rig.marfa.stop() }
         let overview = try #require(rig.marfa.overview as? FakeListing)
         overview.connection = .connecting
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(!(await eventually(timeout: .milliseconds(100)) { rig.backend.typeReads > 1 }))
         #expect(rig.backend.typeReads == 1)
         overview.connection = .following
         try await reach { rig.backend.typeReads == 2 }
@@ -225,7 +234,10 @@ struct MarfaModelTests {
         let reads = (rig.backend.typeReads, rig.backend.viewReads, rig.backend.tagReads)
         rig.backend.tagList = [TagUse(name: "late", count: 1)]
         rig.backend.changeCatalog(.all)
-        try await Task.sleep(for: .milliseconds(150))
+        #expect(
+            !(await eventually(timeout: .milliseconds(150)) {
+                rig.backend.typeReads > reads.0 || rig.backend.viewReads > reads.1 || rig.backend.tagReads > reads.2
+            }))
         #expect(rig.backend.typeReads == reads.0 && rig.backend.viewReads == reads.1 && rig.backend.tagReads == reads.2)
         #expect(rig.marfa.catalog.tags.isEmpty)
         rig.marfa.stop()
@@ -244,7 +256,7 @@ struct MarfaModelTests {
     @Test func aCancelledWaitForTheFirstReadReturnsAtOnce() async throws {
         let rig = try Rig()
         let waiter = Task { await rig.marfa.catalog.firstRead() }
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { rig.marfa.catalog.waiters == 1 }
         waiter.cancel()
         await waiter.value
         #expect(!rig.marfa.catalog.hasRead, "Nothing was read, and the waiter still went.")
@@ -266,7 +278,8 @@ struct MarfaModelTests {
         rig.marfa.start()
         defer { rig.marfa.stop() }
         await rig.marfa.catalog.firstRead()
-        try await Task.sleep(for: .milliseconds(50))
+        // A second follow would read everything again as it starts.
+        #expect(!(await eventually(timeout: .milliseconds(100)) { rig.backend.typeReads > 1 }))
         #expect(rig.backend.typeReads == 1)
     }
 

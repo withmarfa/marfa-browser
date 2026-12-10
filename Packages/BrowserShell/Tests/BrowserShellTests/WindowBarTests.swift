@@ -176,10 +176,6 @@ struct NativeToolbarOrderTests {
         let host = NSHostingController(rootView: Page())
         host.sceneBridgingOptions = [.toolbars]
         window.contentViewController = host
-        for _ in 0..<10 {
-            window.layoutIfNeeded()
-            try await Task.sleep(for: .milliseconds(30))
-        }
         func leadingEdge(where matches: (NSToolbarItem) -> Bool) -> CGFloat? {
             guard let view = window.toolbar?.items.first(where: matches)?.view, view.window === window else {
                 return nil

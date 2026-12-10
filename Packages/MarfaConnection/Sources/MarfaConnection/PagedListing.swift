@@ -63,6 +63,7 @@ final class PagedListing: ItemListing {
     private let details: RowDetails
     private let showing: @Sendable (any Error) -> any Error
     private let following: Following
+    private let settleFor: Duration
 
     static let margin = 25
     /// How long a list that settles waits for more changes before it reads again, so a run of them costs one read.
@@ -71,11 +72,14 @@ final class PagedListing: ItemListing {
 
     /// - Parameters:
     ///   - following: Which changes in the copy read the pages again.
+    ///   - settle: How long it waits for more changes before it reads again.
     ///   - showing: What a failed read is shown as.
     init(
         copy: WorkingCopy, query: ItemQuery, details: RowDetails, following: Following,
+        settle: Duration = PagedListing.settle,
         showing: @escaping @Sendable (any Error) -> any Error = { DataError.shown($0) }, reader: @escaping Reader
     ) {
+        settleFor = settle
         self.query = query
         self.copy = copy
         self.details = details
@@ -172,8 +176,9 @@ final class PagedListing: ItemListing {
     /// Reads again once no change has come for ``settle``.
     private func settle() {
         settling?.cancel()
+        let wait = settleFor
         settling = Task { [weak self] in
-            try? await Task.sleep(for: Self.settle)
+            try? await Task.sleep(for: wait)
             guard !Task.isCancelled, let self else { return }
             reread(keeping: items.count)
         }

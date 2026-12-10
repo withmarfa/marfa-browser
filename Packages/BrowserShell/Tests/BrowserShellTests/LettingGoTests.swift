@@ -288,16 +288,20 @@ struct TagPickerLettingGoTests {
         picker.query = "lisbon-2027"
 
         let choosing = Task { await picker.choose(newRow) }
-        try await reach { made.sent.count == 1 }
+        try await reach { gate.arrivals == 1 }
+        // A flush asks every field in one step, so once this field has been asked by both, each flush has asked the
+        // write too, and waits for it. Without that the gate would open before the flushes reached the write.
+        let probe = FlushProbe(unsaved)
         let quit = Task { await unsaved.flushAll(reportShown: true) }
         let second = Task { await unsaved.flushAll(reportShown: true) }
-        try await Task.sleep(for: .milliseconds(20))
+        try await reach { probe.asked == 2 }
         gate.open()
 
         #expect(await quit.value.canProceed)
         #expect(await second.value.canProceed)
         await choosing.value
         #expect(made.sent == ["+lisbon-2027"], "Every flush waited for the one write.")
+        probe.remove()
         #expect(unsaved.count == 0)
     }
 
