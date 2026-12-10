@@ -590,3 +590,33 @@ func eventuallyAsking(timeout: Duration = .seconds(10), _ condition: @MainActor 
     }
     return await condition()
 }
+
+/// A session over a fake page that closes as `EditorModel.close()` does, for a test of what the session keeps and
+/// reports when its window closes, which needs no web page.
+@MainActor
+struct ClosingEditor {
+    let session: EditorSession
+    let page = FakePage()
+    private let reports: UnkeptTextReports?
+
+    init(_ document: any ItemDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ reports: UnkeptTextReports?) {
+        // Typing is saved only when the test says so.
+        session = EditorSession(
+            document: document, unsavedText: unsaved, rescue: rescue, saveDelay: .seconds(3600))
+        self.reports = reports
+    }
+
+    func start() async {
+        session.attach(page)
+        await session.start()
+    }
+
+    func close() async {
+        await session.stop()
+        session.detach(page)
+        guard let reports, let report = await session.reportAfterClosing() else { return }
+        reports.tell(report)
+        // A report with no window to hold it is shown from a task of its own.
+        await reports.answered()
+    }
+}

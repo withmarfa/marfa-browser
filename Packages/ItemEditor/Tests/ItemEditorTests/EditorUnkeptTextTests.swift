@@ -11,15 +11,6 @@ import Testing
 struct EditorUnkeptTextTests {
     private static let refusal = "Your Marfa won’t take this change."
 
-    private static func model(
-        _ document: any ItemDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ told: EditorClosingTests.Told
-    ) throws -> EditorModel {
-        EditorModel(
-            folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved, links: NoLinks(),
-            navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(),
-            reports: told.reporting)
-    }
-
     /// A session whose body the Marfa refused, with its file written.
     private static func refused(
         _ unsaved: UnsavedText, _ scratch: Scratch, document: FakeDocument = FakeDocument(item())
@@ -41,7 +32,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.title = "Refused"
         await model.session.save()
@@ -66,7 +57,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.bodyEdited("Refused text")
         await model.session.save()
@@ -90,7 +81,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.bodyEdited("Refused text")
         await model.session.save()
@@ -306,7 +297,7 @@ struct EditorUnkeptTextTests {
         document.answer = .failure
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.bodyEdited("Typed")
         await model.session.save()

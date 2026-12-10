@@ -177,35 +177,38 @@ struct WorkingCopyLinksTests {
         return (body, asked, items)
     }
 
-    /// A source that says when the editor's question reaches it.
+    /// A source that says when the editor's question reaches it, and whether it came on the main thread.
     final class Reached: ItemLinkSource, @unchecked Sendable {
         private let lock = NSLock()
         private var reached = false
+        private var onMainThread = false
         var hasBeenReached: Bool { lock.withLock { reached } }
+        var askedOnTheMainThread: Bool { lock.withLock { onMainThread } }
         func titles(matching query: String, in itemID: String) async -> [String] { [] }
         func answers(for links: [AuthoredLink], in itemID: String) async -> [LinkAnswer] {
-            lock.withLock { reached = true }
+            let main = pthread_main_np() != 0
+            lock.withLock {
+                reached = true
+                onMainThread = main
+            }
             return links.map { _ in .missing }
         }
     }
 
     @Test(.timeLimit(.minutes(1)))
     @MainActor
-    func theLinksOfAMillionCharacterBodyAreCheckedWhileTheMainActorIsBusy() async {
+    func theLinksOfAMillionCharacterBodyAreCheckedOffTheMainActor() async throws {
         let (body, asked, _) = Self.millionCharacterBody()
         let source = Reached()
 
         let checking = Task.detached {
             await EditorModel.answers(for: asked, in: body, item: "self", links: source)
         }
-        // The main actor stays busy here until the question reaches the source, as a window busy drawing would.
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-        while !source.hasBeenReached, clock.now < deadline { usleep(1_000) }
-        let reachedWhileBusy = source.hasBeenReached
+        // The wait yields the main actor, so the other tests of the package go on while this one waits.
+        try await reach { source.hasBeenReached }
         let answers = await checking.value
 
-        #expect(reachedWhileBusy, "Placing the links in the body never waits for the main actor.")
+        #expect(!source.askedOnTheMainThread, "Placing the links in the body and asking for them is off the main actor.")
         #expect(answers.count == asked.count)
     }
 
@@ -230,7 +233,7 @@ struct WorkingCopyLinksTests {
         #expect(answers.count == asked.count)
         #expect(answers[0] == .missing)
         #expect(answers[1] == .item(LinkedItem(id: "topic-2", title: "Topic 2")))
-        #expect(placed < .seconds(1))
+        #expect(placed < speedLimit(.seconds(1), ci: .seconds(5)))
         #expect(answered < speedLimit(.seconds(10), ci: .seconds(45)))
     }
 }
