@@ -30,10 +30,10 @@ struct EditorPageTests {
         return String(text.prefix(count))
     }
 
-    /// Returns once the page has run the timers it had queued.
+    /// Returns once the page has run the zero-delay timers it had queued.
     ///
-    /// A report the page was going to make after loading has reached the app by then, since the page's messages arrive
-    /// in order.
+    /// A report the page was going to make from one of them has reached the app by then, since the page's messages
+    /// arrive in order.
     ///
     /// A page that is not in a window draws no frames, so this waits for none.
     static func letThePageRunItsTurns(_ controller: EditorPageController) async throws {
