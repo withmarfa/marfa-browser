@@ -204,6 +204,7 @@ public struct CollectionPicker<Rows: RandomAccessCollection>: View where Rows.El
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct NewItemPlaceGallery: View {
     @State private var collectionsShown = false
     @State private var tagsShown = false

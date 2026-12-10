@@ -184,6 +184,7 @@ public struct TagPicker: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct TagPickerGallery: View {
     @State private var query = ""
 

@@ -208,7 +208,7 @@ public struct PaletteTextField: View {
 ///
 /// At rest it is the glyph alone; under the pointer a round fill shows behind it, a step darker while it is pressed.
 /// Assistive apps name it by what a click does.
-public struct PaletteLens: View {
+struct PaletteLens: View {
     private let finding: PaletteFinding
     private let action: @MainActor () -> Void
 
@@ -217,12 +217,12 @@ public struct PaletteLens: View {
     /// - Parameters:
     ///   - finding: What the palette finds now.
     ///   - action: Switches to the other mode.
-    public init(_ finding: PaletteFinding, action: @escaping @MainActor () -> Void) {
+    init(_ finding: PaletteFinding, action: @escaping @MainActor () -> Void) {
         self.finding = finding
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         let name: Words = finding == .items ? .searchCommands : .searchItems
         Button(action: action) {
             SymbolIcon(

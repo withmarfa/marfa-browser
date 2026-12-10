@@ -109,8 +109,6 @@ public enum ColumnWidth {
     public static let type: CGFloat = 128
     /// Where an item came from, and when an item went to the Bin.
     public static let source: CGFloat = 164
-    /// An item's tags, as many as fit.
-    public static let tags: CGFloat = 150
     /// Library or Feed.
     public static let tier: CGFloat = 84
     /// A time or a short date, at the row's end.
@@ -363,9 +361,9 @@ public enum PageWidth: CGFloat, CaseIterable, Sendable {
 }
 
 /// How faint a control is while it has nothing to do.
-public enum ControlFade {
+enum ControlFade {
     /// An icon alone, such as Back on the bar.
-    public static let iconButton = 0.3
+    static let iconButton = 0.3
 }
 
 /// The corner radii, apart from a command button's, which is a capsule.

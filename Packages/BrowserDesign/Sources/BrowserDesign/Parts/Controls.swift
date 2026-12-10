@@ -486,6 +486,7 @@ public struct BoxedTextField: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct ControlsGallery: View {
     @State private var text = ""
     @State private var place = PanelPlaceChoice.library

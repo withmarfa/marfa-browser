@@ -475,6 +475,7 @@ public struct WaitingLabel: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct SetupWindowGallery: View {
     @State private var address = "mira.marfa.so"
     @State private var empty = ""

@@ -138,17 +138,17 @@ public struct TypeIcon: View {
 }
 
 /// A Lucide icon as a template image that takes the foreground style.
-public struct LucideIcon: View {
+struct LucideIcon: View {
     private let icon: String
     private let size: CGFloat
 
     /// Creates an icon from an icon ID or a bare Lucide name.
-    public init(_ icon: String, size: CGFloat = PartSize.icon) {
+    init(_ icon: String, size: CGFloat = PartSize.icon) {
         self.icon = icon
         self.size = size
     }
 
-    public var body: some View {
+    var body: some View {
         if let image = Lucide.image(for: icon) ?? Lucide.image(for: TypeIcon.fallback) {
             Image(nsImage: image)
                 .renderingMode(.template)

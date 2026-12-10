@@ -154,6 +154,7 @@ public struct PlainTextArea: NSViewRepresentable {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct PlainTextAreaGallery: View {
     @State private var text = "Halve the aubergines and score the flesh.\n\n\tBrush with the miso glaze."
     @State private var empty = ""
