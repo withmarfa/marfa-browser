@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 import enum Marfa.ItemState
@@ -25,24 +26,15 @@ import enum Marfa.ItemState
             value: ItemWindowValue(instanceID: rig.backend.instanceID, itemID: "a"), marfa: rig.marfa,
             bringBrowserForward: {}
         )
-        .frame(width: 760, height: 520)
-        .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-        .environment(\.locale, Locale(identifier: "en_GB"))
-        for textSize in RenderTextSize.all {
-            let host = NSHostingView(rootView: window.interfaceTextSize(textSize))
-            host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-            host.frame = NSRect(x: 0, y: 0, width: 760, height: 520)
-            let offscreen = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-            offscreen.contentView = host
+        for textSize in OffscreenRender.textSizes {
+            let host = OffscreenHost(
+                window.interfaceTextSize(textSize), in: colorScheme, size: NSSize(width: 760, height: 520))
             for _ in 0..<15 {
                 try await Task.sleep(for: .milliseconds(100))
-                host.layoutSubtreeIfNeeded()
+                host.layout()
             }
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
             let name = "item-window-bin-\(colorScheme == .dark ? "dark" : "light").png"
-            try #require(bitmap.representation(using: .png, properties: [:])).write(
-                to: RenderTextSize.url(folder.appending(path: name), at: textSize))
+            try host.write(to: OffscreenRender.url(folder.appending(path: name), at: textSize))
         }
     }
 }

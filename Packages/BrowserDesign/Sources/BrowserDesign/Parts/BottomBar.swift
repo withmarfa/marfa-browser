@@ -327,13 +327,13 @@ public struct BarButton: View {
 }
 
 /// The one action on a bar that needs its word: an icon and the word on a rounded rectangle, ``PartSize/bottomBarButton`` high.
-public struct BarWordButton: View {
+struct BarWordButton: View {
     private let symbol: Symbol?
     private let name: Words
     private let isOn: Bool
     private let action: @MainActor () -> Void
 
-    public init(
+    init(
         _ name: Words, symbol: Symbol? = nil, isOn: Bool = false, action: @escaping @MainActor () -> Void
     ) {
         self.symbol = symbol
@@ -342,7 +342,7 @@ public struct BarWordButton: View {
         self.action = action
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.step6) {
                 if let symbol {
@@ -456,12 +456,12 @@ public struct BarGap: View {
 }
 
 /// The one hairline in a bottom bar, before the bar's own control at its end.
-public struct BarRule: View {
+struct BarRule: View {
     private let trailing: CGFloat
 
-    public init(trailing: CGFloat = Spacing.step6) { self.trailing = trailing }
+    init(trailing: CGFloat = Spacing.step6) { self.trailing = trailing }
 
-    public var body: some View {
+    var body: some View {
         Rectangle()
             .fill(DesignColor.line)
             .frame(width: Spacing.hairline)
@@ -522,17 +522,17 @@ public struct BarIconButtonStyle: ButtonStyle {
 }
 
 /// The look of the one action on a bottom bar that carries its word.
-public struct BarWordButtonStyle: ButtonStyle {
+struct BarWordButtonStyle: ButtonStyle {
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     private let isOn: Bool
 
-    public init(isOn: Bool = false) {
+    init(isOn: Bool = false) {
         self.isOn = isOn
     }
 
-    public func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(DesignColor.text)
             .padding(.leading, Spacing.related)
@@ -590,6 +590,7 @@ public struct BarValueButtonStyle: ButtonStyle {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct BottomBarGallery: View {
     @State private var isFolded = false
     @State private var foldedIsFolded = true

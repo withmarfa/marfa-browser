@@ -3,6 +3,7 @@ import BrowserDesign
 import Foundation
 import MarfaInstall
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -180,27 +181,14 @@ import Testing
     ///
     /// They are 11, 13 and 24 points, the least, the base and the most, so a part that does not follow the size shows. A name ends in its size, such as `S5-Sign-In-light-24pt.png`, except at 13.
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
-        for textSize in [11, 13, 24] as [CGFloat] {
-            let host = NSHostingView(
-                rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                    .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
-            host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-            host.frame = NSRect(origin: .zero, size: host.fittingSize)
-            // A window that is never ordered onto the screen, so that the system's own controls draw.
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
+        for textSize in OffscreenRender.textSizes {
+            let host = OffscreenHost(view.interfaceTextSize(textSize), in: colorScheme)
             // The window measures its words as it lays out, and takes the height they need.
             for _ in 0..<2 {
                 RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
-                host.frame = NSRect(origin: .zero, size: host.fittingSize)
-                host.layoutSubtreeIfNeeded()
+                host.refit()
             }
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            let name = url.deletingPathExtension().lastPathComponent + (textSize == 13 ? "" : "-\(Int(textSize))pt")
-            try #require(bitmap.representation(using: .png, properties: [:])).write(
-                to: url.deletingLastPathComponent().appending(path: name).appendingPathExtension("png"))
+            try host.write(to: OffscreenRender.url(url, at: textSize))
         }
     }
 }

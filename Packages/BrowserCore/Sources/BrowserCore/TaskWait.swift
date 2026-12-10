@@ -17,6 +17,7 @@ import Synchronization
 public enum TaskWait {
     /// The value of `task`, or `nil` once `limit` has passed without it, or, with `endsWhenCancelled`, once the calling
     /// task is cancelled.
+    // periphery:ignore:parameters isolation - the default `#isolation` makes the call run on the caller's actor
     public static func value<Value: Sendable>(
         of task: Task<Value, Never>, within limit: Duration, endsWhenCancelled: Bool = false,
         isolation: isolated (any Actor)? = #isolation

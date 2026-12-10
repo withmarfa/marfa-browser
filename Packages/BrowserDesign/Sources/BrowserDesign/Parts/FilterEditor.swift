@@ -148,6 +148,7 @@ public struct FilterEditor<Condition: Identifiable, Row: View>: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct FilterEditorGallery: View {
     struct Sample: Identifiable {
         var id: Int

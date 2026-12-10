@@ -68,7 +68,7 @@ public struct ShortcutKeys: Hashable, Sendable {
 }
 
 /// A shortcut beside a command: its keys in the quiet gray, with no box round them.
-public struct ShortcutText: View {
+struct ShortcutText: View {
     private let keys: ShortcutKeys
     private let isQuiet: Bool
 
@@ -77,12 +77,12 @@ public struct ShortcutText: View {
     /// - Parameters:
     ///   - keys: The keys.
     ///   - isQuiet: Whether it is drawn in the tertiary gray, as on a chosen row of a menu the app draws itself.
-    public init(_ keys: ShortcutKeys, isQuiet: Bool = false) {
+    init(_ keys: ShortcutKeys, isQuiet: Bool = false) {
         self.keys = keys
         self.isQuiet = isQuiet
     }
 
-    public var body: some View {
+    var body: some View {
         Text(verbatim: keys.glyphs)
             .textStyle(.callout)
             .tracking(Self.tracking)

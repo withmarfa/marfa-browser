@@ -6,7 +6,7 @@ extension MarfaShellBackend {
     // MARK: ItemPreviewing
 
     public func thumbnail(of itemID: String) async throws -> ItemThumbnail? {
-        try await reads.thumbnail(of: itemID).map { ItemThumbnail(mimeType: $0.mimeType, bytes: $0.bytes) }
+        try await reads.thumbnail(of: itemID).map { ItemThumbnail(bytes: $0.bytes) }
     }
 
     // MARK: ItemCounting

@@ -313,7 +313,7 @@ final class FakeBackend: ShellBackend {
         }
         return DeletePreview(
             named: named, taken: takenWithDelete,
-            plans: groups(named).map { DeletePlan(entries: $0.map { .init(id: $0, type: "core.note") }) },
+            plans: groups(named).map { DeletePlan(entries: $0.map { .init(id: $0) }) },
             refused: ids.compactMap { id in refusedOnPreview[id].map { .init(id: id, reason: $0) } })
     }
 
@@ -471,7 +471,7 @@ final class FakeBackend: ShellBackend {
 
     func form(for type: String) async throws -> NewItemForm {
         if let formError { throw formError }
-        return forms[type] ?? NewItemForm(type: type, bodyField: "body")
+        return forms[type] ?? NewItemForm(bodyField: "body")
     }
 
     func make(_ draft: NewItemDraft) async throws -> MadeItem {
@@ -588,10 +588,6 @@ final class FakeBackend: ShellBackend {
 
 struct FakeFailure: Error {}
 
-struct NoDocuments: ItemDocumentSource {
-    func document(for id: String) -> any ItemDocument { fatalError("The shell reads no document.") }
-}
-
 /// What a test of the model needs: the model and the doubles under it.
 @MainActor
 struct Rig {
@@ -620,7 +616,7 @@ struct Rig {
         hub = NavigationHub(place: place)
         preferences = AppPreferences(defaults: defaults)
         let services = BrowserServices(
-            listings: source, documents: NoDocuments(), unsavedText: unsavedText, navigation: hub,
+            listings: source, unsavedText: unsavedText, navigation: hub,
             preferences: preferences, commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: panes, shortcut: shortcut)
         marfa = MarfaModel(

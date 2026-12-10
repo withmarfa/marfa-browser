@@ -303,6 +303,7 @@ public struct FilterRow<Tokens: View, Editor: View>: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct TypeTabsGallery: View {
     @State private var shown = "all"
     @State private var other = "bookmarks"

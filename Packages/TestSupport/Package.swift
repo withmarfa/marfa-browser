@@ -1,8 +1,8 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
-// Test-only: the waits, gates and scratch settings the packages' test targets share. No product target depends on it
-// (`Scripts/check-rules.sh` checks), and it depends on no package.
+// Test-only: the waits, gates, scratch settings and off-screen drawing the packages' test targets share. No product
+// target depends on it (`Scripts/check-rules.sh` checks), and it depends on no package.
 let package = Package(
     name: "TestSupport",
     platforms: [.macOS(.v27)],

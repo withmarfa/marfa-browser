@@ -165,6 +165,7 @@ public struct PanelPropertyValue: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct PanelPropertiesGallery: View {
     @State private var showsEmpty = false
     @State private var text = "Monstera deliciosa"

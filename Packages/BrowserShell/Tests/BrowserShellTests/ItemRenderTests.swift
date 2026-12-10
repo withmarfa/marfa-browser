@@ -4,6 +4,7 @@ import BrowserDesign
 import Marfa
 import PDFKit
 import SwiftUI
+import TestSupport
 import Testing
 
 import enum Marfa.Completeness
@@ -38,7 +39,7 @@ import enum Marfa.ItemState
     }
 
     private static func field(_ name: String, _ label: String, _ kind: PropertyKind? = .text) -> TypeProperty {
-        TypeProperty(name: name, label: label, change: kind.map { PropertyField(name: name, kind: $0) })
+        TypeProperty(name: name, label: label, change: kind.map { PropertyField(kind: $0) })
     }
 
     private static func choice(_ words: String...) -> PropertyKind { .choice(words.map(PropertyChoice.init)) }
@@ -199,7 +200,7 @@ import enum Marfa.ItemState
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_SHELL_ITEM_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for textSize in RenderTextSize.all {
+        for textSize in OffscreenRender.textSizes {
             for item in cases {
                 try await draw(item, in: colorScheme, at: textSize, to: folder)
             }
@@ -316,22 +317,14 @@ import enum Marfa.ItemState
         .environment(\.deskWidth, item.desk ?? item.width)
         .background(DesignColor.sheet)
         .frame(width: item.width, height: 700)
-        let host = NSHostingView(
-            rootView: view.environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(x: 0, y: 0, width: item.width, height: 700)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
+        let host = OffscreenHost(
+            view.interfaceTextSize(textSize), in: colorScheme, size: NSSize(width: item.width, height: 700))
         for _ in 0..<15 {
             try await Task.sleep(for: .milliseconds(100))
-            host.layoutSubtreeIfNeeded()
+            host.layout()
         }
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
         let name = "\(item.name)-\(colorScheme == .dark ? "dark" : "light").png"
-        try #require(bitmap.representation(using: .png, properties: [:]))
-            .write(to: RenderTextSize.url(folder.appending(path: name), at: textSize))
+        try host.write(to: OffscreenRender.url(folder.appending(path: name), at: textSize))
     }
 
     private static func makeFile(_ kind: String) throws -> URL {

@@ -19,7 +19,7 @@ extension MarfaShellBackend {
         }
         let required = { (name: String?) in target.fields.first { $0.name == name }?.required ?? false }
         return NewItemForm(
-            type: type, titleField: target.titleField, titleRequired: required(target.titleField),
+            titleField: target.titleField, titleRequired: required(target.titleField),
             bodyField: target.bodyField, bodyRequired: required(target.bodyField), fields: fields,
             unsettable: Self.unsettable(in: target))
     }

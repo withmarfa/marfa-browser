@@ -140,8 +140,7 @@ final class ScriptedServer: ServerItems {
         }
         return DeletePlan(
             entries: ids.map { id in
-                DeletePlan.Entry(
-                    id: id, type: "core.note", takes: descendants(of: id).map { .init(id: $0, type: "core.note") })
+                DeletePlan.Entry(id: id, takes: descendants(of: id).map { .init(id: $0, type: "core.note") })
             })
     }
 
@@ -298,27 +297,27 @@ struct SavedViewQueryTests {
 struct ItemActionTests {
     @Test func anActionQueuesOneWriteForEachItemAndTheCopyShowsIt() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a", tier: .feed), ShellFixtures.item("b")])
-        #expect(await rig.backend.apply(.setTier(.library), to: ["a"]).isComplete)
+        #expect(await rig.backend.apply(.setTier(.library), to: ["a"]).failures.isEmpty)
         #expect(try await rig.fake.copy.items.get("a")?.tier == .library)
 
-        #expect(await rig.backend.apply(.archive, to: ["a", "b"]).isComplete)
+        #expect(await rig.backend.apply(.archive, to: ["a", "b"]).failures.isEmpty)
         #expect(try await rig.fake.copy.items.get("b")?.state == .archived)
-        #expect(await rig.backend.apply(.unarchive, to: ["b"]).isComplete)
+        #expect(await rig.backend.apply(.unarchive, to: ["b"]).failures.isEmpty)
         #expect(try await rig.fake.copy.items.get("b")?.state == .active)
 
-        #expect(await rig.backend.apply(.addTag("later"), to: ["b"]).isComplete)
+        #expect(await rig.backend.apply(.addTag("later"), to: ["b"]).failures.isEmpty)
         #expect(try await rig.fake.copy.items.get("b")?.tags == ["later"])
-        #expect(await rig.backend.apply(.removeTag("later"), to: ["b"]).isComplete)
+        #expect(await rig.backend.apply(.removeTag("later"), to: ["b"]).failures.isEmpty)
         #expect(try await rig.fake.copy.items.get("b")?.tags == [])
         #expect(rig.fake.writes.count == 6)
     }
 
     @Test func aDeleteGoesToTheBinThroughTheQueueAndComesBack() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a")])
-        #expect(await rig.backend.apply(.moveToBin, to: ["a"]).isComplete)
+        #expect(await rig.backend.apply(.moveToBin, to: ["a"]).failures.isEmpty)
         let bin = try await rig.fake.copy.items.list(ListFilters(states: [.trashed]))
         #expect(bin.rows.map(\.id) == ["a"])
-        #expect(await rig.backend.apply(.restore, to: ["a"]).isComplete)
+        #expect(await rig.backend.apply(.restore, to: ["a"]).failures.isEmpty)
         #expect(try await rig.fake.copy.items.get("a")?.state == .active)
         #expect(rig.server.purged.isEmpty)
     }
@@ -446,7 +445,7 @@ struct LongDeleteTests {
         let rig = try Rig()
         let preview = try await rig.backend.deletePreview(of: ids) { _ in }
         var told: [Int] = []
-        #expect(await rig.backend.delete(preview) { told.append($0) }.isComplete)
+        #expect(await rig.backend.delete(preview) { told.append($0) }.failures.isEmpty)
         #expect(told == [20, 40, 45])
     }
 
@@ -633,7 +632,7 @@ struct BinTests {
         bin.arrives(trashed("late"))
         let result = await rig.backend.purge(plan)
 
-        #expect(result.isComplete)
+        #expect(result.failures.isEmpty)
         #expect(rig.server.purged == [.init(id: "a", version: 7), .init(id: "b", version: 9)])
         #expect(!rig.server.purged.contains { $0.id == "late" }, "An item that reached the Bin later stays.")
         #expect(!rig.server.purged.contains { $0.id == "c" }, "An item the list had not read stays.")
@@ -659,7 +658,7 @@ struct BinTests {
         #expect(plan.refused.map(\.id) == ["b"])
         #expect(plan.refused.first?.reason.contains("changed") == true)
 
-        #expect(await rig.backend.purge(plan).isComplete)
+        #expect(await rig.backend.purge(plan).failures.isEmpty)
         #expect(rig.server.purged == [.init(id: "a", version: 3)])
     }
 
@@ -705,7 +704,7 @@ struct BinTests {
         let rig = try Rig()
         #expect(try await rig.fake.copy.items.get("far") == nil)
 
-        #expect(await rig.backend.apply(.restore, to: ["far"]).isComplete)
+        #expect(await rig.backend.apply(.restore, to: ["far"]).failures.isEmpty)
         let write = try #require(rig.fake.writes.last)
         #expect(write.kind == .restoreItem)
         #expect(write.itemId == "far")
@@ -774,7 +773,7 @@ struct ShellWriteSendingTests {
     @Test(arguments: actions)
     func eachActionIsWrittenThroughTheKeeper(action: ItemAction, item: Item) async throws {
         let rig = try Rig(items: [item])
-        #expect(await rig.backend.apply(action, to: ["a"]).isComplete)
+        #expect(await rig.backend.apply(action, to: ["a"]).failures.isEmpty)
         #expect(rig.fake.writes.count == 1)
         #expect(rig.keeper.writes == 1)
         #expect(rig.keeper.sends == 0, "The driver sends a moment after a write; the adapter does not send.")
@@ -782,7 +781,7 @@ struct ShellWriteSendingTests {
 
     @Test func anActionOnSeveralItemsIsOneWriteCallThatQueuesOneWriteEach() async throws {
         let rig = try Rig(items: [ShellFixtures.item("a"), ShellFixtures.item("b"), ShellFixtures.item("c")])
-        #expect(await rig.backend.apply(.archive, to: ["a", "b", "c"]).isComplete)
+        #expect(await rig.backend.apply(.archive, to: ["a", "b", "c"]).failures.isEmpty)
         #expect(rig.keeper.writes == 1)
         #expect(rig.fake.writes.count == 3)
     }
@@ -830,7 +829,7 @@ struct ShellWriteSendingTests {
         let backend = MarfaShellBackend(
             instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
             data: MarfaData(copy: fake.copy, keeper: driver))
-        #expect(await backend.apply(.archive, to: ["a"]).isComplete)
+        #expect(await backend.apply(.archive, to: ["a"]).failures.isEmpty)
         // The driver may send before its counts report the write, so only the queued write and its answer are checked.
         #expect(fake.writes.count == 1)
         #expect(await eventually { driver.counts.unsent == 0 && fake.writes.allSatisfy { $0.verdict != nil } })
@@ -853,7 +852,7 @@ struct ShellWriteSendingTests {
     @Test func aDeleteWithNoWaitingWriteSendsNothing() async throws {
         let rig = try Rig()
         let preview = try await rig.backend.deletePreview(of: ["a", "b"]) { _ in }
-        #expect(await rig.backend.delete(preview) { _ in }.isComplete)
+        #expect(await rig.backend.delete(preview) { _ in }.failures.isEmpty)
         #expect(rig.keeper.sends == 0)
     }
 }

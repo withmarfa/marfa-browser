@@ -264,7 +264,7 @@ struct TitleField: NSViewRepresentable {
             caret = Range(editor.selectedRange)
         }
 
-        @objc private func didUndo(_ notification: Notification) {
+        @objc private func didUndo(_: Notification) {
             guard let field, field.currentEditor() != nil else { return }
             write(field)
         }
@@ -337,6 +337,7 @@ public struct HeadingLink: View {
 }
 
 #if DEBUG
+// periphery:ignore - its @State is read only through its `$` binding, which Periphery does not count
 struct ItemHeadingGallery: View {
     @State private var title = "Lisbon in May: what we decided"
     @State private var long =

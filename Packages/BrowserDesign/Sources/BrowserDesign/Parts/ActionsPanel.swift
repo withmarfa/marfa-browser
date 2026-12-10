@@ -152,13 +152,13 @@ public struct ActionsSeparator: View {
 ///
 /// Only the panel moves. It scales from 0.94 to 1 about its bottom trailing corner, over the Actions button, and fades
 /// in, over 180 ms on a curve with no bounce; closing plays the same path back. With Reduce Motion it only fades.
-public enum ActionsMotion {
+enum ActionsMotion {
     /// How long the panel takes to open or close.
-    public static let duration: TimeInterval = 0.18
+    static let duration: TimeInterval = 0.18
     /// How small the panel is while it is closed.
-    public static let closedScale: CGFloat = 0.94
+    static let closedScale: CGFloat = 0.94
     /// The curve both ways, which keeps its speed when it is reversed part way.
-    public static let animation: Animation = .smooth(duration: duration)
+    static let animation: Animation = .smooth(duration: duration)
 }
 
 extension View {

@@ -607,15 +607,7 @@ struct EditorHeadingPlaceTests {
         }
         .padding(.top, PageTop.item.inset)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
-        .environment(\.colorScheme, .light)
-        let host = NSHostingView(rootView: view)
-        host.appearance = NSAppearance(named: .aqua)
-        host.frame = NSRect(origin: .zero, size: Self.size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let bitmap = try OffscreenHost(view, in: .light, size: Self.size).bitmap()
         return try ink(in: bitmap, points: Self.size)
     }
 

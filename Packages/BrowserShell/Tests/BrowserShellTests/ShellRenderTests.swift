@@ -364,25 +364,9 @@ import enum Marfa.Tier
         _ view: some View, to url: URL, in colorScheme: ColorScheme, increasedContrast: Bool = false,
         size: NSSize = ShellRenderTests.size
     ) throws {
-        for textSize in RenderTextSize.all {
-            let host = NSHostingView(
-                rootView: view.frame(width: size.width, height: size.height)
-                    .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                    .environment(\.locale, Locale(identifier: "en_GB")).interfaceTextSize(textSize))
-            host.appearance = NSAppearance(
-                named: increasedContrast
-                    ? (colorScheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
-                    : (colorScheme == .dark ? .darkAqua : .aqua))
-            host.frame = NSRect(origin: .zero, size: size)
-            // A window that is never ordered onto the screen, so that the system's own controls draw.
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:])).write(
-                to: RenderTextSize.url(url, at: textSize))
-        }
+        try OffscreenRender.writeAtEachTextSize(
+            to: url, in: colorScheme, increasedContrast: increasedContrast, size: size
+        ) { view.interfaceTextSize($0) }
     }
 
 }
@@ -557,7 +541,7 @@ final class RenderBackend: ShellBackend {
     func delete(_ preview: DeletePreview, progress: (Int) -> Void) async -> BatchResult { BatchResult() }
     func purgePlan(of shown: [PurgePlan.Item]) async -> PurgePlan { await base.purgePlan(of: shown) }
     func purge(_ plan: PurgePlan) async -> BatchResult { BatchResult() }
-    func form(for type: String) async throws -> NewItemForm { NewItemForm(type: type) }
+    func form(for type: String) async throws -> NewItemForm { NewItemForm() }
     func make(_ draft: NewItemDraft) async throws -> MadeItem { MadeItem(id: "") }
     func addFile(_ file: URL, to collection: String?) async throws -> AddedFile { AddedFile(id: "") }
     func copies(of files: [URL]) async throws -> [FileCopies] { files.map { _ in .notHeld } }
@@ -613,7 +597,7 @@ struct RenderRig {
     ) throws {
         let defaults = try ScratchDefaults.make("shell-render")
         let services = BrowserServices(
-            listings: RenderSource(world: world), documents: NoDocuments(), unsavedText: UnsavedText(),
+            listings: RenderSource(world: world), unsavedText: UnsavedText(),
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
             changes: changes, instanceHost: host, shortcut: { $0.defaultShortcut })

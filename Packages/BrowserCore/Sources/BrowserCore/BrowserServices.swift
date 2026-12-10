@@ -176,14 +176,12 @@ public struct HandedNotice: Hashable, Sendable {
     public static let lifetime: TimeInterval = 10
 
     public var text: String
-    public var undoTitle: String
     public var undoAction: ItemAction
     public var ids: [String]
     public var madeAt: Date
 
-    public init(text: String, undoTitle: String, undoAction: ItemAction, ids: [String], madeAt: Date = Date()) {
+    public init(text: String, undoAction: ItemAction, ids: [String], madeAt: Date = Date()) {
         self.text = text
-        self.undoTitle = undoTitle
         self.undoAction = undoAction
         self.ids = ids
         self.madeAt = madeAt
@@ -275,7 +273,6 @@ public struct YourMarfaPlace: Hashable, Sendable {
 @MainActor
 public struct BrowserServices {
     public var listings: any ItemListingSource
-    public var documents: any ItemDocumentSource
     public var unsavedText: UnsavedText
     public var navigation: NavigationHub
     public var preferences: AppPreferences
@@ -292,13 +289,12 @@ public struct BrowserServices {
     public var shortcut: @MainActor (_ command: BrowserCommand) -> CommandShortcut?
 
     public init(
-        listings: any ItemListingSource, documents: any ItemDocumentSource, unsavedText: UnsavedText,
+        listings: any ItemListingSource, unsavedText: UnsavedText,
         navigation: NavigationHub, preferences: AppPreferences, commands: CommandCatalog, panes: PaneProviders,
         changes: any ChangeReading = NoChanges(), instanceHost: String? = nil,
         shortcut: @escaping @MainActor (_ command: BrowserCommand) -> CommandShortcut? = { $0.defaultShortcut }
     ) {
         self.listings = listings
-        self.documents = documents
         self.unsavedText = unsavedText
         self.navigation = navigation
         self.preferences = preferences

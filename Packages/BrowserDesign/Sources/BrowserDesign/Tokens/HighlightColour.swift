@@ -12,7 +12,7 @@ public enum HighlightColour: Hashable, Sendable {
     case accent(NSColor)
 
     /// The six with a name, in the order Settings lists them.
-    public static let named: [HighlightColour] = [.yellow, .blue, .green, .pink, .orange, .purple]
+    static let named: [HighlightColour] = [.yellow, .blue, .green, .pink, .orange, .purple]
 
     /// How strongly a highlight is drawn over the page: the alpha of ``DesignColor/highlight``.
     public static let strength: Double = 0.38

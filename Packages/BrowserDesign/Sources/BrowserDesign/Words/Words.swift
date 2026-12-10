@@ -347,12 +347,12 @@ extension Words {
     }
 
     /// "12 items go with it.", in the alert before an item that holds others is binned.
-    public static func goWithIt(_ count: Int) -> LocalizedStringResource {
+    static func goWithIt(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.goWithIt", defaultValue: "\(count) items go with it.", bundle: bundle)
     }
 
     /// "You can restore them for 60 days.", after ``goWithIt(_:)``, or "You can restore it for 60 days." for one item.
-    public static func restoreFor(days: Int, items: Int) -> LocalizedStringResource {
+    static func restoreFor(days: Int, items: Int) -> LocalizedStringResource {
         items == 1
             ? LocalizedStringResource(
                 "message.restoreForOne", defaultValue: "You can restore it for \(days) days.", bundle: bundle)
@@ -378,18 +378,18 @@ extension Words {
     }
 
     /// "Delete 3 items permanently?", the title of the alert before items are deleted for good.
-    public static func deleteAlertTitle(_ count: Int) -> LocalizedStringResource {
+    static func deleteAlertTitle(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "message.deleteAlertTitle", defaultValue: "Delete \(count) items permanently?", bundle: bundle)
     }
 
     /// "Move “Kitchen refit plan” to the bin?", the title of the alert before an item that holds others is binned.
-    public static func binAlertTitle(_ name: String) -> LocalizedStringResource {
+    static func binAlertTitle(_ name: String) -> LocalizedStringResource {
         LocalizedStringResource("message.binAlertTitle", defaultValue: "Move “\(name)” to the bin?", bundle: bundle)
     }
 
     /// "Raindrop.io will overwrite changes made here.", the advice on an item a connector writes.
-    public static func willOverwrite(_ connector: String) -> LocalizedStringResource {
+    static func willOverwrite(_ connector: String) -> LocalizedStringResource {
         LocalizedStringResource(
             "message.willOverwrite", defaultValue: "\(connector) will overwrite changes made here.", bundle: bundle)
     }
