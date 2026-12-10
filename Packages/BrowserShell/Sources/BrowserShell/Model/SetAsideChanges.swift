@@ -10,7 +10,7 @@ import Observation
 /// ``UnsavedText`` until then, so a quit, a close or a sign-out tries it again and stops while it cannot be kept.
 @MainActor
 @Observable
-public final class SetAsideChanges {
+final class SetAsideChanges {
     /// A change that could not be saved, with why.
     struct Item: Identifiable {
         let id: UUID
@@ -27,7 +27,7 @@ public final class SetAsideChanges {
     @ObservationIgnored private var inFlight: [UUID: Task<PropertySaving.Attempt, Never>] = [:]
 
     /// The changes of the Marfa that `editing` writes to, registered with the app's `unsaved` list.
-    public convenience init(editing: any ItemPropertyEditing, unsaved: UnsavedText) {
+    convenience init(editing: any ItemPropertyEditing, unsaved: UnsavedText) {
         self.init(editing: editing, unsaved: unsaved, calendar: .current, locale: .current)
     }
 

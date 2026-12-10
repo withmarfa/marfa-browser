@@ -10,11 +10,12 @@
 #
 # A package is clean when it has no unused declaration, no property that is only assigned, and no `public` declaration
 # that no production code outside the package uses (a test's use does not count, so a declaration used only by its
-# tests is `internal`). When a package is clean, add it to `clean_packages`.
+# tests is `internal`). `TestSupport` is the exception: its `public` declarations serve the test targets, so only unused
+# code counts there. When a package is clean, add it to `clean_packages`.
 set -euo pipefail
 
 # One list, so a package joins the check by being added here.
-clean_packages=(Updates ItemLinks AppSettings Setup OwnerPages BrowserCore BrowserDesign)
+clean_packages=(Updates ItemLinks AppSettings Setup OwnerPages BrowserCore BrowserDesign MarfaConnection ItemEditor BrowserShell App TestSupport)
 
 # Periphery's release archive and its checksum, so the tool is as pinned as every other dependency.
 periphery_version=3.8.0

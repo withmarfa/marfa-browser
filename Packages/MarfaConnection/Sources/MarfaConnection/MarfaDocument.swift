@@ -130,8 +130,8 @@ struct PartFields: Hashable, Sendable {
 ///
 /// It reads the item's title and body by its type's `title_field` and `body_field`, byte for byte. A save sends only the
 /// fields that changed, based on the version the editor read, and says where the text went; no outcome drops it.
-public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
-    public let id: String
+struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
+    let id: String
 
     private let copy: WorkingCopy
     private let keeper: any CopyKeeping
@@ -154,7 +154,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// The item as it is now, or `nil` when the copy does not hold it, as after it was deleted.
     ///
     /// Throws ``DataError/notHereYet`` before the copy has the item, and never `hydrationIncomplete`.
-    public func read() async throws -> ItemText? {
+    func read() async throws -> ItemText? {
         guard let item = try await held() else { return nil }
         return Self.text(of: item)
     }
@@ -163,7 +163,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     ///
     /// While the copy takes a new sign-in it asks again for up to the document's patience, then holds the edit: the
     /// write was not made, so the text stays with the editor for the next save.
-    public func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
+    func save(_ edit: DocumentEdit, readAt version: Int64) async throws -> SaveOutcome {
         guard !edit.isEmpty else { return .saved(version: version) }
         let write: QueuedWrite
         let fields: PartFields
@@ -225,7 +225,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
     }
 
-    public func updates() -> AsyncStream<ItemText> {
+    func updates() -> AsyncStream<ItemText> {
         let (stream, continuation) = AsyncStream<ItemText>.makeStream()
         let copy = copy
         let id = id
@@ -249,7 +249,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         return stream
     }
 
-    public func settlements() -> AsyncStream<SaveSettlement> {
+    func settlements() -> AsyncStream<SaveSettlement> {
         let (stream, continuation) = AsyncStream<SaveSettlement>.makeStream()
         let (copy, keeper, id, ledger) = (copy, keeper, id, ledger)
         let updates = copy.updates()
@@ -273,7 +273,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         return stream
     }
 
-    public func presence() -> AsyncStream<DocumentPresence> {
+    func presence() -> AsyncStream<DocumentPresence> {
         let (copy, id) = (copy, id)
         return Self.presences(updates: copy.updates(), id: id) { await Self.presence(copy: copy, id: id) }
     }

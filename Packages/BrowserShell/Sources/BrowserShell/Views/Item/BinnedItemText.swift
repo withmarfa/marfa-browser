@@ -14,6 +14,7 @@ struct BinnedItemText: View {
     let forms: any ItemMaking
     @State private var text = BinnedTextModel()
 
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct ReadKey: Hashable {
         var itemID: String
         var updated: Date

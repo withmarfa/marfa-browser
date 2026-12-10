@@ -38,7 +38,7 @@ final class DiscardedCreates: Sendable {
         for (write, item) in pending.sorted(by: { $0.value < $1.value }) {
             if let left = queue.first(where: { $0.id == write }), HeldWrite.isUnsent(left) { continue }
             guard let held = try? await copy.items.get(item) else { continue }
-            state.withLock { $0.reached.append(ReachedItem(id: item, title: held.title ?? "")) }
+            state.withLock { $0.reached.append(ReachedItem(title: held.title ?? "")) }
         }
     }
 }

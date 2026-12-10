@@ -11,6 +11,7 @@ struct ConversationPage: View {
     let openItem: ((String) -> Void)?
     @State private var model = ConversationModel()
 
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct ReadKey: Hashable {
         var itemID: String
         var updated: Date

@@ -18,9 +18,9 @@ import enum Marfa.Tier
 /// It needs no window: whatever hosts it gives it a maker and what to do once an item is added.
 @MainActor
 @Observable
-public final class QuickAddModel {
+final class QuickAddModel {
     /// Where the cursor is.
-    public enum Cursor: Hashable, Sendable {
+    enum Cursor: Hashable, Sendable {
         /// In the title.
         case title
         /// On a chip, which is chosen.
@@ -30,7 +30,7 @@ public final class QuickAddModel {
     }
 
     /// A place Tab can put the keyboard while it moves focus, in the order Tab visits them.
-    public enum Stop: Hashable, Sendable, CaseIterable {
+    enum Stop: Hashable, Sendable, CaseIterable {
         /// The line: the title, or the field after the chips.
         case line
         /// The type pill.
@@ -44,14 +44,14 @@ public final class QuickAddModel {
     }
 
     /// What `#`, `@` and `/` start.
-    public enum Prefix: Character, Sendable, CaseIterable {
+    enum Prefix: Character, Sendable, CaseIterable {
         case tag = "#"
         case link = "@"
         case property = "/"
     }
 
     /// What a chip adds to the item.
-    public enum ChipKind: Hashable, Sendable {
+    enum ChipKind: Hashable, Sendable {
         case tag(String)
         case parent(id: String)
         case collection(id: String)
@@ -59,29 +59,29 @@ public final class QuickAddModel {
     }
 
     /// One chip: what it adds, its label and its value as shown.
-    public struct Chip: Hashable, Sendable, Identifiable {
-        public let id = UUID()
-        public var kind: ChipKind
-        public var label: String
-        public var value: String
+    struct Chip: Hashable, Sendable, Identifiable {
+        let id = UUID()
+        var kind: ChipKind
+        var label: String
+        var value: String
     }
 
     /// A chip being typed at the line's end.
-    public struct Token: Hashable, Sendable {
-        public var prefix: Prefix
+    struct Token: Hashable, Sendable {
+        var prefix: Prefix
         /// The field whose value is being typed, once `/` has chosen one.
-        public var field: NewItemField?
-        public var words: String
+        var field: NewItemField?
+        var words: String
         /// Whether a space before the prefix separated it from the title, so it goes when the chip is made.
         var separated: Bool
         /// The chip this token changes, with its place, put back by Esc.
         var editing: (index: Int, chip: Chip)?
 
-        public static func == (lhs: Token, rhs: Token) -> Bool {
+        static func == (lhs: Token, rhs: Token) -> Bool {
             lhs.prefix == rhs.prefix && lhs.field == rhs.field && lhs.words == rhs.words
         }
 
-        public func hash(into hasher: inout Hasher) {
+        func hash(into hasher: inout Hasher) {
             hasher.combine(prefix)
             hasher.combine(field)
             hasher.combine(words)
@@ -89,8 +89,8 @@ public final class QuickAddModel {
     }
 
     /// One row of what matches the token.
-    public struct Match: Hashable, Sendable, Identifiable {
-        public enum Kind: Hashable, Sendable {
+    struct Match: Hashable, Sendable, Identifiable {
+        enum Kind: Hashable, Sendable {
             case tag(String)
             /// A tag not in the Marfa yet, made from the words typed.
             case newTag(String)
@@ -99,58 +99,52 @@ public final class QuickAddModel {
             case choice(String)
         }
 
-        public var kind: Kind
-        public var title: String
+        var kind: Kind
+        var title: String
         /// The quiet words at the row's end, such as the item's type.
-        public var detail: String?
-        public var id: Kind { kind }
+        var detail: String?
+        var id: Kind { kind }
     }
 
     /// An item Quick Add can offer as a parent or a collection with nothing typed, such as the one open.
-    public struct Offer: Hashable, Sendable {
-        public var id: String
-        public var type: String
-        public var title: String
-
-        public init(id: String, type: String, title: String) {
-            self.id = id
-            self.type = type
-            self.title = title
-        }
+    struct Offer: Hashable, Sendable {
+        var id: String
+        var type: String
+        var title: String
     }
 
     /// The most types the Type row offers before More.
-    public static let offeredTypes = 5
+    static let offeredTypes = 5
     /// The most offers a row shows.
-    public static let offered = 5
+    static let offered = 5
     /// The rows of matches, which keep their room while they show.
-    public static let matchRows = 3
+    static let matchRows = 3
 
-    public private(set) var type: String
+    private(set) var type: String
     /// The title, as typed.
     ///
     /// A field writes its text back unchanged as it takes it from the model, so only a change counts as typing.
-    public var title: String = "" {
+    var title: String = "" {
         didSet { if title != oldValue { titleChanged(from: oldValue) } }
     }
     /// What the field at the line's end holds: a token's words while one is typed.
-    public var endText: String = "" {
+    var endText: String = "" {
         didSet { if endText != oldValue { endTextChanged() } }
     }
-    public private(set) var chips: [Chip] = []
-    public private(set) var token: Token?
-    public private(set) var cursor: Cursor = .title
+    private(set) var chips: [Chip] = []
+    private(set) var token: Token?
+    private(set) var cursor: Cursor = .title
     /// Which of Quick Add's controls Tab has moved the keyboard to, while Tab moves focus.
-    public private(set) var stop: Stop = .line
-    public private(set) var tier: Tier
+    private(set) var stop: Stop = .line
+    private(set) var tier: Tier
     /// What the type asks of a new item, or `nil` until it is read.
-    public private(set) var form: NewItemForm?
-    public private(set) var matches: [Match] = []
+    private(set) var form: NewItemForm?
+    private(set) var matches: [Match] = []
     /// The match Return chooses.
-    public private(set) var chosenMatch = 0
+    private(set) var chosenMatch = 0
     /// Why the last Add failed, or why the type cannot be made, in words to show.
-    public private(set) var failure: String?
-    public private(set) var isAdding = false
+    private(set) var failure: String?
+    private(set) var isAdding = false
 
     @ObservationIgnored private let maker: any ItemMaking
     @ObservationIgnored private let search: (any ItemSearch)?
@@ -191,7 +185,7 @@ public final class QuickAddModel {
     ///   - onClose: Quick Add closes.
     ///   - onAddText: Opens the new item’s page with what was typed and the names of the parent and the collections
     ///     its chips name, by ID, or `nil` where there is no page to open.
-    public init(
+    init(
         type: String, tier: Tier = .library, types: [TypeEntry], tags: [TagUse], recent: RecentTypes,
         offers: [Offer] = [], maker: any ItemMaking, search: (any ItemSearch)?, unsaved: UnsavedText,
         onAdded: @escaping @MainActor (MadeItem, NewItemDraft, Bool) -> Void,
@@ -219,7 +213,7 @@ public final class QuickAddModel {
 
     /// The types the Type row offers, in an order that holds while ⇥ moves through them: the first type, those made
     /// most recently, then the catalog's, with the type chosen from More in the last place.
-    public var typeOffers: [TypeEntry] {
+    var typeOffers: [TypeEntry] {
         let makeable = Set(types.map(\.id))
         var ids: [String] = []
         for id in [firstType] + recent.types + types.map(\.id) where makeable.contains(id) && !ids.contains(id) {
@@ -231,14 +225,12 @@ public final class QuickAddModel {
     }
 
     /// Every type that can be made, by name, for the pill's menu.
-    public var allTypes: [TypeEntry] {
+    var allTypes: [TypeEntry] {
         types.sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
     }
 
-    public var typeEntry: TypeEntry? { names.entry(type) }
-
     /// A type's name in the singular.
-    public func label(of type: String) -> String { names.label(type) }
+    func label(of type: String) -> String { names.label(type) }
 
     /// A type's icon and the family it is drawn in.
     func icon(of type: String) -> QuickAddIcon {
@@ -246,22 +238,22 @@ public final class QuickAddModel {
     }
 
     /// The tags the Tag row offers, most used first, without those already chosen.
-    public var tagOffers: [String] {
+    var tagOffers: [String] {
         let chosen = Set(draft.tags)
         return tags.map(\.name).filter { !chosen.contains($0) }.prefix(Self.offered).map { $0 }
     }
 
     /// The items the Parent row offers with nothing typed.
-    public var linkOffers: [Offer] { offers }
+    var linkOffers: [Offer] { offers }
 
     /// The fields the Property row offers: the type's own, without those already given.
-    public var propertyOffers: [NewItemField] {
+    var propertyOffers: [NewItemField] {
         let given = Set(chips.compactMap { if case .property(let name) = $0.kind { name } else { nil } })
         return (form?.fields ?? []).filter { !given.contains($0.name) && Self.typed($0.kind) }
     }
 
     /// What Add would make now.
-    public var draft: NewItemDraft {
+    var draft: NewItemDraft {
         var draft = NewItemDraft(type: type, title: title, tier: tier)
         for chip in chips {
             switch chip.kind {
@@ -275,24 +267,24 @@ public final class QuickAddModel {
     }
 
     /// Why Add is not available, or `nil` where it is.
-    public var problem: NewItemProblem? {
+    var problem: NewItemProblem? {
         guard let form else { return nil }
         return draft.problems(in: form, needsTitle: true).first
     }
 
     /// Whether Add and Add and Open are available.
-    public var canAdd: Bool { form != nil && problem == nil && !isAdding }
+    var canAdd: Bool { form != nil && problem == nil && !isAdding }
 
     /// Whether Add Text is offered.
-    public var offersAddText: Bool { onAddText != nil }
+    var offersAddText: Bool { onAddText != nil }
 
     /// Whether Quick Add holds anything typed or chosen that would be lost if it went.
-    public var holdsWords: Bool { draft.holdsSomething || token != nil || !endText.isEmpty }
+    var holdsWords: Bool { draft.holdsSomething || token != nil || !endText.isEmpty }
 
     // MARK: Showing and going
 
     /// The view appeared: it reads the type's form.
-    public func appear() {
+    func appear() {
         isShown = true
         readForm()
         keepRegistration()
@@ -300,7 +292,7 @@ public final class QuickAddModel {
 
     /// The view went without Add or Esc, such as with its window: what was typed is reported, never added.
     @discardableResult
-    public func disappear() -> Task<Void, Never>? {
+    func disappear() -> Task<Void, Never>? {
         isShown = false
         searching?.cancel()
         guard let registration else { return nil }
@@ -309,14 +301,14 @@ public final class QuickAddModel {
     }
 
     /// Esc with nothing to back out of: closes and keeps nothing, as the person chose.
-    public func cancel() {
+    func cancel() {
         guard !isAdding else { return }
         clear()
         onClose()
     }
 
     /// A click outside Quick Add closes it only when nothing is typed, so nothing is lost by a stray click.
-    public func clickedOutside() {
+    func clickedOutside() {
         guard !holdsWords else { return }
         cancel()
     }
@@ -326,29 +318,29 @@ public final class QuickAddModel {
     /// Makes the item a `type` from now on.
     ///
     /// Chips the new type has no field for stay, and say so as Add's reason.
-    public func choose(type id: String) {
+    func choose(type id: String) {
         guard id != type, names.entry(id)?.makeable == true else { return }
         type = id
         form = nil
         readForm()
     }
 
-    public func setTier(_ tier: Tier) {
+    func setTier(_ tier: Tier) {
         self.tier = tier
     }
 
     /// Adds what an offer in a key row names, as if it were typed and chosen.
-    public func choose(tag name: String) {
+    func choose(tag name: String) {
         addChip(.tag(name), label: Words.quickAddTag, value: name)
         finishToken()
     }
 
-    public func choose(offer: Offer) {
+    func choose(offer: Offer) {
         commit(.item(id: offer.id, type: offer.type), title: offer.title)
     }
 
     /// Starts typing a value for `field`, as `/` and its name do.
-    public func choose(field: NewItemField) {
+    func choose(field: NewItemField) {
         token = Token(prefix: .property, field: field, words: "", separated: false)
         setEndText("")
         cursor = .end
@@ -356,14 +348,14 @@ public final class QuickAddModel {
     }
 
     /// Chooses a match, as Return does on it.
-    public func choose(match index: Int) {
+    func choose(match index: Int) {
         guard matches.indices.contains(index) else { return }
         chosenMatch = index
         commitChosen()
     }
 
     /// Chooses the chip at `index`, or puts the cursor in the title or at the end.
-    public func place(_ cursor: Cursor) {
+    func place(_ cursor: Cursor) {
         if case .chip(let index) = cursor, !chips.indices.contains(index) { return }
         self.cursor = cursor
     }
@@ -374,7 +366,7 @@ public final class QuickAddModel {
     ///
     /// - Parameter caretAtEnd: Whether the title's caret is after its last character.
     @discardableResult
-    public func press(_ key: QuickAddKey, caretAtEnd: Bool = true) -> Bool {
+    func press(_ key: QuickAddKey, caretAtEnd: Bool = true) -> Bool {
         if isAdding { return true }
         switch key {
         case .left: return left()
@@ -495,7 +487,7 @@ public final class QuickAddModel {
     ///
     /// They are the line, the type, where the item lands, Add Text where offered, then Add and Add and Open while they
     /// are available. Tab goes round, so the keyboard never leaves Quick Add.
-    public var stops: [Stop] {
+    var stops: [Stop] {
         var stops: [Stop] = [.line, .type, .tier]
         if offersAddText { stops.append(.addText) }
         if canAdd { stops += [.add, .addAndOpen] }
@@ -503,7 +495,7 @@ public final class QuickAddModel {
     }
 
     /// Puts the keyboard on `stop`, as a click or Tab does; one that is not available puts it on the line.
-    public func place(stop: Stop) {
+    func place(stop: Stop) {
         self.stop = stops.contains(stop) ? stop : .line
     }
 
@@ -528,7 +520,7 @@ public final class QuickAddModel {
     ///
     /// A chip being typed is finished first, as Return finishes it; while one is left open with nothing to choose,
     /// nothing is made. A failure leaves everything typed in place, with why.
-    public func add(open: Bool) async {
+    func add(open: Bool) async {
         guard !isAdding, finishTypedChip(), canAdd else { return }
         let draft = draft
         isAdding = true
@@ -553,7 +545,7 @@ public final class QuickAddModel {
     /// Hands what was typed to the new item's page, and closes.
     ///
     /// A chip being typed is finished first; while one is left open with nothing to choose, nothing is handed on.
-    public func addText() {
+    func addText() {
         guard let onAddText, !isAdding, finishTypedChip() else { return }
         let draft = draft
         var names: [String: String] = [:]

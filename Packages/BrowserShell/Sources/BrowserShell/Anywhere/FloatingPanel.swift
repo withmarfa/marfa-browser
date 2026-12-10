@@ -9,7 +9,7 @@ import SwiftUI
 /// its content draws its own ground, corners and shadow, on clear ground that lets clicks through. Its top stays where
 /// it opened, 12% down the screen the pointer is on, while its content grows and shrinks below it.
 @MainActor
-public final class FloatingPanel: FloatingPanelHosting {
+final class FloatingPanel: FloatingPanelHosting {
     private var panel: KeyPanel?
     private var resizeObserver: (any NSObjectProtocol)?
     private var resignObserver: (any NSObjectProtocol)?
@@ -18,9 +18,9 @@ public final class FloatingPanel: FloatingPanelHosting {
     /// The app the person was in when the panel opened, which gets the keyboard back.
     private var previousApp: NSRunningApplication?
 
-    public init() {}
+    init() {}
 
-    public func show(
+    func show(
         _ root: AnyView, escape: @escaping @MainActor () -> Void, leave: @escaping @MainActor () -> Void
     ) {
         if let panel {
@@ -78,7 +78,7 @@ public final class FloatingPanel: FloatingPanelHosting {
         }
     }
 
-    public func close(returningKeyboard: Bool) {
+    func close(returningKeyboard: Bool) {
         guard let panel else { return }
         for observer in [resizeObserver, resignObserver].compactMap(\.self) {
             NotificationCenter.default.removeObserver(observer)

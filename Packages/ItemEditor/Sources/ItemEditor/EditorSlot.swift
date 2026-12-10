@@ -4,8 +4,6 @@ import Observation
 @MainActor
 protocol ItemEditing: AnyObject {
     func start() async
-    /// Saves the editor's text and lets it go. A second call waits for the first.
-    func stop() async
     /// Stops the editor as its pane goes, such as when its window closes, and tells the person at once of text it could
     /// not save, since the notices that would say so go with the pane.
     func close() async

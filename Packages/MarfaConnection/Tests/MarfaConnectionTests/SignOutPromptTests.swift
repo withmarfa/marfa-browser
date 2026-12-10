@@ -62,7 +62,7 @@ final class OpenAlert {
 @MainActor
 struct SignOutPromptTests {
     private let question = SignOutQuestion(writes: [
-        HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting)
+        HeldWrite(id: "w1", itemID: "a", standing: .waiting)
     ])
 
     /// Starts asking `question` and returns once the prompt shows it.
@@ -212,7 +212,7 @@ struct SignOutPromptTests {
     @Test func aSignOutThatLeftADiscardedCreateOnTheMarfaNamesIt() {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
-        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
+        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(title: "Groceries")]))
         #expect(record.told.count == 1)
         #expect(record.told.first?.message.contains("\u{201C}Groceries\u{201D}") == true)
         #expect(record.told.first?.message.contains("reached your Marfa") == true)
@@ -224,7 +224,7 @@ struct SignOutPromptTests {
         prompt.finished(.stayedSignedIn(.failed("No network.")))
         let report = FlushReport(failures: [FlushReport.Failure(name: "Note", reason: "The disk is full.")])
         prompt.finished(.stayedSignedIn(.textNotKept(report)))
-        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
+        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(title: "Groceries")]))
         #expect(record.told.map(\.title) == ["Not Signed Out", "Not Signed Out", "Signed Out"])
     }
 
@@ -242,14 +242,14 @@ struct SignOutPromptTests {
     @Test func aReachedNoticeInAWindowIsTitledSignedOut() {
         let prompt = SignOutPrompt(standalone: StandaloneRecord().standalone)
         prompt.windows.appeared(UUID(), active: true)
-        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: "a", title: "Groceries")]))
+        prompt.finished(.signedOut(kept: 0, discarded: 1, reached: [ReachedItem(title: "Groceries")]))
         #expect(prompt.notice?.title == "Signed Out")
     }
 
     @Test func severalDiscardedCreatesOnTheMarfaAreAllNamed() {
         let record = StandaloneRecord()
         let prompt = SignOutPrompt(standalone: record.standalone)
-        let reached = [ReachedItem(id: "a", title: "One"), ReachedItem(id: "b", title: "")]
+        let reached = [ReachedItem(title: "One"), ReachedItem(title: "")]
         prompt.finished(.signedOut(kept: 0, discarded: 2, reached: reached))
         let told = record.told.first?.message ?? ""
         #expect(told.contains("\u{201C}One\u{201D}"))

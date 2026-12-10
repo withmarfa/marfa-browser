@@ -115,6 +115,7 @@ private struct CardSlot: View {
 ///
 /// A card in a list selects on a click and opens on a double click; a card on Home opens on a click.
 struct ShellCard: View {
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct PictureKey: Equatable {
         let id: String
         let updated: Date

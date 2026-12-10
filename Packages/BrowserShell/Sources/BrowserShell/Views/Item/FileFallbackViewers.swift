@@ -101,6 +101,7 @@ struct ReadOnlyText: NSViewRepresentable {
     let text: String
     @Environment(\.interfaceTextSize) private var textSize
     /// Read so the text takes the new colour when the appearance changes.
+    // periphery:ignore - Declared so the view updates when the appearance changes.
     @Environment(\.colorScheme) private var colorScheme
 
     func makeNSView(context: Context) -> NSScrollView {

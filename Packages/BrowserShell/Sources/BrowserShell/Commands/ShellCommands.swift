@@ -133,9 +133,4 @@ extension BrowserShell {
     static func runsOncePerPress(_ command: BrowserCommand) -> Bool {
         itemChanges.contains { $0.id == command.id }
     }
-
-    /// The commands of the foundation that the shell runs.
-    static let foundationCommands: [BrowserCommand] = [
-        .newItem, .searchItems, .openInNewWindow, .back, .forward,
-    ]
 }

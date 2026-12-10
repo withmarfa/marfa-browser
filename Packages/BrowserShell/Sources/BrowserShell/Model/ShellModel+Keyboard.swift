@@ -10,6 +10,7 @@ struct KeyboardHolding {
     private var start: Start?
 
     /// Where the window was as the palette or Quick Add opened.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     struct Start: Equatable {
         var place: Place
         var itemID: String?

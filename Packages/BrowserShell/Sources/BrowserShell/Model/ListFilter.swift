@@ -1,4 +1,3 @@
-import BrowserCore
 import Foundation
 
 /// One condition a list is filtered by beyond its types: a field, whether it is or is not a value, and the value.

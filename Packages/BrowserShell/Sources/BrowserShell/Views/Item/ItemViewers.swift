@@ -22,6 +22,7 @@ struct PictureViewer: View {
     @Environment(\.displayScale) private var scale
 
     /// What the decode follows: the file, the room in steps of ``PictureReading/step`` pixels, the zoom and the screen.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct Wanted: Hashable {
         let url: URL
         let steps: Int
@@ -64,6 +65,7 @@ struct PictureViewer: View {
 /// The zoom of a picture or a saved web page: the bottom bar's minus, value and plus.
 struct ZoomBar: View {
     @Binding var zoom: Double?
+    // periphery:ignore - Used only through its binding, which Periphery does not follow.
     @State private var isFolded = false
     private static let steps: [Double] = [0.25, 0.5, 0.75, 1, 1.5, 2, 4]
 
@@ -202,8 +204,10 @@ struct PDFViewer: View {
     /// Told the page count of the file, which the viewer already read to show it.
     let facts: ItemFileFactsModel
     @State private var control = PDFControl()
+    // periphery:ignore - Used only through its binding, which Periphery does not follow.
     @State private var isFolded = false
 
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct PagesKey: Equatable {
         let url: URL
         let count: Int
@@ -287,12 +291,14 @@ struct WebPageViewer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What the zoom follows: the zoom chosen, and each load, which draws the page again at its own size.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct ZoomKey: Hashable {
         let zoom: Double?
         let isLoading: Bool
     }
 
     /// What makes the page again: the file, and whether its pictures from websites may load.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct LoadKey: Hashable {
         let url: URL
         let loadsWebPictures: Bool
@@ -659,6 +665,7 @@ struct AudioViewer: View {
     let files: any ItemFileAccess
     @State private var playback: Playback?
     @State private var levels: [Float] = []
+    // periphery:ignore - Used only through its binding, which Periphery does not follow.
     @State private var isFolded = false
     @State private var transcript = TranscriptModel()
 

@@ -65,8 +65,8 @@ window closing, a quit).
 
 ## Text not kept
 
-- **`EditorSession.unkeptText` is the one list of text the Marfa does not hold.** Each piece has its field, its text,
-  why it is not kept (`reason`, which never says where the text is) and the file that holds it byte for byte as it is
+- **`EditorSession.unkeptText` is the one list of text the Marfa does not hold.** Each piece has its text, why it is not
+  kept (`reason`, which never says where the text is) and the file that holds it byte for byte as it is
   now, if one does. The close dialog, every flush and the report after a close read this list.
 - **A piece is acknowledged only when the person answers something that named it and its file:** Quit Anyway
   (`UnsavedText.wentAhead()`, which reaches `EditorSession.quitConfirmed()`, for the pieces the quit's flush named), OK

@@ -467,7 +467,7 @@ struct SignOutTests {
     }
 
     @Test func aDiscardedCreateThatHadReachedTheMarfaIsToldAndNamed() async throws {
-        let (fake, item) = try await heldCreate(landed: true)
+        let (fake, _) = try await heldCreate(landed: true)
         let connection = await open(fake)
         var questions: [SignOutQuestion] = []
         let result = await connection.signOut(flushing: UnsavedText()) { question in
@@ -475,7 +475,7 @@ struct SignOutTests {
             return .discard
         }
         #expect(questions.count == 1)
-        #expect(result == .signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: item, title: "New")]))
+        #expect(result == .signedOut(kept: 0, discarded: 1, reached: [ReachedItem(title: "New")]))
     }
 
     @Test func aDiscardedCreateThatNeverReachedTheMarfaIsNotToldAsReached() async throws {
@@ -547,7 +547,7 @@ struct SignOutTests {
             return count == 1 ? .discard : .keepCopy
         }
         #expect(count == 2)
-        #expect(result == .signedOut(kept: 0, discarded: 1, reached: [ReachedItem(id: item, title: "New")]))
+        #expect(result == .signedOut(kept: 0, discarded: 1, reached: [ReachedItem(title: "New")]))
     }
 
     @Test func aWriteADiscardFreedIsToldBeforeATextSaveCanSendIt() async throws {
@@ -594,9 +594,9 @@ struct SignOutTests {
     @Test func changesOnlyWaitingAskTheShortQuestion() {
         let waiting = SignOutQuestion(
             writes: [
-                HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
-                HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .waitingForSignIn),
-                HeldWrite(id: "w3", itemID: "c", kind: .updateItem, standing: .waiting),
+                HeldWrite(id: "w1", itemID: "a", standing: .waiting),
+                HeldWrite(id: "w2", itemID: "b", standing: .waitingForSignIn),
+                HeldWrite(id: "w3", itemID: "c", standing: .waiting),
             ], host: "mira.marfa.so")
         #expect(waiting.isWaitingOnly)
         #expect(waiting.title == "Sign out with 3 changes waiting to send?")
@@ -607,7 +607,7 @@ struct SignOutTests {
         #expect(waiting.decision(for: .stay) == .cancel)
 
         let forSignIn = SignOutQuestion(writes: [
-            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waitingForSignIn)
+            HeldWrite(id: "w1", itemID: "a", standing: .waitingForSignIn)
         ])
         #expect(forSignIn.choices == [.signOut, .stay])
         #expect(forSignIn.message == "It stays on this Mac and sends when you sign in to this Marfa again.")
@@ -615,22 +615,22 @@ struct SignOutTests {
 
     @Test func aChangeThatWillNotSendAsksTheFullQuestion() {
         let mixed = SignOutQuestion(writes: [
-            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
-            HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
+            HeldWrite(id: "w1", itemID: "a", standing: .waiting),
+            HeldWrite(id: "w2", itemID: "b", standing: .refused),
         ])
         #expect(!mixed.isWaitingOnly)
         #expect(mixed.title == "Some changes have not been sent")
         #expect(mixed.title(of: .stay) == "Stay Signed In")
         let retried = SignOutQuestion(
-            writes: [HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting)], retry: .changed)
+            writes: [HeldWrite(id: "w1", itemID: "a", standing: .waiting)], retry: .changed)
         #expect(!retried.isWaitingOnly)
         #expect(retried.choices == [.sendFirst, .keepCopy, .stay])
     }
 
     @Test func eachChoiceIsTheDriversDecision() {
         let question = SignOutQuestion(writes: [
-            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
-            HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
+            HeldWrite(id: "w1", itemID: "a", standing: .waiting),
+            HeldWrite(id: "w2", itemID: "b", standing: .refused),
         ])
         #expect(question.decision(for: .sendFirst) == .sendFirst)
         #expect(question.decision(for: .keepCopy) == .keepStore)
@@ -684,14 +684,14 @@ struct SignOutTests {
     @Test func theQuestionSaysWhatEachKindOfChangeIsAndWhatEachChoiceDoes() {
         let grant = MissingGrant(kind: .type, name: "core.task", level: .write)
         let question = SignOutQuestion(writes: [
-            HeldWrite(id: "w1", itemID: "a", kind: .updateItem, standing: .waiting),
-            HeldWrite(id: "w2", itemID: "b", kind: .updateItem, standing: .refused),
-            HeldWrite(id: "w3", itemID: "c", kind: .createItem, standing: .held),
+            HeldWrite(id: "w1", itemID: "a", standing: .waiting),
+            HeldWrite(id: "w2", itemID: "b", standing: .refused),
+            HeldWrite(id: "w3", itemID: "c", standing: .held),
             HeldWrite(
-                id: "w4", itemID: "c", kind: .updateItem, standing: .waitingOn("w3"), own: .waiting, dependsOn: ["w3"]),
-            HeldWrite(id: "w5", itemID: "d", kind: .updateItem, standing: .needsPermission(grant)),
+                id: "w4", itemID: "c", standing: .waitingOn("w3"), own: .waiting, dependsOn: ["w3"]),
+            HeldWrite(id: "w5", itemID: "d", standing: .needsPermission(grant)),
             HeldWrite(
-                id: "w6", itemID: "d", kind: .addTag, standing: .waitingOn("w5"), own: .waiting, dependsOn: ["w5"]),
+                id: "w6", itemID: "d", standing: .waitingOn("w5"), own: .waiting, dependsOn: ["w5"]),
         ])
         #expect(question.choices == [.sendFirst, .keepCopy, .discard, .stay])
         #expect(question.discards.map(\.id) == ["w2", "w3", "w4"])

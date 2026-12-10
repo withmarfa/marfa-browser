@@ -15,6 +15,7 @@ public enum AppKeychain {
     ///
     /// An app gets a group only when its entitlements name it under a provisioning profile; without that, the group's
     /// calls throw. An empty or blank group means none.
+    // periphery:ignore - the app calls it only in a Release build, which the index does not hold.
     public static func keychain(accessGroup: String?) -> Keychain {
         guard let group = accessGroup?.trimmingCharacters(in: .whitespacesAndNewlines), !group.isEmpty else {
             return .system

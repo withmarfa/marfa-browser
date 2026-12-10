@@ -16,6 +16,7 @@ enum ListFocus {
 }
 
 /// What makes a list that is already on screen look again at whether it may take the keyboard.
+// periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
 struct ListFocusCue: Equatable {
     /// How many times the keyboard was given back to the list as the palette or Quick Add closed.
     var returns: Int

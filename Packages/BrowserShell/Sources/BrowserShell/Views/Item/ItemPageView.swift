@@ -73,6 +73,7 @@ struct ItemPageView: View {
     /// What a new read of the item's detail follows: the item, and the row changing under it.
     ///
     /// Only the item's `updated` time is left out of the basis, so a save of its text waits to be read again.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct DetailKey: Hashable {
         var itemID: String
         var updated: Date?
@@ -356,6 +357,7 @@ struct ItemFileHost<Editor: View>: View {
         case viewer(URL, ItemPageKind)
     }
 
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct LoadKey: Hashable {
         let itemID: String
         let wantsFile: Bool

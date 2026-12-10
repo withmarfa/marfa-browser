@@ -110,6 +110,7 @@ final class AppRoot {
     @ObservationIgnored private var exportSchedule: Task<Void, Never>?
     private let defaults: UserDefaults
     private let bundleIdentifier: String
+    // periphery:ignore - Only a Release build reads it, which the index does not hold.
     private let keychainAccessGroup: String?
 
     static let lastAddressKey = "lastAddress"

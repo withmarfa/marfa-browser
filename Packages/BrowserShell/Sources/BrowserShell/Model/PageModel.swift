@@ -5,7 +5,7 @@ import Marfa
 import Observation
 
 /// How a list is drawn.
-public enum ListDisplay: String, Hashable, Sendable, Codable, CaseIterable {
+enum ListDisplay: String, Hashable, Sendable, Codable, CaseIterable {
     case list
     case gallery
 }

@@ -40,7 +40,6 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private let flushLimit: Duration
     /// How long a failed hand-over stands for the page's other field.
     private let failureMemory: Duration
-    private var router: Router?
     private var itemID = ""
     private var isReady = false
     private var generation = 0
@@ -90,8 +89,8 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         configuration.websiteDataStore = .nonPersistent()
         webView = EditorWebKitView(frame: .zero, configuration: configuration)
         super.init()
+        // The script handlers hold the router until `teardown()` removes them.
         let router = Router(controller: self)
-        self.router = router
         configuration.userContentController.add(router, name: "host")
         configuration.userContentController.addScriptMessageHandler(router, contentWorld: .page, name: "items")
         webView.navigationDelegate = router
@@ -131,7 +130,6 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         webView.stopLoading()
-        router = nil
     }
 
     /// Stops the person changing the page, while the editor saves its text before it goes.
