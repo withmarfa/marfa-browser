@@ -395,7 +395,7 @@ class VerifyAppTests(unittest.TestCase):
             "CFBundleIdentifier": self.bundle_id, "CFBundleExecutable": "Test",
             "CFBundleDisplayName": display_name or self.display_name, "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "10200399",
-            "SUVerifyUpdateBeforeExtraction": True, "SUEnableAutomaticChecks": True,
+            "SUVerifyUpdateBeforeExtraction": True, "SURequireSignedFeed": True, "SUEnableAutomaticChecks": True,
             "SUPublicEDKey": public_key or self.KEY, "SUFeedURL": self.FEED + "appcast.xml",
             "KeychainAccessGroup": group_in_plist,
             "CFBundleURLTypes": url_types if url_types is not None else [
@@ -1226,7 +1226,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("GH_TOKEN", job_env)
         self.assertEqual(publish.count("GH_TOKEN"), 2)
         refuse = publish[publish.index("- name: Refuse a withdrawn tag"):publish.index("- name: Check the environment's values")]
-        step = publish[publish.index("- name: Create the GitHub release"):publish.index("- name: Build the appcast")]
+        step = publish[publish.index("- name: Create the GitHub release"):publish.index("- name: Upload to the downloads bucket")]
         self.assertIn("GH_TOKEN: ${{ github.token }}", refuse)
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
 
@@ -1244,7 +1244,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(sum("appcast.xml" in call for call in calls), 1)
 
     def test_the_release_is_titled_with_the_app_name_and_version_on_create_and_on_rebuild(self):
-        step = self.text[self.text.index("- name: Create the GitHub release"):self.text.index("- name: Build the appcast")]
+        step = self.text[self.text.index("- name: Create the GitHub release"):self.text.index("- name: Upload to the downloads bucket")]
         self.assertIn('title="$APP_DISPLAY_NAME ${TAG#v}"', step)
         self.assertEqual(step.count('--title "$title"'), 2)
 
@@ -1805,6 +1805,22 @@ class SignedFeedWorkflowTests(unittest.TestCase):
                     self.assertNotRegex(between, r'>\s*"?' + re.escape(path))
                     served = text[at:]
                     self.assertIn(f'verify-public.sh "${{DOWNLOADS_URL}}appcast.xml" "{path}" signed-feed', served)
+
+    def test_a_feed_that_does_not_verify_stops_the_job_before_anything_is_published(self):
+        # The app requires a signed feed, so one unsigned appcast would stop every installed copy updating.
+        for job in ("publish", "withdraw"):
+            text = workflow_jobs()[job]
+            with self.subTest(job=job):
+                verify = text.index('feed_signature.py verify "$RUNNER_TEMP/appcast.xml"')
+                publishing = [
+                    m.start() for m in re.finditer(r"\bgh release (create|upload|edit)\b|upload-r2\.sh|withdraw-release\.sh mark", text)
+                ]
+                self.assertTrue(publishing)
+                self.assertLess(verify, min(publishing))
+                # An `if:` or `continue-on-error` on the checking step or a later one would let the job go on past it.
+                step = text.rindex("- name:", 0, verify)
+                self.assertNotRegex(text[step:], r"(?m)^        (if|continue-on-error):")
+                self.assertNotIn("|| true", text[step:text.index("\n\n", verify)])
 
     def test_every_job_that_signs_the_appcast_checks_it_needs_both_keys(self):
         check = (HERE / "check-secrets.sh").read_text()

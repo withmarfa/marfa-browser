@@ -36,6 +36,7 @@ expect CFBundleURLTypes:0:CFBundleTypeRole Editor
 expect CFBundleURLTypes:1:CFBundleURLSchemes:0 marfa
 expect CFBundleURLTypes:1:CFBundleTypeRole Editor
 expect SUVerifyUpdateBeforeExtraction "true"
+expect SURequireSignedFeed "true"
 expect SUEnableAutomaticChecks "true"
 [ -n "$(read_key SUPublicEDKey)" ] || fail "SUPublicEDKey is empty."
 feed=$(read_key SUFeedURL)

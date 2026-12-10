@@ -14,7 +14,8 @@ name: Release
 #   the feed never names a file that is not there yet. The disk image is published at an address made from its bytes,
 #   so a rebuilt tag never reuses an address that a cache holds.
 # - `build`, `publish` and `withdraw` run in the `release` environment, which holds every secret and admits only `v*`
-#   tags. The values are validated and never printed.
+#   tags. It has no required reviewer: the `Release tags` ruleset and `gate` protect it. The values are validated and
+#   never printed.
 # - A manual run without `withdraw` makes a dry run: the same steps with ad hoc signing and a throwaway Sparkle key,
 #   which skip the export, notarizing and the upload, build the appcast from a fixture feed, sign it with a second
 #   throwaway key and check the signature, and keep the disk image and the appcast as the `dry-run` artifact. A dry run
@@ -363,6 +364,29 @@ jobs:
           fi
           echo "ADDRESS=$address" >> "$GITHUB_ENV"
 
+      - name: Build the appcast
+        env:
+          DOWNLOADS: ${{ secrets.DOWNLOADS_URL }}
+          RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
+        run: |
+          bash Scripts/release/fetch-feed.sh "${DOWNLOADS}appcast.xml" "$RUNNER_TEMP/live.xml"
+          signature=$(grep '^signature=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
+          length=$(grep '^length=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
+          python3 Scripts/release/appcast.py --feed "$RUNNER_TEMP/live.xml" --out "$RUNNER_TEMP/appcast.xml" \
+            --tag "$TAG" --downloads-url "$DOWNLOADS" --app-name "$APP_DISPLAY_NAME" --file-name "$ADDRESS" \
+            --signature "$signature" --length "$length" --notes "$RUNNER_TEMP/artifacts/notes.md" --releases-url "$RELEASES"
+
+      # The signature covers the bytes uploaded below, so nothing writes the appcast after this step. Verifying with the
+      # public key also shows that it is the public half of the private one. The app requires a signed feed, so a feed
+      # that does not verify stops the job here, before the GitHub release and every upload.
+      - name: Sign the appcast
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}
+        run: |
+          python3 Scripts/release/feed_signature.py sign "$RUNNER_TEMP/appcast.xml"
+          python3 Scripts/release/feed_signature.py verify "$RUNNER_TEMP/appcast.xml"
+
       # A rebuilt tag finds its release and replaces the disk image, the title and the notes on it.
       - name: Create the GitHub release
         env:
@@ -379,28 +403,6 @@ jobs:
             if [ "$CANDIDATE" = true ]; then flags+=(--prerelease); fi
             gh release create "$TAG" "$dmg" "${flags[@]}"
           fi
-
-      - name: Build the appcast
-        env:
-          DOWNLOADS: ${{ secrets.DOWNLOADS_URL }}
-          RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases
-        run: |
-          bash Scripts/release/fetch-feed.sh "${DOWNLOADS}appcast.xml" "$RUNNER_TEMP/live.xml"
-          signature=$(grep '^signature=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
-          length=$(grep '^length=' "$RUNNER_TEMP/artifacts/sparkle.env" | cut -d= -f2-)
-          python3 Scripts/release/appcast.py --feed "$RUNNER_TEMP/live.xml" --out "$RUNNER_TEMP/appcast.xml" \
-            --tag "$TAG" --downloads-url "$DOWNLOADS" --app-name "$APP_DISPLAY_NAME" --file-name "$ADDRESS" \
-            --signature "$signature" --length "$length" --notes "$RUNNER_TEMP/artifacts/notes.md" --releases-url "$RELEASES"
-
-      # The signature covers the bytes uploaded below, so nothing writes the appcast after this step. Verifying with the
-      # public key also shows that it is the public half of the private one.
-      - name: Sign the appcast
-        env:
-          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-          SPARKLE_ED_PUBLIC_KEY: ${{ secrets.SPARKLE_ED_PUBLIC_KEY }}
-        run: |
-          python3 Scripts/release/feed_signature.py sign "$RUNNER_TEMP/appcast.xml"
-          python3 Scripts/release/feed_signature.py verify "$RUNNER_TEMP/appcast.xml"
 
       - name: Upload to the downloads bucket
         env:

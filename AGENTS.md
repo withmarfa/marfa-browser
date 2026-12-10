@@ -531,10 +531,10 @@ archive is `Marfa Browser.app` with the release's bundle identifier and display 
 
 **Sparkle never downgrades**: withdraw a bad release, then fix it with a higher version. `gh workflow run release.yml
 --ref <newest release tag> -f withdraw=<tag>` takes the tag out of the appcast, moves a release's stable download to the
-newest release left (checked against its enclosure's length, address and signature), marks the GitHub release a
-withdrawn pre-release, and signs and uploads the appcast last. It needs a release tag's ref, for the `release`
+newest release left (checked against its enclosure), marks the GitHub release a withdrawn pre-release, and signs and uploads the appcast last. It needs a release tag's ref, for the `release`
 environment, and stops first when that tag's commit is not on `main`. `publish` refuses a tag whose GitHub release is
-marked withdrawn, so keep that release: deleting it lets a rerun of its tag publish it again.
+marked withdrawn, so keep that release: deleting it lets a rerun of its tag publish it again. Never rerun a release
+run of v0.1.8 or earlier: it uploads an unsigned appcast, which every copy refuses.
 
 The `release` environment has no required reviewer, because agents release. Its one rule is a deployment rule that
 admits only `v*` tags. The `Release tags` ruleset limits who can create, move or delete a `v*` tag: the environment
@@ -548,7 +548,8 @@ a reviewer: leave that out here. The environment holds these secrets:
 that allows it are identifiers, not secrets, so they are repository variables: `KEYCHAIN_ACCESS_GROUP` (the team
 identifier, a dot and the bundle identifier) and `PROVISIONING_PROFILE_ID` (the App Store Connect identifier of the
 Developer ID profile). The workflow fetches that profile with the notary key. `build` signs the disk image with the
-Sparkle key, and `publish` and `withdraw` sign the appcast with it. Never print a secret's value.
+Sparkle key. `publish` and `withdraw` sign the appcast with it and stop before they publish anything if the signature
+does not verify, because the app requires a signed feed (`SURequireSignedFeed`). Never print a secret's value.
 
 ## Code Review Rules
 
