@@ -61,9 +61,13 @@ if [[ -n "${found}" ]]; then
   report "no #available: the app is macOS 27 only:" "${found}"
 fi
 
-found="$(search '(^|[^[:alnum:]_])try!' "${shipped[@]}")"
+tested=("${shipped[@]}")
+for dir in Packages/*/Tests; do
+  [[ -d "${dir}" ]] && tested+=("${dir}")
+done
+found="$(search '(^|[^[:alnum:]_])try!' "${tested[@]}" | grep -vE '^[^:]*:[0-9]+:[[:space:]]*//' || true)"
 if [[ -n "${found}" ]]; then
-  report "no try! in App or Sources: handle the error or let it throw:" "${found}"
+  report "no try!, tests included: make the helper throw, or use #require:" "${found}"
 fi
 
 # --- Every target and test target: Swift 6 and the three upcoming features of the app's concurrency settings -----
