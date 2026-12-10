@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserCore
@@ -392,25 +393,6 @@ struct LettingGoTests {
     }
 }
 
-/// A wait that ends only when the test opens it, so a save answers before or after a time limit by the test's choice
-/// rather than by which of two sleeps wakes first.
-@MainActor
-private final class Gate {
-    private var isOpen = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { waiting.append($0) }
-    }
-
-    func open() {
-        isOpen = true
-        for continuation in waiting { continuation.resume() }
-        waiting = []
-    }
-}
-
 /// A field's registration, for its own flush to reach.
 @MainActor
 private final class Held {
@@ -527,9 +509,7 @@ struct NavigationTests {
 @MainActor
 struct PreferencesTests {
     @Test func settingsRoundTripThroughDefaults() throws {
-        let suite = "BrowserCoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try ScratchDefaults.make("BrowserCoreTests")
         let first = AppPreferences(defaults: defaults)
         #expect(first.theme == .system)
         #expect(first.fileCacheLimit == .automatic)
@@ -552,15 +532,12 @@ struct PreferencesTests {
 
 @MainActor
 struct AppearancePreferencesTests {
-    private func scratch() throws -> (UserDefaults, () -> Void) {
-        let suite = "BrowserCoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        return (defaults, { defaults.removePersistentDomain(forName: suite) })
+    private func scratch() throws -> ScratchDefaults {
+        try ScratchDefaults.make("BrowserCoreTests")
     }
 
     @Test func choicesStartAtTheirDefaults() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let preferences = AppPreferences(defaults: defaults)
         #expect(preferences.windowTint == .sky)
         #expect(preferences.accent == .system)
@@ -573,8 +550,7 @@ struct AppearancePreferencesTests {
     }
 
     @Test func choicesPersist() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let first = AppPreferences(defaults: defaults)
         first.windowTint = .custom(ColourValue(red: 0x5B / 255, green: 0x3A / 255, blue: 0x5E / 255))
         first.accent = .orange
@@ -599,8 +575,7 @@ struct AppearancePreferencesTests {
     }
 
     @Test func aStoredValueNobodyKnowsFallsBackToTheDefault() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         defaults.set("mauve", forKey: AppPreferences.Key.windowTint)
         defaults.set("custom:zzzzzz", forKey: AppPreferences.Key.accent)
         defaults.set("frosted", forKey: AppPreferences.Key.interfaceStyle)
@@ -621,15 +596,12 @@ struct AppearancePreferencesTests {
 
 @MainActor
 struct EditorPreferencesTests {
-    private func scratch() throws -> (UserDefaults, () -> Void) {
-        let suite = "BrowserCoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        return (defaults, { defaults.removePersistentDomain(forName: suite) })
+    private func scratch() throws -> ScratchDefaults {
+        try ScratchDefaults.make("BrowserCoreTests")
     }
 
     @Test func textChoicesStartAtTheirDefaults() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let preferences = AppPreferences(defaults: defaults)
         #expect(preferences.editorFont == AppPreferences.systemFont)
         #expect(preferences.editorCodeFont == AppPreferences.systemFont)
@@ -641,8 +613,7 @@ struct EditorPreferencesTests {
     }
 
     @Test func textChoicesPersist() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         let first = AppPreferences(defaults: defaults)
         first.editorFont = "Charter"
         first.editorCodeFont = "Menlo"
@@ -662,8 +633,7 @@ struct EditorPreferencesTests {
     }
 
     @Test func aStoredValueNobodyKnowsFallsBackToTheDefault() throws {
-        let (defaults, remove) = try scratch()
-        defer { remove() }
+        let defaults = try scratch()
         defaults.set("  ", forKey: AppPreferences.Key.editorFont)
         defaults.set(7, forKey: AppPreferences.Key.editorTextSize)
         defaults.set("huge", forKey: AppPreferences.Key.editorPageWidth)
