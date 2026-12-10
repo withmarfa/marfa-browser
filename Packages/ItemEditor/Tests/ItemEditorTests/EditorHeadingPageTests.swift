@@ -513,8 +513,19 @@ struct EditorHeadingPageTests {
                 return reached()
             }
         }
-        _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
-        try await EditorPageTests.letThePageRunItsTurns(page.controller)
+        // The page's own observer of the title is told of what it sees in the same drawing as one made here, and
+        // before it, so once this one has been told, the page has said what it saw.
+        try await page.run(
+            """
+            window.observed = false
+            new IntersectionObserver(() => { window.observed = true })
+              .observe(document.querySelector('#heading textarea'))
+            """)
+        #expect(
+            await eventuallyAsking {
+                _ = try? await page.controller.webView.takeSnapshot(configuration: nil)
+                return (try? await page.run("return window.observed") as? Bool) == true
+            })
         #expect(place.titleIsVisible, "A heading the page has only just drawn is not a title scrolled away.")
 
         try await page.run("window.scrollTo(0, 2000)")

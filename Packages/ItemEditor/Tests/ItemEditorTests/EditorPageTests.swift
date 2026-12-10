@@ -30,13 +30,15 @@ struct EditorPageTests {
         return String(text.prefix(count))
     }
 
-    /// Returns once the page has run what it had queued: its timers due now and its next two frames. A report the page
-    /// was going to make after loading has reached the app by then, since the page's messages arrive in order.
+    /// Returns once the page has run the timers it had queued. A report the page was going to make after loading has
+    /// reached the app by then, since the page's messages arrive in order.
+    ///
+    /// A page that is not in a window draws no frames, so this waits for none.
     static func letThePageRunItsTurns(_ controller: EditorPageController) async throws {
         _ = try await controller.webView.callAsyncJavaScript(
             """
             await new Promise((done) => setTimeout(done, 0))
-            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+            await new Promise((done) => setTimeout(done, 0))
             return true
             """, arguments: [:], in: nil, contentWorld: .page)
     }
