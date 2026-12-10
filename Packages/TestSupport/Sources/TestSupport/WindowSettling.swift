@@ -3,11 +3,15 @@ import Testing
 
 /// What AppKit does between two events: the update, layout and drawing of what changed.
 @MainActor
+public func pass(_ window: NSWindow) {
+    window.layoutIfNeeded()
+    window.displayIfNeeded()
+}
+
+/// `pass(_:)` for several windows.
+@MainActor
 public func pass(_ windows: [NSWindow]) {
-    for window in windows {
-        window.layoutIfNeeded()
-        window.displayIfNeeded()
-    }
+    for window in windows { pass(window) }
 }
 
 /// Lets the windows' own tasks and AppKit's layout run, then waits until `reached` holds.

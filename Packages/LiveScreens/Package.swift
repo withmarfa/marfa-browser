@@ -13,11 +13,13 @@ let package = Package(
         .package(path: "../BrowserShell"),
         .package(path: "../ItemEditor"),
         .package(path: "../MarfaConnection"),
+        .package(path: "../TestSupport"),
     ],
     targets: [
         .testTarget(
             name: "LiveScreensTests",
             dependencies: [
+                .product(name: "TestSupport", package: "TestSupport"),
                 .product(name: "Marfa", package: "marfa-swift"),
                 .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
