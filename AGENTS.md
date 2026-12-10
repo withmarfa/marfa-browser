@@ -34,6 +34,9 @@ That one command builds the app and every package's tests and runs them, as CI d
 - **Every `swift build`, `swift test` and `swift package` call takes `--disable-keychain`.** Without it, SwiftPM reads
   credentials from the login keychain and raises a dialog on the Mac's screen. `xcodebuild` builds unsigned and never
   uses it.
+- **`Scripts/check-dead-code.sh path/to/derived`** runs Periphery on the index that the `xcodebuild test` above leaves in
+  its derived data path, and builds nothing. CI runs it after the tests. It sees only what a Debug build compiles: mark a
+  declaration that only a Release build uses with `// periphery:ignore - <why>`.
 - **Do not launch the app from an agent session:** it opens a window.
 - **A test of byte-for-byte text compares UTF-8 bytes** (`sameBytes`, in each test target's `ByteText.swift`), never
   `String ==`, which counts a composed and a decomposed "é" as equal.
@@ -72,6 +75,8 @@ A violation is a defect, not a preference. Each rule's home is named, and so is 
 - **A change adds `#available`, `try!` (tests included), a force unwrap, a warning, Swift 5 mode or a relaxed
   concurrency setting.** `check-rules.sh` flags `#available`, `try!` and a missing setting; `check-build-warnings.sh`
   flags a warning.
+- **A package holds code nothing uses,** or a `public` declaration no production code outside the package uses.
+  `check-dead-code.sh` fails on a package in its `clean_packages` list and lists the findings in the others.
 - **A dependency is not pinned exactly** everywhere it is named. `check-pins.sh` fails.
 - **The sign-in asks for more than the owner's access,** or the app claims a URL scheme other than its bundle
   identifier and `marfa`. `check-build.sh` and `verify-app.sh` check the schemes.

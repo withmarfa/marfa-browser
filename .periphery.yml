@@ -1,0 +1,14 @@
+# What Periphery cannot see used. `Scripts/check-dead-code.sh` runs it and adds the rest of its arguments.
+project: MarfaBrowser.xcworkspace
+schemes:
+  - MarfaBrowser Tests
+skip_build: true
+# Reading the schemes needs `xcodebuild -list`, which resolves packages.
+skip_schemes_validation: true
+disable_update_check: true
+# A SwiftUI preview is not called from code.
+retain_swift_ui_previews: true
+# The compiler writes and reads a Codable type's members.
+retain_codable_properties: true
+# The Objective-C runtime reaches what `@objc` and `NSObject` subclasses declare.
+retain_objc_accessible: true
