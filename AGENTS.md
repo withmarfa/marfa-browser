@@ -37,8 +37,9 @@ That one command builds the app and every package's tests and runs them, as CI d
 - **Do not launch the app from an agent session:** it opens a window.
 - **A test of byte-for-byte text compares UTF-8 bytes** (`sameBytes`, in each test target's `ByteText.swift`), never
   `String ==`, which counts a composed and a decomposed "é" as equal.
-- **A test waits for a result with its package's helper** (`settle(until:)` or `waitUntil`, or `eventually`), not a
-  fixed delay.
+- **A test waits for a result with `TestSupport`'s `eventually` or `reach`** (or its `settle` for a window), never a
+  fixed delay, so a wait that times out fails with a message. A test's scratch settings store is
+  `ScratchDefaults.make(_:)`, which removes itself; never `UserDefaults.standard` or a store that is left behind.
 
 ### Live tests
 
@@ -106,13 +107,15 @@ same file. **A package never depends on the app**, and it reaches another packag
 | `Packages/Setup/` | The setup window, This Mac and `LocalPrograms`. |
 | `Packages/LiveScreens/` | Test-only: draws the real screens offscreen from a test Marfa's data. |
 | `Packages/Updates/` | The updater: Sparkle, made only for a build that carries a feed and a key. |
+| `Packages/TestSupport/` | Test-only: the waits, gates and scratch settings every test target shares. No product target uses it. |
 | `Config/`, `Scripts/` | Build settings (`Config/Local.xcconfig` is git-ignored), and the checks, CI scripts and `release/`. |
 | `MarfaBrowser.xcworkspace` | The project and every package. Its shared scheme `MarfaBrowser Tests` builds the app and runs every package's tests; run and archive the project's `MarfaBrowser` scheme. |
 
 Dependencies are fixed in each `Package.swift`: `MarfaConnection`, `BrowserShell`, `ItemEditor`, `ItemLinks`,
 `OwnerPages` and `Setup` depend on `BrowserCore`, and `AppSettings` on `BrowserCore` and `ItemLinks`. Any package that
 draws a screen may also depend on `BrowserDesign`. `LiveScreens` also depends on `BrowserShell`, `ItemEditor` and
-`MarfaConnection`. Add no other dependency between two feature packages (`check-rules.sh` checks): put the type in
+`MarfaConnection`. A test target of any package may also depend on `TestSupport`, which depends on nothing; a product
+target never does. Add no other dependency between two feature packages (`check-rules.sh` checks): put the type in
 `BrowserCore` and let `AppRoot` connect them.
 
 ## Data rules
