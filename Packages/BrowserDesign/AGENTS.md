@@ -14,7 +14,7 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
   more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
   does. Type no words into a view. Add a word to a catalog and to its `Words` together. A test (`WordsTests`) fails
-  when they differ, here and in each package that keeps its own.
+  when they differ, here and in `MarfaConnection` and `Setup`.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
@@ -71,11 +71,11 @@ Render tests draw screens without a window, in light and dark. Set the folder va
 
 | Variable | Suite | Draws |
 | --- | --- | --- |
-| `BROWSER_DESIGN_RENDER_DIR` | `GalleryRenderTests` (`BrowserDesign`) | Every part |
-| `ITEM_EDITOR_RENDER_DIR` | `FormattingBarRenderTests`, `EditorHeadingRenderTests` (`ItemEditor`) | The formatting bar and the heading |
+| `BROWSER_DESIGN_RENDER_DIR` | `GalleryRenderTests`, `FloatingNoticeTests` (`BrowserDesign`) | Every part, and the notices at narrow widths |
+| `ITEM_EDITOR_RENDER_DIR` | `FormattingBarRenderTests`, `EditorHeadingRenderTests`, `NoticeRenderTests` (`ItemEditor`) | The formatting bar, the heading and the notices |
 | `APP_SETTINGS_RENDER_DIR` | `SettingsRenderTests` (`AppSettings`) | The settings panes; the sidebar list is not drawn |
-| `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
-| `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests` (`BrowserShell`) | An item's page |
+| `BROWSER_SHELL_RENDER_DIR` | `ShellRenderTests`, `SheetRenderTests`, `StatusRenderTests`, `NewItemRenderTests` (`BrowserShell`) | The window's pages and sheets, with made-up items |
+| `BROWSER_SHELL_ITEM_RENDER_DIR` | `ItemRenderTests`, `ItemWindowRenderTests` (`BrowserShell`) | An item's page and its window |
 | `SETUP_RENDER_DIR`, `THIS_MAC_RENDER_DIR` | `SetupRenderTests`, `ThisMacRenderTests` (`Setup`) | Every setup step, every state of This Mac |
 | `BROWSER_LIVE_RENDER_DIR` | `LiveScreens` | The same screens with a test Marfa's items (see Live tests in the root file) |
 

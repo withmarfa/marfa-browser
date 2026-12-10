@@ -89,7 +89,7 @@ Add a field or a type here only in a pull request that says why more than one pa
   `UnsavedText.quitting`, which keeps every window's own dialog away, and `AppDelegate` owns `AppRoot` so a quit has
   the text fields from launch. How the quit is timed is in the comments on `AppRoot.quit(answer:)`.
 - **The quit's answer reaches AppKit once** (`UnsavedText.quitStarted(answer:)`): Don't Quit, or a quit that
-  `terminate(_:)` returns from because a sheet refused it, answers cancelled, which also stops a logout.
+  `terminate(_:)` returns from because a sheet refused it, answers canceled, which also stops a logout.
 - **Quit Anyway calls `UnsavedText.wentAhead()`,** so no window asks again on the way out; Don't Quit calls
   `quitStopped()`.
 - **While Marfa installs, a quit first asks whether to stop the install** (`QuitDecision.Work`, over `LocalPrograms`).

@@ -20,8 +20,9 @@ window closing, a quit).
   `PartLedger` and what the person was told and answered in a `TellingLedger`.
 - **A change made elsewhere to the open item never replaces unsaved typing,** and one item open in two windows saves
   through the Marfa's own merge, never over the other window's text.
-- **A link is read by the core where it stands** (`AuthoredLink.context`), because `\|` in a table cell is the table's
-  bar. Reading where the links stand runs off the main actor, because a long body takes long enough to stall the window.
+- **A link is read by the core where it stands** (`AuthoredLink.contexts(of:in:)`), because `\|` in a table cell is the
+  table's bar. Reading where the links stand runs off the main actor, because a long body takes long enough to stall the
+  window.
 - **Each report from the page, and the text it hands over when asked, carries the number of the showing it was typed
   into.** The session remembers the version each recent showing was based on. Text from a showing the page has since
   replaced is saved on that showing's version, so the Marfa merges it or keeps it as a copy and never writes it over
@@ -107,7 +108,7 @@ window closing, a quit).
   offers Show in Finder. It never says the text is still in the editor, since the editor has gone. A report moves to
   another window, or to an alert of its own, when the window that shows it closes, so it is never lost.
 - **A report counts as read only when the person dismisses it with one of its buttons,** or chooses Quit Anyway in a
-  quit's alert that listed it: that window may be minimised, on another Space or hidden. Until then it is registered
+  quit's alert that listed it: that window may be minimized, on another Space or hidden. Until then it is registered
   with `UnsavedText`, and a quit, a sign-out or closing the Marfa asks and lists it. Once it is read, the next quit does
   not ask again; text that could not go to a file never counts as kept.
 - **A window whose editor holds text not acknowledged asks before it closes,** with SwiftUI's
