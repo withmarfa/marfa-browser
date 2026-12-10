@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ImageIO
+import TestSupport
 import Testing
 import UniformTypeIdentifiers
 
@@ -112,7 +113,7 @@ struct PictureReadingTests {
                 await Task.yield()
             }
         }
-        while ticks < 3 { await Task.yield() }
+        try await reach { ticks >= 3 }
         let before = ticks
         let read = await PictureReading.read(url, longestSide: nil)
         let during = ticks - before

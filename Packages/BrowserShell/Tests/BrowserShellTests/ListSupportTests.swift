@@ -391,8 +391,8 @@ struct ViewOrderTests {
     private let day = Date(timeIntervalSince1970: 1_790_000_000)
 
     /// A model at a saved view whose query has been read, with one row made days before it was last active.
-    private func rig(sortedBy field: SortField, direction: SortDirection = .descending) -> (Rig, FakeListing) {
-        let rig = Rig(place: .view("v1"))
+    private func rig(sortedBy field: SortField, direction: SortDirection = .descending) throws -> (Rig, FakeListing) {
+        let rig = try Rig(place: .view("v1"))
         rig.model.page.viewQueries["v1"] = SavedViewQuery(
             query: ItemQuery(sort: Sort(field: field, direction: direction)))
         rig.model.sync()
@@ -404,22 +404,22 @@ struct ViewOrderTests {
         return (rig, FakeListing(rows: [row]))
     }
 
-    @Test func aViewSortedByLastActivityShowsAndGroupsByIt() {
-        let (rig, listing) = rig(sortedBy: .lastActivityAt)
+    @Test func aViewSortedByLastActivityShowsAndGroupsByIt() throws {
+        let (rig, listing) = try rig(sortedBy: .lastActivityAt)
         #expect(rig.model.page.listOrder == .lastActivity)
         #expect(rig.model.page.dayGroup(startingAt: 0, in: listing) == .today)
         #expect(RowColumns(model: rig.model).sort == .lastActivity)
     }
 
-    @Test func aViewSortedByAPropertyShowsNoDateAndNoDayHeading() {
-        let (rig, listing) = rig(sortedBy: .property(name: "due"))
+    @Test func aViewSortedByAPropertyShowsNoDateAndNoDayHeading() throws {
+        let (rig, listing) = try rig(sortedBy: .property(name: "due"))
         #expect(rig.model.page.listOrder == nil)
         #expect(rig.model.page.dayGroup(startingAt: 0, in: listing) == nil)
         #expect(!RowColumns(model: rig.model).shown.contains(.time))
     }
 
     @Test func choosingAnOrderInAViewReordersTheListAndWritesNothingToTheView() throws {
-        let (rig, _) = rig(sortedBy: .createdAt)
+        let (rig, _) = try rig(sortedBy: .createdAt)
         let saved = rig.model.page.viewQueries["v1"]
         var narrowing = rig.model.page.narrowing
         narrowing.sort = .lastActivity
@@ -430,8 +430,8 @@ struct ViewOrderTests {
         #expect(rig.backend.deletedViews.isEmpty)
     }
 
-    @Test func chooseViewOrderAfterASortBringsBackTheViewsOrderAndDirection() {
-        let (rig, _) = rig(sortedBy: .property(name: "due"), direction: .ascending)
+    @Test func chooseViewOrderAfterASortBringsBackTheViewsOrderAndDirection() throws {
+        let (rig, _) = try rig(sortedBy: .property(name: "due"), direction: .ascending)
         let own = Sort(field: .property(name: "due"), direction: .ascending)
         #expect(rig.model.page.listing?.query.sort == own)
         rig.model.page.chooseSort(.edited)
@@ -442,8 +442,8 @@ struct ViewOrderTests {
         #expect(rig.model.page.sortSelection == nil)
     }
 
-    @Test func choosingTheTickedSortOfAnAscendingViewDoesNotReverseIt() {
-        let (rig, _) = rig(sortedBy: .createdAt, direction: .ascending)
+    @Test func choosingTheTickedSortOfAnAscendingViewDoesNotReverseIt() throws {
+        let (rig, _) = try rig(sortedBy: .createdAt, direction: .ascending)
         let own = Sort(field: .createdAt, direction: .ascending)
         // Until a sort is chosen the view's own order is the one ticked, so Created is not.
         #expect(rig.model.page.sortSelection == nil)
@@ -460,21 +460,21 @@ struct ViewOrderTests {
         #expect(rig.model.page.narrowing.ascending == false)
     }
 
-    @Test func aPropertySortedViewTicksTheViewsOrder() {
-        let (rig, _) = rig(sortedBy: .property(name: "due"))
+    @Test func aPropertySortedViewTicksTheViewsOrder() throws {
+        let (rig, _) = try rig(sortedBy: .property(name: "due"))
         #expect(rig.model.page.sortSelection == nil)
         #expect(DisplayChoices(model: rig.model).showsViewOrder)
     }
 
-    @Test func onlyASavedViewOffersTheViewsOrder() {
+    @Test func onlyASavedViewOffersTheViewsOrder() throws {
         for place: Place in [.home, .allItems, .library, .feed, .type("core.note"), .tag("a"), .bin] {
-            #expect(!DisplayChoices(model: Rig(place: place).model).showsViewOrder)
+            #expect(!DisplayChoices(model: try Rig(place: place).model).showsViewOrder)
         }
-        #expect(DisplayChoices(model: Rig(place: .view("v1")).model).showsViewOrder)
+        #expect(DisplayChoices(model: try Rig(place: .view("v1")).model).showsViewOrder)
     }
 
-    @Test func elsewhereTheTickFollowsTheListsOrder() {
-        let rig = Rig(place: .library)
+    @Test func elsewhereTheTickFollowsTheListsOrder() throws {
+        let rig = try Rig(place: .library)
         #expect(rig.model.page.sortSelection == .created)
         rig.model.page.chooseSort(.edited)
         #expect(rig.model.page.sortSelection == .edited)

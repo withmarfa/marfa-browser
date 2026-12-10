@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct ListSpotRestoreTests {
     @Test func aPlaceIsPutBackOnceItsListingHasRowsAndTheRowsDrawnBeforeDoNotReplaceIt() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.model.sync()
         let listing = try #require(rig.source.made.last)
         listing.isLoading = true
@@ -26,7 +26,7 @@ struct ListSpotRestoreTests {
     }
 
     @Test func aPlaceNotLeftBeforeGoesToTheTopOnceItsListingHasRows() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.model.sync()
         let listing = try #require(rig.source.made.last)
         listing.isLoading = true
@@ -38,7 +38,7 @@ struct ListSpotRestoreTests {
     }
 
     @Test func aListingThatStopsLoadingEmptyIsNotWaitedForAnyLonger() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.model.sync()
         let listing = try #require(rig.source.made.last)
         listing.isLoading = true

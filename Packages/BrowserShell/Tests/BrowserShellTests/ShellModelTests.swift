@@ -1,6 +1,7 @@
 import BrowserCore
 import BrowserDesign
 import Foundation
+import TestSupport
 import Testing
 
 import enum Marfa.ItemState
@@ -12,8 +13,8 @@ import enum Marfa.Tier
 
 @MainActor
 struct LongListTests {
-    @Test func aListOfFiftyThousandAsksOnlyForTheVisibleRowsAndAMargin() {
-        let rig = Rig()
+    @Test func aListOfFiftyThousandAsksOnlyForTheVisibleRowsAndAMargin() throws {
+        let rig = try Rig()
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 50_000 }
@@ -27,8 +28,8 @@ struct LongListTests {
         #expect(listing?.rowReads.isEmpty == true)
     }
 
-    @Test func scrollingFarDownMovesTheWindowAndStillAsksForAFewRows() {
-        let rig = Rig()
+    @Test func scrollingFarDownMovesTheWindowAndStillAsksForAFewRows() throws {
+        let rig = try Rig()
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 50_000 }
@@ -41,7 +42,7 @@ struct LongListTests {
     }
 
     @Test func goingBackOnAFiftyThousandRowListKeepsThePlaceAndAsksForNoRowsBeyondTheWindow() throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.source.longList = 50_000
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.fixedCount == 50_000 })
@@ -63,8 +64,8 @@ struct LongListTests {
             listing.prefetched.allSatisfy { $0.lowerBound >= window.lowerBound && $0.upperBound <= window.upperBound })
     }
 
-    @Test func aPlaceLeftAndEnteredAgainIsPutBackToItsTopRow() {
-        let rig = Rig()
+    @Test func aPlaceLeftAndEnteredAgainIsPutBackToItsTopRow() throws {
+        let rig = try Rig()
         rig.source.longList = 50_000
         rig.model.sync()
         rig.model.page.restoredListSpot()
@@ -78,8 +79,8 @@ struct LongListTests {
         #expect(rig.model.page.isRestoringListSpot, "The first rows drawn do not replace the place.")
     }
 
-    @Test func theSameWindowIsNotAskedForTwice() {
-        let rig = Rig()
+    @Test func theSameWindowIsNotAskedForTwice() throws {
+        let rig = try Rig()
         rig.source.longList = 1_000
         rig.model.sync()
         let listing = rig.source.made.last { $0.fixedCount == 1_000 }
@@ -93,7 +94,7 @@ struct LongListTests {
 struct SelectionUnderChangeTests {
     @Test func theSelectionFollowsItemIDsWhenRowsAreInsertedAndRemoved() throws {
         let rows = (0..<20).map { ItemRow.make("r\($0)") }
-        let rig = Rig(world: rows)
+        let rig = try Rig(world: rows)
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.query.filters.filter == nil && $0.query.sort != nil })
         rig.model.page.click(5, command: false, shift: false)
@@ -112,7 +113,7 @@ struct SelectionUnderChangeTests {
 
     @Test func anActionNamesTheSelectedIDsNotTheirPositions() async throws {
         let rows = (0..<5).map { ItemRow.make("r\($0)") }
-        let rig = Rig(world: rows)
+        let rig = try Rig(world: rows)
         rig.model.sync()
         let listing = try #require(rig.source.made.last { $0.query.sort != nil })
         rig.model.page.click(3, command: false, shift: false)
@@ -123,16 +124,16 @@ struct SelectionUnderChangeTests {
         #expect(rig.backend.applied.first?.1 == ["r3"])
     }
 
-    @Test func changingThePlaceClearsTheSelection() {
-        let rig = Rig(world: (0..<3).map { .make("r\($0)") })
+    @Test func changingThePlaceClearsTheSelection() throws {
+        let rig = try Rig(world: (0..<3).map { .make("r\($0)") })
         rig.model.sync()
         rig.model.page.click(1, command: false, shift: false)
         rig.model.go(to: .library)
         #expect(rig.model.page.selection.isEmpty)
     }
 
-    @Test func aFailureOnOneItemKeepsTheOthersDoneAndSaysSo() async {
-        let rig = Rig(world: (0..<3).map { .make("r\($0)") })
+    @Test func aFailureOnOneItemKeepsTheOthersDoneAndSaysSo() async throws {
+        let rig = try Rig(world: (0..<3).map { .make("r\($0)") })
         rig.backend.failing = ["r1"]
         rig.model.sync()
         rig.model.page.selectAll()
@@ -142,8 +143,8 @@ struct SelectionUnderChangeTests {
         #expect(rig.model.page.selection.ids == ["r1"])
     }
 
-    @Test func aSuccessfulArchiveOffersToUndoIt() async {
-        let rig = Rig(world: [.make("a")])
+    @Test func aSuccessfulArchiveOffersToUndoIt() async throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         await rig.model.apply(.archive, to: ["a"])
         #expect(rig.model.notice?.undo?.action == .unarchive)
@@ -156,7 +157,7 @@ struct SelectionUnderChangeTests {
 struct OpenItemTests {
     @Test func anItemDeletedElsewhereIsSaidSoAndTheListMovesOn() throws {
         let rows = [ItemRow.make("a"), .make("b")]
-        let rig = Rig(world: rows)
+        let rig = try Rig(world: rows)
         rig.preferences.itemOpening = .besideList
         rig.model.sync()
         rig.model.open("a")
@@ -180,7 +181,7 @@ struct OpenItemTests {
 
     @Test func anItemMovedToTheBinIsShownAsInTheBin() throws {
         var row = ItemRow.make("a")
-        let rig = Rig(world: [row])
+        let rig = try Rig(world: [row])
         rig.model.sync()
         rig.model.open("a")
         let watcher = try #require(rig.model.page.watcher)
@@ -191,7 +192,7 @@ struct OpenItemTests {
 
     @Test func theOpenItemStaysShownWhileItsRowIsReadAgain() throws {
         let row = ItemRow.make("a")
-        let rig = Rig(world: [row])
+        let rig = try Rig(world: [row])
         rig.model.sync()
         rig.model.open("a")
         let watcher = try #require(rig.model.page.watcher)
@@ -216,7 +217,7 @@ struct OpenItemTests {
 
     @Test func anItemInTheBinStaysShownAsInTheBinWhileItsRowIsReadAgain() throws {
         let row = ItemRow.make("a", state: .trashed)
-        let rig = Rig(world: [row])
+        let rig = try Rig(world: [row])
         rig.model.sync()
         rig.model.open("a")
         let watcher = try #require(rig.model.page.watcher)
@@ -226,7 +227,7 @@ struct OpenItemTests {
     }
 
     @Test func anItemThatIsGoneAfterTheReadIsSaidToBeGone() throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.open("a")
         let watcher = try #require(rig.model.page.watcher)
@@ -241,7 +242,7 @@ struct OpenItemTests {
     }
 
     @Test func anItemThatHasNotArrivedYetIsLoadingNotMissing() throws {
-        let rig = Rig(world: [])
+        let rig = try Rig(world: [])
         rig.model.sync()
         rig.model.open("late")
         let listing = try #require(rig.source.itemListing("late"))
@@ -251,8 +252,8 @@ struct OpenItemTests {
         #expect(try #require(rig.model.page.watcher).status == .missing)
     }
 
-    @Test func theSettingDecidesWhereAnItemOpens() {
-        let rig = Rig(world: [.make("a")])
+    @Test func theSettingDecidesWhereAnItemOpens() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.open("a")
         #expect(rig.model.itemFillsPage)
@@ -263,8 +264,8 @@ struct OpenItemTests {
         #expect(!rig.model.itemFillsPage)
     }
 
-    @Test func anOpenRequestFromAnotherPackageOpensTheItem() {
-        let rig = Rig(world: [.make("a")], place: .home)
+    @Test func anOpenRequestFromAnotherPackageOpensTheItem() throws {
+        let rig = try Rig(world: [.make("a")], place: .home)
         rig.model.sync()
         rig.hub.open("a")
         rig.model.sync()
@@ -273,8 +274,8 @@ struct OpenItemTests {
         #expect(rig.hub.openRequest == nil)
     }
 
-    @Test func aRequestToOpenInItsOwnWindowAsksForAWindowAndLeavesTheHistoryAlone() {
-        let rig = Rig(world: [.make("a")])
+    @Test func aRequestToOpenInItsOwnWindowAsksForAWindowAndLeavesTheHistoryAlone() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         rig.hub.open("a", as: .ownWindow)
         rig.model.sync()
@@ -286,8 +287,8 @@ struct OpenItemTests {
 
 @MainActor
 struct HistoryTests {
-    @Test func backAndForwardWalkPlacesItemsAndStopAtWindows() {
-        let rig = Rig(world: [.make("a")], place: .home)
+    @Test func backAndForwardWalkPlacesItemsAndStopAtWindows() throws {
+        let rig = try Rig(world: [.make("a")], place: .home)
         rig.model.sync()
         rig.model.go(to: .library)
         rig.model.open("a")
@@ -317,8 +318,8 @@ struct HistoryTests {
         #expect(!rig.model.navigation.canGoForward)
     }
 
-    @Test func goingBackToAListKeepsItsNarrowing() {
-        let rig = Rig(place: .library)
+    @Test func goingBackToAListKeepsItsNarrowing() throws {
+        let rig = try Rig(place: .library)
         rig.model.sync()
         var narrowing = rig.model.page.narrowing
         narrowing.choose(type: "core.note")
@@ -329,8 +330,8 @@ struct HistoryTests {
         #expect(rig.model.page.narrowing.types == ["core.note"])
     }
 
-    @Test func theListIsOneListingWhoseQueryChangesWithThePlace() {
-        let rig = Rig(place: .library)
+    @Test func theListIsOneListingWhoseQueryChangesWithThePlace() throws {
+        let rig = try Rig(place: .library)
         rig.model.sync()
         let first = rig.model.page.listing
         rig.model.go(to: .feed)
@@ -344,7 +345,7 @@ struct HistoryTests {
 @MainActor
 struct HomeAndFavouritesTests {
     @Test func homeReadsOnlyTheFirstFavourites() throws {
-        let rig = Rig(place: .home)
+        let rig = try Rig(place: .home)
         rig.source.longList = nil
         rig.model.sync()
         let favourites = try #require(rig.marfa.favourites as? FakeListing)
@@ -356,7 +357,7 @@ struct HomeAndFavouritesTests {
 
     @Test func aMenuAsksWhetherOneItemIsAFavouriteWithoutReadingTheFavourites() throws {
         let world = [ItemRow.make("a"), ItemRow.make("b")]
-        let rig = Rig(world: world)
+        let rig = try Rig(world: world)
         rig.source.tagged = [ItemDetail.favouriteTag: ["a"]]
         rig.model.sync()
         let favourites = try #require(rig.marfa.favourites as? FakeListing)
@@ -372,7 +373,7 @@ struct HomeAndFavouritesTests {
     }
 
     @Test func theAnswerFollowsATagChange() throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         #expect(!rig.marfa.isFavourite("a"))
         let probe = try #require(rig.source.made.last { $0.query.filters.filter == "id eq \"a\"" })
@@ -380,26 +381,26 @@ struct HomeAndFavouritesTests {
         #expect(rig.marfa.isFavourite("a"))
     }
 
-    @Test func theDisplayChoiceIsKeptPerInstance() {
-        let defaults = UserDefaults(suiteName: "display-\(UUID().uuidString)") ?? .standard
-        let first = Rig(instance: "one", defaults: defaults)
+    @Test func theDisplayChoiceIsKeptPerInstance() throws {
+        let defaults = try ScratchDefaults.make("display")
+        let first = try Rig(instance: "one", defaults: defaults)
         first.model.page.display = .gallery
-        #expect(Rig(instance: "one", defaults: defaults).model.page.display == .gallery)
-        #expect(Rig(instance: "two", defaults: defaults).model.page.display == .list)
+        #expect(try Rig(instance: "one", defaults: defaults).model.page.display == .gallery)
+        #expect(try Rig(instance: "two", defaults: defaults).model.page.display == .list)
     }
 }
 
 @MainActor
 struct StatesTests {
-    @Test func anEmptyCompleteMarfaIsEmptyButAFillingOneIsNot() {
-        let rig = Rig()
+    @Test func anEmptyCompleteMarfaIsEmptyButAFillingOneIsNot() throws {
+        let rig = try Rig()
         #expect(rig.marfa.isEmptyMarfa)
         rig.source.made.first?.completeness = .partial
         #expect(!rig.marfa.isEmptyMarfa)
     }
 
-    @Test func theLinkStateFollowsTheCopy() {
-        let rig = Rig(world: [.make("a")])
+    @Test func theLinkStateFollowsTheCopy() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.source.made.first?.connection = .connecting
         #expect(rig.marfa.link == .connecting)
         #expect(!rig.marfa.link.canAskServer)
@@ -409,7 +410,7 @@ struct StatesTests {
     }
 
     @Test func deletingForGoodNeedsTheServerAndAsksFirst() async throws {
-        let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
+        let rig = try Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         #expect(rig.model.isEnabled(.moveToBin))
@@ -431,7 +432,7 @@ struct StatesTests {
     }
 
     @Test func theDeleteCommandMovesAnItemWithNothingElseToTheBinWithoutAsking() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         rig.model.perform(.moveToBin)
@@ -440,8 +441,8 @@ struct StatesTests {
         #expect(rig.backend.deleted.first?.named == ["a"])
     }
 
-    @Test func theWindowTitleFollowsTheTypeTab() async {
-        let rig = Rig()
+    @Test func theWindowTitleFollowsTheTypeTab() async throws {
+        let rig = try Rig()
         rig.backend.typeList = [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]
         await rig.marfa.catalog.read()
         #expect(WindowTitle.text(for: rig.model) == "All Items")
@@ -452,7 +453,7 @@ struct StatesTests {
     }
 
     @Test func quickLookNeedsOneItemWithAFile() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         await rig.model.quickLook("a")
@@ -465,7 +466,7 @@ struct StatesTests {
     }
 
     @Test func aTagIsAddedToTheTargetsOnly() async throws {
-        let rig = Rig(world: [.make("a"), .make("b")])
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         rig.model.page.click(1, command: false, shift: false)
         rig.model.perform(.addTag)
@@ -479,29 +480,29 @@ struct StatesTests {
 
 @MainActor
 struct StartPlaceTests {
-    @Test func aNewWindowOpensOnTheStartingChoice() async {
-        let rig = Rig(place: .home)
+    @Test func aNewWindowOpensOnTheStartingChoice() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .items
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .allItems)
     }
 
-    @Test func theStartPlaceLeavesNothingToGoBackTo() async {
-        let rig = Rig(place: .home)
+    @Test func theStartPlaceLeavesNothingToGoBackTo() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .items
         await rig.model.openStartPlace()
         #expect(!rig.hub.canGoBack)
     }
 
-    @Test func homeLeavesTheWindowWhereItIs() async {
-        let rig = Rig(place: .home)
+    @Test func homeLeavesTheWindowWhereItIs() async throws {
+        let rig = try Rig(place: .home)
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .home)
         #expect(!rig.hub.canGoBack)
     }
 
-    @Test func whereYouLeftOffOpensOnTheLastPlaceShown() async {
-        let rig = Rig(place: .home)
+    @Test func whereYouLeftOffOpensOnTheLastPlaceShown() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.type("core.note"), in: "instance-a")
         rig.marfa.start()
@@ -509,27 +510,27 @@ struct StartPlaceTests {
         #expect(rig.hub.place == .type("core.note"))
     }
 
-    @Test func whereYouLeftOffWithNothingStoredOpensOnHome() async {
-        let rig = Rig(place: .home)
+    @Test func whereYouLeftOffWithNothingStoredOpensOnHome() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .whereYouLeftOff
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .home)
     }
 
-    @Test func whereYouLeftOffKeepsAPlaceForEachMarfa() async {
-        let defaults = UserDefaults(suiteName: "shell-tests-\(UUID().uuidString)") ?? .standard
-        let first = Rig(place: .home, instance: "instance-a", defaults: defaults)
+    @Test func whereYouLeftOffKeepsAPlaceForEachMarfa() async throws {
+        let defaults = try ScratchDefaults.make("shell-tests")
+        let first = try Rig(place: .home, instance: "instance-a", defaults: defaults)
         first.preferences.startingPlace = .whereYouLeftOff
         first.hub.go(to: .tag("trips"))
         first.model.rememberPlace()
-        let second = Rig(place: .home, instance: "instance-b", defaults: defaults)
+        let second = try Rig(place: .home, instance: "instance-b", defaults: defaults)
         await second.model.openStartPlace()
         #expect(second.hub.place == .home)
     }
 
-    @Test func aPlaceTheMarfaLacksOpensOnHome() async {
+    @Test func aPlaceTheMarfaLacksOpensOnHome() async throws {
         for lost in [Place.tag("gone"), .type("custom.gone"), .view("gone")] {
-            let rig = Rig(place: .home)
+            let rig = try Rig(place: .home)
             rig.preferences.startingPlace = .whereYouLeftOff
             rig.preferences.setLastPlace(lost, in: "instance-a")
             rig.marfa.start()
@@ -539,25 +540,26 @@ struct StartPlaceTests {
         }
     }
 
-    @Test func aPageOfYourMarfaThatIsNotBuiltOpensOnHome() async {
-        let rig = Rig(place: .home)
+    @Test func aPageOfYourMarfaThatIsNotBuiltOpensOnHome() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.yourMarfa(.overview), in: "instance-a")
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .home)
     }
 
-    @Test func aPageOfYourMarfaThatIsBuiltIsOpened() async {
+    @Test func aPageOfYourMarfaThatIsBuiltIsOpened() async throws {
         let thisMac = YourMarfaSection(rawValue: "this-mac")
-        let rig = Rig(place: .home, panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
+        let rig = try Rig(
+            place: .home, panes: PaneProviders(yourMarfaPlaces: [YourMarfaPlace(thisMac, title: "This Mac")]))
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.yourMarfa(thisMac), in: "instance-a")
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .yourMarfa(thisMac))
     }
 
-    @Test func aTagTheMarfaHasIsOpened() async {
-        let rig = Rig(place: .home)
+    @Test func aTagTheMarfaHasIsOpened() async throws {
+        let rig = try Rig(place: .home)
         rig.backend.tagList = [TagUse(name: "trips")]
         rig.preferences.startingPlace = .whereYouLeftOff
         rig.preferences.setLastPlace(.tag("trips"), in: "instance-a")
@@ -566,16 +568,16 @@ struct StartPlaceTests {
         #expect(rig.hub.place == .tag("trips"))
     }
 
-    @Test func aWindowThatOpensAfterTheBrowserHasMovedShowsWhereItIs() async {
-        let rig = Rig(place: .home)
+    @Test func aWindowThatOpensAfterTheBrowserHasMovedShowsWhereItIs() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .items
         rig.hub.go(to: .bin)
         await rig.model.openStartPlace()
         #expect(rig.hub.place == .bin)
     }
 
-    @Test func aLinkWaitingAtLaunchIsLeftAlone() async {
-        let rig = Rig(place: .home)
+    @Test func aLinkWaitingAtLaunchIsLeftAlone() async throws {
+        let rig = try Rig(place: .home)
         rig.preferences.startingPlace = .items
         rig.hub.open("a")
         await rig.model.openStartPlace()
@@ -583,8 +585,8 @@ struct StartPlaceTests {
         #expect(rig.hub.openRequest?.itemID == "a")
     }
 
-    @Test func thePlaceShownIsKept() {
-        let rig = Rig(place: .home)
+    @Test func thePlaceShownIsKept() throws {
+        let rig = try Rig(place: .home)
         rig.hub.go(to: .feed)
         rig.model.rememberPlace()
         #expect(rig.preferences.lastPlace(in: "instance-a") == .feed)

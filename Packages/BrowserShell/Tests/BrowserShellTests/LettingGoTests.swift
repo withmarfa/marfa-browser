@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -13,41 +14,6 @@ final class ToldReports {
 
     init(_ unsaved: UnsavedText) {
         unsaved.tellNotKept = { [weak self] in self?.reports.append($0) }
-    }
-}
-
-/// Waits until `reached` holds, for up to ten seconds of its own turns, and fails when it does not.
-///
-/// The limit counts only the time the wait had its turns on the main actor. The tests run side by side there, and one
-/// that holds the main actor up holds up the work `reached` waits for as much as the wait itself: counting the stall
-/// would end the wait with that work a few turns from done.
-@MainActor
-func reach(_ reached: () -> Bool) async throws {
-    let poll = Duration.milliseconds(10)
-    var left = Duration.seconds(10)
-    while left > .zero, !reached() {
-        let asleep = ContinuousClock.now
-        try await Task.sleep(for: poll)
-        left -= min(ContinuousClock.now - asleep, poll * 5)
-    }
-    try #require(reached())
-}
-
-/// A save that answers only when the test lets it.
-@MainActor
-final class Gate {
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-    private(set) var opened = false
-
-    func wait() async {
-        if opened { return }
-        await withCheckedContinuation { waiting.append($0) }
-    }
-
-    func open() {
-        opened = true
-        for continuation in waiting { continuation.resume() }
-        waiting = []
     }
 }
 
@@ -186,9 +152,9 @@ struct ChangeTypeLettingGoTests {
                 return refusal
             }, close: {})
         model.appear()
-        for _ in 0..<200 where model.current == nil { try await Task.sleep(for: .milliseconds(5)) }
+        try await reach { model.current != nil }
         model.selected = "app.plant"
-        for _ in 0..<200 where model.isReading || model.fields.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        try await reach { !model.isReading && !model.fields.isEmpty }
         model.values["species"] = "Pteridium"
         return model
     }

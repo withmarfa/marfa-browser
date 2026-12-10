@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -28,30 +29,11 @@ extension RealWindowTests {
             return window
         }
 
-        private func makeRig(place: Place) -> Rig {
-            let rig = Rig(world: [.make("a", title: "Lisbon in May"), .make("b", title: "Book club")], place: place)
+        private func makeRig(place: Place) throws -> Rig {
+            let rig = try Rig(
+                world: [.make("a", title: "Lisbon in May"), .make("b", title: "Book club")], place: place)
             rig.backend.searchHits["book"] = [FoundItem(row: .make("b", title: "Book club"), excerpt: nil)]
             return rig
-        }
-
-        /// Lets the window's tasks, the searches and AppKit's layout run, then waits until `reached` holds.
-        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
-            for _ in 0..<5 {
-                pass(window)
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            pass(window)
-            try await reach {
-                if reached() { return true }
-                pass(window)
-                return false
-            }
-        }
-
-        /// What AppKit does between two events: the update, layout and drawing of what changed.
-        private func pass(_ window: NSWindow) {
-            window.layoutIfNeeded()
-            window.displayIfNeeded()
         }
 
         /// The placeholder of the text field that has the keyboard, or `nil` when no text field has it.
@@ -85,7 +67,7 @@ extension RealWindowTests {
         /// K09 draws the palette's top 108 points below the top of a window 900 high.
         @Test(arguments: [WindowBar.standard, .native])
         func thePaletteSitsTwelvePercentDownFromTheWindowsTop(bar: WindowBar) async throws {
-            let rig = makeRig(place: .allItems)
+            let rig = try makeRig(place: .allItems)
             let window = makeWindow(rig, bar: bar)
             defer { window.close() }
             try await settle(window)
@@ -102,7 +84,7 @@ extension RealWindowTests {
 
         @Test(arguments: [Place.home, .allItems])
         func typingStraightAfterOpeningReachesTheField(place: Place) async throws {
-            let rig = makeRig(place: place)
+            let rig = try makeRig(place: place)
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -117,7 +99,7 @@ extension RealWindowTests {
         }
 
         @Test func typingStraightAfterCommandJReachesActionsAndEscGivesItBack() async throws {
-            let rig = makeRig(place: .home)
+            let rig = try makeRig(place: .home)
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -143,7 +125,7 @@ extension RealWindowTests {
 
         /// The Tab key moves to the next view that can take the keyboard, so hidden Actions must not be one.
         @Test func hiddenActionsCannotTakeTheKeyboard() async throws {
-            let rig = makeRig(place: .home)
+            let rig = try makeRig(place: .home)
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)

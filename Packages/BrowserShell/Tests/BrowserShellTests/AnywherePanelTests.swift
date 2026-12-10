@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -42,8 +43,8 @@ private struct PanelRig {
         var count = 0
     }
 
-    init(world: [ItemRow] = [.make("a", title: "Lisbon in May")]) {
-        rig = Rig(world: world, place: .home)
+    init(world: [ItemRow] = [.make("a", title: "Lisbon in May")]) throws {
+        rig = try Rig(world: world, place: .home)
         rig.backend.typeList = [
             TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
             TypeEntry(id: "core.task", label: "Task", plural: "Tasks"),
@@ -62,8 +63,8 @@ private struct PanelRig {
 @MainActor
 struct AnywherePanelTests {
     /// The panel has no page to open, so its Quick Add offers no Add Text.
-    @Test func quickAddInThePanelOffersNoAddText() async {
-        let rig = PanelRig()
+    @Test func quickAddInThePanelOffersNoAddText() async throws {
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         #expect(rig.panel.quickAddHost.quickAdd?.offersAddText == false)
         rig.panel.close()
@@ -72,8 +73,8 @@ struct AnywherePanelTests {
         #expect(rig.rig.model.quickAddHost.quickAdd?.offersAddText == true)
     }
 
-    @Test func searchItemsShowsThePaletteOnItemsInThePanelAndLeavesTheBrowserWhereItIs() {
-        let rig = PanelRig()
+    @Test func searchItemsShowsThePaletteOnItemsInThePanelAndLeavesTheBrowserWhereItIs() throws {
+        let rig = try PanelRig()
         rig.panel.showSearch()
         #expect(rig.host.isUp)
         #expect(rig.panel.content == .palette)
@@ -85,7 +86,7 @@ struct AnywherePanelTests {
     }
 
     @Test func escapeClosesThePanelAndGivesTheKeyboardBack() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.panel.paletteHost.palette.escape()
         try await reach { !rig.host.isUp }
@@ -95,7 +96,7 @@ struct AnywherePanelTests {
     }
 
     @Test func escapeThatReachesThePanelIsThePartsOwn() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.host.pressEscape()
         try await reach { !rig.host.isUp }
@@ -103,7 +104,7 @@ struct AnywherePanelTests {
     }
 
     @Test func aClickInAnotherAppClosesThePalette() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.host.clickAway()
         try await reach { !rig.host.isUp }
@@ -111,7 +112,7 @@ struct AnywherePanelTests {
     }
 
     @Test func openBringsMarfaBrowserForwardAndOpensTheItemThere() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.panel.paletteHost.palette.type("Lis")
         try await reach { rig.panel.paletteHost.palette.foundWords == "Lis" }
@@ -128,7 +129,7 @@ struct AnywherePanelTests {
     }
 
     @Test func commandReturnOpensTheItemInAWindowOfItsOwn() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.panel.paletteHost.palette.type("Lis")
         try await reach { rig.panel.paletteHost.palette.foundWords == "Lis" }
@@ -137,8 +138,8 @@ struct AnywherePanelTests {
         #expect(rig.forward.count == 1)
     }
 
-    @Test func theCommandsAreSearchedInTheBrowserWhichTheyActOn() {
-        let rig = PanelRig()
+    @Test func theCommandsAreSearchedInTheBrowserWhichTheyActOn() throws {
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.panel.paletteHost.switchMode()
         #expect(rig.rig.hub.paletteRequest == .commands)
@@ -148,7 +149,7 @@ struct AnywherePanelTests {
     }
 
     @Test func actionsInThePanelOfferNoMoveToBinWhichAsksInAWindow() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         let item = ItemRow.make("a", title: "Lisbon in May")
         #expect(!rig.panel.paletteHost.actions(for: item).joined().contains(.moveToBin))
@@ -157,7 +158,7 @@ struct AnywherePanelTests {
 
     /// The panel has no window of its own, so a failed make is reported as any text that could not be kept is.
     @Test func aFailedMakeInThePanelReportsTheWordsWithNoBrowserWindow() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         let unsaved = rig.rig.model.services.unsavedText
         let told = ToldReports(unsaved)
         rig.rig.backend.makeError = NewItemProblem.needs(label: "Species")
@@ -174,7 +175,7 @@ struct AnywherePanelTests {
     }
 
     @Test func returnWithNothingFoundMakesTheItemAndOpensItInTheBrowser() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         rig.panel.paletteHost.palette.type("Nothing like it")
         try await reach { rig.panel.paletteHost.palette.foundNothing }
@@ -186,7 +187,7 @@ struct AnywherePanelTests {
 
     /// Until the item exists, the words are registered, so a quit waits for the make; it opens in the browser.
     @Test func theWordsStayRegisteredWhileThePanelMakesTheItemAndTheItemIsRecorded() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         let unsaved = rig.rig.model.services.unsavedText
         let gate = AsyncStream<Void>.makeStream()
         rig.rig.backend.holdNextMake = gate.stream
@@ -207,7 +208,7 @@ struct AnywherePanelTests {
     }
 
     @Test func tabAndShiftTabStayInsideQuickAddInThePanel() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
@@ -231,7 +232,7 @@ struct AnywherePanelTests {
     }
 
     @Test func escapeInAnEmptyQuickAddClosesThePanelAndGivesTheKeyboardBack() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
@@ -243,7 +244,7 @@ struct AnywherePanelTests {
     }
 
     @Test func quickAddShowsInThePanelWithTheMarfasTypes() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         #expect(rig.host.isUp)
         #expect(rig.panel.content == .quickAdd)
@@ -254,7 +255,7 @@ struct AnywherePanelTests {
     }
 
     @Test func quickAddsTextIsRegisteredAsInAWindowAndAddClosesAndGivesTheKeyboardBack() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
@@ -271,7 +272,7 @@ struct AnywherePanelTests {
     }
 
     @Test func addAndOpenBringsMarfaBrowserForwardWithTheNewItem() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
@@ -284,7 +285,7 @@ struct AnywherePanelTests {
     }
 
     @Test func aClickAwayLeavesQuickAddHoldingWordsAndClosesAnEmptyOne() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
@@ -299,7 +300,7 @@ struct AnywherePanelTests {
     }
 
     @Test func searchItemsLeavesQuickAddHoldingWordsInPlace() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         await rig.panel.showQuickAdd()
         let quick = try #require(rig.panel.quickAddHost.quickAdd)
         quick.appear()
@@ -311,7 +312,7 @@ struct AnywherePanelTests {
     }
 
     @Test func quickAddReplacesAnOpenPaletteInThePanel() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         rig.panel.showSearch()
         await rig.panel.showQuickAdd()
         #expect(rig.panel.content == .quickAdd)
@@ -324,7 +325,7 @@ struct AnywherePanelTests {
     /// The app closes the panel without the person, such as when another Marfa opens, so what was typed is reported
     /// with its text, as when a window's Quick Add goes, and never added.
     @Test func closingWithWordsTypedReportsThem() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         let unsaved = rig.rig.model.services.unsavedText
         let told = ToldReports(unsaved)
         await rig.panel.showQuickAdd()
@@ -342,7 +343,7 @@ struct AnywherePanelTests {
     }
 
     @Test func closingWithNothingTypedReportsNothing() async throws {
-        let rig = PanelRig()
+        let rig = try PanelRig()
         let unsaved = rig.rig.model.services.unsavedText
         let told = ToldReports(unsaved)
         await rig.panel.showQuickAdd()
@@ -359,7 +360,7 @@ struct AnywherePanelTests {
     /// An item opened from the panel, which has no shell model, leaves the fifty most recent in place (#195).
     @Test func anItemOpenedFromThePanelLeavesTheFiftyAndThePaletteStillListsTwenty() throws {
         let world = (0..<30).map { ItemRow.make("old\($0)") } + [.make("a")]
-        let rig = PanelRig(world: world)
+        let rig = try PanelRig(world: world)
         let recent = rig.rig.marfa.recent
         for index in 0..<30 { recent.record("old\(index)") }
         rig.panel.paletteHost.run(.result(FoundItem(row: .make("a"), excerpt: nil)))
@@ -372,9 +373,9 @@ struct AnywherePanelTests {
         #expect(rig.panel.paletteHost.recentRows.first?.id == "a")
     }
 
-    @Test func aPanelServesOnlyItsOwnMarfa() {
-        let rig = PanelRig()
+    @Test func aPanelServesOnlyItsOwnMarfa() throws {
+        let rig = try PanelRig()
         #expect(rig.panel.serves(rig.rig.marfa))
-        #expect(!rig.panel.serves(Rig().marfa))
+        #expect(!rig.panel.serves(try Rig().marfa))
     }
 }

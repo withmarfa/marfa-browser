@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -9,7 +10,7 @@ struct QuickLookTests {
     private func file(_ id: String) -> URL { URL(filePath: "/tmp/\(id).png") }
 
     @Test func quickLookShowsTheNextAndPreviousItemAndFollowsTheSelection() async throws {
-        let rig = Rig(world: ["a", "b", "c", "d"].map { ItemRow.make($0) })
+        let rig = try Rig(world: ["a", "b", "c", "d"].map { ItemRow.make($0) })
         rig.backend.fileURLs = ["a": file("a"), "b": file("b"), "c": file("c")]
         rig.model.sync()
         rig.model.page.select(only: 0)
@@ -37,7 +38,7 @@ struct QuickLookTests {
     }
 
     @Test func spaceClosesQuickLookAndAnItemWithNoFileNeverOpensIt() async throws {
-        let rig = Rig(world: ["a", "b"].map { ItemRow.make($0) })
+        let rig = try Rig(world: ["a", "b"].map { ItemRow.make($0) })
         rig.backend.fileURLs = ["b": file("b")]
         rig.model.sync()
         rig.model.page.select(only: 0)
@@ -54,7 +55,7 @@ struct QuickLookTests {
     }
 
     @Test func aListOfOneAndARowGoneWhilePreviewedKeepThePreview() async throws {
-        let rig = Rig(world: [ItemRow.make("a")])
+        let rig = try Rig(world: [ItemRow.make("a")])
         rig.backend.fileURLs = ["a": file("a"), "b": file("b")]
         rig.model.sync()
         rig.model.page.select(only: 0)
@@ -81,7 +82,7 @@ struct QuickLookTests {
 
     @Test(arguments: [false, true])
     func aFileStillComingNeverOpensQuickLookAfterItClosesOrThePlaceMoves(placeMoves: Bool) async throws {
-        let rig = Rig(world: [ItemRow.make("a")])
+        let rig = try Rig(world: [ItemRow.make("a")])
         rig.backend.fileURLs = ["a": file("a")]
         let (gate, answer) = AsyncStream<Void>.makeStream()
         rig.backend.holdNextFileCopy = gate

@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import Marfa
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -10,8 +11,8 @@ extension RealWindowTests {
     /// The keyboard and the list, in a real window that is made but never shown: the palette and Quick Add give it back
     /// as they close.
     @MainActor @Suite(.serialized) struct ListKeyboardWindowTests {
-        private func makeRig() -> Rig {
-            let rig = Rig(world: (0..<30).map { .make("r\($0)") }, place: .allItems)
+        private func makeRig() throws -> Rig {
+            let rig = try Rig(world: (0..<30).map { .make("r\($0)") }, place: .allItems)
             return rig
         }
 
@@ -25,7 +26,7 @@ extension RealWindowTests {
         }
 
         @Test func theListHoldsTheKeyboardAfterThePaletteClosesOnEscape() async throws {
-            let rig = makeRig()
+            let rig = try makeRig()
             let window = try await openList(rig)
             defer { window.close() }
 
@@ -41,7 +42,7 @@ extension RealWindowTests {
         }
 
         @Test func theListHoldsTheKeyboardAfterAnItemBesideItClosesWithItsCloseButton() async throws {
-            let rig = makeRig()
+            let rig = try makeRig()
             rig.preferences.itemOpening = .besideList
             let window = try await openList(rig)
             defer { window.close() }
@@ -60,7 +61,7 @@ extension RealWindowTests {
         }
 
         @Test func theListHoldsTheKeyboardAfterQuickAddClosesOnEscape() async throws {
-            let rig = makeRig()
+            let rig = try makeRig()
             let window = try await openList(rig)
             defer { window.close() }
 
@@ -79,7 +80,7 @@ extension RealWindowTests {
         /// nor `.deleteForward` (U+F728).
         @Test(arguments: [NSEvent.ModifierFlags(), .command])
         func theMacsDeleteKeyMovesTheSelectionToTheBinOnceInTheList(flags: NSEvent.ModifierFlags) async throws {
-            let rig = makeRig()
+            let rig = try makeRig()
             let window = try await openList(rig)
             defer { window.close() }
             try await window.settle()
@@ -90,7 +91,7 @@ extension RealWindowTests {
         }
 
         @Test func optionCommandDeleteRestoresInTheBinAndDoesNotDelete() async throws {
-            let rig = Rig(world: [.make("r0", state: .trashed), .make("r1", state: .trashed)], place: .bin)
+            let rig = try Rig(world: [.make("r0", state: .trashed), .make("r1", state: .trashed)], place: .bin)
             let window = ListWindow(rig)
             defer { window.close() }
             try await window.settle()
@@ -109,7 +110,7 @@ extension RealWindowTests {
         /// The menu bar reads `shellListHasFocus` from the focused list, so Move to Bin has its shortcut only if the
         /// list publishes it while it holds the keyboard.
         @Test func theListPublishesThatItHoldsTheKeyboardForTheMenuBar() async throws {
-            let rig = makeRig()
+            let rig = try makeRig()
             let seen = FocusedListSeen()
             let window = ListWindow(rig, alongside: AnyView(FocusedListProbe(seen: seen)))
             defer { window.close() }
@@ -138,8 +139,8 @@ struct KeyboardReturnTests {
         return (window, text)
     }
 
-    @Test func aFieldThatHeldTheKeyboardBeforeGetsItBackAndTheListDoesNotTakeIt() {
-        let rig = Rig(world: [.make("a")])
+    @Test func aFieldThatHeldTheKeyboardBeforeGetsItBackAndTheListDoesNotTakeIt() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         let (window, text) = window(holding: true)
         rig.model.keyboard.window = { window }
@@ -152,8 +153,8 @@ struct KeyboardReturnTests {
         #expect(rig.model.listKeyboardReturns == 0)
     }
 
-    @Test func aListThatHeldTheKeyboardBeforeIsGivenItBack() {
-        let rig = Rig(world: [.make("a")])
+    @Test func aListThatHeldTheKeyboardBeforeIsGivenItBack() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         let (window, _) = window(holding: false)
         rig.model.keyboard.window = { window }
@@ -164,8 +165,8 @@ struct KeyboardReturnTests {
         #expect(rig.model.listKeyboardReturns == 1)
     }
 
-    @Test func aCloseThatMovedToAnotherPlaceGivesNothingBack() {
-        let rig = Rig(world: [.make("a")])
+    @Test func aCloseThatMovedToAnotherPlaceGivesNothingBack() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         let (window, _) = window(holding: false)
         rig.model.keyboard.window = { window }
@@ -177,8 +178,8 @@ struct KeyboardReturnTests {
         #expect(rig.model.listKeyboardReturns == 0)
     }
 
-    @Test func aCloseWithASheetOpenGivesNothingBack() {
-        let rig = Rig(world: [.make("a")])
+    @Test func aCloseWithASheetOpenGivesNothingBack() throws {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         let (window, _) = window(holding: false)
         rig.model.keyboard.window = { window }

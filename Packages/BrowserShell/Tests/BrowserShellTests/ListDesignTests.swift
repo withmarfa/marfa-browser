@@ -1,6 +1,7 @@
 import BrowserCore
 import BrowserDesign
 import Foundation
+import TestSupport
 import Testing
 
 import struct Marfa.ListFilters
@@ -112,7 +113,7 @@ struct ListLayoutTests {
     }
 
     @Test func eachMarfaKeepsItsOwnLayout() throws {
-        let defaults = try #require(UserDefaults(suiteName: "layout-\(UUID().uuidString)"))
+        let defaults = try ScratchDefaults.make("layout")
         var layout = ListLayout()
         layout.groupsByDay = false
         layout.write("one", to: defaults)
@@ -145,7 +146,7 @@ struct DayGroupTests {
             ItemRow.make("a", updated: now), ItemRow.make("b", updated: now),
             ItemRow.make("c", updated: now.addingTimeInterval(-86_400 * 30)),
         ]
-        let rig = Rig(world: rows)
+        let rig = try Rig(world: rows)
         rig.model.page.now = { now }
         rig.model.sync()
         let listing = try #require(rig.model.page.listing)
@@ -166,7 +167,7 @@ struct GalleryRunTests {
         let rows = ages.enumerated().map { index, days in
             ItemRow.make("r\(index)", updated: now.addingTimeInterval(-86_400 * Double(days)))
         }
-        let rig = Rig(world: rows)
+        let rig = try Rig(world: rows)
         rig.model.page.now = { now }
         rig.model.sync()
         let listing = try #require(rig.model.page.listing)
@@ -213,7 +214,7 @@ struct BinGroupingTests {
         old.created = now.addingTimeInterval(-day * 30)
         var recent = ItemRow.make("recent", state: .trashed, updated: now)
         recent.created = now.addingTimeInterval(-day * 40)
-        let rig = Rig(world: [old, recent], place: .bin)
+        let rig = try Rig(world: [old, recent], place: .bin)
         rig.model.page.now = { now }
         rig.model.sync()
         let listing = try #require(rig.model.page.listing as? FakeListing)
@@ -232,8 +233,8 @@ struct FilterTypingTests {
         #expect(after.isTyping(since: before))
     }
 
-    @Test @MainActor func onlyAValueTypedIntoAFieldWaitsForAPause() {
-        let model = Rig(place: .library).model
+    @Test @MainActor func onlyAValueTypedIntoAFieldWaitsForAPause() throws {
+        let model = try Rig(place: .library).model
         let before = FilterDraft(ListNarrowing(tags: ["a"]))
         var typed = before
         typed.conditions[0].value = "ab"
@@ -263,38 +264,38 @@ struct FilterTypingTests {
 
 @MainActor
 struct DisplayChoicesTests {
-    @Test func homeOffersOnlyWhereItemsOpen() {
-        let choices = DisplayChoices(model: Rig(place: .home).model)
+    @Test func homeOffersOnlyWhereItemsOpen() throws {
+        let choices = DisplayChoices(model: try Rig(place: .home).model)
         #expect(!choices.showsLayout && !choices.showsOrder && !choices.showsColumns)
         #expect(!choices.showsGrouping && !choices.showsArchived)
     }
 
-    @Test func theBinHasNoColumnOrOrderChoiceAndNoArchivedItems() {
-        let choices = DisplayChoices(model: Rig(place: .bin).model)
+    @Test func theBinHasNoColumnOrOrderChoiceAndNoArchivedItems() throws {
+        let choices = DisplayChoices(model: try Rig(place: .bin).model)
         #expect(!choices.showsColumns && !choices.showsArchived && !choices.showsOrder)
         #expect(choices.showsGrouping && choices.showsLayout)
     }
 
-    @Test func theCollectionsListAndAGalleryHaveNoColumnChoice() {
-        #expect(!DisplayChoices(model: Rig(place: .type(BarPlace.collectionType)).model).showsColumns)
-        let rig = Rig(place: .library)
+    @Test func theCollectionsListAndAGalleryHaveNoColumnChoice() throws {
+        #expect(!DisplayChoices(model: try Rig(place: .type(BarPlace.collectionType)).model).showsColumns)
+        let rig = try Rig(place: .library)
         #expect(DisplayChoices(model: rig.model).showsColumns)
         rig.model.page.display = .gallery
         #expect(!DisplayChoices(model: rig.model).showsColumns)
     }
 
-    @Test func aCollectionsPageChoosesColumnsAndNeitherItNorTheCollectionsListGroupsByDay() {
-        let collection = DisplayChoices(model: Rig(place: .collection("c1")).model)
+    @Test func aCollectionsPageChoosesColumnsAndNeitherItNorTheCollectionsListGroupsByDay() throws {
+        let collection = DisplayChoices(model: try Rig(place: .collection("c1")).model)
         #expect(collection.showsColumns, "A collection's rows follow the chosen columns.")
         #expect(!collection.showsGrouping)
         #expect(collection.showsArchived && collection.showsOrder)
 
-        let rig = Rig(place: .type(BarPlace.collectionType))
+        let rig = try Rig(place: .type(BarPlace.collectionType))
         #expect(!DisplayChoices(model: rig.model).showsGrouping)
         rig.model.page.display = .gallery
         #expect(!DisplayChoices(model: rig.model).showsGrouping)
 
-        #expect(DisplayChoices(model: Rig(place: .type("core.note")).model).showsGrouping)
+        #expect(DisplayChoices(model: try Rig(place: .type("core.note")).model).showsGrouping)
     }
 }
 
@@ -321,8 +322,8 @@ struct BarPlaceTests {
         #expect(BarPlace(.yourMarfa(.overview)) == nil)
     }
 
-    @Test func viewsGoesToViewsItselfUntilThereIsAView() {
-        let rig = Rig()
+    @Test func viewsGoesToViewsItselfUntilThereIsAView() throws {
+        let rig = try Rig()
         #expect(BarPlace.views.destination(in: rig.model) == .views)
         #expect(BarPlace.items.destination(in: rig.model) == .allItems)
         #expect(BarPlace.collections.destination(in: rig.model) == .type(BarPlace.collectionType))
@@ -331,11 +332,11 @@ struct BarPlaceTests {
 
 @MainActor
 struct RowColumnsTests {
-    @Test func theColumnsFollowThePlaceAndTheLayout() {
-        #expect(RowColumns(model: Rig(place: .allItems).model).shown == [.type, .source, .tier, .time])
-        #expect(RowColumns(model: Rig(place: .bin).model).shown == [.type, .deleted])
-        #expect(RowColumns(model: Rig(place: .type(BarPlace.collectionType)).model).shown == [.count, .time])
-        let rig = Rig(place: .library)
+    @Test func theColumnsFollowThePlaceAndTheLayout() throws {
+        #expect(RowColumns(model: try Rig(place: .allItems).model).shown == [.type, .source, .tier, .time])
+        #expect(RowColumns(model: try Rig(place: .bin).model).shown == [.type, .deleted])
+        #expect(RowColumns(model: try Rig(place: .type(BarPlace.collectionType)).model).shown == [.count, .time])
+        let rig = try Rig(place: .library)
         rig.model.page.setLayout(rig.model.page.layout.toggling(.tier).toggling(.type))
         #expect(RowColumns(model: rig.model).shown == [.source, .time])
     }

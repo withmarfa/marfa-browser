@@ -2,6 +2,7 @@ import BrowserCore
 import Foundation
 import Marfa
 import Observation
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -19,8 +20,8 @@ struct MarfaModelTests {
 
     // MARK: One model for every window
 
-    @Test func windowsOfOneMarfaShareOneModelAndMakeNoListingOfItsOwn() {
-        let first = Rig(world: [.make("a")])
+    @Test func windowsOfOneMarfaShareOneModelAndMakeNoListingOfItsOwn() throws {
+        let first = try Rig(world: [.make("a")])
         let made = first.source.made.count
         let second = Rig(sharing: first)
         let third = Rig(sharing: first)
@@ -30,20 +31,20 @@ struct MarfaModelTests {
         #expect(second.model !== first.model)
     }
 
-    @Test func windowsOfOneMarfaShareOneOverviewListing() {
-        let first = Rig(world: [.make("a")])
+    @Test func windowsOfOneMarfaShareOneOverviewListing() throws {
+        let first = try Rig(world: [.make("a")])
         let second = Rig(sharing: first)
         let overview = ObjectIdentifier(first.marfa.overview)
         #expect(overview == ObjectIdentifier(second.marfa.overview))
     }
 
-    @Test func theMarfaMakesOneFavouritesListing() {
-        let first = Rig()
+    @Test func theMarfaMakesOneFavouritesListing() throws {
+        let first = try Rig()
         #expect(first.marfa.favourites?.query.filters.tags == [ItemDetail.favouriteTag])
     }
 
     @Test func oneChangeIsOneTypeCountReadHoweverManyWindowsAreOpen() async throws {
-        let first = Rig(world: [.make("a")])
+        let first = try Rig(world: [.make("a")])
         let windows = [Rig(sharing: first), Rig(sharing: first), Rig(sharing: first)]
         first.marfa.start()
         defer { first.marfa.stop() }
@@ -53,8 +54,8 @@ struct MarfaModelTests {
         #expect(windows.allSatisfy { $0.marfa.typeCounts === first.marfa.typeCounts })
     }
 
-    @Test func favouriteProbesAreSharedAndCappedAtTwentyAcrossWindows() {
-        let first = Rig()
+    @Test func favouriteProbesAreSharedAndCappedAtTwentyAcrossWindows() throws {
+        let first = try Rig()
         let second = Rig(sharing: first)
         let before = first.source.made.count
         for number in 0..<25 { _ = first.marfa.isFavourite("i\(number)") }
@@ -69,7 +70,7 @@ struct MarfaModelTests {
     // MARK: The catalog follows the Marfa (#192)
 
     @Test func aTagAddedElsewhereReachesAWindowThatDidNotMakeIt() async throws {
-        let first = Rig()
+        let first = try Rig()
         let second = Rig(sharing: first)
         await started(first)
         defer { first.marfa.stop() }
@@ -82,7 +83,7 @@ struct MarfaModelTests {
     }
 
     @Test func aSavedViewMadeAndDeletedInOneWindowShowsAndGoesInTheOther() async throws {
-        let first = Rig()
+        let first = try Rig()
         let second = Rig(sharing: first)
         await started(first)
         defer { first.marfa.stop() }
@@ -99,7 +100,7 @@ struct MarfaModelTests {
     }
 
     @Test func aTypeChangedElsewhereReachesTheNamesAndTheNewMenuOfEveryWindow() async throws {
-        let first = Rig()
+        let first = try Rig()
         let second = Rig(sharing: first)
         first.backend.typeList = [note]
         await started(first)
@@ -114,7 +115,7 @@ struct MarfaModelTests {
 
     @Test func aRunOfChangesIsOneReadOfWhatTheyName() async throws {
         // The window is wide, so a slow runner still delivers the five changes inside it.
-        let rig = Rig(catalogGather: .seconds(2))
+        let rig = try Rig(catalogGather: .seconds(2))
         await started(rig)
         defer { rig.marfa.stop() }
         #expect(rig.backend.tagReads == 1)
@@ -126,7 +127,7 @@ struct MarfaModelTests {
     }
 
     @Test func aReadThatFailsAfterAGoodOneKeepsTheGoodValues() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.backend.typeList = [note]
         rig.backend.tagList = [TagUse(name: "later", count: 2)]
         await started(rig)
@@ -142,7 +143,7 @@ struct MarfaModelTests {
     }
 
     @Test func theLinkComingBackOnlineReadsTheWholeCatalogAgain() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         await started(rig)
         defer { rig.marfa.stop() }
         let overview = try #require(rig.marfa.overview as? FakeListing)
@@ -155,7 +156,7 @@ struct MarfaModelTests {
     }
 
     @Test func aReadThatFinishesAfterANewerOneKeepsNothing() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         let older = AsyncStream<Void>.makeStream()
         let newer = AsyncStream<Void>.makeStream()
         rig.backend.tagGates = [older.stream, newer.stream]
@@ -175,7 +176,7 @@ struct MarfaModelTests {
     }
 
     @Test func aNewerReadOfOnePartDoesNotDropWhatAnOlderReadOfAnotherPartFound() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         let older = AsyncStream<Void>.makeStream()
         rig.backend.tagGates = [older.stream]
         rig.backend.typeList = [note]
@@ -188,8 +189,8 @@ struct MarfaModelTests {
         #expect(rig.marfa.catalog.hasRead)
     }
 
-    @Test func typeNamesIsMadeOnlyWhenTheTypesChange() async {
-        let rig = Rig()
+    @Test func typeNamesIsMadeOnlyWhenTheTypesChange() async throws {
+        let rig = try Rig()
         rig.backend.typeList = [note]
         await rig.marfa.catalog.read()
         let changed = Changed()
@@ -205,8 +206,8 @@ struct MarfaModelTests {
         #expect(changed.fired)
     }
 
-    @Test func theFirstReadIsDoneWhenAllThreePartsWereAskedWhetherOrNotTheyWorked() async {
-        let rig = Rig()
+    @Test func theFirstReadIsDoneWhenAllThreePartsWereAskedWhetherOrNotTheyWorked() async throws {
+        let rig = try Rig()
         rig.backend.catalogFailure = CatalogRefused()
         #expect(!rig.marfa.catalog.hasRead)
         await rig.marfa.catalog.read(.types)
@@ -218,7 +219,7 @@ struct MarfaModelTests {
     // MARK: Stopping
 
     @Test func afterStopAChangeReadsNothing() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         await started(rig)
         rig.marfa.stop()
         let reads = (rig.backend.typeReads, rig.backend.viewReads, rig.backend.tagReads)
@@ -230,8 +231,8 @@ struct MarfaModelTests {
         rig.marfa.stop()
     }
 
-    @Test func stoppingLetsAWaitForTheFirstReadGoAndDropsTheProbes() async {
-        let rig = Rig()
+    @Test func stoppingLetsAWaitForTheFirstReadGoAndDropsTheProbes() async throws {
+        let rig = try Rig()
         _ = rig.marfa.isFavourite("a")
         rig.marfa.stop()
         await rig.marfa.catalog.firstRead()
@@ -241,7 +242,7 @@ struct MarfaModelTests {
     }
 
     @Test func aCancelledWaitForTheFirstReadReturnsAtOnce() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         let waiter = Task { await rig.marfa.catalog.firstRead() }
         try await Task.sleep(for: .milliseconds(50))
         waiter.cancel()
@@ -249,8 +250,8 @@ struct MarfaModelTests {
         #expect(!rig.marfa.catalog.hasRead, "Nothing was read, and the waiter still went.")
     }
 
-    @Test func aWaitStartedAlreadyCancelledReturnsAtOnce() async {
-        let rig = Rig()
+    @Test func aWaitStartedAlreadyCancelledReturnsAtOnce() async throws {
+        let rig = try Rig()
         let waiter = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             await rig.marfa.catalog.firstRead()
@@ -260,7 +261,7 @@ struct MarfaModelTests {
     }
 
     @Test func aModelStartedTwiceFollowsTheCatalogOnce() async throws {
-        let rig = Rig()
+        let rig = try Rig()
         rig.marfa.start()
         rig.marfa.start()
         defer { rig.marfa.stop() }
@@ -271,16 +272,16 @@ struct MarfaModelTests {
 
     // MARK: One quiet way to set a favourite
 
-    @Test func theNewMenuStartsFromTheSharedCatalog() async {
-        let rig = Rig()
+    @Test func theNewMenuStartsFromTheSharedCatalog() async throws {
+        let rig = try Rig()
         rig.backend.typeList = [note]
         await rig.marfa.catalog.read()
         let other = Rig(sharing: rig)
         #expect(other.model.newMenu.all.map(\.id).contains("core.note"))
     }
 
-    @Test func aRowMenuFavouritesEveryTargetQuietlyAndSaysOnlyAFailure() async {
-        let rig = Rig(world: [.make("a"), .make("b")])
+    @Test func aRowMenuFavouritesEveryTargetQuietlyAndSaysOnlyAFailure() async throws {
+        let rig = try Rig(world: [.make("a"), .make("b")])
         #expect(await rig.model.setFavourite(true, of: ["a", "b"]))
         #expect(rig.backend.applied.first?.1 == ["a", "b"])
         #expect(rig.model.notice == nil)
@@ -290,7 +291,7 @@ struct MarfaModelTests {
     }
 
     @Test func thePalettesFavouriteIsQuietLikeThePages() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.paletteHost.perform(.favourite, on: .make("a"))
         try await reach { !rig.backend.applied.isEmpty }
         #expect(rig.backend.applied.first?.1 == ["a"])

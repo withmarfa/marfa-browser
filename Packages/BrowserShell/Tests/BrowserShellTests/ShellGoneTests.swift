@@ -23,8 +23,9 @@ struct ShellGoneTests {
         return Left(backend: rig.backend, unsaved: unsaved, told: ToldReports(unsaved), shell: rig.model)
     }
 
-    private func nameSheet(_ kind: NameSheetKind, text: String, refusal: String? = nil) -> (NameSheetModel, Left) {
-        let rig = Rig(world: [.make("a")], place: .collection("c1"))
+    private func nameSheet(_ kind: NameSheetKind, text: String, refusal: String? = nil) throws -> (NameSheetModel, Left)
+    {
+        let rig = try Rig(world: [.make("a")], place: .collection("c1"))
         rig.backend.organiseRefusal = refusal
         rig.model.sync()
         let sheet = rig.model.sheets.nameSheetModel(for: kind)
@@ -39,7 +40,7 @@ struct ShellGoneTests {
     ])
     func aNameSheetSavesAfterItsShellHasGone(_ kind: NameSheetKind) async throws {
         let text = kind == .addWebAddress ? "https://example.com/a" : "Porto"
-        let (sheet, left) = nameSheet(kind, text: text)
+        let (sheet, left) = try nameSheet(kind, text: text)
         try #require(left.shell == nil, "The window's shell has gone.")
 
         await sheet.disappear()?.value
@@ -53,7 +54,7 @@ struct ShellGoneTests {
     }
 
     @Test func aNameSheetRefusedAfterItsShellHasGoneIsReportedWithItsText() async throws {
-        let (sheet, left) = nameSheet(.newCollection, text: "Porto", refusal: "No.")
+        let (sheet, left) = try nameSheet(.newCollection, text: "Porto", refusal: "No.")
         try #require(left.shell == nil)
 
         await sheet.disappear()?.value
@@ -65,7 +66,7 @@ struct ShellGoneTests {
     }
 
     private func changeType(refusal: String? = nil) async throws -> (ChangeTypeModel, Left) {
-        let rig = Rig(world: [.make("a"), .make("b")])
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.backend.typeList = [
             TypeEntry(id: "app.plant", label: "Plant", plural: "Plants"),
             TypeEntry(id: "core.note", label: "Note", plural: "Notes"),
@@ -107,15 +108,15 @@ struct ShellGoneTests {
         #expect(left.unsaved.count == 1)
     }
 
-    private func addTagSheet() async -> (TagPickerModel, Left) {
-        let rig = Rig(world: [.make("a"), .make("b")])
+    private func addTagSheet() async throws -> (TagPickerModel, Left) {
+        let rig = try Rig(world: [.make("a"), .make("b")])
         let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
         picker.query = "lisbon-2027"
         return (picker, left(rig))
     }
 
     @Test func aTagChosenOnTheAddTagSheetIsMadeAfterItsShellHasGone() async throws {
-        let (picker, left) = await addTagSheet()
+        let (picker, left) = try await addTagSheet()
         try #require(left.shell == nil)
         let row = try #require(picker.rows.first { $0.id == TagPickerModel.newID })
 

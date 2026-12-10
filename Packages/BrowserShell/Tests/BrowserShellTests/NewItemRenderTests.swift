@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -19,7 +20,7 @@ import Testing
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let name = colorScheme == .dark ? "dark" : "light"
 
-        let rig = Rig(world: [.make("c", title: "Balcony", type: "core.collection")], place: .collection("c"))
+        let rig = try Rig(world: [.make("c", title: "Balcony", type: "core.collection")], place: .collection("c"))
         rig.backend.typeList = NewItemTests.types
         rig.backend.forms = ["app.plant": NewItemTests.plantForm]
         await rig.marfa.catalog.read()

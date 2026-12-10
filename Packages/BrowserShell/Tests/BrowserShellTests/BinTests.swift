@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -10,7 +11,7 @@ import Testing
 struct BinTests {
     /// A rig on the Bin, whose list holds `rows` as the server's Bin gives them, and the list the shell made.
     private func onBin(_ rows: [ItemRow]) throws -> (Rig, FakeListing) {
-        let rig = Rig(place: .bin)
+        let rig = try Rig(place: .bin)
         rig.source.serverBin = rows
         rig.model.sync()
         let listing = try #require(rig.source.placed.last { $0.place == .bin }?.listing)

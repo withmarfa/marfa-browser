@@ -8,8 +8,8 @@ import Testing
 /// Add Tag opens the tag picker: the open item's, in its panel, or one for the selected items.
 @MainActor
 struct TagCommandTests {
-    @Test func addTagOnTheOpenItemOpensThePickerInItsPanel() {
-        let rig = Rig(world: [.make("a"), .make("b")])
+    @Test func addTagOnTheOpenItemOpensThePickerInItsPanel() throws {
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         rig.model.open("a")
         rig.model.perform(.addTag)
@@ -18,8 +18,8 @@ struct TagCommandTests {
         #expect(rig.model.sheets.tagSheet == nil)
     }
 
-    @Test func addTagOnSeveralItemsOpensThePickerForThem() {
-        let rig = Rig(world: [.make("a"), .make("b")])
+    @Test func addTagOnSeveralItemsOpensThePickerForThem() throws {
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         rig.model.page.selectAll()
         rig.model.perform(.addTag)
@@ -29,7 +29,7 @@ struct TagCommandTests {
 
     /// A tag some of the items carry shows a dash; choosing it gives it to all, and choosing it again takes it off all.
     @Test func aTagSomeOfTheItemsCarryIsMarkedAndChoosingItGivesItToAll() async throws {
-        let rig = Rig(world: [.make("a"), .make("b")])
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.backend.details = ["a": ItemDetail(tags: ["travel"]), "b": ItemDetail()]
         rig.model.sync()
         let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b"]))
@@ -51,8 +51,8 @@ struct TagCommandTests {
     }
 
     /// The sheet reads every item's tags in one read of the copy, never an item panel per item.
-    @Test func theSheetReadsTheItemsTagsInOneRead() async {
-        let rig = Rig(world: [.make("a"), .make("b"), .make("c")])
+    @Test func theSheetReadsTheItemsTagsInOneRead() async throws {
+        let rig = try Rig(world: [.make("a"), .make("b"), .make("c")])
         rig.backend.details = ["a": ItemDetail(tags: ["travel"]), "b": ItemDetail(tags: ["travel"])]
         rig.model.sync()
         let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a", "b", "c"]))
@@ -64,7 +64,7 @@ struct TagCommandTests {
 
     /// Where only some items take the tag, it is marked as on some of them, not all.
     @Test func aTagSomeItemsRefusedIsMarkedAsOnSomeOfThem() async throws {
-        let rig = Rig(world: [.make("a"), .make("b")])
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.backend.details = ["a": ItemDetail(), "b": ItemDetail()]
         rig.backend.failing = ["b"]
         rig.model.sync()
@@ -76,8 +76,8 @@ struct TagCommandTests {
     }
 
     /// Over the most items whose tags are read, nothing is read and the sheet says no tag is marked.
-    @Test func overTheMostItemsTheSheetSaysTagsAreNotMarked() async {
-        let rig = Rig()
+    @Test func overTheMostItemsTheSheetSaysTagsAreNotMarked() async throws {
+        let rig = try Rig()
         let many = (0...ShellSheets.mostItemsReadForTags).map { "item-\($0)" }
         _ = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: many))
         #expect(rig.backend.tagsAsked.isEmpty)
@@ -87,7 +87,7 @@ struct TagCommandTests {
 
     /// A refused name is offered as no new tag, and the write refuses it too, for a tag chosen from those in use.
     @Test func aTagMarfaWouldRefuseIsNotSent() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         let picker = await rig.model.sheets.tagPickerModel(for: TagSheetTarget(ids: ["a"]))
         for name in [" .. ", String(repeating: "a", count: TagName.longest + 1)] {

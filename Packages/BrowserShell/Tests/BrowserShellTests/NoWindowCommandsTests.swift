@@ -58,8 +58,8 @@ struct NoWindowCommandsTests {
         #expect(shown.count == 1)
     }
 
-    @Test func theWindowThatOpensRunsTheRequestHandedBeforeItExisted() {
-        let rig = Rig(place: .home)
+    @Test func theWindowThatOpensRunsTheRequestHandedBeforeItExisted() throws {
+        let rig = try Rig(place: .home)
         rig.hub.askToRun(.goBin)
         rig.model.takeHandedRequests()
         #expect(rig.model.place == .bin)

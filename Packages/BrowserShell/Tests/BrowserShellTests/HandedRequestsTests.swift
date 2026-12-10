@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import Observation
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -38,28 +39,8 @@ extension RealWindowTests {
             return window
         }
 
-        private func pass(_ windows: [NSWindow]) {
-            for window in windows {
-                window.layoutIfNeeded()
-                window.displayIfNeeded()
-            }
-        }
-
-        /// Lets the windows run for a moment, then waits until `reached` holds.
-        private func settle(_ windows: [NSWindow], until reached: () -> Bool = { true }) async throws {
-            for _ in 0..<5 {
-                pass(windows)
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            try await reach {
-                if reached() { return true }
-                pass(windows)
-                return false
-            }
-        }
-
         @Test func aProblemAndThePaletteGoToTheWindowWithTheKeyboard() async throws {
-            let rig = Rig(place: .home)
+            let rig = try Rig(place: .home)
             let behind = ShellModel(marfa: rig.marfa)
             let windows = [makeWindow(behind, Keyboard(false)), makeWindow(rig.model, Keyboard(true))]
             try await settle(windows)
@@ -77,7 +58,7 @@ extension RealWindowTests {
         }
 
         @Test func aRequestWaitsUntilAWindowHasTheKeyboard() async throws {
-            let rig = Rig(place: .home)
+            let rig = try Rig(place: .home)
             let keyboard = Keyboard(false)
             let window = makeWindow(rig.model, keyboard)
             try await settle([window])

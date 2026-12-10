@@ -1,6 +1,7 @@
 import AppKit
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 import WebKit
 
@@ -37,8 +38,8 @@ struct UndoTests {
         #expect(routing.redoTitle == Words.redo)
     }
 
-    private func rig() -> (Rig, UndoManager) {
-        let rig = Rig(world: [.make("a"), .make("b")])
+    private func rig() throws -> (Rig, UndoManager) {
+        let rig = try Rig(world: [.make("a"), .make("b")])
         rig.model.sync()
         return (rig, rig.model.undoManager)
     }
@@ -50,7 +51,7 @@ struct UndoTests {
         (.unarchive, .archive, "Unarchive"),
     ])
     func theEditMenuUndoesAnActionAndRedoesIt(action: ItemAction, undoing: ItemAction, name: String) async throws {
-        let (rig, manager) = rig()
+        let (rig, manager) = try rig()
         await rig.model.apply(action, to: ["a"])
         #expect(manager.undoMenuItemTitle == "Undo \(name)")
 
@@ -66,7 +67,7 @@ struct UndoTests {
     }
 
     @Test func theNoticesUndoLeavesNothingForCommandZ() async throws {
-        let (rig, manager) = rig()
+        let (rig, manager) = try rig()
         await rig.model.apply(.moveToBin, to: ["a"])
         let step = try #require(rig.model.notice?.undo)
         // The notice's button is pressed in a later event, when the group of the step's own event is closed.
@@ -79,7 +80,7 @@ struct UndoTests {
     }
 
     @Test func commandZLeavesNothingForTheNoticesUndoAndTakesTheNoticeAway() async throws {
-        let (rig, manager) = rig()
+        let (rig, manager) = try rig()
         await rig.model.apply(.moveToBin, to: ["a"])
         let step = try #require(rig.model.notice?.undo)
 
@@ -92,7 +93,7 @@ struct UndoTests {
     }
 
     @Test func aStepThatFailsIsToldAndOfferedAgain() async throws {
-        let (rig, manager) = rig()
+        let (rig, manager) = try rig()
         await rig.model.apply(.moveToBin, to: ["a"])
         rig.backend.failing = ["a"]
 
@@ -104,7 +105,7 @@ struct UndoTests {
     }
 
     @Test func aModelWithNoWindowStillUndoesFromTheNotice() async throws {
-        let rig = Rig(world: [.make("a")])
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         await rig.model.apply(.archive, to: ["a"])
         let step = try #require(rig.model.notice?.undo)
@@ -114,8 +115,8 @@ struct UndoTests {
         #expect(rig.backend.applied.last?.0 == .unarchive)
     }
 
-    @Test func actionsWithNoUndoRegisterNothing() async {
-        let (rig, manager) = rig()
+    @Test func actionsWithNoUndoRegisterNothing() async throws {
+        let (rig, manager) = try rig()
         await rig.model.apply(.setTier(.feed), to: ["a"])
         await rig.model.apply(.addTag("x"), to: ["a"])
         #expect(!manager.canUndo)
@@ -124,7 +125,7 @@ struct UndoTests {
     // MARK: Failing for some items
 
     @Test func aStepThatFailsForSomeItemsIsOfferedAgainForOnlyThose() async throws {
-        let rig = Rig(world: [.make("a"), .make("b"), .make("c")])
+        let rig = try Rig(world: [.make("a"), .make("b"), .make("c")])
         rig.model.sync()
         let manager = rig.model.undoManager
         await rig.model.apply(.moveToBin, to: ["a", "b", "c"])
@@ -152,7 +153,7 @@ struct UndoTests {
     }
 
     @Test func theItemStackAndTypingsNeverMixAndTypingsRedoSurvives() async throws {
-        let (rig, items) = rig()
+        let (rig, items) = try rig()
         let window = typingManager()
         let typing = Typing()
         typing.type(into: window)
@@ -198,7 +199,7 @@ struct UndoTests {
     }
 
     @Test func theMenuNamesTheTextsUndoWhileTextHoldsTheKeyboardAndTheItemsOtherwise() async throws {
-        let (rig, items) = rig()
+        let (rig, items) = try rig()
         await rig.model.apply(.moveToBin, to: ["a"])
         let editor = EditorLike(frame: .zero, configuration: WKWebViewConfiguration())
         editor.typed.groupsByEvent = false

@@ -68,12 +68,12 @@ struct TypeCountModelTests {
 
 @MainActor
 struct TypeCountQueryTests {
-    private func model(at place: Place) -> ShellModel {
-        RenderRig(world: [], place: place).model
+    private func model(at place: Place) throws -> ShellModel {
+        try RenderRig(world: [], place: place).model
     }
 
-    @Test func theQueryHoldsNoTypeSoEachTabCountsWhatItWouldList() {
-        let model = model(at: .library)
+    @Test func theQueryHoldsNoTypeSoEachTabCountsWhatItWouldList() throws {
+        let model = try model(at: .library)
         var narrowing = model.page.narrowing
         narrowing.choose(type: "core.note")
         narrowing.tags = ["lisbon"]
@@ -85,8 +85,8 @@ struct TypeCountQueryTests {
         #expect(query?.sort == nil)
     }
 
-    @Test func theQueryIsTheSameWhicheverTypeIsChosenAndWhicheverOrder() {
-        let model = model(at: .allItems)
+    @Test func theQueryIsTheSameWhicheverTypeIsChosenAndWhicheverOrder() throws {
+        let model = try model(at: .allItems)
         let all = model.page.typeCountQuery
         var narrowing = model.page.narrowing
         narrowing.choose(type: "core.note")
@@ -95,9 +95,9 @@ struct TypeCountQueryTests {
         #expect(model.page.typeCountQuery == all)
     }
 
-    @Test func aPlaceWithNoTypeTabsHasNoQuery() {
-        #expect(model(at: .home).page.typeCountQuery == nil)
-        #expect(model(at: .bin).page.typeCountQuery == nil)
-        #expect(model(at: .type("core.note")).page.typeCountQuery == nil)
+    @Test func aPlaceWithNoTypeTabsHasNoQuery() throws {
+        #expect(try model(at: .home).page.typeCountQuery == nil)
+        #expect(try model(at: .bin).page.typeCountQuery == nil)
+        #expect(try model(at: .type("core.note")).page.typeCountQuery == nil)
     }
 }

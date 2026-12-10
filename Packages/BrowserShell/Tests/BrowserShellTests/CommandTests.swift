@@ -74,10 +74,10 @@ struct CommandTests {
         #expect(CommandShortcut("e").keyEquivalent == "e")
     }
 
-    @Test func moveToBinSaysDeleteInTheBinWhereItDeletesPermanently() {
-        #expect(Rig(place: .allItems).model.title(of: .moveToBin) == "Move to Bin")
-        #expect(Rig(place: .bin).model.title(of: .moveToBin) == "Delete")
-        #expect(Rig(place: .bin).model.title(of: .restore) == "Restore")
+    @Test func moveToBinSaysDeleteInTheBinWhereItDeletesPermanently() throws {
+        #expect(try Rig(place: .allItems).model.title(of: .moveToBin) == "Move to Bin")
+        #expect(try Rig(place: .bin).model.title(of: .moveToBin) == "Delete")
+        #expect(try Rig(place: .bin).model.title(of: .restore) == "Restore")
     }
 
     @Test func whatARestoreSaysUsesTheDesignsWord() {

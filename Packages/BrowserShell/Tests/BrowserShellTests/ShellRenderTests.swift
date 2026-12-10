@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 import enum Marfa.Completeness
@@ -259,7 +260,7 @@ import enum Marfa.Tier
             ("K10-Commands", .commands, "", false, "a7"),
         ]
         for (frame, mode, words, actions, openItem) in frames {
-            let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
+            let rig = try RenderRig(world: RenderWorld.rows, place: .allItems)
             await rig.marfa.catalog.read()
             rig.model.sync()
             for id in ["a6", "a5", "a3", "a2", "a0"] { rig.marfa.recent.record(id) }
@@ -267,7 +268,7 @@ import enum Marfa.Tier
             if let listing = rig.model.page.listing { listing.prefetch(0..<min(listing.count, 60)) }
             rig.model.openPalette(mode)
             rig.model.paletteHost.palette.type(words)
-            await waitUntil { words.isEmpty || rig.model.paletteHost.palette.foundWords == words }
+            try await reach { words.isEmpty || rig.model.paletteHost.palette.foundWords == words }
             if actions { rig.model.paletteHost.toggleActions() }
             try write(
                 PageView(model: rig.model, homeAttention: { AnyView(RenderWorld.notices) }).palette(model: rig.model),
@@ -287,7 +288,7 @@ import enum Marfa.Tier
             ("standard", false, ColorSchemeContrast.standard), ("reduce-transparency", true, .standard),
             ("increase-contrast", false, .increased),
         ] {
-            let rig = RenderRig(world: RenderWorld.rows, place: .allItems)
+            let rig = try RenderRig(world: RenderWorld.rows, place: .allItems)
             await rig.marfa.catalog.read()
             rig.model.sync()
             rig.model.page.selection.select(only: "a2", at: 2)
@@ -333,7 +334,7 @@ import enum Marfa.Tier
         colorScheme: ColorScheme, size: NSSize = ShellRenderTests.size, tint: WindowTint = .sky,
         readsView: Bool = true, views: [NamedItem] = RenderBackend.views, change: (ShellModel) -> Void = { _ in }
     ) async throws {
-        let rig = RenderRig(world: world, place: place, readsViews: readsView, views: views)
+        let rig = try RenderRig(world: world, place: place, readsViews: readsView, views: views)
         await rig.marfa.catalog.read()
         rig.model.sync()
         // A view's query is read after the place opens, so the picture waits for it as the window does.
@@ -610,8 +611,8 @@ struct RenderRig {
     init(
         world: [ItemRow], place: Place, changes: any ChangeReading = NoChanges(), host: String? = nil,
         readsViews: Bool = true, views: [NamedItem] = RenderBackend.views
-    ) {
-        let defaults = UserDefaults(suiteName: "shell-render-\(UUID().uuidString)") ?? .standard
+    ) throws {
+        let defaults = try ScratchDefaults.make("shell-render")
         let services = BrowserServices(
             listings: RenderSource(world: world), documents: NoDocuments(), unsavedText: UnsavedText(),
             navigation: NavigationHub(place: place), preferences: AppPreferences(defaults: defaults),

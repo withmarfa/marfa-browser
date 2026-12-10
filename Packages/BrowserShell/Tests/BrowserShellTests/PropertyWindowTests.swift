@@ -3,6 +3,7 @@ import BrowserCore
 import BrowserDesign
 import Marfa
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -31,24 +32,6 @@ extension RealWindowTests {
                 }
                 .frame(width: 300, height: 600)
             }
-        }
-
-        private func settle(_ window: NSWindow, until reached: () -> Bool = { true }) async throws {
-            for _ in 0..<5 {
-                pass(window)
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            pass(window)
-            try await reach {
-                if reached() { return true }
-                pass(window)
-                return false
-            }
-        }
-
-        private func pass(_ window: NSWindow) {
-            window.layoutIfNeeded()
-            window.displayIfNeeded()
         }
 
         private func press(
@@ -110,8 +93,8 @@ extension RealWindowTests {
 
         // MARK: The New page
 
-        private func makeRig() async -> Rig {
-            let rig = Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
+        private func makeRig() async throws -> Rig {
+            let rig = try Rig(world: [.make("a", title: "Lisbon in May")], place: .allItems)
             rig.backend.typeList = NewItemTests.types + [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]
             rig.backend.forms = [
                 "core.task": NewItemForm(
@@ -143,7 +126,7 @@ extension RealWindowTests {
         }
 
         @Test func escapeInANewPagesFieldPutsItBackAndLeavesThePageAsItIs() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)
@@ -170,7 +153,7 @@ extension RealWindowTests {
         }
 
         @Test func aStatusOnTheNewPageReadsInWordsAndEscapePutsItBack() async throws {
-            let rig = await makeRig()
+            let rig = try await makeRig()
             let window = makeWindow(rig)
             defer { window.close() }
             try await settle(window)

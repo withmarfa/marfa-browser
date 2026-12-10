@@ -1,6 +1,7 @@
 import BrowserCore
 import Foundation
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -11,8 +12,8 @@ import Testing
 /// presents the sheet with, then let the sheet's view go, in the order SwiftUI does.
 @MainActor
 struct EscapeCancelsTests {
-    private func rig() -> Rig {
-        let rig = Rig(world: [.make("a")])
+    private func rig() throws -> Rig {
+        let rig = try Rig(world: [.make("a")])
         rig.model.sync()
         return rig
     }
@@ -26,8 +27,8 @@ struct EscapeCancelsTests {
         return sheet
     }
 
-    @Test func escapeOnANameSheetKeepsNothingAndTakesItOffTheList() async {
-        let rig = rig()
+    @Test func escapeOnANameSheetKeepsNothingAndTakesItOffTheList() async throws {
+        let rig = try rig()
         let unsaved = rig.model.services.unsavedText
         let sheet = collectionSheet(rig, text: "Project X")
         #expect(unsaved.count == 1)
@@ -45,8 +46,8 @@ struct EscapeCancelsTests {
     @Test(arguments: [
         NameSheetKind.saveAsView, .renameCollection(id: "c1", current: "Reading", version: 2), .addWebAddress,
     ])
-    func escapeKeepsNothingOnEveryNameSheet(_ kind: NameSheetKind) async {
-        let rig = rig()
+    func escapeKeepsNothingOnEveryNameSheet(_ kind: NameSheetKind) async throws {
+        let rig = try rig()
         rig.model.sheets.nameSheet = kind
         let sheet = rig.model.sheets.nameSheetModel(for: kind)
         rig.model.sheets.shownSheet.appeared(sheet)
@@ -61,8 +62,8 @@ struct EscapeCancelsTests {
         #expect(rig.backend.addresses.isEmpty)
     }
 
-    @Test func aNameSheetTheAppTakesAwaySavesWhatItHolds() async {
-        let rig = rig()
+    @Test func aNameSheetTheAppTakesAwaySavesWhatItHolds() async throws {
+        let rig = try rig()
         let sheet = collectionSheet(rig, text: "Project X")
 
         // The app closes a sheet by setting the property, never through the window's binding.
@@ -73,8 +74,8 @@ struct EscapeCancelsTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func aDismissalAfterTheSheetWentReachesNoSheet() async {
-        let rig = rig()
+    @Test func aDismissalAfterTheSheetWentReachesNoSheet() async throws {
+        let rig = try rig()
         let unsaved = rig.model.services.unsavedText
         rig.backend.organiseRefusal = "No."
         let told = ToldReports(unsaved)
@@ -92,7 +93,7 @@ struct EscapeCancelsTests {
     }
 
     @Test func escapeWhileASaveIsUnderWayLetsTheSaveFinish() async throws {
-        let rig = rig()
+        let rig = try rig()
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.writeGate = gate
         let sheet = collectionSheet(rig, text: "Project X")
@@ -111,8 +112,8 @@ struct EscapeCancelsTests {
         #expect(rig.model.services.unsavedText.count == 0)
     }
 
-    @Test func theBindingSetsAndShowsTheSheetAsTheProperty() {
-        let rig = rig()
+    @Test func theBindingSetsAndShowsTheSheetAsTheProperty() throws {
+        let rig = try rig()
         let binding = rig.model.sheets.dismissing(\.nameSheet)
         binding.wrappedValue = .newCollection
         #expect(rig.model.sheets.nameSheet == .newCollection)
@@ -143,7 +144,7 @@ struct EscapeCancelsTests {
     }
 
     @Test func escapeOnChangeTypeKeepsTheItemsType() async throws {
-        let rig = rig()
+        let rig = try rig()
         let sheet = try await changeTypeSheet(rig)
 
         rig.model.sheets.dismissing(\.changeTypeTarget).wrappedValue = nil
@@ -155,7 +156,7 @@ struct EscapeCancelsTests {
     }
 
     @Test func aChangeTypeSheetTheAppTakesAwayChangesTheType() async throws {
-        let rig = rig()
+        let rig = try rig()
         let sheet = try await changeTypeSheet(rig)
 
         rig.model.sheets.changeTypeTarget = nil

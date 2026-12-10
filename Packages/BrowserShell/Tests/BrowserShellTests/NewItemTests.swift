@@ -2,6 +2,7 @@ import BrowserCore
 import BrowserDesign
 import Foundation
 import Marfa
+import TestSupport
 import Testing
 
 @testable import BrowserShell
@@ -35,8 +36,8 @@ struct NewItemTests {
     /// Text with a Windows line ending, a tab and an e followed by a combining accent.
     static let untidyText = "Water weekly.\r\nRepot\tin spring: caf" + "e\u{301}" + " soil."
 
-    private func rig(place: Place = .allItems, world: [ItemRow] = []) async -> Rig {
-        let rig = Rig(world: world, place: place)
+    private func rig(place: Place = .allItems, world: [ItemRow] = []) async throws -> Rig {
+        let rig = try Rig(world: world, place: place)
         rig.backend.typeList = Self.types
         rig.backend.forms = ["app.plant": Self.plantForm, "core.event": Self.eventForm]
         await rig.marfa.catalog.read()
@@ -56,7 +57,7 @@ struct NewItemTests {
     // MARK: What can be made
 
     @Test func aTypeThatCanNoLongerBeMadeWhenChosenSaysWhyAndOpensNoPage() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         #expect(rig.model.newMenu.all.contains { $0.id == "app.plant" })
         rig.backend.typeList = Self.types.map {
             var type = $0
@@ -74,7 +75,7 @@ struct NewItemTests {
     // MARK: Its panel
 
     @Test func thePanelListsEveryFieldOfTheTypeAtOnceAndHidesTheEmptyOnesOnRequest() async throws {
-        let page = try await open(await rig(), type: "core.event")
+        let page = try await open(try await rig(), type: "core.event")
         #expect(page.panelFields(editing: nil).map(\.name) == ["starts_at", "ends_at", "place", "status"])
         #expect(page.filledFieldCount == 0)
         page.set("place", to: .text("Lisbon"))
@@ -87,7 +88,7 @@ struct NewItemTests {
     // MARK: Where it starts
 
     @Test func newItemOnATypeMakesThatTypeInTheLibrary() async throws {
-        let rig = await rig(place: .type("app.plant"))
+        let rig = try await rig(place: .type("app.plant"))
         let page = try await open(rig)
         #expect(page.type == "app.plant")
         #expect(page.typeName == "Plant")
@@ -99,7 +100,7 @@ struct NewItemTests {
     }
 
     @Test func newItemOnACollectionJoinsItAndSaysSo() async throws {
-        let rig = await rig(place: .collection("c"))
+        let rig = try await rig(place: .collection("c"))
         let page = try await open(rig, type: "core.note")
         #expect(page.collections == ["c"])
         #expect(!page.holdsWords, "Where the page starts is not something typed.")
@@ -110,13 +111,13 @@ struct NewItemTests {
     }
 
     @Test func newItemOnTheFeedLandsInTheFeed() async throws {
-        let rig = await rig(place: .feed)
+        let rig = try await rig(place: .feed)
         let page = try await open(rig, type: "core.note")
         #expect(page.tier == .feed)
     }
 
     @Test func addTextOpensThePageWithEverythingQuickAddHeld() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         rig.model.showQuickAdd(type: "app.plant")
         let quick = try #require(rig.model.quickAddHost.quickAdd)
         quick.appear()
@@ -146,7 +147,7 @@ struct NewItemTests {
     }
 
     @Test func quickAddOffersAddTextWhereAPageCanOpen() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         rig.model.showQuickAdd()
         #expect(rig.model.quickAddHost.quickAdd?.offersAddText == true)
     }
@@ -154,7 +155,7 @@ struct NewItemTests {
     // MARK: Add and what it waits for
 
     @Test func addIsDimmedWithItsReasonAndCommandReturnGoesToWhatIsMissing() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "app.plant")
         page.title = "Monstera"
         #expect(!page.canAdd)
@@ -171,7 +172,7 @@ struct NewItemTests {
     }
 
     @Test func aFieldThatLosesTheKeyboardLateLeavesTheFieldThatHasItAlone() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "app.plant")
         #expect(!page.isInField)
 
@@ -188,7 +189,7 @@ struct NewItemTests {
     }
 
     @Test func aValueThatIsNotOfItsKindIsWhatCommandReturnGoesTo() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "app.plant")
         page.set("species", to: .text("Monstera deliciosa"))
         page.set("height", to: .text("tall"))
@@ -198,7 +199,7 @@ struct NewItemTests {
     }
 
     @Test func addMakesOneItemWithTheBytesTypedAndBecomesTheItemsPage() async throws {
-        let rig = await rig(place: .collection("c"), world: [.make("made-1", title: "Monstera", type: "app.plant")])
+        let rig = try await rig(place: .collection("c"), world: [.make("made-1", title: "Monstera", type: "app.plant")])
         let page = try await open(rig, type: "app.plant")
         page.title = "Monstera"
         page.text = Self.untidyText
@@ -222,7 +223,7 @@ struct NewItemTests {
     }
 
     @Test func aFailedAddKeepsEverythingTypedAndSaysWhy() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.backend.makeError = FakeRefusal(reason: "The Marfa refused it.")
@@ -234,7 +235,7 @@ struct NewItemTests {
     }
 
     @Test func aQuitDuringAnAddWaitsForItAndCountsItKept() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         let (gate, open) = AsyncStream.makeStream(of: Void.self)
@@ -251,7 +252,7 @@ struct NewItemTests {
 
     /// The title's field says where its caret was as Add locks it, and the item's page puts the caret back there.
     @Test func addingFromTheTitleHandsItsCaretToTheItemsPage() async throws {
-        let rig = await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
+        let rig = try await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         page.titleCaret = 1..<2
@@ -276,7 +277,7 @@ struct NewItemTests {
     }
 
     @Test func addingWithTheKeyboardElsewhereMovesNoCaret() async throws {
-        let rig = await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
+        let rig = try await rig(world: [.make("made-1", title: "Tiles", type: "core.note")])
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
 
@@ -287,7 +288,7 @@ struct NewItemTests {
     }
 
     @Test func nothingChangesFromTheStartOfAddUntilThePageGoes() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         page.text = Self.untidyText
@@ -325,7 +326,7 @@ struct NewItemTests {
     }
 
     @Test func aFailedAddUnlocksThePage() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.backend.makeError = FakeRefusal(reason: "The Marfa refused it.")
@@ -338,7 +339,7 @@ struct NewItemTests {
     // MARK: Leaving during an Add
 
     @Test func leavingDuringAnAddAsksNothingWaitsForItAndThenGoes() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         let (gate, open) = AsyncStream.makeStream(of: Void.self)
@@ -364,7 +365,7 @@ struct NewItemTests {
     }
 
     @Test func cancelDoesNothingDuringAnAdd() async throws {
-        let rig = await rig(world: [.make("made-1", title: "Tiles")])
+        let rig = try await rig(world: [.make("made-1", title: "Tiles")])
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         let (gate, open) = AsyncStream.makeStream(of: Void.self)
@@ -384,7 +385,7 @@ struct NewItemTests {
     }
 
     @Test func aLeaveDuringAnAddThatFailsStaysWithWhyAndReportsWordsItWouldHaveShown() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let told = ToldReports(rig.model.services.unsavedText)
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
@@ -410,7 +411,7 @@ struct NewItemTests {
     }
 
     @Test func aLeaveOnceTheItemExistsGoesAtOnce() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         let adding = Task { await rig.model.addNewItem() }
@@ -426,7 +427,7 @@ struct NewItemTests {
     // MARK: Commands while the page shows
 
     @Test func itemCommandsDoNotActOnWhatThePageHides() async throws {
-        let rig = await rig(world: [.make("a"), .make("b")])
+        let rig = try await rig(world: [.make("a"), .make("b")])
         rig.model.page.click(1, command: false, shift: false)
         rig.model.open("a", as: .fullPane)
         _ = try await open(rig, type: "core.note")
@@ -437,7 +438,7 @@ struct NewItemTests {
     }
 
     @Test func besideTheListCommandsActOnlyOnTheRowsSelectedThere() async throws {
-        let rig = await rig(world: [.make("a"), .make("b")])
+        let rig = try await rig(world: [.make("a"), .make("b")])
         rig.preferences.itemOpening = .besideList
         rig.model.open("a")
         _ = try await open(rig, type: "core.note")
@@ -448,7 +449,7 @@ struct NewItemTests {
     }
 
     @Test func closeItemLeavesThePageAndInfoStaysOff() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         _ = try await open(rig, type: "core.note")
         #expect(rig.model.isEnabled(.closeItem))
         #expect(!rig.model.isEnabled(.toggleInfo))
@@ -465,7 +466,7 @@ struct NewItemTests {
     // MARK: Leaving
 
     @Test func cancelWithNothingTypedClosesAtOnce() async throws {
-        let rig = await rig(place: .collection("c"))
+        let rig = try await rig(place: .collection("c"))
         _ = try await open(rig, type: "core.note")
         rig.model.sheets.cancelNewItem()
         #expect(rig.model.sheets.newItem == nil)
@@ -473,7 +474,7 @@ struct NewItemTests {
     }
 
     @Test func cancelWithSomethingTypedAsksAndKeepEditingKeepsIt() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.text = "A line"
         rig.model.sheets.cancelNewItem()
@@ -488,7 +489,7 @@ struct NewItemTests {
     }
 
     @Test func discardAfterCancelKeepsNothingAndReportsNothing() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let told = ToldReports(rig.model.services.unsavedText)
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
@@ -503,7 +504,7 @@ struct NewItemTests {
     }
 
     @Test func goingToAPlaceWithSomethingTypedAsksFirst() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.model.go(to: .home)
@@ -515,7 +516,7 @@ struct NewItemTests {
     }
 
     @Test func backLeavesThePageForWhatShowedBefore() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         rig.model.go(to: .feed)
         let page = try await open(rig, type: "core.note")
         #expect(rig.model.canGoBack)
@@ -528,7 +529,7 @@ struct NewItemTests {
     }
 
     @Test func openingAnotherItemHereAsksFirstAndOneInItsOwnWindowDoesNot() async throws {
-        let rig = await rig(world: [.make("a")])
+        let rig = try await rig(world: [.make("a")])
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
 
@@ -544,7 +545,7 @@ struct NewItemTests {
     }
 
     @Test func thePaletteOpeningAnItemAsksFirst() async throws {
-        let rig = await rig(world: [.make("a")])
+        let rig = try await rig(world: [.make("a")])
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.model.paletteHost.perform(.open, on: .make("a"))
@@ -553,7 +554,7 @@ struct NewItemTests {
     }
 
     @Test func newItemOverAPageWithWordsAsksAndKeepEditingKeepsTheFirst() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         rig.model.newItem(type: "app.plant")
@@ -566,7 +567,7 @@ struct NewItemTests {
     }
 
     @Test func addTextOverAPageWithWordsReportsTheQuickAddWordsWhenTheFirstIsKept() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let told = ToldReports(rig.model.services.unsavedText)
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
@@ -582,7 +583,7 @@ struct NewItemTests {
     // MARK: What is typed is never lost and never added by itself
 
     @Test func whenThePageGoesWhatWasTypedIsReportedWithItsTextAndStaysListed() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let unsaved = rig.model.services.unsavedText
         let told = ToldReports(unsaved)
         let page = try await open(rig, type: "app.plant")
@@ -603,7 +604,7 @@ struct NewItemTests {
     }
 
     @Test func aViewDrawnAgainElsewhereReportsNothing() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let told = ToldReports(rig.model.services.unsavedText)
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
@@ -615,7 +616,7 @@ struct NewItemTests {
     }
 
     @Test func aQuitIsToldItIsNotAddedAndNothingIsMade() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         page.title = "Tiles"
         let report = await rig.model.services.unsavedText.flushAll(reportShown: true)
@@ -624,7 +625,7 @@ struct NewItemTests {
     }
 
     @Test func itRegistersOnlyWhileItHoldsWords() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         let unsaved = rig.model.services.unsavedText
         page.title = "T"
@@ -636,7 +637,7 @@ struct NewItemTests {
     }
 
     @Test func aCollectionMadeFromThePageJoinsIt() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         let page = try await open(rig, type: "core.note")
         let save = rig.model.sheets.nameSheetSave(for: .newCollectionToJoin)
         #expect(await save("Balcony", "key") == nil)
@@ -646,7 +647,7 @@ struct NewItemTests {
     }
 
     @Test func theCollectionsMenuSearchesOnlyCollections() async throws {
-        let rig = await rig()
+        let rig = try await rig()
         rig.backend.searchHits["bal"] = [
             FoundItem(row: .make("c", title: "Balcony", type: "core.collection"), excerpt: nil),
             FoundItem(row: .make("n", title: "Balcony plants", type: "core.note"), excerpt: nil),

@@ -2,21 +2,22 @@ import BrowserCore
 import Foundation
 import Marfa
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserShell
 
 @MainActor
 struct DeleteTests {
-    private func selected(_ world: [ItemRow] = [.make("a"), .make("b")]) -> Rig {
-        let rig = Rig(world: world)
+    private func selected(_ world: [ItemRow] = [.make("a"), .make("b")]) throws -> Rig {
+        let rig = try Rig(world: world)
         rig.model.sync()
         rig.model.page.click(0, command: false, shift: false)
         return rig
     }
 
-    @Test func aDeleteThatTakesNothingElseGoesAheadAndOffersToUndoIt() async {
-        let rig = selected()
+    @Test func aDeleteThatTakesNothingElseGoesAheadAndOffersToUndoIt() async throws {
+        let rig = try selected()
         await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.backend.previewed == [["a"]])
         #expect(rig.model.deletes.confirmation == nil)
@@ -27,7 +28,7 @@ struct DeleteTests {
     }
 
     @Test func moveToBinOnAnItemFoundFromTheBinMovesItToTheBin() async throws {
-        let rig = Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
+        let rig = try Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.model.paletteHost.perform(.moveToBin, on: ItemRow.make("a"))
         try await reach { rig.backend.deleted.map(\.named) == [["a"]] }
@@ -36,7 +37,7 @@ struct DeleteTests {
     }
 
     @Test func moveToBinOnAnItemOpenFromTheBinMovesItToTheBin() async throws {
-        let rig = Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
+        let rig = try Rig(world: [ItemRow.make("t", state: .trashed)], place: .bin)
         rig.model.sync()
         let moveToBin = try #require(rig.model.itemActions(for: "a").moveToBin)
         moveToBin()
@@ -45,7 +46,7 @@ struct DeleteTests {
     }
 
     @Test func aDeleteThatTakesOtherItemsShowsThemAndWaitsForTheAnswer() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.takenWithDelete = [
             .init(id: "c1", type: "core.note"), .init(id: "c2", type: "core.note"), .init(id: "f1", type: "core.file"),
         ]
@@ -70,7 +71,7 @@ struct DeleteTests {
     }
 
     @Test func deleteWhileAnAskedMoveToTheBinRunsDoesNothing() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
         await rig.model.deletes.prepareDelete(["a"])
         let asked = try #require(rig.model.deletes.confirmation)
@@ -90,7 +91,7 @@ struct DeleteTests {
     }
 
     @Test func aDeleteTheServerCannotPreviewSaysSoAndAsksFirst() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.previewError = MarfaError.network(message: "The request did not reach the server.")
         await rig.model.deletes.prepareDelete(["a", "b"])
 
@@ -107,7 +108,7 @@ struct DeleteTests {
     }
 
     @Test func aPreviewRefusedForAnyOtherReasonSaysWhyAndDeletesNothing() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.previewError = MarfaError.forbidden(
             code: "type_not_permitted", message: "The key may not delete notes.", server: nil)
         await rig.model.deletes.prepareDelete(["a", "b"])
@@ -122,7 +123,7 @@ struct DeleteTests {
     }
 
     @Test func anItemThatCanNoLongerBeDeletedIsNamedAndTheRestGo() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
         await rig.model.deletes.prepareDelete(["a", "b"])
 
@@ -136,7 +137,7 @@ struct DeleteTests {
     }
 
     @Test func aQuestionAboutADeleteSaysWhichItemsCannotBeDeleted() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
         rig.backend.refusedOnPreview = ["b": "The item is no longer here."]
         await rig.model.deletes.prepareDelete(["a", "b"])
@@ -147,7 +148,7 @@ struct DeleteTests {
     }
 
     @Test func deletingForGoodAnItemTheBinNoLongerHoldsSaysSoWithoutAsking() async throws {
-        let rig = Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
+        let rig = try Rig(world: [ItemRow.make("a", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.backend.refusedOnPurgePlan = ["a": "The item is no longer in the Bin."]
         await rig.model.deletes.preparePurge(["a"])
@@ -159,7 +160,7 @@ struct DeleteTests {
     }
 
     @Test func deletingForGoodNamesTheItemsTheBinNoLongerHoldsInTheQuestion() async throws {
-        let rig = Rig(world: [ItemRow.make("a", state: .trashed), ItemRow.make("b", state: .trashed)], place: .bin)
+        let rig = try Rig(world: [ItemRow.make("a", state: .trashed), ItemRow.make("b", state: .trashed)], place: .bin)
         rig.model.sync()
         rig.backend.refusedOnPurgePlan = ["b": "The item is no longer in the Bin."]
         await rig.model.deletes.preparePurge(["a", "b"])
@@ -174,7 +175,7 @@ struct DeleteTests {
     }
 
     @Test func offlineTheServerIsNotAskedAndTheDeleteStillAsksFirst() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.source.made.first?.connection = .offline(.canceled(message: "test"))
         await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.backend.previewed.isEmpty)
@@ -182,7 +183,7 @@ struct DeleteTests {
     }
 
     @Test func aSecondDeleteWhileTheFirstIsReadOrAskedDoesNothing() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.previewGate = gate
@@ -204,8 +205,8 @@ struct DeleteTests {
         #expect(rig.backend.previewed.count == 1)
     }
 
-    @Test func aFailedDeleteSaysWhyAndKeepsTheSelection() async {
-        let rig = selected()
+    @Test func aFailedDeleteSaysWhyAndKeepsTheSelection() async throws {
+        let rig = try selected()
         rig.backend.failing = ["a"]
         await rig.model.deletes.prepareDelete(["a"])
         #expect(rig.model.notice?.kind == .problem)
@@ -214,7 +215,7 @@ struct DeleteTests {
 
     @Test func aLongDeleteShowsHowFarItHasGotAndAsksFirstEvenWhenNothingElseGoes() async throws {
         let ids = (0..<50).map { "i\($0)" }
-        let rig = selected(ids.map { ItemRow.make($0) })
+        let rig = try selected(ids.map { ItemRow.make($0) })
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
 
@@ -245,7 +246,7 @@ struct DeleteTests {
 
     @Test func theQuestionAfterALongDeleteWaitsForTheProgressSheetToGo() async throws {
         let ids = (0..<50).map { "i\($0)" }
-        let rig = selected(ids.map { ItemRow.make($0) })
+        let rig = try selected(ids.map { ItemRow.make($0) })
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
 
@@ -266,7 +267,7 @@ struct DeleteTests {
     }
 
     @Test func aQuestionThatNeverReachedTheScreenDoesNotStopTheNextDelete() async throws {
-        let rig = selected()
+        let rig = try selected()
         rig.backend.takenWithDelete = [.init(id: "c1", type: "core.note")]
         var clock = Date(timeIntervalSince1970: 1_000)
         rig.model.deletes.now = { clock }
@@ -289,7 +290,7 @@ struct DeleteTests {
 
     @Test func aQuestionHeldBackForASheetThatNeverShowedStillComesUp() async throws {
         let ids = (0..<50).map { "i\($0)" }
-        let rig = selected(ids.map { ItemRow.make($0) })
+        let rig = try selected(ids.map { ItemRow.make($0) })
         await rig.model.deletes.prepareDelete(ids)
         #expect(rig.model.deletes.confirmation != nil)
         #expect(rig.model.deletes.deleteProgress == nil)
@@ -297,7 +298,7 @@ struct DeleteTests {
 
     @Test func stoppingWhileWhatGoesIsReadDeletesNothingAndAsksNothing() async throws {
         let ids = (0..<50).map { "i\($0)" }
-        let rig = selected(ids.map { ItemRow.make($0) })
+        let rig = try selected(ids.map { ItemRow.make($0) })
         let (gate, open) = AsyncStream<Void>.makeStream()
         rig.backend.groupGate = gate
 
@@ -316,7 +317,7 @@ struct DeleteTests {
 
     @Test func stoppingADeleteKeepsWhatItDidNotReachAndSaysSo() async throws {
         let ids = (0..<50).map { "i\($0)" }
-        let rig = selected(ids.map { ItemRow.make($0) })
+        let rig = try selected(ids.map { ItemRow.make($0) })
         await rig.model.deletes.prepareDelete(ids)
         let asked = try #require(rig.model.deletes.confirmation)
 
