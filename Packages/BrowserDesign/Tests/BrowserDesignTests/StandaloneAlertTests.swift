@@ -9,12 +9,13 @@ struct StandaloneAlertTests {
     @Test func theHandleEndsAnAlertWithTheAnswerItGivesWhileThePresenterStillWaits() async throws {
         let handle = StandaloneAlert.Handle()
         var presented = false
+        let unanswered = Gate()
         let answer = Task {
             await StandaloneAlert.show(
                 NSAlert(),
                 presenter: { _ in
                     presented = true
-                    try? await Task.sleep(for: .seconds(60))
+                    await unanswered.wait()
                     return .alertFirstButtonReturn
                 }, handle: handle)
         }
@@ -22,6 +23,7 @@ struct StandaloneAlertTests {
         handle.end(with: .stop)
         #expect(await answer.value == .stop)
         #expect(handle.ended)
+        unanswered.open()
     }
 
     @Test func aPresentersAnswerWinsWhenTheHandleEndsAfterIt() async {

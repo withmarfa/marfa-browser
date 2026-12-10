@@ -1,5 +1,7 @@
 import AppKit
 import SwiftUI
+import TestSupport
+import Testing
 
 @testable import BrowserDesign
 
@@ -72,16 +74,10 @@ import SwiftUI
         window.contentView = host
     }
 
-    /// A pause, not a wait: lets SwiftUI's own tasks and layout run for at most eight passes, and goes on at once when
-    /// the tree has the same elements in three passes running.
+    /// Lets SwiftUI's own tasks and layout run, as the shared window settling does.
     func settle() async throws {
-        var counts: [Int] = []
-        for _ in 0..<8 {
-            try await Task.sleep(for: .milliseconds(30))
-            host.layoutSubtreeIfNeeded()
-            counts.append(nodes.count)
-            if counts.count >= 3, Set(counts.suffix(3)).count == 1 { return }
-        }
+        try await TestSupport.settle(window)
+        host.layoutSubtreeIfNeeded()
     }
 
     func close() { window.close() }

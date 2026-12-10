@@ -38,12 +38,14 @@ struct UnsavedTextTests {
 
     @Test func aFieldThatDoesNotAnswerCountsAsFailed() async {
         let unsaved = UnsavedText(timeout: .milliseconds(50))
+        let unanswered = Gate()
         _ = unsaved.register("stuck") {
-            try? await Task.sleep(for: .seconds(30))
+            await unanswered.wait()
             return .kept
         }
         let report = await unsaved.flushAll(reportShown: true)
         #expect(report.failures.map(\.name) == ["stuck"])
+        unanswered.open()
     }
 
     @Test func anUnregisteredFieldIsNotAsked() async {
@@ -384,12 +386,14 @@ struct LettingGoTests {
     @Test func patienceAnswersATaskThatFinishesAndGivesUpOnOneThatDoesNot() async {
         let unsaved = UnsavedText(timeout: .milliseconds(50))
         #expect(await unsaved.withinPatience(Task { 7 }) == 7)
+        let unanswered = Gate()
         let slow = Task { () -> Int in
-            try? await Task.sleep(for: .seconds(5))
+            await unanswered.wait()
             return 8
         }
         #expect(await unsaved.withinPatience(slow) == nil)
-        slow.cancel()
+        unanswered.open()
+        #expect(await slow.value == 8, "The task goes on after the wait gave up.")
     }
 }
 

@@ -13,12 +13,22 @@ let address = URL(string: "https://marfa.example.com")!
 /// A context the test moves from state to state.
 @MainActor
 final class FakeContext: ItemLinkContext {
-    var standing: LinkStanding
     var items: [String: LinkedItem] = [:]
     private(set) var asked: [String] = []
+    /// How many times the router has looked at where the copy stands, which a waiting link does on each try.
+    private(set) var standingLooks = 0
+    private var held: LinkStanding
+
+    var standing: LinkStanding {
+        get {
+            standingLooks += 1
+            return held
+        }
+        set { held = newValue }
+    }
 
     init(standing: LinkStanding) {
-        self.standing = standing
+        held = standing
     }
 
     func holding(_ itemID: String) async -> LinkedItem {
@@ -136,7 +146,7 @@ struct ItemLinkRouterTests {
         context.items[itemID] = .held(.active)
         let (router, hub) = try makeRouter(context, patience: .seconds(5))
         router.handle(appLink)
-        try? await Task.sleep(for: .milliseconds(40))
+        try await reach { context.standingLooks >= 3 }
         #expect(hub.openRequest == nil)
         #expect(router.refusal == nil)
         context.standing = .open(instanceID: instanceID, address: address)
@@ -149,7 +159,7 @@ struct ItemLinkRouterTests {
         context.items[itemID] = .stillFilling
         let (router, hub) = try makeRouter(context, patience: .seconds(5))
         router.handle(appLink)
-        try? await Task.sleep(for: .milliseconds(40))
+        try await reach { context.asked.count >= 3 }
         #expect(hub.openRequest == nil)
         context.items[itemID] = .held(.active)
         try await reach { hub.openRequest != nil }
@@ -180,11 +190,12 @@ struct ItemLinkRouterTests {
         context.items[second] = .held(.active)
         let (router, hub) = try makeRouter(context, patience: .seconds(5))
         router.handle(appLink)
-        try? await Task.sleep(for: .milliseconds(20))
+        try await reach { context.standingLooks >= 1 }
         router.handle(try #require(URL(string: "marfa://\(instanceID)/\(second)")))
         context.standing = .open(instanceID: instanceID, address: address)
         try await reach { hub.openRequest != nil }
-        try? await Task.sleep(for: .milliseconds(40))
+        // The first link, were it still waiting, would find the copy open at its next try, a few milliseconds on.
+        try await Task.sleep(for: .milliseconds(40))
         #expect(hub.openRequest?.itemID == second)
         #expect(context.asked == [second])
     }
@@ -212,7 +223,6 @@ struct ItemLinkRouterTests {
         for text in bad {
             #expect(!router.handle(try #require(URL(string: text))), "\(text)")
         }
-        try? await Task.sleep(for: .milliseconds(30))
         #expect(router.refusal == nil)
         #expect(hub.openRequest == nil)
         #expect(context.asked.isEmpty)

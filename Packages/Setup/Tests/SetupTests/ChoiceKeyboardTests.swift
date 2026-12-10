@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -16,16 +17,8 @@ import Testing
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: SetupStepView(flow: flow, browser: FakeBrowser().open))
         window.contentView = host
-        for _ in 0..<10 {
-            pass(window)
-            try? await Task.sleep(for: .milliseconds(20))
-        }
+        try? await settle(window)
         return (flow, window)
-    }
-
-    private func pass(_ window: NSWindow) {
-        window.layoutIfNeeded()
-        window.displayIfNeeded()
     }
 
     private func press(_ characters: String, code: UInt16, in window: NSWindow) async {
@@ -39,8 +32,7 @@ import Testing
             else { continue }
             window.sendEvent(event)
         }
-        try? await Task.sleep(for: .milliseconds(20))
-        pass(window)
+        try? await settle(window)
     }
 
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey) ?? " ")
