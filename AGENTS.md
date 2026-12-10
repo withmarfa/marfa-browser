@@ -565,9 +565,9 @@ Hold every change to these. A violation is a defect, not a preference.
 - A package depends on the app or on another feature package (flagged), or an area edits another area's file.
 - A Debug build reaches the login keychain, an updater or a provisioning profile.
 - The app target stays thin: logic that a test could run belongs in a package, with a test.
-- No `#available`, force unwrap, warning, Swift 5 mode or relaxed concurrency setting, and no `try!` in `App/` or
-  `Sources/`. Every target and test target lists Swift 6 and the three upcoming features. `lint.sh` flags `#available`,
-  `try!` and a missing setting.
+- No `#available`, force unwrap, warning, Swift 5 mode or relaxed concurrency setting, and no `try!`, tests included.
+  Every target and test target lists Swift 6 and the three upcoming features. `lint.sh` flags `#available`, `try!` and a
+  missing setting.
 - Every dependency is pinned exactly, in every place that names it, and `Scripts/check-pins.sh` passes.
 - The sign-in asks for more access than the owner's, or the app claims a URL scheme other than its bundle identifier and
   `marfa`.

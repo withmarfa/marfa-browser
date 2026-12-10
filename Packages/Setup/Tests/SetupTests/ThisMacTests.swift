@@ -158,9 +158,10 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func anUpdateReadyAddsUpdateBesideCheckForUpdates() async throws {
         let host = FakeHost()
+        let ready = try hostUpdate(release: "0.4.1", newest: "0.4.2")
         host.set {
             $0.status = try? hostStatus(release: "0.4.1")
-            $0.update = try! hostUpdate(release: "0.4.1", newest: "0.4.2")
+            $0.update = ready
         }
         let programs = thisMac(host: host)
         let page = context()
@@ -175,9 +176,11 @@ private func failInstallUnread(_ host: FakeHost) {
     @Test func updatingShowsTheReleaseItMovesToThenChecksAgain() async throws {
         let host = FakeHost()
         let gate = HeldCalls()
+        let ready = try hostUpdate(release: "0.4.1", newest: "0.4.2")
+        let upToDate = try hostUpdate(release: "0.4.2", newest: "0.4.2")
         host.set {
             $0.status = try? hostStatus(release: "0.4.1")
-            $0.update = try! hostUpdate(release: "0.4.1", newest: "0.4.2")
+            $0.update = ready
             $0.updates = try? hostStatus(release: "0.4.2")
         }
         let programs = thisMac(host: host)
@@ -190,7 +193,7 @@ private func failInstallUnread(_ host: FakeHost) {
         #expect(row.name == "Connector host 0.4.1")
         #expect(row.line == RowLine(words: "Linked to your Marfa."))
         #expect(row.end == .working("Updating to 0.4.2"))
-        host.set { $0.update = try! hostUpdate(release: "0.4.2", newest: "0.4.2") }
+        host.set { $0.update = upToDate }
         gate.open()
         await update.value
         #expect(programs.connectorHost == .installed(try hostStatus(release: "0.4.2")))
@@ -199,9 +202,10 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func anUpdateThatFailsSaysWhyAndKeepsTheHost() async throws {
         let host = FakeHost()
+        let ready = try hostUpdate(release: "0.4.1", newest: "0.4.2")
         host.set {
             $0.status = try? hostStatus(release: "0.4.1")
-            $0.update = try! hostUpdate(release: "0.4.1", newest: "0.4.2")
+            $0.update = ready
             $0.updateFailure = InstallFailure(
                 stage: .connectorHostUpdate, kind: .refused, reason: "the download did not match its checksum")
         }

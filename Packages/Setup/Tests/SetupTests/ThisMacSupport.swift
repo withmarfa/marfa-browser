@@ -40,6 +40,13 @@ final class HeldCalls: Sendable {
 
 private let canceled = InstallFailure(stage: .removing, kind: .canceled, reason: "canceled")
 
+/// Builds a canned answer from its JSON, and fails the call, not the test run, when the JSON no longer decodes.
+private func fixture<Value>(_ make: () throws -> Value) throws(InstallFailure) -> Value {
+    do { return try make() } catch {
+        throw InstallFailure(stage: .downloading, kind: .refused, reason: "the test's canned answer: \(error)")
+    }
+}
+
 /// Marfa on this Mac, as the test sets it, recording each call; a call waits on `gate` while one is set.
 final class FakeLocalMarfa: MarfaInstalling {
     let configuration: InstallConfiguration
@@ -79,7 +86,7 @@ final class FakeLocalMarfa: MarfaInstalling {
         -> InstallReport
     {
         try await call("install")
-        return try! report()
+        return try fixture { try report() }
     }
 
     func setupLink() async throws(InstallFailure) -> SetupLink? { nil }
@@ -93,17 +100,19 @@ final class FakeLocalMarfa: MarfaInstalling {
     func start() async throws(InstallFailure) {
         try await call("start")
         if let failure = state.withLock({ $0.startFailure }) { throw failure }
-        state.withLock {
-            if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: true)) }
-        }
+        try setRunning(true)
     }
 
     func stop() async throws(InstallFailure) {
         try await call("stop")
         if let failure = state.withLock({ $0.stopFailure }) { throw failure }
-        state.withLock {
-            if case .installed(let status) = $0.status { $0.status = .installed(status.with(running: false)) }
-        }
+        try setRunning(false)
+    }
+
+    private func setRunning(_ running: Bool) throws(InstallFailure) {
+        guard case .installed(let status) = state.withLock({ $0.status }) else { return }
+        let next = try fixture { try status.with(running: running) }
+        state.withLock { $0.status = .installed(next) }
     }
 
     func removeKeepingData() async throws(InstallFailure) {
@@ -121,7 +130,7 @@ final class FakeHost: ConnectorHostInstalling {
         var installs: ConnectorHostStatus?
         var installFailure: InstallFailure?
         var statusFailure: InstallFailure?
-        var update = try! hostUpdate(release: "0.4.2", newest: "0.4.2")
+        var update: ConnectorHostUpdate?
         var checkFailure: InstallFailure?
         var updateFailure: InstallFailure?
         var updates: ConnectorHostStatus?
@@ -169,7 +178,8 @@ final class FakeHost: ConnectorHostInstalling {
         state.withLock { $0.calls.append("check") }
         let (update, failure) = state.withLock { ($0.update, $0.checkFailure) }
         if let failure { throw failure }
-        return update
+        if let update { return update }
+        return try fixture { try hostUpdate(release: "0.4.2", newest: "0.4.2") }
     }
 
     func update() async throws(InstallFailure) {
@@ -181,7 +191,9 @@ final class FakeHost: ConnectorHostInstalling {
     func setDailyUpdates(_ on: Bool) async throws(InstallFailure) {
         try await call(on ? "updates on" : "updates off")
         if let failure = state.withLock({ $0.dailyFailure }) { throw failure }
-        state.withLock { $0.status = $0.status?.with(dailyUpdates: on) }
+        guard let current = state.withLock({ $0.status }) else { return }
+        let status = try fixture { try current.with(dailyUpdates: on) }
+        state.withLock { $0.status = status }
     }
 
     func remove() async throws(InstallFailure) {
@@ -301,15 +313,15 @@ func hostUpdate(release: String, newest: String) throws -> ConnectorHostUpdate {
 }
 
 extension ServerStatus {
-    func with(running: Bool) -> ServerStatus {
-        try! serverStatus(
+    func with(running: Bool) throws -> ServerStatus {
+        try serverStatus(
             running: running, autostart: autostart, access: access, address: address, release: release ?? "")
     }
 }
 
 extension ConnectorHostStatus {
-    func with(dailyUpdates: Bool) -> ConnectorHostStatus {
-        try! hostStatus(
+    func with(dailyUpdates: Bool) throws -> ConnectorHostStatus {
+        try hostStatus(
             linked: linked, origin: origin, release: release ?? "", id: id ?? "", running: running,
             dailyUpdates: dailyUpdates, service: service != nil)
     }

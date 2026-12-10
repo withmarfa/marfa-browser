@@ -22,6 +22,9 @@ import Testing
         let running = try serverStatus(release: "0.0.133")
         let linked = try hostStatus(release: "0.4.2")
         let older = try hostStatus(release: "0.4.1")
+        let elsewhere = try hostStatus(origin: "https://work.marfa.so")
+        let stopped = try serverStatus(running: false, autostart: "off", release: "0.0.133")
+        let notAnswering = try serverStatus(answering: false, release: "0.0.133")
         let upToDate = HostUpdateCheck(update: try hostUpdate(release: "0.4.2", newest: "0.4.2"), checkedAt: checkTime)
         let ready = HostUpdateCheck(update: try hostUpdate(release: "0.4.1", newest: "0.4.2"), checkedAt: checkTime)
         let available = ServerUpdate(release: "0.0.133", newest: "0.0.139", isAvailable: true, updatesItself: true)
@@ -54,7 +57,7 @@ import Testing
             ("Y10b-6-Updating", { $0.connectorHost = .updating(older, to: "0.4.2") }),
             (
                 "Y10c-Host-Linked-Elsewhere",
-                { $0.connectorHost = .installed(try! hostStatus(origin: "https://work.marfa.so")) }
+                { $0.connectorHost = .installed(elsewhere) }
             ),
             (
                 "Y10c-Host-Still-Listed",
@@ -74,15 +77,14 @@ import Testing
             (
                 "Y10d-Marfa-Stopped",
                 {
-                    $0.thisMacMarfa = .installed(
-                        try! serverStatus(running: false, autostart: "off", release: "0.0.133"))
+                    $0.thisMacMarfa = .installed(stopped)
                     $0.connectorHost = .notInstalled
                 }
             ),
             (
                 "Y10d-Marfa-Not-Answering",
                 {
-                    $0.thisMacMarfa = .installed(try! serverStatus(answering: false, release: "0.0.133"))
+                    $0.thisMacMarfa = .installed(notAnswering)
                     $0.connectorHost = .notInstalled
                 }
             ),

@@ -149,7 +149,11 @@ check "try! in a package's Sources" "$(verdict "${tree}")" "ItemLinks/T.swift:2:
 
 case_tree try-bang-test
 printf 'func f() {\n    let x = try! g()\n}\n' >"${tree}/Packages/ItemLinks/Tests/ItemLinksTests/T.swift"
-check "try! in a test is left to #218" "$(verdict "${tree}")" pass
+check "try! in a test" "$(verdict "${tree}")" "ItemLinksTests/T.swift:2:"
+
+case_tree try-bang-comment
+printf '// no try! here\nfunc f() {}\n' >"${tree}/Packages/ItemLinks/Tests/ItemLinksTests/T.swift"
+check "try! in a comment is prose" "$(verdict "${tree}")" pass
 
 # --- Package.swift settings ----------------------------------------------------------------------------------
 
