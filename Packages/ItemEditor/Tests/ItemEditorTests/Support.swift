@@ -119,8 +119,9 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.sizeLimit = newValue } }
     }
 
-    /// A gate a save's answer waits on once the Marfa has taken the save, so the test acts while the save is out.
-    /// A gate already open lets every save answer at once.
+    /// A gate a save's answer waits on once the Marfa has taken the save.
+    ///
+    /// The test acts while the save is out. A gate already open lets every save answer at once.
     var answerGate: Gate? {
         get { state.withLock { $0.answerGate } }
         set { state.withLock { $0.answerGate = newValue } }

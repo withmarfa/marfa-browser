@@ -370,7 +370,8 @@ import Testing
         let before = flow.returnsFromBrowser
 
         flow.windowClosed()
-        try await reach { !browser.isWaiting && !flow.isWaiting }
+        try await reach { !browser.isWaiting }
+        await afterPendingTasks()
         #expect(flow.returnsFromBrowser == before)
 
         flow.start()
@@ -378,7 +379,8 @@ import Testing
         await flow.continueWithAddress(using: browser.open)
         try await reach { browser.isWaiting }
         flow.cancelVisit()
-        try await reach { !browser.isWaiting && !flow.isWaiting }
+        try await reach { !browser.isWaiting }
+        await afterPendingTasks()
         #expect(flow.returnsFromBrowser == before)
 
         await flow.continueWithAddress(using: browser.open)

@@ -93,13 +93,14 @@ struct EditorSessionLeavingTests {
         let scratch = Scratch()
         defer { scratch.remove() }
         let document = FakeDocument(item(title: "Plan", body: "Old"))
-        let editor = EditorSession(document: document, rescue: scratch.rescue, saveDelay: .milliseconds(50))
+        let editor = EditorSession(document: document, rescue: scratch.rescue, saveDelay: .milliseconds(5))
         await editor.start()
 
+        // The flush runs to its end in the turn that typed the title, before the pause can end.
         editor.title = "Renamed"
         #expect(await editor.flush(.body) == .nothingToSave)
 
-        #expect(await eventually { document.current?.title == "Renamed" }, "The title still saves on its pause.")
+        try await reach { document.current?.title == "Renamed" }
     }
 
     @Test func leavingAnItemWhoseTextCouldNotBeSavedKeepsItInAFileAndSaysWhereOnTheNextQuit() async throws {

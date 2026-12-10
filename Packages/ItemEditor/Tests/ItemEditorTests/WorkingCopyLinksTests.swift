@@ -201,14 +201,15 @@ struct WorkingCopyLinksTests {
         let (body, asked, _) = Self.millionCharacterBody()
         let source = Reached()
 
-        let checking = Task.detached {
+        // Started on the main actor, as the editor's page asks for it.
+        let checking = Task {
             await EditorModel.answers(for: asked, in: body, item: "self", links: source)
         }
         // The wait yields the main actor, so the other tests of the package go on while this one waits.
         try await reach { source.hasBeenReached }
         let answers = await checking.value
 
-        #expect(!source.askedOnTheMainThread, "Placing the links in the body and asking for them is off the main actor.")
+        #expect(!source.askedOnTheMainThread, "Placing the links in the body leaves the main actor.")
         #expect(answers.count == asked.count)
     }
 

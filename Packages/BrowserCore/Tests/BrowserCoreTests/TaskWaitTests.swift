@@ -109,7 +109,9 @@ struct TaskWaitTests {
         #expect(!gate.task.isCancelled)
     }
 
-    @Test("A caller that asks to end when cancelled gets no value at once, and the task goes on", .timeLimit(.minutes(1)))
+    @Test(
+        "A caller that asks to end when cancelled gets no value at once, and the task goes on",
+        .timeLimit(.minutes(1)))
     func callerCancelledEndsTheWait() async {
         let sleeper = Sleeper()
         let gate = Gated()

@@ -830,7 +830,8 @@ final class SilentPage: EditorPageDriving {
     func show(_ markdown: String) -> Int { 1 }
 
     func handOver() async -> PageHandOver<HandedOverText> {
-        try? await Task.sleep(for: .seconds(3600))
+        // Nothing ever opens this gate: a canceled task goes on at once.
+        await Gate().wait()
         return .nothing
     }
 }
