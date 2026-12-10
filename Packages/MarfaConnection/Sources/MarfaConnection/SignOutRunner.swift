@@ -61,44 +61,8 @@ public final class SignOutRunner {
         if let running {
             staying = true
             prompt.answer(.stay)
-            await Self.wait(for: running, limit: patience)
+            _ = await TaskWait.value(of: running, within: patience)
         }
         return await text.flushAll(reportShown: reportShown)
-    }
-
-    /// Returns when `task` has finished or `limit` has passed, whichever is first.
-    private static func wait(for task: Task<SignOutResult, Never>, limit: Duration) async {
-        let race = Race()
-        await withCheckedContinuation { continuation in
-            race.start(continuation)
-            Task { @MainActor in
-                _ = await task.value
-                race.finish()
-            }
-            race.timer = Task { @MainActor in
-                try? await Task.sleep(for: limit)
-                race.finish()
-            }
-        }
-        race.timer?.cancel()
-    }
-}
-
-/// Resumes one wait, once, for whichever of two events comes first.
-@MainActor
-private final class Race {
-    private var waiting: CheckedContinuation<Void, Never>?
-    private var finished = false
-    var timer: Task<Void, Never>?
-
-    func start(_ continuation: CheckedContinuation<Void, Never>) {
-        waiting = continuation
-    }
-
-    func finish() {
-        guard !finished else { return }
-        finished = true
-        waiting?.resume()
-        waiting = nil
     }
 }

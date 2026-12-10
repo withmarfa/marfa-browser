@@ -1,3 +1,4 @@
+import BrowserCore
 import Foundation
 import MarfaInstall
 
@@ -440,7 +441,7 @@ extension LocalPrograms {
                 // A task of its own, so a stop that ended the install does not end this too; a quit waits for it
                 // only `forgetLimitAtQuit`.
                 let settling = Task { @MainActor in await settleUnfinished(listed, on: control, by: host) }
-                guard let settled = await Self.value(of: settling, limitOnceStopped: forgetLimitAtQuit) else {
+                guard let settled = await TaskWait.value(of: settling, limitOnceCancelled: forgetLimitAtQuit) else {
                     connectorHost = .stillListed(listed)
                     return
                 }
@@ -481,22 +482,6 @@ extension LocalPrograms {
         }
         if let status, status.id == listed.id { return nil }
         return await unlist(listed, on: control) ? nil : .stillListed(listed)
-    }
-
-    /// Waits for the value of `task`, or gives `nil` once the calling task is stopped and `limit` passes without it.
-    private static func value<Value: Sendable>(
-        of task: Task<Value, Never>, limitOnceStopped limit: Duration
-    ) async -> Value? {
-        let first = FirstAnswer<Value>()
-        Task { @MainActor in first.give(await task.value) }
-        return await withTaskCancellationHandler {
-            await first.wait()
-        } onCancel: {
-            Task { @MainActor in
-                try? await Task.sleep(for: limit)
-                first.give(nil)
-            }
-        }
     }
 
     /// Checks whether a newer connector host is out, without installing it.
@@ -641,24 +626,5 @@ extension LocalPrograms {
         }
         jobs[slot] = Job(id: id, work: work, task: task)
         return task
-    }
-}
-
-/// The first of several answers to arrive, for a caller that waits on whichever comes first.
-@MainActor
-private final class FirstAnswer<Value: Sendable> {
-    private var answer: Value??
-    private var waiting: CheckedContinuation<Value?, Never>?
-
-    func give(_ value: Value?) {
-        guard answer == nil else { return }
-        answer = .some(value)
-        waiting?.resume(returning: value)
-        waiting = nil
-    }
-
-    func wait() async -> Value? {
-        if let answer { return answer }
-        return await withCheckedContinuation { waiting = $0 }
     }
 }
