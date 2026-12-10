@@ -8,7 +8,8 @@ let package = Package(
         .library(name: "Updates", targets: ["Updates"])
     ],
     dependencies: [
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+        .package(path: "../TestSupport"),
     ],
     targets: [
         .target(
@@ -23,7 +24,9 @@ let package = Package(
         ),
         .testTarget(
             name: "UpdatesTests",
-            dependencies: ["Updates"],
+            dependencies: [
+                "Updates", .product(name: "TestSupport", package: "TestSupport"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .treatAllWarnings(as: .error),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),

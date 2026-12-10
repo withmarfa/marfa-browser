@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Updates
@@ -28,16 +29,14 @@ struct UpdateSettingsTests {
 
     @MainActor
     @Test func aBuildWithNoFeedOrKeyHasNoUpdater() throws {
-        let name = "updates-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let defaults = try ScratchDefaults.make("updates-tests")
         #expect(AppUpdater.standard(info: [:], defaults: defaults) == nil)
         #expect(AppUpdater.standard(info: [UpdateSettings.feedKey: feed], defaults: defaults) == nil)
     }
 
     @MainActor
-    @Test func anUpdaterThatIsNotStartedReportsNoResultYet() {
-        let defaults = UserDefaults(suiteName: "updates-tests-\(UUID().uuidString)")!
+    @Test func anUpdaterThatIsNotStartedReportsNoResultYet() throws {
+        let defaults = try ScratchDefaults.make("updates-tests")
         let updater = AppUpdater(defaults: defaults, startingUpdater: false)
         #expect(updater.result == .unknown)
     }
@@ -49,10 +48,8 @@ struct UpdateSettingsTests {
     }
 
     @MainActor
-    @Test func theBetaChoiceIsKeptOnThisMacForTheNextCheck() {
-        let name = "updates-tests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defer { defaults.removePersistentDomain(forName: name) }
+    @Test func theBetaChoiceIsKeptOnThisMacForTheNextCheck() throws {
+        let defaults = try ScratchDefaults.make("updates-tests")
         let updater = AppUpdater(defaults: defaults, startingUpdater: false)
         #expect(!updater.betaVersions)
         updater.betaVersions = true
