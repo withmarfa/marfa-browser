@@ -1,5 +1,6 @@
 import Foundation
 import MarfaInstall
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -12,12 +13,12 @@ import Testing
         let made = try report()
 
         let run = Task { await programs.installMarfa() }
-        await settle { programs.marfa == .installing(.downloading) }
+        try await reach { programs.marfa == .installing(.downloading) }
         installer.send(.progress(.downloading(release: "0.0.137")))
         installer.send(.progress(.installing(release: "0.0.137")))
-        await settle { programs.marfa == .installing(.installing) }
+        try await reach { programs.marfa == .installing(.installing) }
         installer.send(.progress(.starting))
-        await settle { programs.marfa == .installing(.starting) }
+        try await reach { programs.marfa == .installing(.starting) }
         installer.send(.finish(made))
 
         #expect(try await run.value.get() == made)
@@ -31,7 +32,7 @@ import Testing
 
         let run = Task { await programs.installMarfa() }
         installer.send(.progress(.starting))
-        await settle { programs.marfa == .installing(.starting) }
+        try await reach { programs.marfa == .installing(.starting) }
         installer.send(.progress(.installing(release: nil)))
         installer.send(.finish(try report()))
         _ = await run.value
@@ -60,7 +61,7 @@ import Testing
         let programs = LocalPrograms(installer: installer)
 
         let run = Task { await programs.installMarfa() }
-        await settle { programs.isInstalling }
+        try await reach { programs.isInstalling }
         programs.cancelInstall()
         installer.send(.progress(.starting))
 
@@ -77,7 +78,7 @@ import Testing
         let made = try report()
 
         let first = Task { await programs.installMarfa() }
-        await settle { programs.isInstalling }
+        try await reach { programs.isInstalling }
         let second = Task { await programs.installMarfa() }
         installer.send(.finish(made))
 
@@ -92,7 +93,7 @@ import Testing
         let installer = SteppedInstaller()
         let programs = LocalPrograms(installer: installer)
         let run = Task { await programs.installMarfa() }
-        await settle { programs.isInstalling }
+        try await reach { programs.isInstalling }
 
         #expect(programs.hasWorkToFinish)
         #expect(programs.quitQuestion == LocalPrograms.quitQuestion)
@@ -105,14 +106,14 @@ import Testing
         let installer = SteppedInstaller()
         let programs = LocalPrograms(installer: installer)
         let run = Task { await programs.installMarfa() }
-        await settle { programs.isInstalling }
+        try await reach { programs.isInstalling }
         var stopped = false
 
         let stop = Task {
             await programs.stopWork()
             stopped = true
         }
-        await settle { installer.wasCanceled }
+        try await reach { installer.wasCanceled }
         // The install ends only at its next step, so the stop must still be waiting for it.
         #expect(!stopped)
         #expect(!installer.hasEnded)

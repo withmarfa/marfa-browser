@@ -1,6 +1,7 @@
 import Foundation
 import MarfaInstall
 import Synchronization
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -29,7 +30,7 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func installMakesAHostNamedForThisMacAndRunsTheInstallerWithItsLinkInOneStep() async throws {
         let host = FakeHost()
-        let gate = HeldCalls()
+        let gate = Gate()
         host.set {
             $0.gate = gate
             $0.installs = try? hostStatus()
@@ -39,7 +40,7 @@ private func failInstallUnread(_ host: FakeHost) {
         let page = context(control)
         await programs.readThisMac(open: control)
         let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         #expect(programs.connectorHost == .installing)
         #expect(rows(programs, page).host.end == .working("Installing"))
         #expect(rows(programs, page).host.line == RowLine(words: "It runs your plugins’ connectors on this Mac."))
@@ -54,7 +55,7 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func leavingThePageDoesNotStopAnInstall() async throws {
         let host = FakeHost()
-        let gate = HeldCalls()
+        let gate = Gate()
         host.set {
             $0.gate = gate
             $0.installs = try? hostStatus()
@@ -63,7 +64,7 @@ private func failInstallUnread(_ host: FakeHost) {
         let programs = thisMac(host: host)
         await programs.readThisMac(open: control)
         let page = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         page.cancel()
         await Task.yield()
         #expect(programs.connectorHost == .installing)
@@ -175,7 +176,7 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func updatingShowsTheReleaseItMovesToThenChecksAgain() async throws {
         let host = FakeHost()
-        let gate = HeldCalls()
+        let gate = Gate()
         let ready = try hostUpdate(release: "0.4.1", newest: "0.4.2")
         let upToDate = try hostUpdate(release: "0.4.2", newest: "0.4.2")
         host.set {
@@ -188,7 +189,7 @@ private func failInstallUnread(_ host: FakeHost) {
         await programs.readThisMac(open: page.control)
         host.set { $0.gate = gate }
         let update = Task { await programs.updateHost() }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         let row = rows(programs, page).host
         #expect(row.name == "Connector host 0.4.1")
         #expect(row.line == RowLine(words: "Linked to your Marfa."))
@@ -325,13 +326,13 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func aHostInstallStoppedPartWayStillHasTheMarfaForgetTheHostItMade() async throws {
         let host = FakeHost()
-        let gate = HeldCalls()
+        let gate = Gate()
         host.set { $0.gate = gate }
         let control = FakeControl()
         let programs = thisMac(host: host)
         await programs.readThisMac(open: control)
         let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         await programs.stopWork()
         await install.value
         #expect(control.state.withLock { $0.forgotten } == ["host-1"])
@@ -360,7 +361,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func aFailedInstallWhoseHostCannotBeReadForgetsNothingAndSaysTheMarfaMayStillListIt() async throws {
-        let kept = records()
+        let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
         let control = FakeControl()
         let programs = thisMac(host: host, records: kept)
@@ -386,7 +387,7 @@ private func failInstallUnread(_ host: FakeHost) {
     @Test func tryAgainAfterAnUnreadHostKeepsAHostLinkedHere() async throws {
         let host = FakeHost()
         let control = FakeControl()
-        let programs = thisMac(host: host, records: records())
+        let programs = thisMac(host: host, records: try ScratchDefaults.make("LocalProgramsTests"))
         await programs.readThisMac(open: control)
         failInstallUnread(host)
         await programs.installHost(on: control, named: "Mira’s Mac")
@@ -400,7 +401,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func tryAgainAfterAnUnreadHostHasTheMarfaForgetAHostNotHere() async throws {
-        let kept = records()
+        let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
         let control = FakeControl()
         let programs = thisMac(host: host, records: kept)
@@ -420,23 +421,23 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func aQuitStopsWaitingForAMarfaThatDoesNotAnswerAndKeepsTheHostListed() async throws {
-        let kept = records()
+        let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
-        let installGate = HeldCalls()
+        let installGate = Gate()
         host.set { $0.gate = installGate }
         let control = FakeControl()
-        let deleteGate = HeldCalls()
+        let deleteGate = Gate()
         control.set { $0.deleteGate = deleteGate }
         let programs = thisMac(host: host, records: kept, forgetLimitAtQuit: .milliseconds(50))
         await programs.readThisMac(open: control)
         let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
-        await settle { installGate.waitingCount == 1 }
+        try await reach { installGate.arrivals == 1 }
 
         let started = ContinuousClock.now
         await programs.stopWork()
         #expect(ContinuousClock.now - started < .seconds(3), "The quit waited on the Marfa.")
         await install.value
-        #expect(deleteGate.waitingCount == 1)
+        #expect(deleteGate.arrivals == 1)
         #expect(control.state.withLock { $0.forgotten }.isEmpty)
 
         let next = thisMac(host: host, records: kept)
@@ -446,7 +447,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func installingAHostAfterOneStillListedElsewhereKeepsThatListing() async throws {
-        let kept = records()
+        let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
         host.set { $0.status = try? hostStatus(origin: "https://work.marfa.so", id: "host-9") }
         let control = FakeControl()
@@ -469,7 +470,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func readingALinkedHostWritesItsRecordOnlyWhenItChanges() async throws {
-        let kept = CountingRecords()
+        let kept = try CountingRecords.make("LocalProgramsTests")
         let host = FakeHost()
         host.set { $0.status = try? hostStatus() }
         let control = FakeControl()
@@ -479,7 +480,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func aHostStillListedIsShownAgainAfterTheAppQuitsUntilItsMarfaForgetsIt() async throws {
-        let kept = records()
+        let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
         host.set { $0.status = try? hostStatus() }
         let control = FakeControl()
@@ -502,7 +503,7 @@ private func failInstallUnread(_ host: FakeHost) {
     }
 
     @Test func removingAHostWhoseStateCannotBeReadHasItsMarfaForgetIt() async throws {
-        let kept = records()
+        let kept = try ScratchDefaults.make("LocalProgramsTests")
         let host = FakeHost()
         host.set { $0.status = try? hostStatus() }
         let control = FakeControl()
@@ -525,7 +526,7 @@ private func failInstallUnread(_ host: FakeHost) {
         let host = FakeHost()
         host.set { $0.statusFailure = InstallFailure(stage: .status, kind: .refused, reason: "bad status file") }
         let control = FakeControl()
-        let programs = thisMac(host: host, records: records())
+        let programs = thisMac(host: host, records: try ScratchDefaults.make("LocalProgramsTests"))
         let page = context(control)
         await programs.readThisMac(open: control)
         host.set { $0.statusFailure = nil }
@@ -638,13 +639,13 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func stopShowsStoppingThenStartIsOffered() async throws {
         let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
-        let gate = HeldCalls()
+        let gate = Gate()
         let programs = thisMac(marfa: marfa)
         let page = context(FakeControl("https://mira.marfa.so"))
         await programs.readThisMac(open: page.control)
         marfa.set { $0.gate = gate }
         let stop = Task { await programs.stopMarfa() }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         #expect(try #require(rows(programs, page).marfa).end == .working("Stopping"))
         #expect(!rows(programs, page).canRemoveMarfa)
         gate.open()
@@ -703,7 +704,7 @@ private func failInstallUnread(_ host: FakeHost) {
         let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
         let page = context(control)
         await programs.readThisMac(open: control)
-        let held = HeldCalls()
+        let held = Gate()
         control.set {
             $0.reads = [
                 .success(moving), .failure(ControlFailure(reason: "offline")),
@@ -712,7 +713,7 @@ private func failInstallUnread(_ host: FakeHost) {
             $0.held = held
         }
         let update = Task { await programs.updateMarfa(using: control) }
-        await settle { held.waitingCount == 1 }
+        try await reach { held.arrivals == 1 }
         #expect(try #require(rows(programs, page).marfa).end == .working("Updating to 0.0.139"))
         held.open()
         await update.value
@@ -770,7 +771,7 @@ private func failInstallUnread(_ host: FakeHost) {
         let programs = thisMac(marfa: FakeLocalMarfa(status: .installed(try serverStatus())))
         await programs.readThisMac(open: control)
         #expect(programs.isWorkingOnMarfa)
-        await settle { !programs.isWorkingOnMarfa }
+        try await reach { !programs.isWorkingOnMarfa }
         #expect(programs.serverUpdate == done)
         #expect(programs.marfaProblem == nil)
     }
@@ -841,12 +842,12 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func whileMarfaIsRemovedTheSetupWindowWaits() async throws {
         let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
-        let gate = HeldCalls()
+        let gate = Gate()
         let programs = thisMac(marfa: marfa)
         await programs.readThisMac(open: nil)
         marfa.set { $0.gate = gate }
         let remove = Task { await programs.removeMarfa() }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         #expect(programs.isRemovingMarfa)
         #expect(try #require(rows(programs, context()).marfa).end == .working("Removing"))
         gate.open()
@@ -859,13 +860,13 @@ private func failInstallUnread(_ host: FakeHost) {
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ThisMacQuitTests {
     @Test func aQuitDuringAHostInstallAsksAndStoppingTheWorkWaitsForIt() async throws {
         let host = FakeHost()
-        let gate = HeldCalls()
+        let gate = Gate()
         host.set { $0.gate = gate }
         let control = FakeControl()
         let programs = thisMac(host: host)
         await programs.readThisMac(open: control)
         let install = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         #expect(programs.hasWorkToFinish)
         #expect(programs.quitQuestion?.title == "Stop installing the connector host and quit?")
         #expect(programs.isWorkingOnHost)
@@ -880,12 +881,12 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func aQuitDuringStopOrAnUpdateOfTheServerAsksNothing() async throws {
         let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
-        let gate = HeldCalls()
+        let gate = Gate()
         let programs = thisMac(marfa: marfa)
         await programs.readThisMac(open: nil)
         marfa.set { $0.gate = gate }
         let stop = Task { await programs.stopMarfa() }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         #expect(!programs.hasWorkToFinish)
         #expect(programs.quitQuestion == nil)
         gate.open()
@@ -894,12 +895,12 @@ private func failInstallUnread(_ host: FakeHost) {
 
     @Test func aQuitDuringARemovalAsksAboutIt() async throws {
         let marfa = FakeLocalMarfa(status: .installed(try serverStatus()))
-        let gate = HeldCalls()
+        let gate = Gate()
         let programs = thisMac(marfa: marfa)
         await programs.readThisMac(open: nil)
         marfa.set { $0.gate = gate }
         let remove = Task { await programs.removeMarfa() }
-        await settle { gate.waitingCount == 1 }
+        try await reach { gate.arrivals == 1 }
         #expect(programs.quitQuestion?.title == "Stop removing Marfa and quit?")
         gate.open()
         _ = await remove.value

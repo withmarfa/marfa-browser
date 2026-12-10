@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Marfa
 import MarfaInstall
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -101,14 +102,14 @@ import Testing
         flow.address = "mira.marfa.so"
 
         let run = Task { await flow.continueWithAddress(using: browser.open) }
-        await settle { flow.isChecking }
+        try await reach { flow.isChecking }
         await flow.continueWithAddress(using: browser.open)
-        await gate.open()
+        gate.open()
         await run.value
 
         #expect(!flow.isChecking)
         #expect(flow.step == .allow)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         #expect(browser.requests == [.signIn(address: address)])
     }
 
@@ -123,12 +124,12 @@ import Testing
         flow.address = "mira.marfa.so"
 
         let run = Task { await flow.continueWithAddress(using: browser.open) }
-        await settle { flow.isChecking }
+        try await reach { flow.isChecking }
         flow.setUpOne()
         #expect(flow.step == .setUp)
         #expect(!flow.isChecking)
         flow.signInInstead()
-        await gate.open()
+        gate.open()
         await run.value
 
         #expect(flow.step == .signIn)
@@ -149,10 +150,10 @@ import Testing
         flow.address = "mira.marfa.so"
 
         let run = Task { await flow.continueWithAddress(using: browser.open) }
-        await settle { flow.isChecking }
+        try await reach { flow.isChecking }
         flow.back()
         flow.chooseAnotherComputer()
-        await gate.open()
+        gate.open()
         await run.value
 
         #expect(flow.step == .claim)
@@ -171,11 +172,11 @@ import Testing
         flow.address = "mira.marfa.so"
 
         let run = Task { await flow.continueWithAddress(using: browser.open) }
-        await settle { flow.isChecking }
+        try await reach { flow.isChecking }
         flow.windowClosed()
         #expect(!flow.isChecking)
         flow.start()
-        await gate.open()
+        gate.open()
         await run.value
 
         #expect(flow.step == .signIn)
@@ -194,9 +195,9 @@ import Testing
         flow.start(knownAddress: "mira.marfa.so")
 
         let run = Task { await flow.continueWithAddress(using: browser.open) }
-        await settle { flow.isChecking }
+        try await reach { flow.isChecking }
         await flow.useDifferentMarfa()
-        await gate.open()
+        gate.open()
         await run.value
 
         #expect(flow.step == .signIn)
@@ -219,9 +220,9 @@ import Testing
         flow.start(knownAddress: "mira.marfa.so")
 
         let run = Task { await flow.continueWithAddress(using: browser.open) }
-        await settle { flow.isChecking }
+        try await reach { flow.isChecking }
         await flow.useDifferentMarfa()
-        await gate.open()
+        gate.open()
         await run.value
 
         #expect(flow.refusal == SetupFlow.Refusal(words: "“Lisbon” could not be saved.", needsChange: false))
@@ -240,10 +241,10 @@ import Testing
 
         #expect(flow.step == .allow)
         #expect(flow.visitedHost == "mira.marfa.so")
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         #expect(browser.requests == [.signIn(address: address)])
         browser.answer(.opened)
-        await settle { flow.isFinished }
+        try await reach { flow.isFinished }
         #expect(!flow.isWaiting)
     }
 
@@ -253,11 +254,11 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         browser.answer(.denied)
 
-        await settle { flow.step == .signIn }
+        try await reach { flow.step == .signIn }
         #expect(flow.refusal == SetupFlow.Refusal(words: Words.refusalNotAllowed("Marfa Browser"), needsChange: false))
         #expect(flow.address == "mira.marfa.so")
     }
@@ -268,11 +269,11 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         browser.answer(.failed("The Marfa refused the sign-in."))
 
-        await settle { flow.step == .signIn }
+        try await reach { flow.step == .signIn }
         #expect(flow.refusal == SetupFlow.Refusal(words: "The Marfa refused the sign-in.", needsChange: false))
     }
 
@@ -282,11 +283,11 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         browser.answer(.canceled)
 
-        await settle { flow.step == .signIn }
+        try await reach { flow.step == .signIn }
         #expect(flow.refusal == nil)
         #expect(!flow.isWaiting)
     }
@@ -297,13 +298,13 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         flow.windowClosed()
 
         #expect(flow.step == .signIn)
         #expect(!flow.isWaiting)
-        await settle { !browser.isWaiting }
+        try await reach { !browser.isWaiting }
         #expect(!flow.isFinished)
     }
 
@@ -313,15 +314,15 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         await flow.openPageAgain(using: browser.open)
-        await settle { browser.requests.count == 2 }
+        try await reach { browser.requests.count == 2 }
 
         #expect(browser.requests == [.signIn(address: address), .signIn(address: address)])
         #expect(flow.step == .allow)
         browser.answer(.opened)
-        await settle { flow.isFinished }
+        try await reach { flow.isFinished }
     }
 
     @Test func aSecondOpenPageAgainWhileOneRunsDoesNothing() async throws {
@@ -330,19 +331,19 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         let first = Task { await flow.openPageAgain(using: browser.open) }
         let second = Task { await flow.openPageAgain(using: browser.open) }
         await first.value
         await second.value
-        await settle { browser.requests.count >= 2 }
+        try await reach { browser.requests.count >= 2 }
         for _ in 0..<20 { await Task.yield() }
 
         #expect(browser.requests.count == 2)
         #expect(browser.waitingCount == 1)
         browser.answer(.opened)
-        await settle { flow.isFinished }
+        try await reach { flow.isFinished }
     }
 
     @Test func aBusySignInSaysSoAndIsNotAClose() async throws {
@@ -351,11 +352,11 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         browser.answer(.busy)
 
-        await settle { !flow.isWaiting }
+        try await reach { !flow.isWaiting }
         #expect(flow.step == .signIn)
         #expect(flow.refusal == SetupFlow.Refusal(words: Words.refusalBusy.string, needsChange: false))
     }
@@ -366,27 +367,27 @@ import Testing
         let flow = flow(answer: { _ in .checked(address, .signIn) })
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         let before = flow.returnsFromBrowser
 
         flow.windowClosed()
-        await settle { !browser.isWaiting }
+        try await reach { !browser.isWaiting }
         for _ in 0..<20 { await Task.yield() }
         #expect(flow.returnsFromBrowser == before)
 
         flow.start()
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         flow.cancelVisit()
-        await settle { !browser.isWaiting }
+        try await reach { !browser.isWaiting }
         for _ in 0..<20 { await Task.yield() }
         #expect(flow.returnsFromBrowser == before)
 
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         browser.answer(.denied)
-        await settle { flow.returnsFromBrowser == before + 1 }
+        try await reach { flow.returnsFromBrowser == before + 1 }
     }
 
     @Test func anUnclaimedMarfaTypedToSignInGoesStraightToItsSetupPage() async throws {
@@ -416,10 +417,10 @@ import Testing
 
         #expect(flow.step == .chooseOwner)
         #expect(flow.asksForSetupCode)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         #expect(browser.requests == [.signIn(address: address)])
         browser.answer(.canceled)
-        await settle { flow.step == .claim }
+        try await reach { flow.step == .claim }
     }
 
     @Test func aClaimOfAMarfaThatHasAnOwnerSaysSoOnTheAllowStep() async throws {
@@ -435,9 +436,9 @@ import Testing
         #expect(flow.step == .allow)
         #expect(flow.foundOwner)
         #expect(Words.allowSayOwned("mira.marfa.so").contains("already has an owner"))
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         browser.answer(.canceled)
-        await settle { flow.step == .claim }
+        try await reach { flow.step == .claim }
     }
 
     @Test func openingThePageAgainKeepsSayingTheMarfaHasAnOwner() async throws {
@@ -448,15 +449,15 @@ import Testing
         flow.chooseAnotherComputer()
         flow.address = "mira.marfa.so"
         await flow.continueWithAddress(using: browser.open)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         await flow.openPageAgain(using: browser.open)
 
         #expect(flow.step == .allow)
         #expect(flow.foundOwner)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         browser.answer(.canceled)
-        await settle { flow.step == .claim }
+        try await reach { flow.step == .claim }
     }
 
     @Test func aSignInToAMarfaThatHasAnOwnerSaysNothingAboutAnOwner() async throws {
@@ -592,21 +593,21 @@ import Testing
         let made = try report()
 
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.progress(.warning("Could not check who made the release.")))
         installer.send(.progress(.starting))
-        await settle { flow.programs.marfa == .installing(.starting) }
+        try await reach { flow.programs.marfa == .installing(.starting) }
         installer.send(.finish(made))
         await run.value
 
         #expect(flow.programs.warnings == ["Could not check who made the release."])
         #expect(flow.step == .chooseOwner)
         #expect(!flow.asksForSetupCode)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         let link = try url("http://localhost:8613/setup#handoff=ticket")
         #expect(browser.requests == [.setupLink(address: made.address, link: link)])
         browser.answer(.opened)
-        await settle { flow.step == .ready(made) }
+        try await reach { flow.step == .ready(made) }
         #expect(!flow.isFinished)
         flow.done()
         #expect(flow.isFinished)
@@ -621,12 +622,12 @@ import Testing
         let made = try report(claimed: true)
 
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(made))
         await run.value
 
         #expect(flow.step == .allow)
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
         #expect(browser.requests == [.signIn(address: made.address)])
     }
 
@@ -639,7 +640,7 @@ import Testing
             stage: .starting, kind: .refused, exitStatus: 1, reason: "port 8613 is in use\nmore", code: "install")
 
         let run = Task { await flow.install(using: FakeBrowser().open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.fail(failure))
         await run.value
 
@@ -647,7 +648,7 @@ import Testing
         #expect(LocalPrograms.Stage(failure.stage) == .starting)
 
         let again = Task { await flow.install(using: FakeBrowser().open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(try report()))
         await again.value
         #expect(flow.step == .chooseOwner)
@@ -661,7 +662,7 @@ import Testing
         flow.chooseThisMac()
 
         let run = Task { await flow.install(using: FakeBrowser().open) }
-        await settle { flow.programs.isInstalling }
+        try await reach { flow.programs.isInstalling }
         flow.cancelInstall()
         installer.send(.progress(.starting))
         await run.value
@@ -677,7 +678,7 @@ import Testing
         flow.chooseThisMac()
 
         let run = Task { await flow.install(using: FakeBrowser().open) }
-        await settle { flow.programs.isInstalling }
+        try await reach { flow.programs.isInstalling }
         flow.windowClosed()
         flow.start()
 
@@ -698,20 +699,20 @@ import Testing
         let made = try report()
         installer.giveLinks([try setupLink("second")])
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(made))
         await run.value
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         await flow.openPageAgain(using: browser.open)
-        await settle { browser.requests.count == 2 }
+        try await reach { browser.requests.count == 2 }
 
         let fresh = try url("http://localhost:8613/setup#handoff=second")
         #expect(browser.requests.last == .setupLink(address: made.address, link: fresh))
         #expect(installer.linkCount == 1)
         #expect(flow.step == .chooseOwner)
         browser.answer(.opened)
-        await settle { flow.step == .ready(made) }
+        try await reach { flow.step == .ready(made) }
     }
 
     @Test func openPageAgainSignsInOnceTheMarfaHasAnOwner() async throws {
@@ -722,13 +723,13 @@ import Testing
         flow.chooseThisMac()
         let made = try report()
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(made))
         await run.value
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         await flow.openPageAgain(using: browser.open)
-        await settle { browser.requests.count == 2 }
+        try await reach { browser.requests.count == 2 }
 
         #expect(browser.requests.last == .signIn(address: made.address))
         #expect(flow.step == .allow)
@@ -743,23 +744,23 @@ import Testing
         let made = try report()
         installer.giveLinks([try setupLink("second"), try setupLink("third")])
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(made))
         await run.value
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         let first = Task { await flow.openPageAgain(using: browser.open) }
         let second = Task { await flow.openPageAgain(using: browser.open) }
         await first.value
         await second.value
-        await settle { browser.requests.count >= 2 }
+        try await reach { browser.requests.count >= 2 }
         for _ in 0..<20 { await Task.yield() }
 
         #expect(installer.linkCount == 1)
         #expect(browser.requests.count == 2)
         #expect(browser.waitingCount == 1)
         browser.answer(.opened)
-        await settle { flow.step == .ready(made) }
+        try await reach { flow.step == .ready(made) }
     }
 
     @Test func aSetupLinkThatCannotBeMadeSaysWhy() async throws {
@@ -772,10 +773,10 @@ import Testing
         installer.failLinks(
             InstallFailure(stage: .setupLink, kind: .refused, exitStatus: 1, reason: "the server is not running"))
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(made))
         await run.value
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         await flow.openPageAgain(using: browser.open)
 
@@ -792,13 +793,13 @@ import Testing
         flow.setUpOne()
         flow.chooseThisMac()
         let run = Task { await flow.install(using: browser.open) }
-        await settle { flow.step == .installing }
+        try await reach { flow.step == .installing }
         installer.send(.finish(try report()))
         await run.value
-        await settle { browser.isWaiting }
+        try await reach { browser.isWaiting }
 
         browser.answer(.canceled)
-        await settle { !flow.isWaiting }
+        try await reach { !flow.isWaiting }
 
         #expect(flow.step == .chooseOwner)
     }
@@ -823,23 +824,6 @@ import Testing
 actor CheckCount {
     private(set) var count = 0
     func add() { count += 1 }
-}
-
-/// Holds a check until the test opens it.
-actor Gate {
-    private var isOpen = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func wait() async {
-        if isOpen { return }
-        await withCheckedContinuation { waiting.append($0) }
-    }
-
-    func open() {
-        isOpen = true
-        waiting.forEach { $0.resume() }
-        waiting = []
-    }
 }
 
 @Suite struct ScreenFitTests {
