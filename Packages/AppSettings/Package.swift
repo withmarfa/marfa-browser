@@ -12,6 +12,7 @@ let package = Package(
         .package(path: "../BrowserCore"),
         .package(path: "../BrowserDesign"),
         .package(path: "../ItemLinks"),
+        .package(path: "../TestSupport"),
     ],
     targets: [
         .target(
@@ -32,6 +33,7 @@ let package = Package(
         .testTarget(
             name: "AppSettingsTests",
             dependencies: [
+                .product(name: "TestSupport", package: "TestSupport"),
                 "AppSettings", .product(name: "BrowserCore", package: "BrowserCore"),
                 .product(name: "BrowserDesign", package: "BrowserDesign"),
                 .product(name: "ItemLinks", package: "ItemLinks"),

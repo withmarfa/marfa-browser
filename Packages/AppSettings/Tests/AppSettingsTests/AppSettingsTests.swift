@@ -48,19 +48,6 @@ struct AppSettingsTests {
     }
 }
 
-/// A `UserDefaults` that is thrown away with the test.
-struct ScratchDefaults {
-    let defaults: UserDefaults
-    private let name: String
-
-    init() {
-        name = "AppSettingsTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: name)!
-    }
-
-    func remove() { defaults.removePersistentDomain(forName: name) }
-}
-
 @MainActor
 struct EditorSampleTests {
     @Test func eachWidthIsOneOfTheDesignsPageWidths() {

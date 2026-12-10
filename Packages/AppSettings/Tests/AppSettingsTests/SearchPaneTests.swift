@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AppSettings
@@ -17,14 +18,13 @@ struct SearchPaneTests {
         #expect(Set(SearchOrder.allCases.map(\.title)).count == SearchOrder.allCases.count)
     }
 
-    @Test func theCountIsTheOpenMarfasOwnAndClearForgetsOnlyThem() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let mine = RecentItems(instanceID: "a", defaults: scratch.defaults)
-        let other = RecentItems(instanceID: "b", defaults: scratch.defaults)
+    @Test func theCountIsTheOpenMarfasOwnAndClearForgetsOnlyThem() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        let mine = RecentItems(instanceID: "a", defaults: scratch)
+        let other = RecentItems(instanceID: "b", defaults: scratch)
         for id in ["1", "2", "3"] { mine.record(id) }
         other.record("9")
-        let model = RecentlyOpenedModel(instanceID: { "a" }, defaults: scratch.defaults)
+        let model = RecentlyOpenedModel(instanceID: { "a" }, defaults: scratch)
         #expect(model.count == nil)
         model.refresh()
         #expect(model.count == 3)
@@ -36,27 +36,25 @@ struct SearchPaneTests {
         #expect(other.ids == ["9"])
     }
 
-    @Test func aRecordMadeElsewhereShowsAtTheNextRead() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let model = RecentlyOpenedModel(instanceID: { "a" }, defaults: scratch.defaults)
+    @Test func aRecordMadeElsewhereShowsAtTheNextRead() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        let model = RecentlyOpenedModel(instanceID: { "a" }, defaults: scratch)
         model.refresh()
         #expect(model.count == 0)
-        RecentItems(instanceID: "a", defaults: scratch.defaults).record("1")
+        RecentItems(instanceID: "a", defaults: scratch).record("1")
         model.refresh()
         #expect(model.count == 1)
     }
 
-    @Test func withNoMarfaOpenThereIsNoCountAndNothingToClear() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        RecentItems(instanceID: "a", defaults: scratch.defaults).record("1")
-        let model = RecentlyOpenedModel(instanceID: { nil }, defaults: scratch.defaults)
+    @Test func withNoMarfaOpenThereIsNoCountAndNothingToClear() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        RecentItems(instanceID: "a", defaults: scratch).record("1")
+        let model = RecentlyOpenedModel(instanceID: { nil }, defaults: scratch)
         model.refresh()
         #expect(model.count == nil)
         #expect(!model.canClear)
         model.clear()
-        #expect(RecentItems(instanceID: "a", defaults: scratch.defaults).count == 1)
+        #expect(RecentItems(instanceID: "a", defaults: scratch).count == 1)
     }
 
     @Test func theRecentlyOpenedCountHasItsWords() {

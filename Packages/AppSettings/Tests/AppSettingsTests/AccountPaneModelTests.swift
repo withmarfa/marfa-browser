@@ -3,6 +3,7 @@ import BrowserCore
 import Foundation
 import Observation
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import AppSettings
@@ -108,18 +109,20 @@ private final class Clock {
 
 @MainActor
 struct AccountFilesTests {
-    @Test func theSizesAreMeasuredFromTheCopy() async {
+    @Test func theSizesAreMeasuredFromTheCopy() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         #expect(model.sizes == .unmeasured, "A size not yet measured is unknown, never zero.")
         await model.refresh()
         #expect(fake.refreshed == 1)
         #expect(model.sizes == FileSizes(attachments: 640_000_000, opened: 1_200_000_000))
     }
 
-    @Test func theCopyIsUnmeasuredUntilItIsMeasuredAndThenShowsItsItemsAndBytes() async {
+    @Test func theCopyIsUnmeasuredUntilItIsMeasuredAndThenShowsItsItemsAndBytes() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         #expect(model.copySize == nil, "A size not yet measured is unknown, never zero.")
         #expect(!model.isMeasuringCopy)
 
@@ -129,9 +132,10 @@ struct AccountFilesTests {
         #expect(!model.isMeasuringCopy)
     }
 
-    @Test func aCopyThatCannotBeReadShowsNoSizeRatherThanAWrongOne() async {
+    @Test func aCopyThatCannotBeReadShowsNoSizeRatherThanAWrongOne() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measureCopy()
         #expect(model.copySize != nil)
 
@@ -142,9 +146,10 @@ struct AccountFilesTests {
         #expect(!model.isMeasuringCopy)
     }
 
-    @Test func theCopyIsMeasuredAgainAfterClear() async {
+    @Test func theCopyIsMeasuredAgainAfterClear() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measureCopy()
         fake.copy = CopySize(items: 4_812, bytes: 300_000_000)
 
@@ -154,9 +159,10 @@ struct AccountFilesTests {
         #expect(fake.copiesMeasured == 2)
     }
 
-    @Test func withNoMarfaOpenTheCopyIsNotMeasured() async {
+    @Test func withNoMarfaOpenTheCopyIsNotMeasured() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measureCopy()
         fake.account = nil
 
@@ -170,9 +176,10 @@ struct AccountFilesTests {
         #expect(Words.spaceUsedNote(items: 4_812) == "4,812 items, with their text and properties.")
     }
 
-    @Test func clearingOnlineActsAtOnceAndTheFigureFollows() async {
+    @Test func clearingOnlineActsAtOnceAndTheFigureFollows() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measure()
 
         await model.clear()
@@ -184,10 +191,11 @@ struct AccountFilesTests {
         #expect(!model.isClearing)
     }
 
-    @Test func clearingOfflineAsksFirst() async {
+    @Test func clearingOfflineAsksFirst() async throws {
         let fake = FakeAccount()
         fake.account?.reach = .unreachable
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measure()
 
         await model.clear()
@@ -200,10 +208,11 @@ struct AccountFilesTests {
         #expect(model.sizes.opened == 0)
     }
 
-    @Test func aClearThatFailsSaysWhyAndMeasuresAgain() async {
+    @Test func aClearThatFailsSaysWhyAndMeasuresAgain() async throws {
         let fake = FakeAccount()
         fake.clearFailure = "The files couldn’t be removed."
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         await model.clear()
 
@@ -216,30 +225,33 @@ struct AccountFilesTests {
         #expect(model.sizes.opened == 0)
     }
 
-    @Test func aSizeThatCannotBeReadSaysWhyRatherThanZero() async {
+    @Test func aSizeThatCannotBeReadSaysWhyRatherThanZero() async throws {
         let fake = FakeAccount()
         fake.measureFailure = "The cache can’t be read."
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measure()
         #expect(model.sizes == .unmeasured)
         #expect(model.filesProblem == "The cache can’t be read.")
     }
 
-    @Test func aSizeIsMeasuringOnlyWhileAMeasureRuns() async {
+    @Test func aSizeIsMeasuringOnlyWhileAMeasureRuns() async throws {
         let fake = FakeAccount()
         fake.account?.isFilling = true
         fake.sizes = .unmeasured
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.refresh()
         #expect(model.sizes == .unmeasured)
         #expect(!model.isMeasuring, "A copy that has not measured is not shown measuring for ever.")
         #expect(!model.isRefreshing)
     }
 
-    @Test func aRefreshThatEndsWhileAnotherRunsLeavesTheSpinnerOn() async {
+    @Test func aRefreshThatEndsWhileAnotherRunsLeavesTheSpinnerOn() async throws {
         let fake = FakeAccount()
         fake.holdsRefreshes = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         let first = Task { await model.refresh() }
         #expect(await eventually { fake.refreshesHeld == 1 })
         let second = Task { await model.refresh() }
@@ -255,11 +267,12 @@ struct AccountFilesTests {
         #expect(!model.isMeasuring)
     }
 
-    @Test func theSizesAreMeasuredAgainWhenTheFillEnds() async {
+    @Test func theSizesAreMeasuredAgainWhenTheFillEnds() async throws {
         let fake = FakeAccount()
         fake.account?.isFilling = true
         fake.sizes = .unmeasured
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.refresh()
 
         let filling = fake.account
@@ -270,10 +283,11 @@ struct AccountFilesTests {
         #expect(model.sizes == FileSizes(attachments: 640_000_000, opened: 1_200_000_000))
     }
 
-    @Test func theMarfaIsAskedAgainOnceItCanBeReached() async {
+    @Test func theMarfaIsAskedAgainOnceItCanBeReached() async throws {
         let fake = FakeAccount()
         fake.account?.reach = .unreachable
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         let unreachable = fake.account
         fake.account?.reach = .reachable
 
@@ -286,10 +300,11 @@ struct AccountFilesTests {
         #expect(fake.refreshed == 1, "A change that is not a new reach asks nothing.")
     }
 
-    @Test func withNoMarfaOpenNothingIsMeasuredOrCleared() async {
+    @Test func withNoMarfaOpenNothingIsMeasuredOrCleared() async throws {
         let fake = FakeAccount()
         fake.account = nil
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.measure()
         await model.clear()
         await model.clearNow()
@@ -303,10 +318,11 @@ struct AccountFilesTests {
 struct AccountExportTests {
     private let destination = URL(filePath: "/tmp/mira.tar")
 
-    @Test func anExportRunsInTheRowAndEndsAtItsFile() async {
+    @Test func anExportRunsInTheRowAndEndsAtItsFile() async throws {
         let fake = FakeAccount()
         fake.holdsExports = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         model.startExport(to: destination)
         #expect(model.export == .running)
@@ -319,10 +335,11 @@ struct AccountExportTests {
         #expect(fake.copiesMeasured == 1, "The copy is measured again after an export.")
     }
 
-    @Test func cancellingAnExportStopsItAndReturnsTheRowToExport() async {
+    @Test func cancellingAnExportStopsItAndReturnsTheRowToExport() async throws {
         let fake = FakeAccount()
         fake.holdsExports = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         model.startExport(to: destination)
         #expect(await eventually { fake.isHoldingAnExport })
@@ -334,10 +351,11 @@ struct AccountExportTests {
         #expect(fake.exportedTo.isEmpty)
     }
 
-    @Test func anExportThatFailsSaysWhy() async {
+    @Test func anExportThatFailsSaysWhy() async throws {
         let fake = FakeAccount()
         fake.exportFailure = "The Marfa stopped answering."
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         model.startExport(to: destination)
         await model.finishExport()
@@ -345,10 +363,11 @@ struct AccountExportTests {
         #expect(model.export == .failed("The Marfa stopped answering."))
     }
 
-    @Test func anExportWaitsForTheMarfaToBeReachable() async {
+    @Test func anExportWaitsForTheMarfaToBeReachable() async throws {
         let fake = FakeAccount()
         fake.account?.reach = .unreachable
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         model.startExport(to: destination)
         await model.finishExport()
@@ -358,10 +377,11 @@ struct AccountExportTests {
         #expect(fake.exportedTo.isEmpty)
     }
 
-    @Test func aRefusedSignInSaysSoRatherThanCantReach() async {
+    @Test func aRefusedSignInSaysSoRatherThanCantReach() async throws {
         let fake = FakeAccount()
         fake.account?.reach = .signInRefused
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         #expect(model.exportUnavailable == Words.whenSignInAccepted)
         model.startExport(to: destination)
@@ -369,10 +389,11 @@ struct AccountExportTests {
         #expect(fake.exportedTo.isEmpty)
     }
 
-    @Test func onlyOneExportRunsAtATime() async {
+    @Test func onlyOneExportRunsAtATime() async throws {
         let fake = FakeAccount()
         fake.holdsExports = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
 
         model.startExport(to: destination)
         model.startExport(to: URL(filePath: "/tmp/other.tar"))
@@ -383,10 +404,11 @@ struct AccountExportTests {
         #expect(fake.exportedTo == [destination])
     }
 
-    @Test func aNewExportIsNamedAfterTheMarfaAndTheDay() {
+    @Test func aNewExportIsNamedAfterTheMarfaAndTheDay() throws {
         let clock = Clock()
         let model = AccountPaneModel(
-            control: FakeAccount(), instanceID: { "a" }, defaults: ScratchDefaults().defaults, now: { clock.now })
+            control: FakeAccount(), instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"),
+            now: { clock.now })
         #expect(model.suggestedName() == "mira.marfa.so 2027-01-15.tar")
     }
 }
@@ -399,10 +421,9 @@ struct AccountScheduleTests {
         return folder
     }
 
-    @Test func choosingATimeAsksForTheFolderAndCancellingGoesBackToNever() async {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
+    @Test func choosingATimeAsksForTheFolderAndCancellingGoesBackToNever() async throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch)
         var asked = 0
 
         await model.choose(.daily) {
@@ -416,26 +437,24 @@ struct AccountScheduleTests {
     }
 
     @Test func theTimeAndTheFolderAreKeptForTheNextLaunch() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch)
 
         await model.choose(.weekly) { folder }
 
         #expect(model.interval == .weekly)
-        let next = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
+        let next = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch)
         #expect(next.interval == .weekly)
         #expect(next.folder?.standardizedFileURL.path == folder.standardizedFileURL.path)
     }
 
     @Test func changingTheTimeKeepsTheFolderAndNeverStops() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch)
         await model.choose(.daily) { folder }
 
         await model.choose(.weekly) {
@@ -450,13 +469,12 @@ struct AccountScheduleTests {
     }
 
     @Test func anExportIsDueOnceItsTimeHasComeAndReplacesTheLastInTheFolder() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         let clock = Clock()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults, now: { clock.now })
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch, now: { clock.now })
         await model.choose(.daily) { folder }
 
         #expect(model.isExportDue, "The first export is due at once.")
@@ -475,12 +493,11 @@ struct AccountScheduleTests {
     }
 
     @Test func anExportWaitsWhileTheMarfaCannotBeReached() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch)
         await model.choose(.daily) { folder }
         fake.account?.reach = .unreachable
 
@@ -493,14 +510,13 @@ struct AccountScheduleTests {
     }
 
     @Test func aFailedExportSaysWhyAndTriesAgainAfterAQuarterOfAnHour() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         fake.exportFailure = "The disk is full."
         let clock = Clock()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults, now: { clock.now })
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch, now: { clock.now })
         await model.choose(.daily) { folder }
 
         await model.exportIfDue()
@@ -517,15 +533,14 @@ struct AccountScheduleTests {
     }
 
     @Test func eachMarfaKeepsItsOwnLastExportAndTakesItsOwnTurnAfterASwitch() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         let clock = Clock()
         let open = OpenMarfa("a")
         let model = AccountPaneModel(
-            control: fake, instanceID: { open.id }, defaults: scratch.defaults, now: { clock.now })
+            control: fake, instanceID: { open.id }, defaults: scratch, now: { clock.now })
         await model.choose(.weekly) { folder }
 
         await model.exportIfDue()
@@ -549,15 +564,14 @@ struct AccountScheduleTests {
     }
 
     @Test func oneMarfasFailedAttemptDoesNotDelayAnothersExport() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         let clock = Clock()
         let open = OpenMarfa("a")
         let model = AccountPaneModel(
-            control: fake, instanceID: { open.id }, defaults: scratch.defaults, now: { clock.now })
+            control: fake, instanceID: { open.id }, defaults: scratch, now: { clock.now })
         await model.choose(.daily) { folder }
         fake.exportFailure = "The disk is full."
         await model.exportIfDue()
@@ -572,23 +586,21 @@ struct AccountScheduleTests {
     }
 
     @Test func noMarfaOpenMeansNoExportAndNoTime() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let model = AccountPaneModel(control: FakeAccount(), instanceID: { nil }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: FakeAccount(), instanceID: { nil }, defaults: scratch)
         await model.choose(.daily) { folder }
         #expect(!model.isExportDue)
         #expect(model.lastExport == nil)
     }
 
     @Test func anAutomaticExportKeepsTheResultOfTheExportThePersonAskedFor() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch)
         let destination = folder.appending(path: "mine.tar")
         model.startExport(to: destination)
         await model.finishExport()
@@ -602,13 +614,12 @@ struct AccountScheduleTests {
     }
 
     @Test func anExportAskedForDuringAnAutomaticOneWaitsThenRuns() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         fake.holdsExports = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch)
         await model.choose(.daily) { folder }
         let automatic = Task { await model.exportIfDue() }
         #expect(await eventually { fake.isHoldingAnExport })
@@ -630,13 +641,12 @@ struct AccountScheduleTests {
     }
 
     @Test func cancellingAnExportThatWaitsForTheAutomaticOneStopsOnlyIt() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         fake.holdsExports = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch)
         await model.choose(.daily) { folder }
         let automatic = Task { await model.exportIfDue() }
         #expect(await eventually { fake.isHoldingAnExport })
@@ -653,13 +663,12 @@ struct AccountScheduleTests {
     }
 
     @Test func cancellingTheAutomaticExportStopsIt() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let fake = FakeAccount()
         fake.holdsExports = true
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch)
         await model.choose(.daily) { folder }
         let automatic = Task { await model.exportIfDue() }
         #expect(await eventually { fake.isHoldingAnExport })
@@ -673,12 +682,11 @@ struct AccountScheduleTests {
     }
 
     @Test func aFolderThatCantBeFoundKeepsTheTimeSaysSoAndIsUsedOnceItIsBack() async throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        scratch.defaults.set(ExportInterval.daily.rawValue, forKey: "settings.account.exportInterval")
-        scratch.defaults.set(Data("not a bookmark".utf8), forKey: "settings.account.exportFolder")
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        scratch.set(ExportInterval.daily.rawValue, forKey: "settings.account.exportInterval")
+        scratch.set(Data("not a bookmark".utf8), forKey: "settings.account.exportFolder")
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: scratch)
 
         #expect(model.interval == .daily, "A folder that can't be found never turns the schedule off.")
         #expect(model.folder == nil)
@@ -689,7 +697,7 @@ struct AccountScheduleTests {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let bookmark: Data = try #require(AccountPaneModel.bookmark(for: folder))
-        scratch.defaults.set(bookmark, forKey: "settings.account.exportFolder")
+        scratch.set(bookmark, forKey: "settings.account.exportFolder")
         await model.exportIfDue()
 
         #expect(!model.folderMissing)
@@ -697,8 +705,7 @@ struct AccountScheduleTests {
     }
 
     @Test func aFolderThatMovedIsFoundAndItsBookmarkIsRenewedWithItsScope() throws {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let folder = try folder()
         let moved = folder.deletingLastPathComponent().appending(path: "Moved \(UUID().uuidString)")
         defer {
@@ -707,12 +714,12 @@ struct AccountScheduleTests {
         }
         let bookmark = try #require(AccountPaneModel.bookmark(for: folder))
         try FileManager.default.moveItem(at: folder, to: moved)
-        scratch.defaults.set(bookmark, forKey: "settings.account.exportFolder")
+        scratch.set(bookmark, forKey: "settings.account.exportFolder")
 
-        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch.defaults)
+        let model = AccountPaneModel(control: FakeAccount(), instanceID: { "a" }, defaults: scratch)
 
         #expect(model.folder?.standardizedFileURL.path == moved.standardizedFileURL.path)
-        let renewed = try #require(scratch.defaults.data(forKey: "settings.account.exportFolder"))
+        let renewed = try #require(scratch.data(forKey: "settings.account.exportFolder"))
         #expect(renewed != bookmark, "The bookmark of a folder that moved was not renewed.")
         var stale = false
         let resolved = try URL(
@@ -732,9 +739,10 @@ struct AccountScheduleTests {
 
 @MainActor
 struct AccountSignInTests {
-    @Test func signingOutIsTheAppsOwnSignOut() async {
+    @Test func signingOutIsTheAppsOwnSignOut() async throws {
         let fake = FakeAccount()
-        let model = AccountPaneModel(control: fake, instanceID: { "a" }, defaults: ScratchDefaults().defaults)
+        let model = AccountPaneModel(
+            control: fake, instanceID: { "a" }, defaults: try ScratchDefaults.make("AppSettingsTests"))
         await model.signOut()
         #expect(fake.signedOut == 1)
     }
@@ -754,22 +762,4 @@ struct AccountSignInTests {
         #expect(permissions.isShort)
         #expect(permissions.canAllowMore)
     }
-}
-
-/// Waits until `condition` holds, and says whether it did before `timeout`.
-///
-/// The limit counts only the time the wait had its turns on the main actor, so a test that holds the main actor up
-/// does not end the wait with the work it waits for a few turns from done.
-@MainActor
-private func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
-    let poll = Duration.milliseconds(5)
-    var left = timeout
-    while left > .zero {
-        if condition() { return true }
-        await Task.yield()
-        let asleep = ContinuousClock.now
-        try? await Task.sleep(for: poll)
-        left -= min(ContinuousClock.now - asleep, poll * 10)
-    }
-    return condition()
 }

@@ -2,6 +2,7 @@ import AppKit
 import BrowserCore
 import BrowserDesign
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import AppSettings
@@ -23,8 +24,8 @@ struct MenuStyleTests {
     }
 
     /// What the windows' context menus read for the choice: the environment value the appearance sets.
-    private func windowsMenuIcons(for choice: MenuStyleChoice) -> MenuIcons? {
-        let defaults = UserDefaults(suiteName: "menu-style-\(UUID().uuidString)") ?? .standard
+    private func windowsMenuIcons(for choice: MenuStyleChoice) throws -> MenuIcons? {
+        let defaults = try ScratchDefaults.make("menu-style")
         let preferences = AppPreferences(defaults: defaults)
         preferences.menuStyle = choice
         let seen = Seen()
@@ -34,8 +35,10 @@ struct MenuStyleTests {
         return seen.icons
     }
 
-    @Test(arguments: MenuStyleChoice.allCases) func theWindowsMenusReadWhatTheMenuBarIsGiven(choice: MenuStyleChoice) {
-        #expect(windowsMenuIcons(for: choice) == choice.menuIcons)
+    @Test(arguments: MenuStyleChoice.allCases) func theWindowsMenusReadWhatTheMenuBarIsGiven(choice: MenuStyleChoice)
+        throws
+    {
+        #expect(try windowsMenuIcons(for: choice) == choice.menuIcons)
         #expect(choice.menuIcons == (choice == .withIcons ? .shown : .system))
     }
 }

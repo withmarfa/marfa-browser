@@ -1,6 +1,7 @@
 import AppKit
 import BrowserCore
 import Foundation
+import TestSupport
 import Testing
 
 @testable import AppSettings
@@ -24,57 +25,52 @@ final class FakeDock: DockIconSurface {
 
 @MainActor
 struct AppIconTests {
-    @Test func theStandardIconIsTheDefaultAndLeavesTheDockToTheBundle() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func theStandardIconIsTheDefaultAndLeavesTheDockToTheBundle() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         #expect(store.choice == .sky)
         store.applyChoice()
         #expect(dock.shown.count == 1)
         #expect(dock.shown[0] == nil)
     }
 
-    @Test func aChosenIconIsKeptAndShownInTheDock() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func aChosenIconIsKeptAndShownInTheDock() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         store.choice = .marigold
-        #expect(scratch.defaults.string(forKey: AppIconStore.storageKey) == "marigold")
+        #expect(scratch.string(forKey: AppIconStore.storageKey) == "marigold")
         let image = dock.shown.last ?? nil
         #expect(image?.size == NSSize(width: 1024, height: 1024))
     }
 
-    @Test func theChoiceIsAppliedAgainAtTheNextLaunch() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        AppIconStore(defaults: scratch.defaults, surface: FakeDock()).choice = .leaf
+    @Test func theChoiceIsAppliedAgainAtTheNextLaunch() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        AppIconStore(defaults: scratch, surface: FakeDock()).choice = .leaf
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         #expect(store.choice == .leaf)
         #expect(dock.shown.isEmpty)
         store.applyChoice()
         #expect((dock.shown.last ?? nil) != nil)
     }
 
-    @Test func choosingTheStandardIconAgainHandsTheDockBack() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func choosingTheStandardIconAgainHandsTheDockBack() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         store.choice = .cobalt
         store.choice = .sky
         #expect(dock.shown.count == 2)
         #expect(dock.shown[1] == nil)
-        #expect(scratch.defaults.string(forKey: AppIconStore.storageKey) == "sky")
+        #expect(scratch.string(forKey: AppIconStore.storageKey) == "sky")
     }
 
-    @Test func aStoredNameThatIsNoIconFallsBackToTheStandardOne() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        scratch.defaults.set("chartreuse", forKey: AppIconStore.storageKey)
-        #expect(AppIconStore(defaults: scratch.defaults, surface: FakeDock()).choice == .standard)
+    @Test func aStoredNameThatIsNoIconFallsBackToTheStandardOne() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        scratch.set("chartreuse", forKey: AppIconStore.storageKey)
+        #expect(AppIconStore(defaults: scratch, surface: FakeDock()).choice == .standard)
     }
 
     @Test func allSixRealIconsShipWithThePackage() {
@@ -123,11 +119,10 @@ struct AppIconAppearanceTests {
         }
     }
 
-    @Test func aChosenIconIsDrawnAgainWhenTheAppearanceChanges() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func aChosenIconIsDrawnAgainWhenTheAppearanceChanges() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         store.choice = .sea
         let before = dock.shown.count
         dock.change(to: .dark)
@@ -137,11 +132,10 @@ struct AppIconAppearanceTests {
         #expect(dock.shown.count == before + 2)
     }
 
-    @Test func theStandardIconIsNotTouchedWhenTheAppearanceChanges() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func theStandardIconIsNotTouchedWhenTheAppearanceChanges() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         store.applyChoice()
         dock.change(to: .dark)
         dock.change(to: .light)
@@ -149,23 +143,21 @@ struct AppIconAppearanceTests {
         #expect(dock.shown[0] == nil)
     }
 
-    @Test func theAppearanceIsWatchedOnlyOnce() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func theAppearanceIsWatchedOnlyOnce() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         store.applyChoice()
         store.choice = .adobe
         store.choice = .sky
         #expect(dock.observers == 1)
     }
 
-    @Test func goingBackToTheStandardIconClearsAnythingGivenInTheDark() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
+    @Test func goingBackToTheStandardIconClearsAnythingGivenInTheDark() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
         let dock = FakeDock()
         dock.appearance = .dark
-        let store = AppIconStore(defaults: scratch.defaults, surface: dock)
+        let store = AppIconStore(defaults: scratch, surface: dock)
         store.choice = .cobalt
         store.choice = .sky
         #expect(dock.shown.count == 2)
@@ -175,13 +167,12 @@ struct AppIconAppearanceTests {
 
 @MainActor
 struct FileCacheSettingTests {
-    @Test func theLimitThePersonChoosesIsWhatTheNextOpenReadsFromThePreferences() {
-        let scratch = ScratchDefaults()
-        defer { scratch.remove() }
-        let preferences = AppPreferences(defaults: scratch.defaults)
+    @Test func theLimitThePersonChoosesIsWhatTheNextOpenReadsFromThePreferences() throws {
+        let scratch = try ScratchDefaults.make("AppSettingsTests")
+        let preferences = AppPreferences(defaults: scratch)
         for limit in FileCacheLimit.choices {
             preferences.fileCacheLimit = limit
-            #expect(AppPreferences(defaults: scratch.defaults).fileCacheLimit == limit)
+            #expect(AppPreferences(defaults: scratch).fileCacheLimit == limit)
         }
     }
 
