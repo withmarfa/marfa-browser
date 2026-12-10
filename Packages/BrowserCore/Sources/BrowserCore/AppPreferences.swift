@@ -295,7 +295,7 @@ public final class AppPreferences {
 
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
         theme = defaults.string(forKey: Key.theme).flatMap(AppTheme.init(rawValue:)) ?? Self.defaultTheme
         itemOpening =

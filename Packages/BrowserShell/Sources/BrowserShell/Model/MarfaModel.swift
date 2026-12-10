@@ -45,7 +45,7 @@ public final class MarfaModel {
     ///   - services: What the packages share, which the model reads its listings from.
     ///   - backend: The Marfa's catalog, counts, changes and writes.
     ///   - defaults: Where the model keeps its recent items and recent types, and each window its layout.
-    public convenience init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults = .standard) {
+    public convenience init(services: BrowserServices, backend: any ShellBackend, defaults: UserDefaults) {
         self.init(services: services, backend: backend, defaults: defaults, gatherCatalogFor: .milliseconds(250))
     }
 

@@ -54,6 +54,13 @@ if [[ -n "${found}" ]]; then
   report "only Packages/MarfaConnection reaches the server, through marfa-swift; ask it instead of using URLSession:" "${found}"
 fi
 
+# --- One settings store, passed in --------------------------------------------------------------------------------
+
+found="$(search 'UserDefaults\??[[:space:]]*=[[:space:]]*\.standard' "${shipped[@]}")"
+if [[ -n "${found}" ]]; then
+  report "no UserDefaults parameter defaults to .standard: pass the store AppRoot was given, so one list is read from one place:" "${found}"
+fi
+
 # --- Swift's own rules ------------------------------------------------------------------------------------------
 
 found="$(search '#available' App Packages)"

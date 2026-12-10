@@ -16,7 +16,7 @@ public struct RecentItems {
     /// - Parameters:
     ///   - instanceID: The Marfa's instance ID.
     ///   - defaults: Where they are kept.
-    public init(instanceID: String, defaults: UserDefaults = .standard) {
+    public init(instanceID: String, defaults: UserDefaults) {
         self.instanceID = instanceID
         self.defaults = defaults
     }

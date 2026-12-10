@@ -31,7 +31,7 @@ public final class DefaultsDismissals: AttentionDismissals {
     private let key: String
     private let defaults: UserDefaults
 
-    public init(instanceID: String, defaults: UserDefaults = .standard) {
+    public init(instanceID: String, defaults: UserDefaults) {
         key = "dismissedAttention.\(instanceID)"
         self.defaults = defaults
     }

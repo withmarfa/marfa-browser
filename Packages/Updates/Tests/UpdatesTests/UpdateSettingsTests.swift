@@ -27,9 +27,12 @@ struct UpdateSettingsTests {
     }
 
     @MainActor
-    @Test func aBuildWithNoFeedOrKeyHasNoUpdater() {
-        #expect(AppUpdater.standard(info: [:]) == nil)
-        #expect(AppUpdater.standard(info: [UpdateSettings.feedKey: feed]) == nil)
+    @Test func aBuildWithNoFeedOrKeyHasNoUpdater() throws {
+        let name = "updates-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(AppUpdater.standard(info: [:], defaults: defaults) == nil)
+        #expect(AppUpdater.standard(info: [UpdateSettings.feedKey: feed], defaults: defaults) == nil)
     }
 
     @MainActor

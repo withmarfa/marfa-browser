@@ -223,6 +223,26 @@ struct PaletteSearchTests {
         #expect(sections.first?.entries.map(\.id) == ["item:b", "item:a"])
     }
 
+    /// `RecentlyOpenedModel` in Settings clears through `RecentItems` on the store `AppRoot` gives it, which is the store
+    /// `AppRoot` gives the shell, so what Clear forgets there is what the palette lists here.
+    @Test func clearingRecentItemsInTheSharedStoreEmptiesThePalette() throws {
+        let name = "palette-\(UUID().uuidString)"
+        let store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let rig = Rig(world: [.make("a"), .make("b")], defaults: store)
+        rig.model.open("a", as: .fullPane)
+        rig.model.open("b", as: .fullPane)
+        rig.model.openPalette(.items)
+        #expect(rig.model.paletteHost.sections.first?.entries.map(\.id) == ["item:b", "item:a"])
+        rig.model.paletteHost.palette.hide(fading: false)
+
+        RecentItems(instanceID: rig.marfa.instanceID, defaults: store).clear()
+
+        rig.model.openPalette(.items)
+        #expect(rig.model.paletteHost.sections.isEmpty)
+        #expect(rig.marfa.recent.ids.isEmpty)
+    }
+
     @Test func recentlyOpenedItemsStayHiddenWhenThePersonTurnsThemOff() {
         let rig = Rig(world: [.make("a"), .make("b")])
         rig.model.open("a", as: .fullPane)

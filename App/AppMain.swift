@@ -96,7 +96,7 @@ extension AppMain {
 /// draws first, and takes the quit from AppKit.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What the app is made of, made before any scene draws.
-    let root = AppRoot()
+    let root = AppRoot(defaults: .standard)
 
     /// Takes the quit Apple Event from AppKit, which the Dock, a logout, a restart and a script send, and Sparkle's
     /// installer too for Install and Relaunch (`NSRunningApplication.terminate()` from its own process).

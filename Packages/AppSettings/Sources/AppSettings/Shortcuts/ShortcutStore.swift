@@ -54,7 +54,7 @@ public final class ShortcutStore {
     @ObservationIgnored private let defaults: UserDefaults
 
     public init(
-        catalog: CommandCatalog, defaults: UserDefaults = .standard,
+        catalog: CommandCatalog, defaults: UserDefaults,
         registrar: any HotKeyRegistering = CarbonHotKeys()
     ) {
         self.catalog = catalog
