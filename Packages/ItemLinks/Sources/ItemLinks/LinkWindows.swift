@@ -11,14 +11,14 @@ import SwiftUI
 public final class LinkWindows {
     /// The strings SwiftUI compares an incoming URL against: `*` matches every URL.
     public struct Events: Equatable, Sendable {
-        public let preferring: Set<String>
-        public let allowing: Set<String>
+        let preferring: Set<String>
+        let allowing: Set<String>
     }
 
     /// The open browser windows, in the order the person used them.
     public let order = WindowOrder()
 
-    public init() {}
+    init() {}
 
     /// What a browser window tells SwiftUI it handles.
     ///
