@@ -188,7 +188,7 @@ struct ClearedAnswersTests {
         let backend = MarfaShellBackend(
             instanceID: "instance-a", address: try #require(URL(string: "https://marfa.example")),
             data: MarfaData(copy: fake.copy, keeper: driver), server: ScriptedServer(), reads: ScriptedReads())
-        #expect(await backend.apply(.addTag("later"), to: ["b"]).isComplete)
+        #expect(await backend.apply(.addTag("later"), to: ["b"]).failures.isEmpty)
         await driver.sendNow()
         #expect(try await Self.until(fake) { $0.isEmpty })
         #expect(fake.writes.map(\.verdict) == [.accepted])

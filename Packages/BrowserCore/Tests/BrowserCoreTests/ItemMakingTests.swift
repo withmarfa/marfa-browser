@@ -7,12 +7,11 @@ import Testing
 
 struct NewItemDraftTests {
     private let plant = NewItemForm(
-        type: "app.plant",
         fields: [
             NewItemField(name: "species", label: "Species", kind: .text, required: true),
             NewItemField(name: "height", label: "Height", kind: .number(isWhole: false)),
         ])
-    private let note = NewItemForm(type: "core.note", bodyField: "body")
+    private let note = NewItemForm(bodyField: "body")
 
     @Test func aDraftWithEveryRequiredValueHasNoProblem() {
         let draft = NewItemDraft(type: "app.plant", title: "Fern", properties: ["species": .text("Pteridium")])
@@ -37,9 +36,9 @@ struct NewItemDraftTests {
     @Test func aTypeNeedsOnlyATitleWhenItHasATitleFieldAndRequiresNothingElse() {
         #expect(note.needsOnlyTitle)
         #expect(!plant.needsOnlyTitle)
-        #expect(!NewItemForm(type: "app.log", titleField: nil).needsOnlyTitle)
-        #expect(!NewItemForm(type: "app.memo", bodyRequired: true).needsOnlyTitle)
-        #expect(!NewItemForm(type: "app.list", unsettable: ["Rows"]).needsOnlyTitle)
+        #expect(!NewItemForm(titleField: nil).needsOnlyTitle)
+        #expect(!NewItemForm(bodyRequired: true).needsOnlyTitle)
+        #expect(!NewItemForm(unsettable: ["Rows"]).needsOnlyTitle)
         var titled = note
         titled.titleRequired = true
         #expect(titled.needsOnlyTitle)
@@ -57,12 +56,12 @@ struct NewItemDraftTests {
     }
 
     @Test func aRequiredFieldTheAppCannotSetIsAlwaysAProblem() {
-        let form = NewItemForm(type: "app.album", unsettable: ["Tracks"])
+        let form = NewItemForm(unsettable: ["Tracks"])
         #expect(NewItemDraft(type: "app.album", title: "Pink Moon").problems(in: form) == [.cannotSet(label: "Tracks")])
     }
 
     @Test func aTitleForATypeWithNoTitleFieldIsAProblemNotDropped() {
-        let form = NewItemForm(type: "app.reading", titleField: nil)
+        let form = NewItemForm(titleField: nil)
         #expect(NewItemDraft(type: "app.reading", title: "Kept").problems(in: form) == [.noTitleField])
         #expect(NewItemDraft(type: "app.reading").problems(in: form).isEmpty)
     }

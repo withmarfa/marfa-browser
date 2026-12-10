@@ -63,7 +63,7 @@ private struct QuickRig {
     ]
 
     static let noteForm = NewItemForm(
-        type: "core.note", bodyField: "body",
+        bodyField: "body",
         fields: [
             NewItemField(name: "language", label: "Language", kind: .text),
             NewItemField(name: "notes", label: "Notes", kind: .text),
@@ -386,7 +386,7 @@ struct QuickAddAddingTests {
 
     @Test func aRequiredFieldDimsAddWithItsName() async throws {
         let plant = NewItemForm(
-            type: "app.plant", fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
+            fields: [NewItemField(name: "species", label: "Species", kind: .text, required: true)])
         let rig = try await QuickRig(type: "app.plant", forms: ["app.plant": plant])
         rig.type("Fern")
         #expect(rig.model.problem == .needs(label: "Species"))

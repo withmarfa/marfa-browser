@@ -26,7 +26,7 @@ extension RealWindowTests {
                         rows: ItemProperties.rows(
                             of: [
                                 TypeProperty(
-                                    name: "status", label: "Status", change: PropertyField(name: "status", kind: kind))
+                                    name: "status", label: "Status", change: PropertyField(kind: kind))
                             ], lineage: ["core.task"], values: [:]),
                         model: model, reload: {})
                 }
@@ -98,14 +98,14 @@ extension RealWindowTests {
             rig.backend.typeList = NewItemTests.types + [TypeEntry(id: "core.task", label: "Task", plural: "Tasks")]
             rig.backend.forms = [
                 "core.task": NewItemForm(
-                    type: "core.task", bodyField: "body",
+                    bodyField: "body",
                     fields: [
                         NewItemField(
                             name: "status", label: "Status",
                             kind: .choice([PropertyChoice(value: "not_started"), PropertyChoice(value: "in_progress")]))
                     ]),
                 "app.plant": NewItemForm(
-                    type: "app.plant", bodyField: "body",
+                    bodyField: "body",
                     fields: [
                         NewItemField(name: "species", label: "Species", kind: .text, required: true)
                     ]),

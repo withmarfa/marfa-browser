@@ -26,7 +26,7 @@ struct BinnedTextTests {
 
     @Test func theTextIsReadFromTheFieldTheTypeNamesAndKeptByteForByte() async {
         let backend = FakeBackend()
-        backend.forms["core.note"] = NewItemForm(type: "core.note", bodyField: "body")
+        backend.forms["core.note"] = NewItemForm(bodyField: "body")
         backend.details["x"] = ItemDetail(properties: ["body": .string(Self.awkward)])
 
         let state = await read(backend)
@@ -37,7 +37,7 @@ struct BinnedTextTests {
 
     @Test func aTypeWhoseTextHasAnotherNameIsReadFromThat() async {
         let backend = FakeBackend()
-        backend.forms["app.task"] = NewItemForm(type: "app.task", bodyField: "notes")
+        backend.forms["app.task"] = NewItemForm(bodyField: "notes")
         backend.details["x"] = ItemDetail(properties: ["notes": .string("Call Ana"), "body": .string("not this")])
 
         #expect(await read(backend, type: "app.task") == .text("Call Ana"))
@@ -46,8 +46,8 @@ struct BinnedTextTests {
 
     @Test func anItemWithNoTextOrNoTextFieldHasNoText() async {
         let backend = FakeBackend()
-        backend.forms["core.note"] = NewItemForm(type: "core.note", bodyField: "body")
-        backend.forms["app.thing"] = NewItemForm(type: "app.thing", bodyField: nil)
+        backend.forms["core.note"] = NewItemForm(bodyField: "body")
+        backend.forms["app.thing"] = NewItemForm(bodyField: nil)
         backend.details["x"] = ItemDetail(properties: [:])
 
         #expect(await read(backend) == .text(nil))

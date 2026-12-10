@@ -370,7 +370,7 @@ public final class ShellModel {
         } else if closesWindow, let undo = Self.undoStep(for: action, ids: ids) {
             navigation.askToShow(
                 HandedNotice(
-                    text: Words.done(action, count: ids.count), undoTitle: undo.title, undoAction: undo.action,
+                    text: Words.done(action, count: ids.count), undoAction: undo.action,
                     ids: undo.ids))
         } else {
             let step = Self.undoStep(for: action, ids: ids)

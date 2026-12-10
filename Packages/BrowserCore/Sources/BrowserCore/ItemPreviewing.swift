@@ -5,19 +5,16 @@ import Foundation
 /// It changes nothing, and it reads from the copy with no request.
 @MainActor
 public protocol ItemPreviewing: AnyObject, Sendable {
-    /// The bytes of the item's small picture and its media type, read from the copy with no request, or `nil` where the
+    /// The bytes of the item's small picture, read from the copy with no request, or `nil` where the
     /// item has none.
     func thumbnail(of itemID: String) async throws -> ItemThumbnail?
 }
 
 /// An item's small picture as the copy holds it.
 public struct ItemThumbnail: Hashable, Sendable {
-    /// The media type of ``bytes``, such as `image/jpeg`.
-    public var mimeType: String
     public var bytes: Data
 
-    public init(mimeType: String, bytes: Data) {
-        self.mimeType = mimeType
+    public init(bytes: Data) {
         self.bytes = bytes
     }
 }

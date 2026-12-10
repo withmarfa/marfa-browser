@@ -184,8 +184,6 @@ public struct DeletePlan: Hashable, Sendable {
     /// What goes with one named item.
     public struct Entry: Hashable, Sendable {
         public var id: String
-        /// The identifier of the item's type, such as `core.note`.
-        public var type: String
         /// What goes with the item, as far as the server listed it, never the item itself.
         public var takes: [DeletePreview.Taken]
         /// How many items go for this one, the item itself included.
@@ -193,10 +191,8 @@ public struct DeletePlan: Hashable, Sendable {
         /// Whether the server cut ``takes`` short.
         public var isCut: Bool
 
-        public init(id: String, type: String, takes: [DeletePreview.Taken] = [], count: Int? = nil, isCut: Bool = false)
-        {
+        public init(id: String, takes: [DeletePreview.Taken] = [], count: Int? = nil, isCut: Bool = false) {
             self.id = id
-            self.type = type
             self.takes = takes
             self.count = count ?? takes.count + 1
             self.isCut = isCut
@@ -220,7 +216,7 @@ public struct DeletePlan: Hashable, Sendable {
         self.init(
             entries: preview.items.map { entry in
                 Entry(
-                    id: entry.id, type: entry.type, takes: entry.takes.map { .init(id: $0.id, type: $0.type) },
+                    id: entry.id, takes: entry.takes.map { .init(id: $0.id, type: $0.type) },
                     count: Int(clamping: entry.count), isCut: entry.truncated)
             },
             count: Int(clamping: preview.count), preview: preview)
@@ -276,8 +272,6 @@ public struct BatchResult: Hashable, Sendable {
     public init(failures: [Failure] = []) {
         self.failures = failures
     }
-
-    public var isComplete: Bool { failures.isEmpty }
 }
 
 /// What a saved view selects, and whether its order could be applied.

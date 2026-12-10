@@ -12,7 +12,7 @@ struct ThumbnailReadTests {
         let rig = try Rig()
         rig.reads.thumbnails["a"] = Thumbnail(mimeType: "image/jpeg", bytes: Data([1, 2, 3]))
         let found = try #require(await rig.backend.thumbnail(of: "a"))
-        #expect(found == ItemThumbnail(mimeType: "image/jpeg", bytes: Data([1, 2, 3])))
+        #expect(found == ItemThumbnail(bytes: Data([1, 2, 3])))
         #expect(try await rig.backend.thumbnail(of: "b") == nil)
     }
 }

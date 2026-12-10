@@ -349,7 +349,7 @@ struct DeletePreviewSumTests {
     private func taken(_ ids: String...) -> [DeletePreview.Taken] { ids.map { .init(id: $0, type: "core.note") } }
 
     private func plan(_ named: [String], takes: [DeletePreview.Taken], count: Int, cut: Bool = false) -> DeletePlan {
-        var entries = named.map { DeletePlan.Entry(id: $0, type: "core.note") }
+        var entries = named.map { DeletePlan.Entry(id: $0) }
         entries[0].takes = takes
         entries[0].isCut = cut
         return DeletePlan(entries: entries, count: count)

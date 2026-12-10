@@ -46,7 +46,7 @@ struct CardPicturesTests {
     }
 
     private func notAPicture() -> ItemThumbnail {
-        ItemThumbnail(mimeType: "image/png", bytes: Data("not a picture".utf8))
+        ItemThumbnail(bytes: Data("not a picture".utf8))
     }
 
     private func aPicture() throws -> ItemThumbnail {
@@ -57,7 +57,7 @@ struct CardPicturesTests {
         }
         let tiff = try #require(image.tiffRepresentation)
         let png = try #require(NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]))
-        return ItemThumbnail(mimeType: "image/png", bytes: png)
+        return ItemThumbnail(bytes: png)
     }
 
     @Test func aCardThatLeavesBeforeItSettlesReadsNothing() async {

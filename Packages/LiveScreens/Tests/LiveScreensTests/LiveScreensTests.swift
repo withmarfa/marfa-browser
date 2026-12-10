@@ -113,7 +113,7 @@ struct World {
         let unsaved = UnsavedText()
         let navigation = NavigationHub(place: place)
         let services = BrowserServices(
-            listings: source ?? data, documents: documents, unsavedText: unsaved,
+            listings: source ?? data, unsavedText: unsaved,
             navigation: navigation, preferences: preferences,
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands),
             panes: PaneProviders(editor: {

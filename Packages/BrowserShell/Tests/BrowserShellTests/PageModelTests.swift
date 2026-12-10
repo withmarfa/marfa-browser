@@ -20,7 +20,7 @@ struct PageModelTests {
         hub = NavigationHub(place: place)
         let backend = FakeBackend()
         let services = BrowserServices(
-            listings: source, documents: NoDocuments(), unsavedText: UnsavedText(), navigation: hub,
+            listings: source, unsavedText: UnsavedText(), navigation: hub,
             preferences: AppPreferences(defaults: defaults),
             commands: CommandCatalog(BrowserCommand.foundation, BrowserShell.commands), panes: PaneProviders(),
             shortcut: { $0.defaultShortcut })

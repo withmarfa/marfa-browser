@@ -16,7 +16,7 @@ struct SetAsideTests {
             editing: rig.backend, unsaved: rig.model.services.unsavedText, setAside: rig.marfa.setAside)
         await window.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
-            field: PropertyField(name: "place", kind: .text), value: .string("Lisbon"), version: 3,
+            field: PropertyField(kind: .text), value: .string("Lisbon"), version: 3,
             words: { $0?.string }, saved: {})
         window.set(.text("Porto"))
         await window.leave()
@@ -82,7 +82,7 @@ struct SetAsideTests {
         rig.backend.propertyAnswer = .refused(reason: "No.")
         await rig.model.propertyEdits.begin(
             itemID: "a", itemType: "core.note", itemName: "Trip", name: "place", label: "Place",
-            field: PropertyField(name: "place", kind: .text), value: .string("Lisbon"), version: 3,
+            field: PropertyField(kind: .text), value: .string("Lisbon"), version: 3,
             words: { $0?.string }, saved: {})
         rig.model.propertyEdits.set(.text("Porto"))
         await rig.model.propertyEdits.leave()
