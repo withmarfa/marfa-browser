@@ -24,6 +24,11 @@ def in_tests(finding):
     return "/Tests/" in finding["location"]
 
 
+def serves_tests(finding):
+    """`TestSupport` is `public` for the test targets, which the production run leaves out."""
+    return owner(finding["location"]) == "TestSupport"
+
+
 def describe(finding, reason):
     path, line, _ = finding["location"].rsplit(":", 2)
     path = os.path.relpath(path)
@@ -47,7 +52,7 @@ def main(clean_arg, used_file, production_file):
         for finding in json.load(handle):
             hint = finding["hints"][0]
             public = finding["accessibility"] in ("public", "open")
-            if in_tests(finding):
+            if in_tests(finding) or serves_tests(finding):
                 continue
             if hint == "redundantPublicAccessibility" or (hint == "unused" and public):
                 found.setdefault(
