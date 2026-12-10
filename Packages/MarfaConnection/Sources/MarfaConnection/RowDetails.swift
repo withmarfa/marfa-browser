@@ -63,6 +63,7 @@ public final class SourceNames {
 @Observable
 final class RowDetails {
     /// What decides whether an item has changed since its details were read.
+    // periphery:ignore - Hashable compares each field, which tells a changed item from the one read.
     struct Stamp: Hashable {
         var version: Int64
         var updatedAt: String

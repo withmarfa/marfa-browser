@@ -33,7 +33,6 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
 
     public let id: String
     public let itemID: String?
-    public let kind: WriteKind
     public let standing: Standing
     /// Where the write stands by its own answer alone, whatever it waits on.
     public let own: Standing
@@ -42,12 +41,10 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
 
     /// - Parameter own: Where the write stands by its own answer alone; `nil` takes `standing`.
     public init(
-        id: String, itemID: String?, kind: WriteKind, standing: Standing, own: Standing? = nil,
-        dependsOn: [String] = []
+        id: String, itemID: String?, standing: Standing, own: Standing? = nil, dependsOn: [String] = []
     ) {
         self.id = id
         self.itemID = itemID
-        self.kind = kind
         self.standing = standing
         self.own = own ?? standing
         self.dependsOn = dependsOn
@@ -79,7 +76,7 @@ public struct HeldWrite: Sendable, Hashable, Identifiable {
 
         return unsent.map { write in
             HeldWrite(
-                id: write.id, itemID: write.itemId, kind: write.kind,
+                id: write.id, itemID: write.itemId,
                 standing: resolved(write.id, []) ?? standing(of: write), own: standing(of: write),
                 dependsOn: write.dependsOn)
         }
@@ -171,7 +168,7 @@ public struct SignOutQuestion: Sendable, Hashable {
     public var willSend: [HeldWrite] { writes.filter(\.standing.willSend) }
 
     /// The writes that will not be sent as they are.
-    public var neverSends: [HeldWrite] { writes.filter { !$0.standing.willSend } }
+    var neverSends: [HeldWrite] { writes.filter { !$0.standing.willSend } }
 
     /// The writes Discard Changes takes out, counted by what the copy does when asked.
     ///
@@ -357,12 +354,10 @@ public enum SignOutResult: Sendable, Hashable {
 /// An item made on this Mac whose create the person chose to discard, though it had already reached the Marfa, so it
 /// is still there.
 public struct ReachedItem: Sendable, Hashable {
-    public let id: String
     /// The item's title, empty when it has none.
     public let title: String
 
-    public init(id: String, title: String) {
-        self.id = id
+    public init(title: String) {
         self.title = title
     }
 }

@@ -10,28 +10,22 @@ public struct OwnerPermissions: Sendable, Hashable {
     public let held: Set<InstancePermission>?
     /// The scopes the sign-in holds, or `nil` when it does not say.
     public let scopes: Set<String>?
-    /// What the app asked for at sign-in and the owner left out, as the sign-in reported it.
-    ///
-    /// Empty for a sign-in that was kept earlier.
-    public let scopesLeftOut: [String]
 
     /// What a key gives: nothing is known.
-    public static let unknown = OwnerPermissions(held: nil, scopes: nil, scopesLeftOut: [])
+    public static let unknown = OwnerPermissions(held: nil, scopes: nil)
 
-    public init(held: Set<InstancePermission>?, scopes: Set<String>?, scopesLeftOut: [String]) {
+    public init(held: Set<InstancePermission>?, scopes: Set<String>?) {
         self.held = held
         self.scopes = scopes
-        self.scopesLeftOut = scopesLeftOut
     }
 
     public init(credential: Credential) {
         self.init(
-            held: Set(OwnerAccess.permissions.filter(credential.grants)), scopes: Set(credential.scopes),
-            scopesLeftOut: credential.scopesLeftOut)
+            held: Set(OwnerAccess.permissions.filter(credential.grants)), scopes: Set(credential.scopes))
     }
 
     /// Whether the sign-in holds `permission`, or `nil` when that is not known.
-    public func grants(_ permission: InstancePermission) -> Bool? {
+    func grants(_ permission: InstancePermission) -> Bool? {
         held.map { $0.contains(permission) }
     }
 
@@ -52,7 +46,7 @@ public struct OwnerPermissions: Sendable, Hashable {
     }
 
     /// Whether the sign-in is known to lack something the app asks for.
-    public var isShort: Bool { !missing.isEmpty || !missingScopes.isEmpty }
+    var isShort: Bool { !missing.isEmpty || !missingScopes.isEmpty }
 
     /// The permission as a person reads it.
     public static func name(of permission: InstancePermission) -> String {

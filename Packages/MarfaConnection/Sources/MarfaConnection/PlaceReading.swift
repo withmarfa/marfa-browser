@@ -3,7 +3,7 @@ import Foundation
 import Marfa
 
 /// Why the data layer cannot show something yet, in words to show the person.
-public enum DataError: Error, Hashable, Sendable, LocalizedError {
+enum DataError: Error, Hashable, Sendable, LocalizedError {
     /// The item, or the list, is not on this Mac yet: the copy is still being filled.
     case notHereYet
     /// The bin is kept on the Marfa and cannot be read without it.
@@ -11,7 +11,7 @@ public enum DataError: Error, Hashable, Sendable, LocalizedError {
     /// A filter could not be made, with the reason.
     case filter(String)
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .notHereYet: Words.dataNotHereYet.string
         case .binNeedsMarfa: Words.dataBinNeedsMarfa.string

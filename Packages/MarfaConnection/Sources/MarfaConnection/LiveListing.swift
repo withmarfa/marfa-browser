@@ -13,21 +13,14 @@ import Observation
 /// decide what the copy lists.
 @MainActor
 @Observable
-public final class LiveListing: ItemListing {
-    public private(set) var query: ItemQuery
-    public let place: Place
+final class LiveListing: ItemListing {
+    private(set) var query: ItemQuery
+    let place: Place
 
     private var list: LiveList?
     private var failure: DataError?
     private let copy: WorkingCopy
     private let details: RowDetails
-
-    /// A listing of every item the query selects.
-    public convenience init(copy: WorkingCopy, query: ItemQuery) {
-        self.init(
-            copy: copy, place: .allItems, query: query,
-            details: RowDetails(copy: copy, sources: SourceNames(load: nil)))
-    }
 
     init(copy: WorkingCopy, place: Place, query: ItemQuery, details: RowDetails) {
         self.copy = copy
@@ -37,38 +30,38 @@ public final class LiveListing: ItemListing {
         configure()
     }
 
-    public var count: Int { list?.count ?? 0 }
-    public var completeness: Completeness { list?.completeness ?? .partial }
-    public var isLoading: Bool { list?.isLoading ?? false }
-    public var error: (any Error)? { failure ?? list?.error.map(DataError.shown) }
-    public var connection: CopyConnection { list?.connection ?? .connecting }
+    var count: Int { list?.count ?? 0 }
+    var completeness: Completeness { list?.completeness ?? .partial }
+    var isLoading: Bool { list?.isLoading ?? false }
+    var error: (any Error)? { failure ?? list?.error.map(DataError.shown) }
+    var connection: CopyConnection { list?.connection ?? .connecting }
 
-    public func id(at index: Int) -> String? {
+    func id(at index: Int) -> String? {
         list?.id(at: index)
     }
 
-    public func row(at index: Int) -> ItemRow? {
+    func row(at index: Int) -> ItemRow? {
         list?.item(at: index).map(details.row(for:))
     }
 
     /// Every ID is known, so nothing is left to read.
-    public var hasMore: Bool { false }
+    var hasMore: Bool { false }
 
-    public func version(at index: Int) -> Int64? {
+    func version(at index: Int) -> Int64? {
         list?.item(at: index)?.version
     }
 
-    public func prefetch(_ visible: Range<Int>) {
+    func prefetch(_ visible: Range<Int>) {
         list?.prefetch(visible)
     }
 
-    public func change(to query: ItemQuery) {
+    func change(to query: ItemQuery) {
         guard query != self.query else { return }
         self.query = query
         configure()
     }
 
-    public func refresh() async {
+    func refresh() async {
         await list?.refresh()
     }
 

@@ -367,7 +367,6 @@ public final class MarfaShellBackend: ShellBackend {
 
     /// What a delete has done so far.
     struct DeleteRun {
-        let shown: DeletePreview
         /// Every item the person was shown going, or `nil` where the server cut the list short and they were shown a
         /// count.
         let shownIDs: Set<String>?
@@ -376,7 +375,6 @@ public final class MarfaShellBackend: ShellBackend {
         var failures: [BatchResult.Failure] = []
 
         init(shown: DeletePreview) {
-            self.shown = shown
             shownIDs = shown.takenIsWhole ? shown.shownIDs : nil
         }
 
