@@ -62,6 +62,7 @@ struct UndoRouting {
     private static var plainRedo: String { Words.redo }
 
     /// What the two items show, to tell when the menu must be drawn again.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     struct Snapshot: Equatable {
         var undoTitle: String
         var redoTitle: String

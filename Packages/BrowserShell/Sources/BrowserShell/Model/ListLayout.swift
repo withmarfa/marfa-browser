@@ -2,7 +2,7 @@ import BrowserCore
 import Foundation
 
 /// A column a list can show after the name.
-public enum ListColumn: String, Hashable, Sendable, Codable, CaseIterable {
+enum ListColumn: String, Hashable, Sendable, Codable, CaseIterable {
     case type
     case source
     case tier

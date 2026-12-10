@@ -85,7 +85,7 @@ public struct ListNarrowing: Hashable, Sendable, Codable {
     ///
     /// - Returns: `false` when the type was not added because Marfa takes no more than ``mostTypes``.
     @discardableResult
-    public mutating func toggle(type: String) -> Bool {
+    mutating func toggle(type: String) -> Bool {
         if let index = types.firstIndex(of: type) {
             types.remove(at: index)
             return true
@@ -126,13 +126,13 @@ public enum TierChoice: String, Hashable, Sendable, Codable, CaseIterable {
 }
 
 /// Makes the query a place lists.
-public enum PlaceQuery {
+enum PlaceQuery {
     /// The query a place lists, or `nil` for a place that is not a plain list (Home, Your Marfa).
     ///
     /// - Parameters:
     ///   - narrowing: What the person chose to narrow and order the list by.
     ///   - view: The query a saved view selects, for ``Place/view(_:)``.
-    public static func query(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> ItemQuery? {
+    static func query(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> ItemQuery? {
         switch place {
         case .home, .views, .yourMarfa:
             return nil
@@ -191,7 +191,7 @@ public enum PlaceQuery {
     /// - Parameters:
     ///   - narrowing: What the person chose to narrow and order the list by.
     ///   - view: The query a saved view selects, for ``Place/view(_:)``.
-    public static func order(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> SortChoice? {
+    static func order(for place: Place, narrowing: ListNarrowing, view: ItemQuery? = nil) -> SortChoice? {
         if let chosen = narrowing.sort { return chosen }
         // A view that names no order lists newest made first, as every other list does.
         if case .view = place, let field = view?.sort?.field { return SortChoice(field) }
@@ -199,14 +199,14 @@ public enum PlaceQuery {
     }
 
     /// The query that selects one item only when it carries `tag`, in any state, or `nil` where the ID cannot be named.
-    public static func favourite(id: String, tag: String) -> ItemQuery? {
+    static func favourite(id: String, tag: String) -> ItemQuery? {
         guard var query = item(withID: id) else { return nil }
         query.filters.tags = [tag]
         return query
     }
 
     /// The query that selects one item in any state, or `nil` where the ID cannot be named.
-    public static func item(withID id: String) -> ItemQuery? {
+    static func item(withID id: String) -> ItemQuery? {
         guard let condition = FilterText.condition("id", "eq", id) else { return nil }
         var filters = ListFilters(allStates: true)
         filters.filter = condition

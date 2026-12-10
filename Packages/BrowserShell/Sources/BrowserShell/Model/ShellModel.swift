@@ -1,5 +1,4 @@
 import BrowserCore
-import BrowserDesign
 import Foundation
 import Marfa
 import Observation
@@ -27,7 +26,7 @@ public struct ItemWindowValue: Hashable, Codable, Sendable {
 /// from the listing as they appear.
 @MainActor
 @Observable
-public final class ShellModel {
+final class ShellModel {
     /// What the Marfa's windows share.
     let marfa: MarfaModel
     let services: BrowserServices
@@ -82,7 +81,7 @@ public final class ShellModel {
 
     /// - Parameter marfa: What the Marfa's windows share, which this window reads its catalog, counts, favourites and
     ///   recent items from.
-    public convenience init(marfa: MarfaModel) {
+    convenience init(marfa: MarfaModel) {
         self.init(marfa: marfa, rowPatience: .seconds(1))
     }
 

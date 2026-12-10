@@ -4,12 +4,10 @@ import SwiftUI
 
 /// The tag picker for one item, shown in a popover from the panel's Tags.
 struct TagPickerHost: View {
-    let itemID: String
     let editing: PanelEditing
     @State private var model: TagPickerModel
 
     init(itemID: String, editing: PanelEditing, have: [String]) {
-        self.itemID = itemID
         self.editing = editing
         _model = State(
             initialValue: TagPickerModel(

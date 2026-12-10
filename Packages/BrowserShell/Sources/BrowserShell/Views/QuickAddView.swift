@@ -7,16 +7,17 @@ import enum Marfa.Tier
 /// Quick Add, drawn from its model: the part ``QuickAdd`` with Quick Add's words and keys.
 ///
 /// It needs no browser window, so a panel of its own can hold it.
-public struct QuickAddView: View {
+struct QuickAddView: View {
     @Bindable private var model: QuickAddModel
+    // periphery:ignore - Used only through its binding, which Periphery does not follow.
     @State private var selection: TextSelection?
     @FocusState private var focus: QuickAddFocus?
 
-    public init(model: QuickAddModel) {
+    init(model: QuickAddModel) {
         self.model = model
     }
 
-    public var body: some View {
+    var body: some View {
         QuickAdd(
             typeIcon: model.icon(of: model.type), typeLabel: Text(verbatim: model.label(of: model.type)),
             typeMenu: { typeMenu }, tierMenu: { tierMenu }, words: words, title: $model.title,

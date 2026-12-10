@@ -13,6 +13,7 @@ final class ItemDetailModel {
     @ObservationIgnored private var loadedBasis: Basis?
 
     /// What a read of the detail follows at once: a change to any of these reads again without waiting.
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     struct Basis: Hashable {
         var itemID: String
         var type: String?

@@ -382,6 +382,7 @@ private struct TypeRow: View {
             }
     }
 
+    // periphery:ignore - Equality compares each field, which tells SwiftUI when to run again.
     private struct CountKey: Equatable {
         let query: ItemQuery?
         let items: Int
@@ -455,6 +456,7 @@ private struct ViewRow: View {
 /// The list's filters as tokens, with + to open the filter editor.
 private struct ListFilterRow: View {
     let model: ShellModel
+    // periphery:ignore - Used only through its binding, which Periphery does not follow.
     @State private var isEditing = false
 
     private var saveAsView: @MainActor () -> Void { { model.perform(.saveAsView) } }
