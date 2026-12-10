@@ -111,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Quits as the Quit command does, and answers the event once it is known whether the app quits: Don't Quit, or a
     /// quit something stopped, answers that the person cancelled, which also stops a logout.
-    @objc private func quitEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+    @objc private func quitEvent(_: NSAppleEventDescriptor, withReplyEvent _: NSAppleEventDescriptor) {
         let events = NSAppleEventManager.shared()
         guard let suspension = events.suspendCurrentAppleEvent() else {
             root.quit()
