@@ -54,6 +54,12 @@ private final class Sleeper: Sendable {
     var starts: Int { started.withLock { $0 } }
     var cancellations: Int { cancelled.withLock { $0 } }
     func ring() { waking.finish() }
+
+    /// Waits up to five seconds for a sleep to be cancelled, so a timer left running fails a test, not hangs it.
+    func waitForCancellation() async {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while cancellations == 0, ContinuousClock.now < deadline { await Task.yield() }
+    }
     func hasStarted() async { for await _ in begun { return } }
 }
 
@@ -110,7 +116,7 @@ struct TaskWaitTests {
         gate.release()
         #expect(await waiting.value == 7)
         // The timer ends with the cancellation; a sleep left running would never ring.
-        while sleeper.cancellations == 0 { await Task.yield() }
+        await sleeper.waitForCancellation()
         #expect(sleeper.cancellations == 1)
     }
 
@@ -156,7 +162,7 @@ struct TaskWaitTests {
         await sleeper.hasStarted()
         gate.release()
         #expect(await waiting.value == 7)
-        while sleeper.cancellations == 0 { await Task.yield() }
+        await sleeper.waitForCancellation()
         #expect(sleeper.cancellations == 1)
     }
 }
