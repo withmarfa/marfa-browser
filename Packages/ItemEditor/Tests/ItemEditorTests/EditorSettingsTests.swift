@@ -288,28 +288,19 @@ struct EditorSettingsTests {
                     isARepeat: false, keyCode: 0))
             web.keyDown(with: event)
             // Each key waits for the page to take the one before, so a busy machine cannot drop or reorder them.
-            let clock = ContinuousClock()
-            let deadline = clock.now + .seconds(30)
-            while clock.now < deadline {
+            _ = await eventuallyAsking(timeout: .seconds(30)) {
                 let taken =
-                    try await web.callAsyncJavaScript(
-                        "return window.typedInputs", arguments: [:], in: nil, contentWorld: .page) as? Int ?? 0
-                if taken > count { break }
-                try await Task.sleep(for: .milliseconds(10))
+                    try? await web.callAsyncJavaScript(
+                        "return window.typedInputs", arguments: [:], in: nil, contentWorld: .page) as? Int
+                return (taken ?? 0) > count
             }
         }
     }
 
     /// Whether the editor's root comes to hold `value` for the token `name`.
     private func page(_ model: EditorModel, has name: String, _ value: String) async -> Bool {
-        let clock = ContinuousClock()
         // The first answer waits for the page to load, which a busy CI runner can take well over ten seconds to do.
-        let deadline = clock.now + .seconds(60)
-        while clock.now < deadline {
-            if await style(model, name) == value { return true }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return false
+        await eventuallyAsking(timeout: .seconds(60)) { await style(model, name) == value }
     }
 
     private func style(_ model: EditorModel, _ name: String) async -> String? {
@@ -320,13 +311,7 @@ struct EditorSettingsTests {
 
     /// The colour the page draws its first highlight's background in, once it is `expected`, or what it is after a wait.
     private func markBackground(_ model: EditorModel, becomes expected: String? = nil) async -> Bool {
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(10)
-        while clock.now < deadline {
-            if await markBackground(model) == expected { return true }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return false
+        await eventuallyAsking(timeout: .seconds(60)) { await markBackground(model) == expected }
     }
 
     private func markBackground(_ model: EditorModel) async -> String? {

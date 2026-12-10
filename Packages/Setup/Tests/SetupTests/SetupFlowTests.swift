@@ -338,7 +338,6 @@ import Testing
         await first.value
         await second.value
         try await reach { browser.requests.count >= 2 }
-        for _ in 0..<20 { await Task.yield() }
 
         #expect(browser.requests.count == 2)
         #expect(browser.waitingCount == 1)
@@ -372,7 +371,7 @@ import Testing
 
         flow.windowClosed()
         try await reach { !browser.isWaiting }
-        for _ in 0..<20 { await Task.yield() }
+        await afterPendingTasks()
         #expect(flow.returnsFromBrowser == before)
 
         flow.start()
@@ -381,7 +380,7 @@ import Testing
         try await reach { browser.isWaiting }
         flow.cancelVisit()
         try await reach { !browser.isWaiting }
-        for _ in 0..<20 { await Task.yield() }
+        await afterPendingTasks()
         #expect(flow.returnsFromBrowser == before)
 
         await flow.continueWithAddress(using: browser.open)
@@ -754,7 +753,6 @@ import Testing
         await first.value
         await second.value
         try await reach { browser.requests.count >= 2 }
-        for _ in 0..<20 { await Task.yield() }
 
         #expect(installer.linkCount == 1)
         #expect(browser.requests.count == 2)

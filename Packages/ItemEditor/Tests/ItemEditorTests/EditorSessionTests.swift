@@ -208,7 +208,7 @@ struct EditorSessionTests {
         #expect(await eventually { page.offered == ["Renamed elsewhere"] && saving != nil })
         await saving?.value
         #expect(document.saves.count == 1)
-        try await Task.sleep(for: .milliseconds(100))
+        try await reach { document.handledUpdates >= 1 }
         #expect(editor.body == "Mine", "Nothing is replaced while a save of this editor waits in the queue.")
     }
 
@@ -499,7 +499,7 @@ struct EditorSessionTests {
         document.answer = .server
         document.change(body: "Second", tell: false)
         document.change(body: "Second", tell: false)
-        try await Task.sleep(for: .milliseconds(100))
+        try await reach { document.handledSettlements >= 2 }
         editor.bodyEdited("Third")
         await editor.save()
         #expect(document.saves.last == .init(edit: DocumentEdit(body: "Third"), readAt: 3))
@@ -536,7 +536,7 @@ struct EditorSessionTests {
         editor.bodyEdited("Mine")
 
         await editor.save()
-        try await Task.sleep(for: .milliseconds(100))
+        try await reach { document.handledUpdates >= 1 }
 
         #expect(editor.body == "Mine")
         #expect(editor.notices.isEmpty)

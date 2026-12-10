@@ -109,7 +109,9 @@ struct TaskWaitTests {
         #expect(!gate.task.isCancelled)
     }
 
-    @Test("A caller that asks to end when cancelled gets no value at once, and the task goes on")
+    @Test(
+        "A caller that asks to end when cancelled gets no value at once, and the task goes on",
+        .timeLimit(.minutes(1)))
     func callerCancelledEndsTheWait() async {
         let sleeper = Sleeper()
         let gate = Gated()
@@ -119,13 +121,7 @@ struct TaskWaitTests {
         }
         await sleeper.hasStarted()
         waiting.cancel()
-        // A wait that ignored the cancellation would answer with the task's value once this opens, not hang the run.
-        let watchdog = Task {
-            try? await Task.sleep(for: .seconds(5))
-            gate.release()
-        }
         #expect(await waiting.value == nil)
-        watchdog.cancel()
         await sleeper.waitForCancellation()
         #expect(sleeper.cancellations == 1)
         #expect(!gate.task.isCancelled)
@@ -164,11 +160,9 @@ struct TaskWaitTests {
         let waiting = Task {
             await TaskWait.value(of: gate.task, limitOnceCancelled: .seconds(3600), sleeping: sleeper.sleep)
         }
-        for _ in 0..<50 { await Task.yield() }
-        #expect(sleeper.starts == 0)
         gate.release()
         #expect(await waiting.value == 7)
-        #expect(sleeper.starts == 0)
+        #expect(sleeper.starts == 0, "No timer was started for a caller that was never cancelled.")
     }
 
     @Test("With the limit on cancellation, a cancelled caller gives up once the limit passes")
@@ -178,7 +172,6 @@ struct TaskWaitTests {
         let waiting = Task {
             await TaskWait.value(of: gate.task, limitOnceCancelled: .seconds(3600), sleeping: sleeper.sleep)
         }
-        for _ in 0..<50 { await Task.yield() }
         waiting.cancel()
         await sleeper.hasStarted()
         sleeper.ring()
@@ -194,7 +187,6 @@ struct TaskWaitTests {
         let waiting = Task {
             await TaskWait.value(of: gate.task, limitOnceCancelled: .seconds(3600), sleeping: sleeper.sleep)
         }
-        for _ in 0..<50 { await Task.yield() }
         waiting.cancel()
         await sleeper.hasStarted()
         gate.release()

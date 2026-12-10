@@ -66,7 +66,7 @@ private func failInstallUnread(_ host: FakeHost) {
         let page = Task { await programs.installHost(on: control, named: "Mira’s Mac") }
         try await reach { gate.arrivals == 1 }
         page.cancel()
-        await Task.yield()
+        await afterPendingTasks()
         #expect(programs.connectorHost == .installing)
         #expect(programs.isWorkingOnHost)
         gate.open()

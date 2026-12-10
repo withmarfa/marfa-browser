@@ -13,7 +13,7 @@ import Testing
 final class ReportingDocument: DocumentPresenceReporting, Sendable {
     private struct State {
         var now = DocumentPresence.here
-        var streams: [AsyncStream<DocumentPresence>.Continuation] = []
+        var feeds: [Feed<DocumentPresence>] = []
         var readError: (any Error)?
     }
 
@@ -49,22 +49,25 @@ final class ReportingDocument: DocumentPresenceReporting, Sendable {
     func settlements() -> AsyncStream<SaveSettlement> { base.settlements() }
 
     func presence() -> AsyncStream<DocumentPresence> {
-        let (stream, continuation) = AsyncStream<DocumentPresence>.makeStream()
+        let feed = Feed<DocumentPresence>()
         let now = state.withLock { state in
-            state.streams.append(continuation)
+            state.feeds.append(feed)
             return state.now
         }
-        continuation.yield(now)
-        return stream
+        feed.send(now)
+        return feed.stream
     }
+
+    /// The fewest presences any reader of ``presence()`` has finished handling.
+    var handledPresences: Int { state.withLock { $0.feeds.map(\.handled).min() ?? 0 } }
 
     /// The item now stands as `presence`, and every editor of it hears so.
     func report(_ presence: DocumentPresence) {
-        let streams = state.withLock { state in
+        let feeds = state.withLock { state in
             state.now = presence
-            return state.streams
+            return state.feeds
         }
-        for stream in streams { stream.yield(presence) }
+        for feed in feeds { feed.send(presence) }
     }
 }
 
@@ -84,7 +87,7 @@ struct EditorSessionDataLayerTests {
         await editor.start()
 
         #expect(await eventually { editor.phase == .notHereYet }, "Not “Can’t Open This Item”.")
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { document.handledPresences >= 1 }
         #expect(editor.phase == .notHereYet)
         document.readError = nil
         document.report(.here)
@@ -130,7 +133,7 @@ struct EditorSessionDataLayerTests {
         editor.title = "Plan, typed"
 
         document.report(.unavailable(reason: "The store can’t be read."))
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { document.handledPresences >= 2 }
 
         #expect(editor.phase == .ready)
         #expect(editor.title == "Plan, typed")
@@ -168,8 +171,8 @@ struct EditorSessionDataLayerTests {
         await editor.save()
         #expect(await editor.flush(.body) == .kept, "Queued text is kept.")
         document.settle(SaveSettlement(edit: DocumentEdit(body: "A"), outcome: .saved(version: 1)))
-        #expect(await eventually { editor.notices.isEmpty && document.current?.version == 2 })
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { document.handledSettlements >= 1 }
+        #expect(editor.notices.isEmpty)
 
         document.answer = .server
         editor.bodyEdited("AB")

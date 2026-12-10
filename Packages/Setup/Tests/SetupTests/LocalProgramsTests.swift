@@ -36,7 +36,7 @@ import Testing
         installer.send(.progress(.installing(release: nil)))
         installer.send(.finish(try report()))
         _ = await run.value
-        await Task.yield()
+        await afterPendingTasks()
 
         #expect(programs.marfa == .installed(try report()))
     }

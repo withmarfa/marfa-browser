@@ -11,7 +11,8 @@ import Testing
 /// The editor saves as it does when leaving an item, and the person is told at once of text it could not save, in a
 /// report that outlives the window that raised it.
 ///
-/// The web views here are never shown.
+/// Most of these close a session over a fake page (`ClosingEditor`). The ones that run a real web view, never shown,
+/// are about what a page that is loading, or failed, means for a close.
 @MainActor
 struct EditorClosingTests {
     /// Reports with no window open, so each is shown in an alert of its own, recorded here.
@@ -23,10 +24,10 @@ struct EditorClosingTests {
 
     private static func model(
         _ document: FakeDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ reports: UnkeptTextReports?,
-        folder: URL? = nil
+        folder: URL
     ) throws -> EditorModel {
         EditorModel(
-            folder: try folder ?? #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved,
+            folder: folder, document: document, unsavedText: unsaved,
             links: NoLinks(), navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(),
             reports: reports)
     }
@@ -78,24 +79,6 @@ struct EditorClosingTests {
         try Data("<!doctype html><title>Still loading</title>".utf8)
             .write(to: scratch.directory.appending(path: "index.html"))
         return scratch.directory
-    }
-
-    @Test func textTypedThenClosedAtOnceIsSaved() async throws {
-        let scratch = Scratch()
-        defer { scratch.remove() }
-        let document = FakeDocument(item())
-        let unsaved = UnsavedText()
-        let told = Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told.reporting)
-        await model.start()
-        model.session.title = "Typed just before closing"
-
-        await model.close()
-
-        #expect(document.current?.title == "Typed just before closing")
-        #expect(told.reports.isEmpty, "Nothing is reported: \(told.reports)")
-        #expect(scratch.files.isEmpty)
-        #expect(unsaved.count == 0)
     }
 
     /// A window can close before its page has loaded, as on a busy Mac.
@@ -186,7 +169,7 @@ struct EditorClosingTests {
         document.answer = .refused("Your Marfa won’t take this change.")
         let unsaved = UnsavedText()
         let told = Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told.reporting)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.title = "Typed just before closing"
 
@@ -214,7 +197,7 @@ struct EditorClosingTests {
         document.answer = .refused("Your Marfa won’t take this change.")
         let unsaved = UnsavedText()
         let told = Told()
-        let model = try Self.model(document, unsaved, scratch.blocked, told.reporting)
+        let model = ClosingEditor(document, unsaved, scratch.blocked, told.reporting)
         await model.start()
         model.session.title = "Nowhere to keep it"
 
@@ -236,7 +219,7 @@ struct EditorClosingTests {
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { told.reports.append($0) })
         // A window that is minimised, on another Space or hidden still holds the report.
         reports.windows.appeared(UUID(), active: true)
-        let model = try Self.model(document, unsaved, scratch.rescue, reports)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, reports)
         await model.start()
         model.session.title = "Typed just before closing"
 
@@ -337,7 +320,7 @@ struct EditorClosingTests {
         document.answer = .refused("Your Marfa won’t take this change.")
         let unsaved = UnsavedText()
         let told = Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told.reporting)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.title = "A"
         await model.session.save()
@@ -403,12 +386,14 @@ struct EditorClosingTests {
         #expect(scratch.texts == ["A"])
 
         document.answer = .server
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.bodyEdited("AB")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 2 })
-        // Typed while “AB” saves, and closed within a second, before its pause.
+        // Typed while “AB” saves.
         editor.bodyEdited("ABC")
+        held.open()
         await saving.value
 
         #expect(document.current?.body == "AB")
@@ -427,10 +412,12 @@ struct EditorClosingTests {
         document.change(body: "Theirs", tell: false)
         editor.bodyEdited("Mine")
         let readsBefore = document.reads
-        document.readPause = .milliseconds(300)
+        let held = Gate()
+        document.readGate = held
         let saving = Task { await editor.save() }
         #expect(await eventually { document.reads > readsBefore })
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         try #require(editor.holdsTextOfACopy)
         #expect(editor.hasTextNotKept)

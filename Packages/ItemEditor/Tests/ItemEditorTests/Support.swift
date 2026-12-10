@@ -63,10 +63,8 @@ final class FakeDocument: ItemDocument, Sendable {
         var titlePolicy = MergePolicy.lastWriterWins
         var bodyPolicy = MergePolicy.keepBothCopies
         var sizeLimit: Int?
-        var pause: Duration?
         var answerGate: Gate?
         var tellsSaves = true
-        var readPause: Duration?
         var readGate: Gate?
         var readFailure: (any Error & Sendable)?
         var reads = 0
@@ -121,13 +119,9 @@ final class FakeDocument: ItemDocument, Sendable {
         set { state.withLock { $0.sizeLimit = newValue } }
     }
 
-    /// How long a save takes to answer, after the Marfa has taken it.
-    var pause: Duration? {
-        get { state.withLock { $0.pause } }
-        set { state.withLock { $0.pause = newValue } }
-    }
-
-    /// A gate a save's answer waits on once the Marfa has taken the save, so the test acts while the save is out.
+    /// A gate a save's answer waits on once the Marfa has taken the save.
+    ///
+    /// The test acts while the save is out. A gate already open lets every save answer at once.
     var answerGate: Gate? {
         get { state.withLock { $0.answerGate } }
         set { state.withLock { $0.answerGate = newValue } }
@@ -139,12 +133,6 @@ final class FakeDocument: ItemDocument, Sendable {
     var tellsSaves: Bool {
         get { state.withLock { $0.tellsSaves } }
         set { state.withLock { $0.tellsSaves = newValue } }
-    }
-
-    /// How long a read takes to answer, after it has taken the item.
-    var readPause: Duration? {
-        get { state.withLock { $0.readPause } }
-        set { state.withLock { $0.readPause = newValue } }
     }
 
     /// A gate a read's answer waits on once it has taken the item, so the test acts while the read is out.
@@ -162,7 +150,8 @@ final class FakeDocument: ItemDocument, Sendable {
     /// How many reads have started.
     var reads: Int { state.withLock { $0.reads } }
 
-    /// A body another writer saves just after the next save that applies, before that save answers.
+    /// A body another writer saves just after the next save that applies, before that save answers, and before the
+    /// ``answerGate`` holds it.
     var otherWriterAfterSave: String? {
         get { state.withLock { $0.otherWriterAfterSave } }
         set { state.withLock { $0.otherWriterAfterSave = newValue } }
@@ -182,11 +171,10 @@ final class FakeDocument: ItemDocument, Sendable {
     var handledSettlements: Int { state.withLock { $0.settlements.map(\.handled).min() ?? 0 } }
 
     func read() async throws -> ItemText? {
-        let (item, pause, gate) = state.withLock { state in
+        let (item, gate) = state.withLock { state in
             state.reads += 1
-            return (state.deleted ? nil : state.shownAfterCopy ?? state.current, state.readPause, state.readGate)
+            return (state.deleted ? nil : state.shownAfterCopy ?? state.current, state.readGate)
         }
-        if let pause { try? await Task.sleep(for: pause) }
         await gate?.wait()
         if let failure = state.withLock({ $0.readFailure }) { throw failure }
         return item
@@ -301,23 +289,21 @@ final class FakeDocument: ItemDocument, Sendable {
                 return changed ? .applied(item, outcome) : .answered(outcome)
             }
         }
-        let pause = self.pause
         switch step {
         case .answered(let outcome):
-            if let pause { try? await Task.sleep(for: pause) }
+            await state.withLock { $0.answerGate }?.wait()
             return outcome
         case .failed: throw Failure()
         case .applied(let item, let outcome):
             let (tells, gate) = state.withLock { ($0.tellsSaves, $0.answerGate) }
             if tells { send(item) }
-            await gate?.wait()
             if let other = state.withLock({ state -> String? in
                 defer { state.otherWriterAfterSave = nil }
                 return state.otherWriterAfterSave
             }) {
                 change(body: other)
             }
-            if let pause { try? await Task.sleep(for: pause) }
+            await gate?.wait()
             return outcome
         }
     }
@@ -587,5 +573,51 @@ extension EditorPageController {
     func loaded(timeout: Duration = .seconds(60)) async -> PageHandOver<HandedOverText>? {
         guard await eventually(timeout: timeout, { self.showsText }) else { return nil }
         return await handOver()
+    }
+}
+
+/// `eventually` for a condition that asks the page, which answers asynchronously.
+///
+/// Its limit counts as `eventually`'s does, so a page that is slow on a busy runner gets the time it needs.
+@MainActor
+func eventuallyAsking(timeout: Duration = .seconds(10), _ condition: @MainActor () async -> Bool) async -> Bool {
+    let poll = Duration.milliseconds(20)
+    var left = timeout
+    while left > .zero, !Task.isCancelled {
+        if await condition() { return true }
+        let asleep = ContinuousClock.now
+        try? await Task.sleep(for: poll)
+        left -= min(ContinuousClock.now - asleep, poll * 5)
+    }
+    return await condition()
+}
+
+/// A session over a fake page that closes as `EditorModel.close()` does, for a test of what the session keeps and
+/// reports when its window closes, which needs no web page.
+@MainActor
+struct ClosingEditor {
+    let session: EditorSession
+    let page = FakePage()
+    private let reports: UnkeptTextReports?
+
+    init(_ document: any ItemDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ reports: UnkeptTextReports?) {
+        // Typing is saved only when the test says so.
+        session = EditorSession(
+            document: document, unsavedText: unsaved, rescue: rescue, saveDelay: .seconds(3600))
+        self.reports = reports
+    }
+
+    func start() async {
+        session.attach(page)
+        await session.start()
+    }
+
+    func close() async {
+        await session.stop()
+        session.detach(page)
+        guard let reports, let report = await session.reportAfterClosing() else { return }
+        reports.tell(report)
+        // A report with no window to hold it is shown from a task of its own.
+        await reports.answered()
     }
 }

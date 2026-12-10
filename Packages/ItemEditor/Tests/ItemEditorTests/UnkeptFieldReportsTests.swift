@@ -110,12 +110,17 @@ struct UnkeptFieldReportsTests {
     }
 
     /// A field whose save answers only when the test lets it, after the time limit has run out.
-    private static func lateField(_ unsaved: UnsavedText, answer: FlushOutcome = .kept) -> (
+    /// `answered` is called on the main actor as the field gives its answer, and the list takes the answer in the same
+    /// turn.
+    private static func lateField(
+        _ unsaved: UnsavedText, answer: FlushOutcome = .kept, answered: @escaping @MainActor () -> Void = {}
+    ) -> (
         UnsavedText.Registration, AsyncStream<Void>.Continuation
     ) {
         let (gate, open) = AsyncStream<Void>.makeStream()
         let field = unsaved.register("New Collection") {
             for await _ in gate { break }
+            answered()
             return answer
         }
         return (field, open)
@@ -183,12 +188,13 @@ struct UnkeptFieldReportsTests {
         let unsaved = UnsavedText(timeout: .milliseconds(30))
         let reports = UnkeptTextReports(unsavedText: unsaved, standalone: { _ in Issue.record("A window was open.") })
         reports.windows.appeared(UUID(), active: true)
-        let (field, open) = Self.lateField(unsaved, answer: .failed(reason: "No."))
+        var answered = false
+        let (field, open) = Self.lateField(unsaved, answer: .failed(reason: "No."), answered: { answered = true })
         await unsaved.letGo(field, text: { "Porto" }).value
         let report = try #require(reports.shown)
 
         open.yield()
-        try await Task.sleep(for: .milliseconds(50))
+        try await reach { answered }
 
         #expect(unsaved.holds(field))
         #expect(reports.shown == report)

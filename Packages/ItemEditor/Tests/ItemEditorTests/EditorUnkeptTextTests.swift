@@ -11,15 +11,6 @@ import Testing
 struct EditorUnkeptTextTests {
     private static let refusal = "Your Marfa won’t take this change."
 
-    private static func model(
-        _ document: any ItemDocument, _ unsaved: UnsavedText, _ rescue: TextRescue, _ told: EditorClosingTests.Told
-    ) throws -> EditorModel {
-        EditorModel(
-            folder: try #require(ItemEditor.pageFolder), document: document, unsavedText: unsaved, links: NoLinks(),
-            navigation: NavigationHub(), rescue: rescue, preferences: try untouchedPreferences(),
-            reports: told.reporting)
-    }
-
     /// A session whose body the Marfa refused, with its file written.
     private static func refused(
         _ unsaved: UnsavedText, _ scratch: Scratch, document: FakeDocument = FakeDocument(item())
@@ -41,7 +32,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.title = "Refused"
         await model.session.save()
@@ -66,7 +57,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.bodyEdited("Refused text")
         await model.session.save()
@@ -90,7 +81,7 @@ struct EditorUnkeptTextTests {
         document.answer = .refused(Self.refusal)
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.bodyEdited("Refused text")
         await model.session.save()
@@ -181,7 +172,8 @@ struct EditorUnkeptTextTests {
         defer { scratch.remove() }
         let document = FakeDocument(item())
         document.answer = .refused(Self.refusal)
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         let unsaved = UnsavedText()
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
@@ -189,7 +181,10 @@ struct EditorUnkeptTextTests {
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
 
-        let quit = await unsaved.flushAll(reportShown: true)
+        let quitting = Task { await unsaved.flushAll(reportShown: true) }
+        try await reach { editor.waiting.contains(.flush) }
+        held.open()
+        let quit = await quitting.value
 
         await saving.value
         #expect(document.saves.count == 1, "The quit sends nothing the save already sent.")
@@ -272,11 +267,13 @@ struct EditorUnkeptTextTests {
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
         await editor.start()
         document.change(body: "Theirs", tell: false)
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.bodyEdited("Mine")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         await editor.save()
         try #require(editor.holdsTextOfACopy)
@@ -300,7 +297,7 @@ struct EditorUnkeptTextTests {
         document.answer = .failure
         let unsaved = UnsavedText()
         let told = EditorClosingTests.Told()
-        let model = try Self.model(document, unsaved, scratch.rescue, told)
+        let model = ClosingEditor(document, unsaved, scratch.rescue, told.reporting)
         await model.start()
         model.session.bodyEdited("Typed")
         await model.session.save()
@@ -414,15 +411,15 @@ struct EditorUnkeptTextTests {
         editor.detach(page)
     }
 
-    /// The first quit's flush answers within the app's own patience, and the second quit's answer is held until it ends.
+    /// The first quit's flush answers within the list's patience, and the second quit's answer is held until it ends.
     ///
-    /// The first answer comes on the main actor, which the tests running beside it can hold for seconds on a slow
-    /// machine, so a shorter limit would race it.
+    /// The first answer comes on the main actor, which the tests running beside it can hold for a while on a slow
+    /// machine, so the patience is long enough for that and short enough not to make the second wait long.
     @Test(.timeLimit(.minutes(3)))
     func quitAnywayAcknowledgesOnlyWhatThisQuitNamedNotAnEarlierOne() async throws {
         let scratch = Scratch()
         defer { scratch.remove() }
-        let unsaved = UnsavedText()
+        let unsaved = UnsavedText(timeout: .seconds(5))
         let document = FakeDocument(item())
         document.answer = .refused(Self.refusal)
         let editor = session(document, unsavedText: unsaved, rescue: scratch.rescue)
@@ -597,13 +594,15 @@ struct EditorUnkeptTextTests {
         let editor = session(document, unsavedText: UnsavedText(), rescue: scratch.rescue)
         await editor.start()
         document.change(title: "Their plan", body: "Theirs", tell: false)
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.title = "My plan"
         editor.bodyEdited("Mine")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
         editor.title = "My plan, more"
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         await editor.save()
         try #require(document.copies["copy-1"] == DocumentEdit(title: "My plan", body: "Mine"))
@@ -673,12 +672,15 @@ struct EditorUnkeptTextTests {
         let editor = session(presence, rescue: scratch.rescue)
         await editor.start()
         document.answer = .refused("Your Marfa won’t take this change.")
-        document.pause = .milliseconds(200)
+        let held = Gate()
+        document.answerGate = held
         editor.bodyEdited("A")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
         document.delete()
         presence.report(.inBin)
+        try await reach { editor.waiting.contains(.presence) }
+        held.open()
         await saving.value
         #expect(await eventually { editor.phase == .inBin })
 
@@ -798,13 +800,15 @@ struct EditorUnkeptTextTests {
         let editor = session(document, unsavedText: UnsavedText(), rescue: scratch.rescue)
         await editor.start()
         document.change(title: "Their plan", body: "Theirs", tell: false)
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
         editor.title = "My plan"
         editor.bodyEdited("Mine")
         let saving = Task { await editor.save() }
         #expect(await eventually { document.saves.count == 1 })
         editor.title = "My plan, more"
         editor.bodyEdited("Mine and more")
+        held.open()
         await saving.value
         await editor.save()
         let title = try #require(editor.notices.first { $0.kind == .keptAsCopy("copy-1") && $0.part == .title })
@@ -826,7 +830,8 @@ final class SilentPage: EditorPageDriving {
     func show(_ markdown: String) -> Int { 1 }
 
     func handOver() async -> PageHandOver<HandedOverText> {
-        try? await Task.sleep(for: .seconds(3600))
+        // Nothing ever opens this gate: a canceled task goes on at once.
+        await Gate().wait()
         return .nothing
     }
 }

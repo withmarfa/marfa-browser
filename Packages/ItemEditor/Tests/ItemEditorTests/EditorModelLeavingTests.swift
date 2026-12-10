@@ -26,15 +26,17 @@ struct EditorModelLeavingTests {
         #expect(page.hitTest(NSPoint(x: 1, y: 1)) != nil)
         #expect(!page.registeredDraggedTypes.isEmpty)
         model.session.title = "Typed"
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
 
         let leaving = Task { await model.stop() }
-        await Task.yield()
+        try await reach { document.saves.count == 1 }
 
         #expect(!page.acceptsFirstResponder, "The page can no longer take the keyboard.")
         #expect(page.hitTest(NSPoint(x: 1, y: 1)) == nil, "Clicks pass the page by.")
         #expect(page.registeredDraggedTypes.isEmpty, "Nothing can be dropped into the page.")
         #expect(model.leaving, "The title field and the formatting bar are disabled.")
+        held.open()
         await leaving.value
         #expect(document.current?.title == "Typed")
     }
@@ -49,14 +51,27 @@ struct EditorModelLeavingTests {
             navigation: NavigationHub(), rescue: scratch.rescue, preferences: try untouchedPreferences())
         await model.start()
         model.session.title = "Typed"
-        document.pause = .milliseconds(300)
+        let held = Gate()
+        document.answerGate = held
 
         let first = Task { await model.stop() }
-        #expect(await eventually { document.saves.count == 1 })
-        await model.stop()
+        try await reach { document.saves.count == 1 }
+        var started = false
+        var returned = false
+        let second = Task {
+            started = true
+            await model.stop()
+            returned = true
+        }
+        // The second stop runs to its wait in the turn that sets `started`.
+        try await reach { started }
+        #expect(!returned, "The second stop waits while the first save is out.")
 
-        #expect(document.current?.title == "Typed", "The second stop returns only once the text is saved.")
+        held.open()
+        await second.value
+        #expect(returned)
         await first.value
+        #expect(document.current?.title == "Typed")
         #expect(document.saves.count == 1)
     }
 }

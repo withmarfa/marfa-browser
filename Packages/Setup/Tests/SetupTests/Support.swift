@@ -6,6 +6,12 @@ import Testing
 
 @testable import Setup
 
+/// Returns once the main-actor tasks started before the call have had their turns.
+@MainActor
+func afterPendingTasks() async {
+    await Task { @MainActor in }.value
+}
+
 /// A report as `marfa server install --access local --json --yes` prints it for a new install.
 func report(claimed: Bool = false, keepSettingsFile: Bool = true, backups: String = "off") throws -> InstallReport {
     let link = claimed ? "null" : "\"http://localhost:8613/setup#handoff=ticket\""
