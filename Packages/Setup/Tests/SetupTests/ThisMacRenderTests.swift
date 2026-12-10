@@ -3,6 +3,7 @@ import BrowserDesign
 import Foundation
 import MarfaInstall
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import Setup
@@ -138,19 +139,10 @@ import Testing
     }
 
     private func write(_ view: some View, to url: URL, in colorScheme: ColorScheme) throws {
-        let host = NSHostingView(
-            rootView: view.frame(width: PartSize.thisMacRender.width, height: PartSize.thisMacRender.height)
-                .background(DesignColor.sheet).environment(\.colorScheme, colorScheme)
-                .environment(\.controlActiveState, .key).environment(\.locale, Locale(identifier: "en_GB")))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        // A window that is never ordered onto the screen, so that the system's own controls draw.
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+        try OffscreenRender.write(
+            view.frame(width: PartSize.thisMacRender.width, height: PartSize.thisMacRender.height)
+                .background(DesignColor.sheet),
+            to: url, in: colorScheme)
     }
 }
 

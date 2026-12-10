@@ -172,11 +172,9 @@ struct SettingsWindowTests {
             // The account's sizes and the app's own links are read as the pane appears.
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
             view.layoutSubtreeIfNeeded()
-            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            view.cacheDisplay(in: view.bounds, to: bitmap)
             let size = textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt"
             let name = "Settings-\(pane.rawValue)-\(colorScheme == .dark ? "dark" : "light")\(size).png"
-            try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
+            try OffscreenRender.png(OffscreenRender.bitmap(of: view)).write(to: folder.appending(path: name))
         }
         try drawWholeAccountPane(colorScheme: colorScheme, textSize: textSize, folder: folder)
     }
@@ -199,10 +197,8 @@ struct SettingsWindowTests {
         window.contentView = host
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
         host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
         let size = textSize == TextStyle.baseSize ? "" : "-\(Int(textSize))pt"
         let name = "Settings-account-whole-\(colorScheme == .dark ? "dark" : "light")\(size).png"
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
+        try OffscreenRender.png(OffscreenRender.bitmap(of: host)).write(to: folder.appending(path: name))
     }
 }

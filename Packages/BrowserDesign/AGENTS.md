@@ -84,5 +84,14 @@ The window's own buttons and the Native bar are the system's and not drawn; `Win
 
 Every render test of `BrowserDesign`, `BrowserShell`, `AppSettings` and `Setup` draws each picture at 11, 13 and 24
 points, so a frame that holds text and does not follow the size shows. A name ends in its size (`Bar-light-24pt.png`),
-except at 13. `ThisMacRenderTests` draws only 13. There is no `BROWSER_TEXT_SIZE` setting: a test that draws a new
-picture loops over the sizes as the package's other render tests do.
+except at 13. `ThisMacRenderTests` draws only 13. There is no `BROWSER_TEXT_SIZE` setting: the sizes are
+`OffscreenRender.textSizes`, and a test that draws a new picture uses `OffscreenRender.writeAtEachTextSize`.
+
+Every render test, and every test that reads drawn pixels, draws through `OffscreenRender` and `OffscreenHost` in
+`Packages/TestSupport`, and keeps no copy of the steps. A test that waits before it draws makes an `OffscreenHost`, calls
+its `layout()` between its pauses, and calls `write(to:)`. A test that makes its own window calls
+`OffscreenRender.bitmap(of:)`. They draw shadows below their part, as the app does: `NSHostingView` is flipped, and Core
+Graphics places a shadow's offset in the context's base space, so `cacheDisplay` draws it above. `OffscreenRender` draws
+a flipped view without AppKit's flip and turns the rows over; `OffscreenRenderTests` checks the size, the colors, the
+orientation and the shadow. A view that is not flipped, such as a window's frame in the Settings pictures, is drawn as
+AppKit draws it, so a shadow inside its hosting view still falls the old way there.

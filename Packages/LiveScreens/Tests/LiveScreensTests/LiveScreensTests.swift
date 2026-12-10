@@ -200,9 +200,9 @@ final class OfflineListing: ItemListing {
 }
 
 @MainActor
-final class WindowKeeper {
-    private var windows: [NSWindow] = []
-    func append(_ window: NSWindow) { windows.append(window) }
+final class HostKeeper {
+    private var hosts: [OffscreenHost] = []
+    func append(_ host: OffscreenHost) { hosts.append(host) }
 }
 
 @MainActor
@@ -213,7 +213,7 @@ struct Screens {
     let scheme: ColorScheme
     let note: (String) -> Void
     /// Keeps each window alive until the test ends.
-    private let windows = WindowKeeper()
+    private let hosts = HostKeeper()
     static let size = NSSize(width: 1440, height: 848)
 
     func drawLists(overview: any ItemListing) async throws {
@@ -337,33 +337,20 @@ struct Screens {
 
     /// A pause, not a wait: lets the window run for `seconds`, so that the lists read the rows on screen and files and
     /// pictures load.
-    private func settle(_ host: NSHostingView<some View>, seconds: Int) async throws {
+    private func settle(_ host: OffscreenHost, seconds: Int) async throws {
         for _ in 0..<(seconds * 5) {
             try await Task.sleep(for: .milliseconds(200))
-            host.layoutSubtreeIfNeeded()
+            host.layout()
         }
     }
 
-    private func makeHost(_ view: some View, _ size: NSSize) -> NSHostingView<some View> {
-        let host = NSHostingView(
-            rootView: view.frame(width: size.width, height: size.height)
-                .environment(\.colorScheme, scheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB")))
-        host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(origin: .zero, size: size)
-        // A window that is never ordered onto the screen, so that the system's own controls draw.
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        windows.append(window)
-        host.layoutSubtreeIfNeeded()
+    private func makeHost(_ view: some View, _ size: NSSize) -> OffscreenHost {
+        let host = OffscreenHost(view, in: scheme, size: size)
+        hosts.append(host)
         return host
     }
 
-    private func write(_ host: NSView, _ frame: String) throws {
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.representation(using: .png, properties: [:]))
-            .write(to: folder.appending(path: "\(frame) app \(name).png"))
+    private func write(_ host: OffscreenHost, _ frame: String) throws {
+        try host.write(to: folder.appending(path: "\(frame) app \(name).png"))
     }
 }

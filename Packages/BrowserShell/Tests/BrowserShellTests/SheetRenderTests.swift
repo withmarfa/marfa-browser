@@ -73,26 +73,15 @@ import Testing
     private func render(
         _ content: some View, page: String, folder: URL, name: String, colorScheme: ColorScheme
     ) async throws {
-        for textSize in RenderTextSize.all {
+        for textSize in OffscreenRender.textSizes {
             // The dialog is as wide as its width at the text size, and as tall as it needs, in the room round it.
             let size = NSSize(
                 width: TextScale.points(PartSize.dialog, textSize: textSize) + 48, height: 280 * textSize / 13)
-            let view =
-                content
-                .frame(width: size.width, height: size.height)
-                .background(DesignColor.desk)
-                .environment(\.colorScheme, colorScheme).environment(\.controlActiveState, .key)
-                .environment(\.locale, Locale(identifier: "en_GB"))
-            let host = NSHostingView(rootView: view.interfaceTextSize(textSize))
-            host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-            host.frame = NSRect(origin: .zero, size: size)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:])).write(
-                to: RenderTextSize.url(folder.appending(path: "\(page)-\(name).png"), at: textSize))
+            try OffscreenRender.write(
+                content.frame(width: size.width, height: size.height).background(DesignColor.desk)
+                    .interfaceTextSize(textSize),
+                to: OffscreenRender.url(folder.appending(path: "\(page)-\(name).png"), at: textSize),
+                in: colorScheme, size: size)
         }
     }
 

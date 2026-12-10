@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
@@ -25,19 +26,10 @@ import Testing
         let folder = URL(
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["BROWSER_DESIGN_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let host = NSHostingView(
-            rootView: NarrowNotices(widths: Self.widths).environment(\.colorScheme, colorScheme).environment(
-                \.locale, Locale(identifier: "en_GB")))
-        host.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
         let name = colorScheme == .dark ? "dark" : "light"
-        try #require(bitmap.representation(using: .png, properties: [:])).write(
-            to: folder.appending(path: "FloatingNotice-narrow-\(name).png"))
+        try OffscreenRender.write(
+            NarrowNotices(widths: Self.widths), to: folder.appending(path: "FloatingNotice-narrow-\(name).png"),
+            in: colorScheme)
     }
 }
 

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import BrowserDesign
@@ -137,17 +138,12 @@ import Testing
     @Test func aBarMenuValuesChevronsFollowItsWords() throws {
         let names = ["Body", "Title", "Heading", "Subheading"]
         func drawn(_ name: String) throws -> (width: CGFloat, inkEnd: CGFloat) {
-            let host = NSHostingView(
-                rootView: BarMenuValue(
+            let host = OffscreenHost(
+                BarMenuValue(
                     Text(verbatim: name), values: names.map { Text(verbatim: $0) }, name: Text(verbatim: "Style")
-                ) { EmptyView() })
-            host.frame = NSRect(origin: .zero, size: host.fittingSize)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+                ) { EmptyView() }, in: .light)
+            let bitmap = try host.bitmap()
+            let scale = CGFloat(bitmap.pixelsWide) / host.view.bounds.width
             var inkEnd = 0
             for x in 0..<bitmap.pixelsWide {
                 for y in 0..<bitmap.pixelsHigh where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 {
@@ -155,7 +151,7 @@ import Testing
                     break
                 }
             }
-            return (host.bounds.width, CGFloat(inkEnd) / scale)
+            return (host.view.bounds.width, CGFloat(inkEnd) / scale)
         }
         func labelWidth(_ name: String) -> CGFloat {
             NSHostingController(rootView: BarMenuValue<EmptyView>.label(Text(verbatim: name)))
