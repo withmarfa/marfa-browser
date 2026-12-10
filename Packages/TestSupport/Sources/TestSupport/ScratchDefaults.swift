@@ -15,7 +15,9 @@ open class ScratchDefaults: UserDefaults {
     public let suite: String
     private let folder: URL
 
-    /// A store named for `prefix`, or `nil` when the system gives none. Use `make(_:)` in a test.
+    /// A store named for `prefix`.
+    ///
+    /// It is `nil` when the system gives none. A test uses `make(_:)`.
     public required init?(prefix: String) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "ScratchDefaults \(UUID().uuidString)")
         do {
