@@ -4,8 +4,6 @@ import MarfaAPI
 import Observation
 
 /// What the owner's pages need of the folders this Mac keeps in step with the Marfa.
-///
-/// ``SyncedFolders`` meets it with the package's `Folders` and the working copy.
 protocol OwnerFolders: Sendable {
     func list() async throws -> [ListedFolder]
     /// Takes the folder off this Mac only, leaving its files as plain files.

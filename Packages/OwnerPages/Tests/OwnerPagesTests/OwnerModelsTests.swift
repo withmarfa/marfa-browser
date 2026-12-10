@@ -15,15 +15,10 @@ private struct NoTypes: OwnerTypeSource {
 
 private struct NoCatalog: PluginCatalog {
     func index() async throws(PluginReleaseError) -> [PluginIndexEntry] { [] }
-    func bundle(for entry: PluginIndexEntry) async throws(PluginReleaseError) -> ReleasedPlugin {
-        throw .addressUnreadable
-    }
 }
 
 private struct NoFolders: OwnerFolders {
     func list() async throws -> [ListedFolder] { [] }
-    func pause(_ directory: URL) async throws -> Bool { false }
-    func resume(_ directory: URL) async throws -> Bool { false }
     func remove(_ directory: URL) async throws -> FolderRemoval { throw MarfaError.invalid(message: "none") }
     func revoke(folder id: String) async throws {}
 }
