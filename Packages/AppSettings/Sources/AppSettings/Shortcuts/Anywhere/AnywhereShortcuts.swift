@@ -99,7 +99,7 @@ public final class AnywhereShortcuts {
     @ObservationIgnored private let registrar: any HotKeyRegistering
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(registrar: any HotKeyRegistering, defaults: UserDefaults = .standard) {
+    public init(registrar: any HotKeyRegistering, defaults: UserDefaults) {
         self.registrar = registrar
         self.defaults = defaults
         chosen = Self.load(from: defaults)

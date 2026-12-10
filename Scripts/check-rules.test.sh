@@ -134,6 +134,19 @@ case_tree session-own
 printf 'let s = URLSession(configuration: .default)\n' >"${tree}/Packages/MarfaConnection/Sources/MarfaConnection/Net.swift"
 check "URLSession in MarfaConnection is allowed" "$(verdict "${tree}")" pass
 
+case_tree defaults-standard
+printf 'struct Store {\n    init(name: String, defaults: UserDefaults = .standard) {}\n}\n' >"${tree}/Packages/ItemLinks/Sources/ItemLinks/Store.swift"
+check "a UserDefaults parameter that defaults to .standard in a package" "$(verdict "${tree}")" "Packages/ItemLinks/Sources/ItemLinks/Store.swift:2:"
+
+case_tree defaults-standard-app
+printf 'struct Root {\n    init(\n        defaults: UserDefaults? = .standard\n    ) {}\n}\n' >"${tree}/App/Root.swift"
+check "an optional UserDefaults parameter that defaults to .standard in the app" "$(verdict "${tree}")" "App/Root.swift:3:"
+
+case_tree defaults-passed
+printf 'struct Root {\n    init(defaults: UserDefaults) {}\n}\nlet root = Root(defaults: .standard)\n' >"${tree}/App/Root.swift"
+printf 'let defaults = UserDefaults(suiteName: "x") ?? .standard\n' >"${tree}/Packages/ItemLinks/Tests/ItemLinksTests/T.swift"
+check "a store passed in, and .standard named elsewhere, is fine" "$(verdict "${tree}")" pass
+
 case_tree available
 printf 'func f() {\n    if #available(macOS 26, *) {}\n}\n' >"${tree}/Packages/BrowserShell/Tests/BrowserShellTests/T.swift"
 check "#available in a test" "$(verdict "${tree}")" "BrowserShellTests/T.swift:2:"

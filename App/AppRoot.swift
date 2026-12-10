@@ -117,7 +117,7 @@ final class AppRoot {
 
     init(
         environment: [String: String] = ProcessInfo.processInfo.environment, bundle: Bundle = .main,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults
     ) {
         self.defaults = defaults
         let unsavedText = UnsavedText()

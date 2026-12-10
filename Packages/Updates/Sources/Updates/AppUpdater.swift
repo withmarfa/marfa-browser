@@ -69,7 +69,7 @@ public final class AppUpdater {
 
     /// The updater for this build, or nil where the build carries no feed or key.
     public static func standard(
-        info: [String: Any]? = Bundle.main.infoDictionary, defaults: UserDefaults = .standard
+        info: [String: Any]? = Bundle.main.infoDictionary, defaults: UserDefaults
     ) -> AppUpdater? {
         UpdateSettings.isConfigured(in: info) ? AppUpdater(defaults: defaults) : nil
     }

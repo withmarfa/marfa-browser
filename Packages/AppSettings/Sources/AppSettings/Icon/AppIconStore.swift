@@ -58,7 +58,7 @@ public final class AppIconStore {
     @ObservationIgnored private let surface: any DockIconSurface
     @ObservationIgnored private var isObserving = false
 
-    public init(defaults: UserDefaults = .standard, surface: any DockIconSurface = SystemDockIcon()) {
+    public init(defaults: UserDefaults, surface: any DockIconSurface = SystemDockIcon()) {
         self.defaults = defaults
         self.surface = surface
         choice = defaults.string(forKey: Self.storageKey).flatMap(AppIconChoice.init(rawValue:)) ?? .standard

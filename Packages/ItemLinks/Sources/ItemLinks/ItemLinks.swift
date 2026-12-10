@@ -37,7 +37,7 @@ public final class ItemLinkRouter {
     ///   - interval: How often a waiting link asks the copy again.
     public init(
         navigation: NavigationHub, workspace: any LinkWorkspace = SystemLinkWorkspace(),
-        defaults: UserDefaults = .standard, patience: Duration = .seconds(30), interval: Duration = .milliseconds(250)
+        defaults: UserDefaults, patience: Duration = .seconds(30), interval: Duration = .milliseconds(250)
     ) {
         self.navigation = navigation
         self.patience = patience

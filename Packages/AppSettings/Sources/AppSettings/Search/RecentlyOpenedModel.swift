@@ -13,7 +13,7 @@ public final class RecentlyOpenedModel {
     @ObservationIgnored private let defaults: UserDefaults
 
     /// - Parameter instanceID: The instance ID of the Marfa open now, or `nil` while none is.
-    public init(instanceID: @escaping @MainActor () -> String?, defaults: UserDefaults = .standard) {
+    public init(instanceID: @escaping @MainActor () -> String?, defaults: UserDefaults) {
         self.instanceID = instanceID
         self.defaults = defaults
     }

@@ -102,7 +102,7 @@ public final class AccountPaneModel {
     /// - Parameter instanceID: The instance ID of the Marfa open now, or `nil` while none is.
     public init(
         control: any AccountControl, instanceID: @escaping @MainActor () -> String?,
-        defaults: UserDefaults = .standard, now: @escaping @MainActor () -> Date = { .now }
+        defaults: UserDefaults, now: @escaping @MainActor () -> Date = { .now }
     ) {
         self.control = control
         self.instanceID = instanceID
