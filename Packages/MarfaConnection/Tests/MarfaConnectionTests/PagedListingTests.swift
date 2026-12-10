@@ -99,15 +99,12 @@ struct PagedListingTests {
         // The older read answers while the newer one still waits, and the rows are asked for again.
         reads.release(read: 0)
         #expect(await eventually { reads.secondPageReturned == 1 })
-        await Task.yield()
         listing.prefetch(0..<30)
-        await Task.yield()
 
         // Whatever reads of the second page there are now answer.
         reads.release(read: 1)
         reads.release(read: 2)
         #expect(await eventually { reads.secondPageReturned == reads.secondPageReads && !listing.isLoading })
-        await Task.yield()
 
         let ids = (0..<listing.count).compactMap { listing.id(at: $0) }
         #expect(Set(ids).count == ids.count, "No item appears twice.")
@@ -143,8 +140,9 @@ struct PagedListingTests {
         await until { listing.count == 40 && !listing.isLoading }
         reads.release(read: 0)
         #expect(await events.next() == .returned)
-        await Task.yield()
-        await Task.yield()
+        // The old read's page is dropped as it lands, so the list stays as it is: the wait is for a page that must not
+        // come.
+        #expect(!(await eventually(timeout: .milliseconds(100)) { listing.count != 40 }))
 
         let ids = (0..<listing.count).compactMap { listing.id(at: $0) }
         #expect(ids == (HeldReads.first + HeldReads.second).map(\.id))
@@ -166,10 +164,9 @@ struct PagedListingTests {
         // Rows near the end are asked for meanwhile. The new list is about to replace the old one, so no page of the
         // old one is read: it would be dropped when the new list lands.
         listing.prefetch(0..<30)
-        for _ in 0..<20 { await Task.yield() }
-        #expect(reads.secondPageReads == 0)
+        #expect(!(await eventually(timeout: .milliseconds(100)) { reads.secondPageReads > 0 }))
 
-        // The new list lands, and the rows asked for meanwhile read its second page.
+        // The new list lands, and the rows asked for meanwhile read its second page, once.
         reads.firstPageGate.open()
         await until { listing.count == 40 && !listing.isLoading }
         #expect(reads.secondPageReads == 1)

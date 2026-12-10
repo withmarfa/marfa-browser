@@ -13,8 +13,10 @@ enum KeyChange {
     /// Makes `call` again while it throws `keyChanging`.
     ///
     /// Once `limit` has passed or the task is cancelled, it throws the last `keyChanging`. A `nil` limit asks until the
-    /// key change ends.
-    static func retrying<T>(for limit: Duration?, _ call: () async throws -> T) async throws -> T {
+    /// key change ends. It asks again every `pause`.
+    static func retrying<T>(
+        for limit: Duration?, pause: Duration = KeyChange.pause, _ call: () async throws -> T
+    ) async throws -> T {
         let deadline = limit.map { ContinuousClock.now.advanced(by: $0) }
         while true {
             do {

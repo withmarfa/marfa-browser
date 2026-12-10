@@ -47,8 +47,8 @@ struct CollectionReadingTests {
             return self.paged(fake.copy) { _, _ in ItemPage(items: []) }
         }
 
-        #expect(await eventually { listing.count == 2 })
-        try await Task.sleep(for: .milliseconds(50))
+        // A refused filter is the only way to the fallback, and the copy's read has landed with none.
+        #expect(await eventually { listing.count == 2 && !listing.isLoading })
         #expect(!listing.readsTheMarfa)
         #expect(madeFallback == 0)
     }
@@ -108,7 +108,7 @@ struct CollectionReadingTests {
         let reads = Mutex(0)
         let listing = PagedListing(
             copy: fake.copy, query: ItemQuery(), details: RowDetails(copy: fake.copy, sources: SourceNames(load: nil)),
-            following: .marfaItems
+            following: .marfaItems, settle: .milliseconds(40)
         ) { _, _ in
             reads.withLock { $0 += 1 }
             return ItemPage(items: Self.items(["x"]))
@@ -123,11 +123,12 @@ struct CollectionReadingTests {
                 CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: ["a"]))), connection: .following))
         }
         #expect(await eventually { reads.withLock { $0 } == first + 1 })
-        try await Task.sleep(for: PagedListing.settle * 3)
+        // A read that came too late would show before this ends, which counts only the time the wait had its turns.
+        #expect(!(await eventually(timeout: .milliseconds(200)) { reads.withLock { $0 } > first + 1 }))
         #expect(reads.withLock { $0 } == first + 1, "Five changes in a run read the Marfa once.")
 
         fake.sendUpdate(CopyUpdate(reread: .parts(.init(queue: true)), connection: .following))
-        try await Task.sleep(for: PagedListing.settle * 3)
+        #expect(!(await eventually(timeout: .milliseconds(200)) { reads.withLock { $0 } > first + 1 }))
         #expect(reads.withLock { $0 } == first + 1, "A change to the queue alone reads nothing.")
     }
 
