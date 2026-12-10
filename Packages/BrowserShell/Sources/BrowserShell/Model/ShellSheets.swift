@@ -233,16 +233,12 @@ final class ShellSheets {
     private static func first(
         within limit: Duration, _ read: @escaping @MainActor () async -> String?
     ) async -> String? {
-        let answer = FirstAnswer()
-        return await withCheckedContinuation { continuation in
-            answer.continuation = continuation
-            let reading = Task { answer.give(await read()) }
-            Task {
-                try? await Task.sleep(for: limit)
-                answer.give(nil)
-                reading.cancel()
-            }
+        let reading = Task { await read() }
+        guard let answer = await TaskWait.value(of: reading, within: limit) else {
+            reading.cancel()
+            return nil
         }
+        return answer
     }
 
     /// Runs a write, and gives the reason it failed in words, or `nil` when it worked.
@@ -285,16 +281,5 @@ final class ShellSheets {
                 }
             },
             close: { [weak self] in self?.changeTypeTarget = nil })
-    }
-}
-
-/// The first of two answers to a wait, given once.
-@MainActor
-private final class FirstAnswer {
-    var continuation: CheckedContinuation<String?, Never>?
-
-    func give(_ value: String?) {
-        continuation?.resume(returning: value)
-        continuation = nil
     }
 }

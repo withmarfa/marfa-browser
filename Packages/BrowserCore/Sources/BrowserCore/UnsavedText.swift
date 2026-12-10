@@ -233,15 +233,7 @@ public final class UnsavedText {
 
     /// Waits for `task` for as long as a flush waits for a field, and answers `nil` when it has not finished by then.
     public func withinPatience<Value: Sendable>(_ task: Task<Value, Never>) async -> Value? {
-        let race = PatienceRace<Value>()
-        Task { race.finish(await task.value) }
-        let timer = Task { [timeout] in
-            try? await Task.sleep(for: timeout)
-            race.finish(nil)
-        }
-        let value = await race.answer()
-        timer.cancel()
-        return value
+        await TaskWait.value(of: task, within: timeout)
     }
 
     /// Asks every registered field to save, all at once.
@@ -275,20 +267,18 @@ public final class UnsavedText {
     /// Asks the fields of `pending` to save, and gives the report with the fields that answered that they failed.
     private func flushing(_ pending: [UUID: Entry]) async -> (report: FlushReport, failed: [Entry]) {
         guard !pending.isEmpty else { return (FlushReport(), []) }
-        let race = FlushRace(expected: pending.count)
-        for entry in pending {
+        let received = FlushAnswers()
+        let asking = pending.map { id, entry in
             Task {
-                let outcome = await entry.value.flush()
-                race.record(entry.key, outcome)
-                forgetIfKept(entry.key, outcome)
+                let outcome = await entry.flush()
+                received.record(id, outcome)
+                forgetIfKept(id, outcome)
             }
         }
-        let timer = Task { [timeout] in
-            try? await Task.sleep(for: timeout)
-            race.timeOut()
-        }
-        let answers = await race.answers()
-        timer.cancel()
+        let allAnswered = Task { for asked in asking { await asked.value } }
+        // The fields that have not answered by then count as failed, and still save on their own.
+        _ = await TaskWait.value(of: allAnswered, within: timeout)
+        let answers = received.outcomes
         let failures = pending.sorted { $0.value.name < $1.value.name }.compactMap {
             id, entry -> FlushReport.Failure? in
             switch answers[id] {
@@ -312,56 +302,12 @@ public final class UnsavedText {
     }
 }
 
-/// The first of a task's value and the end of the wait.
+/// The answers of a flush that have come, kept for ``TaskWait`` to read when the wait ends.
 @MainActor
-private final class PatienceRace<Value: Sendable> {
-    private var answered = false
-    private var value: Value?
-    private var waiting: CheckedContinuation<Value?, Never>?
-
-    func finish(_ value: Value?) {
-        guard !answered else { return }
-        answered = true
-        self.value = value
-        waiting?.resume(returning: value)
-        waiting = nil
-    }
-
-    func answer() async -> Value? {
-        if answered { return value }
-        return await withCheckedContinuation { waiting = $0 }
-    }
-}
-
-/// Gathers the answers of a flush, and ends the wait when every field has answered or the time has run out.
-@MainActor
-private final class FlushRace {
-    private let expected: Int
-    private var received: [UUID: FlushOutcome] = [:]
-    private var waiting: CheckedContinuation<[UUID: FlushOutcome], Never>?
-    private var finished = false
-
-    init(expected: Int) {
-        self.expected = expected
-    }
+private final class FlushAnswers {
+    private(set) var outcomes: [UUID: FlushOutcome] = [:]
 
     func record(_ id: UUID, _ outcome: FlushOutcome) {
-        received[id] = outcome
-        if received.count == expected { finish() }
-    }
-
-    func timeOut() {
-        finish()
-    }
-
-    func answers() async -> [UUID: FlushOutcome] {
-        if finished { return received }
-        return await withCheckedContinuation { waiting = $0 }
-    }
-
-    private func finish() {
-        finished = true
-        waiting?.resume(returning: received)
-        waiting = nil
+        outcomes[id] = outcome
     }
 }

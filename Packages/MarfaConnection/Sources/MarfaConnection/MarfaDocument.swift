@@ -362,17 +362,7 @@ public struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     private func send() async {
         let keeper = keeper
         let patience = patience
-        let first = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        Task {
-            _ = await keeper.sendNow()
-            first.continuation.yield()
-        }
-        let timer = Task {
-            try? await Task.sleep(for: patience)
-            first.continuation.yield()
-        }
-        for await _ in first.stream { break }
-        timer.cancel()
+        _ = await TaskWait.value(of: Task { _ = await keeper.sendNow() }, within: patience, endsWhenCancelled: true)
     }
 
     /// What became of the save of `write`, from the queue as it is now.

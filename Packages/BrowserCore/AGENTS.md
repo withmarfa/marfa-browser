@@ -94,3 +94,11 @@ Add a field or a type here only in a pull request that says why more than one pa
   `quitStopped()`.
 - **While Marfa installs, a quit first asks whether to stop the install** (`QuitDecision.Work`, over `LocalPrograms`).
   Once the quit goes ahead it stops the install and replies only after the install's programs have ended.
+
+## Waits and alerts
+
+- **A wait for a task against a time limit uses `TaskWait`,** never a hand-written continuation race. Its timer runs on
+  the caller's actor, so a busy main actor delays the limit as it delays the answer.
+- **An alert with no window to hold it goes through `BrowserDesign`'s `StandaloneAlert`,** which runs it from a timer
+  so other main-actor work goes on. Nothing else calls `runModal()`. A question a quit must answer keeps the alert's
+  `StandaloneAlert.Handle`, so the quit can end it.

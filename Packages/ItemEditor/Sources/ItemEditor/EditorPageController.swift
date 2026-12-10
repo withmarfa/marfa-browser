@@ -1,4 +1,5 @@
 import AppKit
+import BrowserCore
 import Observation
 import WebKit
 import os
@@ -513,52 +514,28 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         let value: Any?
     }
 
-    /// Takes the first of an answer and the end of the time.
-    @MainActor
-    private final class FirstAnswer {
-        private var continuation: CheckedContinuation<Answer, Never>?
-
-        func wait(_ start: (FirstAnswer) -> Void) async -> Answer {
-            await withCheckedContinuation { continuation in
-                self.continuation = continuation
-                start(self)
-            }
-        }
-
-        func give(_ answer: Answer) {
-            continuation?.resume(returning: answer)
-            continuation = nil
-        }
-    }
-
     /// Runs `script` in the page and gives its answer, or says it did not answer within `limit`.
     private func run(_ script: String, _ arguments: [String: Any], within limit: Duration) async -> Answer {
         let webView = webView
-        let first = FirstAnswer()
-        return await first.wait { first in
+        let asking = Task { @MainActor [script] () -> Answer in
             nonisolated(unsafe) let arguments = arguments
-            Task { @MainActor in
-                do {
-                    let value = try await webView.callAsyncJavaScript(
-                        script, arguments: arguments, in: nil, contentWorld: .page)
-                    first.give(.value(Box(value: value)))
-                } catch {
-                    let code = (error as NSError).code
-                    let inPage =
-                        (error as NSError).domain == WKError.errorDomain
-                        && [
-                            WKError.javaScriptExceptionOccurred.rawValue,
-                            WKError.javaScriptResultTypeIsUnsupported.rawValue,
-                        ]
-                        .contains(code)
-                    first.give(inPage ? .failedInPage : .notRun)
-                }
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: limit)
-                first.give(.noAnswer)
+            do {
+                let value = try await webView.callAsyncJavaScript(
+                    script, arguments: arguments, in: nil, contentWorld: .page)
+                return .value(Box(value: value))
+            } catch {
+                let code = (error as NSError).code
+                let inPage =
+                    (error as NSError).domain == WKError.errorDomain
+                    && [
+                        WKError.javaScriptExceptionOccurred.rawValue,
+                        WKError.javaScriptResultTypeIsUnsupported.rawValue,
+                    ]
+                    .contains(code)
+                return inPage ? .failedInPage : .notRun
             }
         }
+        return await TaskWait.value(of: asking, within: limit) ?? .noAnswer
     }
 
     // MARK: From the page
