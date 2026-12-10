@@ -11,9 +11,9 @@ are the notes' headings.
 A first release, with no tag before it, has no changes to list: its notes are `first-release.md` beside this script,
 which says what the app does.
 
-Each commit on main is one squashed pull request with a Conventional Commit subject. A `feat` is listed under New, a
-`fix` under Fixed and a `perf` under Faster; every other type, and these types in a scope only developers see (such as
-`release` or `ci`), is left out. Names of people and pull request numbers are left out too.
+The repository allows only squash merges, so each commit on main is one pull request, titled as a Conventional Commit. A
+`feat` is listed under New, a `fix` under Fixed and a `perf` under Faster; every other type, and these types in a scope
+only developers see (such as `release` or `ci`), is left out. Names of people and pull request numbers are left out too.
 """
 
 from __future__ import annotations

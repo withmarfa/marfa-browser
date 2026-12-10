@@ -236,7 +236,7 @@ jobs:
   # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run
   # cannot leave `Full CI` green.
   gate:
-    name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}
+    name: ${{ github.event.pull_request.draft && 'Draft CI' || 'Full CI' }}
     needs: [changes, lint, lint-workflows, editor-page, validate]
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest

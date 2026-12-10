@@ -7,9 +7,10 @@ SWIFT_OPTIMIZATION_LEVEL = -Onone
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)
 ENABLE_HARDENED_RUNTIME = NO
 
-// A Debug build never uses the keychain access group, never the login keychain and never an updater: it signs in with a
-// key from its environment, and no run of it offers to replace the app under test. These come after Local.xcconfig, so
-// a value set there does not reach a Debug build, which has no provisioning profile to allow a group.
+// A Debug build never uses the keychain access group, never the login keychain and never an updater: it signs in through
+// the browser into memory, or with a key from its environment, and no run of it offers to replace the app under test.
+// These come after Local.xcconfig, so a value set there does not reach a Debug build, which has no provisioning profile
+// to allow a group.
 KEYCHAIN_ACCESS_GROUP =
 ENTITLEMENTS_NAME = Plain
 UPDATE_FEED_URL =
