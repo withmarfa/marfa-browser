@@ -233,8 +233,8 @@ jobs:
           exit "${status}"
 
   # On a draft this job is `Draft CI`, so the required `Full CI` stays expected until the run that
-  # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run
-  # cannot leave `Full CI` green.
+  # marking it ready starts has finished. A skipped job reports its name unevaluated, never `Full CI`,
+  # so a cancelled run cannot leave `Full CI` green.
   gate:
     name: ${{ github.event.pull_request.draft && 'Draft CI' || 'Full CI' }}
     needs: [changes, lint, lint-workflows, editor-page, validate]
