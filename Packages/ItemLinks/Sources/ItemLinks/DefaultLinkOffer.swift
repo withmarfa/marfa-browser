@@ -8,24 +8,25 @@ import Observation
 @MainActor @Observable
 public final class DefaultLinkOffer {
     /// An offer waiting for the person's answer.
-    public struct Pending: Equatable, Sendable {
+    struct Pending: Equatable, Sendable {
         /// What the app that opens Marfa links now is called.
-        public let otherApp: String
+        let otherApp: String
     }
 
     /// The `UserDefaults` key that says the first launch has been dealt with.
-    public static let askedKey = "links.defaultOfferMade"
+    static let askedKey = "links.defaultOfferMade"
 
-    public private(set) var pending: Pending?
+    private(set) var pending: Pending?
 
     @ObservationIgnored private let workspace: any LinkWorkspace
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(workspace: any LinkWorkspace, defaults: UserDefaults) {
+    init(workspace: any LinkWorkspace, defaults: UserDefaults) {
         self.workspace = workspace
         self.defaults = defaults
     }
 
+    // periphery:ignore - the app calls it only in a Release build, which the index does not hold.
     /// Makes the offer on the first launch only, and only when another app holds Marfa links.
     public func offerOnFirstLaunch() {
         guard !defaults.bool(forKey: Self.askedKey) else { return }
@@ -42,7 +43,7 @@ public final class DefaultLinkOffer {
     }
 
     /// Leaves the default as it is.
-    public func decline() {
+    func decline() {
         pending = nil
     }
 }

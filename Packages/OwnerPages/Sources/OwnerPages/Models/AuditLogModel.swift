@@ -5,33 +5,32 @@ import Observation
 
 /// The audit log: who did what to the Marfa, newest first, a page at a time.
 @MainActor @Observable
-public final class AuditLogModel {
-    public private(set) var load: OwnerLoad = .notLoaded
-    public private(set) var entries: [AuditEntry] = []
-    public private(set) var next: String?
-    public private(set) var problem: OwnerFailure?
+final class AuditLogModel {
+    private(set) var load: OwnerLoad = .notLoaded
+    private(set) var entries: [AuditEntry] = []
+    private(set) var next: String?
+    private(set) var problem: OwnerFailure?
     /// What the owner asked to see.
     ///
     /// Changing it and calling ``reload()`` starts the list again.
-    public var filter = AuditFilter()
+    var filter = AuditFilter()
 
     private let context: OwnerContext
     private var generation = 0
     private var loadingMore = false
 
     /// How many entries one page holds.
-    public static let pageSize = 50
+    static let pageSize = 50
 
-    public init(context: OwnerContext) {
+    init(context: OwnerContext) {
         self.context = context
     }
 
-    public var allowance: OwnerAllowance { context.allowance(of: .auditRead) }
-    public var canRead: Bool { allowance.isAllowed }
-    public var hasMore: Bool { next != nil }
+    var allowance: OwnerAllowance { context.allowance(of: .auditRead) }
+    var canRead: Bool { allowance.isAllowed }
 
     /// Reads the first page again for the current filter.
-    public func reload() async {
+    func reload() async {
         guard canRead else { return }
         generation += 1
         loadingMore = false
@@ -55,7 +54,7 @@ public final class AuditLogModel {
     /// Reads the page after the last one shown.
     ///
     /// Nothing is read twice: a call made while another is running does nothing.
-    public func loadMore() async {
+    func loadMore() async {
         guard canRead, !loadingMore, let cursor = next else { return }
         loadingMore = true
         let mine = generation

@@ -221,6 +221,12 @@ jobs:
         if: ${{ needs.changes.outputs.release != 'false' }}
         run: bash Scripts/release/verify-app.sh "${ARCHIVED_APP}" "${ARCHIVE_VERSION}" "${ARCHIVE_BUILD}" adhoc
 
+      # Reads the index the Debug build left in the derived data, so it builds nothing. It runs after the steps above
+      # whatever they said, so a finding never hides a failure and a failure never hides a finding.
+      - name: Check for dead code
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: Scripts/check-dead-code.sh "${RUNNER_TEMP}/derived"
+
       # Last, and whenever the build ran, so a test failure or a later step's failure never hides a warning, and a
       # warning never hides them. Fails on a warning in `App/` or a local package, not on one in marfa-swift or Sparkle.
       - name: Check the builds printed no warnings in our code

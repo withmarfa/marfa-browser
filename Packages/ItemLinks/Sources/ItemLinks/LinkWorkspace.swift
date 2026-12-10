@@ -75,14 +75,6 @@ public struct LinkApp: Identifiable, Equatable, Sendable {
         public let folder: String
         /// The folder's path, for two builds whose folders share a name.
         public let path: String
-
-        public init(url: URL, name: String, version: String?, folder: String, path: String) {
-            self.url = url
-            self.name = name
-            self.version = version
-            self.folder = folder
-            self.path = path
-        }
     }
 
     /// The menu's titles, in order.

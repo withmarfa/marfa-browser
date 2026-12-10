@@ -13,7 +13,7 @@ import SwiftUI
 @Observable
 public final class SetupFlow {
     /// A step of the window.
-    public enum Step: Sendable, Hashable {
+    enum Step: Sendable, Hashable {
         /// The address, for a Marfa that has an owner or one to claim (S5, S6, S8, S9).
         case signIn
         /// Waiting for the owner to allow the app in the browser (S7).
@@ -35,14 +35,14 @@ public final class SetupFlow {
     }
 
     /// Why the address step did not go on, said under the field.
-    public struct Refusal: Sendable, Hashable {
+    struct Refusal: Sendable, Hashable {
         public let words: String
         /// Whether the person must change something before trying again; drawn in red, with the field's edge.
-        public let needsChange: Bool
+        let needsChange: Bool
     }
 
     /// Why this Mac cannot have Marfa installed now (S11b).
-    public enum InstallBlock: Sendable, Hashable {
+    enum InstallBlock: Sendable, Hashable {
         /// The app is in neither Applications folder.
         case notInApplications
         /// This build may install only into a test folder, and none is named.
@@ -56,29 +56,29 @@ public final class SetupFlow {
         case thisMac
     }
 
-    public private(set) var step = Step.signIn
+    private(set) var step = Step.signIn
     /// The address field's text.
     public var address = "" {
         didSet { if address != oldValue { refusal = nil } }
     }
-    public private(set) var refusal: Refusal?
+    private(set) var refusal: Refusal?
     /// Whether the typed address is being read, so the field cannot change.
-    public private(set) var isChecking = false
+    private(set) var isChecking = false
     /// The address of a Marfa this Mac opened before and whose sign-in ended, while the window offers it again.
     public private(set) var knownAddress: String?
     /// Set once the Marfa is open and the person is done here, so the window closes and the browser opens.
-    public private(set) var isFinished = false
+    private(set) var isFinished = false
     /// The Marfa the browser shows the page of, while the window waits on it.
-    public private(set) var visitedHost: String?
+    private(set) var visitedHost: String?
     /// Whether the window waits on the browser.
-    public var isWaiting: Bool { browserTask != nil }
+    var isWaiting: Bool { browserTask != nil }
     /// Counts each time the browser ended a visit by itself, not through Cancel or the window closing, so the window
     /// comes forward only then.
-    public private(set) var returnsFromBrowser = 0
+    private(set) var returnsFromBrowser = 0
     /// Whether Open Page Again is under way, so a second click does nothing.
-    public private(set) var isReopening = false
+    private(set) var isReopening = false
     /// Whether the visit began as a claim and found a Marfa that already has an owner, so the Allow step says so.
-    public private(set) var foundOwner = false
+    private(set) var foundOwner = false
 
     /// The programs installed on this Mac, which every window shares.
     public let programs: LocalPrograms
@@ -116,7 +116,7 @@ public final class SetupFlow {
 
     /// Once the window has closed for a finished setup, the Marfa's window comes forward and the next setup starts
     /// afresh.
-    public func finishShown() {
+    func finishShown() {
         isFinished = false
         start()
         services.showMarfa()
@@ -132,19 +132,19 @@ public final class SetupFlow {
     // MARK: Moving between steps
 
     /// Set One Up, under the address (S5 to S10).
-    public func setUpOne() { move(to: .setUp) }
+    func setUpOne() { move(to: .setUp) }
 
     /// Sign In, under the choices of where Marfa runs (S10 to S5).
-    public func signInInstead() { move(to: .signIn) }
+    func signInInstead() { move(to: .signIn) }
 
     /// On this Mac (S10 to S11).
-    public func chooseThisMac() { move(to: .thisMac) }
+    func chooseThisMac() { move(to: .thisMac) }
 
     /// On another computer (S10 to S16).
-    public func chooseAnotherComputer() { move(to: .claim) }
+    func chooseAnotherComputer() { move(to: .claim) }
 
     /// Back, from S11, S13 or S16.
-    public func back() {
+    func back() {
         switch step {
         case .thisMac, .claim: move(to: .setUp)
         case .notInstalled: move(to: .thisMac)
@@ -153,7 +153,7 @@ public final class SetupFlow {
     }
 
     /// Use a Different Marfa…: closes the Marfa whose sign-in ended, saving its text first, and asks for an address.
-    public func useDifferentMarfa() async {
+    func useDifferentMarfa() async {
         dropCheck()
         if let problem = await services.closeMarfa() {
             refusal = Refusal(words: problem, needsChange: false)
@@ -181,7 +181,7 @@ public final class SetupFlow {
 
     /// Continue (S5) or Continue in Browser (S16): reads what answers at the address, then opens the browser or says
     /// why not.
-    public func continueWithAddress(using browser: @escaping SignInBrowser) async {
+    func continueWithAddress(using browser: @escaping SignInBrowser) async {
         guard step == .signIn || step == .claim, !isChecking,
             !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return }
@@ -224,7 +224,7 @@ public final class SetupFlow {
     // MARK: Installing on this Mac
 
     /// Why Install cannot go ahead, or `nil` when it can.
-    public var installBlock: InstallBlock? {
+    var installBlock: InstallBlock? {
         if programs.configuration == nil { return .notThisBuild }
         return services.isInApplications() ? nil : .notInApplications
     }
@@ -258,7 +258,7 @@ public final class SetupFlow {
     }
 
     /// Cancel (S12): stops the install and every program it started.
-    public func cancelInstall() {
+    func cancelInstall() {
         programs.cancelInstall()
     }
 
@@ -266,7 +266,7 @@ public final class SetupFlow {
 
     /// Open Page Again (S7, S14): ends the visit under way and opens the page again; for a Marfa on this Mac, with a
     /// new setup link, since a link works once.
-    public func openPageAgain(using browser: @escaping SignInBrowser) async {
+    func openPageAgain(using browser: @escaping SignInBrowser) async {
         guard !isReopening, let request, step == .allow || step == .chooseOwner else { return }
         isReopening = true
         defer { isReopening = false }
@@ -299,7 +299,7 @@ public final class SetupFlow {
     }
 
     /// Cancel (S7, S14), or the window closing while it waits: ends the visit and goes back to where it started.
-    public func cancelVisit() {
+    func cancelVisit() {
         attempt += 1
         browserTask?.cancel()
         browserTask = nil
@@ -318,18 +318,18 @@ public final class SetupFlow {
     }
 
     /// Whether the window asks before it closes: while Marfa installs, unless the app is quitting and asks itself.
-    public var asksBeforeClosing: Bool {
+    var asksBeforeClosing: Bool {
         step == .installing && !services.isQuitting()
     }
 
     /// Whether the page the window waits on asks for the setup code first: a claim of a Marfa that runs elsewhere.
-    public var asksForSetupCode: Bool {
+    var asksForSetupCode: Bool {
         guard step == .chooseOwner, case .signIn? = request else { return false }
         return true
     }
 
     /// Done (S15).
-    public func done() {
+    func done() {
         isFinished = true
     }
 
@@ -430,17 +430,17 @@ public final class SetupFlow {
     }
 
     /// Where the Marfa installed on this Mac answers, as S15 says it.
-    public static func shownAddress(of report: InstallReport) -> String { shown(report.address) }
+    static func shownAddress(of report: InstallReport) -> String { shown(report.address) }
 
     /// The file S15's Keep a Copy of marfa.env shows in the Finder.
-    public static func settingsFile(of report: InstallReport) -> URL {
+    static func settingsFile(of report: InstallReport) -> URL {
         URL(filePath: report.dir, directoryHint: .isDirectory).appending(
             path: "marfa.env", directoryHint: .notDirectory)
     }
 
     /// Where a window at `frame` goes to stay inside its screen's `visible` frame: moved up so its foot is on the
     /// screen, and down so its top is, keeping its size.
-    nonisolated public static func fitted(_ frame: CGRect, in visible: CGRect) -> CGRect {
+    nonisolated static func fitted(_ frame: CGRect, in visible: CGRect) -> CGRect {
         var fitted = frame
         if fitted.minY < visible.minY { fitted.origin.y = visible.minY }
         if fitted.maxY > visible.maxY { fitted.origin.y = max(visible.minY, visible.maxY - fitted.height) }
@@ -448,12 +448,12 @@ public final class SetupFlow {
     }
 
     /// Whether S15 says where backups are set up: a Marfa whose backups are not already on.
-    public static func needsBackups(_ report: InstallReport) -> Bool {
+    static func needsBackups(_ report: InstallReport) -> Bool {
         report.backups?.status != "ok"
     }
 
     /// What S15 says under its title: where the Marfa runs and, until backups are on, where to set them up.
-    public static func readySay(of report: InstallReport) -> String {
+    static func readySay(of report: InstallReport) -> String {
         let runs = Words.readySay(shownAddress(of: report))
         return needsBackups(report) ? "\(runs) \(Words.readyBackups.string)" : runs
     }

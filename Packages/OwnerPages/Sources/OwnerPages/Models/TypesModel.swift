@@ -8,7 +8,7 @@ import Observation
 ///
 /// The app answers it from the working copy's catalog, which reads the Marfa's types with their revisions and where each
 /// came from.
-public protocol OwnerTypeSource: Sendable {
+protocol OwnerTypeSource: Sendable {
     /// The Marfa's item types, read from it now.
     func itemTypes() async throws -> [ItemType]
 }
@@ -18,12 +18,12 @@ public protocol OwnerTypeSource: Sendable {
 /// A replacement sends the whole definition, so a change must start from everything the Marfa holds for the type. The
 /// package has no typed call that reads it yet, so the app lends none and the page offers no change to a definition until it
 /// does (withmarfa/marfa-swift#691).
-public protocol TypeDefinitionSource: Sendable {
+protocol TypeDefinitionSource: Sendable {
     func definition(of id: String) async throws -> Components.Schemas.TypeDefinitionUpdate
 }
 
 /// Where a type sits on the page.
-public enum TypeGroup: String, Hashable, Sendable, CaseIterable {
+enum TypeGroup: String, Hashable, Sendable, CaseIterable {
     /// The owner's own, `user.*`.
     case yours
     /// Made by an app or a key.
@@ -35,29 +35,17 @@ public enum TypeGroup: String, Hashable, Sendable, CaseIterable {
 }
 
 /// One row of the type list.
-public struct TypeRow: Hashable, Sendable, Identifiable {
-    public let type: ItemType
-    public let group: TypeGroup
-    /// How many items the Marfa holds of the type, or `nil` where the credential may not read the count.
-    public let count: Int?
-    /// The types that are based on this one.
-    public let children: [String]
+struct TypeRow: Hashable, Sendable, Identifiable {
+    let type: ItemType
+    let group: TypeGroup
 
-    public var id: String { type.id }
+    var id: String { type.id }
     /// What the type is called to the owner.
-    public var title: String { type.label ?? type.id }
-
-    /// Whether the owner may delete the type: one that is theirs or an app's, that no type is based on and that holds no item.
-    public var isDeletable: Bool {
-        switch group {
-        case .yours, .fromApps: children.isEmpty && (count ?? 0) == 0
-        case .fromPlugins, .builtIn: false
-        }
-    }
+    var title: String { type.label ?? type.id }
 }
 
 /// A change to one type's definition.
-public enum TypeEdit: Hashable, Sendable {
+enum TypeEdit: Hashable, Sendable {
     case label(String)
     case plural(String)
     case description(String)
@@ -72,66 +60,41 @@ public enum TypeEdit: Hashable, Sendable {
     case changeField(String, FieldChange)
 }
 
-public struct NewTypeField: Hashable, Sendable {
-    public var name: String
-    public var label: String
+struct NewTypeField: Hashable, Sendable {
+    var name: String
+    var label: String
     /// The Marfa's name for the field's kind, such as `string`, `integer` or `enum`.
-    public var kind: String
-    public var choices: [String]
-    public var isRequired: Bool
-    public var isSearchable: Bool
-
-    public init(
-        name: String, label: String, kind: String, choices: [String] = [], isRequired: Bool = false,
-        isSearchable: Bool = true
-    ) {
-        self.name = name
-        self.label = label
-        self.kind = kind
-        self.choices = choices
-        self.isRequired = isRequired
-        self.isSearchable = isSearchable
-    }
+    var kind: String
+    var choices: [String]
+    var isRequired: Bool
+    var isSearchable: Bool
 }
 
-public struct FieldChange: Hashable, Sendable {
-    public var label: String?
-    public var description: String?
-    public var isSearchable: Bool?
-    public var maxLength: Int?
-
-    public init(label: String? = nil, description: String? = nil, isSearchable: Bool? = nil, maxLength: Int? = nil) {
-        self.label = label
-        self.description = description
-        self.isSearchable = isSearchable
-        self.maxLength = maxLength
-    }
+struct FieldChange: Hashable, Sendable {
+    var label: String?
+    var description: String?
+    var isSearchable: Bool?
+    var maxLength: Int?
 }
 
-public struct NewStatusWord: Hashable, Sendable {
-    public var value: String
-    public var group: StatusGroup
-    public var meaning: String?
-
-    public init(value: String, group: StatusGroup, meaning: String? = nil) {
-        self.value = value
-        self.group = group
-        self.meaning = meaning
-    }
+struct NewStatusWord: Hashable, Sendable {
+    var value: String
+    var group: StatusGroup
+    var meaning: String?
 }
 
 /// A type the owner makes, under `user.`.
-public struct NewType: Hashable, Sendable {
+struct NewType: Hashable, Sendable {
     /// What follows `user.`, lower case with letters, digits and dots.
-    public var name: String
-    public var label: String
+    var name: String
+    var label: String
     /// Empty leaves it to the Marfa, which makes one from the label.
-    public var plural: String
-    public var icon: String?
+    var plural: String
+    var icon: String?
     /// The type this one is based on; `nil` bases it on nothing.
-    public var parent: String?
+    var parent: String?
 
-    public init(name: String, label: String, plural: String = "", icon: String? = nil, parent: String? = nil) {
+    init(name: String, label: String, plural: String = "", icon: String? = nil, parent: String? = nil) {
         self.name = name
         self.label = label
         self.plural = plural
@@ -139,14 +102,14 @@ public struct NewType: Hashable, Sendable {
         self.parent = parent
     }
 
-    public var id: String { "user.\(name)" }
+    var id: String { "user.\(name)" }
 }
 
 /// The three texts of a type that the owner can change from the type's page.
-public struct TypeWords: Hashable, Sendable {
-    public var label: String
-    public var plural: String
-    public var description: String
+struct TypeWords: Hashable, Sendable {
+    var label: String
+    var plural: String
+    var description: String
 
     init(label: String, plural: String, description: String) {
         self.label = label
@@ -164,14 +127,14 @@ public struct TypeWords: Hashable, Sendable {
 /// It remembers what the Marfa held when it started (``base`` and ``revision``). A save sends that revision and only the
 /// words that differ from ``base``, so a type another sign-in changed since is refused, and a word the owner left alone is
 /// never written back over the Marfa's.
-public struct TypeTextDraft: Hashable, Sendable {
-    public var label: String
-    public var plural: String
-    public var description: String
+struct TypeTextDraft: Hashable, Sendable {
+    var label: String
+    var plural: String
+    var description: String
     /// The words the Marfa held when the draft started, or when it was last rebased.
-    public private(set) var base: TypeWords
+    private(set) var base: TypeWords
     /// The revision the Marfa held them at.
-    public private(set) var revision: String?
+    private(set) var revision: String?
 
     init(_ type: ItemType) {
         let words = TypeWords(type)
@@ -186,7 +149,7 @@ public struct TypeTextDraft: Hashable, Sendable {
     var words: TypeWords { TypeWords(label: label, plural: plural, description: description) }
 
     /// Whether the owner changed any word from what the draft started with.
-    public var hasChanges: Bool { words != base }
+    var hasChanges: Bool { words != base }
 
     /// Takes the Marfa's current type as the new start.
     ///
@@ -216,9 +179,9 @@ public struct TypeTextDraft: Hashable, Sendable {
 }
 
 /// What the Marfa holds for a type that changed while the owner was changing it.
-public struct TypeConflict: Hashable, Sendable {
-    public let current: ItemType?
-    public let revision: String?
+struct TypeConflict: Hashable, Sendable {
+    let current: ItemType?
+    let revision: String?
 }
 
 /// The types of the Marfa: the list with counts and where each came from, one type's words, fields, icon and feed window,
@@ -229,15 +192,15 @@ public struct TypeConflict: Hashable, Sendable {
 /// now. The owner then keeps their words on top of the current type (``keepMine(_:)``) or takes the current one
 /// (``useCurrent(_:)``).
 @MainActor @Observable
-public final class TypesModel: OwnerDraftHolding {
-    public private(set) var load: OwnerLoad = .notLoaded
-    public private(set) var rows: [TypeRow] = []
-    public private(set) var problem: OwnerFailure?
+final class TypesModel: OwnerDraftHolding {
+    private(set) var load: OwnerLoad = .notLoaded
+    private(set) var rows: [TypeRow] = []
+    private(set) var problem: OwnerFailure?
     /// Why the last change to one type was not made, by the type.
-    public private(set) var problems: [String: OwnerFailure] = [:]
-    public private(set) var conflicts: [String: TypeConflict] = [:]
-    public var drafts: [String: TypeTextDraft] = [:]
-    public private(set) var isWorking = false
+    private(set) var problems: [String: OwnerFailure] = [:]
+    private(set) var conflicts: [String: TypeConflict] = [:]
+    var drafts: [String: TypeTextDraft] = [:]
+    private(set) var isWorking = false
 
     private let context: OwnerContext
     private let source: any OwnerTypeSource
@@ -248,7 +211,7 @@ public final class TypesModel: OwnerDraftHolding {
     /// left off.
     private let ownVendor: String?
 
-    public init(
+    init(
         context: OwnerContext, source: any OwnerTypeSource, definitions: (any TypeDefinitionSource)? = nil,
         ownVendor: String? = nil
     ) {
@@ -258,18 +221,18 @@ public final class TypesModel: OwnerDraftHolding {
         self.ownVendor = ownVendor
     }
 
-    public var allowance: OwnerAllowance { context.allowance(of: .schemaWrite) }
-    public var canChange: Bool { allowance.isAllowed }
+    var allowance: OwnerAllowance { context.allowance(of: .schemaWrite) }
+    var canChange: Bool { allowance.isAllowed }
     /// Whether a definition can be changed from here.
     ///
     /// The package has no call yet that reads the whole definition.
-    public var canChangeDefinitions: Bool { canChange && definitions != nil }
+    var canChangeDefinitions: Bool { canChange && definitions != nil }
 
-    public func rows(in group: TypeGroup) -> [TypeRow] { rows.filter { $0.group == group } }
-    public func row(_ id: String) -> TypeRow? { rows.first { $0.id == id } }
+    func rows(in group: TypeGroup) -> [TypeRow] { rows.filter { $0.group == group } }
+    func row(_ id: String) -> TypeRow? { rows.first { $0.id == id } }
 
     /// What cannot change about a type, in the owner's words, or `nil` where all of it can.
-    public func fixedLine(of row: TypeRow) -> String? {
+    func fixedLine(of row: TypeRow) -> String? {
         switch row.group {
         case .yours: nil
         case .fromApps:
@@ -286,7 +249,7 @@ public final class TypesModel: OwnerDraftHolding {
         }
     }
 
-    public func reload() async { await refresh() }
+    func reload() async { await refresh() }
 
     /// Reads the types again, and answers them, or `nil` where the read did not work.
     ///
@@ -300,17 +263,10 @@ public final class TypesModel: OwnerDraftHolding {
             if case .failure(let failure) = result { load = .failed(failure) }
             return nil
         }
-        var counts: [String: Int] = [:]
-        if case .success(let overview) = await context.call({ server throws(MarfaError) in try await server.overview() }
-        ) {
-            counts = Dictionary(overview.types.map { ($0.id, $0.count) }, uniquingKeysWith: { first, _ in first })
-        }
         let shown = types.filter { !Self.isHidden($0.id, ownVendor: ownVendor) }
-        let children = Dictionary(grouping: shown.compactMap { type in type.parent.map { ($0, type.id) } }, by: \.0)
-            .mapValues { $0.map(\.1) }
-        rows = shown.map { type in
-            TypeRow(type: type, group: Self.group(of: type), count: counts[type.id], children: children[type.id] ?? [])
-        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        rows = shown.map { TypeRow(type: $0, group: Self.group(of: $0)) }.sorted {
+            $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
         drafts = drafts.filter { $0.value.hasChanges }
         load = .loaded
         return types
@@ -333,7 +289,7 @@ public final class TypesModel: OwnerDraftHolding {
     // MARK: Words
 
     /// The owner's words for a type, started from what the Marfa holds.
-    public func draft(for id: String) -> TypeTextDraft? {
+    func draft(for id: String) -> TypeTextDraft? {
         if let draft = drafts[id] { return draft }
         guard let row = row(id) else { return nil }
         let draft = TypeTextDraft(row.type)
@@ -341,18 +297,18 @@ public final class TypesModel: OwnerDraftHolding {
         return draft
     }
 
-    public var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } }
+    var hasUnsavedDraft: Bool { drafts.values.contains { $0.hasChanges } }
 
-    public func registerDrafts() { slot.register("Type words", holder: self, in: context) }
+    func registerDrafts() { slot.register("Type words", holder: self, in: context) }
 
-    @discardableResult public func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
+    @discardableResult func unregisterDrafts() -> Task<Void, Never>? { slot.unregister(from: context) }
 
     /// Saves every changed word of every type.
     ///
     /// A draft the owner did not change is never saved, and no sign-in is offered while the app quits.
     ///
     /// The drafts of a refused save stay as typed.
-    public func saveDraft() async -> OwnerFailure? {
+    func saveDraft() async -> OwnerFailure? {
         var first: OwnerFailure?
         for id in drafts.keys.sorted() where drafts[id]?.hasChanges == true {
             if let failure = await saveWords(of: id, asking: false), first == nil { first = failure }
@@ -364,7 +320,7 @@ public final class TypesModel: OwnerDraftHolding {
     ///
     /// A word the owner left alone is not sent, so a change another sign-in made to it stays.
     @discardableResult
-    public func saveWords(of id: String) async -> OwnerFailure? { await saveWords(of: id, asking: true) }
+    func saveWords(of id: String) async -> OwnerFailure? { await saveWords(of: id, asking: true) }
 
     private func saveWords(of id: String, asking: Bool) async -> OwnerFailure? {
         guard let draft = drafts[id], draft.hasChanges else { return nil }
@@ -376,7 +332,7 @@ public final class TypesModel: OwnerDraftHolding {
     }
 
     /// Takes the Marfa's current type in place of the owner's draft, after a conflict.
-    public func useCurrent(_ id: String) {
+    func useCurrent(_ id: String) {
         guard let current = conflicts[id]?.current else { return }
         drafts[id] = TypeTextDraft(current)
         conflicts[id] = nil
@@ -386,16 +342,11 @@ public final class TypesModel: OwnerDraftHolding {
     /// Keeps the owner's words on top of the Marfa's current type, after a conflict, so the next save can go through.
     ///
     /// A word the owner did not touch takes the current value, and a word they changed stays as typed.
-    public func keepMine(_ id: String) {
+    func keepMine(_ id: String) {
         guard let current = conflicts[id]?.current, var draft = drafts[id] else { return }
         draft.rebase(onto: current)
         drafts[id] = draft
         conflicts[id] = nil
-        problems[id] = nil
-    }
-
-    public func discardDraft(_ id: String) {
-        drafts[id] = nil
         problems[id] = nil
     }
 
@@ -413,7 +364,7 @@ public final class TypesModel: OwnerDraftHolding {
     /// Only the words the edits name move in a draft the owner holds for the type, so an unrelated success never drops what
     /// they typed.
     @discardableResult
-    public func change(_ id: String, _ edits: [TypeEdit], revision: String? = nil) async -> OwnerFailure? {
+    func change(_ id: String, _ edits: [TypeEdit], revision: String? = nil) async -> OwnerFailure? {
         await change(id, edits, revision: revision, asking: true)
     }
 
@@ -480,33 +431,13 @@ public final class TypesModel: OwnerDraftHolding {
 
     // MARK: Icon
 
-    /// Sets the owner's icon for any type, or with `nil` takes it away so the maker's shows again.
-    @discardableResult
-    public func setIcon(_ icon: String?, of id: String) async -> OwnerFailure? {
-        guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
-        isWorking = true
-        defer { isWorking = false }
-        let instance = context.instanceID
-        switch await context.call({ server throws(MarfaError) in
-            try await server.setTypeIcon(icon, ofType: id, expecting: instance)
-        }) {
-        case .success:
-            problems[id] = nil
-            await reload()
-            return nil
-        case .failure(let failure):
-            await context.askForMore(failure)
-            return fail(id, failure)
-        }
-    }
-
     // MARK: Making and deleting
 
     /// Makes a type of the owner's.
     ///
     /// The Marfa checks it first, and a refusal keeps what the owner typed.
     @discardableResult
-    public func make(_ new: NewType) async -> OwnerFailure? {
+    func make(_ new: NewType) async -> OwnerFailure? {
         guard canChange else { return fail(new.id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         isWorking = true
         defer { isWorking = false }
@@ -537,7 +468,7 @@ public final class TypesModel: OwnerDraftHolding {
     /// Deletes a type no item, type or setting uses. `force` is for a type the Marfa says is in use, after the owner agreed to
     /// leave the items and settings naming it as they are.
     @discardableResult
-    public func delete(_ id: String, force: Bool = false) async -> OwnerFailure? {
+    func delete(_ id: String, force: Bool = false) async -> OwnerFailure? {
         guard let row = row(id) else { return .notFound }
         guard canChange else { return fail(id, .notPermitted(InstancePermission.schemaWrite.rawValue)) }
         guard row.group == .yours || row.group == .fromApps else { return fail(id, .failed(fixedLine(of: row) ?? "")) }

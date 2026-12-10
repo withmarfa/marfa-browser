@@ -79,7 +79,7 @@ public final class ItemLinkRouter {
     }
 
     /// Clears the refusal once the person has read it.
-    public func dismissRefusal() {
+    func dismissRefusal() {
         refusal = nil
     }
 

@@ -5,7 +5,7 @@ import MarfaAPI
 /// Why a call of the owner's pages did not do what was asked, in terms a page can act on.
 ///
 /// Every case says what happened in plain words through ``message``, and none carries a secret or the owner's text.
-public enum OwnerFailure: Error, Hashable, Sendable {
+enum OwnerFailure: Error, Hashable, Sendable {
     /// The Marfa could not be reached, so nothing was sent or the answer did not come back.
     case offline
     /// The sign-in ended. The owner signs in again.
@@ -36,7 +36,7 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     /// Something else went wrong.
     case failed(String)
 
-    public init(_ error: MarfaError) {
+    init(_ error: MarfaError) {
         if let refusal = error.ownerRefusal {
             switch refusal {
             case .changedSinceRead(let version): self = .changed(version: version, revision: error.currentRevision)
@@ -77,22 +77,22 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     }
 
     /// Whether the Marfa answered that what the page read has changed.
-    public var isConflict: Bool {
+    var isConflict: Bool {
         if case .changed = self { true } else { false }
     }
 
     /// The version of the changed row, where the Marfa named it.
-    public var currentVersion: Int? {
+    var currentVersion: Int? {
         if case .changed(let version, _) = self { version } else { nil }
     }
 
     /// The revision of the changed type, where the Marfa named it.
-    public var currentRevision: String? {
+    var currentRevision: String? {
         if case .changed(_, let revision) = self { revision } else { nil }
     }
 
     /// Whether the owner can sign in again to fix this: a missing permission, or an app sign-in a key cannot give.
-    public var offersSignIn: Bool {
+    var offersSignIn: Bool {
         switch self {
         case .notPermitted, .signedOut, .appSignInRequired: true
         default: false
@@ -100,7 +100,7 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     }
 
     /// Whether the owner can confirm it is them to do this, and then try again.
-    public var offersConfirmation: Bool {
+    var offersConfirmation: Bool {
         switch self {
         case .confirmationNeeded, .notConfirmed: true
         default: false
@@ -108,7 +108,7 @@ public enum OwnerFailure: Error, Hashable, Sendable {
     }
 
     /// Whether what the call named no longer exists, so a page that lists it takes it off the list.
-    public var isGone: Bool {
+    var isGone: Bool {
         switch self {
         case .notFound: true
         case .refused(let refusal):
@@ -122,21 +122,13 @@ public enum OwnerFailure: Error, Hashable, Sendable {
         }
     }
 
-    /// Whether asking again with nothing changed may work.
-    public var offersTryAgain: Bool {
-        switch self {
-        case .offline, .instanceChanged, .failed: true
-        default: false
-        }
-    }
-
     /// What the owner reads: what did not happen and why, with the way forward.
-    public var message: String { message(keepingDraft: false) }
+    var message: String { message(keepingDraft: false) }
 
     /// As ``message``, saying that the owner's changes are kept where the page holds them.
     ///
     /// A page that holds nothing the owner typed uses ``message``, which promises no more than that nothing was overwritten.
-    public func message(keepingDraft: Bool) -> String {
+    func message(keepingDraft: Bool) -> String {
         switch self {
         case .offline:
             String(localized: "This needs a connection to your Marfa. Nothing was changed.", bundle: .module)

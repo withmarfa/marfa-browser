@@ -3,7 +3,7 @@ import Foundation
 import MarfaInstall
 
 /// Marfa on this Mac, as This Mac shows it.
-public enum MarfaState: Sendable, Hashable {
+enum MarfaState: Sendable, Hashable {
     /// Not read yet.
     case unknown
     /// No install, or one removed that keeps its data.
@@ -16,7 +16,7 @@ public enum MarfaState: Sendable, Hashable {
 }
 
 /// Work This Mac does on Marfa.
-public enum MarfaTask: Sendable, Hashable {
+enum MarfaTask: Sendable, Hashable {
     case starting
     case stopping
     case removing
@@ -42,7 +42,7 @@ public enum MarfaProblem: Sendable, Hashable {
 }
 
 /// The connector host on this Mac, as This Mac shows it.
-public enum HostState: Sendable, Hashable {
+enum HostState: Sendable, Hashable {
     /// Not read yet.
     case unknown
     case notInstalled
@@ -64,23 +64,23 @@ public enum HostState: Sendable, Hashable {
 }
 
 /// Why the connector host was not installed, as its log keeps it.
-public struct HostFailure: Sendable, Hashable {
+struct HostFailure: Sendable, Hashable {
     /// Everything the step that failed said, for Show Log.
-    public let log: String
+    let log: String
 }
 
 /// A connector host linked to a Marfa, which its Marfa lists until it is asked to forget it, even once it is taken off
 /// this Mac.
-public struct StillListed: Sendable, Hashable, Codable {
-    public let id: String
+struct StillListed: Sendable, Hashable, Codable {
+    let id: String
     /// The address of the Marfa that lists it.
-    public let origin: String?
+    let origin: String?
 }
 
 /// The newest connector host release, and when This Mac checked.
 public struct HostUpdateCheck: Sendable, Hashable {
     public let update: ConnectorHostUpdate
-    public let checkedAt: Date
+    let checkedAt: Date
 }
 
 /// Why something asked of the connector host did not happen.
@@ -131,23 +131,23 @@ extension LocalPrograms {
     public var isRemovingMarfa: Bool { jobs[.marfa]?.work == .removingMarfa }
 
     /// Whether work is under way on Marfa on this Mac.
-    public var isWorkingOnMarfa: Bool { jobs[.marfa] != nil }
+    var isWorkingOnMarfa: Bool { jobs[.marfa] != nil }
 
     /// Whether work is under way on the connector host.
-    public var isWorkingOnHost: Bool { jobs[.host] != nil }
+    var isWorkingOnHost: Bool { jobs[.host] != nil }
 
     /// Whether This Mac may install the connector host: a build that may not touch the person's own has none to
     /// install unless a test home is set.
-    public var canInstallHost: Bool { host != nil }
+    var canInstallHost: Bool { host != nil }
 
     /// Where Marfa's files are on this Mac, when this build may look after Marfa.
-    public var serverFolder: URL? { installer?.configuration.serverFolder }
+    var serverFolder: URL? { installer?.configuration.serverFolder }
 
     /// The home folder Marfa's install runs with, when this build may look after Marfa.
-    public var marfaHome: URL? { installer?.configuration.home }
+    var marfaHome: URL? { installer?.configuration.home }
 
     /// Marfa's log on this Mac, when this build may look after Marfa.
-    public var marfaLog: URL? { installer?.configuration.log }
+    var marfaLog: URL? { installer?.configuration.log }
 
     // MARK: Reading
 
@@ -157,7 +157,7 @@ extension LocalPrograms {
     /// A read never waits for work under way, and what it finds is dropped when work starts meanwhile. An update the
     /// open Marfa reports under way is followed until it ends. The connector host's newest release is checked at the
     /// first read in each run of the app.
-    public func readThisMac(open control: (any MarfaControl)?) async {
+    func readThisMac(open control: (any MarfaControl)?) async {
         await Task { @MainActor in
             await readMarfa(open: control)
             await readHost(open: control?.address)
@@ -279,14 +279,14 @@ extension LocalPrograms {
     // MARK: Marfa
 
     /// Starts Marfa on this Mac.
-    public func startMarfa() async {
+    func startMarfa() async {
         await lifecycle(.starting, problem: MarfaProblem.notStarted) { installer throws(InstallFailure) in
             try await installer.start()
         }
     }
 
     /// Stops Marfa on this Mac, keeping its service, data and settings.
-    public func stopMarfa() async {
+    func stopMarfa() async {
         await lifecycle(.stopping, problem: MarfaProblem.notStopped) { installer throws(InstallFailure) in
             try await installer.stop()
         }
@@ -316,7 +316,7 @@ extension LocalPrograms {
     /// When the Marfa open in the window is this one, `close` closes it first, saving its text: it answers `nil` once
     /// it closed, or why it did not, and then nothing is removed. Answers whether Marfa was removed.
     @discardableResult
-    public func removeMarfa(closingFirst close: (@MainActor () async -> String?)? = nil) async -> Bool {
+    func removeMarfa(closingFirst close: (@MainActor () async -> String?)? = nil) async -> Bool {
         guard let installer, jobs[.marfa] == nil, !isInstalling else { return false }
         let status: ServerStatus?
         switch thisMacMarfa {
@@ -346,7 +346,7 @@ extension LocalPrograms {
 
     /// Moves Marfa on this Mac to its newest release through the server's own update, and waits until the server says
     /// how it ended: the app's connection may drop while the server restarts.
-    public func updateMarfa(using control: any MarfaControl) async {
+    func updateMarfa(using control: any MarfaControl) async {
         guard jobs[.marfa] == nil, !isInstalling, case .installed(let status) = thisMacMarfa,
             SameMarfa.isThisMacs(status, open: control.address), let update = serverUpdate, update.isAvailable,
             update.updatesItself
@@ -416,7 +416,7 @@ extension LocalPrograms {
     /// When the installer fails or stops before the host is linked, the Marfa is asked to forget the host it made, and
     /// a host it does not forget shows as still listed. The host is kept on record until the Marfa forgets it, so a
     /// quit that stops waiting for the Marfa still shows it next time.
-    public func installHost(on control: any MarfaControl, named name: String) async {
+    func installHost(on control: any MarfaControl, named name: String) async {
         guard let host, jobs[.host] == nil else { return }
         switch connectorHost {
         case .notInstalled, .failed, .stillListed: break
@@ -455,7 +455,7 @@ extension LocalPrograms {
 
     /// Reads the connector host again after an install that did not finish and could not read it, then keeps the host
     /// the Marfa made when it is linked here, or asks the Marfa to forget it when it is not.
-    public func settleHost(on control: any MarfaControl) async {
+    func settleHost(on control: any MarfaControl) async {
         guard let host, jobs[.host] == nil, case .mayBeListed(let listed) = connectorHost,
             SameMarfa.matches(listed.origin, control.address)
         else { return }
@@ -485,7 +485,7 @@ extension LocalPrograms {
     }
 
     /// Checks whether a newer connector host is out, without installing it.
-    public func checkHostUpdate() async {
+    func checkHostUpdate() async {
         guard let host, !isCheckingHost, case .installed = connectorHost else { return }
         isCheckingHost = true
         hasCheckedHost = true
@@ -500,7 +500,7 @@ extension LocalPrograms {
     }
 
     /// Installs the newer connector host the last check found, which the host starts once its running copy exits.
-    public func updateHost() async {
+    func updateHost() async {
         guard let host, jobs[.host] == nil, !isCheckingHost, case .installed(let status) = connectorHost,
             let check = hostCheck, check.update.available
         else { return }
@@ -520,7 +520,7 @@ extension LocalPrograms {
     }
 
     /// Turns the connector host's daily check for a newer release on or off.
-    public func setHostDailyUpdates(_ on: Bool) async {
+    func setHostDailyUpdates(_ on: Bool) async {
         guard let host, jobs[.host] == nil, case .installed = connectorHost else { return }
         if case .dailyUpdatesNotChanged = hostProblem { hostProblem = nil }
         dailyUpdatesChange = on
@@ -541,7 +541,7 @@ extension LocalPrograms {
     /// another Marfa, or its Marfa does not forget it, the host stays listed there, and This Mac says so:
     /// ``retryUnlisting(on:)`` asks again. A build that may not touch the person's own connector host removes nothing
     /// while the person's runs.
-    public func removeHost(on control: (any MarfaControl)?) async {
+    func removeHost(on control: (any MarfaControl)?) async {
         guard let host, jobs[.host] == nil else { return }
         let status: ConnectorHostStatus?
         switch connectorHost {
@@ -587,7 +587,7 @@ extension LocalPrograms {
     }
 
     /// Asks the open Marfa again to forget a host taken off this Mac.
-    public func retryUnlisting(on control: any MarfaControl) async {
+    func retryUnlisting(on control: any MarfaControl) async {
         guard jobs[.host] == nil, case .stillListed(let listed) = connectorHost,
             SameMarfa.matches(listed.origin, control.address)
         else { return }

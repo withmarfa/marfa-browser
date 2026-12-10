@@ -26,7 +26,7 @@ public enum ExportInterval: String, CaseIterable, Sendable, Hashable {
 @Observable
 public final class AccountPaneModel {
     /// Where an export the person asked for stands.
-    public enum Transfer: Sendable, Hashable {
+    enum Transfer: Sendable, Hashable {
         case idle
         /// It waits for the automatic export under way, and starts when that ends.
         case waiting
@@ -38,37 +38,37 @@ public final class AccountPaneModel {
     }
 
     /// The bytes of the files kept on this Mac, each `nil` until measured.
-    public private(set) var sizes: FileSizes = .unmeasured
+    private(set) var sizes: FileSizes = .unmeasured
     /// The items and bytes of the copy's store, or `nil` until measured and when the read failed.
-    public private(set) var copySize: CopySize?
+    private(set) var copySize: CopySize?
     /// Whether the copy's store is being measured.
-    public var isMeasuringCopy: Bool { measuringCopy > 0 }
+    var isMeasuringCopy: Bool { measuringCopy > 0 }
     /// Whether the files are being measured.
-    public var isMeasuring: Bool { measuring > 0 }
+    var isMeasuring: Bool { measuring > 0 }
     /// Whether the Marfa is being asked what only it can say, such as what a key holds.
-    public var isRefreshing: Bool { refreshing > 0 }
+    var isRefreshing: Bool { refreshing > 0 }
     /// Why the sizes or the last Clear failed, until the next try.
-    public private(set) var filesProblem: String?
-    public private(set) var isClearing = false
+    private(set) var filesProblem: String?
+    private(set) var isClearing = false
     /// Whether Clear waits for the person to confirm it, because the files can't be fetched again now.
-    public var confirmingClear = false
+    var confirmingClear = false
 
     /// The export the person asked for.
     ///
     /// An automatic export never changes it.
-    public private(set) var export: Transfer = .idle
+    private(set) var export: Transfer = .idle
     /// Whether an automatic export is under way.
-    public private(set) var isExportingAutomatically = false
+    private(set) var isExportingAutomatically = false
 
-    public private(set) var interval: ExportInterval
+    private(set) var interval: ExportInterval
     /// The folder exports go to on their own, or `nil` when none was chosen or the chosen one can't be found.
-    public private(set) var folder: URL?
+    private(set) var folder: URL?
     /// Why the last export on its own failed, until one succeeds.
-    public private(set) var scheduleProblem: String?
+    private(set) var scheduleProblem: String?
 
-    public private(set) var isAllowing = false
+    private(set) var isAllowing = false
     /// Why the last Allow More failed, until the next try.
-    public private(set) var allowProblem: String?
+    private(set) var allowProblem: String?
 
     /// The refreshes and measures under way, which can overlap when the account changes during one.
     private var refreshing = 0
@@ -116,10 +116,10 @@ public final class AccountPaneModel {
     public var account: AccountState? { control.account }
 
     /// Whether the Marfa can be reached, so an export can run.
-    public var canReachMarfa: Bool { account?.reach == .reachable }
+    var canReachMarfa: Bool { account?.reach == .reachable }
 
     /// Why an export can't run now, or `nil` when it can.
-    public var exportUnavailable: String? {
+    var exportUnavailable: String? {
         switch account?.reach {
         case .reachable: nil
         case .signInRefused: Words.whenSignInAccepted
@@ -130,7 +130,7 @@ public final class AccountPaneModel {
     // MARK: Files
 
     /// Asks the Marfa what only it knows, then measures the files.
-    public func refresh() async {
+    func refresh() async {
         refreshFolder()
         refreshing += 1
         await control.refresh()
@@ -142,7 +142,7 @@ public final class AccountPaneModel {
 
     /// Acts on a change of the account: asks the Marfa again once it can be reached, and measures again once a fill
     /// ends, because the copy can't measure its attachments while it fills.
-    public func accountChanged(from old: AccountState?, to new: AccountState?) async {
+    func accountChanged(from old: AccountState?, to new: AccountState?) async {
         if new?.reach == .reachable, old?.reach != .reachable {
             await refresh()
         } else if old?.isFilling == true, new?.isFilling == false {
@@ -153,7 +153,7 @@ public final class AccountPaneModel {
     }
 
     /// Measures the files kept on this Mac.
-    public func measure() async {
+    func measure() async {
         guard account != nil else {
             sizes = .unmeasured
             return
@@ -170,7 +170,7 @@ public final class AccountPaneModel {
     }
 
     /// Measures the copy's store, and leaves no size when it can't be read.
-    public func measureCopy() async {
+    func measureCopy() async {
         guard account != nil else {
             copySize = nil
             return
@@ -185,7 +185,7 @@ public final class AccountPaneModel {
     }
 
     /// Clears the opened files at once while the Marfa can be reached, and asks first while it can't.
-    public func clear() async {
+    func clear() async {
         guard account != nil, !isClearing else { return }
         if canReachMarfa {
             await clearNow()
@@ -198,7 +198,7 @@ public final class AccountPaneModel {
     ///
     /// Attachments, files waiting to be sent and files part fetched stay: the data layer removes only what the Marfa
     /// can send again.
-    public func clearNow() async {
+    func clearNow() async {
         confirmingClear = false
         guard account != nil, !isClearing else { return }
         isClearing = true
@@ -221,7 +221,7 @@ public final class AccountPaneModel {
     ///
     /// While an automatic export runs, this one waits for it and then starts. While the Marfa can't be reached it
     /// fails at once and says why.
-    public func startExport(to destination: URL) {
+    func startExport(to destination: URL) {
         guard export != .running, export != .waiting else { return }
         if let reason = exportUnavailable {
             export = .failed(reason)
@@ -250,7 +250,7 @@ public final class AccountPaneModel {
     /// Stops the export the person asked for, or stops it waiting.
     ///
     /// The archive arrives in a temporary file, so nothing is left at the destination.
-    public func cancelExport() {
+    func cancelExport() {
         exporting?.cancel()
         if export == .waiting { export = .idle }
     }
@@ -258,7 +258,7 @@ public final class AccountPaneModel {
     /// Stops the automatic export under way.
     ///
     /// The last export in the folder stays.
-    public func cancelAutomaticExport() {
+    func cancelAutomaticExport() {
         automatic?.cancel()
     }
 
@@ -267,13 +267,8 @@ public final class AccountPaneModel {
         await exporting?.value
     }
 
-    /// Waits for the automatic export under way, if any.
-    func finishAutomaticExport() async {
-        await automatic?.value
-    }
-
     /// A name for a new export, such as `mira.marfa.so 2026-12-07.tar`.
-    public func suggestedName() -> String {
+    func suggestedName() -> String {
         let day = now().formatted(.iso8601.year().month().day())
         return "\(account?.host ?? "Marfa") \(day).tar"
     }
@@ -308,10 +303,10 @@ public final class AccountPaneModel {
     }
 
     /// Whether a time is chosen but its folder can't be found, so no export runs until it can.
-    public var folderMissing: Bool { interval != .never && folder == nil }
+    var folderMissing: Bool { interval != .never && folder == nil }
 
     /// The time of the last export the open Marfa made on its own, if any.
-    public var lastExport: Date? {
+    var lastExport: Date? {
         _ = exportsRecorded
         return instanceID().flatMap { defaults.object(forKey: Key.lastExport(of: $0)) as? Date }
     }
@@ -337,7 +332,7 @@ public final class AccountPaneModel {
     ///
     /// It looks for the folder again first, so a folder that comes back is used again. It shows in the Export
     /// automatically row, and leaves the export the person asked for as it was.
-    public func exportIfDue() async {
+    func exportIfDue() async {
         refreshFolder()
         guard isExportDue, let folder, let host = account?.host, let instance = instanceID() else { return }
         isExportingAutomatically = true
@@ -411,7 +406,7 @@ public final class AccountPaneModel {
     /// Signs in again so the owner can allow what this sign-in left out.
     ///
     /// The copy stays open.
-    public func allowMore(using session: WebAuthenticationSession) async {
+    func allowMore(using session: WebAuthenticationSession) async {
         guard !isAllowing else { return }
         isAllowing = true
         defer { isAllowing = false }

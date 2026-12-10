@@ -21,8 +21,6 @@ private final class Kept: OwnerFolders {
     var asked: [Call] { calls.withLock { $0 } }
 
     func list() async throws -> [ListedFolder] { listed }
-    func pause(_ directory: URL) async throws -> Bool { true }
-    func resume(_ directory: URL) async throws -> Bool { true }
     func remove(_ directory: URL) async throws -> FolderRemoval {
         calls.withLock { $0.append(.remove(directory.lastPathComponent)) }
         throw MarfaError.invalid(message: "not removed in this test")

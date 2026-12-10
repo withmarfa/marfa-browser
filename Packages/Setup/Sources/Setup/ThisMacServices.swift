@@ -4,7 +4,7 @@ import MarfaAPI
 import MarfaInstall
 
 /// What installs and looks after the connector host on this Mac: `LocalConnectorHost`, or a stand-in in a test.
-public protocol ConnectorHostInstalling: Sendable {
+protocol ConnectorHostInstalling: Sendable {
     func install(
         link: URL, arguments: [String], progress: @escaping @Sendable (LocalConnectorHost.Progress) -> Void
     ) async throws(InstallFailure)
@@ -21,9 +21,9 @@ extension LocalConnectorHost: ConnectorHostInstalling {}
 public struct ControlFailure: Error, Sendable, Hashable {
     public let reason: String
     /// Whether the Marfa holds no such thing, such as a host already deleted.
-    public let isNotFound: Bool
+    let isNotFound: Bool
 
-    public init(reason: String, isNotFound: Bool = false) {
+    init(reason: String, isNotFound: Bool = false) {
         self.reason = reason
         self.isNotFound = isNotFound
     }
@@ -33,11 +33,6 @@ public struct ControlFailure: Error, Sendable, Hashable {
 public struct NewConnectorHost: Sendable, Hashable {
     public let id: String
     public let link: URL
-
-    public init(id: String, link: URL) {
-        self.id = id
-        self.link = link
-    }
 }
 
 /// The release a Marfa runs, the newest it found, and how far an update to it has come.
@@ -51,13 +46,14 @@ public struct ServerUpdate: Sendable, Hashable {
 
     /// The last update that finished.
     public struct Finished: Sendable, Hashable {
-        public let outcome: Outcome
+        let outcome: Outcome
         /// The release the update moved to, or tried to.
-        public let release: String
-        public let finishedAt: Date
+        let release: String
+        // periphery:ignore - Equality compares it, which tells a new update from the one before.
+        let finishedAt: Date
         public let reason: String?
 
-        public init(outcome: Outcome, release: String, finishedAt: Date, reason: String? = nil) {
+        init(outcome: Outcome, release: String, finishedAt: Date, reason: String? = nil) {
             self.outcome = outcome
             self.release = release
             self.finishedAt = finishedAt
@@ -66,20 +62,20 @@ public struct ServerUpdate: Sendable, Hashable {
     }
 
     /// The release the server runs.
-    public let release: String
+    let release: String
     /// The newest release found, or `nil` where none was.
-    public let newest: String?
+    let newest: String?
     /// Whether ``newest`` is newer than ``release``.
-    public let isAvailable: Bool
+    let isAvailable: Bool
     /// Whether the server moves to a newer release itself, as one installed as a service does.
-    public let updatesItself: Bool
+    let updatesItself: Bool
     /// Whether an update is under way.
-    public let isMoving: Bool
+    let isMoving: Bool
     /// The release an update under way moves to.
-    public let movingTo: String?
+    let movingTo: String?
     public let last: Finished?
 
-    public init(
+    init(
         release: String, newest: String?, isAvailable: Bool, updatesItself: Bool, isMoving: Bool = false,
         movingTo: String? = nil, last: Finished? = nil
     ) {
