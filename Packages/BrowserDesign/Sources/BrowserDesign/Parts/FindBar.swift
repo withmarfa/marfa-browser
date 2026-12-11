@@ -23,7 +23,6 @@ public struct FindBar: View {
     private let next: @MainActor () -> Void
     private let previous: @MainActor () -> Void
     private let close: @MainActor () -> Void
-    @FocusState private var fieldHasFocus: Bool
 
     /// Creates the bar.
     ///
@@ -56,10 +55,12 @@ public struct FindBar: View {
                 Text(Words.find)
             }
             .textFieldStyle(.plain)
-            .focused($fieldHasFocus)
+            .takesKeyboard(once: focusRequest)
             .scaledFrame(width: ControlWidth.choice)
+            .onSubmit(next)
             .onKeyPress(.return, phases: .down) { press in
-                press.modifiers.contains(.shift) ? previous() : next()
+                guard press.modifiers.contains(.shift) else { return .ignored }
+                previous()
                 return .handled
             }
             .onExitCommand(perform: close)
@@ -79,7 +80,6 @@ public struct FindBar: View {
         .lineLimit(1)
         .fixedSize()
         .floatingSurface(in: Capsule(), shadow: .bar)
-        .onChange(of: focusRequest, initial: true) { fieldHasFocus = true }
     }
 
     private var canStep: Bool {
@@ -90,7 +90,8 @@ public struct FindBar: View {
     @ViewBuilder private var reading: some View {
         switch count {
         case .waiting:
-            EmptyView()
+            // Holds the reading's width, so the bar keeps its size while the page answers.
+            Color.clear.frame(width: 0, height: 0)
         case .found(_, 0):
             BarReading(Text(Words.noMatches))
         case .found(0, let total):
