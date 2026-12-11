@@ -181,7 +181,8 @@ private struct EditorContent: View {
         }
     }
 
-    /// The find bar, then the link note and the session's notices, newest last, floating at the top of the page under the item's bar.
+    /// The find bar, then the link note and the session's notices, newest last, floating at the top of the page under
+    /// the item's bar.
     ///
     /// They float over the heading in the column's width, so they never move the title or the text, and come and go
     /// on the window's motion.
