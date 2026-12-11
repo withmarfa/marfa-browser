@@ -39,6 +39,9 @@ Add a field or a type here only in a pull request that says why more than one pa
 - `WindowOrder`: the order a set of windows was used in, and `tracksWindow(in:as:)`, the one modifier that reports a
   window's appearance, activation and close to it; the sign-out question, the reports and links each keep one.
 - `QuitDecision`: decides every quit, in an order that keeps the person's text (see Quit).
+- `Words`: the words the app target and this package show (the quit alert, the Quit and Check for Updates commands, OK, and why a
+  field could not keep its text). Their keys are in `Localizable.xcstrings`; add a word to the catalog and to `Words` together,
+  and `WordsTests` fails when they differ. The app target types no words of its own.
 
 ## Text fields
 

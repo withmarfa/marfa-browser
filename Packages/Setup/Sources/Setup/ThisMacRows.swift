@@ -114,7 +114,7 @@ struct ThisMacRows {
         }
         let second = offersUpdate(status) ? Words.available(programs.serverUpdate?.newest ?? "") : reach(status)
         return ProgramRow(
-            name: name, line: RowLine(words: "\(stateSentence(status)) \(second)"),
+            name: name, line: RowLine(words: Words.marfaLine(stateSentence(status), second)),
             end: .buttons(lifecycleButtons(status)))
     }
 
@@ -317,7 +317,7 @@ struct ThisMacRows {
             parts.append(available ? Words.available(check.update.newest) : checked(check.checkedAt))
         }
         return ProgramRow(
-            name: hostName(status), line: RowLine(words: parts.joined(separator: " ")), end: .buttons(buttons))
+            name: hostName(status), line: RowLine(words: Words.hostLine(parts)), end: .buttons(buttons))
     }
 
     private func hostName(_ status: ConnectorHostStatus) -> String {

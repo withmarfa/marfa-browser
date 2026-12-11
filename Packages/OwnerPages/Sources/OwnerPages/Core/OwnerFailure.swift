@@ -131,33 +131,26 @@ enum OwnerFailure: Error, Hashable, Sendable {
     func message(keepingDraft: Bool) -> String {
         switch self {
         case .offline:
-            String(localized: "This needs a connection to your Marfa. Nothing was changed.", bundle: .module)
+            Words.failureOffline.string
         case .signedOut:
-            String(localized: "Your Marfa ended this sign-in. Sign in again to go on.", bundle: .module)
+            Words.failureSignedOut.string
         case .notPermitted(let scope): Self.permissionLine(scope)
         case .notCuredBySignIn(let scope):
-            String(
-                localized: "Your Marfa refused this: it needs “\(scope)”, which signing in again doesn’t give.",
-                bundle: .module)
+            Words.failureNotCuredBySignIn(scope)
         case .notFound:
-            String(localized: "It was removed somewhere else.", bundle: .module)
+            Words.failureRemovedElsewhere.string
         case .changed:
             keepingDraft
-                ? String(
-                    localized: "It changed somewhere else. Your changes are kept here, and nothing was overwritten.",
-                    bundle: .module)
-                : String(
-                    localized: "It changed somewhere else, so this was not done. Nothing was overwritten.",
-                    bundle: .module)
+                ? Words.failureChangedKeepingDraft.string
+                : Words.failureChanged.string
         case .instanceChanged:
-            String(localized: "A different Marfa answers at this address. Nothing was changed.", bundle: .module)
+            Words.failureInstanceChanged.string
         case .notConfirmed:
-            String(localized: "Nothing was changed: the sign-in wasn’t confirmed.", bundle: .module)
+            Words.failureNotConfirmed.string
         case .confirmationNeeded:
-            String(localized: "Confirm it’s you to do this. Nothing was changed.", bundle: .module)
+            Words.failureConfirmationNeeded.string
         case .appSignInRequired:
-            String(
-                localized: "This needs the app you signed in with, not a key. Sign in again to do it.", bundle: .module)
+            Words.failureAppSignInRequired.string
         case .refused(let refusal): Self.line(for: refusal)
         case .rejected(let words), .failed(let words): words
         }
@@ -165,104 +158,98 @@ enum OwnerFailure: Error, Hashable, Sendable {
 
     /// One line naming what the credential isn't allowed to do.
     static func permissionLine(_ scope: String?) -> String {
-        guard let scope else { return String(localized: "You haven’t allowed this yet.", bundle: .module) }
+        guard let scope else { return Words.permissionNotAllowed.string }
         guard let permission = InstancePermission(rawValue: scope) else {
-            return String(localized: "You haven’t allowed this yet: it needs “\(scope)”.", bundle: .module)
+            return Words.permissionNotAllowedNeeds(scope)
         }
-        return String(localized: "You haven’t allowed \(OwnerWords.allowedTo(permission)).", bundle: .module)
+        return Words.permissionNotAllowedTo(Words.allowedTo(permission))
     }
 
     private static func line(for refusal: OwnerRefusal) -> String {
         switch refusal {
         case .restoreRunning:
-            String(localized: "A restore is running. Try again when it has finished.", bundle: .module)
+            Words.refusalRestoreRunning.string
         case .writeContention:
-            String(localized: "Your Marfa is busy with another change. Try again in a moment.", bundle: .module)
+            Words.refusalWriteContention.string
         case .storeUnavailable:
-            String(localized: "The place files are kept can’t be reached right now.", bundle: .module)
+            Words.refusalStoreUnavailable.string
         case .changedDuringCall, .changedSinceRead:
-            String(localized: "It changed while this was happening. Read it again and then retry.", bundle: .module)
+            Words.refusalChangedDuringCall.string
         case .updateNotReady:
-            String(localized: "The update isn’t ready to install yet.", bundle: .module)
+            Words.refusalUpdateNotReady.string
         case .updateUnavailable:
-            String(localized: "There is no update to install.", bundle: .module)
+            Words.refusalUpdateUnavailable.string
         case .housekeepingJobNotFound:
-            String(localized: "Your Marfa doesn’t know that job.", bundle: .module)
+            Words.refusalJobUnknown.string
         case .housekeepingJobRunning:
-            String(localized: "That job is already running.", bundle: .module)
+            Words.refusalJobRunning.string
         case .noBackupDestination:
-            String(localized: "Choose where backups go first.", bundle: .module)
+            Words.refusalNoBackupDestination.string
         case .backupNotFound:
-            String(localized: "That backup is no longer there.", bundle: .module)
+            Words.refusalBackupNotFound.string
         case .backupFilesMissing, .backupPartsMissing:
-            String(
-                localized: "Some of what this backup needs is missing, so it can’t be restored whole.", bundle: .module)
+            Words.refusalBackupPartsMissing.string
         case .entryUnrestorable:
-            String(localized: "Part of this backup can’t be read.", bundle: .module)
+            Words.refusalEntryUnrestorable.string
         case .enforcementUnreadable:
-            String(localized: "The write rules couldn’t be read. Nothing was changed.", bundle: .module)
+            Words.refusalEnforcementUnreadable.string
         case .linkTaken:
-            String(localized: "Another link already uses that name.", bundle: .module)
+            Words.refusalLinkTaken.string
         case .sourceHeld, .keySourceTaken:
-            String(localized: "Another key or plugin already holds that source.", bundle: .module)
+            Words.refusalSourceTaken.string
         case .blobNotFound, .blobCopyNotFound:
-            String(localized: "That file is no longer stored there.", bundle: .module)
+            Words.refusalBlobNotFound.string
         case .copiesBelowMinimum:
-            String(localized: "This would leave fewer copies of a file than the minimum.", bundle: .module)
+            Words.refusalCopiesBelowMinimum.string
         case .copyHeldByBackup:
-            String(localized: "A backup holds this copy, so it can’t be removed.", bundle: .module)
+            Words.refusalCopyHeldByBackup.string
         case .signInAddressChangeUnconfirmed:
-            String(localized: "Check what this change does, then confirm it.", bundle: .module)
+            Words.refusalAddressChangeUnconfirmed.string
         case .signInAddressCheckFailed:
-            String(localized: "The new address couldn’t be checked. Nothing was changed.", bundle: .module)
+            Words.refusalAddressCheckFailed.string
         case .cloudLinkExists:
-            String(localized: "This Marfa is already linked to Marfa Cloud.", bundle: .module)
+            Words.refusalCloudLinkExists.string
         case .cloudUnavailable:
-            String(localized: "Marfa Cloud isn’t answering right now.", bundle: .module)
+            Words.refusalCloudUnavailable.string
         case .noPublicListener:
-            String(localized: "This Marfa has no public address to link.", bundle: .module)
+            Words.refusalNoPublicListener.string
         case .bulkJobNotFound:
-            String(localized: "That job is no longer there.", bundle: .module)
+            Words.refusalBulkJobNotFound.string
         case .purgeNotConfirmed:
-            String(localized: "Deleting for good needs your confirmation.", bundle: .module)
+            Words.refusalPurgeNotConfirmed.string
         case .bulkCapExceeded(let cap):
-            cap.map { String(localized: "That is more than \($0) at once. Choose fewer.", bundle: .module) }
-                ?? String(localized: "That is more than can be done at once. Choose fewer.", bundle: .module)
+            cap.map { Words.refusalBulkCap($0) }
+                ?? Words.refusalBulkCapUnknown.string
         case .idempotencyKeyReused:
-            String(localized: "That was already sent. Try again.", bundle: .module)
+            Words.refusalIdempotencyKeyReused.string
         case .signInNotFound, .passkeyNotFound, .keyNotFound, .grantNotFound, .appVendorNotFound, .webhookNotFound,
             .edgeTypeNotFound, .endpointNotFound, .deliveryNotFound:
-            String(localized: "It was removed somewhere else.", bundle: .module)
+            Words.failureRemovedElsewhere.string
         case .edgeTypeInUse, .typeInUse:
-            String(localized: "Items still use it, so it can’t be deleted.", bundle: .module)
+            Words.refusalTypeInUse.string
         case .typeHasSubtypes:
-            String(localized: "Other types are built on it, so it can’t be deleted.", bundle: .module)
+            Words.refusalTypeHasSubtypes.string
         case .invalidTransition:
-            String(localized: "It can’t move from its present state to that one.", bundle: .module)
+            Words.refusalInvalidTransition.string
         case .privateAddressRefused:
-            String(
-                localized: "That points at a private address. Allow private addresses first if you mean it.",
-                bundle: .module)
+            Words.refusalPrivateAddress.string
         case .webhookCap(let cap):
-            cap.map { String(localized: "A Marfa holds at most \($0) webhooks.", bundle: .module) }
-                ?? String(localized: "This Marfa holds as many webhooks as it can.", bundle: .module)
+            cap.map { Words.refusalWebhookCap($0) }
+                ?? Words.refusalWebhookCapUnknown.string
         case .redeliveryRefused(let reason): Self.line(for: reason)
         @unknown default:
-            String(localized: "Your Marfa refused this.", bundle: .module)
+            Words.refusalOther.string
         }
     }
 
     private static func line(for reason: WebhookRedeliveryReason) -> String {
         switch reason {
-        case .webhookInactive: String(localized: "Turn on sending to send this delivery again.", bundle: .module)
+        case .webhookInactive: Words.redeliveryWebhookInactive.string
         case .credentialUnavailable:
-            String(
-                localized:
-                    "The key or app that made this webhook no longer has access. Make a new webhook for future deliveries.",
-                bundle: .module)
-        case .deliveryNotFailed: String(localized: "Only failed deliveries can be sent again.", bundle: .module)
-        case .deliveryExpired: String(localized: "This delivery expired and can’t be sent again.", bundle: .module)
-        default: String(localized: "This delivery can’t be sent again.", bundle: .module)
+            Words.redeliveryCredentialUnavailable.string
+        case .deliveryNotFailed: Words.redeliveryDeliveryNotFailed.string
+        case .deliveryExpired: Words.redeliveryDeliveryExpired.string
+        default: Words.redeliveryRefused.string
         }
     }
 }

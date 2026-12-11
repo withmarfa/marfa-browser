@@ -235,7 +235,7 @@ public struct SignOutQuestion: Sendable, Hashable {
     public var message: String {
         if isWaitingOnly {
             let host = host ?? Words.heldThisMarfa.string
-            return writes.count == 1 ? Words.heldStayOne(host) : Words.heldStayMany(host)
+            return Words.heldStay(writes.count, host: host)
         }
         var sentences: [String] = []
         switch retry {
@@ -258,7 +258,7 @@ public struct SignOutQuestion: Sendable, Hashable {
             if case .needsPermission(let grant) = write.standing { grant } else { nil }
         }
         if !permission.isEmpty {
-            let missing = Self.list(Array(Set(permission.map(Self.words))).sorted())
+            let missing = Set(permission.map(Self.words)).sorted().formatted(.list(type: .or))
             sentences.append(Words.heldPermission(missing, changes: Self.changes(permission.count)))
         }
         let refused = writes.count { $0.standing == .refused }
@@ -298,14 +298,6 @@ public struct SignOutQuestion: Sendable, Hashable {
         case .edgeType: return reading ? Words.grantReadingLinks(grant.name) : Words.grantChangingLinks(grant.name)
         case .extension:
             return reading ? Words.grantReadingExtension(grant.name) : Words.grantChangingExtension(grant.name)
-        }
-    }
-
-    private static func list(_ parts: [String]) -> String {
-        switch parts.count {
-        case 0: ""
-        case 1: parts[0]
-        default: Words.heldList(parts.dropLast().joined(separator: ", "), or: parts.last ?? "")
         }
     }
 }

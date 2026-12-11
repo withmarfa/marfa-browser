@@ -142,12 +142,11 @@ extension Words {
         "address.plainHTTP", "connection.differentMarfa", "connection.firstOpen", "data.filter",
         "grant.changingExtension", "grant.changingLinks", "grant.changingType", "grant.readingExtension",
         "grant.readingLinks", "grant.readingType", "held.changes", "held.discardKeeps", "held.discardRemoves",
-        "held.forSignIn", "held.list", "held.permission", "held.waiting", "held.sentInstead", "held.stayMany",
-        "held.stayOne", "held.titleWaiting",
+        "held.forSignIn", "held.permission", "held.waiting", "held.sentInstead", "held.stay", "held.titleWaiting",
         "held.refused", "held.setAside", "held.behind", "organise.fieldNotText", "organise.needsField",
         "save.blockedGrant",
         "save.refusedField", "save.refusedGrant", "save.refusedWhy", "save.refusedError",
-        "save.tooLargeBy", "signOut.failureLine", "signOut.reachedMany", "signOut.reachedOne",
+        "save.tooLargeBy", "signOut.failureLine", "signOut.reached",
         "signOut.stillSignedIn", "signOut.textNotKept",
     ]
 
@@ -250,11 +249,6 @@ extension Words {
                 bundle: bundle))
     }
 
-    /// "a or b", joining the last two of a list.
-    static func heldList(_ head: String, or last: String) -> String {
-        String(localized: LocalizedStringResource("held.list", defaultValue: "\(head) or \(last)", bundle: bundle))
-    }
-
     static func heldPermission(_ missing: String, changes: String) -> String {
         String(
             localized: LocalizedStringResource(
@@ -263,17 +257,12 @@ extension Words {
                 bundle: bundle))
     }
 
-    static func heldStayMany(_ host: String) -> String {
+    /// What happens to the unsent changes of a question that only waits, for one change or several.
+    static func heldStay(_ count: Int, host: String) -> String {
         String(
             localized: LocalizedStringResource(
-                "held.stayMany", defaultValue: "They stay on this Mac and send when you sign in to \(host) again.",
-                bundle: bundle))
-    }
-
-    static func heldStayOne(_ host: String) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "held.stayOne", defaultValue: "It stays on this Mac and sends when you sign in to \(host) again.",
+                "held.stay",
+                defaultValue: "\(count) changes stay on this Mac and send when you sign in to \(host) again.",
                 bundle: bundle))
     }
 
@@ -389,20 +378,11 @@ extension Words {
             let untitled = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             return "\u{201C}\(untitled ? Words.signOutUntitled.string : title)\u{201D}"
         }
-        let listed = names.formatted(.list(type: .and))
-        if names.count == 1 {
-            return String(
-                localized: LocalizedStringResource(
-                    "signOut.reachedOne",
-                    defaultValue:
-                        "\(listed) had already reached your Marfa, so Discard Changes did not remove it. If you do not want it, delete it in your Marfa.",
-                    bundle: bundle))
-        }
         return String(
             localized: LocalizedStringResource(
-                "signOut.reachedMany",
+                "signOut.reached",
                 defaultValue:
-                    "\(listed) had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa.",
+                    "\(names.count) items, \(names.formatted(.list(type: .and))), had already reached your Marfa, so Discard Changes did not remove them.",
                 bundle: bundle))
     }
 

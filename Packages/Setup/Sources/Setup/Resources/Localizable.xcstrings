@@ -452,6 +452,28 @@
         }
       }
     },
+    "host.lineThree" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "host.lineTwo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "host.named" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -668,6 +690,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marfa"
+          }
+        }
+      }
+    },
+    "marfa.line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
           }
         }
       }

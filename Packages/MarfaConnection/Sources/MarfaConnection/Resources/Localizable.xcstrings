@@ -577,17 +577,6 @@
         }
       }
     },
-    "held.list": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ or %@"
-          }
-        }
-      }
-    },
     "held.permission": {
       "extractionState": "manual",
       "localizations": {
@@ -690,24 +679,35 @@
         }
       }
     },
-    "held.stayMany": {
+    "held.stay": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "They stay on this Mac and send when you sign in to %@ again."
-          }
-        }
-      }
-    },
-    "held.stayOne": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It stays on this Mac and sends when you sign in to %@ again."
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "It stays on this Mac and sends when you sign in to %2$@ again."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "They stay on this Mac and send when you sign in to %2$@ again."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1374,24 +1374,35 @@
         }
       }
     },
-    "signOut.reachedMany": {
+    "signOut.reached": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa."
-          }
-        }
-      }
-    },
-    "signOut.reachedOne": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ had already reached your Marfa, so Discard Changes did not remove it. If you do not want it, delete it in your Marfa."
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ had already reached your Marfa, so Discard Changes did not remove it. If you do not want it, delete it in your Marfa."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ had already reached your Marfa, so Discard Changes did not remove them. If you do not want them, delete them in your Marfa."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -86,7 +86,7 @@ struct SignOutDialog: ViewModifier {
                     set: { if !$0 { prompt.dismissNotice() } }),
                 presenting: prompt.notice
             ) { _ in
-                Button("OK") {}
+                Button(BrowserCore.Words.actionOK.string) {}
             } message: { notice in
                 Text(notice.message)
             }
@@ -105,12 +105,12 @@ private struct ConnectionView: View {
     var body: some View {
         content
             .alert(
-                "Some text could not be saved",
+                BrowserCore.Words.unsavedTextNotSaved.string,
                 isPresented: Binding(
                     get: { root.unsavedProblem != nil }, set: { if !$0 { root.dismissUnsavedProblem() } }),
                 presenting: root.unsavedProblem
             ) { _ in
-                Button("OK") {}
+                Button(BrowserCore.Words.actionOK.string) {}
             } message: { problem in
                 Text(problem)
             }

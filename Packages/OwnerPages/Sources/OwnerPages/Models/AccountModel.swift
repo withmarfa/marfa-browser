@@ -162,7 +162,7 @@ final class AccountModel: OwnerDraftHolding {
             problem = failure
             await context.askForMore(failure)
         case .success(.tooManyAttempts):
-            passwordProblem = String(localized: "Too many tries. Wait a little, then try again.", bundle: .module)
+            passwordProblem = Words.accountTooManyAttempts.string
         case .failure(let failure):
             problem = failure
         }

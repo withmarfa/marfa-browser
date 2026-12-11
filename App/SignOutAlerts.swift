@@ -1,4 +1,5 @@
 import AppKit
+import BrowserCore
 import BrowserDesign
 import MarfaConnection
 
@@ -32,7 +33,7 @@ enum SignOutAlerts {
         let alert = NSAlert()
         alert.messageText = notice.title
         alert.informativeText = notice.message
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: BrowserCore.Words.actionOK.string)
         Task { _ = await StandaloneAlert.show(alert) }
     }
 }

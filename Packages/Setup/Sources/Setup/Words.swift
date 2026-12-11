@@ -165,10 +165,13 @@ extension Words {
         "host.linkRefused",
         "host.linkedTo",
         "host.mayBeListedElsewhere",
+        "host.lineThree",
+        "host.lineTwo",
         "host.named",
         "host.stillListedElsewhere",
         "marfa.filesAt",
         "marfa.filesInHome",
+        "marfa.line",
         "marfa.named",
         "marfa.reachOtherLogin",
         "marfa.reachOtherNoLogin",
@@ -463,5 +466,28 @@ extension Words {
             localized: LocalizedStringResource(
                 "host.linkRefused", defaultValue: "Your Marfa didn’t make a host for this Mac: \(reason)",
                 bundle: bundle))
+    }
+}
+
+extension Words {
+    /// A Marfa row's two sentences, its state then what it can do next.
+    static func marfaLine(_ state: String, _ next: String) -> String {
+        String(
+            localized: LocalizedStringResource("marfa.line", defaultValue: "\(state) \(next)", bundle: bundle))
+    }
+
+    /// A host row's sentences, one to three, in the order given.
+    static func hostLine(_ parts: [String]) -> String {
+        switch parts.count {
+        case 2:
+            String(
+                localized: LocalizedStringResource(
+                    "host.lineTwo", defaultValue: "\(parts[0]) \(parts[1])", bundle: bundle))
+        case 3:
+            String(
+                localized: LocalizedStringResource(
+                    "host.lineThree", defaultValue: "\(parts[0]) \(parts[1]) \(parts[2])", bundle: bundle))
+        default: parts.first ?? ""
+        }
     }
 }
