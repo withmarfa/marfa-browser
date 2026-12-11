@@ -340,22 +340,45 @@ extension Words {
         return LocalizedStringResource("message.updated", defaultValue: "Updated \(moment)", bundle: bundle)
     }
 
-    /// "Edited 11 Dec 2026 at 09:14", with the date and time as the system formats them.
+    /// "Edited today at 09:14", with the moment as ``moment(_:now:calendar:locale:)`` says it.
     public static func edited(_ when: Date) -> LocalizedStringResource {
-        let moment = when.formatted(date: .abbreviated, time: .shortened)
+        let moment = moment(when)
         return LocalizedStringResource("message.edited", defaultValue: "Edited \(moment)", bundle: bundle)
     }
 
-    /// "Saved 10 Dec 2026 at 18:52", with the date and time as the system formats them.
+    /// "Saved yesterday at 18:52", with the moment as ``moment(_:now:calendar:locale:)`` says it.
     public static func saved(_ when: Date) -> LocalizedStringResource {
-        let moment = when.formatted(date: .abbreviated, time: .shortened)
+        let moment = moment(when)
         return LocalizedStringResource("message.saved", defaultValue: "Saved \(moment)", bundle: bundle)
     }
 
-    /// "Recorded 10 Dec 2026 at 11:48", with the date and time as the system formats them.
+    /// "Recorded 5 December at 11:48", with the moment as ``moment(_:now:calendar:locale:)`` says it.
     public static func recorded(_ when: Date) -> LocalizedStringResource {
-        let moment = when.formatted(date: .abbreviated, time: .shortened)
+        let moment = moment(when)
         return LocalizedStringResource("message.recorded", defaultValue: "Recorded \(moment)", bundle: bundle)
+    }
+
+    /// A moment inside a sentence, as the system words it: "today at 09:14" and "yesterday at 18:52", else the day,
+    /// month and time, with the year only for a day of another year.
+    static func moment(
+        _ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        if calendar.isDate(date, inSameDayAs: now) || calendar.isDate(date, inSameDayAs: yesterday) {
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.dateStyle = .long
+            formatter.timeStyle = .short
+            formatter.doesRelativeDateFormatting = true
+            formatter.formattingContext = .middleOfSentence
+            return formatter.string(from: date)
+        }
+        let style = Date.FormatStyle(
+            locale: locale, calendar: calendar, timeZone: calendar.timeZone, capitalizationContext: .middleOfSentence
+        ).day().month(.wide).hour().minute()
+        return date.formatted(calendar.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
     }
 
     /// "Moves to the bin in 26 days".

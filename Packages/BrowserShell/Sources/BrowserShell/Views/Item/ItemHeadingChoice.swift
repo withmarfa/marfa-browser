@@ -34,7 +34,7 @@ struct ItemHeadingChoice: Equatable {
         return ItemHeadingChoice(line: .edited(row.updated))
     }
 
-    /// The line's words, such as "Edited 8 Dec 2026 at 09:14".
+    /// The line's words, such as "Edited today at 09:14".
     func lineText() -> String? {
         line.map { line in
             switch line {

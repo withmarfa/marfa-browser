@@ -18,6 +18,21 @@ import Testing
         #expect(ShortcutKeys(" ", .control).glyphs == "⌃Space")
     }
 
+    @Test func aMomentSaysTodayAndYesterdayAndTheYearOnlyOfAnotherYear() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        let british = Locale(identifier: "en_GB")
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: .now))
+        #expect(Words.moment(.now, calendar: calendar, locale: british).hasPrefix("today at "))
+        #expect(Words.moment(yesterday, calendar: calendar, locale: british).hasPrefix("yesterday at "))
+        let now = try #require(calendar.date(from: DateComponents(year: 2030, month: 7, day: 1, hour: 12)))
+        let june = try #require(calendar.date(from: DateComponents(year: 2030, month: 6, day: 1, hour: 10)))
+        let earlier = try #require(
+            calendar.date(from: DateComponents(year: 2029, month: 12, day: 2, hour: 10, minute: 2)))
+        #expect(Words.moment(june, now: now, calendar: calendar, locale: british) == "1 June at 10:00")
+        #expect(Words.moment(earlier, now: now, calendar: calendar, locale: british) == "2 December 2029 at 10:02")
+    }
+
     @Test func theFilterEditorAsksAllOrAnyFromTwoConditions() {
         #expect(!FilterEditor<Condition, EmptyView>.showsMatch(count: 1))
         #expect(FilterEditor<Condition, EmptyView>.showsMatch(count: 2))
