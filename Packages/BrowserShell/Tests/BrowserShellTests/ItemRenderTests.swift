@@ -93,7 +93,10 @@ import enum Marfa.ItemState
                 links: [
                     LinkGroup(kind: .inCollection, items: [linked("Portugal trip", "core.collection")]),
                     LinkGroup(kind: .references, items: [linked("Train times"), linked("Packing list")], more: 3),
-                ], headings: [.init(level: 2, text: "Plan"), .init(level: 2, text: "Tickets"), .init(level: 3, text: "Packing")])),
+                ],
+                headings: [
+                    .init(level: 2, text: "Plan"), .init(level: 2, text: "Tickets"), .init(level: 3, text: "Packing"),
+                ])),
         Case(
             name: "A06-event", type: "core.event", panel: true,
             detail: ItemDetail(
