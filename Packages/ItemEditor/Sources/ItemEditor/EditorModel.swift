@@ -8,6 +8,7 @@ import Observation
 final class EditorModel {
     let session: EditorSession
     let controller: EditorPageController
+    let find: EditorFind
     /// Items a link in the text could name, for the person to choose from.
     var linkChoices: [LinkedItem] = []
     /// A quiet note about a link that was followed.
@@ -33,6 +34,7 @@ final class EditorModel {
         self.reports = reports
         session = EditorSession(document: document, unsavedText: unsavedText, rescue: rescue)
         controller = EditorPageController(folder: folder, itemID: document.id)
+        find = EditorFind(controller: controller)
         wire()
         follow(preferences)
     }

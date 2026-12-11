@@ -43,6 +43,11 @@
     },
     "titleVisibility": {
       "visible": true
+    },
+    "findState": {
+      "query": "x",
+      "current": 1,
+      "total": 1
     }
   },
   "items": {
@@ -116,6 +121,15 @@
     },
     "focusTitle": {
       "arguments": ["from", "to"]
+    },
+    "find": {
+      "arguments": ["query", "direction"]
+    },
+    "closeFind": {
+      "arguments": []
+    },
+    "setTopInset": {
+      "arguments": ["inset"]
     }
   }
 }

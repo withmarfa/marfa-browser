@@ -3,27 +3,36 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { InkKitError, type InkKitEditor } from '@withmarfa/inkkit'
 import { askLinks, suggestItems } from '../src/bridge'
-import { ItemEditor, guardedCommand, hostMessage, linkRef, wikiSuggest } from '../src/editor'
+import {
+  ItemEditor,
+  guardedCommand,
+  hostMessage,
+  linkRef,
+  wikiSuggest,
+  type FoundText,
+} from '../src/editor'
 
 type Changes = [string, number][]
 
 async function withEditor(
   source: string,
-  run: (editor: ItemEditor, changes: Changes) => void | Promise<void>,
+  run: (editor: ItemEditor, changes: Changes, found: FoundText[]) => void | Promise<void>,
 ) {
   const root = document.createElement('div')
   document.body.append(root)
   const changes: Changes = []
+  const found: FoundText[] = []
   const editor = await ItemEditor.mount(root, {
     changed: (text, generation) => changes.push([text, generation]),
     stateChanged() {},
     openLink() {},
     copy() {},
+    found: (state) => found.push(state),
   })
   editor.setItem('note')
   editor.load(source, 1)
   try {
-    await run(editor, changes)
+    await run(editor, changes, found)
   } finally {
     await editor.destroy()
     root.remove()
@@ -121,6 +130,27 @@ test('a reload with the app’s newer text never reaches typing the page has not
     editor.reload('One changed elsewhere\n', 2)
     expect(changes.map(([text]) => text)).toContain('Onetwo\n')
   }))
+
+test('find selects and counts matches, follows a change from elsewhere, and never changes the text', async () => {
+  const source = 'Tram one &amp; *tram* two\r\n\r\nNo TRAM here\r\n'
+  await withEditor(source, (editor, changes, found) => {
+    editor.find('tram', null)
+    expect(found.at(-1)).toEqual({ query: 'tram', current: 1, total: 3 })
+    editor.find('tram', 'previous')
+    expect(found.at(-1)).toEqual({ query: 'tram', current: 3, total: 3 })
+    editor.find('tram', 'next')
+    expect(found.at(-1)).toEqual({ query: 'tram', current: 1, total: 3 })
+    editor.find('azulejo', null)
+    expect(found.at(-1)).toEqual({ query: 'azulejo', current: 0, total: 0 })
+    editor.find('tram', null)
+    editor.reload('A tram\n', 2)
+    expect(found.at(-1)).toMatchObject({ query: 'tram', total: 1 })
+    editor.closeFind()
+    expect(editor.markdown()).toBeNull()
+    expect(editor.snapshot().text).toBe('A tram\n')
+    expect(changes).toEqual([])
+  })
+})
 
 test('an input refused for folded text is told to the app with what the person typed', () => {
   const error = new InkKitError('hidden-text', 'The edit was not applied.')

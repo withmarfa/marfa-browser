@@ -22,7 +22,7 @@ struct EditorBridgeTests {
 
     @Test func everyMessageOfThePageDecodes() throws {
         let host = try entries("host")
-        #expect(host.count == 11)
+        #expect(host.count == 12)
         for (type, fields) in host {
             let body = fields.merging(["type": type]) { _, new in new }
             #expect(EditorMessage(body: body) != nil, "The message \(type) did not decode.")
@@ -45,6 +45,7 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
+        #expect(try message("findState") == .findState(FoundText(query: "x", current: 1, total: 1)))
         #expect(
             try message("state")
                 == .state(

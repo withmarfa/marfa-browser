@@ -72,6 +72,8 @@ enum EditorMessage: Equatable, Sendable {
     case titleChanged(String)
     /// The title scrolled out of the page's view, or back into it.
     case titleVisibility(Bool)
+    /// What find has found, after each find and after each change to the text while find is open.
+    case findState(FoundText)
 
     init?(body: Any) {
         guard let dictionary = body as? [String: Any], let type = dictionary["type"] as? String else { return nil }
@@ -113,6 +115,11 @@ enum EditorMessage: Equatable, Sendable {
         case "titleVisibility":
             guard let visible = dictionary["visible"] as? Bool else { return nil }
             self = .titleVisibility(visible)
+        case "findState":
+            guard let query = dictionary["query"] as? String, let current = dictionary["current"] as? Int,
+                let total = dictionary["total"] as? Int
+            else { return nil }
+            self = .findState(FoundText(query: query, current: current, total: total))
         default:
             return nil
         }
@@ -141,6 +148,18 @@ public struct HandedOverText: Hashable, Sendable {
         else { return nil }
         self.init(markdown: markdown, generation: generation)
     }
+}
+
+/// What find has found in the page: the words, how many matches the text holds, and which is selected, from 1, or 0.
+struct FoundText: Hashable, Sendable {
+    var query: String
+    var current: Int
+    var total: Int
+}
+
+/// Which way find moves from the selected match.
+enum FindDirection: String, Sendable {
+    case next, previous
 }
 
 /// What the page asks of the app's items, through the `items` message handler.
@@ -176,6 +195,7 @@ enum ItemRequest: Equatable, Sendable {
 enum EditorPageFunction: String, CaseIterable, Sendable {
     case load, reload, markdown, flush, format, focus, setHostActive, normalizeLinkAddress, undo, redo
     case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle
+    case find, closeFind, setTopInset
 
     /// The page's parameter names, in order.
     ///
@@ -183,7 +203,7 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
     var arguments: [String] {
         switch self {
         case .load, .reload: ["markdown", "generation", "editable"]
-        case .markdown, .focus, .linksChanged, .flushTitle: []
+        case .markdown, .focus, .linksChanged, .flushTitle, .closeFind: []
         case .flush, .undo, .redo: ["expected"]
         case .format: ["command", "arg", "expected"]
         case .setHostActive: ["active"]
@@ -193,6 +213,8 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         case .setHeading: ["heading"]
         case .showTitle: ["text", "expected"]
         case .focusTitle: ["from", "to"]
+        case .find: ["query", "direction"]
+        case .setTopInset: ["inset"]
         }
     }
 

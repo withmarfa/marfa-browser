@@ -48,6 +48,7 @@ const host: Samples<EditorMessage> = {
   copy: { text: 'x' },
   titleChanged: { text: 'x' },
   titleVisibility: { visible: true },
+  findState: { query: 'x', current: 1, total: 1 },
 }
 const items: Samples<ItemRequest> = {
   suggest: { query: 'x', item: 'x' },

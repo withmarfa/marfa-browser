@@ -1,5 +1,5 @@
 import { canOpenLink } from '@withmarfa/inkkit'
-import type { CaretState } from './editor'
+import type { CaretState, FoundText } from './editor'
 
 /** What the page says to the app, through the `host` message handler. `bridge-messages.json` lists each message with a
  *  minimal valid body, and both the page's tests and the app's read it. */
@@ -19,6 +19,8 @@ export type EditorMessage =
   | { type: 'titleChanged'; text: string }
   /** The title scrolled out of the page's view, or back into it. */
   | { type: 'titleVisibility'; visible: boolean }
+  /** What find has found, after each find and after each change to the text while find is open. */
+  | ({ type: 'findState' } & FoundText)
 
 /** The body's text the page hands over when the app asks (`flush`), with the number of the showing it was typed into,
  *  so text from a showing the app has since replaced is not taken for the newer text. */

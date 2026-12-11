@@ -27,6 +27,9 @@ const editor = await ItemEditor.mount(root, {
   copy(text) {
     postToHost({ type: 'copy', text })
   },
+  found(state) {
+    postToHost({ type: 'findState', ...state })
+  },
 })
 
 const heading = new ItemHeading(headingRoot, () => editor.focus())

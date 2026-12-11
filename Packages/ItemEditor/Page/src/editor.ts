@@ -2,6 +2,7 @@ import {
   InkKitEditor,
   InkKitError,
   type CaretState as InkCaret,
+  type FindSession,
   type FormatCommand as InkFormat,
   type TableCommand,
   type WikiLinkReference,
@@ -83,6 +84,14 @@ export interface EditorEvents {
   stateChanged(state: CaretState): void
   openLink(href: string): void
   copy(text: string): void
+  found(state: FoundText): void
+}
+
+/** What a find has found: the words, how many matches the text holds, and which one is selected, from 1, or 0. */
+export interface FoundText {
+  query: string
+  current: number
+  total: number
 }
 const tables: Partial<Record<FormatCommand, TableCommand>> = {
   table: 'insert',
@@ -155,6 +164,7 @@ function headingKey(text: string): string {
 /** The app bridge uses only InkKit's public facade; the app keeps the save policy. */
 export class ItemEditor {
   private engine!: InkKitEditor
+  private finder?: FindSession
   private generation = 0
   private item = ''
   private links!: ItemLinkStatus
@@ -381,6 +391,30 @@ export class ItemEditor {
    *  history. */
   setHostActive(active: boolean) {
     this.engine.setHostActive(active)
+  }
+
+  /** Highlights every match of `query` and selects one: the first at or after the selection for new words, or the
+   *  next or previous one, wrapping at the ends. An empty query clears the highlights. Find selects and highlights
+   *  only, so it never changes the text, and it takes no generation: it works on whatever text the page shows, and
+   *  InkKit finds again after each change and reports the new count through `found`. */
+  find(query: string, direction: 'next' | 'previous' | null) {
+    this.finder ??= this.engine.findSession(({ query, current, total }) =>
+      this.events.found({ query, current, total }),
+    )
+    if (query) this.finder.find(query, direction ? { direction } : undefined)
+    else this.finder.clear()
+  }
+
+  /** Closes find: its highlights go, and the selected match stays selected. */
+  closeFind() {
+    this.finder?.close()
+    this.finder = undefined
+  }
+
+  /** The height at the top of the window that the app's own controls cover, such as the find bar, so a match find
+   *  selects is never brought into view beneath them. */
+  setTopInset(top: number) {
+    this.engine.setViewport({ scrollContainer: document.body, insets: { top } })
   }
 
   undo(expected = this.generation) {

@@ -23,6 +23,9 @@ export interface PageApi {
   showTitle(text: string, expected: string | null): TitleShown
   flushTitle(): string | null | { commandError: string; message: string }
   focusTitle(from: number, to: number): void
+  find(query: string, direction: 'next' | 'previous' | null): void
+  closeFind(): void
+  setTopInset(inset: number): void
 }
 
 /** The functions the app calls, over the editor and the heading. */
@@ -49,5 +52,8 @@ export function pageApi(editor: ItemEditor, titleField: ItemHeading): PageApi {
     showTitle: (text, expected) => titleField.show(text, expected),
     flushTitle: () => titleField.flush(),
     focusTitle: (from, to) => titleField.focus(from, to),
+    find: (query, direction) => editor.find(query, direction),
+    closeFind: () => editor.closeFind(),
+    setTopInset: (inset) => editor.setTopInset(inset),
   }
 }

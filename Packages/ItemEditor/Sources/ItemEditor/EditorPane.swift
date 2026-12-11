@@ -42,6 +42,7 @@ private struct EditorContent: View {
     let heading: ItemHeadingLines
     let preferences: AppPreferences
     let unsavedText: UnsavedText
+    @Environment(\.findTarget) private var findTarget
 
     var body: some View {
         let session = model.session
@@ -140,6 +141,12 @@ private struct EditorContent: View {
                 .disabled(model.leaving)
         }
         .scrolledItemTitle(place.titleIsVisible ? nil : model.session.title)
+        // Only the text can be searched, so an item with no editor leaves Find dimmed.
+        .onAppear { findTarget?.show(model.find) }
+        .onDisappear {
+            findTarget?.remove(model.find)
+            model.find.close(returningKeyboard: false)
+        }
         .onChange(of: pageHeading, initial: true) { _, heading in model.controller.apply(heading) }
         .onChange(of: heading.titleCaret, initial: true) { _, caret in
             if let caret { model.controller.takeKeyboardInTitle(at: caret) }
@@ -161,7 +168,20 @@ private struct EditorContent: View {
         .accessibilityHidden(true)
     }
 
-    /// The link note and the session's notices, newest last, floating at the top of the page under the item's bar.
+    /// The find bar, over the top of the page, which tells the page how much of it the bar covers.
+    private var findBar: some View {
+        let find = model.find
+        return FindBar(
+            query: Bindable(find).query, count: find.count, focusRequest: find.focusRequests,
+            next: find.findNext, previous: find.findPrevious, close: { find.close() }
+        )
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            // The bar sits a gap below the page's top, and a match find selects stays a gap below the bar.
+            model.controller.setTopInset(Double(height + Spacing.step8 * 2))
+        }
+    }
+
+    /// The find bar, then the link note and the session's notices, newest last, floating at the top of the page under the item's bar.
     ///
     /// They float over the heading in the column's width, so they never move the title or the text, and come and go
     /// on the window's motion.
@@ -171,6 +191,7 @@ private struct EditorContent: View {
         let notices = model.session.notices
         return PageColumn(column) {
             VStack(spacing: Spacing.step8) {
+                if model.find.isShown { findBar }
                 if let note = model.linkNote {
                     FloatingNotice(Text(note), edge: .top) { model.linkNote = nil }
                 }
@@ -182,7 +203,8 @@ private struct EditorContent: View {
             }
         }
         .padding(.top, Spacing.step8)
-        .motion(value: NoticesShown(linkNote: model.linkNote, notices: notices.map(\.id)))
+        .motion(
+            value: NoticesShown(linkNote: model.linkNote, notices: notices.map(\.id), findIsShown: model.find.isShown))
     }
 
     /// What the person can do about a notice, in the order the notice offers it.
@@ -231,4 +253,6 @@ private struct NoticesShown: Equatable {
     let linkNote: String?
     // periphery:ignore - Equality compares it, as it does the note.
     let notices: [UUID]
+    // periphery:ignore - Equality compares it, as it does the note.
+    let findIsShown: Bool
 }

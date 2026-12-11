@@ -150,6 +150,10 @@ The page is TypeScript over `@withmarfa/inkkit`, pinned exactly, in `Page/`. Its
 and fails when the committed file differs. `Page/bridge-messages.json` is the one list of what the page and the app
 say to each other, and both sides test against it.
 
+- **Find selects and highlights only, through InkKit's find session,** so it never changes the text or marks it
+  unsaved, and works in a read-only item. The page runs one find at a time, and new words replace the finds waiting
+  (`EditorPageController.find`), so typing in the find bar over a long text does not queue a search per key. InkKit
+  finds again after each change to the text, typed or from elsewhere, and the page reports the new count.
 - **The open item follows the Editor settings, live** (`EditorTextSettings`, sent with the page's `setSettings`). The
   fonts, the size and the column's width are InkKit's styling tokens on the page's root, and change only how the text
   is drawn. So does the highlight's color from Appearance, the page's own `--marfa-highlight` on the root, because
