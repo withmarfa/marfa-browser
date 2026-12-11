@@ -170,8 +170,9 @@ say to each other, and both sides test against it.
 - **A picture pasted or dropped on the text is a file item attached to the item** (`PictureAttaching`), made as Add
   Files makes one, in the copy first, so it works offline. The picture and its `attached-to` edge are queued first, then
   the page writes the embed, which the body saves as any typing does. Each paste makes a new item.
-- **The embed is `![alt](<title>)`, the picture's title percent-encoded,** because Marfa resolves an embed's name among
-  the item's attachments first, and the copy gives each attachment a title no other attachment of the item has.
+- **The embed is `![alt](path)`, where the path is the picture's title percent-encoded,** because Marfa resolves an
+  embed's name among the item's attachments first, and the copy gives each attachment a title no other attachment of
+  the item has.
 - **The page shows a picture from `marfa-picture://picture/<reference>`** (`PictureSchemeHandler`), which answers only
   with a picture the copy holds. InkKit's `images` adapter asks the app for each import and export.
 - **The editor refuses with why** a paste that is not a picture, a picture over `EditorPictures.largest`, and an item
