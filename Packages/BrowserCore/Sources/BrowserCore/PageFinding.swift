@@ -35,6 +35,33 @@ public final class FindTarget {
     }
 }
 
+/// Holds a page's search until the find bar's words have stayed the same for `pause`, so a search for "t" never runs
+/// ahead of the "tram" typed after it.
+@MainActor
+public final class FindTyping {
+    /// How long the words must stay the same before the page searches them.
+    public static let pause: Duration = .milliseconds(200)
+    private var waiting: Task<Void, Never>?
+
+    public init() {}
+
+    /// Runs `search` after the pause, in place of the search still waiting.
+    public func searchAfterPause(_ search: @escaping @MainActor () -> Void) {
+        waiting?.cancel()
+        waiting = Task {
+            try? await Task.sleep(for: Self.pause)
+            guard !Task.isCancelled else { return }
+            search()
+        }
+    }
+
+    /// Drops the search still waiting, as when the words are searched at once or find closes.
+    public func cancel() {
+        waiting?.cancel()
+        waiting = nil
+    }
+}
+
 extension EnvironmentValues {
     /// The find commands' target for the window a view is in.
     @Entry public var findTarget: FindTarget?
