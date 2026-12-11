@@ -24,6 +24,7 @@ struct MarfaDocumentTests {
         #expect(sameBytes(text.body, body))
         #expect(text.version == 4)
         #expect(text.readOnly == false)
+        #expect(text.hasTitleField)
     }
 
     @Test func aBodyThatDiffersOnlyInCompositionIsSavedAsTheBytesTyped() async throws {
@@ -67,6 +68,33 @@ struct MarfaDocumentTests {
         let write = try #require(fake.writes.last)
         #expect(write.baseVersion == 3)
         #expect(write.body["properties"]?.object?.members.map(\.key) == ["body"])
+    }
+
+    @Test func aTypeWithNoTitleFieldNeverWritesATitleAndKeepsOneItHolds() async throws {
+        let message = ItemType(
+            id: "core.message", label: "Message",
+            fields: [TypeField(name: "body", type: "string", declaredBy: "core.message")], bodyField: "body")
+        var item = Fixtures.item("m", title: "Held", body: "Body", version: 2)
+        item.type = message.id
+        let fake = WorkingCopy.fake(items: [item], itemTypes: [Fixtures.note, message])
+        let document = documents(fake).document(for: "m")
+        let text = try #require(try await document.read())
+        #expect(!text.hasTitleField)
+        #expect(text.title == "Held")
+
+        let outcome = try await document.save(DocumentEdit(title: "Typed", body: "Typed body"), readAt: 2)
+        guard case .refused(let unsent) = outcome else {
+            Issue.record("The save was \(outcome), not refused.")
+            return
+        }
+        #expect(unsent.edit == DocumentEdit(title: "Typed", body: "Typed body"))
+        #expect(unsent.reason == Words.saveNoTitleField.string)
+        #expect(fake.writes.isEmpty)
+
+        _ = try await document.save(DocumentEdit(body: "Typed body"), readAt: 2)
+        let write = try #require(fake.writes.last)
+        #expect(write.body["properties"]?.object?.members.map(\.key) == ["body"])
+        #expect(try await fake.copy.items.get("m")?.properties["title"] == .string("Held"))
     }
 
     @Test func aSaveIsWrittenThroughTheKeeperAndSentAtOnce() async throws {

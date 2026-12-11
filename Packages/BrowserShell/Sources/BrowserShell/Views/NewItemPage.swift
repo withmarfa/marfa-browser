@@ -111,13 +111,15 @@ struct NewItemPage: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ItemHeading(
-                title: $page.title, placeholder: Words.newItemTitle, onSubmit: { page.titleSubmitted() },
-                onLock: { page.titleCaret = $0 }
-            )
-            .takesKeyboard(once: page.keyboardRequest(for: .title))
+            if page.showsTitle {
+                ItemHeading(
+                    title: $page.title, placeholder: Words.newItemTitle, onSubmit: { page.titleSubmitted() },
+                    onLock: { page.titleCaret = $0 }
+                )
+                .takesKeyboard(once: page.keyboardRequest(for: .title))
+            }
             place
-                .padding(.top, Spacing.step12)
+                .padding(.top, page.showsTitle ? Spacing.step12 : 0)
             if let failure = page.failure {
                 Advice(Text(verbatim: failure), symbol: .warning)
                     .padding(.top, Spacing.step24)

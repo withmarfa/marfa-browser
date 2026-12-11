@@ -45,6 +45,8 @@ final class NewItemModel: Identifiable {
             guard !isLocked else { return }
             heldTitle = newValue
             changed()
+            // A title removed from a type that takes none goes with its field, which had the keyboard.
+            if !showsTitle { titleSubmitted() }
         }
     }
     /// The item's text, sent as the type's body field, which refuses a change while the page is locked.
@@ -206,6 +208,10 @@ final class NewItemModel: Identifiable {
 
     /// Whether the type has a field for text.
     var hasText: Bool { form?.bodyField != nil }
+
+    /// Whether the page shows the title: the type has a title field, or is not read yet, or a title is typed, which
+    /// stays to be removed since Add takes none.
+    var showsTitle: Bool { form.map { $0.titleField != nil } ?? true || !title.isEmpty }
 
     /// The number the field is asked for by, or `nil` when it is not the one asked for.
     func keyboardRequest(for field: Field) -> Int? {
@@ -445,6 +451,8 @@ final class NewItemModel: Identifiable {
         }
         self.form = form
         failure = nil
+        // The title the keyboard was asked to goes, so the keyboard goes where Return in it would have sent it.
+        if !showsTitle, keyboard?.field == .title { titleSubmitted() }
     }
 
     /// The values the person gave, without a text field left empty.

@@ -12,6 +12,17 @@
         }
       }
     },
+    "%@ A copy of your title is in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ A copy of your title is in %2$@."
+          }
+        }
+      }
+    },
     "%@ in “%@”": {
       "extractionState": "manual",
       "localizations": {
@@ -800,6 +811,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in %@."
+          }
+        }
+      }
+    },
+    "This item’s type has no title, so the title you typed wasn’t saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item’s type has no title, so the title you typed wasn’t saved."
           }
         }
       }

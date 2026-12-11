@@ -15,6 +15,8 @@ export interface PageColour {
  *  (`lead`), and how far its box for them ends lower (`foot`, which is less than 0 when it ends higher), and the page
  *  takes both back. */
 export interface Heading {
+  /** Whether the heading has a title, which an item whose type has no title field does not. */
+  title: boolean
   /** What the title's field shows while the title is empty. */
   placeholder: string
   /** When the item was edited or saved, such as "Edited today at 09:14", or null for none. */
@@ -145,8 +147,8 @@ export class ItemHeading {
     if (typeof IntersectionObserver !== 'undefined')
       new IntersectionObserver((entries) => {
         const entry = entries[entries.length - 1]
-        // A heading not drawn yet is not a title scrolled out of view.
-        if (entry && !this.root.hidden) this.seen(entry.isIntersecting)
+        // A heading not drawn yet, or drawn with no title, has no title scrolled out of view.
+        if (entry && !this.root.hidden && !this.field.hidden) this.seen(entry.isIntersecting)
       }).observe(this.field)
   }
 
@@ -190,6 +192,7 @@ export class ItemHeading {
     this.field.placeholder = heading.placeholder
     this.field.setAttribute('aria-label', heading.placeholder)
     this.field.spellcheck = heading.checksSpelling
+    this.field.hidden = !heading.title
     this.line.textContent = heading.line ?? ''
     this.line.hidden = heading.line === null
     this.link.hidden = heading.link === null
@@ -242,8 +245,13 @@ export class ItemHeading {
     return this.typed ? this.exact : null
   }
 
-  /** Gives the title the keyboard, with the caret or the selection where the app says, counted as the title's text is. */
+  /** Gives the title the keyboard, with the caret or the selection where the app says, counted as the title's text is.
+   *  A heading with no title gives the text the keyboard instead. */
   focus(from: number, to: number) {
+    if (this.field.hidden) {
+      this.onReturn()
+      return
+    }
     this.field.focus()
     const at = (offset: number) => fieldValue(this.exact.slice(0, offset)).length
     this.field.setSelectionRange(at(from), at(to))
