@@ -131,16 +131,17 @@ extension Words {
     static var fileIsFolder: String { String(localized: "Folders can’t be added.", bundle: .module) }
     static var fileUnreadable: String { String(localized: "This file can’t be read.", bundle: .module) }
 
-    /// What the dialog says of the files it could not add, which stay in its list for Add to try again.
     /// Names the Add Files dialog where a quit says what it holds.
     static var addFilesWork: String { String(localized: "Add Files", bundle: .module) }
 
+    /// Why a quit stops while the Add Files dialog lists files it has not added.
     static func filesNotAddedYet(_ count: Int) -> String {
         count == 1
             ? String(localized: "1 file you chose hasn’t been added.", bundle: .module)
             : String(localized: "\(count) files you chose haven’t been added.", bundle: .module)
     }
 
+    /// What the dialog says of the files it could not add, which stay in its list for Add to try again.
     static func filesFailed(_ count: Int) -> String {
         count == 1
             ? String(localized: "1 file couldn’t be added. Choose Add to try again.", bundle: .module)
