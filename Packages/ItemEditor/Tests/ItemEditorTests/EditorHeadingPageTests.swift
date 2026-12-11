@@ -539,7 +539,8 @@ struct EditorHeadingPageTests {
 
     @Test func theOutlineIsThePagesOwnAndGoesToTheHeadingItNamesWhichIsThenInView() async throws {
         let filler = EditorPageTests.markdown(characters: 6_000, structured: false)
-        let body = "> ## Quoted\n\n\(filler)\n\nSetext\n======\n\n\(filler)\n\n## Days\n\n\(filler)\n\n## Days\n\n\(filler)"
+        let body = ["> ## Quoted", filler, "Setext\n======", filler, "## Days", filler, "## Days", filler]
+            .joined(separator: "\n\n")
         let page = try Page(title: "Lisbon in May", body: body)
         defer { page.controller.teardown() }
         let window = NSWindow(
