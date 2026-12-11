@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ItemEditor",
+    defaultLocalization: "en",
     platforms: [.macOS(.v27)],
     products: [
         .library(name: "ItemEditor", targets: ["ItemEditor"])

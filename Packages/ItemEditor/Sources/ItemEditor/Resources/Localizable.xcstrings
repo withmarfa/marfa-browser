@@ -1,1062 +1,1106 @@
 {
-  "sourceLanguage": "en-GB",
-  "strings": {
-    "%@ A copy of your text is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ A copy of your text is in %2$@."
+  "sourceLanguage" : "en",
+  "strings" : {
+    "action.addLink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Link"
           }
         }
       }
     },
-    "%@ A copy of your title is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ A copy of your title is in %2$@."
+    "action.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
           }
         }
       }
     },
-    "%@ in “%@”": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ in “%2$@”"
+    "action.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }
     },
-    "%@ It couldn’t be written to a file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ It couldn’t be written to a file."
+    "action.copyText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Text"
           }
         }
       }
     },
-    "%@ Your text stays here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ Your text stays here."
+    "action.ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
     },
-    "%@ Your text stays here. A copy of your text is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ Your text stays here. A copy of your text is in %2$@."
+    "action.openTheCopy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the Copy"
           }
         }
       }
     },
-    "%@ Your title stays here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ Your title stays here."
+    "action.showInFinder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
           }
         }
       }
     },
-    "%@ Your title stays here. A copy of your title is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ Your title stays here. A copy of your title is in %2$@."
+    "action.showItemText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the Item’s Text"
           }
         }
       }
     },
-    "Add Link": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Link"
+    "action.tryAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
           }
         }
       }
     },
-    "Address": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Address"
+    "advice.connector" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A connector keeps this item, so it’s meant to be read only. You can still edit it."
           }
         }
       }
     },
-    "Block Quote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Block Quote"
+    "bar.hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Formatting Bar"
           }
         }
       }
     },
-    "Body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Body"
+    "bar.paragraphStyle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paragraph Style"
           }
         }
       }
     },
-    "Bold": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bold"
+    "bar.show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Formatting Bar"
           }
         }
       }
     },
-    "Bulleted List": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bulleted List"
+    "choose.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More than one item has that name."
           }
         }
       }
     },
-    "Cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel"
+    "choose.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Which Item?"
           }
         }
       }
     },
-    "Can’t Open This Item": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can’t Open This Item"
+    "close.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some of your text isn’t saved to this item. If you close the window, it’s kept in a file, and you’re told where."
           }
         }
       }
     },
-    "Checklist": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checklist"
+    "close.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Without Saving to This Item?"
           }
         }
       }
     },
-    "Close": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
+    "empty.cantOpenTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t Open This Item"
           }
         }
       }
     },
-    "Close Without Saving to This Item?": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close Without Saving to This Item?"
+    "empty.inBinDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin. It opens here if it’s restored."
           }
         }
       }
     },
-    "Code": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code"
+    "empty.inBinTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item in the Bin"
           }
         }
       }
     },
-    "Code Block": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code Block"
+    "empty.notFoundDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item was deleted, or it isn’t on this Mac."
           }
         }
       }
     },
-    "Copy Text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Text"
+    "empty.notFoundTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item Not Found"
           }
         }
       }
     },
-    "Heading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heading"
+    "empty.notHereDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item hasn’t reached this Mac yet. It shows here once your Marfa has finished filling it."
           }
         }
       }
     },
-    "Hide Formatting Bar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Formatting Bar"
+    "empty.notHereTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not on This Mac Yet"
           }
         }
       }
     },
-    "Highlight": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Highlight"
+    "field.inItem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ in “%2$@”"
           }
         }
       }
     },
-    "Italic": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Italic"
+    "field.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
           }
         }
       }
     },
-    "Item in the Bin": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Item in the Bin"
+    "field.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
           }
         }
       }
     },
-    "Item Not Found": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Item Not Found"
+    "format.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body"
           }
         }
       }
     },
-    "Link": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link"
+    "format.bold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bold"
           }
         }
       }
     },
-    "More than one item has that name.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More than one item has that name."
+    "format.bulletList" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bulleted List"
           }
         }
       }
     },
-    "No item is called “%@”.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No item is called “%@”."
+    "format.checklist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklist"
           }
         }
       }
     },
-    "Not on This Mac Yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not on This Mac Yet"
+    "format.code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
           }
         }
       }
     },
-    "Numbered List": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Numbered List"
+    "format.codeBlock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code Block"
           }
         }
       }
     },
-    "OK": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
+    "format.heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heading"
           }
         }
       }
     },
-    "Open Which Item?": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Which Item?"
+    "format.highlight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight"
           }
         }
       }
     },
-    "Open the Copy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the Copy"
+    "format.italic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italic"
           }
         }
       }
     },
-    "Paragraph Style": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paragraph Style"
+    "format.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link"
           }
         }
       }
     },
-    "Picture": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Picture"
+    "format.orderedList" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbered List"
           }
         }
       }
     },
-    "Pictures can’t be added to this item.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pictures can’t be added to this item."
+    "format.quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block Quote"
           }
         }
       }
     },
-    "Pictures can’t be pasted while the text shows its Markdown source.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pictures can’t be pasted while the text shows its Markdown source."
+    "format.strikethrough" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strikethrough"
           }
         }
       }
     },
-    "Pictures can’t go in a code block, which holds only text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pictures can’t go in a code block, which holds only text."
+    "format.subheading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subheading"
           }
         }
       }
     },
-    "Show Formatting Bar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Formatting Bar"
+    "format.table" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table"
           }
         }
       }
     },
-    "Show in Finder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show in Finder"
+    "format.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
           }
         }
       }
     },
-    "Show the Item’s Text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show the Item’s Text"
+    "item.untitled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled"
           }
         }
       }
     },
-    "Some Text in “%@” Isn’t Saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Some Text in “%@” Isn’t Saved"
+    "link.address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address"
           }
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
+    "link.noItem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No item is called “%@”."
           }
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@."
+    "link.notAnAddress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t an address the editor can link to."
           }
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
+    "notice.changedElsewhere" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save."
           }
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in %@."
+    "notice.closedBeforeSaving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The editor closed before this text was saved."
           }
         }
       }
     },
-    "The Marfa saved your earlier text as a copy, so pictures can’t go in this text. Open the copy, or show the item’s text, to add them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa saved your earlier text as a copy, so pictures can’t go in this text. Open the copy, or show the item’s text, to add them."
+    "notice.copyOfText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ A copy of your text is in %2$@."
           }
         }
       }
     },
-    "The Text in “%@” Is Saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Text in “%@” Is Saved"
+    "notice.copyOfTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ A copy of your title is in %2$@."
           }
         }
       }
     },
-    "The Text Is Saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Text Is Saved"
+    "notice.deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item was deleted, so this text wasn’t saved."
           }
         }
       }
     },
-    "It finished saving after the window closed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It finished saving after the window closed."
+    "notice.foldedText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text."
           }
         }
       }
     },
-    "Some Text Isn’t Saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Some Text Isn’t Saved"
+    "notice.heldForCopy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item."
           }
         }
       }
     },
-    "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Some of what you typed reached a folded section, so the editor opened it and didn’t take the text."
+    "notice.inBin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin. What you type here is saved to it when it’s restored."
           }
         }
       }
     },
-    "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved."
+    "notice.inBinTextInFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in %@."
           }
         }
       }
     },
-    "Some of your text isn’t saved to this item. If you close the window, it’s kept in a file, and you’re told where.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Some of your text isn’t saved to this item. If you close the window, it’s kept in a file, and you’re told where."
+    "notice.inBinTitleInFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in %@."
           }
         }
       }
     },
-    "Strikethrough": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strikethrough"
+    "notice.inBinUnsaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored."
           }
         }
       }
     },
-    "Subheading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Subheading"
+    "notice.itemDeleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item was deleted, so what you type can’t be saved to it. When it closes, any text you haven’t saved is kept in a file, and you’re told where."
           }
         }
       }
     },
-    "Table": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Table"
+    "notice.keptAsCopy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa kept its own text for this item, and saved yours as a copy."
           }
         }
       }
     },
-    "Text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text"
+    "notice.keptAsCopyText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
           }
         }
       }
     },
-    "That isn’t a picture, so it can’t go in the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "That isn’t a picture, so it can’t go in the text."
+    "notice.keptAsCopyTextInFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa kept its own text for this item, and saved yours as a copy. The text you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your text is in %@."
           }
         }
       }
     },
-    "That isn’t an address the editor can link to.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "That isn’t an address the editor can link to."
+    "notice.keptAsCopyTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text."
           }
         }
       }
     },
-    "The Marfa kept its own text for this item, and saved yours as a copy.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa kept its own text for this item, and saved yours as a copy."
+    "notice.keptAsCopyTitleInFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa kept its own text for this item, and saved yours as a copy. The title you typed since isn’t saved to this item. Open the copy to go on, or show the item’s text. A copy of your title is in %@."
           }
         }
       }
     },
-    "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Marfa saved your earlier text as a copy, so this text wasn’t saved to the item."
+    "notice.noFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ It couldn’t be written to a file."
           }
         }
       }
     },
-    "The editor closed before this text was saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The editor closed before this text was saved."
+    "notice.noTitleField" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item’s type has no title, so the title you typed wasn’t saved."
           }
         }
       }
     },
-    "The editor couldn’t make that change, so your text is as it was.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The editor couldn’t make that change, so your text is as it was."
+    "notice.notSaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text wasn’t saved."
           }
         }
       }
     },
-    "The editor ran into a problem, so your most recent typing might not be saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The editor ran into a problem, so your most recent typing might not be saved."
+    "notice.staysText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Your text stays here."
           }
         }
       }
     },
-    "The editor stopped responding, so your most recent typing might not be saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The editor stopped responding, so your most recent typing might not be saved."
+    "notice.staysTextInFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Your text stays here. A copy of your text is in %2$@."
           }
         }
       }
     },
-    "The editor stopped unexpectedly, so the last thing you typed in this item might not be saved. Check the item when it shows again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The editor stopped unexpectedly, so the last thing you typed in this item might not be saved. Check the item when it shows again."
+    "notice.staysTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Your title stays here."
           }
         }
       }
     },
-    "The picture is in the item’s attachments, but the editor couldn’t put it in the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The picture is in the item’s attachments, but the editor couldn’t put it in the text."
+    "notice.staysTitleInFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Your title stays here. A copy of your title is in %2$@."
           }
         }
       }
     },
-    "The picture is in the item’s attachments, but the item closed before it went in the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The picture is in the item’s attachments, but the item closed before it went in the text."
+    "pictures.closedFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@pictures@"
+          },
+          "substitutions" : {
+            "pictures" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "The picture is in the item’s attachments, but the item closed before it went in the text."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "The pictures are in the item’s attachments, but the item closed before they went in the text."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
     },
-    "The pictures are in the item’s attachments, but the editor couldn’t put them in the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The pictures are in the item’s attachments, but the editor couldn’t put them in the text."
+    "pictures.codeBlock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures can’t go in a code block, which holds only text."
           }
         }
       }
     },
-    "The pictures are in the item’s attachments, but the item closed before they went in the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The pictures are in the item’s attachments, but the item closed before they went in the text."
+    "pictures.defaultName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture"
           }
         }
       }
     },
-    "The text couldn’t be kept: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The text couldn’t be kept: %@"
+    "pictures.deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item was deleted, so pictures can’t be added to it."
           }
         }
       }
     },
-    "The text didn’t finish saving.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The text didn’t finish saving."
+    "pictures.heldForCopy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Marfa saved your earlier text as a copy, so pictures can’t go in this text. Open the copy, or show the item’s text, to add them."
           }
         }
       }
     },
-    "The text wasn’t saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The text wasn’t saved."
+    "pictures.inBin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is in the Bin, so pictures can’t be added to it until it’s restored."
           }
         }
       }
     },
-    "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item changed on your Marfa while you were editing. Your text is kept, and your changes merge when they save."
+    "pictures.notAPicture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t a picture, so it can’t go in the text."
           }
         }
       }
     },
-    "This item hasn’t reached this Mac yet. It shows here once your Marfa has finished filling it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item hasn’t reached this Mac yet. It shows here once your Marfa has finished filling it."
+    "pictures.notOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item isn’t open yet, so pictures can’t be added to it."
           }
         }
       }
     },
-    "This item is in the Bin, so pictures can’t be added to it until it’s restored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item is in the Bin, so pictures can’t be added to it until it’s restored."
+    "pictures.notPlaced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@pictures@"
+          },
+          "substitutions" : {
+            "pictures" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "The picture is in the item’s attachments, but the editor couldn’t put it in the text."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "The pictures are in the item’s attachments, but the editor couldn’t put them in the text."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
     },
-    "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item is in the Bin, so this text isn’t saved yet. It’s saved to the item when it’s restored."
+    "pictures.notTaken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures can’t be added to this item."
           }
         }
       }
     },
-    "This item is in the Bin. It opens here if it’s restored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item is in the Bin. It opens here if it’s restored."
+    "pictures.source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures can’t be pasted while the text shows its Markdown source."
           }
         }
       }
     },
-    "This item is in the Bin. What you type here is saved to it when it’s restored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item is in the Bin. What you type here is saved to it when it’s restored."
+    "pictures.tooLarge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This picture is too large to paste. To add it, drag its file into the text."
           }
         }
       }
     },
-    "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your text is in %@."
+    "placeholder.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
           }
         }
       }
     },
-    "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item is in the Bin. What you type here is saved to it when it’s restored. Until then, a copy of your title is in %@."
+    "reason.couldNotKeep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text couldn’t be kept: %@"
           }
         }
       }
     },
-    "This item isn’t open yet, so pictures can’t be added to it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item isn’t open yet, so pictures can’t be added to it."
+    "reason.didNotFinish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text didn’t finish saving."
           }
         }
       }
     },
-    "This item was deleted, so pictures can’t be added to it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item was deleted, so pictures can’t be added to it."
+    "reason.noChange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The editor couldn’t make that change, so your text is as it was."
           }
         }
       }
     },
-    "This item’s type has no title, so the title you typed wasn’t saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item’s type has no title, so the title you typed wasn’t saved."
+    "reason.pageLost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The editor stopped unexpectedly, so the last thing you typed in this item might not be saved. Check the item when it shows again."
           }
         }
       }
     },
-    "This item was deleted, so this text wasn’t saved.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item was deleted, so this text wasn’t saved."
+    "reason.pageProblem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The editor ran into a problem, so your most recent typing might not be saved."
           }
         }
       }
     },
-    "This item was deleted, or it isn’t on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item was deleted, or it isn’t on this Mac."
+    "reason.pageStopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The editor stopped responding, so your most recent typing might not be saved."
           }
         }
       }
     },
-    "This item was deleted, so what you type can’t be saved to it. When it closes, any text you haven’t saved is kept in a file, and you’re told where.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This item was deleted, so what you type can’t be saved to it. When it closes, any text you haven’t saved is kept in a file, and you’re told where."
+    "reason.reachedLate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some of what you typed reached the editor after it showed newer text, so it wasn’t saved."
           }
         }
       }
     },
-    "This picture is too large to paste. To add it, drag its file into the text.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This picture is too large to paste. To add it, drag its file into the text."
+    "report.finishedAfterClose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It finished saving after the window closed."
           }
         }
       }
     },
-    "Title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Title"
+    "report.notSaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some Text Isn’t Saved"
           }
         }
       }
     },
-    "Try Again": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Try Again"
+    "report.notSavedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some Text in “%@” Isn’t Saved"
           }
         }
       }
     },
-    "Untitled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untitled"
+    "report.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Text Is Saved"
           }
         }
       }
     },
-    "A connector keeps this item, so it’s meant to be read only. You can still edit it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A connector keeps this item, so it’s meant to be read only. You can still edit it."
+    "report.savedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Text in “%@” Is Saved"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

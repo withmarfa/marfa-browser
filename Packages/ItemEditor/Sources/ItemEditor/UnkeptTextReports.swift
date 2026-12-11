@@ -7,8 +7,8 @@ import SwiftUI
 
 extension UnkeptTextReport {
     var title: String {
-        guard let item else { return String(localized: "Some Text Isn’t Saved", bundle: .module) }
-        return String(localized: "Some Text in “\(item)” Isn’t Saved", bundle: .module)
+        guard let item else { return Words.reportNotSaved.string }
+        return Words.reportNotSaved(item: item)
     }
 
     var message: String {
@@ -128,7 +128,7 @@ public final class UnkeptTextReports {
             : report.failures.map { failure in
                 guard let item = report.item else { return failure }
                 return FlushReport.Failure(
-                    name: String(localized: "\(failure.name) in “\(item)”", bundle: .module), reason: failure.reason)
+                    name: Words.fieldInItem(failure.name, item: item), reason: failure.reason)
             }
         registrations[id] = failures.map { failure in
             unsavedText.register(
@@ -148,14 +148,14 @@ public final class UnkeptTextReports {
     /// The report's title: that text is not saved, or that it is, once a late save kept it.
     public func title(of report: UnkeptTextReport) -> String {
         guard isSaved(report.id) else { return report.title }
-        guard let item = report.item else { return String(localized: "The Text Is Saved", bundle: .module) }
-        return String(localized: "The Text in “\(item)” Is Saved", bundle: .module)
+        guard let item = report.item else { return Words.reportSaved.string }
+        return Words.reportSaved(item: item)
     }
 
     /// The report's message, which holds no text to copy once a late save kept it.
     public func message(of report: UnkeptTextReport) -> String {
         guard isSaved(report.id) else { return report.message }
-        return String(localized: "It finished saving after the window closed.", bundle: .module)
+        return Words.reportFinishedAfterClose.string
     }
 
     /// A field the report `id` stands for was kept by a save that landed after the report came.
@@ -228,11 +228,11 @@ public final class UnkeptTextReports {
         alert.alertStyle = .warning
         alert.messageText = report.title
         alert.informativeText = report.message
-        alert.addButton(withTitle: String(localized: "OK", bundle: .module))
+        alert.addButton(withTitle: Words.actionOK.string)
         if !report.files.isEmpty {
-            alert.addButton(withTitle: String(localized: "Show in Finder", bundle: .module))
+            alert.addButton(withTitle: Words.actionShowInFinder.string)
         } else if report.text != nil {
-            alert.addButton(withTitle: String(localized: "Copy Text", bundle: .module))
+            alert.addButton(withTitle: Words.actionCopyText.string)
         }
         guard await StandaloneAlert.show(alert, presenter: presenter) == .alertSecondButtonReturn else { return }
         reachText(of: report)
@@ -275,16 +275,16 @@ private struct UnkeptTextAlert: ViewModifier {
                     set: { if !$0, let shown { reports.hideForQuit(shown.id, in: window) } }),
                 presenting: shown
             ) { report in
-                Button(String(localized: "OK", bundle: .module)) { reports.dismiss(report.id) }
+                Button(Words.actionOK.string) { reports.dismiss(report.id) }
                 if reports.isSaved(report.id) {
                     // The text is saved: there is nothing to reach.
                 } else if !report.files.isEmpty {
-                    Button(String(localized: "Show in Finder", bundle: .module)) {
+                    Button(Words.actionShowInFinder.string) {
                         reports.dismiss(report.id)
                         UnkeptTextReports.reachText(of: report)
                     }
                 } else if report.text != nil {
-                    Button(String(localized: "Copy Text", bundle: .module)) {
+                    Button(Words.actionCopyText.string) {
                         reports.dismiss(report.id)
                         UnkeptTextReports.reachText(of: report)
                     }

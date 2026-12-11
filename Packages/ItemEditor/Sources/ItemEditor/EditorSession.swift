@@ -10,8 +10,8 @@ public enum EditorPart: String, Hashable, Sendable, CaseIterable {
     /// The name the part's text field registers with `UnsavedText`, in words the person reads when it cannot save.
     var fieldName: String {
         switch self {
-        case .title: String(localized: "Title", bundle: .module)
-        case .body: String(localized: "Text", bundle: .module)
+        case .title: Words.fieldTitle.string
+        case .body: Words.fieldText.string
         }
     }
 }
@@ -367,11 +367,11 @@ final class EditorSession {
 
     /// The name `part` registers with `UnsavedText`: the field and the item, since a quit lists every open item's text.
     private func fieldName(_ part: EditorPart) -> String {
-        String(localized: "\(part.fieldName) in “\(itemName)”", bundle: .module)
+        Words.fieldInItem(part.fieldName, item: itemName)
     }
 
     private var itemName: String {
-        fileTitle.isEmpty ? String(localized: "Untitled", bundle: .module) : fileTitle
+        fileTitle.isEmpty ? Words.untitled.string : fileTitle
     }
 
     private func renameFields() {
@@ -473,12 +473,7 @@ final class EditorSession {
     ///
     /// It names no file, since SwiftUI does not redraw a dialog's message while it shows, and a file can be written
     /// meanwhile.
-    static var closeMessage: String {
-        String(
-            localized:
-                "Some of your text isn’t saved to this item. If you close the window, it’s kept in a file, and you’re told where.",
-            bundle: .module)
-    }
+    static var closeMessage: String { Words.closeMessage.string }
 
     /// The person chose Quit Anyway after a quit's flush listed this session's text.
     ///
@@ -750,7 +745,7 @@ final class EditorSession {
         let unanswered = pieces(of: part).filter { !telling.isAcknowledged($0) }
         guard !unanswered.isEmpty else {
             guard isUnsaved(part), piece(of: part) == nil else { return .kept }
-            return .failed(reason: String(localized: "The text didn’t finish saving.", bundle: .module))
+            return .failed(reason: Words.reasonDidNotFinish.string)
         }
         telling.named(unanswered, of: part)
         return .failed(reason: Self.describe(unanswered, of: part))

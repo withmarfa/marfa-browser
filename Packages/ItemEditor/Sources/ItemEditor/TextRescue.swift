@@ -132,7 +132,7 @@ public struct TextRescue: Sendable {
         cleaned = String(cleaned.drop { $0 == "." || $0 == " " })
         while cleaned.utf8.count > 100 { cleaned.removeLast() }
         cleaned = cleaned.trimmingCharacters(in: .whitespaces)
-        return cleaned.isEmpty ? String(localized: "Untitled", bundle: .module) : cleaned
+        return cleaned.isEmpty ? Words.untitled.string : cleaned
     }
 
     private static func stamp(_ date: Date) -> String {

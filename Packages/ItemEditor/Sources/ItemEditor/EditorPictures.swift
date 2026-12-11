@@ -19,15 +19,9 @@ enum EditorPictures {
         var words: String {
             switch self {
             case .notAPicture: EditorPictures.notAPicture
-            case .tooLarge:
-                String(
-                    localized: "This picture is too large to paste. To add it, drag its file into the text.",
-                    bundle: .module)
-            case .codeBlock:
-                String(localized: "Pictures can’t go in a code block, which holds only text.", bundle: .module)
-            case .source:
-                String(
-                    localized: "Pictures can’t be pasted while the text shows its Markdown source.", bundle: .module)
+            case .tooLarge: Words.picturesTooLarge.string
+            case .codeBlock: Words.picturesCodeBlock.string
+            case .source: Words.picturesSource.string
             }
         }
     }
@@ -48,7 +42,7 @@ enum EditorPictures {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let fileExtension = UTType(mimeType: mimeType)?.preferredFilenameExtension
         guard !named.isEmpty, named != ".", named != ".." else {
-            let picture = String(localized: "Picture", bundle: .module)
+            let picture = Words.picture.string
             return fileExtension.map { "\(picture).\($0)" } ?? picture
         }
         guard let fileExtension, (named as NSString).pathExtension.isEmpty else { return named }
@@ -64,54 +58,25 @@ enum EditorPictures {
         .joined(separator: "\n\n")
     }
 
-    static var notAPicture: String {
-        String(localized: "That isn’t a picture, so it can’t go in the text.", bundle: .module)
-    }
+    static var notAPicture: String { Words.picturesNotAPicture.string }
 
-    static var notTaken: String {
-        String(localized: "Pictures can’t be added to this item.", bundle: .module)
-    }
+    static var notTaken: String { Words.picturesNotTaken.string }
 
     /// Why a picture can't go in the text now, since the text would not be saved to the item, or `nil` when it can.
     @MainActor static func refusal(for session: EditorSession) -> String? {
         switch session.phase {
         case .ready:
             guard session.holdsBodyForACopy else { return nil }
-            return String(
-                localized:
-                    "The Marfa saved your earlier text as a copy, so pictures can’t go in this text. Open the copy, or show the item’s text, to add them.",
-                bundle: .module)
-        case .inBin:
-            return String(
-                localized: "This item is in the Bin, so pictures can’t be added to it until it’s restored.",
-                bundle: .module)
-        case .gone:
-            return String(localized: "This item was deleted, so pictures can’t be added to it.", bundle: .module)
-        case .opening, .notHereYet, .unavailable:
-            return String(localized: "This item isn’t open yet, so pictures can’t be added to it.", bundle: .module)
+            return Words.picturesHeldForCopy.string
+        case .inBin: return Words.picturesInBin.string
+        case .gone: return Words.picturesDeleted.string
+        case .opening, .notHereYet, .unavailable: return Words.picturesNotOpen.string
         }
     }
 
-    static func notPlaced(_ count: Int) -> String {
-        count == 1
-            ? String(
-                localized: "The picture is in the item’s attachments, but the editor couldn’t put it in the text.",
-                bundle: .module)
-            : String(
-                localized: "The pictures are in the item’s attachments, but the editor couldn’t put them in the text.",
-                bundle: .module)
-    }
+    static func notPlaced(_ count: Int) -> String { Words.picturesNotPlaced(count) }
 
-    static func closedFirst(_ count: Int) -> String {
-        count == 1
-            ? String(
-                localized: "The picture is in the item’s attachments, but the item closed before it went in the text.",
-                bundle: .module)
-            : String(
-                localized:
-                    "The pictures are in the item’s attachments, but the item closed before they went in the text.",
-                bundle: .module)
-    }
+    static func closedFirst(_ count: Int) -> String { Words.picturesClosedFirst(count) }
 }
 
 /// A picture to put in the text, by the reference it was attached under.

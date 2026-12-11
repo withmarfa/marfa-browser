@@ -66,14 +66,11 @@ final class EditorModel {
         handlers.picturesNotPlaced = { [weak self] in self?.tellNotPlaced($0) }
         handlers.failed = { _ in
             session.pageTrouble(
-                String(localized: "The editor couldn’t make that change, so your text is as it was.", bundle: .module))
+                Words.reasonNoChange.string)
         }
         handlers.pageLost = {
             session.pageTrouble(
-                String(
-                    localized:
-                        "The editor stopped unexpectedly, so the last thing you typed in this item might not be saved. Check the item when it shows again.",
-                    bundle: .module))
+                Words.reasonPageLost.string)
         }
         handlers.openItemLink = { [weak self] item, link in
             let body = session.body
@@ -202,7 +199,7 @@ final class EditorModel {
         guard !placed.isEmpty else { return }
         let reason = leaving ? EditorPictures.closedFirst(placed.count) : EditorPictures.notPlaced(placed.count)
         guard let reports else { return session.pageTrouble(reason) }
-        let item = session.title.isEmpty ? String(localized: "Untitled", bundle: .module) : session.title
+        let item = session.title.isEmpty ? Words.untitled.string : session.title
         reports.tell(
             UnkeptTextReport(
                 item: item, failures: [.init(name: EditorPart.body.fieldName, reason: reason)], files: [],
@@ -273,7 +270,7 @@ final class EditorModel {
         case .choices(let items):
             if items.count > 1 { linkChoices = items }
         case .missing:
-            linkNote = String(localized: "No item is called “\(link.target)”.", bundle: .module)
+            linkNote = Words.noItemCalled(link.target)
         }
     }
 
