@@ -18,6 +18,8 @@ struct ItemPanelContents: View {
     let setTier: (Tier) -> Void
     /// Opens a linked item, or `nil` where this page cannot.
     let openItem: (@MainActor @Sendable (String) -> Void)?
+    /// The editor the outline goes to headings in, when it shows this item's text.
+    let outline: OutlineTarget
     /// What changes the item's properties and tags, or `nil` where the panel only shows them, as in the Bin.
     let editing: PanelEditing?
     /// Reads the item again after a change made here.
@@ -35,9 +37,7 @@ struct ItemPanelContents: View {
         }
         if let detail {
             properties(detail)
-            if !detail.headings.isEmpty {
-                PanelSection(DesignWords.outline, count: detail.headings.count) { Outline(detail.headings) }
-            }
+            outlineSection(detail.headings)
             links(detail)
             tags(detail)
         }
@@ -51,6 +51,19 @@ struct ItemPanelContents: View {
             PropertiesSection(
                 itemID: row.id, itemType: row.type, itemName: RowText.name(row), version: detail.version,
                 rows: rows, model: editing?.properties, reload: reload)
+        }
+    }
+
+    /// The headings, each going to its heading in the editor that shows this item, and only showing where none does,
+    /// as for a PDF.
+    @ViewBuilder private func outlineSection(_ headings: [MarkdownHeading]) -> some View {
+        if !headings.isEmpty {
+            let editor = outline.editor(for: row.id)
+            PanelSection(DesignWords.outline, count: headings.count) {
+                Outline(
+                    headings.map { Outline.Heading(level: $0.level, text: $0.text) },
+                    onSelect: editor.map { editor in { editor.goToHeading(at: $0, text: headings[$0].text) } })
+            }
         }
     }
 

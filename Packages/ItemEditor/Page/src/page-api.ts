@@ -12,6 +12,7 @@ export interface PageApi {
   flush(expected: number): HandedOver | null | { commandError: string; message: string }
   format(command: FormatCommand, arg: string | number | null, expected: number): void
   focus(): void
+  goToHeading(index: number, text: string): boolean | { commandError: string; message: string }
   setHostActive(active: boolean): void
   normalizeLinkAddress(input: string): string | null
   undo(expected: number): void
@@ -35,6 +36,7 @@ export function pageApi(editor: ItemEditor, titleField: ItemHeading): PageApi {
     format: (command, arg, expected) =>
       guardedCommand(() => editor.format(command, arg ?? undefined, expected), { retry: true }),
     focus: () => editor.focus(),
+    goToHeading: (index, text) => guardedCommand(() => editor.goToHeading(index, text)),
     setHostActive: (active) => editor.setHostActive(active),
     normalizeLinkAddress: (input) => normalizeLinkAddress(input) ?? null,
     undo: (expected) => guardedCommand(() => editor.undo(expected)),

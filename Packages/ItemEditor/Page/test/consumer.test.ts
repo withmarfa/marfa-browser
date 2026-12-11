@@ -299,3 +299,22 @@ test('a link whose brackets touch more opening brackets stays exact source', asy
       expect(editor.snapshot().text).toBe(`[[${inner}]]\n`)
     })
 })
+
+test('the outline goes to the heading at its place, or to the first with its text once the text has moved', async () => {
+  await withEditor(
+    '# Plan\n\ntext\n\n## Days\n\none\n\n## **Days**\n\ntwo\n\n### Trams\n',
+    (editor) => {
+      const engine = engineOf(editor)
+      const shown = engine.textSnapshot(1).text
+      const caret = () => engine.textSnapshot(1).selection.from
+      // Two headings read "Days": the place chooses between them.
+      expect(editor.goToHeading(2, 'Days')).toBe(true)
+      expect(caret()).toBe(shown.lastIndexOf('Days'))
+      // A heading added above moves the rest down, so the text finds the one meant.
+      expect(editor.goToHeading(2, 'trams')).toBe(true)
+      expect(caret()).toBe(shown.indexOf('Trams'))
+      expect(editor.goToHeading(0, 'Gone')).toBe(false)
+      expect(caret()).toBe(shown.indexOf('Trams'))
+    },
+  )
+})

@@ -29,7 +29,7 @@ struct EditorPageHandlers {
 /// The page is a fixed, bundled file: it loads nothing else and follows no link. It reports each change as it is made, so
 /// the app holds the text, and it hands over anything not yet reported when asked.
 @MainActor
-public final class EditorPageController: NSObject, EditorPageDriving {
+public final class EditorPageController: NSObject, EditorPageDriving, HeadingNavigating {
     let webView: EditorWebKitView
     let caret = EditorCaret()
     let headingPlace = EditorHeadingPlace()
@@ -40,7 +40,7 @@ public final class EditorPageController: NSObject, EditorPageDriving {
     private let flushLimit: Duration
     /// How long a failed hand-over stands for the page's other field.
     private let failureMemory: Duration
-    private var itemID = ""
+    public private(set) var itemID = ""
     private var isReady = false
     private var generation = 0
     private var hasText = false
@@ -245,6 +245,12 @@ public final class EditorPageController: NSObject, EditorPageDriving {
         guard takesInput else { return }
         webView.window?.makeFirstResponder(webView)
         call(.focus)
+    }
+
+    public func goToHeading(at index: Int, text: String) {
+        guard takesInput else { return }
+        webView.window?.makeFirstResponder(webView)
+        call(.goToHeading, index, text)
     }
 
     /// Sets the item's text as the Editor settings say, now and each time the page loads again.

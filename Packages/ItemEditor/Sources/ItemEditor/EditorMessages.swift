@@ -174,7 +174,7 @@ enum ItemRequest: Equatable, Sendable {
 /// Every call the app makes is built from a case and its argument names, so a rename here or in the page fails a
 /// test. `Page/bridge-messages.json` lists the same names, and both sides test against it.
 enum EditorPageFunction: String, CaseIterable, Sendable {
-    case load, reload, markdown, flush, format, focus, setHostActive, normalizeLinkAddress, undo, redo
+    case load, reload, markdown, flush, format, focus, goToHeading, setHostActive, normalizeLinkAddress, undo, redo
     case setItem, linksChanged, setSettings, setHeading, showTitle, flushTitle, focusTitle
 
     /// The page's parameter names, in order.
@@ -186,6 +186,7 @@ enum EditorPageFunction: String, CaseIterable, Sendable {
         case .markdown, .focus, .linksChanged, .flushTitle: []
         case .flush, .undo, .redo: ["expected"]
         case .format: ["command", "arg", "expected"]
+        case .goToHeading: ["index", "text"]
         case .setHostActive: ["active"]
         case .normalizeLinkAddress: ["input"]
         case .setItem: ["id"]

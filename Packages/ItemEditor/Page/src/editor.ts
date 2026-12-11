@@ -152,6 +152,19 @@ function headingKey(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+/** The heading the panel's outline means by its position among the headings and its text: the one at `index` when it
+ *  reads `text`, or else the first that does, since the text may have changed since the app read it. */
+function chooseHeading<H extends { text: string }>(
+  headings: readonly H[],
+  index: number,
+  text: string,
+): H | undefined {
+  const wanted = headingKey(text)
+  const at = headings[index]
+  if (at && headingKey(at.text) === wanted) return at
+  return headings.find((heading) => headingKey(heading.text) === wanted)
+}
+
 /** The app bridge uses only InkKit's public facade; the app keeps the save policy. */
 export class ItemEditor {
   private engine!: InkKitEditor
@@ -293,6 +306,14 @@ export class ItemEditor {
     const at = snapshot.selection.from
     this.engine.revealTextRange({ snapshotId: snapshot.snapshotId, from: at, to: at })
     return true
+  }
+
+  /** Scrolls the heading the outline chose (`chooseHeading`) to the top and puts the caret at its start, opening a
+   *  folded section that holds it. Whether there was one. */
+  goToHeading(index: number, text: string): boolean {
+    const heading = chooseHeading(this.engine.headings(this.generation), index, text)
+    if (!heading) return false
+    return this.engine.navigateHeading(heading, { align: 'start' })
   }
 
   private flushChanges() {
