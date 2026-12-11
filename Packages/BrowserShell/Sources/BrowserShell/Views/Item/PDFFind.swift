@@ -124,20 +124,21 @@ final class PDFFind: PageFinding {
     private func show(_ found: [PDFMatch], holdsText: Bool, for query: String, stepping offset: Int) {
         guard query == self.query, isShown, let view, let document = view.document else { return }
         searched = query
-        matches = found.compactMap { match in
+        let kept = found.compactMap { match -> (page: Int, selection: PDFSelection)? in
             guard let page = document.page(at: match.page), let selection = page.selection(for: match.range) else {
                 return nil
             }
             selection.color = .findHighlightColor
-            return selection
+            return (match.page, selection)
         }
+        matches = kept.map(\.selection)
         view.highlightedSelections = matches
         guard !matches.isEmpty else {
             count = holdsText ? .found(current: 0, total: 0) : .noText
             return
         }
         let shown = view.currentPage.map { document.index(for: $0) } ?? 0
-        let first = found.firstIndex { $0.page >= shown } ?? 0
+        let first = kept.firstIndex { $0.page >= shown } ?? 0
         select(offset < 0 ? (first + matches.count - 1) % matches.count : first)
     }
 
