@@ -246,7 +246,7 @@ test('pictures a paste attached but left out of the text are told to the app', a
       expect(editor.snapshot().text).toBe('One\n')
       expect(posted).toEqual([])
 
-      // Locking the text while the app attaches the picture, as leaving the item does, ends the paste.
+      // Locking the text while the app attaches the picture cancels the import and ends the paste.
       answer = () => {
         editor.setEditable(false)
         return { reference: 'c.png' }
