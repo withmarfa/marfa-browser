@@ -278,6 +278,8 @@ enum FilePlacing {
     /// swapped for the new one only once the new one is whole beside it.
     @concurrent static func place(_ source: URL, at destination: URL) async throws {
         let manager = FileManager.default
+        // The temporary copy only its owner can read; a saved file opens to others as a newly saved one does.
+        try manager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: source.path)
         guard manager.fileExists(atPath: destination.path) else {
             try manager.moveItem(at: source, to: destination)
             return

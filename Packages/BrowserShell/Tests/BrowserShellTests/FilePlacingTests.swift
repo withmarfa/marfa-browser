@@ -3,7 +3,8 @@ import Testing
 
 @testable import BrowserShell
 
-/// Save a Copy puts the file's bytes where the person chose, unchanged, over a file of the same name.
+/// Save a Copy puts the file's bytes where the person chose, unchanged, over a file of the same name, and readable as a
+/// newly saved file is, though the temporary copy only its owner could read.
 struct FilePlacingTests {
     @Test func aSavedCopyKeepsEveryByteAndReplacesAFileOfTheSameName() async throws {
         let manager = FileManager.default
@@ -14,9 +15,11 @@ struct FilePlacingTests {
 
         let first = folder.appending(path: "first")
         try bytes.write(to: first)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: first.path)
         let saved = folder.appending(path: "Scan: 1.pdf")
         try await FilePlacing.place(first, at: saved)
         #expect(try Data(contentsOf: saved) == bytes)
+        #expect(try manager.attributesOfItem(atPath: saved.path)[.posixPermissions] as? Int == 0o644)
 
         let second = folder.appending(path: "second")
         try Data(bytes.reversed()).write(to: second)
