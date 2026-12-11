@@ -12,9 +12,9 @@ The root `AGENTS.md` governs; read this file before you change a screen or add a
   Write no color and no number on a screen that a token covers. The accent is the system's tint, and `appAccent(_:)`
   sets the app's own.
 - **Words:** `Words`, whose cases are the keys of `Localizable.xcstrings`, holds the words of the shared parts and of
-  more than one screen. A package keeps its own words in its own `Words` and `Localizable.xcstrings`, as `BrowserShell`
-  does. Type no words into a view. Add a word to a catalog and to its `Words` together. A test (`WordsTests`) fails
-  when they differ, here and in `MarfaConnection` and `Setup`.
+  more than one screen. Another package keeps its own words in its own `Words` and `Localizable.xcstrings`. Type no
+  words into a view. Add a word to a catalog and to its `Words` together. Each package's `WordsTests` fails when
+  they differ.
 - **Icons:** `Symbol` names the SF Symbols that controls use. `TypeIcon` draws an item type's icon from the Lucide name
   Marfa gives, in the color of the type's `TypeFamily`. `Scripts/lucide-icons.py` writes the Lucide drawings from the
   release that Marfa pins, and `Lucide-LICENSE.txt` beside them is Lucide's license notice.
