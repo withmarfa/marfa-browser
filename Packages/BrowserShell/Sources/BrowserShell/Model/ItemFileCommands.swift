@@ -262,8 +262,9 @@ private final class PrintEnd: NSObject {
 
     @MainActor func finish() { ended(self) }
 
+    /// The selector `runModal(for:delegate:didRun:contextInfo:)` calls, which only needs to know the panel closed.
     @MainActor @objc func printOperationDidRun(
-        _ operation: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?
+        _: NSPrintOperation, success _: Bool, contextInfo _: UnsafeMutableRawPointer?
     ) {
         finish()
     }
