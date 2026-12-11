@@ -249,7 +249,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app has not opened %@ before, so it needs to reach it first. %@"
+            "value": "The app has not opened %1$@ before, so it needs to reach it first. %2$@"
           }
         }
       }
@@ -486,59 +486,78 @@
         }
       }
     },
-    "held.changes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "one change"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld changes"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "held.discardKeeps": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": " and keeps the other one on this Mac"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": " and keeps the other %lld on this Mac"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "held.discardRemoves": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Discard Changes removes one change that will not be sent."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Discard Changes removes %lld changes that will not be sent."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "held.discardRemovesKeeping": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discard Changes removes %@ that will not be sent%@."
+            "value": "Discard Changes removes %#@removed@ that will not be sent, and keeps the other %#@kept@ on this Mac."
+          },
+          "substitutions": {
+            "removed": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "one change"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg changes"
+                    }
+                  }
+                }
+              }
+            },
+            "kept": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "one"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -583,7 +602,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your sign-in does not allow %@, so your Marfa does not accept %@."
+            "value": "Your sign-in does not allow %1$@, so your Marfa does not accept %#@changes@."
+          },
+          "substitutions": {
+            "changes": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "one change"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg changes"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -798,6 +839,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "It depends on a change that will not be sent, so this Mac will not send it either."
+          }
+        }
+      }
+    },
+    "making.collectionGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A collection it was to join is no longer in your Marfa."
+          }
+        }
+      }
+    },
+    "making.notCreatable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items of this type can’t be made in Marfa Browser."
           }
         }
       }
@@ -1248,7 +1311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Marfa did not accept %@: %@"
+            "value": "Your Marfa did not accept %1$@: %2$@"
           }
         }
       }
@@ -1292,7 +1355,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This change is %@, and your Marfa takes at most %@ at once, so it was not saved."
+            "value": "This change is %1$@, and your Marfa takes at most %2$@ at once, so it was not saved."
           }
         }
       }
@@ -1347,7 +1410,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: %@"
+            "value": "%1$@: %2$@"
           }
         }
       }
@@ -1359,17 +1422,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not Signed Out"
-          }
-        }
-      }
-    },
-    "signOut.reachedTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Signed Out"
           }
         }
       }
@@ -1403,6 +1455,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "signOut.reachedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed Out"
           }
         }
       }
@@ -1469,28 +1532,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Marfa gave an instance ID that is not a lowercase UUID."
-          }
-        }
-      }
-    },
-    "making.collectionGone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A collection it was to join is no longer in your Marfa."
-          }
-        }
-      }
-    },
-    "making.notCreatable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Items of this type can’t be made in Marfa Browser."
           }
         }
       }

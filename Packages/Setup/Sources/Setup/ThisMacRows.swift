@@ -265,7 +265,7 @@ struct ThisMacRows {
         }
     }
 
-    /// Whether the host's own rows show: Update automatically and Remove, with the caption.
+    /// Whether the host's own rows show: Update Automatically and Remove, with the caption.
     var showsHostControls: Bool {
         switch programs.connectorHost {
         case .installed, .updating, .removing, .unreadable: true

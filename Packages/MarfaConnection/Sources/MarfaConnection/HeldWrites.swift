@@ -230,8 +230,11 @@ public struct SignOutQuestion: Sendable, Hashable {
         choice == .stay && isWaitingOnly ? Words.choiceCancel.string : choice.title
     }
 
-    /// Why the question is asked again, which changes the person chose to discard or keep reached the Marfa, what each
-    /// kind of unsent write is, then what Keep on This Mac and Discard Changes do with them.
+    /// What to tell the person about the unsent writes.
+    ///
+    /// It says why the question is asked again, which changes the person chose to discard or keep reached the Marfa,
+    /// what each kind of unsent write is, then what Keep on This Mac and Discard Changes do with them. Each sentence is
+    /// its own key, and only the sentences that apply are joined with a space.
     public var message: String {
         if isWaitingOnly {
             let host = host ?? Words.heldThisMarfa.string
@@ -259,7 +262,7 @@ public struct SignOutQuestion: Sendable, Hashable {
         }
         if !permission.isEmpty {
             let missing = Set(permission.map(Self.words)).sorted().formatted(.list(type: .or))
-            sentences.append(Words.heldPermission(missing, changes: Self.changes(permission.count)))
+            sentences.append(Words.heldPermission(missing, count: permission.count))
         }
         let refused = writes.count { $0.standing == .refused }
         if refused > 0 {
@@ -281,14 +284,11 @@ public struct SignOutQuestion: Sendable, Hashable {
         let discards = discards.count
         if discards > 0, retry != .nothingDiscarded {
             let kept = writes.count - discards
-            let rest = kept > 0 ? Words.heldDiscardKeeps(kept) : ""
-            sentences.append(Words.heldDiscardRemoves(Self.changes(discards), keeping: rest))
+            sentences.append(
+                kept > 0
+                    ? Words.heldDiscardRemovesKeeping(discards, kept: kept) : Words.heldDiscardRemoves(discards))
         }
         return sentences.joined(separator: " ")
-    }
-
-    private static func changes(_ count: Int) -> String {
-        Words.heldChanges(count)
     }
 
     static func words(for grant: MissingGrant) -> String {

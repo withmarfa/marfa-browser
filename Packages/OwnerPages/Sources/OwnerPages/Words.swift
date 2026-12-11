@@ -216,11 +216,10 @@ extension Words {
 
     /// Says when the Marfa last answered, for an answer given on an earlier day.
     static func stateLastAnswered(on answered: Date) -> String {
-        let day = answered.formatted(.dateTime.day().month(.wide))
-        let time = answered.formatted(.dateTime.hour().minute())
+        let when = answered.formatted(.dateTime.day().month(.wide).hour().minute())
         return String(
             localized: LocalizedStringResource(
-                "state.lastAnswered", defaultValue: "Last answered \(day), \(time). The app keeps trying.",
+                "state.lastAnswered", defaultValue: "Last answered \(when). The app keeps trying.",
                 bundle: bundle))
     }
 

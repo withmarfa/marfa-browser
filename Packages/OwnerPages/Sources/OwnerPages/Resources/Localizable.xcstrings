@@ -1108,7 +1108,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last answered %1$@, %2$@. The app keeps trying."
+            "value" : "Last answered %@. The app keeps trying."
           }
         }
       }

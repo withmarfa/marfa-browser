@@ -337,7 +337,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update automatically"
+            "value" : "Update Automatically"
           }
         }
       }
@@ -491,7 +491,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove the host from this Mac"
+            "value" : "Remove the Host from This Mac"
           }
         }
       }
@@ -601,7 +601,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its files"
+            "value" : "Its Files"
           }
         }
       }
@@ -667,7 +667,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove Marfa from this Mac"
+            "value" : "Remove Marfa from This Mac"
           }
         }
       }
@@ -1041,7 +1041,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep a copy of marfa.env"
+            "value" : "Keep a Copy of marfa.env"
           }
         }
       }
@@ -1426,7 +1426,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its files"
+            "value" : "Its Files"
           }
         }
       }
@@ -1448,7 +1448,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It starts when you log in"
+            "value" : "It Starts When You Log In"
           }
         }
       }
@@ -1470,7 +1470,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your other devices"
+            "value" : "Your Other Devices"
           }
         }
       }
