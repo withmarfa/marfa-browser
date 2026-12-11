@@ -923,7 +923,8 @@ struct ShellMakingTests {
         rig.backend.holdNextAddFile = gate
         let adding = Task { await dialog.add() }
         try await reach { dialog.isAdding }
-        let finishing = Task { await unsaved.finishWork() }
+        // Started at once, so the quit takes the add as work before the gate lets it finish.
+        let finishing = Task.immediate { await unsaved.finishWork() }
         open.yield()
         await adding.value
         #expect(await finishing.value.isEmpty)
