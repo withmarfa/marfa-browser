@@ -152,7 +152,7 @@ final class KeysModel: OwnerDraftHolding {
     /// answers that the key is not made, so the owner makes it or lets it go.
     func saveDraft() async -> OwnerFailure? {
         guard hasUnsavedDraft else { return nil }
-        return .rejected(String(localized: "The new key isn’t made yet. Make it or discard it first.", bundle: .module))
+        return .rejected(Words.draftKeyNotMade.string)
     }
 
     /// Whether the draft names a key that can be made: a label and a source, and some permission or reach, since a key
@@ -229,10 +229,7 @@ final class KeysModel: OwnerDraftHolding {
             if failure.isGone { keys.removeAll { $0.id == key.id } }
             if narrowing, Self.isWidening(failure) {
                 problem = .rejected(
-                    String(
-                        localized:
-                            "This key changed somewhere else, so it wasn’t narrowed. Check what it holds now, then try again.",
-                        bundle: .module))
+                    Words.keyNarrowedElsewhere.string)
                 await reload()
                 return
             }

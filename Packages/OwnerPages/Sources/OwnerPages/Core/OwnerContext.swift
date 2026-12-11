@@ -103,7 +103,7 @@ struct OwnerContext {
             return .failure(.offline)
         } catch {
             return .failure(
-                .failed(String(localized: "The Marfa answered in a way this app could not read.", bundle: .module)))
+                .failed(Words.failureUnreadableAnswer.string))
         }
     }
 

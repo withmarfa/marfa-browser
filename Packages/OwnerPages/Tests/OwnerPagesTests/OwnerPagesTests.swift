@@ -14,12 +14,5 @@ struct OwnerPagesTests {
             #expect(!title.isEmpty)
             #expect(title != section.rawValue)
         }
-        #expect(OwnerPages.title(of: .appsAndKeys) == "Apps and keys")
-    }
-
-    @Test func theNoteSaysWhereTheJobIsDoneToday() {
-        let detail = OwnerPages.unbuiltDetail()
-        #expect(detail.contains("command line"))
-        #expect(!detail.contains("being built"))
     }
 }

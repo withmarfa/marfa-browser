@@ -155,10 +155,10 @@ final class WebhooksModel: OwnerDraftHolding {
             url.host() != nil
         else {
             return .failure(
-                .rejected(String(localized: "Enter the whole address the webhook sends to.", bundle: .module)))
+                .rejected(Words.webhookEnterAddress.string))
         }
         guard !draft.events.isEmpty else {
-            return .failure(.rejected(String(localized: "Choose at least one event to send.", bundle: .module)))
+            return .failure(.rejected(Words.webhookChooseEvent.string))
         }
         return .success((url, draft.events.sorted { $0.rawValue < $1.rawValue }))
     }
@@ -202,7 +202,7 @@ final class WebhooksModel: OwnerDraftHolding {
         if hasEditChanges, let failure = await save(asking: false) { return failure }
         guard newDraft.isEmpty else {
             return .rejected(
-                String(localized: "The new webhook isn’t made yet. Make it or discard it first.", bundle: .module))
+                Words.draftWebhookNotMade.string)
         }
         return nil
     }

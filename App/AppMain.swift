@@ -31,7 +31,7 @@ struct AppMain: App {
             // A build with no feed and no key has no updater, so the menu item does not exist.
             if let updater = root.updater {
                 CommandGroup(after: .appInfo) {
-                    Button("Check for Updates…") { updater.checkForUpdates() }
+                    Button(BrowserCore.Words.menuCheckForUpdates.string) { updater.checkForUpdates() }
                         .disabled(!updater.canCheckForUpdates)
                 }
             }
@@ -43,7 +43,7 @@ struct AppMain: App {
                     windowTitle: Self.appName, isMarfaOpen: root.connection != nil, navigation: root.navigation,
                     showBrowser: { [windows = root.browserWindows] in ShownWindow.bringForward(windows) }))
             CommandGroup(replacing: .appTermination) {
-                Button("Quit \(Self.appName)") { root.quit() }
+                Button(BrowserCore.Words.menuQuit(Self.appName)) { root.quit() }
                     .keyboardShortcut("q")
             }
         }
@@ -57,7 +57,8 @@ struct AppMain: App {
                     .id(ObjectIdentifier(shell.marfa))
                     .appearance(of: root.preferences)
                 } else {
-                    ContentUnavailableView("No Marfa is open", systemImage: "externaldrive.badge.xmark")
+                    ContentUnavailableView(
+                        BrowserCore.Words.windowNoMarfaOpen.string, systemImage: "externaldrive.badge.xmark")
                 }
             }
             .unkeptTextReports(root.editorReports)
@@ -157,15 +158,10 @@ enum QuitAlerts {
     /// Quitting is the person's choice, never the app's.
     static func askQuitAnyway(_ report: FlushReport) async -> Bool {
         let alert = NSAlert()
-        alert.messageText =
-            switch (report.failures.isEmpty, report.unfinished.isEmpty) {
-            case (false, true): "Some text could not be saved"
-            case (true, false): "Some work is not finished"
-            default: "Some text could not be saved, and some work is not finished"
-            }
+        alert.messageText = report.quitAlertTitle
         alert.informativeText = AppRoot.words(for: report)
-        alert.addButton(withTitle: "Don’t Quit")
-        alert.addButton(withTitle: "Quit Anyway")
+        alert.addButton(withTitle: BrowserCore.Words.quitDontQuit.string)
+        alert.addButton(withTitle: BrowserCore.Words.quitQuitAnyway.string)
         return await StandaloneAlert.show(alert) == .alertSecondButtonReturn
     }
 

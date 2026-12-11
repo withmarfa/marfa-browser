@@ -57,9 +57,7 @@ final class PluginsModel {
             available = entries.map { AvailablePlugin(entry: $0) }
         } catch {
             available = []
-            catalogProblem = String(
-                localized: "The list of plugins to install needs a connection. Plugins you have still work.",
-                bundle: .module)
+            catalogProblem = Words.pluginsCatalogUnavailable.string
         }
     }
 }

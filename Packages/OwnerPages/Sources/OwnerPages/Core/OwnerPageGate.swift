@@ -44,29 +44,29 @@ enum OwnerPage: String, CaseIterable, Hashable, Sendable {
     /// What the app may not do on the page without the permission, to follow "The app isn’t allowed to".
     var lockedLine: String {
         switch self {
-        case .passkeys: String(localized: "The app isn’t allowed to manage your passkeys.", bundle: .module)
-        case .browsers: String(localized: "The app isn’t allowed to manage your browser sign-ins.", bundle: .module)
-        case .apps: String(localized: "The app isn’t allowed to list, narrow or disconnect apps.", bundle: .module)
+        case .passkeys: Words.lockedPasskeys.string
+        case .browsers: Words.lockedBrowsers.string
+        case .apps: Words.lockedApps.string
         case .types:
-            String(localized: "The app isn’t allowed to change types, their icons, words or fields.", bundle: .module)
-        case .links: String(localized: "The app isn’t allowed to change link types.", bundle: .module)
-        case .plugins: String(localized: "The app isn’t allowed to install, update or remove plugins.", bundle: .module)
-        case .sources: String(localized: "The app isn’t allowed to rename or mark sources.", bundle: .module)
+            Words.lockedTypes.string
+        case .links: Words.lockedLinks.string
+        case .plugins: Words.lockedPlugins.string
+        case .sources: Words.lockedSources.string
         case .network:
-            String(localized: "The app isn’t allowed to see or change the server’s addresses.", bundle: .module)
+            Words.lockedNetwork.string
         case .fileStorage:
-            String(localized: "The app isn’t allowed to see or change how the server keeps files.", bundle: .module)
+            Words.lockedFileStorage.string
         case .connectors:
-            String(localized: "The app isn’t allowed to see, pause, run or set up connectors.", bundle: .module)
+            Words.lockedConnectors.string
         case .webhooks:
-            String(localized: "The app isn’t allowed to list, make, change or remove webhooks.", bundle: .module)
-        case .backups: String(localized: "The app isn’t allowed to see, take or restore backups.", bundle: .module)
+            Words.lockedWebhooks.string
+        case .backups: Words.lockedBackups.string
         case .housekeeping:
-            String(localized: "The app isn’t allowed to read the jobs the server runs by itself.", bundle: .module)
+            Words.lockedHousekeeping.string
         case .monitoring:
-            String(localized: "The app isn’t allowed to see or change how the server is monitored.", bundle: .module)
-        case .limits: String(localized: "The app isn’t allowed to see or change the server’s limits.", bundle: .module)
-        case .activity: String(localized: "The app isn’t allowed to read the audit log.", bundle: .module)
+            Words.lockedMonitoring.string
+        case .limits: Words.lockedLimits.string
+        case .activity: Words.lockedActivity.string
         case .account, .keys, .folders, .trash: ""
         }
     }
@@ -111,10 +111,10 @@ enum OwnerPageAccess: Hashable, Sendable {
     /// The words under the title of the state, in the owner's terms.
     func line(for page: OwnerPage, serverName: String, now: Date = .now, calendar: Calendar = .current) -> String {
         switch self {
-        case .opening: String(localized: "Opening your Marfa.", bundle: .module)
-        case .noMarfa: String(localized: "Connect to a Marfa to see this page.", bundle: .module)
+        case .opening: Words.stateOpening.string
+        case .noMarfa: Words.stateNoMarfa.string
         case .signedOut:
-            String(localized: "\(serverName) ended the app’s sign-in. Sign in again to go on.", bundle: .module)
+            Words.stateSignedOut(serverName)
         case .notAnswering(let lastAnswered): Self.notAnswering(lastAnswered, now: now, calendar: calendar)
         case .needsPermission: page.lockedLine
         case .open: ""
@@ -122,12 +122,10 @@ enum OwnerPageAccess: Hashable, Sendable {
     }
 
     static func notAnswering(_ lastAnswered: Date?, now: Date, calendar: Calendar) -> String {
-        guard let lastAnswered else { return String(localized: "The app keeps trying.", bundle: .module) }
-        let time = lastAnswered.formatted(.dateTime.hour().minute())
+        guard let lastAnswered else { return Words.stateNotAnswering.string }
         if calendar.isDate(lastAnswered, inSameDayAs: now) {
-            return String(localized: "Last answered today, \(time). The app keeps trying.", bundle: .module)
+            return Words.stateLastAnsweredToday(at: lastAnswered)
         }
-        let day = lastAnswered.formatted(.dateTime.day().month(.wide))
-        return String(localized: "Last answered \(day), \(time). The app keeps trying.", bundle: .module)
+        return Words.stateLastAnswered(on: lastAnswered)
     }
 }
