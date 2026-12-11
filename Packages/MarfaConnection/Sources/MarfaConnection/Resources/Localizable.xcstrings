@@ -1209,6 +1209,17 @@
         }
       }
     },
+    "save.noTitleField": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item’s type has no title, so the change was not saved."
+          }
+        }
+      }
+    },
     "save.notHereYet": {
       "extractionState": "manual",
       "localizations": {

@@ -117,11 +117,12 @@ final class SettlementLedger: Sendable {
 
 /// The item type's names for the fields that hold an item's title and body.
 struct PartFields: Hashable, Sendable {
-    var title: String
+    /// `nil` for a type with no title field, which takes no title.
+    var title: String?
     var body: String
 
     init(title: String? = nil, body: String? = nil) {
-        self.title = title ?? "title"
+        self.title = title
         self.body = body ?? "body"
     }
 }
@@ -156,7 +157,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// Throws ``DataError/notHereYet`` before the copy has the item, and never `hydrationIncomplete`.
     func read() async throws -> ItemText? {
         guard let item = try await held() else { return nil }
-        return Self.text(of: item)
+        return await Self.text(of: item, in: copy)
     }
 
     /// Saves `edit`, read at `version`.
@@ -214,6 +215,10 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
         do {
             let type = try await copy.catalog.itemType(item.type)
+            // The Marfa would refuse a field the type lacks, so the edit is refused here, whole, as it would be there.
+            if edit.title != nil, type.titleField == nil {
+                return .answered(.refused(UnsentEdit(edit: edit, reason: SaveWords.noTitleField)))
+            }
             let fields = PartFields(title: type.titleField, body: type.bodyField)
             let change = Self.change(edit, fields: fields, version: version)
             return .queued(
@@ -235,9 +240,9 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
             // never reach the editor.
             var last: ItemText?
             for await update in updates {
-                guard Self.touches(update, id) else { continue }
+                guard Self.touches(update, id) || Self.touchesCatalog(update) else { continue }
                 guard let item = try? await copy.items.get(id) else { continue }
-                let text = Self.text(of: item)
+                let text = await Self.text(of: item, in: copy)
                 if text != last {
                     last = text
                     continuation.yield(text)
@@ -318,8 +323,13 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         return item
     }
 
-    static func text(of item: Item) -> ItemText {
-        ItemText(id: item.id, title: item.title, body: item.body, version: item.version, readOnly: item.readOnly)
+    /// The item's text, and whether its type has a title field, which it takes to be so while the copy does not
+    /// hold the type.
+    static func text(of item: Item, in copy: WorkingCopy) async -> ItemText {
+        let type = try? await copy.catalog.itemType(item.type)
+        return ItemText(
+            id: item.id, title: item.title, body: item.body, version: item.version, readOnly: item.readOnly,
+            hasTitleField: type.map { $0.titleField != nil } ?? true)
     }
 
     static func presence(copy: WorkingCopy, id: String) async -> DocumentPresence {
@@ -347,6 +357,13 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         }
     }
 
+    private static func touchesCatalog(_ update: CopyUpdate) -> Bool {
+        switch update.reread {
+        case .everything: true
+        case .parts(let parts): parts.catalog
+        }
+    }
+
     private static func touchesQueue(_ update: CopyUpdate) -> Bool {
         switch update.reread {
         case .everything: true
@@ -359,7 +376,7 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
     /// The edit that changes only the fields `edit` names.
     static func change(_ edit: DocumentEdit, fields: PartFields, version: Int64) -> Edit {
         var properties = JSONObject()
-        if let title = edit.title { properties[fields.title] = .string(title) }
+        if let title = edit.title, let field = fields.title { properties[field] = .string(title) }
         if let body = edit.body { properties[fields.body] = .string(body) }
         return Edit(properties: properties, baseVersion: version)
     }
@@ -495,7 +512,8 @@ struct MarfaDocument: ItemDocument, DocumentPresenceReporting {
         guard let strategy = answer?.object?["conflict_resolution"]?.object?["strategy"]?.object else { return nil }
         func wentToCopy(_ field: String) -> Bool { strategy[field]?.string == keepBothCopies }
         let copied = DocumentEdit(
-            title: wentToCopy(fields.title) ? edit.title : nil, body: wentToCopy(fields.body) ? edit.body : nil)
+            title: fields.title.map(wentToCopy) == true ? edit.title : nil,
+            body: wentToCopy(fields.body) ? edit.body : nil)
         return copied.isEmpty ? nil : copied
     }
 
@@ -599,6 +617,8 @@ enum SaveWords {
     static let overRequestLimit = "over_request_limit"
 
     static var noAnswer: String { Words.saveNoAnswer.string }
+
+    static var noTitleField: String { Words.saveNoTitleField.string }
 
     static var tooLarge: String { Words.saveTooLarge.string }
 
