@@ -73,6 +73,8 @@ final class ShellModel {
     let deletes: DeleteFlow
     /// Quick Look over the window, which follows the list's selection.
     let quickLook: QuickLook
+    /// Open With, Save a Copy and Print for the open item's file.
+    let fileCommands: ItemFileCommands
     private(set) var notice: ShellNotice?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
 
@@ -95,6 +97,7 @@ final class ShellModel {
         sheets = ShellSheets(marfa: marfa, page: page, window: Self.sheetsWindow(reference))
         deletes = DeleteFlow(backend: marfa.backend, window: Self.deleteWindow(reference))
         quickLook = QuickLook(window: Self.quickLookWindow(reference))
+        fileCommands = ItemFileCommands(window: Self.fileCommandsWindow(reference))
         self.marfa = marfa
         services = marfa.services
         backend = marfa.backend
@@ -437,6 +440,16 @@ final class ShellModel {
                 ListKeys.act(action, model: model, grid: model.quickLook.grid)
             },
             tell: { reference.model?.showNotice($0) },
+            tellProblem: { reference.model?.showProblem($0) })
+    }
+
+    static func fileCommandsWindow(_ reference: ModelReference) -> ItemFileCommands.Window {
+        ItemFileCommands.Window(
+            openItemID: {
+                guard let model = reference.model else { return nil }
+                return model.windowItem?.id ?? model.navigation.openItemID
+            },
+            fileCopy: { id in try await reference.model?.backend.fileCopy(of: id) },
             tellProblem: { reference.model?.showProblem($0) })
     }
 

@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "%@ (default)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (default)"
+          }
+        }
+      }
+    },
     "%lld items archived." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -782,6 +793,17 @@
         }
       }
     },
+    "Open With" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open With"
+          }
+        }
+      }
+    },
     "Open With…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -789,6 +811,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open With…"
+          }
+        }
+      }
+    },
+    "Other…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other…"
           }
         }
       }
@@ -811,6 +844,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Places"
+          }
+        }
+      }
+    },
+    "Print…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print…"
           }
         }
       }
@@ -888,6 +932,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save"
+          }
+        }
+      }
+    },
+    "Save a Copy…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save a Copy…"
           }
         }
       }
@@ -1013,6 +1068,17 @@
         }
       }
     },
+    "The app couldn’t open the file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app couldn’t open the file."
+          }
+        }
+      }
+    },
     "The Bin is empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1046,6 +1112,17 @@
         }
       }
     },
+    "The copy couldn’t be saved there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The copy couldn’t be saved there."
+          }
+        }
+      }
+    },
     "The Feed is empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1053,6 +1130,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Feed is empty"
+          }
+        }
+      }
+    },
+    "The file isn’t on this Mac right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file isn’t on this Mac right now."
           }
         }
       }
@@ -1174,6 +1262,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 other item also goes to the Bin."
+          }
+        }
+      }
+    },
+    "This file can’t be printed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can’t be printed."
           }
         }
       }

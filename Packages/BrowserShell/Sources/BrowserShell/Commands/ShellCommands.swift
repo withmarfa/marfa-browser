@@ -52,6 +52,13 @@ extension BrowserCommand {
     public static let quickLook = BrowserCommand(
         id: "item.quick-look", title: String(localized: "Quick Look", bundle: .module),
         defaultShortcut: CommandShortcut("y"), menu: .file)
+    /// Opens a copy of the open item's file in another app. In a menu it lists the apps; elsewhere it asks which.
+    public static let openWith = BrowserCommand(id: "item.open-with", title: ItemWords.openWith, menu: .file)
+    public static let saveCopy = BrowserCommand(
+        id: "item.save-copy", title: ItemWords.saveCopy, defaultShortcut: CommandShortcut("s", [.command, .shift]),
+        menu: .file)
+    public static let print = BrowserCommand(
+        id: "item.print", title: ItemWords.print, defaultShortcut: CommandShortcut("p"), menu: .file)
     public static let copyLink = BrowserCommand(
         id: "item.copy-link", title: DesignWords.copyLink.string,
         defaultShortcut: CommandShortcut("c", [.command, .option, .shift]), menu: .file)
@@ -107,7 +114,7 @@ extension BrowserShell {
     public static let commands: [BrowserCommand] = [
         .searchCommands, .quickAdd, .addFiles, .goHome, .goAllItems, .goLibrary, .goFeed, .goBin, .showAsList,
         .showAsGallery,
-        .toggleArchived, .openItem, .quickLook, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
+        .toggleArchived, .openItem, .quickLook, .openWith, .saveCopy, .print, .copyLink, .keepInLibrary, .moveToFeed, .archive, .unarchive, .addTag,
         .moveToBin, .restore, .toggleInfo, .emptyBin, .closeItem, .saveAsView, .deleteView,
         .newCollection, .renameCollection, .deleteCollection, .changeType, .addWebAddress,
     ]

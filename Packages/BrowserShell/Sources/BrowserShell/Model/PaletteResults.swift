@@ -256,6 +256,9 @@ enum PaletteCommands {
         case BrowserCommand.goFeed.id: return .feed
         case BrowserCommand.addWebAddress.id: return .globe
         case BrowserCommand.quickLook.id: return .quickLook
+        case BrowserCommand.openWith.id: return .openWith
+        case BrowserCommand.saveCopy.id: return .saveCopy
+        case BrowserCommand.print.id: return .print
         case BrowserCommand.showAsList.id: return .list
         case BrowserCommand.showAsGallery.id: return .gallery
         case BrowserCommand.toggleArchived.id: return .archive

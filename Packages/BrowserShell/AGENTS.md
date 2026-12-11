@@ -164,6 +164,9 @@ adds how lists and the panel's properties behave, so a change to them keeps thes
   or its name, type and size with Quick Look and Open With… (`FileInfoPage`). A text file over the cap, or one that is
   not UTF-8, shows the information page. A file that is not held or cannot be read shows the problem page.
 - **The editor is for every other item.** `ItemFileHost.content` decides it from the item's kind and the file's state.
+- **Open With, Save a Copy and Print act on the file the page shows** (`ItemFileCommands`, told by `ItemFileHost`), and
+  are dimmed until it shows, so none waits for a file not on this Mac. Each takes its own `fileCopy`, so another app
+  never edits the page's or the Marfa's copy. No Show in Finder: the copy keeps bytes under their hash, not a file.
 
 ## Undo
 

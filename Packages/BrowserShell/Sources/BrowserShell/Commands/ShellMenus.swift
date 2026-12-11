@@ -72,10 +72,11 @@ public struct ShellCommands: Commands {
     /// The File menu's commands, in the groups a divider sets apart.
     static let fileSections: [[BrowserCommand]] = [
         [.newItem, .quickAdd, .addFiles],
-        [.openItem, .openInNewWindow, .quickLook],
+        [.openItem, .openInNewWindow, .openWith, .quickLook],
         [.copyLink, .keepInLibrary, .moveToFeed, .addTag, .changeType],
         [.newCollection, .renameCollection, .deleteCollection, .addWebAddress],
         [.archive, .unarchive, .moveToBin, .restore, .emptyBin],
+        [.saveCopy, .print],
     ]
 
     /// The commands the View menu adds, in the groups a divider sets apart.
@@ -171,6 +172,22 @@ public struct ShellCommands: Commands {
     }
 
     @ViewBuilder private func item(_ command: BrowserCommand) -> some View {
+        if command == .openWith {
+            let shortcut = bindings.shortcut(
+                for: catalog.command(id: command.id) ?? command, listHasFocus: listHasFocus == true,
+                quickAddShows: shell?.quickAddHost.quickAdd != nil)
+            OpenWithMenu(
+                file: shell?.fileCommands.openFile, commands: shell?.fileCommands,
+                symbol: Self.symbol(of: command, icons: menuIcons),
+                otherShortcut: shortcut.map { KeyboardShortcut($0.keyEquivalent, modifiers: $0.eventModifiers) }
+            )
+            .menuItemIcons(menuIcons)
+        } else {
+            commandItem(command)
+        }
+    }
+
+    @ViewBuilder private func commandItem(_ command: BrowserCommand) -> some View {
         let known = catalog.command(id: command.id) ?? command
         menuItem(shell?.title(of: known) ?? known.title, symbol: Self.symbol(of: known, icons: menuIcons)) {
             if BrowserShell.runsOncePerPress(known), Self.isKeyRepeat { return }
