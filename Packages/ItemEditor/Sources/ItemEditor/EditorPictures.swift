@@ -74,9 +74,14 @@ enum EditorPictures {
         }
     }
 
-    static func notPlaced(_ count: Int) -> String { Words.picturesNotPlaced(count) }
+    /// The words do not name the count, so one picture and many are two entries: a plural variation must show it.
+    static func notPlaced(_ count: Int) -> String {
+        (count == 1 ? Words.picturesNotPlacedOne : Words.picturesNotPlacedMany).string
+    }
 
-    static func closedFirst(_ count: Int) -> String { Words.picturesClosedFirst(count) }
+    static func closedFirst(_ count: Int) -> String {
+        (count == 1 ? Words.picturesClosedFirstOne : Words.picturesClosedFirstMany).string
+    }
 }
 
 /// A picture to put in the text, by the reference it was attached under.

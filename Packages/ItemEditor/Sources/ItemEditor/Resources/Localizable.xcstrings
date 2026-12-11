@@ -782,35 +782,24 @@
         }
       }
     },
-    "pictures.closedFirst" : {
+    "pictures.closedFirstMany" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@pictures@"
-          },
-          "substitutions" : {
-            "pictures" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "The picture is in the item’s attachments, but the item closed before it went in the text."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "The pictures are in the item’s attachments, but the item closed before they went in the text."
-                    }
-                  }
-                }
-              }
-            }
+            "value" : "The pictures are in the item’s attachments, but the item closed before they went in the text."
+          }
+        }
+      }
+    },
+    "pictures.closedFirstOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The picture is in the item’s attachments, but the item closed before it went in the text."
           }
         }
       }
@@ -892,35 +881,24 @@
         }
       }
     },
-    "pictures.notPlaced" : {
+    "pictures.notPlacedMany" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@pictures@"
-          },
-          "substitutions" : {
-            "pictures" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "The picture is in the item’s attachments, but the editor couldn’t put it in the text."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "The pictures are in the item’s attachments, but the editor couldn’t put them in the text."
-                    }
-                  }
-                }
-              }
-            }
+            "value" : "The pictures are in the item’s attachments, but the editor couldn’t put them in the text."
+          }
+        }
+      }
+    },
+    "pictures.notPlacedOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The picture is in the item’s attachments, but the editor couldn’t put it in the text."
           }
         }
       }

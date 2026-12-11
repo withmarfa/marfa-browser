@@ -82,6 +82,10 @@ enum Words: String, CaseIterable, Sendable {
     case picturesInBin = "pictures.inBin"
     case picturesDeleted = "pictures.deleted"
     case picturesNotOpen = "pictures.notOpen"
+    case picturesNotPlacedOne = "pictures.notPlacedOne"
+    case picturesNotPlacedMany = "pictures.notPlacedMany"
+    case picturesClosedFirstOne = "pictures.closedFirstOne"
+    case picturesClosedFirstMany = "pictures.closedFirstMany"
     case picture = "pictures.defaultName"
 
     /// The words as a string.
@@ -99,8 +103,7 @@ extension Words {
         "field.inItem", "link.noItem", "report.notSavedIn", "report.savedIn", "reason.couldNotKeep",
         "notice.staysText", "notice.staysTitle", "notice.staysTextInFile", "notice.staysTitleInFile",
         "notice.keptAsCopyTextInFile", "notice.keptAsCopyTitleInFile", "notice.inBinTextInFile",
-        "notice.inBinTitleInFile", "notice.copyOfText", "notice.copyOfTitle", "notice.noFile", "pictures.notPlaced",
-        "pictures.closedFirst",
+        "notice.inBinTitleInFile", "notice.copyOfText", "notice.copyOfTitle", "notice.noFile",
     ]
 
     /// "Title in “Tram 28”", the name a field registers with the quit's list of unsaved text.
@@ -218,25 +221,5 @@ extension Words {
         String(
             localized: LocalizedStringResource(
                 "notice.noFile", defaultValue: "\(reason) It couldn’t be written to a file.", bundle: bundle))
-    }
-
-    /// That `count` pictures are in the item's attachments but the editor could not put them in the text.
-    static func picturesNotPlaced(_ count: Int) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "pictures.notPlaced",
-                defaultValue:
-                    "The pictures are in the item’s attachments, but the editor couldn’t put \(count) in the text.",
-                bundle: bundle))
-    }
-
-    /// That `count` pictures are in the item's attachments but the item closed before they went in the text.
-    static func picturesClosedFirst(_ count: Int) -> String {
-        String(
-            localized: LocalizedStringResource(
-                "pictures.closedFirst",
-                defaultValue:
-                    "The pictures are in the item’s attachments, but the item closed before \(count) went in the text.",
-                bundle: bundle))
     }
 }
