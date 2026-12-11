@@ -169,13 +169,13 @@ test('find selects and counts matches, follows a change from elsewhere, and neve
   const source = 'Tram one &amp; *tram* two\r\n\r\nNo TRAM here\r\n'
   await withEditor(source, (editor, changes, _outlines, found) => {
     editor.find('tram', null)
-    expect(found.at(-1)).toEqual({ query: 'tram', current: 1, total: 3 })
+    expect(found.at(-1)).toEqual({ query: 'tram', current: 1, total: 3, totalIsAtLeast: false })
     editor.find('tram', 'previous')
-    expect(found.at(-1)).toEqual({ query: 'tram', current: 3, total: 3 })
+    expect(found.at(-1)).toEqual({ query: 'tram', current: 3, total: 3, totalIsAtLeast: false })
     editor.find('tram', 'next')
-    expect(found.at(-1)).toEqual({ query: 'tram', current: 1, total: 3 })
+    expect(found.at(-1)).toEqual({ query: 'tram', current: 1, total: 3, totalIsAtLeast: false })
     editor.find('azulejo', null)
-    expect(found.at(-1)).toEqual({ query: 'azulejo', current: 0, total: 0 })
+    expect(found.at(-1)).toEqual({ query: 'azulejo', current: 0, total: 0, totalIsAtLeast: false })
     editor.find('tram', null)
     editor.reload('A tram\n', 2)
     expect(found.at(-1)).toMatchObject({ query: 'tram', total: 1 })

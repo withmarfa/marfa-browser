@@ -135,9 +135,8 @@ enum EditorMessage: Equatable, Sendable {
             self = .titleVisibility(visible)
         case "findState":
             guard let query = dictionary["query"] as? String, let current = dictionary["current"] as? Int,
-                let total = dictionary["total"] as? Int
+                let total = dictionary["total"] as? Int, let totalIsAtLeast = dictionary["totalIsAtLeast"] as? Bool
             else { return nil }
-            let totalIsAtLeast = dictionary["totalIsAtLeast"] as? Bool ?? false
             self = .findState(
                 FoundText(query: query, current: current, total: total, totalIsAtLeast: totalIsAtLeast))
         case "outline":

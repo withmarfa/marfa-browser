@@ -109,6 +109,8 @@ export interface FoundText {
   query: string
   current: number
   total: number
+  /** Whether `total` is a floor, because InkKit stopped counting at its cap. */
+  totalIsAtLeast: boolean
 }
 /** The most headings the page tells the app of, as the app's `MarkdownHeadings.most`. */
 const outlineMost = 200
@@ -588,8 +590,8 @@ export class ItemEditor {
    *  only, so it never changes the text, and it takes no generation: it works on whatever text the page shows, and
    *  InkKit finds again after each change and reports the new count through `found`. */
   find(query: string, direction: 'next' | 'previous' | null) {
-    this.finder ??= this.engine.findSession(({ query, current, total }) =>
-      this.events.found({ query, current, total }),
+    this.finder ??= this.engine.findSession(({ query, current, total, capped }) =>
+      this.events.found({ query, current, total, totalIsAtLeast: capped }),
     )
     if (query) this.finder.find(query, direction ? { direction } : undefined)
     else this.finder.clear()

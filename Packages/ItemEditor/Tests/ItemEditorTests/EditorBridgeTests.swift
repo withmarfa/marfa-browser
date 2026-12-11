@@ -49,7 +49,8 @@ struct EditorBridgeTests {
         #expect(try message("copy") == .copy("x"))
         #expect(try message("titleChanged") == .titleChanged("x"))
         #expect(try message("titleVisibility") == .titleVisibility(true))
-        #expect(try message("findState") == .findState(FoundText(query: "x", current: 1, total: 1)))
+        #expect(
+            try message("findState") == .findState(FoundText(query: "x", current: 1, total: 1, totalIsAtLeast: true)))
         #expect(try message("outline") == .outline([MarkdownHeading(level: 1, text: "x")]))
         #expect(try message("headingInView") == .headingInView(0))
         #expect(EditorMessage(body: ["type": "headingInView", "index": NSNull()]) == .headingInView(nil))

@@ -421,7 +421,7 @@ extension Words {
         LocalizedStringResource("bar.matchOf", defaultValue: "\(match) of \(count)", bundle: bundle)
     }
 
-    /// "3 of 1,000+", the selected match in the find bar when the page stopped counting.
+    /// "3 of 10,000+", the selected match in the find bar when the page stopped counting.
     static func match(_ match: Int, ofAtLeast count: Int) -> LocalizedStringResource {
         LocalizedStringResource("bar.matchOfAtLeast", defaultValue: "\(match) of \(count)+", bundle: bundle)
     }
@@ -431,7 +431,7 @@ extension Words {
         LocalizedStringResource("message.matchCount", defaultValue: "\(count) matches", bundle: bundle)
     }
 
-    /// "1,000+ matches", the find bar's reading when no match is selected and the page stopped counting.
+    /// "10,000+ matches", the find bar's reading when no match is selected and the page stopped counting.
     static func matchCountAtLeast(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource("message.matchCountAtLeast", defaultValue: "\(count)+ matches", bundle: bundle)
     }

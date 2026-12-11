@@ -126,10 +126,10 @@ struct FindBarGallery: View {
                 query: .constant("tram"), count: .found(current: 0, total: 12), focusRequest: 0, next: {},
                 previous: {}, close: {})
             FindBar(
-                query: .constant("a"), count: .found(current: 3, total: 1000, totalIsAtLeast: true), focusRequest: 0,
+                query: .constant("a"), count: .found(current: 3, total: 10000, totalIsAtLeast: true), focusRequest: 0,
                 next: {}, previous: {}, close: {})
             FindBar(
-                query: .constant("a"), count: .found(current: 0, total: 1000, totalIsAtLeast: true), focusRequest: 0,
+                query: .constant("a"), count: .found(current: 0, total: 10000, totalIsAtLeast: true), focusRequest: 0,
                 next: {}, previous: {}, close: {})
             FindBar(
                 query: .constant("azulejo"), count: .found(current: 0, total: 0), focusRequest: 0, next: {},
